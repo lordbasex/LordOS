@@ -77,7 +77,7 @@ QJS_OBJ := $(patsubst %,build/qjs/%.o,quickjs libregexp libunicode cutils dtoa)
 MON_SRC := src/monitor/mon.c src/monitor/disktemp.c src/monitor/voltage.c src/monitor/gpustat.c src/monitor/nvgpu.c src/monitor/nethist.c src/monitor/netrec.c src/monitor/conn.c src/monitor/procctl.c src/monitor/proc_admin.c src/monitor/exeown.c src/monitor/describe.c src/monitor/mmdb.c src/monitor/map.c src/ui/js_monitor.c
 # Media (src/media, docs/MEDIA.md): only the lord-server side. Only lord-media links FFmpeg.
 MEDIA_SRC := src/media/cubebg.c src/media/mstudio.c src/media/mstudiohub.c src/media/mdroidcam.c src/media/droidcamhub.c src/ui/js_studio.c src/media/media.c src/media/svgicon.c src/media/droidicon.c src/media/droidiconchk.c src/media/hwdec.c src/media/mview.c src/media/mviews.c src/media/mambient.c src/media/mloop.c src/media/nv12.c src/media/capture.c src/media/annot.c src/media/imgops.c src/media/maudio.c src/media/mpulse.c src/media/proto.c src/media/mstream.c src/media/mcursor.c src/ui/js_media.c
-SEC_SRC := src/sec/capgate.c src/sec/json.c src/sec/sign.c src/sec/pkgstate.c src/sec/perms.c src/sec/cgroup.c src/sec/sandbox.c src/sec/brokersrv.c src/sec/brokercam.c src/sec/brokerkr.c src/sec/brokermail.c src/sec/restrict.c src/sec/appid.c src/sec/launchid.c src/sec/castperm.c src/sec/pwguard.c src/sec/alsacap.c src/sec/codesig.c src/sec/pkgapp.c src/sec/statusitem.c src/sec/brokerclip.c src/sec/brokerspell.c src/sec/brokervoice.c
+SEC_SRC := src/sec/capgate.c src/sec/json.c src/sec/sign.c src/sec/pkgstate.c src/sec/perms.c src/sec/cgroup.c src/sec/sandbox.c src/sec/brokersrv.c src/sec/brokercam.c src/sec/brokerkr.c src/sec/brokermail.c src/sec/restrict.c src/sec/appid.c src/sec/launchid.c src/sec/castperm.c src/sec/viewerinput.c src/sec/pwguard.c src/sec/alsacap.c src/sec/codesig.c src/sec/pkgapp.c src/sec/statusitem.c src/sec/brokerclip.c src/sec/brokerspell.c src/sec/brokervoice.c
 # App mode: lord-server --app <id> runs an .lpk app as an isolated Wayland client (src/app)
 APP_SRC := src/app/appclient.c src/app/appspawn.c src/app/companion.c src/app/probe.c src/ui/js_broker.c src/ui/js_brokercam.c src/ui/js_brokermail.c src/ui/js_brokerspell.c src/ui/js_brokervoice.c src/app/apphost_bc.c
 SRC := src/users/verify_limit.c src/secret/secfield.c src/secret/secuse.c src/secret/seccheck.c src/secret/secuse_app.c src/secret/secstrength.c src/secret/seckeep.c src/secret/secvault.c src/ui/js_secsrc.c src/sec/brokersecret.c src/ui/js_brokersecret.c src/ui/js_secfield.c src/hw/wallpaper_admin.c src/hw/wallpaper_find.c src/hw/studio_bg_admin.c src/hw/studio_bg_find.c src/hw/mok_admin.c src/hw/wallpaper_image.c src/main.c src/fpipe.c src/kms.c src/gpu/gpu.c src/gpu/gscissor.c src/input.c src/canvas.c src/par.c src/wdog.c src/nofile.c src/wl/wlfds.c src/admin.c src/install/install.c src/install/t1mac.c src/install/freepart.c src/install/freespace.c src/install/manual.c src/install/manualpart.c src/apps.c src/fpak.c src/fpakrun.c src/fpakas.c src/fpspawn.c src/fpspawner.c src/fplend.c src/fpfolders.c src/fplent.c src/ui/js_flatpak.c src/ui/js_android.c src/iconfind.c src/lpk.c src/fsops.c src/fsasync.c src/fswatch.c src/bgsave.c src/startwarm.c src/remote/mirror.c src/remote/share.c src/remote/sharewire.c src/remote/sharegrant.c src/remote/sgrant_admin.c src/ui/js_share.c src/remote/remote_admin.c src/remote/ipnet.c src/remote/rtcwire.c src/remote/ssh_admin.c src/remote/ssh_root.c src/users/users_admin.c src/users/admin_rescue.c src/users/admingroups.c src/users/homedirs.c src/keyboard.c src/keylag.c src/ime.c src/imelearn.c src/wl/wl.c src/wl/wlreclaim.c src/wl/rcplan.c src/wl/syncobj.c src/wl/keygrab.c src/wl/kbinhibit.c src/wl/timing.c src/wl/xdgact.c src/wl/urilist.c src/wl/dndgate.c src/droid/droidshare.c src/droid/droidagent.c src/droid/pads.c src/wl/secctx.c src/wl/x11wire.c src/wl/xwm.c src/wl/xwscale.c src/wl/xauth.c src/wl/xwayland.c src/wl/drmlease.c src/wl/drmlcore.c src/osk.c \
@@ -633,6 +633,13 @@ build/launchid-test: tests/launchid_test.c src/sec/launchid.c src/sec/launchid.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/launchid_test.c src/sec/launchid.c
 	./$@ || { rm -f $@; exit 1; }
 
+# whose a click is, the person's or a viewer's from another place (sec/viewerinput.h)
+test: build/viewerinput-test
+build/viewerinput-test: tests/viewerinput_test.c src/sec/viewerinput.c src/sec/viewerinput.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/viewerinput_test.c src/sec/viewerinput.c
+	./$@ || { rm -f $@; exit 1; }
+
 # the frame callbacks of minimized windows and windows on a hidden desktop: once a second (src/wl/framegate.h)
 test: build/framegate-test
 build/framegate-test: tests/framegate_test.c src/wl/framegate.h
@@ -766,6 +773,12 @@ test: build/portal-cast-test
 build/portal-cast-test: tests/portal_cast_test.c tests/privbus.h src/ui/portal.c src/ui/portal.h src/ui/webask.h src/ui/gshort.c src/ui/gshort.h src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/cast/castsm.h src/fplend.h src/bgsave.c src/bgsave.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/portal_cast_test.c src/ui/portal.c src/ui/gshort.c src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/bgsave.c -lpthread
+
+# the same requests with the real identity and permission (sec/launchid.c, sec/castperm.c) and real processes that ask
+test: build/portal-id-test
+build/portal-id-test: tests/portal_id_test.c tests/portal_cast_test.c tests/privbus.h src/ui/portal.c src/ui/portal.h src/ui/gshort.c src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/cast/castsm.h src/bgsave.c src/sec/castperm.c src/sec/castperm.h src/sec/launchid.c src/sec/launchid.h src/sec/perms.c $(CASTPERM_PKG)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -DDPKG_INFO='"build/portal-id-info"' $(CFLAGS) $(WARN) -std=c11 -o $@ tests/portal_id_test.c src/ui/portal.c src/ui/gshort.c src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/bgsave.c src/sec/castperm.c src/sec/launchid.c src/sec/perms.c $(CASTPERM_PKG) -lm -lpthread
 
 # the GTK theme the settings portal names from the style's button look and the mode, and its fallbacks (src/ui/gtktheme.h)
 test: build/gtktheme-test

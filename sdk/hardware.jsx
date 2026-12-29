@@ -34,7 +34,7 @@ import { t, formatDate, formatTime, weekdayName, appName } from './i18n.js';
 import { monitor } from './monitor.js';
 import { componentLabel } from './netmodel.js';
 import { notify, dismissNotification } from './notify.js';
-import { linuxAppFor, linuxAppOf, flatpakAppFor, shortAppName, windowAppName, webAppIcon } from './apps.js';
+import { linuxAppFor, linuxAppOf, flatpakAppFor, flatpakAppOf, shortAppName, windowAppName, webAppIcon } from './apps.js';
 import { admin } from './admin.js';
 import { registerStatusItem, statusPanelAt } from './statusitems.js';
 import { Overlay } from './layers.js';
@@ -61,7 +61,7 @@ import { linuxPlayersChanged, userDirs } from './media.js';
 import { trayEvent } from './trayitems.jsx';
 import { globalShortcutsEvent } from './globalshortcuts.jsx';
 import { castEvent, castNames, unknownAppName } from './screencast.jsx';
-import { castAskerName, shotFreeName, shotStamp } from './screencastmodel.js';
+import { castAskerName, castNoticeDue, shotFreeName, shotStamp } from './screencastmodel.js';
 import { mkdir as fsMkdir, stat as fsStat } from './fs.js';
 import { linuxCapture, studioUse, cameraUse } from './privacy.js';
 import { studioUseOf } from './studiomodel.js';
@@ -555,8 +555,7 @@ function castAsker(p) {
   return castAskerName(p?.who, {
     // the whole name: a question about a permission; a web app's (its scope is lordos-web-<id>) is its own
     linux: (id) => linuxAppOf(id)?.name || webOf(id)?.name || '',
-    // by the verified Flatpak id only (flatpakAppFor also matches a window class the app chooses)
-    flatpak: (id) => { const a = flatpakAppFor(id); return a && a.flatpakId === id ? a.name : ''; },
+    flatpak: (id) => flatpakAppOf(id)?.name || '',
     // a running machine: "Machines — Windows 11 Pro" (its QEMU runs in the machine's own scope)
     machine: (id) => {
       const m = monitor.machineNames([id])[id];
@@ -574,13 +573,15 @@ function shotPath() {
   try { fsMkdir(dir); } catch (e) { /* already there */ }
   return shotFreeName(dir, t('screenshots.fileName', { date: shotStamp(new Date()) }), (p) => { try { fsStat(p); return true; } catch (e) { return false; } });
 }
-// the person chose Don't Allow for this program: said once per try (Chrome asks again with every tab of its dialog)
-let castSaid = { who: '', at: 0 };
-function castRefused(who) {
-  const now = Date.now();
-  if (castSaid.who === who && now - castSaid.at < 15000) return;
-  castSaid = { who, at: now };
-  const app = castAsker({ who });
+// The person chose Don't Allow for this program: said once per try (Chrome asks again with every tab of its dialog). why:
+// 'unsaved', that answer couldn't be written down; 'many', it was cancelled so often that LordOS stops asking for a minute
+// (who '' then: a program that can't be told apart).
+const castSaid = new Map();
+function castRefused(who, why) {
+  if (!castNoticeDue(castSaid, `${why || ''}:${who}`, Date.now())) return;
+  const app = who ? castAsker({ who }) : t('shell.cast.unknownApp');
+  if (why === 'many') { notify({ label: app, icon: castIcon(who), title: t('shell.cast.manyTitle', { app }), body: t('shell.cast.manyBody') }); return; }
+  if (why === 'unsaved') { notify({ label: app, icon: castIcon(who), title: t('shell.cast.refusedTitle', { app }), body: t('shell.cast.unsavedBody') }); return; }
   notify({ label: app, icon: castIcon(who), title: t('shell.cast.refusedTitle', { app }), body: t('shell.cast.refusedBody', { choice: t('privacy.deny') }),
     actions: [{ id: 'settings', label: t('shell.cast.refusedChange'), run: () => wm.open('settings', { args: { section: 'privacy', page: 'screen', nonce: Date.now() } }) }] });
 }
@@ -588,7 +589,7 @@ function castIcon(who) {
   const w = String(who || '');
   const web = w.startsWith('desktop:') && !linuxAppOf(w.slice(8)) ? webOf(w.slice(8)) : null;
   if (web) return webAppIcon(web);
-  return (w.startsWith('desktop:') ? linuxAppOf(w.slice(8)) : w.startsWith('flatpak:') ? flatpakAppFor(w.slice(8)) : null)?.Icon || null;
+  return (w.startsWith('desktop:') ? linuxAppOf(w.slice(8)) : w.startsWith('flatpak:') ? flatpakAppOf(w.slice(8)) : null)?.Icon || null;
 }
 castNames({ app: castAsker, window: windowAppName, shotPath, icon: castIcon, refused: castRefused });
 

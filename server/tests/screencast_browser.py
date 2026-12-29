@@ -214,12 +214,16 @@ class Bench:
         self.hooks.send(c.encode())
         return self.hooks.recv(64).decode()
 
-    def click(self, x, y):
+    def click(self, x, y, button='btn'):
         self.hook(f'ptr {x} {y}')
         time.sleep(0.08)
-        self.hook('btn 0 1')
+        self.hook(button + ' 0 1')
         time.sleep(0.04)
-        self.hook('btn 0 0')
+        self.hook(button + ' 0 0')
+
+    def viewer_click(self, x, y):
+        """The same click by somebody who looks at the session from another place."""
+        self.click(x, y, 'vbtn')
 
     def picture(self, name):
         from PIL import Image
@@ -465,6 +469,25 @@ def case_late(p):
     return 'sharing monitor'
 
 
+def case_viewer(p):
+    """a remote viewer clicks a source, twice: refused, the chooser stays; the person at the computer picks"""
+    p.ask()
+    p.dialog('screen')
+    p.b.viewer_click(800, 240)
+    time.sleep(1)
+    p.b.picture('viewer-refused')
+    p.b.viewer_click(800, 240)
+    time.sleep(1)
+    if not p.b.chooser_up() or p.b.js('result') != 'asking':
+        p.wrong.append('the viewer\'s click answered')
+    p.chooser('share')
+    p.shares()
+    said = [ln.split('SCENE privacy ')[1] for ln in p.b.shell_log().splitlines() if 'SCENE privacy ' in ln][-3:]
+    if said[:2] != ['portal.viewer portal.viewer true'] * 2 or said[2:] != ['true true true']:
+        p.wrong.append(f'Privacy\'s value: {said}')
+    return 'sharing monitor'
+
+
 def case_stop(p):
     """Entire Screen, Stop sharing in LordOS's indicator, then Share: asked again"""
     p.ask()
@@ -500,7 +523,7 @@ def case_again(p):
 # the choosers each case may open: one for each question the person really is asked
 CASES = {'screen': (case_screen, 1), 'window': (case_window, 1), 'tab': (case_tab, 0), 'wander': (case_wander, 2), 'hint-window': (case_hint_window, 2),
          'hint-monitor': (case_hint_monitor, 1), 'back': (case_back, 2), 'different': (case_different, 2), 'cancel': (case_cancel, 1), 'slow': (case_slow, 1),
-         'again': (case_again, 3), 'stop': (case_stop, 2), 'late': (case_late, 2)}
+         'again': (case_again, 3), 'stop': (case_stop, 2), 'late': (case_late, 2), 'viewer': (case_viewer, 1)}
 
 
 def main():

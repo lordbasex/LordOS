@@ -8,6 +8,7 @@
 #include "js.h"
 #include "../sec/perms.h"
 #include "../sec/castperm.h"
+#include "../sec/viewerinput.h"
 #include "../cast/cast.h"
 #include "portal.h"
 #include "../media/mdroidcam.h"
@@ -68,11 +69,19 @@ static JSValue f_perm_set(JSContext *c, JSValueConst t, int argc, JSValueConst *
         if (st) JS_FreeCString(c, st);
         return js_throw_code(c, "hands.refused", NULL);
     }
-    int ok = named && p >= 0 && perm_set(app, (Perm)p, ns) == 0;
+    int screen = named && p == PERM_SCREEN && castperm_name_ok(app);
+    if (screen && ns != PERM_DENY && viewer_owns_input()) {     /* the person at this computer's, as the question is; refusing is anybody's */
+        JS_FreeCString(c, app);
+        JS_FreeCString(c, pn);
+        if (st) JS_FreeCString(c, st);
+        return js_throw_code(c, "portal.viewer", NULL);
+    }
+    int ok = named && p >= 0 && (screen ? castperm_set(app, ns == PERM_ALLOW ? CASTPERM_ALLOW : ns == PERM_DENY ? CASTPERM_DENY : CASTPERM_ASK)
+                                        : perm_set(app, (Perm)p, ns)) == 0;
     if (ok && droidcam) mdroidcam_changed();                    /* off: the camera is closed now */
     if (ok && ns != PERM_ALLOW) brokersrv_revoke(app, pn);      /* the isolated app releases the device instantly */
     if (ok && p == PERM_SHORTCUTS) wl_shortcuts_changed();      /* a window that holds them is told now */
-    if (ok && p == PERM_SCREEN) portal_cast_perm(app);          /* refused while it shares: it stops now */
+    if (screen) portal_cast_perm(app);                          /* refused while it shares: it stops now, saved or not */
     if (ok && p == PERM_IDLE) wl_idle_changed();                /* its notifications follow at once */
     if (ok && p == PERM_VR) drmlease_perm_changed();            /* a lease it no longer may hold is revoked now */
     if (app) JS_FreeCString(c, app);

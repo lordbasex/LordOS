@@ -86,6 +86,7 @@
 #include "../remote/greeterscale.h"
 #include "../remote/mirror.h"
 #include "../hw/hw.h"
+#include "../sec/viewerinput.h"
 #include "../sec/memguard.h"
 #include "../hw/hwscan.h"
 #include "../gpu/gpu.h"
@@ -629,13 +630,26 @@ static int cast_source(JSContext *c, JSValueConst v, CastSource *out) {
     return r;
 }
 
-/* lord.portal.cast(id, sources | null): the person's picks in the ScreenCast chooser (null or [] is Cancel) */
+/* What only the person at this computer answers (the first question, what is shared, a screenshot or a color): never an AI
+ * agent (hands.h) nor a remote viewer, that see it all the same (sec/viewerinput.h). */
+static int cast_barred(void) { return hands_agent_owns_input() || viewer_owns_input(); }
+#define PERSON_GUARD(c) do { HANDS_GUARD(c); if (viewer_owns_input()) return js_throw_code((c), "portal.viewer", NULL); } while (0)
+
+/* lord.portal.castMay() → true, or it throws why this input may not answer: asked before the chooser is taken away */
+static JSValue f_portal_cast_may(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    PERSON_GUARD(c);
+    return JS_TRUE;
+}
+
+/* lord.portal.cast(id, sources | null): the person's picks in the ScreenCast chooser (null or [] is Cancel, anybody's) */
 static JSValue f_portal_cast(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     if (argc < 1) return JS_UNDEFINED;
     int id = arg_int(c, argv[0], -1), n = 0, bad = 0;
     CastSource src[CAST_MAX_STREAMS];
     if (argc > 1 && JS_IsArray(c, argv[1])) {
+        PERSON_GUARD(c);
         uint32_t len = 0;
         JSValue lv = JS_GetPropertyStr(c, argv[1], "length");
         JS_ToUint32(c, &len, lv);
@@ -651,12 +665,12 @@ static JSValue f_portal_cast(JSContext *c, JSValueConst t, int argc, JSValueCons
     return JS_UNDEFINED;
 }
 
-/* lord.portal.castAllow(id, allow): the person's yes or no to the first question about the program of session id */
+/* lord.portal.castAllow(id, allow): the person's yes or no to the first question about the program of session id → false
+ * when it couldn't be saved (it holds until the session ends) */
 static JSValue f_portal_cast_allow(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
-    HANDS_GUARD(c);                         /* never on an AI agent's input */
+    PERSON_GUARD(c);
     (void)t;
-    if (argc >= 2) portal_cast_allow(arg_int(c, argv[0], -1), JS_IsBool(argv[1]) && JS_ToBool(c, argv[1]) == 1);
-    return JS_UNDEFINED;
+    return JS_NewBool(c, argc < 2 || portal_cast_allow(arg_int(c, argv[0], -1), JS_IsBool(argv[1]) && JS_ToBool(c, argv[1]) == 1));
 }
 
 /* lord.portal.castThumb(id, source): a picture of it for the chooser of session id (a lord.media id), or 0 */
@@ -681,13 +695,14 @@ static JSValue f_portal_cast_stop(JSContext *c, JSValueConst t, int argc, JSValu
 
 /* lord.portal.shot(id, source | null, path): the person's pick for an app's Screenshot request: { display } (a screen),
  * { node, also } (a window) or { display, area: { x, y, width, height } } (logical px), written as a new PNG at path (in
- * the home folder); null is Cancel */
+ * the home folder); null is Cancel, and so is a pick that isn't the person's at this computer (cast_barred: the chooser is gone
+ * by now; it asked castMay before) */
 static JSValue f_portal_shot(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     if (argc < 1) return JS_UNDEFINED;
     int id = arg_int(c, argv[0], -1);
     CastSource src;
-    if (argc < 3 || !JS_IsObject(argv[1]) || cast_source(c, argv[1], &src)) { portal_shot_chosen(id, NULL, NULL, NULL); return JS_UNDEFINED; }
+    if (argc < 3 || !JS_IsObject(argv[1]) || cast_barred() || cast_source(c, argv[1], &src)) { portal_shot_chosen(id, NULL, NULL, NULL); return JS_UNDEFINED; }
     int area[4], has = 0;
     JSValue a = JS_GetPropertyStr(c, argv[1], "area");
     if (JS_IsObject(a)) {
@@ -715,7 +730,7 @@ static JSValue f_portal_color(JSContext *c, JSValueConst t, int argc, JSValueCon
     if (argc < 1) return JS_UNDEFINED;
     int id = arg_int(c, argv[0], -1);
     CastSource src;
-    if (argc < 2 || !JS_IsObject(argv[1]) || cast_source(c, argv[1], &src)) { portal_color_chosen(id, NULL, 0, 0); return JS_UNDEFINED; }
+    if (argc < 2 || !JS_IsObject(argv[1]) || cast_barred() || cast_source(c, argv[1], &src)) { portal_color_chosen(id, NULL, 0, 0); return JS_UNDEFINED; }
     JSValue xv = JS_GetPropertyStr(c, argv[1], "x"), yv = JS_GetPropertyStr(c, argv[1], "y");
     portal_color_chosen(id, &src, arg_int(c, xv, -100000), arg_int(c, yv, -100000));
     JS_FreeValue(c, xv);
@@ -736,6 +751,7 @@ static const JSCFunctionListEntry portal_funcs[] = {
     JS_CFUNC_DEF("forgetShortcuts", 1, f_portal_forget_shortcuts),
     JS_CFUNC_DEF("pauseShortcuts", 1, f_portal_pause_shortcuts),
     JS_CFUNC_DEF("cast", 2, f_portal_cast),
+    JS_CFUNC_DEF("castMay", 0, f_portal_cast_may),
     JS_CFUNC_DEF("castAllow", 2, f_portal_cast_allow),
     JS_CFUNC_DEF("castThumb", 2, f_portal_cast_thumb),
     JS_CFUNC_DEF("castShown", 1, f_portal_cast_shown),

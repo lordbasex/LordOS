@@ -8,7 +8,8 @@
  * takes one short text command per message:
  *
  *   ptr X Y             the pointer moves to (X, Y), logical pixels: the remote desktop's injection (main.c)
- *   btn B 1|0           button B (0 left, 1 middle, 2 right) pressed or released, the same way
+ *   btn B 1|0           button B (0 left, 1 middle, 2 right) pressed or released, the same way, as the person at the computer
+ *   vbtn B 1|0          the same by a remote viewer (sec/viewerinput.h)
  *   wheel N             N wheel steps (+ up)
  *   key C 1|0           key C (an evdev code, 1 to 0x2ff) pressed or released, as the remote desktop types it (main.c's
  *                       remote_key): the window drag modifier's test (tests/moddrag_headless.sh) and the Machines harness
@@ -64,6 +65,7 @@ typedef struct {
     int  (*displays)(int n);                                     /* 0 when the frame was split into n displays */
     int  (*theme)(const char *bundle);                           /* 0 when the switch to that bundle was asked for */
     int  (*droid)(char *pkg, int n);                             /* the first Android window's `own` and package; -9: none */
+    void (*viewer_button)(int button, int down);
 } TestHooks;
 
 int  testhooks_start(const TestHooks *h);   /* after dropping privileges; 0 when the socket listens */

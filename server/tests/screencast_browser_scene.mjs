@@ -42,6 +42,13 @@ globalThis.__lordHw = (kind, data) => {
 };
 const cast = lord.portal.cast;
 lord.portal.cast = (id, sources) => { console.log('SCENE answer ' + Date.now() + ' ' + id + ' ' + JSON.stringify(sources || null)); return cast.call(lord.portal, id, sources); };
+// what the same click may do to Privacy's value for a program: a viewer may refuse, not allow
+const may = lord.portal.castMay;
+lord.portal.castMay = () => {
+  const set = (v) => { try { return lord.perms.set('desktop:bench', 'screen', v); } catch (e) { return String(e.code || e.message || e); } };
+  console.log('SCENE privacy ' + set('allow') + ' ' + set('ask') + ' ' + set('deny'));
+  return may.call(lord.portal);
+};
 console.log('SCENE ready');
 `;
 

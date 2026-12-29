@@ -17,7 +17,13 @@ int  castperm_tell(int pid, int pidfd, const char *scope, char *out, size_t n);
 /* a name a decision may be kept under (Settings > Privacy hands it back): "desktop:<id>" or "flatpak:<id>", plain characters */
 int  castperm_name_ok(const char *who);
 int  castperm_get(const char *who);
+/* 0, or -1 when it couldn't be written down: it holds all the same until the session ends (a no for any name; the rest only
+ * for one castperm_name_ok takes). */
 int  castperm_set(const char *who, int state);
+/* Reads which package brought what, on a thread of its own and only when it changed: ahead of the calls above and
+ * launchid_of, that need it (a start script, a program not told apart while some app is refused: castperm_any_no). */
+void castperm_ready(void);
+int  castperm_any_no(void);
 /* Refused by the person. who: the name known ("" none); sure: castperm_tell said it. 1 and the refused app in out (for the
  * notice), or 0. A no goes further than the name: with sure, every entry that starts the same program (Chrome's package
  * brings two); without it, whatever name the process has, by the file it runs: the refused app's own program, or one its

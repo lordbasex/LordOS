@@ -18,10 +18,11 @@ static int checks, fails;
 #define CHECK(x) do { checks++; if (!(x)) { fails++; printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #x); } } while (0)
 
 /* "chrome" starts a script (its program is another file, sleep, of the same package); "chrome2" starts the same script;
- * "tail" and "tail2" are one package with two programs; "home" is no system entry */
+ * "tail" and "tail2" are one package with two programs; "home" is no system entry; "-odd" isn't a name
+ * permisos.json keeps */
 static const struct { const char *id, *prog; } apps[] = {
     { "chrome", "/usr/bin/chrome-start" }, { "chrome2", "/usr/bin/chrome-start" },
-    { "tail", "/usr/bin/tail" }, { "tail2", "/usr/bin/tail2" }, { "alone", "/usr/bin/yes" } };
+    { "tail", "/usr/bin/tail" }, { "tail2", "/usr/bin/tail2" }, { "alone", "/usr/bin/yes" }, { "-odd", "/usr/bin/yes" } };
 #define NAPPS ((int)(sizeof apps / sizeof apps[0]))
 int apps_system_program(const char *id, char *out, size_t n) {
     for (int i = 0; i < NAPPS; i++) if (!strcmp(apps[i].id, id)) { snprintf(out, n, "%s", apps[i].prog); return 0; }
@@ -98,6 +99,41 @@ int main(void) {
     CHECK(castperm_set("desktop:chrome", CASTPERM_ASK) == 0 && !denied("", 0, other));
     /* one package, two programs: told apart, only the refused one; not told apart, the file's package */
     CHECK(castperm_set("desktop:tail2", CASTPERM_DENY) == 0 && !denied("desktop:tail", 1, tl) && denied("", 0, tl) && denied("desktop:tail2", 1, tl));
+
+    CHECK(castperm_set("desktop:tail2", CASTPERM_ASK) == 0 && !castperm_any_no());
+
+    /* ---- the app's own package, for a start script that became a program (launchid.c asks) ---- */
+    CHECK(launchid_own("chrome", "/usr/bin/sleep") && launchid_own("chrome2", "/usr/bin/sleep") && !launchid_own("chrome", "/usr/bin/tail") && !launchid_own("tail", "/usr/bin/sleep"));
+    CHECK(!launchid_own("alone", "/usr/bin/yes") && !launchid_own("home", "/usr/bin/sleep") && !launchid_own("", "/usr/bin/sleep"));   /* no package's, no system entry */
+
+    /* ---- an answer that can't be written down holds until the session ends ---- */
+    snprintf(p, sizeof p, "%s/.config/lordos", home);
+    CHECK(chmod(p, 0500) == 0);
+    if (geteuid() != 0) {                   /* root writes there all the same */
+        CHECK(castperm_set("desktop:chrome", CASTPERM_DENY) == -1 && castperm_get("desktop:chrome") == CASTPERM_DENY && castperm_any_no());
+        CHECK(denied("desktop:chrome", 1, sl) && denied("", 0, other) && !strcmp(out, "desktop:chrome") && denied("desktop:chrome2", 1, sl));
+        CHECK(castperm_set("desktop:chrome", CASTPERM_ALLOW) == -1 && castperm_get("desktop:chrome") == CASTPERM_ALLOW && !denied("", 0, other));
+    }
+    CHECK(chmod(p, 0700) == 0);
+    CHECK(castperm_set("desktop:chrome", CASTPERM_ASK) == 0 && castperm_get("desktop:chrome") == CASTPERM_ASK && !castperm_any_no());      /* written now: nothing is held */
+    /* a name permisos.json doesn't keep */
+    CHECK(castperm_set("desktop:-odd", CASTPERM_DENY) == -1 && castperm_get("desktop:-odd") == CASTPERM_DENY && denied("desktop:-odd", 1, sl) && castperm_any_no());
+    CHECK(denied("desktop:alone", 1, ye) && !strcmp(out, "desktop:-odd") && !denied("", 0, tl));         /* it reaches the same program too */
+    CHECK(castperm_set("desktop:-odd", CASTPERM_ALLOW) == -1 && castperm_get("desktop:-odd") == CASTPERM_ASK && !castperm_any_no());    /* never a yes for it */
+    char many[32];
+    for (int i = 0; i < 200; i++) { snprintf(many, sizeof many, "desktop:-y%d", i); castperm_set(many, CASTPERM_DENY); }
+    CHECK(castperm_get("desktop:-y0") == CASTPERM_ASK && castperm_get("desktop:-y137") == CASTPERM_DENY && castperm_get("desktop:-y199") == CASTPERM_DENY);
+    for (int i = 0; i < 200; i++) { snprintf(many, sizeof many, "desktop:-y%d", i); castperm_set(many, CASTPERM_ASK); }
+    CHECK(!castperm_any_no());
+    char huge[200];
+    memset(huge, 'x', sizeof huge); memcpy(huge, "desktop:", 8); huge[sizeof huge - 1] = 0;
+    CHECK(castperm_set(huge, CASTPERM_DENY) == -1 && castperm_get(huge) == CASTPERM_ASK && castperm_set("", CASTPERM_DENY) == -1 && castperm_get("") == CASTPERM_ASK);
+
+    /* ---- the lists read ahead, on another thread: the same answers ---- */
+    CHECK(castperm_set("desktop:chrome", CASTPERM_DENY) == 0);
+    castperm_ready();
+    for (int i = 0; i < 50; i++) { CHECK(denied("", 0, other) && !denied("", 0, tl)); usleep(1000); }
+    CHECK(castperm_set("desktop:chrome", CASTPERM_ASK) == 0);
 
     lists(0);
     close(fd); close(fo);

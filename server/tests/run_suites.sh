@@ -303,6 +303,9 @@ EOF
     else skip "portal-gs-test" "dbus-daemon"; fi
     if have dbus-daemon; then run "portal-cast-test (ScreenCast restore token, Screenshot, FileChooser lending)" build/portal-cast-test
     else skip "portal-cast-test" "dbus-daemon"; fi
+    if ! have dbus-daemon; then skip "portal-id-test" "dbus-daemon"
+    elif [ ! -x /usr/lib/systemd/systemd-socket-proxyd ]; then skip "portal-id-test" "systemd-socket-proxyd (systemd)"
+    else run "portal-id-test (which program asks for the screen, with real processes over a private bus)" build/portal-id-test; fi
     if have dbus-daemon; then run "portal-open-test (OpenURI.OpenFile, FileManager1 and lord-open over a private bus)" build/portal-open-test
     else skip "portal-open-test" "dbus-daemon"; fi
     if have dbus-daemon; then run "webalive-test (a web app that hangs is started again, over a private bus)" build/webalive-test

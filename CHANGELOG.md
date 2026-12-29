@@ -39,16 +39,20 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   "Allow Google Chrome to share your screen?", yes or no, with its name and icon. After that the person only chooses what to show.
   - **The whole name.** The question and the chooser say "OBS Studio", and the menu bar no longer calls OBS "Studio" (it says "OBS"). A web app has its own name and icon there.
   - **One click to choose.** "Which screen do you want to show?", with a picture of each: a click shares it, with no second button. Two monitors side by side are called left and right.
-    A click in the first moments isn't taken, because it was meant for what was under it. A program that asks for several things at once keeps the Share button.
+    A click in the first moments isn't taken, because it was meant for what was under it, and the list stays still while it is open. A program that asks for several things at once keeps the Share button.
   - **"Don't allow" is kept, and said.** The program is refused from then on, also its screenshots, however it was started, and what it was sharing ends. A notice says why it can't share, with a button to change it.
+    If the answer can't be written down, it holds until the session ends and that is said.
+  - **Only you answer.** Someone connected from another computer sees the question and can't answer it, nor can an AI agent. With the session locked every request is refused. A program that insists after
+    three cancelled choosers in a minute waits a minute, and a notice says so.
   - **Settings → Privacy, Screen Recording,** lists those programs: Choose each time, or Don't allow.
   - **Which program it is, for sure.** LordOS keeps a handle of the very process it started from the Dock, the launcher or a link, and compares it with the one the session bus names. Chrome was
-    "an unknown program" until now because it leaves the place LordOS knew it by. One started from a terminal, one with an entry in the home folder and one that is still a script (Python apps)
+    "an unknown program" until now because it leaves the place LordOS knew it by. One started from a terminal, one with an entry in the home folder and one that is a script (Python apps, Steam)
     are still unknown: each request shows the chooser with its warning, and no permission is kept for them. A Flatpak app is known by its sandbox.
   - **What it isn't.** Allowing never shows anything by itself, the chooser is always there. The limits, such as a program that changed Chrome's own files in the home folder, are in docs/LINUX-APP-PERMISSIONS.md.
   - Tried with Google Chrome 159 in a virtual machine with two monitors: opened from the Dock and from a terminal, refused while it shared, its file replaced while it ran, a second Chrome started with
-    debugging options, and a monitor plugged in and out during a share. Not tried on a Raspberry Pi, nor with Firefox, OBS or Zoom.
-  - Tests: `build/launchid-test`, `build/castperm-test`, `build/portal-cast-test`, `tests/screencast_model_test.mjs`, `tests/screencast_scene.mjs`, `tests/privacy_model_test.mjs`.
+    debugging options, and a monitor plugged in and out during a share. Also with Firefox ESR 153 and OBS Studio 30.2. Not tried on a Raspberry Pi, nor with Zoom.
+  - Tests: `build/launchid-test`, `build/castperm-test`, `build/portal-cast-test`, `build/portal-id-test` (real processes over a private bus, and a thousand requests), `build/castsm-test`, `build/viewerinput-test`,
+    `tests/screencast_browser.py` (a real Chrome, fourteen cases), `tests/screencast_model_test.mjs`, `tests/screencast_scene.mjs`, `tests/privacy_model_test.mjs`.
 
 ### Fixed
 

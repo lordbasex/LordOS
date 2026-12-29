@@ -104,7 +104,8 @@ This is why "allowed" must never mean "sees the screen when it likes".
 
 lord-server starts every program opened from the Dock, the launcher or a link. It keeps a **pidfd** of that very process with its app id.
 A request is that app's only if the bus's own pidfd of the connection (`GetConnectionCredentials`, `ProcessFD`) names the same process,
-still alive before and after the check.
+still alive before and after the check. The same goes for a scope, a Flatpak's too: it is read by the process's number, so it counts only while the
+pidfd still names that number.
 
 - Leaving the scope doesn't matter: the process is the same. Chrome's start script becomes Chrome with `exec`, in the same process
   (read in the script, and confirmed in the VM).
@@ -117,14 +118,18 @@ still alive before and after the check.
 - the entry is the system's (`/usr/share/applications`), not one in the home folder, which today wins over it;
 - what it starts, by its resolved path, belongs to root, in folders only root can write. An entry that starts through `env`, a shell
   (`sh -c`), `flatpak`, `pkexec` or `xdg-open` isn't recognised;
-- the environment of the launch has no variable that loads code or changes what is run: `LD_*`, `GTK_MODULES`, `GTK_PATH`,
-  `GTK_EXE_PREFIX`, `GIO_EXTRA_MODULES`, `GIO_MODULE_DIR`, `NODE_*`, `ELECTRON_*`, `CHROME_*`, `CHROMIUM_*`, `PYTHON*`, `PERL*`, `BASH_ENV`,
-  `ENV`, `VK_*`, `GST_PLUGIN*`, `MOZ_*` except the session's own `MOZ_ENABLE_WAYLAND=1`, and others (the list is in `server/src/sec/launchid.c`). It is checked, not cleaned: a launch that has one works as always and isn't recognised;
-- when it asks, the process runs a program file of root's that isn't an interpreter. If the entry starts a script, it must have become
-  another program by then (Chrome, Chromium and Firefox do). So a script that goes on into a file of the home folder (Steam's) isn't
-  recognised, nor is a Python application: asked each time, as today.
+- if that is a script, only a **plain shell script**: its first line names `sh`, `dash` or `bash` by a path of root's, with no option but `-e`, `-u` and `-x`. Google
+  Chrome's (`#!/bin/bash`) and Debian's Chromium's (`#!/bin/sh`) are. One that goes by `env`, or of another interpreter (Python, Perl, Node), isn't recognised;
+- the environment of the launch has no variable that loads code or changes what is run: `LD_*`, `GCONV_PATH`, `LOCPATH`, `GLIBC_TUNABLES`, `SHELLOPTS`, `BASH_ENV`, `ENV`,
+  `GTK_MODULES`, `GTK_PATH`, `GTK_EXE_PREFIX`, `GIO_EXTRA_MODULES`, `GIO_MODULE_DIR`, `GI_TYPELIB_PATH`, `NODE_*`, `ELECTRON_*`, `CHROME_*`, `CHROMIUM_*`, `PYTHON*`,
+  `PERL*`, `VK_*`, `LIBVA_DRIVER*`, `SPA_*`, `GST_PLUGIN*`, the folders of sound and video plugins, `MOZ_*` except the session's own `MOZ_ENABLE_WAYLAND=1`, and others (the
+  list is in `server/src/sec/launchid.c`), and its `PATH` has only folders of root's. It is checked, not cleaned: a launch that has one works as always and isn't recognised.
+  A LordOS session has none of them: `lord-sessiond` writes its environment from nothing (`server/src/remote/sess.c`);
+- when it asks, the process runs **the very program the entry started** or, if that was a script, a program of root's that **the entry's own Debian package brought** and that isn't an
+  interpreter. Chrome and Chromium pass. A script that becomes a program of another package, or a file of the home folder, isn't recognised: asked each time.
 
-A Flatpak program the launcher started passes by its root-owned scope.
+A Flatpak program the launcher started passes by its root-owned scope. An ordinary program's scope alone doesn't say who it is: the chooser calls it "an unknown
+program". The one exception is a web app of LordOS's own, whose scope no other entry can take (`lordos-web-…`, `app_scope_reserved`); it is named in the chooser, and nothing is kept for it.
 
 **If anything fails**, the program is unknown: today's chooser, nothing remembered. It happens with a Chrome started from a terminal, or
 one that restarted itself after an update.
@@ -133,6 +138,10 @@ one that restarted itself after an update.
 refused app's entry, or one its Debian package brought. Every entry that starts the same program counts as one (Chrome's package installs
 two). Blocking by mistake costs a click; allowing by mistake costs the screen. A program whose package leaves the running file to another
 package isn't found that way when it is started from a terminal: it gets the chooser with the warning.
+
+**What it costs.** To know what a package brought, `dpkg`'s lists are read: 16 MB in 2185 files on a PC with an NVMe disk, 0.3 s when none is in memory, 14 ms when they are, and
+nothing afterwards (kept until a package changes). So as not to hold the desktop up, a thread reads them ahead with the lowest disk priority, when a program that starts with a script is opened and when one asks for the
+screen while there is a *Don't allow*. Not measured on a Raspberry Pi.
 
 #### Ways around it that were looked at
 
@@ -164,7 +173,11 @@ All were tried on 2026-12-29. "VM" is a virtual machine with two monitors, LordO
 | A process that isn't its child can't trace it, write its memory or take a descriptor | by hand, `ptrace_scope` 1 | refused |
 | The running Chrome gets a second `google-chrome` with those switches | VM | no port, no extension, no share |
 | An entry in the home folder, one with `env`, one with `sh -c`, a program in the home folder, a script that stays a script: unknown | `launchid-test` | passes |
-| Each variable of the list: unknown. What the session itself sets: recognised | `launchid-test` | passes. The first VM run found that the list refused the session's own variable, and so every program |
+| A plain shell script that becomes a program of its own package: recognised. Of another package, through `env`, of another interpreter, with other options: unknown | `launchid-test`, `portal-id-test` | passes |
+| The rule and the portal together, over a bus, with real processes that ask: recognised once, unknown when someone else started the same program, a refusal reaches both | `portal-id-test` | passes |
+| The process ended before its scope is read, or while it is being read: unknown, and nothing is lent to it | `portal-cast-test` | passes |
+| A thousand requests, shares and screenshots: the same open files before and after | `portal-id-test` | passes |
+| Each variable of the list, and a `PATH` with a folder that isn't root's: unknown. What the session itself sets: recognised | `launchid-test` | passes. The first VM run found that the list refused the session's own variable, and so every program |
 | Chrome's file replaced while it runs, as an update does: still recognised | VM | as written |
 | *Don't allow* while it shares: the share ends, the next request is refused with a notice, also for a Chrome started from a terminal | VM, `castperm-test`, `portal-cast-test` | as written. The VM found that the terminal's Chrome wasn't reached at first |
 | A second display plugged in while sharing: only the first is still shared; the shared one unplugged: the share ends | VM | as written |
@@ -190,13 +203,15 @@ permission covers it.
 **The chooser** (`04-elegir-ventana`, `06-elegir-pantalla`) comes after, in one place, once:
 
 - it shows only what was asked for: windows, or screens;
-- **one click shares.** No second button. Clicks in its first 600 ms are ignored, so a click meant for Chrome's dialog can't
-  choose by accident;
+- **one click shares.** No second button. A click counts only after 600 ms on screen without any other click, counted from when it is drawn with its pictures, so one meant for
+  Chrome's dialog, or the second of a double click, can't choose by accident. *Allow* and *Don't Allow* have the same guard;
+- **what it lists doesn't move.** The windows and screens are those of the moment it opened. One that closes stays in its place, dimmed, and can't be picked; one that opens later isn't added;
 - Chrome is named, with its icon (2.3), instead of "An unknown program". For a program without an identity, today's text and warning stay;
 - then Chrome shows the picture in its own dialog, and its *Share* starts the call (`05-elegida-en-chrome`, `07-compartiendo`).
 
 **Don't Allow** answers the program "cancelled", and LordOS says so once, with a button to change it (`09-no-permitido`,
-`13-cambiar-lo-no-permitido`). Without that note the person sees a Chrome that "doesn't work".
+`13-cambiar-lo-no-permitido`). Without that note the person sees a Chrome that "doesn't work". If it can't be written down (a full disk), it holds until the session ends, what
+the program was sharing ends all the same, and a notice says so.
 
 ### 3.2 Could Chrome show the list itself, as on a Mac?
 
@@ -308,24 +323,30 @@ work with its own review.
 - **Precedence:** a restriction always wins over an *allow*. *Don't allow* is checked before anything is drawn.
 - **Agents:** the first question, the chooser and Privacy's values are the person's only (`handsFinal`, and the shell's dialogs already
   refuse injected input). An agent's click never counts as the recent click of 3.3.
-- **Locked, or the login screen:** refused, never kept for later. Locking ends the shares and forgets the tokens, as now.
-- **Remote viewers:** they see the question and can't answer it.
-- **Insisting:** one question at a time; after *Don't Allow* there are no more. A program without an identity can't be remembered, so
-  after three cancelled choosers in a minute LordOS answers "cancelled" alone for a minute.
-- **Names:** the name and the icon come from the system's entry of the app LordOS started, never from the program.
+- **Locked, or the login screen:** refused at once, never kept for later. Locking ends the shares, closes a question or a chooser that was up, and forgets the tokens.
+- **Remote viewers:** they see the question and the chooser and can't answer them (`server/src/sec/viewerinput.h`: whose each press is comes from where it entered). Their click leaves
+  everything as it is, with a line that says why. They can cancel, which keeps nothing. So a session used only from another computer can't share its screen through a program.
+- **Insisting:** one question at a time; after *Don't Allow* there are no more. After three choosers cancelled in a minute (screenshots count too) LordOS answers "cancelled" alone for
+  a minute, and says so once. The count is each program's own; all the ones that can't be told apart share one. Choosing something starts it again.
+- **Names:** the name and the icon come from the system's entry of exactly the app LordOS started (a Flatpak's, from the entry it exports), never from the program, a window class, a
+  similar id or an entry of the home folder.
 
 ### Text for AGENTS.md (proposed, to add to the approved entry)
 
 > - **How the program is told apart (LINUX-APP-PERMISSIONS.md 2.3).** Only the process `lord-server` itself started, kept as a pidfd with
 >   its app id and compared with the bus's own pidfd of the caller (`GetConnectionCredentials`, `ProcessFD`): the same process, alive before
 >   and after the check. All of these too: a system entry (`/usr/share/applications`); a program and folders only root can write; not through
->   `env`, a shell, `flatpak`, `pkexec` or `xdg-open`; no variable in the launch that loads code (`LD_*`, `GTK_MODULES`, `NODE_*`, `CHROME_*` and
->   the rest of that list); and, when it asks, a program file of root's that isn't an interpreter. Or a Flatpak app's root-owned scope.
->   If any fails, it is an unknown program: the chooser, no question, nothing remembered. Never allow by the path of `/proc/<pid>/exe`
+>   `env`, a shell, `flatpak`, `pkexec` or `xdg-open`; a script only if it is a plain shell one (`sh`, `dash` or `bash` by a path of root's); no variable in the
+>   launch that loads code (`LD_*`, `GTK_MODULES`, `NODE_*`, `CHROME_*` and the rest of that list) and a `PATH` with only root's folders; and, when it asks, the
+>   very program the entry started or, after a script, one of root's that the entry's own Debian package brought and that isn't an interpreter. Or a Flatpak app's
+>   root-owned scope, read with the pidfd checked before and after.
+>   If any fails, it is an unknown program: the chooser with its warning, no question, nothing remembered (a LordOS web app, by its reserved scope, is named). Never allow by the path of `/proc/<pid>/exe`
 >   alone (it names a file, not who started it), a scope name chosen by the program, `appid_of_lineage`, an app_id, a title or a
 >   process name.
 >   *Allow* means only that the chooser may open. *Deny* and every restriction win, and *deny* also matches the same program started another
->   way, by its file. **Its limit, said beside the value and in the docs:** it doesn't see a program that was prepared before it started
+>   way, by its file; one that couldn't be saved holds for the session.
+>   The question, the chooser and Privacy's values are answered only by the person at the computer: not an agent (`HANDS_GUARD`), not a remote viewer
+>   (`viewer_owns_input`), not a click in the first 600 ms. Locked or away: refused, never kept. Three choosers cancelled in a minute: a minute of "cancelled". **Its limit, said beside the value and in the docs:** it doesn't see a program that was prepared before it started
 >   (its profile, a library named in a file of the home folder).
 
 ## 5. macOS 26's list, one by one

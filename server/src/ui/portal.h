@@ -50,7 +50,7 @@ int  portal_shortcuts_forget(const char *app);
 void portal_cast_chosen(int id, const CastSource *src, int n);
 /* The answer to the first question about a program ("first" in the event): kept; allow lets the same request go on to the
  * chooser, deny ends it. portal_cast_perm: app's "screen" permission changed in Settings: a refused one stops sharing now. */
-void portal_cast_allow(int id, int allow);
+int  portal_cast_allow(int id, int allow);     /* 1, or 0 when the answer couldn't be saved (it holds until the session ends) */
 void portal_cast_perm(const char *app);
 void portal_cast_shown(int id);
 void portal_cast_stop(int id);

@@ -398,9 +398,17 @@ export function linuxAppFor(appId) {
     a.desktopId.toLowerCase().endsWith(`.${want}`)) || null;
 }
 
-// The installed app with exactly this .desktop id, for a permission: linuxAppFor also matches a window class, which any
-// entry may claim, so there it is only the second choice.
-export const linuxAppOf = (id) => linuxAppFor(id) && (linux.get().find((a) => a.desktopId === id) || linuxAppFor(id));
+// The names of who asks for a permission (lord-server's verified id): only the system's entry with exactly this id, never
+// one of the home folder, that any program writes, nor by a window class or the end of an id, that any entry claims. null:
+// it goes by its id. linuxAppFor and flatpakAppFor are for windows.
+export function linuxAppOf(id) {
+  if (!linux.get().length) refreshApps();
+  return linux.get().find((a) => a.desktopId === id && a.user !== true) || null;
+}
+export function flatpakAppOf(id) {
+  if (!flatpak.get().length) refreshApps();
+  return flatpak.get().find((a) => a.flatpakId === id) || null;
+}
 
 // Short label of a Linux app, for the shell (menu bar, Dock, notifications). If the (translated)
 // Name contains, as whole words, the untranslated Name or the app's id, only those words:

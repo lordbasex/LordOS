@@ -1044,6 +1044,7 @@
   "theme.notAllowed": "{call} ei ole yhteisön teemojen käytettävissä",
   "theme.noHost": "Työpöytätyylin LordOS-osa puuttuu",
   "hands.refused": "Vain sinä voit tehdä tämän: tekoälyagentin syöte ei koskaan",
+  "portal.viewer": "Tähän voi vastata vain tietokoneen ääressä, ei etäyhteydellä",
   "install.diskTooManyParts": "Levyllä on liian monta osiota, jotta asennusohjelma voisi luetella ne",
   "install.warningNotAcknowledged": "Levyn varoitukset ovat muuttuneet tai kaikkia ei ole luettu: etsi levyt uudelleen ja lue jokainen",
   "cloud.parentDown": "Odotetaan tiliä, jossa tämä salattu kansio on.",
