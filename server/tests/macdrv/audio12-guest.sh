@@ -274,9 +274,11 @@ W
     is "it wakes up and plays" spk 1
     clean "runtime sleep"
     for s in $(cat /sys/power/state); do case $s in mem | freeze)
+        sync	# going to sleep waits for the disk: on a busy computer the player would be over by then, and an idle chip stays asleep
         do_ clear; do_ forget
-        /data/attack 0 play 14 > /tmp/a 2>&1 & A=$!; sleep 2; is "$s: playing" amp 1
+        /data/attack 0 play 20 > /tmp/a 2>&1 & A=$!; sleep 2; is "$s: playing" wait_amp 1 25
         echo devices > /sys/power/pm_test; echo $s > /sys/power/state
+        is "$s: it was still playing" kill -0 $A
         is "$s: the chip forgot everything, its id too" grep -q FORGOT $F/log
         is "$s: the serial port is set again" [ "$(st port)" = "00c4 0baa 0c04 1000 0034" ]
         wait $A; r=$?; cat /tmp/a
@@ -290,7 +292,7 @@ W
 
     echo "-- taking the driver away while it plays"
     do_ clear; H=$(basename /sys/bus/hdaudio/devices/*)
-    /data/attack 0 play 6 > /dev/null 2>&1 & sleep 2; is "playing" amp 1
+    /data/attack 0 play 10 2>&1 & sleep 2; is "playing" wait_amp 1 25
     echo $H > /sys/bus/hdaudio/drivers/$M/unbind; is "unbound: off" amp 0
     wait; is "still off" amp 0
     clean unbind
@@ -324,7 +326,7 @@ W
     clean "again and again"
 
     echo "-- turning off while it plays"
-    card_on; do_ clear; /data/attack 0 play 60 > /dev/null 2>&1 & sleep 2; is "playing" amp 1
+    card_on; do_ clear; /data/attack 0 play 60 > /dev/null 2>&1 & sleep 2; is "playing" wait_amp 1 25
     ;;
 control)
     # does the referee see a bad driver? The same source with one protection taken out each time
@@ -345,7 +347,7 @@ control)
         [ $m != jack ] || { spk 1; do_ plug-lost; }
         [ $m != readback ] || do_ "lose-off 2"
         if [ $m = sleep ]; then
-            /data/attack 0 play 10 > /dev/null 2>&1 &
+            sync; /data/attack 0 play 20 > /dev/null 2>&1 &
             wait_amp 1 25; echo "before it sleeps: amplifiers $(st amp)"; do_ forget; echo devices > /sys/power/pm_test; echo freeze > /sys/power/state
             grep -q FORGOT $F/log || bad "sleep: the computer didn't sleep"
         else /data/attack 0 play 2 > /dev/null 2>&1 & fi

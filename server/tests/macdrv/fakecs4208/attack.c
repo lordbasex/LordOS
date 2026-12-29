@@ -101,6 +101,10 @@ static int play(int secs)
 			/* EIO: a busy host made QEMU's sound card stand still for a moment */
 			if (errno != EPIPE && errno != ESTRPIPE && errno != EBADFD && !(errno == EIO && stalls++ < 20))
 				return perror("attack: write"), 1;
+			if (errno == EIO) {	/* it still counts as running, and a running stream can't be prepared */
+				fprintf(stderr, "attack: the sound card stood still (%d)\n", stalls);
+				ioctl(fd, SNDRV_PCM_IOCTL_DROP);
+			}
 			if (ioctl(fd, SNDRV_PCM_IOCTL_PREPARE))
 				return perror("attack: prepare again"), 1;
 		}
