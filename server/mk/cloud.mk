@@ -26,6 +26,15 @@ build/vcloud-test: tests/vcloud_test.c $(VCLOUDP_SRC) $(CLOUD_CORE_SRC) src/vaul
 	$(CC) $(CPPFLAGS) -DCLOUD_TEST $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=c11 -o $@ tests/vcloud_test.c $(VCLOUDP_SRC) $(CLOUD_CORE_SRC) -lpthread -lcrypt -lm
 	./$@ || { rm -f $@; exit 1; }
 
+# …and the rest of it: its threads, its record and the files on their way, against a pretend rclone service. With a real one (its accounts are folders):
+# ./build/vcloud-e2e --rclone <program>
+test: build/vcloud-e2e
+VCLOUD_SRC := src/vault/vcloud.c $(filter-out src/pkg/crypto.c,$(VCLOUDP_SRC)) $(filter-out $(CLOUD_CORE_SRC),$(VPLACE_SRC)) $(CLOUD_CORE_SRC)
+build/vcloud-e2e: tests/vcloud_e2e.c tests/test_home.h $(VCLOUD_SRC) src/vault/vcloudp.h src/vault/vcloud.h src/vault/vplace.h $(wildcard src/cloud/*.h)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -DCLOUD_TEST -DVPLACE_TEST $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=c11 -o $@ tests/vcloud_e2e.c $(VCLOUD_SRC) -lpthread -lcrypt -lm
+	ASAN_OPTIONS=detect_leaks=0 ./$@ || { rm -f $@; exit 1; }
+
 # the same code on its own, driven by tests/cloud_integration.sh against a local WebDAV server (built by make test,
 # run by hand: sh tests/cloud_integration.sh build <rclone>)
 test: build/cloud-harness
