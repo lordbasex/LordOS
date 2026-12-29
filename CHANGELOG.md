@@ -82,6 +82,22 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   in use lacks a driver that LordOS builds, the newest kernel that has it stays as well. In a small `/boot` of its own that wouldn't have
   room for the next version even without the older ones, the previous one goes too. Removing `linux-headers-amd64` takes the kernels'
   headers with it. Test: `build/pkg-test`.
+- **Sharing the screen from Google Chrome or Chromium asks once.** In a call (Google Meet, for example), LordOS's chooser opened twice for one share of the
+  screen, and three times when Chrome's own dialog passed by its Window tab.
+  - **Why.** Chrome shares once to show a preview in its dialog, closes it when Share is pressed and asks again a moment later. LordOS already remembered the choice for such a
+    second request, but only for an app it can verify, and Chrome moves its main process out of the place LordOS verifies it by, so for LordOS it is an unknown program.
+  - **What changed.** What the person chose is remembered for a few seconds and only once for a program LordOS can't verify too: only for the same connection of that program to the session bus, only for the
+    same screen or window, for 30 seconds from the choice and at most 5 once the preview is closed. Another program can't use it. Stop, a lock, a user switch and the program leaving
+    forget it, "No screen capture" is checked first, and the indicator shows the share as always.
+  - **The same times for every program.** An app LordOS can verify (a Flatpak browser, OBS) had 10 seconds from the choice; it now has the same 30, and at most 5 once it
+    closes that share.
+  - **What still asks.** Each of the tabs of Chrome's dialog that is opened (Window, Entire Screen) and "Choose a different screen" ask, because there is something else to choose; and
+    Share asks again when more than 30 seconds went by.
+  - Tests: `build/castsm-test`, `build/portal-cast-test`; with a real browser in a headless session of its own, `tests/screencast_browser.py`.
+- **LordOS's own tests can't reach the desktop they are run on.** Started by hand without a private session bus, a test's requests (a screen share, a file dialog, notifications)
+  went to the running desktop. The tests that speak on a session bus now start one of their own whatever they are given; the tools that need the bus they are given stop at once when it is the
+  session's or a desktop already serves it; what needs a real session runs only in a virtual machine; and `make` and `tests/run_suites.sh` drop the session from the environment. Nothing turns it
+  off (`tests/privbus.h`, `tests/privbus.sh`); `tests/privbus_test.sh` checks each one against a stand-in for the desktop, and that no new test comes without it.
 - **Half a second after a window opens, what moves no longer skips frames.** A video or an animation could stop for an instant then, more on a slow
   computer: a frame came 47 ms late in one of eight tries on a test computer. LordOS was noting down where the window was and what was open, and told
   some 90 parts of the desktop (the menus, the cube, the keyboard, the widgets…) that the settings had changed, though none of them shows either. Now they aren't told.

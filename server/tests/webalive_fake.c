@@ -5,6 +5,7 @@
  * WebKit process that left the group: the restart must end it too) and writes its own pid to $HOME/start-<app>-<pid>
  * and the child's to $HOME/child-<pid>. Built by mk/webapps.mk as build/webalive-fake. */
 #include "../src/vault/dbus.h"
+#include "privbus.h"
 #include "../src/web/webreg.h"
 
 #include <fcntl.h>
@@ -29,6 +30,7 @@ static void put_pid(const char *path, pid_t pid) {
 }
 
 int main(int argc, char **argv) {
+    privbus_only("webalive-fake", 0);
     if (argc != 5 || strcmp(argv[1], "--app") || strcmp(argv[3], "--profile")) return 2;
     const char *home = getenv("HOME");
     if (!home) return 2;

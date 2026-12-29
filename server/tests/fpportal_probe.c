@@ -11,6 +11,7 @@
  *   fpportal-probe spawn-usr DIR     Flatpak.Spawn with usr-fd DIR: refused unless the app is Steam
  * Prints "PROBE ok ..." or "PROBE fail ..." lines; exit 0 when every check held. */
 #include "vault/dbus.h"
+#include "privbus.h"
 
 #include <fcntl.h>
 #include <poll.h>
@@ -87,6 +88,7 @@ static int request(const char *iface, const char *member, const char *sig, DBuf 
 }
 
 int main(int argc, char **argv) {
+    privbus_only("fpportal-probe", 1);           /* in a real sandbox of a virtual machine, its bus is the session's */
     if (argc < 2) { fprintf(stderr, "usage: fpportal-probe open SIBLING | save | shot | color | spawn-usr DIR\n"); return 2; }
     int fd = dbus_connect_session();
     if (fd < 0 || dbus_open_fds(&c, fd, 3000)) { printf("PROBE fail no session bus\n"); return 1; }

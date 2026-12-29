@@ -2,6 +2,8 @@
 # No libdrm, libinput, X11 or WebKit; the Wayland compositor (src/wl) and the terminal (src/term) are our own.
 CC      ?= cc
 CFLAGS  ?= -O2 -g
+# a test never reaches the desktop it is run on (tests/privbus.h): nothing that make starts is told where it is
+unexport DBUS_SESSION_BUS_ADDRESS DBUS_STARTER_ADDRESS DBUS_STARTER_BUS_TYPE WAYLAND_DISPLAY WAYLAND_SOCKET DISPLAY PIPEWIRE_REMOTE
 WARN    := -Wall -Wextra
 CPPFLAGS += -D_GNU_SOURCE -Isrc -Ibuild/gen -isystem ../third_party/quickjs -isystem ../third_party/stb
 LDLIBS  += -lm -lpthread -lxkbcommon -lwayland-server -lwayland-client -lcrypt
@@ -751,11 +753,11 @@ build/gshort-test: tests/gshort_test.c src/ui/gshort.c src/ui/gshort.h src/wl/ke
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/gshort_test.c src/ui/gshort.c src/wl/keygrab.c src/hw/jbuf.c src/sec/json.c
 	./$@ || { rm -f $@; exit 1; }
-# the same portal over a private session bus, a second connection as the app (tests/run_suites.sh, needs dbus-run-session)
+# the same portal over a private session bus, a second connection as the app (tests/run_suites.sh; it starts its own, tests/privbus.h)
 # the ScreenCast restore token, the Screenshot portal and the FileChooser's lending to Flatpak apps over a private bus
-# (tests/run_suites.sh, needs dbus-run-session)
+# (tests/run_suites.sh; it starts its own, tests/privbus.h)
 test: build/portal-cast-test
-build/portal-cast-test: tests/portal_cast_test.c src/ui/portal.c src/ui/portal.h src/ui/webask.h src/ui/gshort.c src/ui/gshort.h src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/cast/castsm.h src/fplend.h src/bgsave.c src/bgsave.h
+build/portal-cast-test: tests/portal_cast_test.c tests/privbus.h src/ui/portal.c src/ui/portal.h src/ui/webask.h src/ui/gshort.c src/ui/gshort.h src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/cast/castsm.h src/fplend.h src/bgsave.c src/bgsave.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/portal_cast_test.c src/ui/portal.c src/ui/gshort.c src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/bgsave.c -lpthread
 
@@ -766,7 +768,7 @@ build/gtktheme-test: tests/gtktheme_test.c src/ui/gtktheme.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/gtktheme_test.c
 	./$@ || { rm -f $@; exit 1; }
 test: build/portal-gs-test
-build/portal-gs-test: tests/portal_gs_test.c src/ui/portal.c src/ui/portal.h src/ui/gtktheme.h src/ui/webask.h src/ui/gshort.c src/ui/gshort.h src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/cast/castsm.h src/bgsave.c src/bgsave.h
+build/portal-gs-test: tests/portal_gs_test.c tests/privbus.h src/ui/portal.c src/ui/portal.h src/ui/gtktheme.h src/ui/webask.h src/ui/gshort.c src/ui/gshort.h src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/cast/castsm.h src/bgsave.c src/bgsave.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/portal_gs_test.c src/ui/portal.c src/ui/gshort.c src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/bgsave.c -lpthread
 test: build/wlregion-test
@@ -976,7 +978,7 @@ build/launch-cli: tests/launch_cli.c $(LAUNCH_CLI_SRC) src/apps.h $(wildcard src
 # tests/fpspawn_cli.c: a Flatpak app with lord-server's Spawn portal and the app's Spawn helper, for
 # tests/fwflatpak/spawn.sh in a session (built by `make test`, run by that script)
 test: build/fpspawn-cli
-build/fpspawn-cli: tests/fpspawn_cli.c $(LAUNCH_CLI_SRC) src/fpspawn.c src/vault/dbus.c src/sec/appid.c src/apps.h src/fpspawn.h src/fpspawner.h $(wildcard src/sec/*.h src/fw/*.h src/hw/*.h)
+build/fpspawn-cli: tests/fpspawn_cli.c tests/privbus.h $(LAUNCH_CLI_SRC) src/fpspawn.c src/vault/dbus.c src/sec/appid.c src/apps.h src/fpspawn.h src/fpspawner.h $(wildcard src/sec/*.h src/fw/*.h src/hw/*.h)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/fpspawn_cli.c $(LAUNCH_CLI_SRC) src/fpspawn.c src/vault/dbus.c src/sec/appid.c
 # tests/apps_actions_test.c: desktop actions (Actions= and [Desktop Action …]) in the real launcher
@@ -1019,7 +1021,7 @@ build/notifyd-test: tests/notifyd_test.c $(NOTIFYD_CLI_SRC) $(wildcard src/hw/*.
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/notifyd_test.c $(NOTIFYD_CLI_SRC)
 	./$@ || { rm -f $@; exit 1; }
-build/notifyd-cli: tests/notifyd_cli.c $(NOTIFYD_CLI_SRC) $(wildcard src/hw/*.h src/sec/*.h src/fw/*.h src/vault/*.h)
+build/notifyd-cli: tests/notifyd_cli.c tests/privbus.h $(NOTIFYD_CLI_SRC) $(wildcard src/hw/*.h src/sec/*.h src/fw/*.h src/vault/*.h)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/notifyd_cli.c $(NOTIFYD_CLI_SRC)
 # tests/pwguard_cli.c: the PipeWire guard against the session's PipeWire, for tests/fwlinux/mic.sh;

@@ -145,18 +145,29 @@ int csm_token_ok(const char *t) {
     return 1;
 }
 
-int csm_token_issue(CastSm *m, const char *who, const void *blob, int len, uint64_t now_ms, const unsigned char rnd[16], char out[33]) {
+#define CONN "bus:"
+static int is_conn(const char *who) { return !strncmp(who, CONN, sizeof CONN - 1); }
+
+int csm_conn_key(const char *sender, unsigned pid, char *out, size_t n) {
+    int w = sender && sender[0] == ':' && sender[1] && !strchr(sender, '/') && pid ? snprintf(out, n, CONN "%s/%u", sender, pid) : -1;
+    if (w > 0 && (size_t)w < n) return 0;
+    if (n) out[0] = 0;
+    return -1;
+}
+
+int csm_token_issue(CastSm *m, const char *who, int sess, const void *blob, int len, uint64_t now_ms, const unsigned char rnd[16], char out[33]) {
     if (!who || !who[0] || strlen(who) >= sizeof m->tok[0].who || !blob || len <= 0 || len > CSM_TOKEN_BLOB || !rnd) return CSM_E_ARGS;
     CsToken *t = NULL;
     for (int i = 0; i < CSM_TOKENS; i++) {
         CsToken *c = &m->tok[i];
         if (c->token[0] && c->expires <= now_ms) memset(c, 0, sizeof *c);         /* expired: gone */
         if (!c->token[0]) { if (!t || t->token[0]) t = c; }
-        else if (!t || (t->token[0] && c->expires < t->expires)) t = c;           /* else the oldest */
+        else if (!t || (t->token[0] && c->expires < t->expires)) t = c;           /* else the one that ends first */
     }
     memset(t, 0, sizeof *t);
     for (int i = 0; i < 16; i++) snprintf(t->token + 2 * i, 3, "%02x", rnd[i]);
     snprintf(t->who, sizeof t->who, "%s", who);
+    t->sess = sess;
     t->expires = now_ms + CSM_TOKEN_MS;
     t->len = len;
     memcpy(t->blob, blob, (size_t)len);
@@ -177,6 +188,26 @@ int csm_token_take(CastSm *m, const char *who, const char *token, uint64_t now_m
         return len;
     }
     return -1;
+}
+
+void csm_token_closed(CastSm *m, int sess, uint64_t now_ms) {
+    for (int i = 0; i < CSM_TOKENS; i++) {
+        CsToken *c = &m->tok[i];
+        if (c->token[0] && c->sess == sess && c->expires > now_ms + CSM_TOKEN_CLOSED_MS) c->expires = now_ms + CSM_TOKEN_CLOSED_MS;
+    }
+}
+
+int csm_token_gone(CastSm *m, const char *sender) {
+    int n = 0;
+    size_t len = strlen(sender);
+    for (int i = 0; i < CSM_TOKENS; i++) {
+        CsToken *c = &m->tok[i];
+        const char *name = c->who + sizeof CONN - 1;
+        if (!c->token[0] || !is_conn(c->who) || strncmp(name, sender, len) || name[len] != '/') continue;
+        memset(c, 0, sizeof *c);
+        n++;
+    }
+    return n;
 }
 
 int csm_token_drop(CastSm *m, const char *who) {

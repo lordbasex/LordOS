@@ -1606,7 +1606,7 @@ lord-server's table kept a new process from starting. Now both sides keep watch,
   word if that came first; `webwatch.h` `hung_for`), `lord-web: WebKit says the page stopped responding` and
   `lord-web: the page responds again after N.N s` (since WebKit said it stopped).
 - **Tests:** `build/webwatch-test` (the rules on a made-up clock), `build/webmem-test` (the processes under a lord-web,
-  start times), `build/webalive-test` under `dbus-run-session` (a stand-in lord-web, `tests/webalive_fake.c`, that stops
+  start times), `build/webalive-test` on a bus of its own (a stand-in lord-web, `tests/webalive_fake.c`, that stops
   answering: restarted with the child that left its group, the urgent ping, `UnknownMethod`, the limit, Force Quit,
   Restart and Restart all), `build/webhang-check fine|hang|urgent` (a page whose script never returns, on the real
   engine headless: a new web process that works) and `tests/webapps_restart_settings_scene.mjs` (Settings).

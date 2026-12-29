@@ -2,11 +2,12 @@
  * session bus: OpenURI's OpenFile with an fd, org.freedesktop.FileManager1 (ShowItems, ShowFolders,
  * ShowItemProperties: "Show in folder") and the lord-open program that LordOS's .desktop entries run (GNOME Web's
  * "open the download"). A second connection plays the app, stubs stand in for the shell (hw_emit), and lord-open runs
- * as a child the way GLib starts it. Run by tests/run_suites.sh under dbus-run-session, from server/. */
+ * as a child the way GLib starts it. On a private bus it starts itself (privbus.h), run from server/. */
 #include "../src/ui/portal.h"
 #include "../src/ui/webask.h"
 #include "../src/ui/webalive.h"
 #include "../src/vault/dbus.h"
+#include "privbus.h"
 #include "../src/fsops.h"
 #include "../src/fplend.h"
 #include "../src/cast/castproto.h"
@@ -271,7 +272,11 @@ static int serve(int secs) {
 }
 
 int main(int argc, char **argv) {
-    if (argc == 3 && !strcmp(argv[1], "--serve")) return serve(atoi(argv[2]));
+    if (argc == 3 && !strcmp(argv[1], "--serve")) {
+        privbus_only("portal-open-test --serve", 0);
+        return serve(atoi(argv[2]));
+    }
+    privbus_start("portal-open-test");
     char tmp[] = "/tmp/portal-open-XXXXXX";
     if (!mkdtemp(tmp)) return 2;
     char rp[PATH_MAX], home[256];

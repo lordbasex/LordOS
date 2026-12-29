@@ -2,17 +2,17 @@
 # chrome_portal_headless.sh — Google Chrome's "Save as" goes through LordOS's own FileChooser portal (version 3,
 # src/ui/portal.c; Chromium's select_file_dialog_linux_portal.cc wants 3), shows LordOS's file dialog over the Chrome
 # window (its xdg-foreign handle) and saves where the person picks. A real Chrome (/opt/google/chrome/chrome) against a
-# headless build/lord-server-test on a private session bus (dbus-run-session) with a private home and Chrome profile in a
+# headless build/lord-server-test on a private session bus (its own) with a private home and Chrome profile in a
 # fresh private folder (or $CHROME_PORTAL_DIR, an existing folder of this user); the screenshot stays there as
 # chrome-saveas.png. Opt-in (not in
 # run_suites.sh: it needs Google Chrome, and the clicks are at the places this 1600×900 scene puts Chrome's idle
 # permission prompt and the dialog's Save button). Never against a live session.
-#   dbus-run-session -- sh tests/chrome_portal_headless.sh        (from server/)
+#   sh tests/chrome_portal_headless.sh        (from server/; it starts its own bus, privbus.sh)
 # Exit 77 when something is missing, 1 on a failure.
 cd "$(dirname "$0")/.." || exit 1
 CHROME=/opt/google/chrome/chrome
 [ -x build/lord-server-test ] && [ -x "$CHROME" ] && [ -f ../themes/workspaces/theme.bundle.js ] || { echo "skipped: needs build/lord-server-test, Google Chrome and the Workspaces bundle"; exit 77; }
-[ -n "$DBUS_SESSION_BUS_ADDRESS" ] || { echo "skipped: run it under dbus-run-session"; exit 77; }
+. tests/privbus.sh
 # the folder for the run and its pictures: a fresh private one (mktemp -d), or the one given if it is a real folder of
 # this user (not a link someone else could have planted)
 if [ -n "$CHROME_PORTAL_DIR" ]; then
@@ -23,9 +23,10 @@ else
 fi
 chmod 700 "$BASE"
 D=$(mktemp -d "$BASE/chrome.XXXXXX") || exit 1
-P='' C=''
-stop() { [ -n "$C" ] && kill $C 2>/dev/null; [ -n "$P" ] && kill $P 2>/dev/null; sleep 0.5; [ -n "$C" ] && kill -9 $C 2>/dev/null; [ -n "$P" ] && kill -9 $P 2>/dev/null; rm -rf "$D"; }
+P='' C='' PRIVBUS_PID=''
+stop() { [ -n "$C" ] && kill $C 2>/dev/null; [ -n "$P" ] && kill $P 2>/dev/null; sleep 0.5; [ -n "$C" ] && kill -9 $C 2>/dev/null; [ -n "$P" ] && kill -9 $P 2>/dev/null; [ -n "$PRIVBUS_PID" ] && kill "$PRIVBUS_PID" 2>/dev/null; rm -rf "$D"; }
 trap stop EXIT
+privbus_start "$D"
 mkdir -p "$D/home/.config/lordos" "$D/home/Downloads"
 printf '{"schema": 9, "desktopChosen": true, "language": "en", "welcomeShown": true}\n' >"$D/home/.config/lordos/settings.json"
 env -u WAYLAND_DISPLAY -u DISPLAY -u XAUTHORITY -u LORD_SESSIOND -u LORDOS_SESSIOND \

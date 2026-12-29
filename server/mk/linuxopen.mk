@@ -8,9 +8,9 @@ build/lord-open: $(LORD_OPEN_SRC) src/vault/dbus.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ $(LORD_OPEN_SRC)
 
-# OpenURI.OpenFile, org.freedesktop.FileManager1 and lord-open over a private session bus (tests/run_suites.sh, needs
-# dbus-run-session)
+# OpenURI.OpenFile, org.freedesktop.FileManager1 and lord-open over a private session bus (tests/run_suites.sh; it
+# starts its own, tests/privbus.h)
 test: build/portal-open-test
-build/portal-open-test: build/lord-open tests/portal_open_test.c src/ui/portal.c src/ui/portal.h src/ui/webask.h src/ui/gshort.c src/ui/gshort.h src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/cast/castsm.h src/fplend.h src/bgsave.c src/bgsave.h
+build/portal-open-test: build/lord-open tests/portal_open_test.c tests/privbus.h src/ui/portal.c src/ui/portal.h src/ui/webask.h src/ui/gshort.c src/ui/gshort.h src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/cast/castsm.h src/fplend.h src/bgsave.c src/bgsave.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/portal_open_test.c src/ui/portal.c src/ui/gshort.c src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/bgsave.c -lpthread

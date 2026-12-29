@@ -1,5 +1,5 @@
 /* webalive_test.c — a web app that hangs is started again (docs/WEBAPPS.md, "When a web app stops answering"), end to end
- * on a private session bus (run by tests/run_suites.sh under dbus-run-session) against build/webalive-fake, a stand-in
+ * on a private session bus it starts itself (privbus.h), against build/webalive-fake, a stand-in
  * lord-web that answers org.lordos.WebApp1.Ping until told to hang (tests/webalive_fake.c). lord-server's side is the
  * real code: ui/webalive.c (the pings, the verdict, the restart and its event), web/webmgr.c (the processes) and
  * web/webwatch.c (the rules, with short limits here). Checked:
@@ -12,12 +12,13 @@
  *   - Force Quit, Restart and Restart all (webmgr_quit, webmgr_restart, webmgr_restart_all): only our processes, the
  *     child that left the group too; another app's process is untouched.
  *
- *   make -C server build/webalive-test && dbus-run-session -- server/build/webalive-test   (also in `make test`) */
+ *   make -C server build/webalive-test && server/build/webalive-test   (also in `make test`) */
 #include "../src/ui/webalive.h"
 #include "../src/web/webmgr.h"
 #include "../src/web/webmem.h"
 #include "../src/web/webreg.h"
 #include "../src/vault/dbus.h"
+#include "privbus.h"
 
 #include <fcntl.h>
 #include <limits.h>
@@ -143,7 +144,7 @@ static double wait_restart(int before, double ms) {
 }
 
 int main(void) {
-    if (!getenv("DBUS_SESSION_BUS_ADDRESS")) { printf("webalive-test: skipped: needs a session bus (dbus-run-session)\n"); return 0; }
+    privbus_start("webalive-test");
     char self[PATH_MAX], fake[PATH_MAX + 32];
     ssize_t sn = readlink("/proc/self/exe", self, sizeof self - 1);
     if (sn <= 0) return 2;

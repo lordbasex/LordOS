@@ -7,6 +7,7 @@
  * Takes org.freedesktop.portal.Flatpak on the session bus of DBUS_SESSION_BUS_ADDRESS (a private bus in the test, so a
  * running lord-server keeps its own), launches the app and serves its Spawn calls for that many seconds (default 60). */
 #include "apps.h"
+#include "privbus.h"
 #include "fpspawn.h"
 #include "fsops.h"
 #include "fw/rules.h"
@@ -24,6 +25,7 @@ void brokersrv_revoke(const char *app, const char *perm) { (void)app; (void)perm
 PermState perm_get(const char *app_id, Perm p) { (void)app_id; (void)p; return PERM_ASK; }
 
 int main(int argc, char **argv) {
+    privbus_only("fpspawn-cli", 0);
     if (argc > 1 && !strcmp(argv[1], "--launch-view")) return apps_launch_view_main();
     if (argc < 2 || argc > 3) { fprintf(stderr, "usage: fpspawn-cli <Flatpak app id> [seconds]\n"); return 2; }
     const char *home = getenv("HOME");

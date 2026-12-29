@@ -988,9 +988,11 @@ No Linux app can copy the screen on its own: the compositor offers no capture pr
 *ask* through `org.freedesktop.portal.ScreenCast`, which lord-server serves itself (`server/src/ui/portal.c`, no
 `xdg-desktop-portal`). The consent rules:
 
-- **A chooser every time.** `Start` shows LordOS's own chooser (the displays and the open windows, each with a live
-  picture); nothing is shared until the person presses Share, and Cancel answers 1. No `restore_token` is ever given,
-  so a choice is never remembered.
+- **A chooser for every share.** `Start` shows LordOS's own chooser (the displays and the open windows, each with a live
+  picture); nothing is shared until the person presses Share, and Cancel answers 1. A choice is never written down. It is
+  remembered for seconds and once, in memory, because browsers ask twice for one share: for the app LordOS verified, or,
+  for a program it can't tell (since 0.8.10.6, in development), for the very connection the person answered and no other
+  program. Stop, a lock or a user switch forget it (docs/WAYLAND.md, "One question for one share").
 - **Only a checked name.** The chooser names the app asking only by an identity LordOS checked (the app id of its
   launcher's scope), never `/proc/<pid>/comm`; a process it can't identify is "An unknown program", with a warning.
 - **The indicator first.** The screen-sharing indicator shows a pill with Stop for each session, and no frame is sent
