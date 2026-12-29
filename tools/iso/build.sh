@@ -298,6 +298,12 @@ install -m 644 tools/iso/grub/lordos/theme.txt tools/iso/grub/lordos/*.png tools
 cat > "$IMG/boot/grub/grub.cfg" <<EOF
 set default=0
 set timeout=5
+# a 64-bit computer with a 32-bit EFI: Linux must not call that firmware once it runs, or many starts with more than 2 GB
+# stop with a kernel panic (docs/ISO.md, "Starts that stop"). Empty, so nothing at all, on every other computer
+set efi32=
+if [ "\$grub_platform" = efi -a "\$grub_cpu" = i386 ]; then
+    set efi32=efi=noruntime
+fi
 insmod all_video
 insmod gfxterm
 insmod png
@@ -317,35 +323,35 @@ set theme=/boot/grub/themes/lordos/theme.txt
 # theme's backdrop as its background it looks like the menu without its entries, not a black box over them (rc1)
 background_image /boot/grub/themes/lordos/background.png
 menuentry "LordOS $VERSION · live" {
-    linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 lordos.lang=en
+    linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 lordos.lang=en \$efi32
     initrd /live/initrd.img
 }
 menuentry "Check this computer · nothing is installed" {
-    linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 lordos.check=1 lordos.lang=en
+    linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 lordos.check=1 lordos.lang=en \$efi32
     initrd /live/initrd.img
 }
 menuentry "LordOS $VERSION · safe mode: no GPU" {
-    linux /live/vmlinuz boot=live components quiet loglevel=3 nosplash lordos.gpu=0 lordos.lang=en
+    linux /live/vmlinuz boot=live components quiet loglevel=3 nosplash lordos.gpu=0 lordos.lang=en \$efi32
     initrd /live/initrd.img
 }
 menuentry "LordOS $VERSION · Español (Argentina)" {
-    linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 lordos.lang=es
+    linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 lordos.lang=es \$efi32
     initrd /live/initrd.img
 }
 menuentry "LordOS $VERSION · Português" {
-    linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 lordos.lang=pt
+    linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 lordos.lang=pt \$efi32
     initrd /live/initrd.img
 }
 menuentry "LordOS $VERSION · Français" {
-    linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 lordos.lang=fr
+    linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 lordos.lang=fr \$efi32
     initrd /live/initrd.img
 }
 menuentry "LordOS $VERSION · copy to RAM: the USB drive can be removed" {
-    linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 toram lordos.lang=en
+    linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 toram lordos.lang=en \$efi32
     initrd /live/initrd.img
 }
 menuentry "Install automatically · lordos-auto.conf: erases the disk it names" {
-    linux /live/vmlinuz boot=live components loglevel=3 nosplash lordos.auto=1 lordos.lang=en console=tty1 console=ttyS0,115200
+    linux /live/vmlinuz boot=live components loglevel=3 nosplash lordos.auto=1 lordos.lang=en console=tty1 console=ttyS0,115200 \$efi32
     initrd /live/initrd.img
 }
 EOF
