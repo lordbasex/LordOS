@@ -308,6 +308,8 @@ export { AskLess, LessWas, lessTitle, lessText } from './askless.jsx';
 export { useMoreBelow, MoreBelow } from './morebelow.jsx';
 export { useSecurityKey, useKeyEntry, SecurityKey, KeyTouch, KeyPinKept, pinKeptText } from './securitykey.jsx';
 export * as securityKeyModel from './securitykeymodel.js';
+export { useOpenWays, MoreOptions, WayList, WayGlyph, backToFields } from './openways.jsx';
+export * as openWaysModel from './openwaysmodel.js';
 export { SettingsChoice, RecoveryReason, RecoveryDates, RecoveryKeyView } from './recoverykey.jsx';
 export { settingsKit, glyphHex } from './settingskit.jsx';      // a machine's settings' look: glyphs, side rows, pills, sheets
 // the language lists' search (0.8.10): the login screen, the installer, Settings → Add language…

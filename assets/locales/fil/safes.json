@@ -510,5 +510,21 @@
   "less.stillOpen": "Bukas pa rin ang “{name}”.",
   "open.anyway": "Buksan Pa Rin",
   "sk.noPinModel": "Hindi puwedeng magkaroon ng PIN ang key na ito: hindi ito pinapayagan ng model nito. Gumamit ng iba.",
-  "cfg.doubtPlain": "Baka binago ito ng ibang programa. Kung hindi mo ito kilala, alisin ito."
+  "cfg.doubtPlain": "Baka binago ito ng ibang programa. Kung hindi mo ito kilala, alisin ito.",
+
+  "how.name.both": "Password at key",
+  "how.more": "Higit pang opsyon",
+  "how.ask": "Paano mo ito gustong buksan?",
+  "how.askMany": "Paano mo gustong buksan ang mga ito?",
+  "how.confirm": "Ano ang gusto mong gamitin sa pagkumpirma?",
+  "how.last": "Ang ginamit mo noong huli",
+  "how.password": "I-type ito rito",
+  "how.key": "Isaksak at hawakan ito",
+  "how.keyIn": "Nakasaksak ito: hawakan ito",
+  "how.both": "I-type ang password at hawakan ang key",
+  "how.keyfile": "Piliin ang file na nagbubukas nito",
+  "how.passkey": "I-type ang password at piliin ang file",
+  "how.recovery": "Ang 8 grupong isinulat mo",
+  "how.recoveryHint": "Ang 8 grupong isinulat mo, may gitling man o wala.",
+  "how.locked": "Naka-lock ang PIN ng key"
 }

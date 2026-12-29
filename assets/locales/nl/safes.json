@@ -510,5 +510,21 @@
   "less.stillOpen": "‘{name}’ is nog open.",
   "open.anyway": "Toch openen",
   "sk.noPinModel": "Deze sleutel kan geen pincode hebben: dit model staat dat niet toe. Gebruik een andere.",
-  "cfg.doubtPlain": "Misschien heeft een ander programma dit gewijzigd. Als je het niet kent, verwijder het dan."
+  "cfg.doubtPlain": "Misschien heeft een ander programma dit gewijzigd. Als je het niet kent, verwijder het dan.",
+
+  "how.name.both": "Wachtwoord en sleutel",
+  "how.more": "Meer opties",
+  "how.ask": "Hoe wil je openen?",
+  "how.askMany": "Hoe wil je ze openen?",
+  "how.confirm": "Waarmee wil je bevestigen?",
+  "how.last": "Wat je de vorige keer gebruikte",
+  "how.password": "Typ het hier",
+  "how.key": "Sluit hem aan en raak hem aan",
+  "how.keyIn": "Hij is aangesloten: raak hem aan",
+  "how.both": "Typ het wachtwoord en raak de sleutel aan",
+  "how.keyfile": "Kies het bestand waarmee je opent",
+  "how.passkey": "Typ het wachtwoord en kies het bestand",
+  "how.recovery": "De 8 groepen die je hebt opgeschreven",
+  "how.recoveryHint": "De 8 groepen die je hebt opgeschreven, met of zonder streepjes.",
+  "how.locked": "De pincode van de sleutel is geblokkeerd"
 }

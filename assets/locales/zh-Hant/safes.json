@@ -508,5 +508,21 @@
   "less.stillOpen": "「{name}」仍處於開啟狀態。",
   "open.anyway": "仍要開啟",
   "sk.noPinModel": "此安全金鑰無法設定 PIN：它的型號不支援。請使用另一個。",
-  "cfg.doubtPlain": "可能有其他程式更改過它。如果你不認得它，請將它移除。"
+  "cfg.doubtPlain": "可能有其他程式更改過它。如果你不認得它，請將它移除。",
+
+  "how.name.both": "密碼和金鑰",
+  "how.more": "更多選項",
+  "how.ask": "您想如何開啟？",
+  "how.askMany": "您想如何開啟？",
+  "how.confirm": "您想用什麼確認？",
+  "how.last": "您上次使用的方式",
+  "how.password": "在此輸入",
+  "how.key": "插入並觸碰",
+  "how.keyIn": "已插入：請觸碰",
+  "how.both": "輸入密碼並觸碰金鑰",
+  "how.keyfile": "選擇用來開啟的檔案",
+  "how.passkey": "輸入密碼並選擇檔案",
+  "how.recovery": "您記下的 8 組字元",
+  "how.recoveryHint": "您記下的 8 組字元，有無連字號皆可。",
+  "how.locked": "金鑰的 PIN 已鎖定"
 }

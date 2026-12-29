@@ -421,6 +421,7 @@ EOF
     if have node; then run "print-forget-test (sdk/printforget.js: what is printed from a safe leaves the printing system)" node tests/print_forget_test.mjs; fi
     if have node; then run "safe-model-test (sdk/safemodel.js, safes: names, places, states, the sidebar, closing, ways, errors)" node tests/safe_model_test.mjs; fi
     if have node; then run "securitykey-model-test (sdk/securitykeymodel.js, what a sheet asks for about the security key that is plugged in)" node tests/securitykey_model_test.mjs; fi
+    if have node; then run "openways-model-test (sdk/openwaysmodel.js, the usual way of opening something first, and the list of the others)" node tests/openways_model_test.mjs; fi
     if have node; then run "safe-settings-model-test (sdk/safesettingsmodel.js, a safe's settings: what it needs to be opened, every change step by step, never left with nothing that opens it)" node tests/safe_settings_model_test.mjs; fi
     if have node; then run "files-split-model-test (apps/files/splitmodel.js, the split view: two panes, swap, F3/Tab/F5/F6, copy/move to the other pane)" node tests/files_split_model_test.mjs; fi
     if have node; then run "trash-menu-model-test (sdk/trashmenumodel.js, the Trash's quick menu, #303)" node tests/trash_menu_model_test.mjs; fi

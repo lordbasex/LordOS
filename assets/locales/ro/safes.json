@@ -512,5 +512,21 @@
   "less.stillOpen": "„{name}” este încă deschis.",
   "open.anyway": "Deschide oricum",
   "sk.noPinModel": "Această cheie nu poate avea PIN: modelul ei nu permite acest lucru. Folosiți alta.",
-  "cfg.doubtPlain": "Este posibil să o fi modificat alt program. Dacă nu o recunoașteți, eliminați-o."
+  "cfg.doubtPlain": "Este posibil să o fi modificat alt program. Dacă nu o recunoașteți, eliminați-o.",
+
+  "how.name.both": "Parolă și cheie",
+  "how.more": "Mai multe opțiuni",
+  "how.ask": "Cum doriți să deschideți?",
+  "how.askMany": "Cum doriți să le deschideți?",
+  "how.confirm": "Cu ce doriți să confirmați?",
+  "how.last": "Cea folosită data trecută",
+  "how.password": "O scrieți aici",
+  "how.key": "Conectați-o și atingeți-o",
+  "how.keyIn": "Este conectată: atingeți-o",
+  "how.both": "Scrieți parola și atingeți cheia",
+  "how.keyfile": "Alegeți fișierul care deschide",
+  "how.passkey": "Scrieți parola și alegeți fișierul",
+  "how.recovery": "Cele 8 grupuri pe care le-ați notat",
+  "how.recoveryHint": "Cele 8 grupuri pe care le-ați notat, cu sau fără cratime.",
+  "how.locked": "PIN-ul cheii este blocat"
 }

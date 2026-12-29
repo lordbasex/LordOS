@@ -510,5 +510,21 @@
   "less.stillOpen": "“{name}” bado imefunguliwa.",
   "open.anyway": "Fungua Hata Hivyo",
   "sk.noPinModel": "Ufunguo huu hauwezi kuwa na PIN: modeli yake hairuhusu. Tumia mwingine.",
-  "cfg.doubtPlain": "Huenda programu nyingine iliubadilisha. Ikiwa huutambui, uondoe."
+  "cfg.doubtPlain": "Huenda programu nyingine iliubadilisha. Ikiwa huutambui, uondoe.",
+
+  "how.name.both": "Nenosiri na ufunguo",
+  "how.more": "Chaguo zaidi",
+  "how.ask": "Ungependa kuifungua vipi?",
+  "how.askMany": "Ungependa kuzifungua vipi?",
+  "how.confirm": "Ungependa kuthibitisha kwa nini?",
+  "how.last": "Uliyotumia mara ya mwisho",
+  "how.password": "Liandike hapa",
+  "how.key": "Uchomeke na uuguse",
+  "how.keyIn": "Umechomekwa: uguse",
+  "how.both": "Andika nenosiri na uguse ufunguo",
+  "how.keyfile": "Chagua faili inayofungua",
+  "how.passkey": "Andika nenosiri na uchague faili",
+  "how.recovery": "Makundi 8 uliyoandika",
+  "how.recoveryHint": "Makundi 8 uliyoandika, yenye vistari au bila vistari.",
+  "how.locked": "PIN ya ufunguo imefungwa"
 }

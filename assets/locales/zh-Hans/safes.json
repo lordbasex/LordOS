@@ -508,5 +508,21 @@
   "less.stillOpen": "“{name}”仍处于打开状态。",
   "open.anyway": "仍然打开",
   "sk.noPinModel": "此安全密钥无法设置 PIN：它的型号不支持。请使用另一个。",
-  "cfg.doubtPlain": "可能有其他程序更改过它。如果您不认识它，请将它移除。"
+  "cfg.doubtPlain": "可能有其他程序更改过它。如果您不认识它，请将它移除。",
+
+  "how.name.both": "密码和密钥",
+  "how.more": "更多选项",
+  "how.ask": "您想如何打开？",
+  "how.askMany": "您想如何打开？",
+  "how.confirm": "您想用什么确认？",
+  "how.last": "您上次使用的方式",
+  "how.password": "在此输入",
+  "how.key": "插入并触摸",
+  "how.keyIn": "已插入：请触摸",
+  "how.both": "输入密码并触摸密钥",
+  "how.keyfile": "选择用来打开的文件",
+  "how.passkey": "输入密码并选择文件",
+  "how.recovery": "您记下的 8 组字符",
+  "how.recoveryHint": "您记下的 8 组字符，带不带连字符均可。",
+  "how.locked": "密钥的 PIN 已锁定"
 }

@@ -512,5 +512,21 @@
   "less.stillOpen": "„{name}“ vis dar atidarytas.",
   "open.anyway": "Vis tiek atidaryti",
   "sk.noPinModel": "Šis raktas negali turėti PIN: jo modelis to neleidžia. Naudokite kitą.",
-  "cfg.doubtPlain": "Galėjo pakeisti kita programa. Jei to nepažįstate, pašalinkite."
+  "cfg.doubtPlain": "Galėjo pakeisti kita programa. Jei to nepažįstate, pašalinkite.",
+
+  "how.name.both": "Slaptažodis ir raktas",
+  "how.more": "Daugiau parinkčių",
+  "how.ask": "Kaip norite atidaryti?",
+  "how.askMany": "Kaip norite jas atidaryti?",
+  "how.confirm": "Kuo norite patvirtinti?",
+  "how.last": "Tai, ką naudojote praėjusį kartą",
+  "how.password": "Įveskite čia",
+  "how.key": "Prijunkite ir palieskite",
+  "how.keyIn": "Prijungtas: palieskite",
+  "how.both": "Įveskite slaptažodį ir palieskite raktą",
+  "how.keyfile": "Pasirinkite failą, kuris atidaro",
+  "how.passkey": "Įveskite slaptažodį ir pasirinkite failą",
+  "how.recovery": "8 jūsų užsirašytos grupės",
+  "how.recoveryHint": "8 jūsų užsirašytos grupės, su brūkšneliais arba be jų.",
+  "how.locked": "Rakto PIN užrakintas"
 }

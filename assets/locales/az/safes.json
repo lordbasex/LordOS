@@ -510,5 +510,21 @@
   "less.stillOpen": "“{name}” hələ də açıqdır.",
   "open.anyway": "Yenə də aç",
   "sk.noPinModel": "Bu açarın PIN-i ola bilməz: modeli buna imkan vermir. Başqasını istifadə edin.",
-  "cfg.doubtPlain": "Onu başqa proqram dəyişmiş ola bilər. Tanımırsınızsa, silin."
+  "cfg.doubtPlain": "Onu başqa proqram dəyişmiş ola bilər. Tanımırsınızsa, silin.",
+
+  "how.name.both": "Parol və açar",
+  "how.more": "Digər seçimlər",
+  "how.ask": "Onu necə açmaq istəyirsiniz?",
+  "how.askMany": "Onları necə açmaq istəyirsiniz?",
+  "how.confirm": "Nə ilə təsdiqləmək istəyirsiniz?",
+  "how.last": "Keçən dəfə istifadə etdiyiniz",
+  "how.password": "Burada yazın",
+  "how.key": "Qoşun və toxunun",
+  "how.keyIn": "Qoşulub: toxunun",
+  "how.both": "Parolu yazın və açara toxunun",
+  "how.keyfile": "Onu açan faylı seçin",
+  "how.passkey": "Parolu yazın və faylı seçin",
+  "how.recovery": "Qeyd etdiyiniz 8 qrup",
+  "how.recoveryHint": "Qeyd etdiyiniz 8 qrup, tire ilə və ya tiresiz.",
+  "how.locked": "Açarın PIN-i kilidlənib"
 }

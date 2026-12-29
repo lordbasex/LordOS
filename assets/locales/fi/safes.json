@@ -510,5 +510,21 @@
   "less.stillOpen": "”{name}” on yhä auki.",
   "open.anyway": "Avaa silti",
   "sk.noPinModel": "Tällä avaimella ei voi olla PINiä: sen malli ei salli sitä. Käytä toista.",
-  "cfg.doubtPlain": "Toinen ohjelma on voinut muuttaa sitä. Jos et tunne sitä, poista se."
+  "cfg.doubtPlain": "Toinen ohjelma on voinut muuttaa sitä. Jos et tunne sitä, poista se.",
+
+  "how.name.both": "Salasana ja avain",
+  "how.more": "Lisää vaihtoehtoja",
+  "how.ask": "Miten haluat avata sen?",
+  "how.askMany": "Miten haluat avata ne?",
+  "how.confirm": "Millä haluat vahvistaa?",
+  "how.last": "Viimeksi käyttämäsi",
+  "how.password": "Kirjoita se tähän",
+  "how.key": "Liitä se ja kosketa sitä",
+  "how.keyIn": "Se on liitetty: kosketa sitä",
+  "how.both": "Kirjoita salasana ja kosketa avainta",
+  "how.keyfile": "Valitse tiedosto, joka avaa sen",
+  "how.passkey": "Kirjoita salasana ja valitse tiedosto",
+  "how.recovery": "Muistiin kirjoittamasi 8 ryhmää",
+  "how.recoveryHint": "Muistiin kirjoittamasi 8 ryhmää, viivoilla tai ilman.",
+  "how.locked": "Avaimen PIN on lukittu"
 }

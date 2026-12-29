@@ -101,6 +101,44 @@ right" are never confused.
 Protection. It says how it opens today, asks for that first, and then shows 4.1 with the mode it has already chosen. A vault that is still
 an `.lvault` is offered to become a `.kdbx` first; its format gets nothing new.
 
+### 4.4 Which way is asked for first
+
+Approved by the maintainer on 2026-12-29, with the picture. One component for everything that opens in more than one way
+([`sdk/openways.jsx`](../sdk/openways.jsx), [`sdk/openwaysmodel.js`](../sdk/openwaysmodel.js)), when it is opened and when a change asks who is there:
+
+- **First, the usual way**, ready to be used: the one that opened that thing last on this computer; the first time, the one it was made with. "Password
+  and key" is one way, not two.
+- **More Options**, under it, opens a list in place of the fields: a glyph, the name and one line for each way that this thing has, the usual one first and
+  the recovery key always at the end. Several security keys are one row. Picking one goes back to the fields, now that way's; Escape goes back without changing
+  anything. What was typed for another way is cleared. With one way only there is no link.
+- **A way that can't be used now is there, with its reason.** A key that isn't plugged in can be picked, and it is asked for. With the PIN of the key that
+  is plugged in locked, its row is dimmed and says so, and it can be picked all the same: that key may not be the one that opens this.
+- **Nothing new is asked of anything**: the ways are what each app already reads before opening (a safe's LUKS2 tokens, the open block of a `.kdbx`, the open
+  part of a backup's `keys-<n>.json`), and the state of the key is what the sheet had already.
+- **A way that this computer doesn't answer for** (section 6, the notice of what asks for less) is listed, and is never the first one or "the one you used last time".
+
+**What is remembered**: which way, and nothing else. Not which key, how many times or when. The recovery key never becomes the usual way: who uses it has
+usually lost the other one. A word that is missing, isn't one of ours or is of a way it no longer has means the way it was made with.
+
+| | Where it is | Who writes it | New |
+|---|---|---|---|
+| Safes | `used`, the date of each way's last use, in `safes.json` | lord-server, once it has opened | nothing: it was there, and the settings window shows it |
+| Passwords | `v-<id>/last`, one word (`password`, `fido`, `both`, `keyfile`, `passkey`) in the vault's own folder of this computer, 0600 | `lord-vault`, once it has opened; `last` in its `status` | the file and the field. **Not built yet** |
+| Backups | nothing: a set has one mode, and the recovery key | | nothing |
+
+**Which places have it**
+
+| Place | |
+|---|---|
+| Safes: opening, rescuing files, moving everything to a new one, every change in their settings | Yes |
+| Passwords: opening a vault, also when an app or the browser's extension asks for it; another vault or a copy; confirming a change | Yes |
+| Backups: opening, confirming a change | Yes |
+| Trying the recovery key ("Check…") | No: it is that key that is being tried |
+| The new password or key of a change, a new safe | No: that is choosing what it will need (4.1), not showing what it has |
+| `lordos-backup unlock`, in the Terminal | Its own way: a password or `--recovery`. A security key is never asked for there. It can name the ways that there are; it has no list to pick from |
+| A disk's password, the keyring, Wi-Fi, servers and databases | No: they have one way, or it is another computer's to say |
+| The sign-in screen, the lock screen and the administrator's question, with a security key ([LOGIN-KEY.md](LOGIN-KEY.md)) | Later: the version after 0.8.10.6, with this same component |
+
 ## 5. "Both", in cryptography
 
 ### 5.1 One combined secret per security key

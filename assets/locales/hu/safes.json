@@ -510,5 +510,21 @@
   "less.stillOpen": "„{name}” még mindig nyitva van.",
   "open.anyway": "Megnyitás mindenképp",
   "sk.noPinModel": "Ennek a kulcsnak nem lehet PIN-kódja: a típusa nem engedi. Használj másikat.",
-  "cfg.doubtPlain": "Lehet, hogy egy másik program módosította. Ha nem ismered, távolítsd el."
+  "cfg.doubtPlain": "Lehet, hogy egy másik program módosította. Ha nem ismered, távolítsd el.",
+
+  "how.name.both": "Jelszó és kulcs",
+  "how.more": "További lehetőségek",
+  "how.ask": "Hogyan szeretnéd megnyitni?",
+  "how.askMany": "Hogyan szeretnéd megnyitni őket?",
+  "how.confirm": "Mivel szeretnéd megerősíteni?",
+  "how.last": "Amit legutóbb használtál",
+  "how.password": "Írd be ide",
+  "how.key": "Csatlakoztasd és érintsd meg",
+  "how.keyIn": "Csatlakoztatva van: érintsd meg",
+  "how.both": "Írd be a jelszót, és érintsd meg a kulcsot",
+  "how.keyfile": "Válaszd ki a fájlt, amely megnyitja",
+  "how.passkey": "Írd be a jelszót, és válaszd ki a fájlt",
+  "how.recovery": "A 8 csoport, amelyet felírtál",
+  "how.recoveryHint": "A 8 csoport, amelyet felírtál, kötőjellel vagy anélkül.",
+  "how.locked": "A kulcs PIN-kódja zárolva van"
 }

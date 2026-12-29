@@ -510,5 +510,21 @@
   "less.stillOpen": "“{name}” sigue abierta.",
   "open.anyway": "Abrir igual",
   "sk.noPinModel": "Esta llave no puede tener PIN: su modelo no lo permite. Usá otra.",
-  "cfg.doubtPlain": "Puede haberla cambiado otro programa. Si no la conocés, quitala."
+  "cfg.doubtPlain": "Puede haberla cambiado otro programa. Si no la conocés, quitala.",
+
+  "how.name.both": "Contraseña y llave",
+  "how.more": "Más opciones",
+  "how.ask": "¿Cómo la querés abrir?",
+  "how.askMany": "¿Cómo las querés abrir?",
+  "how.confirm": "¿Con qué querés confirmar?",
+  "how.last": "La que usaste la última vez",
+  "how.password": "La escribís acá",
+  "how.key": "Conectala y tocala",
+  "how.keyIn": "Está conectada: tocala",
+  "how.both": "Escribís la contraseña y tocás la llave",
+  "how.keyfile": "Elegís el archivo que la abre",
+  "how.passkey": "Escribís la contraseña y elegís el archivo",
+  "how.recovery": "Los 8 grupos que anotaste",
+  "how.recoveryHint": "Los 8 grupos que anotaste, con guiones o sin guiones.",
+  "how.locked": "El PIN de la llave está bloqueado"
 }

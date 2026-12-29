@@ -510,5 +510,21 @@
   "less.stillOpen": "«{name}» encara és oberta.",
   "open.anyway": "Obre igualment",
   "sk.noPinModel": "Aquesta clau no pot tenir PIN: el seu model no ho permet. Fes-ne servir una altra.",
-  "cfg.doubtPlain": "Potser l’ha canviada un altre programa. Si no la coneixes, treu-la."
+  "cfg.doubtPlain": "Potser l’ha canviada un altre programa. Si no la coneixes, treu-la.",
+
+  "how.name.both": "Contrasenya i clau",
+  "how.more": "Més opcions",
+  "how.ask": "Com la vols obrir?",
+  "how.askMany": "Com les vols obrir?",
+  "how.confirm": "Amb què vols confirmar?",
+  "how.last": "La que vas fer servir l’última vegada",
+  "how.password": "L’escrius aquí",
+  "how.key": "Connecta-la i toca-la",
+  "how.keyIn": "Està connectada: toca-la",
+  "how.both": "Escrius la contrasenya i toques la clau",
+  "how.keyfile": "Tries el fitxer que l’obre",
+  "how.passkey": "Escrius la contrasenya i tries el fitxer",
+  "how.recovery": "Els 8 grups que vas anotar",
+  "how.recoveryHint": "Els 8 grups que vas anotar, amb guions o sense.",
+  "how.locked": "El PIN de la clau està bloquejat"
 }

@@ -508,5 +508,21 @@
   "less.stillOpen": "“{name}” masih terbuka.",
   "open.anyway": "Buka Juga",
   "sk.noPinModel": "Kunci ini tidak boleh mempunyai PIN: modelnya tidak menyokongnya. Gunakan kunci lain.",
-  "cfg.doubtPlain": "Mungkin program lain telah mengubahnya. Jika anda tidak mengenalinya, buangnya."
+  "cfg.doubtPlain": "Mungkin program lain telah mengubahnya. Jika anda tidak mengenalinya, buangnya.",
+
+  "how.name.both": "Kata laluan dan kunci",
+  "how.more": "Lagi pilihan",
+  "how.ask": "Bagaimana anda mahu membukanya?",
+  "how.askMany": "Bagaimana anda mahu membuka semuanya?",
+  "how.confirm": "Dengan apa anda mahu mengesahkan?",
+  "how.last": "Yang anda gunakan kali terakhir",
+  "how.password": "Taip di sini",
+  "how.key": "Pasang dan sentuh",
+  "how.keyIn": "Sudah dipasang: sentuh",
+  "how.both": "Taip kata laluan dan sentuh kunci",
+  "how.keyfile": "Pilih fail yang membukanya",
+  "how.passkey": "Taip kata laluan dan pilih fail",
+  "how.recovery": "8 kumpulan yang anda catat",
+  "how.recoveryHint": "8 kumpulan yang anda catat, dengan atau tanpa sempang.",
+  "how.locked": "PIN kunci telah dikunci"
 }

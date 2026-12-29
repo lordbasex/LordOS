@@ -508,5 +508,21 @@
   "less.stillOpen": "“{name}” vẫn đang mở.",
   "open.anyway": "Vẫn mở",
   "sk.noPinModel": "Khóa bảo mật này không thể có mã PIN: mẫu khóa này không hỗ trợ. Hãy dùng khóa khác.",
-  "cfg.doubtPlain": "Có thể một chương trình khác đã thay đổi mục này. Nếu bạn không nhận ra, hãy xóa đi."
+  "cfg.doubtPlain": "Có thể một chương trình khác đã thay đổi mục này. Nếu bạn không nhận ra, hãy xóa đi.",
+
+  "how.name.both": "Mật khẩu và khóa",
+  "how.more": "Tùy chọn khác",
+  "how.ask": "Bạn muốn mở bằng cách nào?",
+  "how.askMany": "Bạn muốn mở chúng bằng cách nào?",
+  "how.confirm": "Bạn muốn xác nhận bằng gì?",
+  "how.last": "Cách bạn dùng lần trước",
+  "how.password": "Nhập tại đây",
+  "how.key": "Cắm vào rồi chạm",
+  "how.keyIn": "Đã cắm: hãy chạm vào khóa",
+  "how.both": "Nhập mật khẩu và chạm vào khóa",
+  "how.keyfile": "Chọn tệp dùng để mở",
+  "how.passkey": "Nhập mật khẩu và chọn tệp",
+  "how.recovery": "8 nhóm bạn đã ghi lại",
+  "how.recoveryHint": "8 nhóm bạn đã ghi lại, có hoặc không có dấu gạch nối.",
+  "how.locked": "Mã PIN của khóa đã bị khóa"
 }

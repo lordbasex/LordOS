@@ -510,5 +510,21 @@
   "less.stillOpen": "”{name}” är fortfarande öppet.",
   "open.anyway": "Öppna ändå",
   "sk.noPinModel": "Den här nyckeln kan inte ha någon PIN: modellen tillåter det inte. Använd en annan.",
-  "cfg.doubtPlain": "Ett annat program kan ha ändrat den. Om du inte känner igen den, ta bort den."
+  "cfg.doubtPlain": "Ett annat program kan ha ändrat den. Om du inte känner igen den, ta bort den.",
+
+  "how.name.both": "Lösenord och nyckel",
+  "how.more": "Fler alternativ",
+  "how.ask": "Hur vill du öppna?",
+  "how.askMany": "Hur vill du öppna dem?",
+  "how.confirm": "Vad vill du bekräfta med?",
+  "how.last": "Det du använde förra gången",
+  "how.password": "Skriv det här",
+  "how.key": "Anslut den och rör vid den",
+  "how.keyIn": "Den är ansluten: rör vid den",
+  "how.both": "Skriv lösenordet och rör vid nyckeln",
+  "how.keyfile": "Välj filen som öppnar",
+  "how.passkey": "Skriv lösenordet och välj filen",
+  "how.recovery": "De 8 grupper du skrev ned",
+  "how.recoveryHint": "De 8 grupper du skrev ned, med eller utan bindestreck.",
+  "how.locked": "Nyckelns PIN är låst"
 }

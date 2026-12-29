@@ -147,6 +147,8 @@
 # every official theme, dark and light, es and ar; SCENE_SIZE=1280x1000).
 # settings_session_scene (GitHub #500: Settings → Log Out & Session lists what starts at login: the Dock's Open at Login
 # apps with Remove, the machines that start with the session, and how long the session's desktop took to come).
+# openways_scene ("More Options", sdk/openways.jsx, by itself: the usual way first, the list, the keys, the reasons; run it in es, de, fi and ar, dark and light;
+# SCENE_SIZE=1500x1000; the last picture is a drawing of the sign-in screen, which doesn't have it).
 # safes_scene (docs/ENCRYPTED-DISKS.md part A, in development: New safe, its recovery key, opening with a password and a
 # security key, something using it, the ways to open, when it closes, Files' sidebar and Passwords' list, over a stand-in
 # that encrypts nothing (standin.js); run it with every

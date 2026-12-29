@@ -510,5 +510,21 @@
   "less.stillOpen": "„{name}“ ist noch geöffnet.",
   "open.anyway": "Trotzdem öffnen",
   "sk.noPinModel": "Dieser Schlüssel kann keine PIN haben: Sein Modell lässt das nicht zu. Nimm einen anderen.",
-  "cfg.doubtPlain": "Vielleicht hat ein anderes Programm das geändert. Wenn dir das nichts sagt, entferne es."
+  "cfg.doubtPlain": "Vielleicht hat ein anderes Programm das geändert. Wenn dir das nichts sagt, entferne es.",
+
+  "how.name.both": "Passwort und Schlüssel",
+  "how.more": "Weitere Optionen",
+  "how.ask": "Wie möchtest du öffnen?",
+  "how.askMany": "Wie möchtest du sie öffnen?",
+  "how.confirm": "Womit möchtest du bestätigen?",
+  "how.last": "Beim letzten Mal verwendet",
+  "how.password": "Hier eingeben",
+  "how.key": "Einstecken und berühren",
+  "how.keyIn": "Eingesteckt: berühren",
+  "how.both": "Passwort eingeben und Schlüssel berühren",
+  "how.keyfile": "Die Datei wählen, die öffnet",
+  "how.passkey": "Passwort eingeben und Datei wählen",
+  "how.recovery": "Die 8 Gruppen, die du notiert hast",
+  "how.recoveryHint": "Die 8 Gruppen, die du notiert hast, mit oder ohne Bindestriche.",
+  "how.locked": "Die PIN des Schlüssels ist gesperrt"
 }

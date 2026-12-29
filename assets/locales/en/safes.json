@@ -510,5 +510,21 @@
   "less.stillOpen": "“{name}” is still open.",
   "open.anyway": "Open It Anyway",
   "sk.noPinModel": "This key can’t have a PIN: its model doesn’t allow it. Use another one.",
-  "cfg.doubtPlain": "Another program may have changed it. If you don’t know it, remove it."
+  "cfg.doubtPlain": "Another program may have changed it. If you don’t know it, remove it.",
+
+  "how.name.both": "Password and key",
+  "how.more": "More Options",
+  "how.ask": "How do you want to open it?",
+  "how.askMany": "How do you want to open them?",
+  "how.confirm": "What do you want to confirm with?",
+  "how.last": "The one you used last time",
+  "how.password": "Type it here",
+  "how.key": "Plug it in and touch it",
+  "how.keyIn": "It is plugged in: touch it",
+  "how.both": "Type the password and touch the key",
+  "how.keyfile": "Choose the file that opens it",
+  "how.passkey": "Type the password and choose the file",
+  "how.recovery": "The 8 groups you wrote down",
+  "how.recoveryHint": "The 8 groups you wrote down, with or without dashes.",
+  "how.locked": "The key’s PIN is locked"
 }
