@@ -266,13 +266,13 @@ function AccountRow({ a, accounts, last }) {
       <View style={{ flex: 1, minWidth: 0, gap: 2, opacity: off ? 0.7 : 1 }}>
         <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{a.name}</Text>
         <View style={{ flexDirection: 'row', minWidth: 0 }}>
-          <Text style={{ flexShrink: 1, minWidth: 0, maxWidth: '55%', fontSize: typeScale.callout, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{M.providerName(a, providerCache.get())}</Text>
+          <Text style={{ flexShrink: 1, minWidth: 0, maxWidth: '75%', fontSize: typeScale.callout, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{M.providerName(a, providerCache.get())}</Text>
           <Text style={{ fontSize: typeScale.callout, color: t.textDim, whiteSpace: 'nowrap' }}>{' · '}</Text>
           <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.callout, color: toneColor(t, line.tone === 'warn' ? 'warn' : 'dim'), whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{tr(line.key, line.vars)}</Text>
         </View>
       </View>
       {M.needsUnlock(a) && !off ? <View onClick={(e) => e.stopPropagation?.()}><Button small label={tr('cloud.unlock')} onClick={unlockKeyring} /></View> : null}
-      <View style={{ width: 190, gap: 5, opacity: off ? 0.45 : 1 }}>
+      <View style={{ width: 150, gap: 5, opacity: off ? 0.45 : 1 }}>
         <SpaceBar parts={u ? [{ frac: u.pct != null ? u.pct : 0.02, color }] : []} />
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'end' }}>{(() => {
           const m = M.measuredLine(a.about, formatBytes, (d) => formatDate(d, 'short'));
@@ -312,7 +312,7 @@ function HereCard({ a }) {
   );
 }
 
-function Overview({ st }) {
+function Overview({ st, part }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const accs = st.accounts || [];
@@ -337,7 +337,7 @@ function Overview({ st }) {
           <Button primary final={false} label={tr('cloud.addAccount')} onClick={() => setView({ sheet: { kind: 'add' } })} />
         </View>
       ) : null}
-      {svc.running === false && M.liveAccounts(accs).length ? (
+      {part === 'home' && svc.running === false && M.liveAccounts(accs).length ? (
         <View style={[box(t), { padding: 16, gap: 8, border: `1px solid ${tint.warn}` }]}>
           <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('cloud.serviceDown.title')}</Text>
           <Dim t={t}>{svc.error ? errorText(svc.error) : tr('cloud.serviceDown.body')}</Dim>
@@ -347,13 +347,13 @@ function Overview({ st }) {
           </Actions>
         </View>
       ) : null}
-      <AllAccounts st={st} />
-      {accs.length ? (
+      {part === 'home' ? <AllAccounts st={st} /> : null}
+      {part === 'home' && accs.length ? (
         <View aria-label={tr('cloud.accounts')} style={box(t)}>
           {M.sortAccounts(accs).map((a, i) => <AccountRow key={a.id} a={a} accounts={accs} last={i === accs.length - 1} />)}
         </View>
       ) : null}
-      <View aria-label={tr('cloud.onThisComputer')} style={box(t)}>
+      {part === 'space' ? <View aria-label={tr('cloud.onThisComputer')} style={box(t)}>
         <BoxRow t={t}>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Text style={{ fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('cloud.onThisComputer')}</Text>
@@ -385,9 +385,9 @@ function Overview({ st }) {
           <Button small label={tr('cloud.service.log')} onClick={() => cloud.showLog()} />
           <Button small final label={tr('cloud.service.restart')} onClick={() => cloud.restart()} />
         </BoxRow>
-      </View>
+      </View> : null}
       {msg ? <Note tone={msg.ok ? 'ok' : 'error'}>{msg.text}</Note> : null}
-      <Section title={tr('cloud.bandwidth')} footer={tr('cloud.bandwidthHint')}>
+      {part === 'speed' ? <Section title={tr('cloud.bandwidth')} footer={tr('cloud.bandwidthHint')}>
         <SettingRow label={tr('cloud.uploadLimit')}>
           <PopUp width={130} final value={Math.round((o.bwUp || 0) / MIB)} onChange={(v) => cloud.setOptions({ bwUp: v * MIB })} options={LIMITS.map((v) => [v, limitLabel(v, tr)])} />
         </SettingRow>
@@ -396,13 +396,13 @@ function Overview({ st }) {
         </SettingRow>
         <SettingRow label={tr('cloud.pauseOnBattery')}><Toggle small pending on={o.pauseOnBattery !== false} onChange={(v) => cloud.setOptions({ pauseOnBattery: v })} /></SettingRow>
         <SettingRow label={tr('cloud.pauseOnMetered')}><Toggle small pending on={o.pauseOnMetered !== false} onChange={(v) => cloud.setOptions({ pauseOnMetered: v })} /></SettingRow>
-      </Section>
-      <Section title={tr('cloud.about.title')} footer={tr('cloud.about.hint')}>
+      </Section> : null}
+      {part === 'service' ? <Section title={tr('cloud.about.title')} footer={tr('cloud.about.hint')}>
         <SettingRow label={svc.version ? tr('cloud.about.version', { version: svc.version }) : 'rclone'} hint={tr('cloud.about.license')}>
           <Button small label={tr('cloud.about.licenseButton')} onClick={() => openUrl(RCLONE_LICENSE)} />
           <Button small label="rclone.org" onClick={() => openUrl(RCLONE_SITE)} />
         </SettingRow>
-      </Section>
+      </Section> : null}
     </Stack>
   );
 }
@@ -1087,8 +1087,8 @@ function AccountPage({ a, st }) {
   const stateText = tr(line.key, line.vars);
   const errText = a.error && !M.needsUnlock(a) ? errorText(M.explainError(a.error, st, a)) : '';
   // two balanced columns once the window is wide enough, one column otherwise
-  const wide = (wm.frame(wm.get(win.id) || {}).w || 880) >= 900;
-  const back = (
+  const wide = (wm.frame(wm.get(win.id) || {}).w || 880) >= (globalThis.__menuMock ? 1300 : 900);
+  const back = globalThis.__menuMock ? null : (
     <View aria-label={tr('cloud.back')} onClick={() => setView({ page: null, sheet: null })} style={{ width: 28, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: t.control }}>
       <Text style={{ fontSize: 16, color: t.text }}>{direction() === 'rtl' ? '›' : '‹'}</Text>
     </View>
@@ -1161,7 +1161,7 @@ function AccountPage({ a, st }) {
     <Stack gap={16}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         {back}
-        <Text style={{ flex: 1, fontSize: typeScale.title, fontWeight: 600, color: t.text, textAlign: 'start' }}>{a.name}</Text>
+        <Text style={{ flex: 1, fontSize: typeScale.title, fontWeight: 600, color: t.text, textAlign: 'start' }}>{globalThis.__menuMock ? M.providerName(a, providerCache.get()) : a.name}</Text>
         {website ? <Button label={tr('cloud.openWebsite')} onClick={() => openUrl(website)} /> : null}
         <Button label={tr('cloud.showInFiles')} onClick={() => wm.open('files', { new: true, args: { path: a.mount, nonce: Date.now() } })} />
       </View>
@@ -2132,7 +2132,7 @@ function ImportSheet({ st, sheet }) {
 export function CloudHeaderAction() {
   const { t: tr } = useLocale();
   const v = useStore(cloudView);
-  if (v.page || !cloud.available()) return null;
+  if (v.page || !cloud.available() || globalThis.__menuMock.get().page.cloud !== 'home') return null;
   return (
     <View style={{ flexDirection: 'row', gap: 8 }}>
       <Button small final={false} label={tr('cloud.crypt.import')} onClick={() => setView({ sheet: { kind: 'import' } })} />
@@ -2158,7 +2158,7 @@ export function CloudSettings({ page, sheet, nonce }) {
   return (
     <View style={{ gap: 16 }}>
       {v.signin ? <SignInCard st={st} info={v.signin} /> : null}
-      {a ? <AccountPage a={a} st={st} /> : <Overview st={st} />}
+      {a ? <AccountPage a={a} st={st} /> : <Overview st={st} part={globalThis.__menuMock.get().page.cloud} />}
     </View>
   );
 }

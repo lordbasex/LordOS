@@ -445,10 +445,9 @@ export function HandsDetail({ place, onBrain }) {
   const skills = HANDS_SKILL_PAGES.includes(page);
   return (
     <DenyView handsDeny="never" style={{ width: '100%', maxWidth: 720, alignSelf: 'center', gap: 16 }}>
-      {column ? null : <HandsChips page={page} />}
+      
       <View style={{ gap: 3, paddingHorizontal: spacing.xs }}>
-        <Text style={{ fontSize: typeScale.title, fontWeight: 700, color: t.text, textAlign: 'start' }}>
-          {skills ? `${tr(HANDS_GROUP.skills)} · ${tr(HANDS_LABEL[page])}` : tr(HANDS_LABEL[page])}</Text>
+        
         {PAGE_SUB[page] ? <Text style={{ fontSize: typeScale.callout, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr(PAGE_SUB[page])}</Text> : null}
       </View>
       <HandsConfirmBox g={g} />

@@ -313,6 +313,7 @@ function CapCard({ card, w, onOpen }) {
 function Crumb({ here, onBack }) {
   const t = useTheme();
   const { t: tr } = useLocale();
+  if (globalThis.__menuMock) return null;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <View focusable onClick={onBack} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') onBack(); }}

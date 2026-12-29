@@ -53,6 +53,10 @@ import { GpusSettings, anyGpus } from './Gpus.jsx';
 import { Stack, Section, SettingRow, ValueRow, Badge, Note, Message, Actions, PopUp } from './ui.jsx';
 import { foldSearch, sectionWords, handsSearchFor } from './searchmodel.js';
 import { layoutWords, rowMatches } from './kbsearchmodel.js';
+import { mock, SettingsMenu, SettingsMenuPage, useMenuColumn, Sym } from './menu.jsx';
+import { useMenu } from './menus.jsx';
+import { PrivacyMock, PRIVACY_INTRO } from './PrivacyMock.jsx';
+const MONO = { general: 'general', appearance: 'appearance', wallpaper: 'image', dock: 'dock', displays: 'display', network: 'globe', bluetooth: 'bluetooth', sound: 'sound', notifications: 'bell', printers: 'printer', clipboard: 'clipboard', sharing: 'share', cloud: 'cloud', language: 'language', datetime: 'clock', keyboard: 'keyboard', trackpad: 'mouse', defaultapps: 'defaultapps', webapps: 'webapps', flatpak: 'box', android: 'phone', ai: 'sparkle', battery: 'battery', power: 'bolt', cooling: 'fan', firmware: 'cpu', gpus: 'gpu', privacy: 'lock', users: 'person', updates: 'refresh', session: 'exit' };
 
 export function Icon({ size: s }) {
   const dark = '#3b3e46';
@@ -620,7 +624,7 @@ const GROUPS = [
   [['general', General, '#8e8e93', 'i'], ['appearance', Appearance, '#3a3a3c', '◐'], ['wallpaper', WallpaperGallery, '#30b0c7', '▣'], ['dock', DockSettings, '#3a3a3c', '▁'], ['displays', DisplaysSettings, '#0a84ff', '▭']],
   [['network', NetworkSettings, '#0a84ff', '⇅'], ['bluetooth', BluetoothSettings, '#0a84ff', 'ᛒ'], ['sound', SoundSettings, '#ff375f', '♪'], ['notifications', NotificationsSettings, '#ff3b30', '◉'], ['printers', PrintersSettings, '#636366', '⎙'], ['clipboard', ClipboardSettings, '#5e5ce6', '⎘'], ['sharing', SharingSettings, '#34c759', '⇄'], ['cloud', CloudSettings, '#0a84ff', '☁']],
   [['language', LanguageRegion, '#30b0c7', 'A'], ['datetime', DateTimeSettings, '#0a84ff', '◷'], ['keyboard', Keyboard, '#8e8e93', '⌨'], ['trackpad', TrackpadSettings, '#8e8e93', '▭'], ['defaultapps', DefaultAppsSettings, '#8e8e93', '◫'], ['webapps', WebAppsSettings, '#5e5ce6', '◎'], ['flatpak', FlatpakSettings, '#4a86cf', '◇'], ['android', AndroidSettings, '#3ddc84', 'A'], ['ai', AISettings, '#bf5af2', '✦']],
-  [['battery', BatterySettings, '#30d158', '▮'], ['power', PowerSettings, '#30d158', BoltGlyph], ['cooling', CoolingSettings, '#32ade6', FanGlyph], ['firmware', FirmwareSettings, '#5e5ce6', ChipGlyph], ['gpus', GpusSettings, '#5e5ce6', GpuGlyph], ['privacy', PrivacySettings, '#0a84ff', LockGlyph], ['users', UsersSettings, '#0a84ff', '☺'], ['updates', Updates, '#8e8e93', '↻'], ['session', Session, '#ff453a', '↪']],
+  [['battery', BatterySettings, '#30d158', '▮'], ['power', PowerSettings, '#30d158', BoltGlyph], ['cooling', CoolingSettings, '#32ade6', FanGlyph], ['firmware', FirmwareSettings, '#5e5ce6', ChipGlyph], ['gpus', GpusSettings, '#5e5ce6', GpuGlyph], ['privacy', PrivacyMock, '#0a84ff', LockGlyph], ['users', UsersSettings, '#0a84ff', '☺'], ['updates', Updates, '#8e8e93', '↻'], ['session', Session, '#ff453a', '↪']],
 ];
 const SECTIONS = GROUPS.flat();
 // Pages whose every answer is the person's own (docs/HANDS.md "Never"; the list is sdk/handsdeny.js): an AI agent never
@@ -722,7 +726,10 @@ export default function Settings() {
   useEffect(() => () => { handsLast.set(null); if (isHandsPlace(subPage.get())) subPage.set(null); }, []);
   // Hands' own column (HandsPage.jsx), beside the sidebar while one of its pages is shown in a window wide enough
   const handsWide = useHandsColumn();
-  const handsColumn = section === 'ai' && isHandsPlace(sub) && !atHome && handsWide && !side.narrow;
+  const mk = useStore(mock), menuWide = useMenuColumn(), menu = useMenu(section);
+  const menuColumn = !!menu && menuWide && !side.narrow, menuFirst = !!menu && !menuColumn && mk.list;
+  const menuRow = menu ? menu.groups.flatMap((g) => g.rows).find((r) => r.id === menu.page) : null;
+  const handsColumn = false && section === 'ai' && isHandsPlace(sub) && !atHome && handsWide && !side.narrow;
   const [, Body] = SECTIONS.find(([id]) => id === section) || SECTIONS[0];
   const q = foldSearch(query.trim());
   // a section picked from a search: a query that only one of Hands' pages answers ("audit", "agent motion") opens that
@@ -776,10 +783,11 @@ export default function Settings() {
         <ScrollView style={{ flex: 1, marginTop: spacing.xs }}>
           <View style={{ paddingHorizontal: 10, paddingBottom: spacing.m }}>
             {groups.map((g, i) => (
-              <View key={i} style={{ gap: 1, marginTop: i ? spacing.m : 0 }}>
+              <View key={i} style={{ gap: 1, marginTop: i && !mk.mono ? spacing.m : 0 }}>
+                {mk.mono ? <Text style={{ fontSize: 11, fontWeight: 600, color: t.textDim, marginStart: 10, marginTop: 10, marginBottom: 4, textAlign: 'start' }}>{tr(`settings.skin.group.${['look', 'connect', 'input', 'system'][groupIndex[i]]}`)}</Text> : null}
                 {g.map(([id, , color, glyph]) => (
                   <SidebarItem key={id} label={tr(`settings.section.${id}`)} selected={id === section} onClick={() => pick(id)}
-                    icon={<SectionIcon color={color} glyph={glyph} />} />
+                    icon={mk.mono ? <View style={{ width: 20, height: 18, alignItems: 'center' }}><Sym name={MONO[id]} color={id === section && t.selection !== 'indicator' ? '#ffffff' : t.accent} /></View> : <SectionIcon color={color} glyph={glyph} />} />
                 ))}
               </View>
             ))}
@@ -793,6 +801,7 @@ export default function Settings() {
       {side.narrow ? null : <SkinRegion app="settings" region="sidebar" model={vm}>{sidebar}</SkinRegion>}
       {/* Hands' column is the person's own like its pages (handsDeny 'never', set in HandsColumn) */}
       {handsColumn ? <HandsColumn /> : null}
+      {menuColumn ? <SettingsMenu groups={menu.groups} page={menu.page} onPick={menu.pick} deny={menu.deny} /> : null}
       {atHome ? <View style={{ flex: 1, minWidth: 0 }}><SkinRegion app="settings" region="home" model={vm} /></View> : (
       // a person-only page (sdk/handsdeny.js): the whole content column is handsDeny, its header (Cloud's Add Account)
       // included, and so are its sheets below (security scan 0.8.9.6.2, F4)
@@ -801,17 +810,18 @@ export default function Settings() {
         <View style={{ height: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingHorizontal: pad }}>
           <Hairline edge="bottom" />
           {side.narrow ? <SidebarToggle small shown={side.shown} onClick={side.toggle} /> : null}
+          {menu && !menuColumn && !menuFirst ? <View onClick={() => mock.set({ list: true })} style={{ width: 24, height: 26, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 21, color: t.accent }}>{direction() === 'rtl' ? '›' : '‹'}</Text></View> : null}
           <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.title, fontWeight: 600, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>
-            {tr(`settings.section.${section}`)}</Text>
+            {menuRow && !menuFirst ? `${tr(`settings.section.${section}`)} · ${menuRow.label}` : tr(`settings.section.${section}`)}</Text>
           {section === 'cloud' ? <CloudHeaderAction /> : null}
         </View>
         <ScrollView resetKey={placeOf(section, sub)} style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: pad, paddingTop: side.narrow ? spacing.l : spacing.xl, alignItems: 'center' }}>
             {/* Cloud's account page has two columns, Wallpaper, AI and (0.8.9.6.3) Appearance are galleries: they take a wider column on wide windows */}
             <DenyView handsDeny={denied} handsSurface={denied ? `settings:${section}` : undefined} style={{ width: '100%', maxWidth: section === 'cloud' ? 980 : section === 'wallpaper' || section === 'ai' || section === 'appearance' ? 1180 : 680 }}>
-              <Body page={section === 'network' || section === 'cloud' || section === 'ai' ? args?.page : undefined}
+              {menuFirst ? <View style={{ gap: 14 }}>{section === 'privacy' ? <Note style={{ fontSize: typeScale.callout }}>{PRIVACY_INTRO}</Note> : null}<SettingsMenuPage groups={menu.groups} onPick={menu.pick} deny={menu.deny} /></View> : <Body page={section === 'network' || section === 'cloud' || section === 'ai' ? args?.page : undefined}
                 sheet={section === 'cloud' ? args?.sheet : undefined} nonce={section === 'cloud' ? args?.nonce : undefined}
-                alert={section === 'ai' ? args?.alert : undefined} />
+                alert={section === 'ai' ? args?.alert : undefined} />}
             </DenyView>
           </View>
         </ScrollView>

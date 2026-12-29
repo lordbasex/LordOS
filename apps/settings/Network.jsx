@@ -2,7 +2,7 @@
 // (lord.net, netlink) and makes changes through the administration helper (net-* actions). See docs/NETWORK.md.
 import {
   View, Text, useTheme, useLocale, Button, Toggle, Segmented, TextInput, PasswordField, usePassword,
-  admin, fs, formatBytes, keyring, AutofillButton, spacing, typeScale, errorText, statusText,
+  useStore, admin, fs, formatBytes, keyring, AutofillButton, spacing, typeScale, errorText, statusText,
   ToolbarButton, MenuButton, openUrl, FilePicker, WindowSheet, SignalGlyph, wifiBars, netModel,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
@@ -816,20 +816,22 @@ function VpnPage({ net }) {
 // At the top, a row with the connections, Wi-Fi and VPN; below, the one chosen.
 let lastPage = null;
 export function NetworkSettings({ page: initial }) {
+  const mk = useStore(globalThis.__menuMock);
   const t = useTheme();
   const { t: tr } = useLocale();
   const net = useNet();
   const shown = net.ifs.filter((i) => !isVpnIf(i) && i.type !== 'loopback');
-  const [page, setPageState] = useState(initial || lastPage || (shown[0] ? `if:${shown[0].name}` : 'wifi'));
+  const [, setPageState] = useState(initial || lastPage || (shown[0] ? `if:${shown[0].name}` : 'wifi'));
   const setPage = (p) => { lastPage = p; setPageState(p); };
   useEffect(() => { if (initial) setPage(initial); }, [initial]);
+  const page = mk.page.network;
   if (!has()) return <Stack><Note tone="warn">{tr('network.unavailable')}</Note></Stack>;
   const tabs = [...shown.map((i) => [`if:${i.name}`, i.name, dotColor(i)]), ['wifi', 'Wi-Fi'], ['vpn', 'VPN']];
   const raised = t.mode === 'dark' ? 'rgba(255,255,255,0.18)' : '#ffffff';
   return (
     <View style={{ gap: spacing.xl }}>
       {/* the connections, Wi-Fi and VPN as a neutral segmented control (the open one raised) */}
-      <View style={{ alignItems: 'center' }}>
+      <View style={{ display: 'none' }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', padding: 2, gap: 2, borderRadius: 8, backgroundColor: t.control }}>
           {tabs.map(([id, label, dot]) => (
             <View key={id} onClick={() => setPage(id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 24,
