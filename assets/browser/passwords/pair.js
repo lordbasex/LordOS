@@ -36,7 +36,7 @@ document.querySelector('form').addEventListener('submit', async (e) => {
   if (!e.isTrusted || $('go').disabled) return;
   $('go').disabled = true;
   if (!pair) {
-    tell('unlocking');
+    tell('answerThere');
     const r = await send('start');
     if (r.pair) {
       pair = r.pair;

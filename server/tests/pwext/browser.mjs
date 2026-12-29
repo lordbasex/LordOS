@@ -24,7 +24,9 @@ fs.cpSync(path.resolve(HERE, '../../../assets/browser/passwords'), EXT, { recurs
 fs.writeFileSync(path.join(EXT, 'key.js'), `export const getKey = async () => '${KEY}';\nexport const setKey = async () => {};\n`);
 if (out) fs.mkdirSync(out, { recursive: true });
 const STATE = path.join(TMP, 'state.json');
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// PWEXT_SLOW=2: twice the time for everything, on a machine that is
+const SLOW = Number(process.env.PWEXT_SLOW) || 1;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms * SLOW));
 let n = 0, bad = 0;
 const eq = (what, got, want) => { n++; const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log(`${ok ? '✓' : '✗'} ${what}${ok ? '' : `\n    got  ${JSON.stringify(got)}\n    want ${JSON.stringify(want)}`}`); };
 
@@ -60,7 +62,8 @@ const setState = (s) => fs.writeFileSync(STATE, JSON.stringify({ logins: structu
 // (read again if the stand-in is writing it right now)
 const getState = () => { for (let i = 0; ; i++) try { return JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch (e) { if (i > 200) throw e; } };
 const person = (p) => fs.writeFileSync(STATE, JSON.stringify({ ...getState(), person: p }));
-// a press may start questions to LordOS (a process each): go on when they are over
+// a press may start questions to LordOS (a process each, which writes what it read at its start): go on when they are over, and
+// always before setState
 const settle = async () => { for (let k = -1; k !== (getState().log || []).length;) { k = (getState().log || []).length; await sleep(600); } };
 const fills = () => (getState().log || []).filter((x) => x === 'fill').length;
 setState({});
@@ -78,7 +81,7 @@ function socket(url) {
   const ready = new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
   return { ready, on: (f) => on.push(f), send: (method, params = {}, sessionId) => new Promise((ok, no) => { const k = ++id; wait.set(k, [ok, no]); ws.send(JSON.stringify({ id: k, method, params, ...(sessionId ? { sessionId } : {}) })); }) };
 }
-async function until(f, ms = 15000) { const t = Date.now(); for (;;) { try { const r = await f(); if (r) return r; } catch { /* not yet */ } if (Date.now() - t > ms) throw new Error(`timeout: ${f}`); await sleep(100); } }
+async function until(f, ms = 15000) { const t = Date.now(); for (;;) { try { const r = await f(); if (r) return r; } catch { /* not yet */ } if (Date.now() - t > ms * SLOW) throw new Error(`timeout: ${f}`); await sleep(100); } }
 
 let proc;
 const READY = `!!document.querySelector('main').textContent && !document.querySelector('main > p:only-child')?.textContent.endsWith('…')`;
@@ -286,13 +289,13 @@ async function run() {
   eq('with the pointer too', await val('p'), 'demo-One-1');
 
   // the first time: LordOS asks, the page and the browser are told nothing before
-  setState({ allowed: [], person: { pick: null, save: null } });
+  await settle(); setState({ allowed: [], person: { pick: null, save: null } });
   await b.nav(`${WWW}/login`); await openMenu('p'); await pic('primera-vez'); await b.key('Enter'); await sleep(900);
-  eq('refused in LordOS: nothing', [await val('p'), getState().asked.length, fills()], ['', 1, 0]);
-  setState({ allowed: [], person: { pick: E2, save: null } });
+  eq('refused in LordOS: nothing', [await val('p'), (getState().asked || []).length, fills()], ['', 1, 0]);
+  await settle(); setState({ allowed: [], person: { pick: E2, save: null } });
   await b.nav(`${WWW}/login`); await openMenu('p'); await b.key('Enter'); await sleep(900);
   eq('the one the person picked in LordOS', [await val('u'), await val('p')], ['ana.trabajo@example.com', 'demo-Two-2']);
-  setState({});
+  await settle(); setState({});
 
   // a page that allows nothing
   await b.nav(`${WWW}/login?csp`); await openMenu('p'); await pic('pagina-estricta');
@@ -301,21 +304,21 @@ async function run() {
   eq('and works', await val('p'), 'demo-One-1');
 
   // another host of the site: only from LordOS's window, and once
-  setState({ person: { pick: E3, save: null } });
+  await settle(); setState({ person: { pick: E3, save: null } });
   const third = async () => { await b.nav(`${WWW}/login`); await openMenu('p'); await b.key('ArrowDown'); await b.key('Enter'); await sleep(900); };
   await third();
   eq('another host, picked in LordOS', [await val('p'), getState().logins[2].urls.length], ['demo-Three-3', 1]);
   person({ pick: null, save: null });
   await third();
-  eq('and asked again the next time', [await val('p'), getState().asked.length], ['', 2]);
-  setState({});
+  eq('and asked again the next time', [await val('p'), (getState().asked || []).length], ['', 2]);
+  await settle(); setState({});
 
   if (b.name === 'chromium') {
     // the popup's own question (a form inside another site's page), in a page that has the person hitting keys when it opens
     const keys = async (p, list, repeat) => { for (const [key, code] of list) for (const type of ['rawKeyDown', ...(key === 'Enter' ? ['char'] : []), 'keyUp']) await p.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code, autoRepeat: !!repeat && type === 'rawKeyDown', ...(type === 'char' ? { text: '\r' } : {}) }).catch(() => {}); };
     const MASH = [['Tab', 9], ['Enter', 13], ['ArrowRight', 39], ['Enter', 13], ['Tab', 9], ['Tab', 9], ['Enter', 13]];
     const question = async () => {
-      setState({});
+      await settle(); setState({});
       await b.nav(`https://evil.test/frame?src=${WWW}/login`);
       const p = await b.open();
       await until(() => p.ev(READY)); await sleep(700);
@@ -340,7 +343,7 @@ async function run() {
     eq('clicks without a pause answer nothing', fills(), 0);
     await sleep(700); await b.press(p, '.acts .main'); await sleep(900);
     eq('one with a pause fills it', fills(), 1);
-    setState({});
+    await settle(); setState({});
   }
 
   // hidden fields next to a visible form
@@ -427,7 +430,7 @@ async function run() {
   eq('nor an http login on its own http page: https only', [await val('p'), (getState().asked || []).length], ['', 0]);
   await b.nav('https://www.examp1e.com/login'); await openMenu('p'); await pic('sitio-parecido'); person({ pick: E1, save: null }); await b.key('Enter'); await sleep(600);
   eq('a look-alike', await val('p'), '');
-  setState({});
+  await settle(); setState({});
   await b.nav(`${WWW}/steal-action`); await openMenu('p'); await pic('envia-a-otro-sitio'); await b.click(...await firstRow()); await sleep(600); await b.accept();
   eq('a form that sends elsewhere', await val('p'), '');
   await b.nav(`${WWW}/plain-action`); await openMenu('p'); await b.click(...await firstRow()); await sleep(400);
@@ -466,24 +469,24 @@ async function run() {
   person({ pick: null, save: 'change' });
   await sent1('login', 'ana@example.com', 'Cambiada-2'); await pic('actualizar'); await more();
   eq('updated in place', getState().logins.filter((l) => l.user === 'ana@example.com').map((l) => l.password), ['Cambiada-2']);
-  setState({});
+  await settle(); setState({});
   await sent1('login', 'ana@example.com', 'demo-One-1');
   eq('the same password isn\'t offered', (await layers()).length, 0);
 
   // two forms: the login goes to the one the person was in
-  setState({});
+  await settle(); setState({});
   await b.nav(`${WWW}/two-forms`); await openMenu('p2'); await b.key('Enter'); await sleep(500); await b.accept();
   eq('of two forms, the one that was chosen', [await val('p'), await val('p2')], ['', 'demo-One-1']);
 
   // the popup
-  setState({ allowed: [[WWW, E1], [WWW, E2]] });
+  await settle(); setState({ allowed: [[WWW, E1], [WWW, E2]] });
   await b.nav(`${WWW}/login`);
   text = await b.popup(out && path.join(out, `barra-${b.name}${dark ? '-oscuro' : ''}.png`), 'button.row');
   if (text !== null) eq('the popup lists them', ['ana@example.com', 'ana.trabajo@example.com'].every((u) => text.includes(u)), true);
   eq('and fills the page', await val('p'), 'demo-One-1');
 
   // locked
-  setState({ state: 'locked' });
+  await settle(); setState({ state: 'locked' });
   await b.nav(`${WWW}/login`);
   text = await b.popup(out && path.join(out, `barra-bloqueada-${b.name}${dark ? '-oscuro' : ''}.png`));
   if (text !== null) eq('locked: no names in the popup', text.includes('ana@'), false);
@@ -492,9 +495,9 @@ async function run() {
   await b.key('ArrowDown'); await b.key('ArrowUp'); await b.key('Enter'); await sleep(300);
   eq('unlocked in LordOS, then the list', getState().state, 'ready');
   // it locks by itself with the menu open: the press on a login leads to unlocking (Enter again), and nothing is typed by it
-  setState({});
+  await settle(); setState({});
   await b.nav(`${WWW}/login`); await openMenu('p');
-  setState({ state: 'locked' });
+  await settle(); setState({ state: 'locked' });
   await b.key('Enter'); await sleep(1200);
   eq('locked since the menu opened: nothing filled, nothing opened by that press', [await val('p'), getState().state], ['', 'locked']);
   await b.key('ArrowDown'); await b.key('ArrowUp'); await b.key('Enter'); await sleep(900);

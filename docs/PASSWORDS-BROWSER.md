@@ -249,7 +249,7 @@ was opened; list what there is; learn that a site is there; guess passwords (`ch
 
 The closed list, version 2. One message, one answer; an unknown word, a missing part or one too many is an error. Every message may
 carry `vault` (the vault it is for; today only `main`), and all but `hello`, `unlock`, `pair`, `code` and `open` need the
-browser's `key`. Every vault has its own browsers, its own allowed sites and its own lock.
+browser's `key`, which `hello` and `unlock` carry when there is one. Every vault has its own browsers, its own allowed sites and its own lock.
 
 | Ask | Carries | Gets back |
 |---|---|---|
@@ -850,7 +850,7 @@ fills nothing, so what covers the menu has nothing to win). Not run in Chrome, w
 **Without a machine:** what a browser may write, the limits and who is calling, 14,750 checks with random messages (ASan, UBSan);
 the matching, 508,032 pairs compared with the extension's own rules in JavaScript; the whole path with a real `lord-vault`, 164
 checks with an `.lvault` and 167 with a `.kdbx`; ten impostors at the socket; the extension's own, 3,238 on detection and texts,
-161 on who may ask for what, 110 addresses and 70,573 random events on what a yes covers; LordOS's questions, 32. The vault's own
+164 on who may ask for what, 110 addresses and 70,573 random events on what a yes covers; LordOS's questions, 32. The vault's own
 suites pass as before.
 
 **Not tried, or known not to work:**
