@@ -971,7 +971,7 @@ It adds three actions to the privileged helper (`server/src/install/install.c`, 
 
 | Action | Who | What it does |
 |---|---|---|
-| `install-disks` | administrator | lists the installable disks (JSON via `LOG`), with each one's table type, EFI partition, largest free GPT region and whether it qualifies for free space, and for manual partitioning the table's sectors, its tag, each partition's number, sectors, file system and (EFI partitions) the folders under `EFI/`. It only reads, mounting EFI partitions read-only to measure and list them |
+| `install-disks` | administrator | lists the installable disks (JSON via `LOG`), with each one's table type, EFI partition, largest free GPT region and whether it qualifies for free space, and for manual partitioning the table's sectors, its tag, each partition's number, sectors, file system and (EFI partitions) the folders under `EFI/`; `"efi32": true` only with a 32-bit EFI, where the wizard then says nothing of the boot order. It only reads, mounting EFI partitions read-only to measure and list them |
 | `install-run <json>` | administrator, in a separate process | installs |
 | `install-account <json>` | administrator, in a separate process; only while `/etc/lordos/first-account` exists | the OVA's first boot: makes the person's account (see "OVA image") |
 | `install-reboot` | administrator | `systemctl reboot` |

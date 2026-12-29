@@ -215,7 +215,8 @@ export function manualChanges(d, m, tr) {
     if (c.kind === 'reuse') return tr('installer.ch.reuse', { part: partText(d, c.part, tr), mount: mountName(c.mount, tr) });
     if (c.kind === 'newTable') return tr('installer.ch.newTable', { disk: d.path });
     if (c.kind === 'bootcode') return tr('installer.ch.bootcode', { disk: d.path });
-    return tr('installer.ch.efi');
+    // a 32-bit EFI (install-disks: efi32) gets no entry in the boot order, so none is promised
+    return d.efi32 === true ? tr('installer.dry.efi', { folder: 'EFI/LordOS, EFI/BOOT', dev: mountName('/boot/efi', tr) }) : tr('installer.ch.efi');
   });
 }
 
@@ -319,7 +320,7 @@ function DiskStep() {
           <Text style={{ fontSize: 12, color: t.text, lineHeight: 1.4 }}>{tr('installer.disk.freeText', { size: formatBytes(s.disk.freeBytes) })}</Text>
           {bios && s.disk.biosNeeded && <Text style={{ fontSize: 12, color: t.text, lineHeight: 1.4 }}>{tr('installer.disk.freeBiosNew')}</Text>}
           <Text style={{ fontSize: 12, color: t.text, lineHeight: 1.4 }}>{bios ? tr('installer.disk.freeKeepBios', { parts: content(s.disk) }) : tr('installer.disk.freeKeep', { parts: content(s.disk), esp: s.disk.espPart })}</Text>
-          <Text style={{ fontSize: 12, color: t.textDim, lineHeight: 1.4 }}>{bios ? tr('installer.disk.freeBootBios', { disk: s.disk.path }) : tr('installer.disk.freeBoot')}</Text>
+          {(bios || s.disk.efi32 !== true) && <Text style={{ fontSize: 12, color: t.textDim, lineHeight: 1.4 }}>{bios ? tr('installer.disk.freeBootBios', { disk: s.disk.path }) : tr('installer.disk.freeBoot')}</Text>}
           {/* (0.8.10, rc1 dual-boot test) beside Windows: it may take the boot order back, and its clock is in local time */}
           {!bios && (s.disk.parts || []).some((p) => p.win) && <Text style={{ fontSize: 12, color: t.textDim, lineHeight: 1.4 }}>{tr('installer.disk.freeBootWindows', { win: 'Windows' })}</Text>}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

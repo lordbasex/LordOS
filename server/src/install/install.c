@@ -448,6 +448,7 @@ void install_act_disks(const AdminReq *r, const char *arg, size_t len) {
         winprobe_disk(k->name, INSTALL_WP_FLAGS, &wp);
         winprobe_json_disk(f, &wp);
 #endif
+        if (is_efi32()) fprintf(f, ",\"efi32\":true");           /* only then: no boot entry is added, and the wizard promises none */
         if (t1mac(dmi_root)) fprintf(f, ",\"appleEfi\":true");
         fprintf(f, ",\"parts\":[");
         int first = 1;

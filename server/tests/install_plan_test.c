@@ -480,6 +480,11 @@ int main(void) {
             set_firmware(froot, e ? "64\n" : "32\n");
             snprintf(cmd, sizeof cmd, "rm -rf '%s/usr'", froot);
             T(system(cmd) == 0);
+            /* the wizard is told, so that it promises no place in the boot order; a 64-bit EFI's list has no such field */
+            static AdminReq rq;
+            said[0] = 0;
+            install_act_disks(&rq, "", 0);
+            T(strstr(said, "\"name\":\"t1disk0\"") && !strstr(said, "\"efi32\"") == !(INSTALL_BIOS && !e) && (!INSTALL_BIOS || e || strstr(said, ",\"efi32\":true,\"parts\":[")));
             static const char *const deb[] = { GRUBMETA_IA32, GRUBMETA_IA32_BIN, GRUBMETA_IA32_RAW };
             for (int k = 0; have && k < 3; k++) { snprintf(d, sizeof d, "%s" GRUBMETA_DEB_DIR "/%s_1_amd64.deb", froot, deb[k]); put_file(d, "deb", 0); }
             for (size_t k = 0; k < sizeof c / sizeof *c; k++) {
