@@ -11,6 +11,7 @@
 import { validate } from './jsonschema.mjs';
 import { REFERENCES } from '../../apps/sysinfo/references.js';
 import { TOOLKIT_LABELS, toolkitLabels, toolkitRows } from '../../apps/sysinfo/toolkits.js';
+import { seenRows } from '../../apps/sysinfo/answers.js';
 import { reportKind, gpuVendor, cpuVendor, machineLabel, sameVersion, mainGpu, bootInfo, BOOT_MEDIA, FORMAT } from '../../apps/sysinfo/share.js';
 
 export const MAX_BYTES = 512 * 1024;
@@ -267,6 +268,7 @@ function summaryOf(rep) {
     cpu: (s.cpu && s.cpu.model) || '', threads: (s.cpu && s.cpu.threads) || 0,
     gpu: g ? `${[g.vendor, g.device].filter(Boolean).join(' ')}${g.driver ? ` (${g.driver})` : ''}` : '',
     compat: (rep.compatibility || []).filter((c) => c.state !== 'absent').map((c) => `${c.id}: ${c.state}`),
+    seen: seenRows(rep.seenByPerson).map(([id, a]) => `${id}: ${a}`),
     bench: rep.bench ? `${rep.bench.mode}, ${Object.keys(rep.bench.results || {}).length} measurements` : '',
     toolkits: rep.toolkits ? toolkitRows(rep.toolkits).map((r) => `${r.id}: ${r.fatal || (r.score == null ? '-' : `${r.score} %`)}`) : null,
   };
@@ -299,6 +301,7 @@ export function commentBody(result, { fileName = '' } = {}) {
       `| CPU | ${code(s.cpu)}${s.threads ? ` — ${s.threads} threads` : ''} |`,
       `| GPU | ${code(s.gpu)} |`,
       `| Compatibility | ${s.compat.length ? s.compat.slice(0, 16).map(code).join(' ') : '—'} |`,
+      ...(s.seen.length ? [`| Seen by the person | ${s.seen.map(code).join(' ')} |`] : []),
       `| LordBench | ${s.bench ? code(s.bench) : 'not included'} |`,
       `| Toolkits | ${s.toolkits ? (s.toolkits.length ? s.toolkits.slice(0, 9).map(code).join(' ') : 'none ran') : 'not included'} |`, '');
   }

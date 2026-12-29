@@ -25,11 +25,20 @@
         }
       }
     },
+    "seenByPerson": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/seen" }] },
     "bench": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/bench" }] },
     "desktop": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/bench" }] },
     "toolkits": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/toolkits" }] }
   },
   "$defs": {
+    "seen": {
+      "description": "Optional (format 1 is kept): what the person says they saw and heard (apps/sysinfo/answers.js), apart from `compatibility`, which is what was detected. Only the questions answered; no free text.",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "speakers": { "enum": ["yes", "no"] }, "headphones": { "enum": ["yes", "no"] }, "microphone": { "enum": ["yes", "no"] }, "camera": { "enum": ["yes", "no"] },
+        "keyboardLight": { "enum": ["yes", "no"] }, "touchBar": { "enum": ["yes", "no"] }, "wake": { "enum": ["yes", "no"] }
+      }
+    },
     "toolkits": {
       "description": "Optional (format 1 is kept): the last lordos-testbench --toolkits on this machine (docs/TOOLKIT-AUDIT.md), only when the person ticked 'Include framework compatibility'. Combination ids, statuses, versions, numbers and check ids; no free text but an optional detail of printable ASCII without '/'.",
       "type": "object", "additionalProperties": false, "required": ["v", "at", "combos"],

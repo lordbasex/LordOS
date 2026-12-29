@@ -117,6 +117,8 @@
 # still there; over a made-up lord.android.store).
 # installer_t1_scene (the installer on a MacBook Pro with a T1 chip: the warning before its EFI partition is erased, its
 # tick, Advanced, and that another computer has none of it; SCENE_SIZE=1440x1000, also in es and ar; docs/ISO.md).
+# sysinfo_answers_scene (0.8.10.6: System Information > Report > Share on GitHub: the questions with nothing chosen, two answered, the
+# preview, Skip and Back, wide and narrow, over a made-up laptop; nothing is saved or opened; run it in es, de and ar too).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and

@@ -12,6 +12,7 @@
 // added to the schema.
 
 import { toolkitRows } from './toolkits.js';
+import { seenSection, seenRows } from './answers.js';
 
 export const FORMAT = 'lordos-hwreport';
 export const REPO_URL = 'https://github.com/lordbasex/LordOS';
@@ -96,7 +97,8 @@ export const sameVersion = (a, b) => !!baseVersion(a) && baseVersion(a) === base
 // version, so the catalogue never files an old version's numbers under the new one.
 // toolkits: toolkits.js toolkitSection() of the last toolkit audit, only when the person ticked "Include framework
 // compatibility"; otherwise the key is left out, so a report without it is exactly what older checkers know.
-export function buildShareReport({ report, bench = null, desktop = null, compat = [], toolkits = null, schema, date, source = 'community' }) {
+// seen: the person's answers (answers.js), or null when they skipped them; left out in the same way.
+export function buildShareReport({ report, bench = null, desktop = null, compat = [], toolkits = null, seen = null, schema, date, source = 'community' }) {
   const rep = report || {};
   const sw = rep.software || {};
   const lordos = String(sw.lordos || '');
@@ -113,6 +115,8 @@ export function buildShareReport({ report, bench = null, desktop = null, compat 
     desktop: d,
   };
   out.compatibility = pick(out.compatibility, schema.properties.compatibility, schema) || [];
+  const own = seenSection(seen);
+  if (own) out.seenByPerson = own;
   const tk = toolkits ? pick(toolkits, { $ref: '#/$defs/toolkits' }, schema) : undefined;
   if (tk) out.toolkits = tk;
   return out;
@@ -203,6 +207,7 @@ export function summaryRows(rep) {
     ['boot', bootText(rep)],
     ['bench', rep && rep.bench ? rep.bench.mode : ''],
     ['compat', ((rep && rep.compatibility) || []).filter((c) => c.state !== 'absent').map((c) => `${c.id}=${c.state}`).join(' ')],
+    ['seen by the person', seenRows(rep && rep.seenByPerson).map(([id, a]) => `${id}=${a}`).join(' ')],
     ['toolkits', toolkitRows(rep && rep.toolkits).map((r) => `${r.id}=${r.fatal ? r.fatal : r.score == null ? '-' : `${Math.floor(r.score)}%`}`).join(' ')],
   ];
   return rows.map(([k, v]) => [k, oneLine(v, 120)]).filter(([, v]) => v);
@@ -254,10 +259,11 @@ const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</
 export const EMBED_ID = 'lordos-hwreport';
 export const embedReport = (json) => (json ? `<script type="application/json" id="${EMBED_ID}">${String(json).replace(/</g, '\\u003c')}</script>\n` : '');
 
-export function sharePage({ text, rows, url, jsonName, lang = 'en', rtl = false, json = '' }) {
+// seen: the person's answers as [question, answer], translated; a card of their own, apart from what was detected.
+export function sharePage({ text, rows, seen = [], url, jsonName, lang = 'en', rtl = false, json = '' }) {
   const T = (k) => esc(text[k] || '');
   const li = (k) => `<li>${T(k)}</li>`;
-  const tr = rows.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('\n');
+  const table = (list) => list.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('\n');
   const steps = ['step1', 'step2', 'step3', 'step4'].map((k) => `<li>${esc(String(text[k] || '').replace('{file}', jsonName))}</li>`).join('\n');
   return `<!doctype html>
 <html lang="${esc(lang)}" dir="${rtl ? 'rtl' : 'ltr'}">
@@ -295,10 +301,16 @@ code { font-family: ui-monospace, monospace; font-size: 0.92em; overflow-wrap: a
 <div class="card">
 <h2 style="margin-top:0">${T('summaryHead')}</h2>
 <table>
-${tr}
+${table(rows)}
 </table>
 </div>
-<h2>${T('sharedHead')}</h2>
+${seen.length ? `<div class="card" style="margin-top:16px">
+<h2 style="margin-top:0">${T('seenHead')}</h2>
+<table>
+${table(seen)}
+</table>
+</div>
+` : ''}<h2>${T('sharedHead')}</h2>
 <ul>${['shared1', 'shared2', 'shared3', 'shared4'].map(li).join('')}</ul>
 <h2>${T('neverHead')}</h2>
 <ul>${['never1', 'never2', 'never3'].map(li).join('')}</ul>

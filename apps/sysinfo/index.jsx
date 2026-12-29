@@ -10,6 +10,7 @@ import {
   Toolbar, ToolbarSpacer, ToolbarButton, Segmented, SidebarItem, GroupBox, FormRow, EmptyState, Hairline, spacing, typeScale,
   fs, userDirs, clipboard, wm, admin, remote, codeStatus, launchApp, useAppWindow, useBluetooth, formatDate, formatTime,
   Dropdown, useNarrow, useSidebar, SidebarToggle, SidebarOverlay, Checkbox, SkinRegion, useSkinned, commandBar, pickCommand,
+  DenyView, refuseAgentInput,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useState } from 'react';
 import { evaluate as evaluateChecks, evaluateProbe, evaluateBench, PENDING as PENDING_CHECKS, PROBE_CHECKS } from './checks.js';
@@ -17,6 +18,7 @@ import Performance, { NARROW_AT, dateTime } from './performance.jsx';
 import { Scene } from './scene.jsx';
 import { cardLayers, sessionLayers, compatibility, hardwareSections, piStatus, piBoard, machineName, compositionReason, reportFileName, reportJson, parseMemoryLines, parseSerialLines, peripherals, firmwareDate } from './model.js';
 import { buildShareReport, summaryRows, issueUrl, shareFileNames, shareJson, sharePage, bootInfo } from './share.js';
+import { questionsFor, seenSection, seenRows } from './answers.js';
 import { communityFor, communitySummary } from './community.js';
 import { toolkitSection, isAudit, isFresh } from './toolkits.js';
 import HWREPORT_SCHEMA from './hwreport.schema.json';
@@ -724,7 +726,7 @@ function toolkitStatus(tr, st) {
 
 // Preview first, explicit consent on every share (nothing is remembered); then the report and the page are saved to
 // Documents and the page opens in the default browser through lord.apps.launchWith('', path). LordOS sends nothing.
-function Share({ r, onClose }) {
+function SharePreview({ r, seen, onBack }) {
   const t = useTheme();
   const { t: tr, lang, dir } = useLocale();
   const [msg, setMsg] = useState(null);
@@ -733,11 +735,12 @@ function Share({ r, onClose }) {
   const tk = useToolkitAudit(withToolkits, withToolkits && watchToolkits);
   const rep = useMemo(() => buildShareReport({
     report: r, bench: savedBench(0), desktop: savedBench(2), compat: compatibility(r), schema: HWREPORT_SCHEMA,
-    toolkits: withToolkits && tk.audit ? toolkitSection(tk.audit) : null,
+    toolkits: withToolkits && tk.audit ? toolkitSection(tk.audit) : null, seen,
     date: /^\d{4}-\d{2}-\d{2}$/.test(r.date || '') ? r.date : '',
-  }), [r, withToolkits, tk.audit]);
+  }), [r, seen, withToolkits, tk.audit]);
   const json = useMemo(() => shareJson(rep), [rep]);
   const rows = useMemo(() => shareRows(tr, rep), [rep, tr]);
+  const said = useMemo(() => seenRows(rep.seenByPerson).map(([id, a]) => [tr(`sysinfo.seen.q.${id}`), tr(`sysinfo.seen.${a}`)]), [rep, tr]);
   const narrow = useNarrow(NARROW_AT);
   const write = fs.useWrite();
   const save = async () => {
@@ -746,7 +749,8 @@ function Share({ r, onClose }) {
     const names = shareFileNames(rep.createdAt, (n) => { try { return !!fs.stat(`${docs}/${n}`); } catch (e) { return false; } });
     if (!names) { setMsg({ ok: false, text: tr('sysinfo.share.failed') }); return; }
     const text = Object.fromEntries(PAGE_KEYS.map((k) => [k, tr(`sysinfo.share.page.${k}`)]));
-    const html = sharePage({ text, rows, url: issueUrl(rep), jsonName: names.json, lang: lang || 'en', rtl: dir === 'rtl', json });
+    text.seenHead = tr('sysinfo.seen.head');
+    const html = sharePage({ text, rows, seen: said, url: issueUrl(rep), jsonName: names.json, lang: lang || 'en', rtl: dir === 'rtl', json });
     try {
       await write(`${docs}/${names.json}`, json);
       await write(`${docs}/${names.html}`, html);
@@ -763,6 +767,16 @@ function Share({ r, onClose }) {
       <GroupBox footer={[rep.live ? tr('sysinfo.share.live') : '', rep.bench || rep.desktop ? tr('sysinfo.share.withBench') : tr('sysinfo.share.noBench')].filter(Boolean).join(' ')}>
         {rows.map(([k, v]) => <Row key={k} label={k} value={v} />)}
       </GroupBox>
+      {said.length ? (
+        <GroupBox title={tr('sysinfo.seen.head')}>
+          {said.map(([q, a]) => (
+            <View key={q} style={{ minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: spacing.m, paddingVertical: 6 }}>
+              <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.body, color: t.textDim, textAlign: 'start' }}>{q}</Text>
+              <Text style={{ fontSize: typeScale.body, color: t.text }}>{a}</Text>
+            </View>
+          ))}
+        </GroupBox>
+      ) : null}
       <View style={{ gap: 4 }}>
         <Checkbox checked={withToolkits} label={tr('sysinfo.share.toolkits.include')} onChange={(v) => { setWithToolkits(v); setMsg(null); }} />
         <Text style={{ fontSize: typeScale.callout, color: tk.error ? '#ff453a' : t.textDim, textAlign: 'start', lineHeight: 1.4, paddingStart: 20 }}>
@@ -778,7 +792,7 @@ function Share({ r, onClose }) {
       {narrow ? <Text style={{ fontSize: typeScale.callout, color: t.textDim, textAlign: 'start' }}>{tr('sysinfo.share.exact')}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s }}>
         {narrow ? <View style={{ flex: 1 }} /> : <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.callout, color: t.textDim, textAlign: 'start' }}>{tr('sysinfo.share.exact')}</Text>}
-        <Button label={tr('sysinfo.share.back')} onClick={onClose} />
+        <Button label={tr('sysinfo.share.back')} onClick={onBack} />
         <Button primary label={tr('sysinfo.share.go')} disabled={withToolkits && tk.busy} onClick={save} />
       </View>
       {msg ? (
@@ -791,6 +805,68 @@ function Share({ r, onClose }) {
     </View>
     </ScrollView>
   );
+}
+
+// The optional step before the preview (answers.js): what only a person can tell. Every question starts at "Didn't try"
+// and Skip leaves them all out. The answers are the person's at every Hands level: an AI agent neither reads the
+// questions (handsDeny 'never') nor sets one by any other path (`answer` refuses its input); Skip, Continue and Back
+// give no answer, so they stay as the rest of this window is.
+function Questions({ questions, answers, answer, onBack, onSkip, onContinue }) {
+  const t = useTheme();
+  const { t: tr } = useLocale();
+  const narrow = useNarrow(NARROW_AT);
+  const hintOf = (x) => (!x ? '' : x === 'noDriver' ? tr('sysinfo.compat.noDriver') : x === 'notDetected' ? tr('sysinfo.seen.notDetected') : tr('sysinfo.seen.wakes', { n: x.wakes }));
+  const options = [['yes', tr('sysinfo.seen.yes')], ['no', tr('sysinfo.seen.no')], ['untried', tr('sysinfo.seen.untried')]];
+  return (
+    <ScrollView style={{ flex: 1 }}>
+    <View style={{ padding: spacing.xl, gap: spacing.m }}>
+      <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('sysinfo.seen.title')}</Text>
+      <Text style={{ fontSize: typeScale.callout, color: t.textDim, textAlign: 'start', lineHeight: 1.4 }}>{tr('sysinfo.seen.intro')}</Text>
+      <DenyView handsDeny="never">
+        <GroupBox>
+          {questions.map(({ id, hint }) => (
+            <View key={id} accessibilityRole="group" accessibilityLabel={tr(`sysinfo.seen.q.${id}`)}
+              style={{ minHeight: 40, paddingVertical: 8, gap: narrow ? 8 : spacing.m, ...(narrow ? { alignItems: 'flex-start' } : { flexDirection: 'row', alignItems: 'center' }) }}>
+              <View style={{ gap: 2, ...(narrow ? { alignSelf: 'stretch' } : { flex: 1, minWidth: 0 }) }}>
+                <Text style={{ fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr(`sysinfo.seen.q.${id}`)}</Text>
+                {hint ? <Text style={{ fontSize: typeScale.callout, color: t.textDim, textAlign: 'start', lineHeight: 1.35 }}>{hintOf(hint)}</Text> : null}
+              </View>
+              <Segmented value={answers[id] || 'untried'} onChange={(v) => answer(id, v)} options={options} />
+            </View>
+          ))}
+        </GroupBox>
+      </DenyView>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s }}>
+        <Button label={tr('sysinfo.share.back')} onClick={onBack} />
+        <View style={{ flex: 1 }} />
+        <Button label={tr('sysinfo.seen.skip')} onClick={onSkip} />
+        <Button primary label={tr('sysinfo.seen.continue')} onClick={onContinue} />
+      </View>
+    </View>
+    </ScrollView>
+  );
+}
+
+// an AI agent's input is being handled now (unknown counts as one: the answer is refused)
+const agentNow = () => {
+  try { return typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && !!lord.hands.injecting(); } catch (e) { return true; }
+};
+
+function Share({ r, onClose }) {
+  const questions = useMemo(() => questionsFor(r, compatibility(r)), [r]);
+  const [answers, setAnswers] = useState({});
+  const [step, setStep] = useState(questions.length ? 'questions' : 'preview');
+  const [skipped, setSkipped] = useState(false);     // Skip leaves the answers out; Back finds them as they were
+  const seen = useMemo(() => (skipped ? null : seenSection(answers, questions)), [answers, questions, skipped]);
+  const answer = (id, v) => {
+    if (agentNow()) { refuseAgentInput('person-only'); return; }
+    setAnswers((a) => ({ ...a, [id]: v }));
+  };
+  const go = (skip) => { setSkipped(skip); setStep('preview'); };
+  if (step === 'questions' && questions.length) {
+    return <Questions questions={questions} answers={answers} answer={answer} onBack={onClose} onSkip={() => go(true)} onContinue={() => go(false)} />;
+  }
+  return <SharePreview r={r} seen={seen} onBack={questions.length ? () => setStep('questions') : onClose} />;
 }
 
 function Report({ r }) {

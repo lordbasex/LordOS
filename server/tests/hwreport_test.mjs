@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validate } from '../../tools/hwreport/jsonschema.mjs';
+import { questionsFor, seenSection, QUESTIONS } from '../../apps/sysinfo/answers.js';
 import { pick, buildShareReport, summaryRows, summaryText, issueTitle, issueUrl, shareFileNames, sharePage, reportKind, gpuVendor, cpuVendor, TITLE_MAX } from '../../apps/sysinfo/share.js';
 import { deviceKeys, communityFor, communitySummary } from '../../apps/sysinfo/community.js';
 import { compatibility } from '../../apps/sysinfo/model.js';
@@ -107,6 +108,39 @@ eq('a bench of another version is left out', buildShareReport({ report: raw, ben
   eq('parts: the rows', rep.compatibility.slice(-4).map((c) => [c.id, c.state, c.note]), [['camera', 'works', null], ['touchpad', 'works', null], ['keyboardLight', 'works', null], ['touchBar', 'no', 'noDriver']]);
   eq('parts: the checker takes it', checkReport(rep, schema, { today: '2026-12-30' }).errors, []);
   ok('parts: a report without them has no such rows', !built.compatibility.some((c) => ['camera', 'touchpad', 'keyboardLight', 'touchBar'].includes(c.id)));
+}
+{ // the person's answers (answers.js, 0.8.10.6): only for parts the computer has or may have, apart from what was detected
+  const ids = (r) => questionsFor(r, compatibility(r)).map((q) => q.id).join();
+  const hints = (r) => Object.fromEntries(questionsFor(r, compatibility(r)).map((q) => [q.id, q.hint]));
+  const none = { cameras: 0, touchpad: false, keyboardLight: false, wakes: 0, packages: [] };
+  const m = (chassis, more = {}) => ({ machine: { chassis, firmware: 'uefi', virtualization: '', ...more.machine }, audio: more.audio || [], pci: more.pci || [], parts: { ...none, ...more.parts } });
+  eq('questions: a desktop with sound', ids(m('desktop', { audio: ['HDA'] })), 'speakers,headphones,microphone,wake');
+  eq('questions: a desktop without sound', ids(m('desktop')), 'wake');
+  eq('questions: a sound card without a driver', hints(m('desktop', { pci: [{ class: '040300', driver: '' }] })).speakers, 'noDriver');
+  eq('questions: a laptop may have more than was found', hints(m('laptop', { audio: ['HDA'] })), { speakers: null, headphones: null, microphone: null, camera: 'notDetected', keyboardLight: 'notDetected', wake: null });
+  eq('questions: every part there', hints(m('laptop', { audio: ['HDA'], parts: { cameras: 1, keyboardLight: true, touchBar: false, wakes: 2 } })),
+    { speakers: null, headphones: null, microphone: null, camera: null, keyboardLight: null, touchBar: 'noDriver', wake: { wakes: 2 } });
+  eq('questions: a virtual machine has no sleep nor laptop parts', ids(m('laptop', { audio: ['x'], machine: { virtualization: 'kvm' } })), 'speakers,headphones,microphone');
+  eq('questions: a board', ids(m('', { audio: ['x'], machine: { firmware: 'dt' } })), 'speakers,headphones,microphone');
+  ok('questions: an empty report asks without failing', Array.isArray(questionsFor(null)) && Array.isArray(questionsFor({})));
+  const asked = [{ id: 'speakers' }, { id: 'camera' }, { id: 'wake' }];
+  eq('answers: only yes and no, only what was asked', seenSection({ speakers: 'yes', camera: 'no', wake: 'untried', touchBar: 'yes', other: 'yes' }, asked), { speakers: 'yes', camera: 'no' });
+  eq('answers: none is null', [seenSection({}, asked), seenSection(null), seenSection({ wake: 'untried' }), seenSection(Object.create({ wake: 'yes' }))], [null, null, null, null]);
+  const base = { report: raw, bench, compat: compatibility(raw), schema, date: '2026-10-28' };
+  const rep = buildShareReport({ ...base, seen: { speakers: 'yes', camera: 'no', wake: 'untried' } });
+  eq('answers: in a key of their own', rep.seenByPerson, { speakers: 'yes', camera: 'no' });
+  eq('answers: what was detected is untouched', rep.compatibility, built.compatibility);
+  ok('answers: skipped, the report is the one of before', !('seenByPerson' in built) && JSON.stringify(buildShareReport({ ...base, seen: null })) === JSON.stringify(built) && JSON.stringify(buildShareReport({ ...base, seen: {} })) === JSON.stringify(built));
+  const day = { today: '2026-10-29' };
+  eq('checker: with answers, without, and null', [rep, built, { ...built, seenByPerson: null }].map((r) => checkReport(r, schema, day).errors.length), [0, 0, 0]);
+  eq('checker: anything else is refused', [{ speakers: 'untried' }, { speakers: true }, { toaster: 'yes' }, 'yes', ['yes']].map((s) => checkReport({ ...built, seenByPerson: s }, schema, day).status), Array(5).fill('invalid'));
+  eq('checker: the labels don\'t depend on them', checkReport(rep, schema, day).labels, checkReport(built, schema, day).labels);
+  ok('the comment says who says so', commentBody(checkReport(rep, schema, day)).includes('| Seen by the person | `speakers: yes` `camera: no` |') && !commentBody(checkReport(built, schema, day)).includes('Seen by'));
+  ok('the summary too', summaryText(rep).includes('seen by the person: speakers=yes camera=no') && !summaryText(built).includes('seen by'));
+  const all = Object.fromEntries(QUESTIONS.map((q) => [q, 'yes']));
+  ok('every answer fits in the summary\'s line', !summaryText(buildShareReport({ ...base, seen: all })).includes('…') && summaryText(buildShareReport({ ...base, seen: all })).includes('wake=yes'));
+  const pg = (seen) => sharePage({ text: { seenHead: 'What you saw' }, rows: [], seen, url: 'https://x', jsonName: 'r.json' });
+  ok('the page has them in a card of their own', pg([['Sound?', '<b>']]).includes('What you saw') && pg([['Sound?', '<b>']]).includes('<td>&lt;b&gt;</td>') && !pg([]).includes('What you saw'));
 }
 ok('live from the report', buildShareReport({ report: { ...raw, software: { ...raw.software, live: true } }, compat: [], schema, date: '2026-10-28' }).live);
 ok('not live', !buildShareReport({ report: raw, compat: [], schema, date: '2026-10-28' }).live);

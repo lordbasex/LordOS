@@ -1889,7 +1889,8 @@ EOF
     # (0.8.9.6.2) System Information with every region a theme may draw stubbed (tests/app_skin_helpers.js)
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "sysinfo-skin-scene (apps/sysinfo regions)" node tests/menubar_test.mjs sysinfo_skin_scene.mjs
-    else skip "sysinfo-skin-scene" "node and the repository's node_modules (npm install)"; fi
+        run "sysinfo-answers-scene (Share on GitHub's questions: nothing chosen, Skip, the preview, never an AI agent's)" node tests/menubar_test.mjs sysinfo_answers_scene.mjs
+    else skip "sysinfo-skin-scene, sysinfo-answers-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) Backups with every region a theme may draw stubbed (tests/app_skin_helpers.js)
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "backup-skin-scene (apps/backup regions)" node tests/menubar_test.mjs backup_skin_scene.mjs
