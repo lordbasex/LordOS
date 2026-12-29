@@ -21,6 +21,7 @@
 #include <unistd.h>
 
 int softfido_pair(const char *pin, const char *seed, pid_t pid[2]);
+extern int softfido_pull;
 static int fails, total;
 #define CHECK(ok, ...) do { total++; if (!(ok)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); fflush(stdout); } } while (0)
 #define PW "correct horse 1"
@@ -196,6 +197,39 @@ static void first(const char *T, const char *disk) {
     ASK("done", .what = BKO_CHANGE, .set = s1, .change = "add", .proof = "both", .proof_password = PW, .proof_pin = PIN, .key_name = "Verde ñ");
     CHECK(strstr(sets_(), "Verde ñ") != NULL, "%s", sets_());
     to_disk(disk, 0, 0);
+    /* the key is pulled out after each report that goes or comes: nothing opens or changes, it is said, and with the key back it goes on */
+    {
+        bko_lock();
+        char *was = strdup(sets_()), said_[300] = "";
+        int cut[2] = { 0, 0 }, wrong = 0;
+        plugged = 1;
+        for (int what = 0; what < 2; what++) for (int n = 1; n < 400; n++) {
+            bko_lock();
+            softfido_pull = n;
+            int k_ = bko_ask(what ? &(BkoAsk){ .what = BKO_CHANGE, .set = s1, .change = "password", .password = "another one, long", .proof = "both", .proof_password = PW, .proof_pin = PIN }
+                                  : &(BkoAsk){ .what = BKO_OPEN, .set = s1, .proof = "both", .proof_password = PW, .proof_pin = PIN });
+            const char *r_ = k_ > 0 ? wait_op() : strerror(errno);
+            softfido_pull = 0;
+            if (!strcmp(r_, "done")) {
+                CHECK(what || bko_is_open(s1), "it was there long enough");
+                break;
+            }
+            cut[what]++;
+            wrong += strcmp(r_, "no-key") != 0;
+            CHECK(strcmp(r_, "never") && strcmp(r_, "none"), "%d, pulled out after %d: it ends: %s (%s)", what, n, r_, seen);
+            if (getenv("SAY")) printf("    %d, after %d: %s\n", what, n, r_);
+            if (!strstr(said_, r_) && strlen(said_) < 200) { strcat(said_, r_); strcat(said_, " "); }
+            CHECK(!bko_is_open(s1) || what, "%d, pulled out after %d: and nothing is open", what, n);
+            CHECK(!strcmp(sets_(), was) || what, "%d, pulled out after %d: nor changed: %s", what, n, sets_());
+        }
+        printf("  the key pulled out: at %d places of an opening and %d of a change; what is said: %s\n", cut[0], cut[1], said_);
+        CHECK(cut[0] > 5 && cut[1] > 5 && !wrong, "it was pulled out in the middle, and that is what is said: %s", said_);
+        free(was);
+        bko_lock();
+        ASK("done", .what = BKO_CHANGE, .set = s1, .change = "password", .password = PW, .proof = "both", .proof_password = "another one, long", .proof_pin = PIN);
+        to_disk(disk, 0, 0);
+        plugged = 3;
+    }
     bko_lock();
     say(T);
 }
@@ -209,7 +243,7 @@ static void second(const char *T, const char *disk) {
     bko_start(h, "pc-dos", news);
     /* only looking: it is open, it isn't this computer's, and when it is shut nothing is left */
     ASK("done", .what = BKO_OPEN, .folder = disk, .proof = "recovery", .proof_recovery = rec);
-    CHECK(!strcmp(setid, sid) && bko_is_open(sid) && !bko_is(sid) && opens() == 2 && strstr(sets_(), "\"mine\":false"), "with the recovery key alone: %s", sets_());
+    CHECK(!strcmp(setid, sid) && bko_is_open(sid) && !bko_is(sid) && opens() == 4 && strstr(sets_(), "\"mine\":false"), "with the recovery key alone: %s", sets_());
     CHECK(!bko_use(sid, "job", NULL, 0) && errno == ENOENT, "it can't make backups with it");
     bko_lock();
     CHECK(!strcmp(sets_(), "[]") && count("find '%s/.local/share/lordos/backup' -mindepth 1", h) == 0, "nothing is left");
@@ -217,14 +251,14 @@ static void second(const char *T, const char *disk) {
     ASK("password-needed", .what = BKO_JOIN, .folder = disk, .proof = "recovery", .proof_recovery = rec);
     plugged = 2;
     ASK("done", .what = BKO_JOIN, .folder = disk, .proof = "both", .proof_password = PW);
-    CHECK(bko_is(sid) && opens() == 2 && strstr(sets_(), "pc-uno") && strstr(sets_(), "pc-dos"), "joined: %s", sets_());
+    CHECK(bko_is(sid) && opens() == 4 && strstr(sets_(), "pc-uno") && strstr(sets_(), "pc-dos"), "joined: %s", sets_());
     ASK("joined", .what = BKO_JOIN, .folder = disk, .proof = "both", .proof_password = PW);
     to_disk(disk, 0, 0);
     CHECK(count("ls '%s'", disk) == 1, "one file on the disk");
     /* it changes the password there */
     ASK("done", .what = BKO_CHANGE, .set = sid, .change = "password", .password = PW2, .proof = "both", .proof_password = PW);
     to_disk(disk, 0, 0);
-    CHECK(count("ls '%s'/keys-5.json", disk) == 1 && count("ls '%s'", disk) == 1, "its change is on the disk");
+    CHECK(count("ls '%s'/keys-7.json", disk) == 1 && count("ls '%s'", disk) == 1, "its change is on the disk");
 }
 
 /* the first one again */
@@ -234,29 +268,29 @@ static void third(const char *T, const char *disk) {
     snprintf(sid, sizeof sid, "%s", setid);
     home(h, sizeof h, T, "one");
     bko_start(h, "pc-uno", news);
-    CHECK(bko_is(sid) && strstr(sets_(), "\"n\":3,"), "it is there after starting again: %s", sets_());
+    CHECK(bko_is(sid) && strstr(sets_(), "\"n\":5,"), "it is there after starting again: %s", sets_());
     /* a later one that it doesn't know: told, ours beside it, and nothing is taken up nor deleted for being there */
     to_disk(disk, BKF_LATER, 1);
-    CHECK(count("ls '%s'", disk) == 2 && strstr(sets_(), "\"n\":3,"), "both are there");
+    CHECK(count("ls '%s'", disk) == 2 && strstr(sets_(), "\"n\":5,"), "both are there");
     ASK("changed", .what = BKO_CHANGE, .set = sid, .folder = disk, .change = "password", .password = "x", .proof = "both", .proof_password = PW);
     plugged = 2;
     ASK("done", .what = BKO_OPEN, .set = sid, .folder = disk, .proof = "both", .proof_password = PW);
-    CHECK(strstr(sets_(), "\"n\":3,") != NULL, "with what it had: its own still opens, and the later one isn't taken up");
+    CHECK(strstr(sets_(), "\"n\":5,") != NULL, "with what it had: its own still opens, and the later one isn't taken up");
     to_disk(disk, BKF_LATER, 1);
     bko_lock();
     /* one that somebody made up, over the other's number: it opens with nothing, and changes nothing */
-    snprintf(c, sizeof c, "sed 's/\"n\":5/\"n\":6/' '%s/keys-5.json' > '%s/keys-6.json'", disk, disk);
+    snprintf(c, sizeof c, "sed 's/\"n\":7/\"n\":8/' '%s/keys-7.json' > '%s/keys-8.json'", disk, disk);
     CHECK(!system(c), "made up");
     int was = count("ls '%s'", disk);
     ASK("wrong", .what = BKO_OPEN, .set = sid, .folder = disk, .proof = "both", .proof_password = "nobody's");
-    CHECK(strstr(sets_(), "\"n\":3,") && !bko_is_open(sid) && count("ls '%s'", disk) == was, "nothing changed: %s", sets_());
+    CHECK(strstr(sets_(), "\"n\":5,") && !bko_is_open(sid) && count("ls '%s'", disk) == was, "nothing changed: %s", sets_());
     to_disk(disk, BKF_LATER, 2);
     /* the later one, opened with what it has now, though the made up one goes before: only then it is this computer's too, and what was before goes */
     ASK("done", .what = BKO_OPEN, .set = sid, .folder = disk, .proof = "both", .proof_password = PW2);
-    CHECK(strstr(sets_(), "\"n\":5,") && strstr(sets_(), "pc-dos") && opens() == 3, "the later one is its own now: %s", sets_());
+    CHECK(strstr(sets_(), "\"n\":7,") && strstr(sets_(), "pc-dos") && opens() == 5, "the later one is its own now: %s", sets_());
     to_disk(disk, BKF_LATER, 1);
     CHECK(count("ls '%s'", disk) == 2, "ours, and the made up one, which isn't ours to delete");
-    snprintf(c, sizeof c, "%s/keys-6.json", disk);
+    snprintf(c, sizeof c, "%s/keys-8.json", disk);
     unlink(c);
     to_disk(disk, 0, 0);
     ASK("not-set", .what = BKO_OPEN, .folder = "/nowhere", .proof = "password", .proof_password = PW);

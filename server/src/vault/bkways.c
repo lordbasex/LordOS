@@ -126,7 +126,7 @@ static int open_by_key(BJob *j, const BkSet *s, const uint8_t *pwk, uint8_t sk[3
     if (!hs) { j->err = "failed"; return -1; }
     for (int i = 0; i < s->nw; i++) mine += s->w[i].kind == BKW_KEY || s->w[i].kind == BKW_BOTH;
     for (int want = BKW_DEV_ANY; mine && !ok; want = BKW_DEV_OTHER) {
-        FidoInfo fi;
+        FidoInfo fi = { 0 };            /* one that is pulled out here says nothing of itself */
         const char *why = "other-key";
         if (get_device(j, want)) { if (!cancelled(j) && !j->busy) j->err = want == BKW_DEV_ANY ? "no-key" : j->err ? j->err : "other-key"; goto out; }
         int pin = j->pin && j->pin[0], has = fido_get_info(j->dev, &fi) == FIDO_OK && fi.client_pin == 1;

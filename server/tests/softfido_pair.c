@@ -1,6 +1,7 @@
 /* softfido_pair.c — the software security key (../tests/fido-soft/softfido.c, unchanged) at the other end of a socket instead of
  * /dev/uhid, so a test without root can hand it to lord-vault: 64-byte reports both ways, as a hidraw device's.
  *   const char *softfido_how      more of softfido.c's options, with a space between them
+ *   int softfido_pull             the ones made from now on are pulled out after so many reports, either way (0: never)
  *   int softfido_pair(const char *pin, const char *seed, pid_t pid[2])   the client's end, or -1 */
 #include <errno.h>
 #include <fcntl.h>
@@ -34,11 +35,13 @@ static void only(int a, int b) {
     syscall(SYS_close_range, (unsigned)hi + 1, ~0u, 0);
 }
 static pid_t the_key;
+int softfido_pull;
 static void unplugged(void) { kill(the_key, SIGKILL); _exit(0); }      /* softfido.c only ends by a signal: it would read an end of file for ever */
 
 /* what the kernel's uhid does: events on one side, reports on the other */
 static void relay(int uhid, int hid) {
-    for (;;) {
+    for (int went = 0;; went++) {
+        if (softfido_pull && went >= softfido_pull) unplugged();
         struct pollfd p[2] = { { uhid, POLLIN, 0 }, { hid, POLLIN, 0 } };
         if (poll(p, 2, -1) < 0) continue;
         if (p[1].revents) {
