@@ -3,6 +3,9 @@
 #include "vault/vclient.h"
 #include "sec/json.h"
 
+#include "vault/vwire.h"
+
+#include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -56,6 +59,8 @@ static void on_ev(const char *json, size_t n) {
 }
 
 static char *ans;
+static uint8_t got[300][32];            /* what came through the pipe */
+static int nkeys;
 static JDoc doc;
 static char set[40000], rec[64];        /* the set of now, as it goes in a request, and its recovery key */
 #define SIGNER "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
@@ -75,10 +80,21 @@ static const char *ask(const char *op, int file, const char *fmt, ...) {
     memset(&doc, 0, sizeof doc);
     free(ans);
     ans = NULL;
-    if (vc_request_wait(j, (size_t)n, &ans, &rn, 120000) || !ans) return "none";
+    int p[2] = { -1, -1 }, open_ = !strcmp(op, "open");
+    if (open_ && pipe2(p, O_CLOEXEC)) return "none";
+    int r = vc_request_wait_fds(j, (size_t)n, open_ ? &p[1] : NULL, open_, &ans, &rn, 120000);
+    nkeys = 0;
+    if (open_) {
+        ssize_t k = 0, g;
+        while ((g = read(p[0], (char *)got + k, sizeof got - (size_t)k)) > 0) k += g;
+        close(p[0]);
+        nkeys = k % 32 ? -1 : (int)(k / 32);
+    }
+    if (r || !ans) return "none";
     look(ans, rn);
     if (json_parse(ans, rn, &doc, NULL, 0)) return "bad";
     const char *e = json_str(doc.root, "error");
+    if (open_) check(e ? !nkeys : nkeys > 0 && nkeys == (int)json_num(doc.root, "keys", 0), "%d keys in the pipe, %s", nkeys, ans);
     return e ? e : "ok";
 }
 #define IS(want, ...) do { const char *a_ = ask(__VA_ARGS__); check(!strcmp(a_, want), "wanted %s, got %s (%s)", want, a_, steps); } while (0)
@@ -92,19 +108,24 @@ static void take(void) {
 static int count(const char *k) { const JVal *a = json_get(doc.root, k); return a && a->type == J_ARR ? (int)a->len : -1; }
 static int kinds(const char *kind) { const JVal *a = json_get(doc.root, "ways"); int n = 0; for (a = a ? a->kid : NULL; a; a = a->next) n += !strcmp(json_str(a, "kind"), kind); return n; }
 static const char *text(const char *k) { const char *s = json_str(doc.root, k); return s ? s : ""; }
-static const char *first_key(void) { const JVal *a = json_get(doc.root, "keys"); return a && a->kid && a->kid->type == J_STR ? a->kid->str : "-"; }
+static int has(const uint8_t k[32]) { int n = 0; for (int i = 0; i < nkeys; i++) n += !memcmp(got[i], k, 32); return n; }
 
 static void *asker(void *a) {           /* two at once */
     char *rep = NULL, *j = a;
     size_t n = 0;
-    int r = vc_request_wait(j, strlen(j), &rep, &n, 120000);
-    void *ok = !r && rep && strstr(rep, "\"keys\"") ? a : NULL;
+    int p[2];
+    if (pipe2(p, O_CLOEXEC)) return NULL;
+    int r = vc_request_wait_fds(j, strlen(j), &p[1], 1, &rep, &n, 120000);
+    char b[64];
+    void *ok = !r && rep && read(p[0], b, sizeof b) == 32 ? a : NULL;
+    close(p[0]);
     free(rep);
     return ok;
 }
 
 int main(void) {
-    char dir[] = "/tmp/lordos-bkways-XXXXXX", k1[64], k2[64], old[sizeof set], oldrec[64], pub[64];
+    char dir[] = "/tmp/lordos-bkways-XXXXXX", old[sizeof set], oldrec[64], pub[64];
+    uint8_t k1[32], k2[32];
     if (!mkdtemp(dir)) return 2;
     setenv("HOME", dir, 1);
     unsetenv("XDG_DATA_HOME");
@@ -120,15 +141,18 @@ int main(void) {
     check(strlen(rec) == 47 && kinds("password") == 1 && kinds("recovery") == 1 && count("ways") == 2 && !json_get(doc.root, "keys"), "made: %s", rec);
     check(json_num(doc.root, "n", 0) == 1 && count("signers") == 1 && strlen(text("set")) == 32 && strlen(text("public")) == 44, "what it is");
     IS("ok", "open", 1, "\"proof\":\"password\",\"proofPassword\":\"" PW "\"");
-    snprintf(k1, sizeof k1, "%s", first_key());
-    check(count("keys") == 1 && strlen(k1) == 44 && !json_get(doc.root, "file") && !json_get(doc.root, "recovery"), "opened");
+    memcpy(k1, got[0], 32);
+    check(nkeys == 1 && !json_get(doc.root, "file") && !json_get(doc.root, "recovery"), "opened");
     IS("wrong", "open", 1, "\"proof\":\"password\",\"proofPassword\":\"" PW2 "\"");
     IS("wrong", "open", 1, "\"proof\":\"password\",\"proofPassword\":\"\"");
     IS("ok", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", rec);
-    check(!strcmp(first_key(), k1), "the same key with the recovery key");
+    check(!memcmp(got[0], k1, 32), "the same key with the recovery key");
     IS("wrong", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH\"");
     IS("wrong", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"nothing\"");
     IS("other-way", "open", 1, "\"proof\":\"key\"");
+
+    fresh = (Key){ NULL, K1 };
+    IS("other-way", "change", 1, "\"what\":\"add\",\"proof\":\"password\",\"proofPassword\":\"" PW "\"");
 
     /* a new password: the old one doesn't open it, what is copied from then on has another key, and the old copies' key is kept */
     memcpy(old, set, sizeof set);
@@ -138,8 +162,8 @@ int main(void) {
     take();
     IS("wrong", "open", 1, "\"proof\":\"password\",\"proofPassword\":\"" PW "\"");
     IS("ok", "open", 1, "\"proof\":\"password\",\"proofPassword\":\"" PW2 "\"");
-    snprintf(k2, sizeof k2, "%s", first_key());
-    check(count("keys") == 2 && strcmp(k1, k2) && strstr(ans, k1), "both keys, the new one first");
+    memcpy(k2, got[0], 32);
+    check(nkeys == 2 && memcmp(k1, k2, 32) && has(k1), "both keys, the new one first");
     IS("ok", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", rec);
     /* the password was forgotten: with the recovery key, a new one */
     IS("password-needed", "change", 1, "\"what\":\"recovery\",\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", rec);
@@ -149,7 +173,7 @@ int main(void) {
     check(strcmp(rec, oldrec) != 0, "a new recovery key");
     IS("wrong", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", oldrec);
     IS("ok", "open", 1, "\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", rec);
-    check(count("keys") == 3, "three keys");
+    check(nkeys == 3, "three keys");
     IS("ok", "change", 1, "\"what\":\"password\",\"proof\":\"recovery\",\"proofRecovery\":\"%s\",\"password\":\"" PW "\"", rec);
     take();
     /* one more computer: the same pair */
@@ -186,7 +210,7 @@ int main(void) {
     in[0] = (Key){ PIN, K1 };
     nin = 1;
     IS("ok", "open", 1, "\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"" PIN "\"");
-    check(count("keys") == 5, "%d keys", count("keys"));
+    check(nkeys == 5, "%d keys", nkeys);
     IS("wrong", "open", 1, "\"proof\":\"both\",\"proofPassword\":\"" PW2 "\",\"proofPin\":\"" PIN "\"");
     IS("pin", "open", 1, "\"proof\":\"both\",\"proofPassword\":\"" PW "\",\"proofPin\":\"" BAD_PIN "\"");
     IS("pin-needed", "open", 1, "\"proof\":\"both\",\"proofPassword\":\"" PW "\"");
@@ -236,7 +260,7 @@ int main(void) {
     take();
     check(kinds("key") == 1 && kinds("both") == 0 && count("ways") == 2, "the key alone");
     IS("ok", "open", 1, "\"proof\":\"key\"");
-    int nkeys = count("keys");
+    int before = nkeys;
     on_touch = 2;
     { const char *a = ask("open", 1, "\"proof\":\"key\""); check(strcmp(a, "ok"), "taken out while it opens"); printf("  taken out while it opens: %s\n", a); }
     on_touch = 0;
@@ -244,7 +268,7 @@ int main(void) {
     IS("ok", "change", 1, "\"what\":\"mode\",\"mode\":\"password\",\"password\":\"" PW "\",\"proof\":\"key\"");
     take();
     IS("ok", "open", 1, "\"proof\":\"password\",\"proofPassword\":\"" PW "\"");
-    check(count("keys") == nkeys + 1 && strstr(ans, k1), "every earlier key is still inside");
+    check(nkeys == before + 1 && has(k1), "every earlier key is still inside");
 
     /* a set with keys from the start */
     fresh = (Key){ NULL, K3 };
@@ -284,6 +308,14 @@ int main(void) {
     check(!p || !strstr(p, "backup-keys"), "an event of these is in the queue JavaScript reads");
     vc_poll_free(p);
     json_free(&doc);
+    /* nor an isolated app's */
+    static const VwAlloc al = { malloc, realloc, free };
+    int app = vc_attach_app(NULL);
+    VMsg m = { 0 };
+    char no[200] = "";
+    if (app >= 0 && !vw_send(app, VW_REQ, 7, js, sizeof js - 1, NULL, 0)) while (!no[0] && !vw_recv(app, &m, &al)) { if (m.kind == VW_REP && m.id == 7) snprintf(no, sizeof no, "%.*s", (int)m.len, m.json); vw_msg_free(&m, &al); }
+    check(strstr(no, "unknown-op") != NULL, "an app asked, and got %s", no);
+    close(app);
     char cmd[128];
     snprintf(cmd, sizeof cmd, "find '%s' -delete", dir);
     if (!fails && system(cmd)) {}

@@ -3,7 +3,8 @@
  *
  * lord-server's own C code asks (VW_SREQ on the system channel, never JavaScript and never an app). `file` is the text of keys-<n>.json; no path and no
  * descriptor of a backup ever comes here, and lord-server is the one that writes the file that is answered:
- *   backup-keys-open    file, proof     → keys (the private halves that open the backups, base64), and what the set is
+ *   backup-keys-open    file, proof; a pipe     → what the set is, and keys: how many private halves went into the pipe, 32 bytes each, the newest first. They are
+ *                                                 never in the answer. Without any, or if it failed, the pipe is only closed
  *   backup-keys-make    mode: password | key | both, password, pin, keyName, signer, signerName     → file, recovery, and what it is
  *   backup-keys-change  file, proof, what:
  *       add        pin, keyName                         one more security key
@@ -29,7 +30,7 @@
 /* want: which security key */
 enum { BKW_DEV_ANY = 1, BKW_DEV_OTHER, BKW_DEV_NEW };
 
-int  bkways_handle(Chan *c, uint32_t id, const char *op, const Vj *j, int own);     /* 1 if it handled op */
+int  bkways_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, int own);     /* 1 if it handled op */
 int  bkways_ctl(const char *op, const Vj *j, VMsg *m);         /* 1 if it was one of its control messages */
 int  bkways_fd(void);                                          /* readable: bkways_dispatch() (vault.c's loop) */
 void bkways_dispatch(void);

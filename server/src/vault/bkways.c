@@ -34,6 +34,7 @@ typedef struct BJob {
     BksSigner signer; int has_signer;
     /* with mu */
     int want, dev, dev_answer, cancelled;
+    int out, nout;                      /* the pipe for what opens the backups */
     /* the answer */
     const char *err;
     char newrec[48];
@@ -56,6 +57,7 @@ static void job_free(BJob *j) {
     char *s[] = { j->file, j->text, j->pin, j->rec, j->npass, j->npin };
     for (size_t i = 0; i < sizeof s / sizeof *s; i++) sm_free(s[i]);
     if (j->dev >= 0) close(j->dev);
+    if (j->out >= 0) close(j->out);
     bks_free(&j->set);
     sm_free(j->in);
     sm_wipe(j->newrec, sizeof j->newrec);
@@ -233,6 +235,7 @@ static void make_set(BJob *j, const BkSet *old, const BksInside *in) {
     int keys = 0, removed = 0, newrec = j->op == BJ_MAKE || j->what == WH_MODE || j->what == WH_RECOVERY, addkey = j->op == BJ_MAKE ? j->mode != BKW_PASSWORD : j->what == WH_ADD || (j->what == WH_MODE && j->with_key);
     if (!sec) { j->err = "failed"; return; }
     if (!p.mode) { j->err = "failed"; goto out; }
+    if (j->what == WH_ADD && p.mode == BKW_PASSWORD) { j->err = "other-way"; goto out; }       /* with a password alone there are no keys: that is another mode */
     memset(w, 0, sizeof w);
     memset(s, 0, sizeof s);
     if (old) memcpy(p.id, old->id, 16); else if (vc_random(p.id, 16)) { j->err = "failed"; goto out; }
@@ -293,13 +296,26 @@ out:
     sm_free(sec);
 }
 
+/* what opens the backups, into lord-server's pipe: the newest first, for what is looked at most is what was made last. (BKS_PAIRS of them fit in any pipe) */
+static void give_keys(BJob *j) {
+    for (int i = j->in->np - 1; i >= 0; i--) {
+        if (j->in->p[i].kind != BKP_X25519) continue;
+        ssize_t w;
+        do w = write(j->out, j->in->p[i].key, 32); while (w < 0 && errno == EINTR);
+        if (w != 32) { j->err = "failed"; break; }
+        j->nout++;
+    }
+    close(j->out);
+    j->out = -1;
+}
+
 static void *job_thread(void *arg) {
     BJob *j = arg;
     BksInside *in = bks_inside_new();
     j->in = bks_inside_new();
     if (!in || !j->in) j->err = "failed";
     else if (j->op == BJ_MAKE) make_set(j, NULL, NULL);
-    else if (j->op == BJ_OPEN) { if (open_set(j, &j->set, j->in) && !j->err) j->err = "failed"; }
+    else if (j->op == BJ_OPEN) { if (!open_set(j, &j->set, j->in)) give_keys(j); else if (!j->err) j->err = "failed"; }
     else {
         BkSet s;
         memset(&s, 0, sizeof s);
@@ -328,7 +344,7 @@ static void start_next(void) {
 }
 static const char *const kinds[] = { "", "password", "key", "both", "recovery" };
 static int kind_of(const char *s) { for (int i = 1; i < 5; i++) if (!strcmp(s, kinds[i])) return i; return 0; }
-static void vb_b64(VjB *b, const char *k, const uint8_t *p, size_t n) { char *t = b64_encode(p, n); if (k) vb_ks(b, k, t ? t : ""); else { vb_sep(b); vb_str(b, t ? t : ""); } if (!t) b->oom = 1; sm_free(t); }
+static void vb_b64(VjB *b, const char *k, const uint8_t *p, size_t n) { char *t = b64_encode(p, n); vb_ks(b, k, t ? t : ""); if (!t) b->oom = 1; sm_free(t); }
 
 static void finish(BJob *j) {
     pthread_mutex_lock(&mu);
@@ -368,11 +384,8 @@ static void finish(BJob *j) {
         vb_key(&b, "signers"); vb_open(&b, '[');
         for (int i = 0; i < in->ns; i++) { vb_sep(&b); vb_open(&b, '{'); vb_b64(&b, "key", in->s[i].pub, 32); vb_ks(&b, "name", in->s[i].name); vb_ki(&b, "added", in->s[i].added); vb_close(&b, '}'); }
         vb_close(&b, ']');
-        if (j->op == BJ_OPEN) {             /* the newest first: what is looked at most is what was made last */
-            vb_key(&b, "keys"); vb_open(&b, '[');
-            for (int i = in->np - 1; i >= 0; i--) if (in->p[i].kind == BKP_X25519) vb_b64(&b, NULL, in->p[i].key, 32);
-            vb_close(&b, ']');
-        } else { vb_key(&b, "file"); vb_strn(&b, f.p, f.n); }
+        if (j->op == BJ_OPEN) vb_ki(&b, "keys", j->nout);
+        else { vb_key(&b, "file"); vb_strn(&b, f.p, f.n); }
         if (j->newrec[0]) vb_ks(&b, "recovery", j->newrec);
         vb_close(&b, '}');
         reply(j->c, j->id, &b);
@@ -408,7 +421,7 @@ static void cancel(unsigned rid) {
     if (dev >= 0) fido_cancel(dev);
 }
 
-int bkways_handle(Chan *c, uint32_t id, const char *op, const Vj *j, int own) {
+int bkways_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, int own) {
     if (strncmp(op, "backup-keys-", 12)) return 0;
     const char *o = op + 12;
     int what = !strcmp(o, "open") ? BJ_OPEN : !strcmp(o, "make") ? BJ_MAKE : !strcmp(o, "change") ? BJ_CHANGE : 0, waiting = 0;
@@ -416,7 +429,8 @@ int bkways_handle(Chan *c, uint32_t id, const char *op, const Vj *j, int own) {
     for (BJob *q = queue; q; q = q->next) waiting++;
     BJob *s = waiting < MAX_JOBS && (note[0] >= 0 || !pipe2(note, O_CLOEXEC | O_NONBLOCK)) ? calloc(1, sizeof *s) : NULL;
     if (!s) { reply_err(c, id, "failed"); return 1; }
-    s->c = c; s->id = id; s->rid = (unsigned)vj_getn(j, 0, "rid", 0); s->op = what; s->dev = -1;
+    s->c = c; s->id = id; s->rid = (unsigned)vj_getn(j, 0, "rid", 0); s->op = what; s->dev = s->out = -1;
+    if (what == BJ_OPEN && m->nfds > 0) { s->out = m->fds[0]; m->fds[0] = -1; }
     static const char *const whats[] = { "", "add", "remove", "password", "mode", "recovery", "signer" };
     char w[16] = "", signer[64] = "";
     vj_getsbuf(j, 0, "what", w, sizeof w);
@@ -443,7 +457,7 @@ int bkways_handle(Chan *c, uint32_t id, const char *op, const Vj *j, int own) {
         sm_free(k);
         if (!s->has_signer) s->op = 0;
     }
-    if (!s->op || (what != BJ_MAKE && (!s->file || !s->proof)) || (what == BJ_CHANGE && !s->what) || ((what == BJ_MAKE || s->what == WH_MODE) && !s->mode) || ((what == BJ_MAKE || s->what == WH_SIGNER) && !s->has_signer)) {
+    if (!s->op || (what != BJ_MAKE && (!s->file || !s->proof)) || (what == BJ_CHANGE && !s->what) || (what == BJ_OPEN && s->out < 0) || ((what == BJ_MAKE || s->what == WH_MODE) && !s->mode) || ((what == BJ_MAKE || s->what == WH_SIGNER) && !s->has_signer)) {
         reply_err(c, id, "failed");
         job_free(s);
         return 1;

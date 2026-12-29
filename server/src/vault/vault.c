@@ -1660,7 +1660,7 @@ static void handle_request(Chan *c, VMsg *m, int own) {
     else if (mailkeys_handle(c, id, op, &j, m, own)) { /* mailkey-* */ }
     else if (kd_handle(c, id, op, &j, v)) { /* the vault's file (vkdbx.c) */ }
     else if (safevault_handle(c, id, op, &j, m, own)) { /* safe-* */ }
-    else if (bkways_handle(c, id, op, &j, own)) { /* backup-keys-* */ }
+    else if (bkways_handle(c, id, op, &j, m, own)) { /* backup-keys-* */ }
     else if (!strcmp(op, "qr")) op_qr(c, id, v, &j);
     else if (!need_unlocked(c, id, v)) { /* replied "locked" */ }
     else if (!strcmp(op, "list")) op_list(c, id, v);
