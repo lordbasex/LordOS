@@ -436,6 +436,14 @@ EOF
     if have node; then run "editor-scrollbar-test (apps/editor/scrollbar.js)" node tests/editor_scrollbar_test.mjs; fi
     if have node; then run "editor-recent-test (apps/editor/recent.js, File → Open Recent, #113)" node tests/editor_recent_test.mjs; fi
     if have node; then run "editor-wrap-test (apps/editor/wrapmodel.js, View → Wrap Long Lines, #264)" node tests/editor_wrap_test.mjs; fi
+    # (docs/BACKUP-JOBS.md 17) folders on other disks, with real mounts in a namespace of its own, and what goes next with three workers
+    build/backup-place-test >"$T/out" 2>&1
+    case $? in
+        0) ok "backup-place-test (src/backup/place.c: whose, a local disk, the same one, never the home, the system, a safe or a backup)" ;;
+        77) skip "backup-place-test (all but the disks' groups)" "user namespaces" ;;
+        *) bad "backup-place-test (src/backup/place.c)" ;;
+    esac
+    run "backup-workers-test (src/backup/workers.c: three at most, never two on a disk, nobody waits for ever)" build/backup-workers-test
     if have node; then run "backup-model-test (apps/backup/model.js exclusions, FilePicker cloud={false}, #200)" node tests/backup_model_test.mjs; fi
     if have node; then run "backup-status-model-test (sdk/backupstatusmodel.js: the bar item idle, running, error; its menu)" node tests/backup_status_model_test.mjs; fi
     if have node; then run "backup-keys-model-test (apps/backup/keysmodel.js: how encrypted backups open; what is only restored from)" node tests/backup_keys_model_test.mjs; fi
