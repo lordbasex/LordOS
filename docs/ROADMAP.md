@@ -1192,6 +1192,17 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
   author, Signed, Unsigned), how a person is warned, whether app makers get a developer mode to install their own
   unsigned build, the signed app repository, and the claims on the site and in the paper.
 
+- [ ] **Encrypt this computer from the installer** (asked for by the maintainer on 2026-12-28; after 0.8.10.6, no release
+  assigned, nothing built). On "Erase the disk", **Encrypt this disk**: off at first, with a password and a recovery key,
+  LUKS2, the same format as the safes. The design, its limits and the order of the work are in
+  [ENCRYPTED-DISKS.md](ENCRYPTED-DISKS.md), section 10; its root part (S7) still needs approval.
+  - [ ] The keyboard at the start screen is the one chosen in the installer, and the screen says which one it is.
+  - [ ] The start screen's password field, tried with a real encrypted disk.
+  - [ ] The installer: password, recovery key, UEFI and BIOS, and a kernel update afterwards.
+  - [ ] Speed on an NVMe disk, a mechanical disk and an old computer without AES instructions.
+  - [ ] Opening it with a security key at start (needs `dracut` in place of `initramfs-tools`).
+  - [ ] Raspberry Pi, after measuring the Pi 4, which has no AES instructions.
+
 - [ ] **Desktop extensions (under study, not scheduled).** [EXTENSIONS.md](EXTENSIONS.md) is a study of JS-only
   desktop extensions (2026-12-03): nothing is built and no release is assigned; it is decided after a small prototype
   and the community's proposals.
