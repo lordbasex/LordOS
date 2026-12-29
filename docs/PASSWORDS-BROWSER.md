@@ -763,9 +763,9 @@ extension there.
 |---|---|---|---|
 | Linking with the six digits | yes | yes | yes |
 | The first fill: LordOS asks, the site gets exactly the login picked | yes | yes | yes |
-| The second, without a question | in the page | in the page | confirmed in the toolbar's popup |
+| The next one there, without a question | in the page | in the page | confirmed in the toolbar's popup |
 | Saving a new login | yes | yes | yes |
-| Updating a password | yes | not tried | not tried |
+| Updating a password | yes | yes | not tried |
 | The 2FA code | yes | yes | yes |
 | Copy password, Lock | yes | Lock | not tried |
 | Vault locked: opened in Passwords from the page, the browser comes back | password | password | security key and PIN |
