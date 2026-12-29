@@ -12,7 +12,15 @@ bad() { echo "FAIL $*"; }
 is() { d=$1; shift; if "$@" >/dev/null 2>&1; then ok "$d"; else bad "$d"; fi; }
 not() { d=$1; shift; if "$@" >/dev/null 2>&1; then bad "$d"; else ok "$d"; fi; }
 loaded() { grep -q "^$1 " /proc/modules; }
-trouble() { dmesg | grep -E 'BUG:|Oops|WARNING:|general protection|Call Trace|refcount|use-after|list_(add|del) corruption|UBSAN|hung task|sleeping function|possible circular'; }
+# what the kernel said before a dclear counts too, at the end
+rm -f /tmp/dmesg; said() { cat /tmp/dmesg 2>/dev/null; dmesg; }
+dclear() { dmesg -c >> /tmp/dmesg; }
+trouble() { said | grep -E 'KASAN|INFO: |inconsistent lock|suspicious RCU|BUG:|Oops|WARNING:|general protection|Call Trace|refcount|use-after|list_(add|del) corruption|UBSAN|hung task|sleeping function|possible circular'; }
+kernel_well() {
+    if [ -n "$(trouble)" ]; then bad "the kernel complained"; trouble | head; said | grep -B5 -A60 -m1 -E 'BUG:|INFO: |Oops|WARNING:|general protection|UBSAN|refcount|sleeping'; else ok "no oops, no warning"; fi
+    # a kernel built with the checks (docs/MAC-DRIVERS.md): lockdep stops at its first report, so it must still be on
+    [ ! -e /proc/lockdep_stats ] || is "lockdep and KASAN were on to the end" sh -c 'grep -q "debug_locks: *1" /proc/lockdep_stats && grep -q "^CONFIG_KASAN=y" /boot/config-$(uname -r)'
+}
 st() { sed -n "s/^$1=//p" $F/state; }
 do_() { printf '%s' "$1" > $F/ctl; }
 amp() { [ "$(st amp)" = "$1" ]; }
@@ -79,7 +87,7 @@ mac9 | mac10)
     # as the package ships: these two Macs' speakers stay off, everything else works
     case $PH in mac9) ID=0x106b6500 ;; mac10) ID=0x106b6600 ;; esac
     is "udev loaded our driver at the start" loaded $M
-    card_off; rm -f /var/lib/alsa/asound.state; fake ssid=$ID; dmesg -C; card_on
+    card_off; rm -f /var/lib/alsa/asound.state; fake ssid=$ID; dclear; card_on
     is "our driver took the chip ($(drv))" [ "$(drv)" = $M ]
     dmesg | grep lordos; cat /proc/asound/pcm
     is "the log says why the speakers are off" sh -c 'dmesg | grep -q "speakers off: how this model"'
@@ -105,7 +113,7 @@ mac9 | mac10)
         is "$s: the headphones play again" hp 1; off "$s"
     esac; done
     echo none > /sys/power/pm_test
-    card_off; dmesg -C; do_ clear; do_ lose; card_on
+    card_off; dclear; do_ clear; do_ lose; card_on
     is "a new start after the chip forgot everything, id $(st ssid): ours ($(drv))" [ "$(drv)" = $M ]
     is "the headphones play" hp 1; off "the new start"
     card_off
@@ -129,7 +137,7 @@ mac8 | mac*-on)
 
     echo "-- start"
     rm -f /var/lib/alsa/asound.state	# a volume that another phase left would come back
-    fake ssid=$ID; dmesg -C; card_on
+    fake ssid=$ID; dclear; card_on
     is "our driver took the chip ($(drv))" [ "$(drv)" = $M ]
     dmesg | grep -E 'lordos|autoconfig|speaker|hp_outs|inputs|Mic' ; cat /proc/asound/pcm
     is "the speakers and the headphones are two devices" sh -c '[ $(grep -c "playback" /proc/asound/pcm) = 2 ]'
@@ -245,7 +253,7 @@ W
         do_ mend
     done
     is "it plays again once the chip is well" spk 1
-    do_ clear; dmesg -C; do_ "lose-off 3"; spk 1
+    do_ clear; dclear; do_ "lose-off 3"; spk 1
     is "the \"off\" command gets lost 3 times: off all the same" [ "$(st amp)" = 0 -a "$(grep -c LOST $F/log)" = 3 ]
     is "the log says so" sh -c 'dmesg | grep -q "took 2 tries to turn off"'
     clean "a lost off"
@@ -287,7 +295,7 @@ W
     clean unbind
     card_off; is "our module is out" sh -c "! grep -q '^$M ' /proc/modules"
     echo "-- a new start after the chip forgot everything with no driver there"
-    dmesg -C; do_ clear; do_ lose; card_on
+    dclear; do_ clear; do_ lose; card_on
     is "our driver took it again, id $(st ssid) ($(drv))" [ "$(drv)" = $M ]
     if [ $PH = mac10-on ]; then
         is "its speakers stay off: nobody knows this Mac's values" sh -c 'dmesg | grep -q "stay off until a restart"'
@@ -374,8 +382,7 @@ desktop | desktop9)
         do_ unplug; sleep 2; is "headphones out: the microphone stays" has mic
         is "the amplifiers stay off" [ "$(st raised)" = 0 ]; clean "the desktop without speakers"
         pkill wireplumber; pkill pipewire
-        [ -z "$(trouble)" ] && ok "no oops, no warning" || bad "the kernel complained"
-        exit 0
+        kernel_well; exit 0
     fi
     is "the desktop sees our card's own outputs" grep -q '"device.profile.name": "lordos-macbook12-speakers"' /tmp/d
     is "the speakers' device is used without mmap" grep -q '"api.alsa.disable-mmap": true' /tmp/d
@@ -455,5 +462,5 @@ remove)
     not "ours doesn't exist" modprobe $M
     ;;
 esac
-if [ -n "$(trouble)" ]; then bad "the kernel complained"; dmesg | grep -B5 -A40 -m1 -E 'BUG:|Oops|WARNING:|general protection|UBSAN|refcount|sleeping'; else ok "no oops, no warning"; fi
+kernel_well
 case $PH in mac8 | mac*-on) amp 1 && ok "the amplifiers are on when the computer turns off"; echo VM-END; sync; echo 5 > /proc/sys/kernel/printk; poweroff -ff ;; esac

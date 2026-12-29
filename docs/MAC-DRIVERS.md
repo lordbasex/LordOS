@@ -195,6 +195,9 @@ The first leaves the chip to Debian's driver, which is what the Mac had before. 
   caught. `mac9-on` and `mac10-on` build the driver with those Macs' speakers switched on, so that the code stays tested.
   `mac_audio12_test.c` checks the samples' arithmetic and `mac_audio12_profile_test.py` the desktop's filter, in a PipeWire of its own.
   If the kernel takes Lee's patch, look again at what the `8,1` still needs from here.
+- Debian's kernels don't look for memory or locking mistakes. After a change to either in a driver, build Debian's `linux-source-6.12` with
+  `KASAN`, `PROVE_LOCKING`, `DEBUG_ATOMIC_SLEEP` and `LOCALVERSION=+deb13.9-amd64`, put it with its headers in a copy of the disk, and run
+  `audio12.sh` there: DKMS builds the driver for it, and the run fails if lockdep or KASAN say anything or stop watching.
 - **To switch on the speakers of the `9,1` or `10,1`** two things are needed first: what GPIO0 does to their amplifiers' registers, from a source
   that can be used, and an owner who tests it from the lowest volume.
 - **A new 7.3 kernel:** unpack Debian's `linux-source-7.3`, compare its private headers with `kernel-7.3/` and update them if they
