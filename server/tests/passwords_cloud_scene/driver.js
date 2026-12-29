@@ -43,7 +43,7 @@
     for (const r of rt.hostRoots()) walk(r.node, 0, false);
     step(what, !out.length, out.slice(0, 3).join(' | '));
   };
-  const C = (k, p) => t(`passwords.cloud.${k}`, p);
+  const C = (k, p) => t(`passwords.cloud.${k}`, p), IN = (n) => `${P('file.name')}/${n}.kdbx`;
   (async () => {
     await sleep(2500);
     sdk.getApp('passwords').protected = false;
@@ -53,7 +53,7 @@
       { id: 'a3', name: 'Google Drive', kind: 'drive', provider: 'Google Drive', address: 'ana.demo@example.test', why: 'off' }];
     const work = V.add(0, 'Work', '#ff9f0a', 'briefcase', 'Work.kdbx', '~/Work/Keys', { open: true, items: [E(1, 'Customer panel', 'ana.test', 'internet', { fav: true }), E(2, 'Work mail', 'ana@company.example', 'email', { totp: true })] });
     V.add(1, 'Personal', '#0a84ff', 'person', 'Personal.kdbx', '~/Passwords', { used: now - 900 });
-    const one = { name: 'OneDrive' }, was = { account: 'a1', object: 'Passwords/Work.kdbx', which: '', checked: now - 40, theirs: false, beside: [] };
+    const one = { name: 'OneDrive' }, was = { account: 'a1', object: IN('Work'), which: '', checked: now - 40, theirs: false, beside: [] };
     const is = (state, why, x) => { work.cloud = { ...was, state, why: why || '', ...x }; V.changed(); };
     const file = async () => { await press('Work'); await press(W('settings')); await press('Work', true); await press(W('itsSettings')); await press(P('file.tab')); };
     await again();
@@ -66,14 +66,14 @@
     await press(C('plus', { name: 'Google Drive' }));
     step('one that is off can’t be chosen', !has(C('fileIn', { name: 'Google Drive' })));
     await press(C('plus', one));
-    await wait('its folder there, and what it means', () => has('Passwords/Work.kdbx') && has(C('noteSafe', one)) && has(C('strongNow')) && has(C('noKeyfile')));
+    await wait('its folder there, and what it means', () => has(IN('Work')) && has(C('noteSafe', one)) && has(C('strongNow')) && has(C('noKeyfile')));
     inWindow('it fits');
     await shot(2, 'where it is kept');
     await press(P('save'));
-    await wait('that account and that file', () => { const c = called('cloud-on'); return c && c[1] === 0 && c[2] === 'a1' && c[3] === 'Passwords/Work.kdbx' && !has(C('noteSafe', one)); });
+    await wait('that account and that file', () => { const c = called('cloud-on'); return c && c[1] === 0 && c[2] === 'a1' && c[3] === IN('Work') && !has(C('noteSafe', one)); });
     is('ok');
     await file();
-    await wait('up to date', () => has(C('in', one)) && has(C('ok')) && has(C('now')) && has('ana.prueba@empresa.example · Passwords/Work.kdbx'));
+    await wait('up to date', () => has(C('in', one)) && has(C('ok')) && has(C('now')) && has('ana.prueba@empresa.example · ' + IN('Work')));
     await shot(3, 'up to date');
     await press(C('now'));
     step('Check Now looks', called('cloud-do')?.[2] === 'now');
@@ -126,7 +126,7 @@
     await sleep(600);
     step('nothing is said in the window of what solves itself', !all().some((x) => x === C('waitNet')) && !has(C('long', { date: sdk.formatDate(new Date((now - 40) * 1000)) })));
     is('need', 'older', { which: sum });
-    await wait('what needs the person is', () => has(C('needs.older', { name: C('account') })) && has(P('file.look')));
+    await wait('what needs the person is', () => has(C('needs.older', one)) && has(P('file.look')));
     await shot(14, 'the bar');
     await press(P('file.look'));
     await wait('and it goes there', () => has(C('useThat')) && has(P('file.tab')));
@@ -150,14 +150,13 @@
     click(choose[choose.length - 1]); await sleep(500);
     await wait('where', () => has(C('where', { name: 'Clients' })));
     await press(C('plus', one));
-    await wait('its own name', () => has('Passwords/Clients.kdbx'));
+    await wait('its own name', () => has(IN('Clients')));
     await shot(12, 'a new one, in an account too');
     await press(P('file.continue'));
-    for (const f of [W('itsPassword'), P('create.repeat')]) await type(f, 'demo-demo-1');
     V.answers.strength = { ok: true, score: 2, bits: 30 };
-    await type(P('create.repeat'), '1', true);
+    for (const f of [W('itsPassword'), P('create.repeat')]) await type(f, 'demo-demo-1');
     await press(W('make'));
-    await wait('one that goes to an account needs a strong password', () => !called('new') || has(C('strongNew')));
+    await wait('one that goes to an account needs a strong password', () => !called('new') && has(C('strongNew')));
     delete V.answers.strength;
     await press(P('cancel'));
     // one that another computer sends
@@ -177,6 +176,6 @@
     await wait('it came: as one that was chosen', () => has(W('addIt')) && has('Passwords.kdbx'));
     await type(W('filePassword'), 'demo-demo-1');
     await press(W('addIt'));
-    await wait('added, and in step with that account', () => { const n = called('new') && V.vaults[V.vaults.length - 1].no, c = called('cloud-on'); return asked('prepare', n)?.to === 88 && c?.[1] === n && c[2] === 'a1' && c[3] === 'Passwords/Passwords.kdbx'; });
+    await wait('added, and in step with that account', () => { const n = called('new') && V.vaults[V.vaults.length - 1].no, c = called('cloud-on'); return asked('prepare', n)?.to === 88 && c?.[1] === n && c[2] === 'a1' && c[3] === IN(P('file.name')); });
   })().catch((e) => log(`error missing (${e && e.message})`)).then(() => log('done'));
 })();

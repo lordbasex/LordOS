@@ -18,6 +18,11 @@ export function useAccounts(on = true) {
   return list;
 }
 const nameOfAccount = (a) => shown(a?.name || a?.provider, 60) || C('account');
+const named = new Map();      // the name of each one that was asked for: the bar is drawn often
+function nameById(id) {
+  if (!named.has(id)) { try { for (const a of vaultCall('cloud-accounts')) named.set(a.id, nameOfAccount(a)); } catch (e) { /* asked again next time */ } }
+  return named.get(id) || C('account');
+}
 // "Passwords/Work.kdbx": the name of the file here, in a folder of its own, which gets the vault's protection in ~/Cloud too
 export const suggestObject = (file) => `${t('passwords.file.name')}/${shown(file, 100) || `${t('passwords.file.name')}.kdbx`}`;
 const objectOk = (o) => /^[^/].*\.kdbx$/i.test(o) && !/(^|\/)(\.{0,2}|\.kdbx)(\/|$)/i.test(o);
@@ -105,7 +110,7 @@ export function CloudSheet({ onClose, onSheet }) {
   return (
     <Sheet title={C('where', { name: titleOf(v) })} onClose={onClose} width={520} footer={[<Button key="c" label={t('passwords.cancel')} onClick={onClose} />, <Button key="g" primary disabled={!cloudReady(value)} label={t('passwords.save')} onClick={go} />]}>
       <CloudPick value={value} onChange={(x) => { setErr(''); setValue(x); }} file={v.file} />
-      {value ? <CloudNotes name={value.name || C('account')} /> : null}
+      {value ? <CloudNotes name={value.name || nameById(value.account)} /> : null}
       {value && !v.cloud ? <Warning tone="orange">{C('strongNow')}</Warning> : null}
       {value && !v.cloud ? <View style={{ flexDirection: 'row' }}><Button small label={t('passwords.set.change')} onClick={() => onSheet('ways', { what: 'password' })} /></View> : null}
       {value ? <Hint>{C('noKeyfile')}</Hint> : null}
@@ -198,7 +203,7 @@ export function CloudBlock({ onSheet }) {
 export function cloudBar(st) {
   const c = cloudOk(st) ? vaultOf(st.cur, st)?.cloud : null;
   if (!c) return '';
-  if (c.state === 'need') return cloudSays(c, C('account')).hint;
+  if (c.state === 'need') return cloudSays(c, nameById(c.account)).hint;
   return c.state === 'wait' && c.checked && Date.now() / 1000 - c.checked > DAY ? C('long', { date: formatDate(new Date(c.checked * 1000)) }) : '';
 }
 
