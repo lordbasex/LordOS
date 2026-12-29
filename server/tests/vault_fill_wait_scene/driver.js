@@ -99,6 +99,10 @@
     globalThis.__lordRemote('[{"ip":"192.0.2.7","user":"ana"}]');
     await wait('somebody comes: no vault is named to choose', () => has(t('passwords.fill.watched')) && !has('Personal') && !has('Trabajo') && !has(t('terminal.save.locked')));
     await shot(20, 'somebody else sees the screen');
+    const sent = F.calls.filter((c) => c[0] === 'save').length;
+    await press(t('terminal.save.save'));
+    await sleep(500);
+    step('and saving it then goes to none, the first one neither', F.calls.filter((c) => c[0] === 'save').length === sent && has(t('passwords.fill.watched')));
     F.watched = false;
     globalThis.__lordRemote('[]');
     await wait('alone again', () => has('Personal') && !has(t('passwords.fill.watched')), 30);
