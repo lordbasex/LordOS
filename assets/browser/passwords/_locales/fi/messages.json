@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Avaa holvi LordOS:n Salasanat-ikkunassa. Tämä sivu ei koskaan näe salasanaasi eikä suojausavaintasi."
   },
-  "insecure": {
-    "message": "Tallennettu vain https-yhteydelle"
-  },
-  "plainPage": {
-    "message": "Tätä sivua ei ole salattu: kuka tahansa verkossa voi lukea, mitä lähetät. LordOS ei täytä sitä."
-  },
   "foreign": {
     "message": "Tämä lomake on osoitteesta $1, toisen sivuston sivun sisällä. Täytä se selaimen työkalupalkin LordOS-painikkeella."
   },
@@ -75,7 +69,7 @@
     "message": "Ei nyt"
   },
   "noPage": {
-    "message": "Tätä sivua ei voi täyttää."
+    "message": "LordOS täyttää vain https-sivuja, ja tämä ei ole sellainen tai se on selaimen oma sivu."
   },
   "noForm": {
     "message": "Tällä sivulla ei ole näkyvissä kirjautumislomaketta."
@@ -87,7 +81,7 @@
     "message": "Sinulla ei ole vielä holvia. Luo se avaamalla Salasanat."
   },
   "errOff": {
-    "message": "LordOS poisti tämän selaimen käytöstä, koska vastasit ei kolme kertaa peräkkäin. Voit ottaa sen taas käyttöön Salasanoissa."
+    "message": "Tämä selain on poissa käytöstä LordOS:n Salasanoissa: se poistettiin siellä tai vastasit ei kolme kertaa peräkkäin. Voit ottaa sen käyttöön kohdassa ”Selaimet ja sivustot”."
   },
   "errDenied": {
     "message": "LordOS ei sallinut sitä tällä sivulla."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Tämä tehdään kerran kussakin selaimen profiilissa."
+  },
+  "ownTitle": {
+    "message": "Selaimen oma tarjous"
+  },
+  "ownBody": {
+    "message": "Myös selaimesi tarjoutuu tallentamaan jokaisen salasanan: toisen kopion holvisi ulkopuolelle. Voit poistaa sen käytöstä. Selain kysyy, saako sen yksityisyysasetuksia muuttaa: LordOS muuttaa vain tätä."
+  },
+  "ownStop": {
+    "message": "Älä anna selaimen tarjoutua"
+  },
+  "ownDone": {
+    "message": "Selain ei enää tarjoudu tallentamaan salasanoja. Sillä jo olevat säilyvät ennallaan, ja jos poistat tämän laajennuksen, se tarjoutuu taas."
+  },
+  "ownBack": {
+    "message": "Anna sen tarjoutua taas"
+  },
+  "ownOther": {
+    "message": "Tästä päättää jo selaimesi, toinen laajennus tai tämän tietokoneen sääntö."
   }
 }

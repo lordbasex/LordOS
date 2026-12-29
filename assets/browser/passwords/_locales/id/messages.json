@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Buka brankas di jendela Kata Sandi LordOS. Halaman ini tidak pernah melihat kata sandi atau kunci keamanan Anda."
   },
-  "insecure": {
-    "message": "Disimpan hanya untuk https"
-  },
-  "plainPage": {
-    "message": "Halaman ini tidak dienkripsi: siapa pun di jaringan dapat membaca yang Anda kirim. LordOS tidak mengisinya."
-  },
   "foreign": {
     "message": "Formulir ini berasal dari $1, di dalam halaman situs lain. Untuk mengisinya, gunakan tombol LordOS di bilah alat peramban."
   },
@@ -75,7 +69,7 @@
     "message": "Jangan Sekarang"
   },
   "noPage": {
-    "message": "Halaman ini tidak dapat diisi."
+    "message": "LordOS hanya mengisi halaman https, dan halaman ini bukan, atau ini halaman milik peramban."
   },
   "noForm": {
     "message": "Tidak ada formulir masuk yang terlihat di halaman ini."
@@ -87,7 +81,7 @@
     "message": "Anda belum punya brankas. Buka Kata Sandi untuk membuatnya."
   },
   "errOff": {
-    "message": "LordOS mematikan peramban ini setelah Anda menolak tiga kali berturut-turut. Anda dapat menyalakannya lagi di Kata Sandi."
+    "message": "Peramban ini mati di Kata Sandi LordOS: dihapus di sana, atau Anda menolak tiga kali berturut-turut. Anda dapat menyalakannya di “Peramban dan situs”."
   },
   "errDenied": {
     "message": "LordOS tidak mengizinkannya untuk halaman ini."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Ini dilakukan sekali di setiap profil peramban."
+  },
+  "ownTitle": {
+    "message": "Tawaran dari peramban"
+  },
+  "ownBody": {
+    "message": "Peramban Anda juga menawarkan untuk menyimpan setiap kata sandi: salinan kedua, di luar brankas Anda. Anda dapat mematikannya. Peramban akan bertanya apakah pengaturan privasinya boleh diubah: LordOS hanya mengubah yang ini."
+  },
+  "ownStop": {
+    "message": "Jangan biarkan peramban menawarkan"
+  },
+  "ownDone": {
+    "message": "Peramban tidak lagi menawarkan untuk menyimpan kata sandi. Yang sudah ada tetap seperti semula, dan jika Anda menghapus ekstensi ini, peramban akan menawarkan lagi."
+  },
+  "ownBack": {
+    "message": "Biarkan menawarkan lagi"
+  },
+  "ownOther": {
+    "message": "Ini sudah ditentukan oleh peramban Anda, ekstensi lain, atau aturan di komputer ini."
   }
 }

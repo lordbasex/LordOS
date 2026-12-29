@@ -27,7 +27,7 @@
     await sleep(2500);
     W.show(Q());
     await sleep(600);
-    step('"Internet", and nothing to do about it', has(P('cat.internet')) && has(P('web.save.category')) && !has(P('cat.finance')));
+    step('"Internet", and nothing to do about it', has(P('cat.internet')) && has(P('edit.category')) && !has(P('cat.finance')));
     await shot(1, 'as it opens');
     await at(P('cat.internet'));
     step('the built-in ones and the person\'s, each under its own', has(P('cat.general')) && has('Tiendas') && has('Clientes') && ids('Tiendas').length === 1);
@@ -56,12 +56,12 @@
     step('Escape with the list closed: not now', JSON.stringify(W.said.map((x) => x[1])) === '["cancel"]', JSON.stringify(W.said));
     W.show(Q({ n: 4, status: 'changed', matches: [{ id: id('a'), rev: id('1'), title: 'Demo Shop', user: 'ana@example.com', host: 'www.example.com', kind: 'exact', cat: 'umf2' }] }));
     await sleep(500);
-    step('an account that is there: its category said, and not asked', has('Tiendas') && !has(P('web.save.category')) && !has(P('cat.internet')));
+    step('an account that is there: its category said, and not asked', has('Tiendas') && !has(P('edit.category')) && !has(P('cat.internet')));
     await shot(4, 'an account that is there');
     await at(P('web.save.anew'));
-    step('as a new one: the first question for it, at "Internet"', has(P('web.save.category')) && has(P('cat.internet')) && has(P('web.back')) && !answers(), JSON.stringify(W.said));
+    step('as a new one: the first question for it, at "Internet"', has(P('edit.category')) && has(P('cat.internet')) && has(P('web.back')) && !answers(), JSON.stringify(W.said));
     await at(P('web.back'));
-    step('and back', has(P('web.save.update')) && !has(P('web.save.category')) && !answers());
+    step('and back', has(P('web.save.update')) && !has(P('edit.category')) && !answers());
     await at(P('web.save.anew')); await at(P('cat.internet')); await at('Clientes'); await at(P('web.save.save'));
     step('saved where they said', JSON.stringify(W.said) === JSON.stringify([[4, 'save', { cat: 'umf1' }]]), JSON.stringify(W.said));
     const odd = Array.from({ length: 200 }, (_, i) => ({ id: `x${i}`, name: `Carpeta ${i + 1}`, icon: 'folder', color: '#8e8e93' }));

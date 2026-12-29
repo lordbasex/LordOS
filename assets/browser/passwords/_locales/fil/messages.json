@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Buksan ang vault sa window ng Mga Password ng LordOS. Hindi kailanman nakikita ng page na ito ang password o ang security key mo."
   },
-  "insecure": {
-    "message": "Naka-save para sa https lang"
-  },
-  "plainPage": {
-    "message": "Hindi naka-encrypt ang page na ito: mababasa ng sinuman sa network ang ipinapadala mo. Hindi ito pinupunan ng LordOS."
-  },
   "foreign": {
     "message": "Mula sa $1 ang form na ito, sa loob ng page ng ibang site. Para punan ito, gamitin ang button ng LordOS sa toolbar ng browser."
   },
@@ -75,7 +69,7 @@
     "message": "Hindi Ngayon"
   },
   "noPage": {
-    "message": "Hindi mapupunan ang page na ito."
+    "message": "Mga https na page lang ang pinupunan ng LordOS, at hindi ito ganoon, o page ito ng browser."
   },
   "noForm": {
     "message": "Walang nakikitang form sa pag-sign in sa page na ito."
@@ -87,7 +81,7 @@
     "message": "Wala ka pang vault. Buksan ang Mga Password para gumawa nito."
   },
   "errOff": {
-    "message": "In-off ng LordOS ang browser na ito matapos kang humindi nang tatlong sunod-sunod na beses. Maaari mo itong i-on muli sa Mga Password."
+    "message": "Naka-off ang browser na ito sa Mga Password ng LordOS: inalis ito roon, o humindi ka nang tatlong sunod-sunod na beses. Maaari mo itong i-on sa “Mga browser at site”."
   },
   "errDenied": {
     "message": "Hindi ito pinayagan ng LordOS para sa page na ito."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Isang beses itong ginagawa sa bawat profile ng browser."
+  },
+  "ownTitle": {
+    "message": "Ang sariling alok ng browser"
+  },
+  "ownBody": {
+    "message": "Nag-aalok din ang browser mo na i-save ang bawat password: pangalawang kopya, sa labas ng vault mo. Maaari mo itong i-off. Itatanong ng browser kung papayagan ang pagbabago sa mga setting nito sa privacy: ito lang ang binabago ng LordOS."
+  },
+  "ownStop": {
+    "message": "Huwag nang mag-alok ang browser"
+  },
+  "ownDone": {
+    "message": "Hindi na nag-aalok ang browser na mag-save ng mga password. Mananatili ang mga nasa kanya na, at kung aalisin mo ang extension na ito, mag-aalok ulit ito."
+  },
+  "ownBack": {
+    "message": "Hayaang mag-alok ulit"
+  },
+  "ownOther": {
+    "message": "Ang browser mo, ibang extension, o isang patakaran ng computer na ito na ang nagpapasya rito."
   }
 }

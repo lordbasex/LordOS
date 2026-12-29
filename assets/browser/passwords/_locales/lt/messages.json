@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Atidarykite saugyklą LordOS Slaptažodžių lange. Šis puslapis niekada nemato jūsų slaptažodžio ar saugos rakto."
   },
-  "insecure": {
-    "message": "Įrašyta tik https adresui"
-  },
-  "plainPage": {
-    "message": "Šis puslapis nešifruojamas: bet kas tinkle gali perskaityti tai, ką siunčiate. LordOS jo nepildo."
-  },
   "foreign": {
     "message": "Ši forma yra iš $1, kitos svetainės puslapio viduje. Norėdami ją užpildyti, naudokite LordOS mygtuką naršyklės įrankių juostoje."
   },
@@ -75,7 +69,7 @@
     "message": "Ne dabar"
   },
   "noPage": {
-    "message": "Šio puslapio užpildyti negalima."
+    "message": "LordOS pildo tik https puslapius, o šis ne toks arba tai pačios naršyklės puslapis."
   },
   "noForm": {
     "message": "Šiame puslapyje nematyti prisijungimo formos."
@@ -87,7 +81,7 @@
     "message": "Dar neturite saugyklos. Atidarykite Slaptažodžius, kad ją sukurtumėte."
   },
   "errOff": {
-    "message": "LordOS išjungė šią naršyklę, nes tris kartus iš eilės atsakėte „ne“. Ją vėl galite įjungti Slaptažodžiuose."
+    "message": "Ši naršyklė LordOS Slaptažodžiuose išjungta: ji ten pašalinta arba tris kartus iš eilės atsakėte „ne“. Ją galite įjungti skiltyje „Naršyklės ir svetainės“."
   },
   "errDenied": {
     "message": "LordOS to neleido šiam puslapiui."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Tai daroma vieną kartą kiekviename naršyklės profilyje."
+  },
+  "ownTitle": {
+    "message": "Pačios naršyklės siūlymas"
+  },
+  "ownBody": {
+    "message": "Jūsų naršyklė taip pat siūlo išsaugoti kiekvieną slaptažodį: antrą kopiją už jūsų saugyklos ribų. Galite tai išjungti. Naršyklė paklaus, ar leidžiate keisti jos privatumo nuostatas: LordOS keičia tik šią."
+  },
+  "ownStop": {
+    "message": "Tegul naršyklė nesiūlo"
+  },
+  "ownDone": {
+    "message": "Naršyklė nebesiūlo išsaugoti slaptažodžių. Turimi lieka, kokie buvo, o pašalinus šį plėtinį ji vėl siūlys."
+  },
+  "ownBack": {
+    "message": "Tegul vėl siūlo"
+  },
+  "ownOther": {
+    "message": "Tai jau nustato jūsų naršyklė, kitas plėtinys arba šio kompiuterio taisyklė."
   }
 }

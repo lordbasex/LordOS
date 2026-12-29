@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Seyfi LordOS-un Parollar pəncərəsində açın. Bu səhifə parolunuzu və təhlükəsizlik açarınızı heç vaxt görmür."
   },
-  "insecure": {
-    "message": "Yalnız https üçün saxlanılıb"
-  },
-  "plainPage": {
-    "message": "Bu səhifə şifrələnməyib: şəbəkədəki hər kəs göndərdiklərinizi oxuya bilər. LordOS onu doldurmur."
-  },
   "foreign": {
     "message": "Bu forma başqa saytın səhifəsinin içindədir və $1 saytına məxsusdur. Onu doldurmaq üçün brauzerin alətlər panelindəki LordOS düyməsindən istifadə edin."
   },
@@ -75,7 +69,7 @@
     "message": "İndi yox"
   },
   "noPage": {
-    "message": "Bu səhifəni doldurmaq mümkün deyil."
+    "message": "LordOS yalnız https səhifələrini doldurur, bu isə onlardan deyil və ya brauzerin öz səhifəsidir."
   },
   "noForm": {
     "message": "Bu səhifədə görünən giriş forması yoxdur."
@@ -87,7 +81,7 @@
     "message": "Hələ seyfiniz yoxdur. Onu yaratmaq üçün Parolları açın."
   },
   "errOff": {
-    "message": "Ardıcıl üç dəfə “yox” dediyiniz üçün LordOS bu brauzeri söndürdü. Onu Parollarda yenidən yandıra bilərsiniz."
+    "message": "Bu brauzer LordOS Parollarında söndürülüb: orada silinib və ya ardıcıl üç dəfə “yox” demisiniz. Onu “Brauzerlər və saytlar” bölməsində yandıra bilərsiniz."
   },
   "errDenied": {
     "message": "LordOS bu səhifə üçün buna icazə vermədi."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Bu, brauzerin hər profilində bir dəfə edilir."
+  },
+  "ownTitle": {
+    "message": "Brauzerin öz təklifi"
+  },
+  "ownBody": {
+    "message": "Brauzeriniz də hər parolu saxlamağı təklif edir: seyfinizdən kənarda ikinci nüsxə. Bunu söndürə bilərsiniz. Brauzer məxfilik ayarlarını dəyişməyə icazə verib-vermədiyinizi soruşacaq: LordOS yalnız bunu dəyişir."
+  },
+  "ownStop": {
+    "message": "Brauzer təklif etməsin"
+  },
+  "ownDone": {
+    "message": "Brauzer artıq parolları saxlamağı təklif etmir. Onda olanlar olduğu kimi qalır, bu genişlənməni silsəniz, yenidən təklif edəcək."
+  },
+  "ownBack": {
+    "message": "Yenidən təklif etsin"
+  },
+  "ownOther": {
+    "message": "Bunu artıq brauzeriniz, başqa genişlənmə və ya bu kompüterin bir qaydası müəyyən edir."
   }
 }

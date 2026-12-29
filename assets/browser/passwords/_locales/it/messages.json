@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Apri la cassaforte nella finestra di Password di LordOS. Questa pagina non vede mai la tua password né la tua chiave di sicurezza."
   },
-  "insecure": {
-    "message": "Salvato solo per https"
-  },
-  "plainPage": {
-    "message": "Questa pagina non è cifrata: chiunque sulla rete può leggere ciò che invii. LordOS non la compila."
-  },
   "foreign": {
     "message": "Questo modulo proviene da $1, all’interno della pagina di un altro sito. Per compilarlo, usa il pulsante LordOS nella barra degli strumenti del browser."
   },
@@ -75,7 +69,7 @@
     "message": "Non ora"
   },
   "noPage": {
-    "message": "Questa pagina non può essere compilata."
+    "message": "LordOS compila solo pagine https, e questa non lo è, oppure è una pagina del browser."
   },
   "noForm": {
     "message": "In questa pagina non c’è alcun modulo di accesso visibile."
@@ -87,7 +81,7 @@
     "message": "Non hai ancora una cassaforte. Apri Password per crearla."
   },
   "errOff": {
-    "message": "LordOS ha disattivato questo browser perché hai detto di no tre volte di seguito. Puoi riattivarlo in Password."
+    "message": "Questo browser è disattivato in Password di LordOS: è stato rimosso lì, o hai detto di no tre volte di seguito. Puoi attivarlo in “Browser e siti”."
   },
   "errDenied": {
     "message": "LordOS non l’ha consentito per questa pagina."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Si fa una volta sola in ogni profilo del browser."
+  },
+  "ownTitle": {
+    "message": "La proposta del browser"
+  },
+  "ownBody": {
+    "message": "Anche il tuo browser propone di salvare ogni password: una seconda copia, fuori dalla tua cassaforte. Puoi disattivarlo. Il browser chiederà se permetti di modificare le sue impostazioni sulla privacy: LordOS cambia solo questa."
+  },
+  "ownStop": {
+    "message": "Il browser non lo proponga"
+  },
+  "ownDone": {
+    "message": "Il browser non propone più di salvare le password. Quelle che ha già restano come sono, e se rimuovi questa estensione tornerà a proporlo."
+  },
+  "ownBack": {
+    "message": "Torni a proporlo"
+  },
+  "ownOther": {
+    "message": "Questo lo decide già il tuo browser, un’altra estensione o una regola di questo computer."
   }
 }

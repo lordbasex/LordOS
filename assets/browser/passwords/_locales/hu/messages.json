@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Nyisd meg a széfet a LordOS Jelszavak ablakában. Ez az oldal soha nem látja a jelszavadat és a biztonsági kulcsodat."
   },
-  "insecure": {
-    "message": "Csak https-hez mentve"
-  },
-  "plainPage": {
-    "message": "Ez az oldal nincs titkosítva: a hálózaton bárki elolvashatja, amit küldesz. A LordOS nem tölti ki."
-  },
   "foreign": {
     "message": "Ez az űrlap innen származik: $1, és egy másik webhely oldalán belül van. A kitöltéséhez használd a LordOS gombot a böngésző eszköztárán."
   },
@@ -75,7 +69,7 @@
     "message": "Most nem"
   },
   "noPage": {
-    "message": "Ez az oldal nem tölthető ki."
+    "message": "A LordOS csak https-oldalakat tölt ki, ez pedig nem az, vagy a böngésző saját oldala."
   },
   "noForm": {
     "message": "Ezen az oldalon nem látható bejelentkezési űrlap."
@@ -87,7 +81,7 @@
     "message": "Még nincs széfed. A létrehozásához nyisd meg a Jelszavakat."
   },
   "errOff": {
-    "message": "A LordOS kikapcsolta ezt a böngészőt, mert egymás után háromszor nemet mondtál. A Jelszavakban újra bekapcsolhatod."
+    "message": "Ez a böngésző ki van kapcsolva a LordOS Jelszavakban: ott eltávolították, vagy egymás után háromszor nemet mondtál. A „Böngészők és webhelyek” részben bekapcsolhatod."
   },
   "errDenied": {
     "message": "A LordOS ezen az oldalon nem engedélyezte."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Ezt a böngésző minden profiljában egyszer kell elvégezni."
+  },
+  "ownTitle": {
+    "message": "A böngésző saját ajánlata"
+  },
+  "ownBody": {
+    "message": "A böngésződ is felajánlja minden jelszó mentését: egy második másolatot a széfeden kívül. Ezt kikapcsolhatod. A böngésző megkérdezi, engeded-e az adatvédelmi beállításai módosítását: a LordOS csak ezt az egyet módosítja."
+  },
+  "ownStop": {
+    "message": "Ne ajánlja fel a böngésző"
+  },
+  "ownDone": {
+    "message": "A böngésző már nem ajánlja fel a jelszavak mentését. A meglévők megmaradnak, és ha eltávolítod ezt a bővítményt, újra felajánlja."
+  },
+  "ownBack": {
+    "message": "Ajánlja fel újra"
+  },
+  "ownOther": {
+    "message": "Erről már a böngésződ, egy másik bővítmény vagy a számítógép egyik szabálya dönt."
   }
 }
