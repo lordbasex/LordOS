@@ -931,12 +931,20 @@ Passwords: Chrome's link ended and the real Firefox's stayed. A vault whose five
 answered was found locked, and nothing was filled. Afterwards the made-up passwords were nowhere as plain text in the person's folder nor in the logs, except in the
 lists they were imported from.
 
-Not tried there with several vaults: a save in Chromium or Chrome, one sent with a click or by the page's own script (seen with the
-stand-in only), a list of links of the earlier format and the notice that a link couldn't be ended (their own tests only).
+Later the same day, an account typed by hand and sent with a click on the page's button was offered to be saved in Chromium and in
+Chrome, and each went to its own browser's vault: Chromium's to the second, Chrome's to the first. Neither password was
+in the person's folder nor in the logs as plain text.
+
+Not tried there with several vaults: a save sent by the page's own script (seen with the stand-in only), a list of links of the
+earlier format and the notice that a link couldn't be ended (their own tests only).
 
 **The vault that the card names,** the same day, the package built again: "Personal" open in Passwords' window, and Chromium, linked with
 "Trabajo", asked for its vault. The window went to "Trabajo", with its name on the lock screen. Unlocked, Chromium came back to the front.
-Passwords closed and opened again started at "Personal", the one the person had used last.
+Passwords closed and opened again started at "Personal", the one the person had used last. With Passwords closed and
+"Personal" open, Firefox asked for "Trabajo" too, and the window started there. A vault taken out of the list was seen with a made-up one only.
+
+One thing seen: when the window is already at that vault, and it locked while another window was in front, its password field needs a click
+before typing.
 
 **Known: Firefox's own list of what was typed before.** With the field already in use, a click on it opens Firefox's list, and it covers the
 top of the extension's. Firefox draws it over the page, where no extension reaches. What the person can do, tried there:
