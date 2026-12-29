@@ -323,7 +323,7 @@ static int new_ca_served(const char *j, size_t len) {
             char full[PATH_MAX * 2];
             int known = !c;
             for (const JVal *o = os ? os->kid : NULL; o && !known; o = o->next) known = ca_of(o) && !strcmp(ca_of(o), c);
-            hit = !known && !user_path(c, full, sizeof full) && sh_file_served(full);
+            hit = !known && !user_path(c, full, sizeof full) && fsfar_ask(full, sh_file_served, 1);
         }
         json_free(&d);
     }
@@ -481,7 +481,7 @@ int sql_open_ca(const char *path, const char **why) {
     int fd = open_user_file(path);
     *why = "tls";
     if (fd < 0 || user_path(path, full, sizeof full)) return -1;
-    if (!sh_file_served(full) && !sh_fd_served(fd)) return fd;
+    if (!fsfar_ask(full, sh_file_served, 1) && !sh_fd_served(fd)) return fd;
     fsfar_close(fd);
     *why = "caserved";
     return -1;

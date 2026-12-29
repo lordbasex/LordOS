@@ -372,7 +372,37 @@ static void hands_settle_tests(void) {
     check(mono() - t0 < 0.5 && brokersrv_count() == apps0, "dispatch: POLLIN on an empty socket (stale after a settle) neither blocks nor drops the app");
 }
 
-int main(void) {
+/* A save the person was told no about must not empty the file once that computer answers (GitHub #698). By hand and by
+ * tests/fsfar.sh: build/stuckfs SOURCE "My Share" CONTROL -- build/broker-restrict-test far CONTROL */
+static int far_save(const char *control) {
+    char p[2][PATH_MAX];
+    struct stat st;
+    fsfar_ui_thread();
+    fsops_init(getenv("HOME"), getenv("USER"));
+    snprintf(p[0], PATH_MAX, "/media/%s/My Share/kept2.txt", getenv("USER"));
+    snprintf(p[1], PATH_MAX, "/media/%s/My Share/not yet.txt", getenv("USER"));
+    int f = brokersrv_open_picked(p[0], 0);
+    check(f >= 0 && !fstat(f, &st) && st.st_size == 7, "far: a file is handed over to be read");
+    if (f >= 0) close(f);
+    for (int i = 0; i < 2; i++) {
+        /* it answered a moment ago: the save begins, and the answer that doesn't come is in the middle of it */
+        check(!fsops_share_down(p[0]), "far: it answers");
+        close(open(control, O_WRONLY | O_CREAT, 0600));
+        check(brokersrv_open_picked(p[i], 1) < 0, i ? "far: a new file with no answer is a no" : "far: a save with no answer is a no");
+        unlink(control);
+        for (int k = 0; k < 120 && fsfar_stat("/", &st) == 0 && fsops_share_down(p[0]); k++) usleep(50000);
+        usleep(500000);
+        check(i ? fsfar_stat(p[1], &st) && errno == ENOENT : !fsfar_stat(p[0], &st) && st.st_size == 7, i ? "far: and it isn't made later" : "far: and the file isn't emptied later");
+    }
+    f = brokersrv_open_picked(p[0], 1);
+    check(f >= 0 && !fstat(f, &st) && !st.st_size, "far: with an answer it is emptied, to be written");
+    if (f >= 0) close(f);
+    printf("far: %d of %d ok\n", total - fails, total);
+    return fails != 0;
+}
+
+int main(int argc, char **argv) {
+    if (argc == 3 && !strcmp(argv[1], "far")) return far_save(argv[2]);
     char home[] = "/tmp/broker-restrict-XXXXXX";
     if (!mkdtemp(home)) { perror("mkdtemp"); return 1; }
     setenv("HOME", home, 1);

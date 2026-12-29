@@ -33,12 +33,30 @@ void termconf_init(const char *h) {
 const char *termconf_path(void) { return custom[0] ? custom : def; }
 const char *termconf_cache(void) { return def; }
 int termconf_is_custom(void) { return custom[0] != 0; }
-int termconf_served(void) { return custom[0] && sh_file_served(custom); }
+/* asked of a path on another computer with a limit (fsops.h): with no answer it counts as shared, which is refused */
+static int served(const char *path) { return fsfar_ask(path, sh_file_served, 1); }
+int termconf_served(void) { return custom[0] && served(custom); }
 /* Asked at every read and write too, not only when the place is chosen: of the path, link by link, and of what was opened */
 static int refused(const char *path, int fd, char *err, size_t n) {
-    if (strcmp(path, custom) || (!sh_file_served(path) && (fd < 0 || !sh_fd_served(fd)))) return 0;
+    if (strcmp(path, custom) || (!served(path) && (fd < 0 || !sh_fd_served(fd)))) return 0;
     seterr(err, n, "termconf.shared");
     return 1;
+}
+
+/* A chosen file may have been taken by its text alone, because its folder wasn't there (termconf_set_custom), or a link may have been
+ * put on its way since: where fd really is, the file itself or the folder it goes in (dir), is asked about before the first byte */
+static int elsewhere(const char *path, int fd, int dir, char *err, size_t n) {
+    char l[64], now[PATH_MAX + NAME_MAX + 2];
+    if (!strcmp(path, def) || !strncmp(path, "/proc/self/fd/", 14)) return 0;      /* ours; or by a folder that was asked about */
+    snprintf(l, sizeof l, "/proc/self/fd/%d", fd);
+    ssize_t k = readlink(l, now, PATH_MAX - 1);
+    if (k <= 0 || now[0] != '/') { seterr(err, n, "termconf.unavailable"); return 1; }
+    now[k] = 0;
+    if (dir) snprintf(now + k, sizeof now - (size_t)k, "%s", strrchr(path, '/'));
+    if (!strcmp(now, path)) return 0;                        /* no link on its way: its text was asked about */
+    if (!fsops_allowed(now)) { seterr(err, n, "fs.outsideHome"); return 1; }
+    if (fsops_protected(now) || fsops_protected_below(now)) { seterr(err, n, "fs.protected"); return 1; }
+    return 0;
 }
 
 /* lexically clean: absolute, no empty, "." or ".." components */
@@ -72,7 +90,8 @@ int termconf_set_custom(const char *path, char *err, size_t n) {
     if (!dir[0]) { seterr(err, n, "termconf.badPath"); return -1; }
     if (fsfar_realpath(dir, real)) {
         if (snprintf(full, sizeof full, "%s/%s", real, base) >= (int)sizeof full) { seterr(err, n, "termconf.badPath"); return -1; }
-    } else snprintf(full, sizeof full, "%s", path);
+    } else if (fsfar_nothing_there()) snprintf(full, sizeof full, "%s", path);
+    else { seterr(err, n, "termconf.unavailable"); return -1; }       /* nobody could tell where it leads: not taken by its text */
     if (!fsops_allowed(full)) { seterr(err, n, "fs.outsideHome"); return -1; }
     if (!strcmp(full, def)) { custom[0] = 0; fsops_protect_file(FSOPS_PF_TERMINAL_CUSTOM, ""); return 0; }
     /* not a place that is protected for another reason (settings.json, the default file's family…); the current
@@ -86,7 +105,7 @@ int termconf_set_custom(const char *path, char *err, size_t n) {
         return -1;
     }
     /* a folder other computers have open: whoever may write there would type commands in the person's Terminal */
-    if (sh_file_served(path) || sh_file_served(full)) {
+    if (served(path) || served(full)) {
         fsops_protect_file(FSOPS_PF_TERMINAL_CUSTOM, was);
         seterr(err, n, "fileshare.placeShared");
         return -1;
@@ -115,7 +134,7 @@ static char *do_read(const char *path, size_t *len, double *mtime, char *err, si
         else seterr(err, n, "termconf.unavailable");
         return NULL;
     }
-    if (refused(path, fd, err, n)) { close(fd); return NULL; }
+    if (refused(path, fd, err, n) || elsewhere(path, fd, 0, err, n)) { close(fd); return NULL; }
     struct stat st;
     if (fstat(fd, &st) || !S_ISREG(st.st_mode)) { close(fd); seterr(err, n, "termconf.notRegular"); return NULL; }
     if (st.st_size > TERMCONF_MAX) { close(fd); seterr(err, n, "termconf.tooLarge"); return NULL; }
@@ -209,6 +228,7 @@ static void rotate(const char *path) {
 static int write_in(int d, const char *path, const char *txt, size_t len, int backups, double *mtime, char *err, size_t n) {
     struct stat st;
     if (!lstat(path, &st) && !S_ISREG(st.st_mode)) { seterr(err, n, "termconf.notRegular"); return -1; }
+    if (fsfar_given_up()) { seterr(err, n, "termconf.unavailable"); return -1; }
     if (backups) rotate(path);
     char tmp[PATH_MAX + 96];
     snprintf(tmp, sizeof tmp, "%s.tmp-XXXXXX", path);
@@ -216,7 +236,7 @@ static int write_in(int d, const char *path, const char *txt, size_t len, int ba
     if (fd < 0) { seterr(err, n, errno == EACCES || errno == EPERM || errno == EROFS ? "termconf.denied" : "termconf.unavailable"); return -1; }
     int ok = !fchmod(fd, 0600) && !write_all(fd, txt, len) && !fsync(fd);
     ok = !close(fd) && ok;
-    if (ok) ok = !rename(tmp, path);
+    if (ok) ok = !fsfar_given_up() && !rename(tmp, path);
     if (!ok) { unlink(tmp); seterr(err, n, "termconf.writeFailed"); return -1; }
     fsync(d);
     if (mtime && !stat(path, &st)) *mtime = st.st_mtim.tv_sec + st.st_mtim.tv_nsec / 1e9;
@@ -238,7 +258,7 @@ static int write_here(const char *path, const char *txt, size_t len, int backups
     char in[64], via[PATH_MAX + 64];
     int d = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (d < 0) { seterr(err, n, "termconf.unavailable"); return -1; }
-    if (refused(path, d, err, n)) { close(d); return -1; }
+    if (refused(path, d, err, n) || elsewhere(path, d, 1, err, n)) { close(d); return -1; }
     snprintf(in, sizeof in, "/proc/self/fd/%d", d);
     snprintf(via, sizeof via, "%s%s", in, strrchr(path, '/'));
     int r = write_in(d, via, txt, len, backups, mtime, err, n);

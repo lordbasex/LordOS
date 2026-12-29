@@ -333,6 +333,7 @@ int media_open_output(const char *path, char *tmp, size_t tn, char *dst, size_t 
     if (!path || js_sys_resolve_target(path, dst, dn)) return -1;
     struct stat st;
     if (!fsfar_lstat(dst, &st)) { errno = EEXIST; return -2; }          /* a file is never overwritten */
+    if (!fsfar_nothing_there()) return -1;                              /* and no answer isn't a free name */
     char dir[PATH_MAX];
     snprintf(dir, sizeof dir, "%s", dst);
     char *slash = strrchr(dir, '/');
@@ -365,7 +366,7 @@ int media_finish_output(const char *tmp, const char *dst, int ok) {
     return r;
 }
 static int finish(const char *tmp, const char *dst, int ok) {
-    if (!ok) { unlink(tmp); return -1; }
+    if (!ok || fsfar_given_up()) { unlink(tmp); return -1; }
     if (syscall(SYS_renameat2, AT_FDCWD, tmp, AT_FDCWD, dst, 1 /* RENAME_NOREPLACE */)) {
         if (errno == EINVAL && link(tmp, dst) == 0) { unlink(tmp); return 0; }     /* fs without renameat2 */
         unlink(tmp);

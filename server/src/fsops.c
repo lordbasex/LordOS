@@ -165,6 +165,15 @@ void fsops_protect_hands(const char *real) {
  * the link points afterwards (fsops_vault_open). A link to a disk that isn't there protects the place it names. A path that
  * can't be followed (a loop) protects any ".../lordos/vault". Every thread asks (fsasync.c's workers): vmu. */
 #define VAULT_UP 48
+/* the mounts, from further on ("file systems on another computer") */
+typedef struct { uint64_t id; char *path; size_t len; int far, fuse; unsigned minor; dev_t dev; } FarMount;
+static pthread_mutex_t far_mu = PTHREAD_MUTEX_INITIALIZER;        /* taken after vmu, never before */
+static _Thread_local int far_in;                /* a thread of fsfar_call: what it calls in its turn runs in it */
+static void far_look(void);
+static const FarMount *far_at(const char *p, int any);
+static int mount_on(const char *path, FarMount *out, char *mnt, size_t n, int any);
+static int far_thread(void *(*fn)(void *), void *arg);
+static int on_ui(void);
 static void unescape_mount(char *s);
 static int remote_type(const char *ty);
 typedef struct { dev_t dev; ino_t ino; } Id;
@@ -339,47 +348,187 @@ static void place_look(Place *p) {
     else if (FOLD_ALWAYS || !before || n != p->n || !id_same(&was[0], &p->up[0]) || (n > 1 && !id_same(&was[1], &p->up[1]))) p->fold = folds(p->path);
 }
 
+/* A place on another mount than the home folder's may be on a disk that hangs, or have had a share mounted over it, and looking at it
+ * would hold whoever asks, lord-server's own thread too, for as long as that lasts (GitHub #698). Its mount is known by its text and
+ * the mount table, without touching it (mount_on), and a thread looks: at most one for each place. Whoever asks waits for it with
+ * vmu let go, all the places together SEE_UI_MS on lord-server's thread and SEE_MS on another, and not again until it has answered
+ * in time once. Meanwhile what was known of the place goes on counting: no answer is never "it isn't there". Of one that was never
+ * seen on that mount nothing can be told, so while that lasts everything on its disk is the vault's (in_doubt). */
+#define SEE_UI_MS 400
+#define SEE_MS 1500
+enum { SEE_NOW, SEE_OPEN, SEE_FILE };                        /* what the slots of seen[] are: vault.now, vault.open, and from there vault.f */
+static struct { char text[PATH_MAX], on[PATH_MAX]; uint64_t mnt; dev_t dev, first; unsigned gen, minor; int away, known, asking, late, fuse; double since; } seen[SEE_FILE + FSOPS_VAULTS];
+static pthread_cond_t vcv = PTHREAD_COND_INITIALIZER;
+typedef struct { int slot, none, lost, has; unsigned gen; char text[PATH_MAX]; Place p; Id file; } See;
+
+/* did the last call fail without saying what is there? Not when it said that there is nothing */
+static int no_answer(void) { return errno != ENOENT && errno != ENOTDIR && errno != ELOOP && errno != ENAMETOOLONG && errno != EACCES; }
+
+/* what is there. Without vmu when away */
+static void see(See *l) {
+    Id me;
+    if (l->slot == SEE_NOW) {
+        l->lost = follow(l->text, l->p.path, sizeof l->p.path);
+        if (l->lost) l->p.path[0] = 0;
+    }
+    if (l->slot >= SEE_FILE) {
+        struct stat st;
+        errno = 0;
+        l->has = !stat(l->text, &st) && S_ISREG(st.st_mode);
+        if (l->has) l->file = (Id){ st.st_dev, st.st_ino };
+        else if (errno && no_answer()) l->none = 1;
+    }
+    if (l->p.path[0] && look_at(AT_FDCWD, l->p.path, &me, NULL) && no_answer()) l->none = 1;
+    if (!l->none) place_look(&l->p);
+}
+static Place *see_place(int slot) { return slot == SEE_NOW ? &vault.now : slot == SEE_OPEN ? &vault.open : &vault.f[slot - SEE_FILE].in; }
+/* with vmu held: the text the slot has now, which lord-server may have changed since */
+static int see_same(const See *l) {
+    char p[PATH_MAX + 64];
+    if (seen[l->slot].gen != l->gen) return 0;
+    if (l->slot == SEE_OPEN) return vault.openfd >= 0 && !strcmp(vault.open.path, l->text);
+    if (l->slot == SEE_NOW) pathf(p, sizeof p, "%s%s", home, VAULT_DIR);
+    return !strcmp(l->text, l->slot == SEE_NOW ? p : VFILE(l->slot - SEE_FILE));
+}
+/* the folder that is open is the one of the descriptor, whatever its path says */
+static void open_is(const Id *self) {
+    if (!vault.open.there || !id_same(self, &vault.open.up[0])) { vault.open.n = 1; vault.open.mnt = 0; }
+    vault.open.up[0] = *self;
+    vault.open.there = 1;
+}
+/* with vmu held */
+static void see_keep(const See *l) {
+    if (l->slot == SEE_OPEN) {
+        Id self = vault.open.up[0];
+        int had = vault.open.there;
+        vault.open = l->p;
+        if (had) open_is(&self);
+        return;
+    }
+    if (l->slot == SEE_NOW) vault.lost = l->lost;
+    else { Filed *f = &vault.f[l->slot - SEE_FILE]; f->has = l->has; if (l->has) f->file = l->file; }
+    *see_place(l->slot) = l->p;
+}
+static void *see_main(void *arg) {
+    See *l = arg;
+    far_in = 1;
+    see(l);
+    pthread_mutex_lock(&vmu);
+    if (see_same(l)) {
+        if (coarse() - seen[l->slot].since < SEE_UI_MS / 1e3) seen[l->slot].late = 0;
+        if (!l->none) { see_keep(l); seen[l->slot].known = 1; vault.tick++; }
+    }
+    if (seen[l->slot].gen == l->gen) seen[l->slot].asking = 0;
+    pthread_cond_broadcast(&vcv);
+    pthread_mutex_unlock(&vmu);
+    free(l);
+    return NULL;
+}
+/* with vmu held: look at what text leads to, here or in a thread. p: its folder, as it is known */
+static void see_at(int slot, const char *text, const Place *p) {
+    FarMount m[2];
+    char on[PATH_MAX] = "";
+    int away = mount_on(text, m, on, sizeof on, 1), same = !strcmp(seen[slot].text, text);
+    if (!away || !same || !seen[slot].away || seen[slot].mnt != m->id) {
+        /* somewhere else: what a thread is still looking at isn't it any more */
+        seen[slot].gen++;
+        seen[slot].asking = seen[slot].known = seen[slot].late = 0;
+        if (!same) pathf(seen[slot].text, sizeof seen[slot].text, "%s", text);
+    }
+    seen[slot].away = away;
+    if (away) { seen[slot].mnt = m->id; seen[slot].dev = m->dev; seen[slot].first = m[1].dev; seen[slot].minor = m->minor; seen[slot].fuse = m->fuse; pathf(seen[slot].on, sizeof seen[slot].on, "%s", on); }
+    if (away && seen[slot].asking) return;
+    See one, *l = away ? malloc(sizeof *l) : &one;
+    if (!l) return;
+    memset(l, 0, sizeof *l);
+    l->slot = slot;
+    l->p = *p;
+    pathf(l->text, sizeof l->text, "%s", text);
+    l->gen = seen[slot].gen;
+    if (!away) { see(l); if (!l->none) see_keep(l); return; }
+    seen[slot].asking = 1;
+    seen[slot].since = coarse();
+    if (far_thread(see_main, l)) { seen[slot].asking = 0; seen[slot].late = 1; free(l); }
+}
+/* with vmu held, let go meanwhile: the looks that have just begun */
+static void see_wait(void) {
+    double ms = on_ui() ? SEE_UI_MS : SEE_MS, t0 = coarse();
+    for (;;) {
+        double t = coarse(), until = 0;
+        for (int i = 0; i < SEE_FILE + FSOPS_VAULTS; i++) {
+            if (!seen[i].asking || seen[i].late) continue;
+            double end = (seen[i].since < t0 ? seen[i].since : t0) + ms / 1e3;
+            if (end <= t) seen[i].late = 1; else if (end > until) until = end;
+        }
+        if (until <= 0) return;
+        struct timespec ts = { (time_t)until, (long)((until - (double)(time_t)until) * 1e9) };
+        pthread_cond_clockwait(&vcv, &vmu, CLOCK_MONOTONIC, &ts);
+    }
+}
+/* with vmu held: is real on the disk of a place that was never seen there? The disk may just have answered, whoever asks about a real
+ * path has touched it: then so does the look, now */
+static int in_doubt(const char *real) {
+    double end = coarse() + 0.1;
+    for (int again = 1; ; again = 0) {
+        int any = 0, asking = 0;
+        for (int i = 0; i < SEE_FILE + FSOPS_VAULTS; i++) any |= seen[i].away && !seen[i].known && i != SEE_OPEN;
+        if (!any) return 0;
+        pthread_mutex_lock(&far_mu);
+        far_look();
+        const FarMount *m = far_at(real, 1);
+        dev_t dev = m ? m->dev : 0;
+        pthread_mutex_unlock(&far_mu);
+        any = 0;
+        for (int i = 0; m && i < SEE_FILE + FSOPS_VAULTS; i++) if (seen[i].away && !seen[i].known && i != SEE_OPEN && (seen[i].dev == dev || seen[i].first == dev)) { any = 1; asking |= seen[i].asking; }
+        if (!any || !again || !asking) return any;
+        struct timespec ts = { (time_t)end, (long)((end - (double)(time_t)end) * 1e9) };
+        while (asking && coarse() < end) {
+            if (pthread_cond_clockwait(&vcv, &vmu, CLOCK_MONOTONIC, &ts)) break;
+            asking = 0;
+            for (int i = 0; i < SEE_FILE + FSOPS_VAULTS; i++) asking |= seen[i].asking && !seen[i].known && seen[i].away && (seen[i].dev == dev || seen[i].first == dev);
+        }
+    }
+}
+
 /* With vmu held: where the vault is, at most every 50 ms (whether there is one or not), and at once when lord-server says
  * that it changed. In between, what is asked costs no look at the vault's own places. */
 static void vault_look(void) {
     double t = coarse();
     char p[PATH_MAX + 64];
-    if (vault.looked && t - vault.at < 0.05 && t >= vault.at) return;
+    if (vault.looked && t - vault.at < 0.05 && t >= vault.at) { see_wait(); return; }
     vault.looked = 1;
     vault.at = t;
     vault.tick++;
     mounts_look();
     pathf(p, sizeof p, "%s%s", home, VAULT_DIR);
-    vault.lost = home[0] && follow(p, vault.now.path, sizeof vault.now.path);
-    if (!home[0] || vault.lost) vault.now.path[0] = 0;
-    place_look(&vault.now);
+    if (home[0]) see_at(SEE_NOW, p, &vault.now);
+    else { vault.lost = 0; vault.now.path[0] = 0; place_look(&vault.now); }
     if (vault.openfd >= 0) {                                 /* moved while it was open: where it is now */
         char l[64], r[PATH_MAX];
         snprintf(l, sizeof l, "/proc/self/fd/%d", vault.openfd);
         ssize_t n = readlink(l, r, sizeof r - 1);
         r[n > 0 ? n : 0] = 0;
         if (r[0] == '/' && strcmp(r, vault.open.path)) {
-            Id self = vault.open.up[0];
             pathf(vault.open.path, sizeof vault.open.path, "%s", r);
-            place_look(&vault.open);
-            if (!vault.open.there || !id_same(&self, &vault.open.up[0])) { vault.open.up[0] = self; vault.open.n = vault.open.there = 1; vault.open.mnt = 0; }
-        }
+            see_at(SEE_OPEN, r, &vault.open);
+        } else if (seen[SEE_OPEN].away && !seen[SEE_OPEN].known) see_at(SEE_OPEN, vault.open.path, &vault.open);      /* the folders above it */
     }
     for (int k = 0; k < FSOPS_VAULTS; k++) {
         Filed *f = &vault.f[k];
         if (k >= nvf && !f->in.path[0]) continue;
         char d[PATH_MAX];
-        struct stat st;
         pathf(d, sizeof d, "%s", VFILE(k));
-        f->has = d[0] && !stat(d, &st) && S_ISREG(st.st_mode);
-        if (f->has) { f->file.dev = st.st_dev; f->file.ino = st.st_ino; }
+        int same = !strcmp(d, seen[SEE_FILE + k].text);
         char *s = strrchr(d, '/');
-        if (!s) { f->in.path[0] = f->name[0] = 0; f->in.n = f->in.there = f->in.fold = 0; continue; }
+        if (!s) { f->has = 0; f->in.path[0] = f->name[0] = 0; f->in.n = f->in.there = f->in.fold = 0; seen[SEE_FILE + k].gen++; seen[SEE_FILE + k].away = seen[SEE_FILE + k].asking = 0; seen[SEE_FILE + k].text[0] = 0; continue; }
+        if (!same) f->has = f->in.n = f->in.there = f->in.fold = 0;     /* what was known is another file's */
         *s = 0;
         snprintf(f->name, sizeof f->name, "%.*s", NAME_MAX, s + 1);
         pathf(f->in.path, sizeof f->in.path, "%s", d[0] ? d : "/");
-        place_look(&f->in);
+        *s = '/';
+        see_at(SEE_FILE + k, d, &f->in);
     }
+    see_wait();
 }
 
 /* lord-server has just opened the folder it gives lord-vault (vault/vclient.c, before it starts): this one is protected
@@ -397,11 +546,12 @@ void fsops_vault_open(int dirfd) {
     if (dirfd >= 0) {
         Id self;
         vault.openfd = fcntl(dirfd, F_DUPFD_CLOEXEC, 0);
-        if (r[0] == '/') { pathf(vault.open.path, sizeof vault.open.path, "%s", r); place_look(&vault.open); }
-        if (!look_at(dirfd, "", &self, NULL)) {
-            if (!vault.open.there || !id_same(&self, &vault.open.up[0])) { vault.open.n = 1; vault.open.mnt = 0; }
-            vault.open.up[0] = self;
-            vault.open.there = 1;
+        int is = !look_at(dirfd, "", &self, NULL);
+        if (is) open_is(&self);                              /* never in doubt: it is the descriptor's, whether its path answers or not */
+        if (r[0] == '/') {
+            pathf(vault.open.path, sizeof vault.open.path, "%s", r);
+            see_at(SEE_OPEN, r, &vault.open);
+            see_wait();
         }
     }
     pthread_mutex_unlock(&vmu);
@@ -457,8 +607,8 @@ int fsops_vault(const char *real) {
     Spot w[2], file[FSOPS_VAULTS], in[FSOPS_VAULTS];
     pthread_mutex_lock(&vmu);
     vault_look();
+    int hit = in_doubt(real), any = 0, remote = on_server(real);
     unsigned now = vault.tick;
-    int hit = 0, any = 0, remote = on_server(real);
     for (int k = 0; k < 2; k++) {
         const Place *v = k ? &vault.open : &vault.now;
         hit |= v->path[0] && fsprotect_under(real, v->path);
@@ -499,14 +649,16 @@ int fsops_vault(const char *real) {
     return hit;
 }
 
-/* what real is, for the two questions that follow (*there: it exists and isn't on a server). Leaves vmu held */
-static void what_is(const char *real, Id *me, int *there) {
+/* what real is, for the two questions that follow (*there: it exists and isn't on a server). Leaves vmu held. 1: it may be the
+ * vault's, and nobody can tell now */
+static int what_is(const char *real, Id *me, int *there) {
     pthread_mutex_lock(&vmu);
     vault_look();
-    int remote = on_server(real);
+    int remote = on_server(real), doubt = in_doubt(real);
     pthread_mutex_unlock(&vmu);
-    *there = !remote && !look_at(AT_FDCWD, real, me, NULL);
+    *there = !doubt && !remote && !look_at(AT_FDCWD, real, me, NULL);
     pthread_mutex_lock(&vmu);
+    return doubt;
 }
 
 int fsops_vault_holds(const char *real) {
@@ -517,8 +669,7 @@ int fsops_vault_holds(const char *real) {
     int nf = nvf;
     for (int i = -1; i < nf; i++) { const char *t = i < 0 ? p : VFILE(i); if (t[0] && strcmp(t, real) && (fsprotect_under(t, real) || !strcmp(real, "/"))) return 1; }
     if (TEST_MODE == 1) return 0;
-    int there, hit = 0;
-    what_is(real, &me, &there);
+    int there, hit = what_is(real, &me, &there);
     const Place *w[2] = { &vault.now, &vault.open };
     for (int k = 0; k < 2 && !hit; k++) {
         hit = w[k]->path[0] && strcmp(w[k]->path, real) && fsprotect_under(w[k]->path, real);
@@ -536,7 +687,7 @@ int fsops_vault_file_in(const char *real) {
     if (!real || !home[0]) return 0;
     int nf = nvf;
     for (int k = 0; k < nf; k++) { const char *p = VFILE(k); if (p[0] && (family_match(real, p) || fsprotect_under(p, real) || !strcmp(real, "/"))) return 1; }
-    what_is(real, &me, &there);
+    hit = what_is(real, &me, &there);
     for (int k = 0; k < nf && !hit && there; k++) {
         hit = vault.f[k].has && id_same(&me, &vault.f[k].file);
         for (int i = 0; i < vault.f[k].in.n && !hit; i++) hit = id_same(&me, &vault.f[k].in.up[i]);
@@ -722,6 +873,7 @@ int fsops_rename_at(int fromfd, const char *from, const char *real_from, int tof
         seterr(err, errlen, "fs.protected");
         return -1;
     }
+    if (fsfar_given_up()) { seterrno(err, errlen, errno); return -1; }
     if (!renameat2(fromfd, from, tofd, to, RENAME_NOREPLACE)) return 0;
     if (errno == EINVAL || errno == ENOSYS) {
         /* FUSE filesystems (rclone's cloud and Connect to Server mounts) don't take RENAME_NOREPLACE: check that nothing
@@ -730,7 +882,7 @@ int fsops_rename_at(int fromfd, const char *from, const char *real_from, int tof
         struct stat st;
         if (!fstatat(tofd, to, &st, AT_SYMLINK_NOFOLLOW)) { seterr(err, errlen, "fs.exists"); return -1; }
         if (errno != ENOENT) { seterrno(err, errlen, errno); return -1; }
-        if (!renameat(fromfd, from, tofd, to)) return 0;
+        if (!fsfar_given_up() && !renameat(fromfd, from, tofd, to)) return 0;
     }
     if (errno == EEXIST) seterr(err, errlen, "fs.exists");
     else seterrno(err, errlen, errno);
@@ -1641,7 +1793,7 @@ static int trash_put(int dirfd, const char *from, const char *real, char *destou
     strftime(when, sizeof when, "%Y-%m-%dT%H:%M:%S", &tm);
     dprintf(fd, "[Trash Info]\nPath=%s\nDeletionDate=%s\n", enc, when);
     close(fd);
-    if (renameat(dirfd, from, AT_FDCWD, dest)) {
+    if (fsfar_given_up() || renameat(dirfd, from, AT_FDCWD, dest)) {
         int e = errno;
         unlink(info);
         seterr(err, errlen, e == EXDEV ? "fs.trashOtherDisk" : "sys.errno");
@@ -1680,6 +1832,7 @@ int fsops_replace_at(int fromfd, const char *from, const char *real_from, int to
         return fsops_rename_at(fromfd, from, real_from, tofd, to, real_to, err, errlen);
     }
     if (!S_ISREG(a.st_mode) || S_ISDIR(b.st_mode) || !strcmp(real_from, real_to)) { seterr(err, errlen, "sys.badArgument"); return -1; }
+    if (fsfar_given_up()) { seterrno(err, errlen, errno); return -1; }
     if (!SWAP(fromfd, from, tofd, to)) {
         if (!trash_put(fromfd, from, real_to, NULL, 0, err, errlen)) return 0;
         (void)!SWAP(fromfd, from, tofd, to);
@@ -1885,9 +2038,11 @@ int fstrash_restore(const char *id, char *err, size_t errlen) {
     if (fsops_protected(dest) || fsops_protected_below(dest)) { seterr(err, errlen, "fs.protected"); return -1; }
     struct stat st;
     if (!fsfar_lstat(dest, &st)) { seterr(err, errlen, "fs.trashRestoreExists"); return -1; }
+    if (!fsfar_nothing_there()) { seterrno(err, errlen, errno); return -1; }       /* no answer isn't a free name */
+    if (fsfar_mount(dest, NULL, 0) && fsfar_mount(dest, NULL, 0) != fsfar_mount(id, NULL, 0)) { seterrno(err, errlen, EXDEV); return -1; }      /* it couldn't be moved there, and trying would wait for that computer */
     const char *wait = waiting_code(dest);
     if (wait || (wait = waiting_code(id))) { seterr(err, errlen, wait); return -1; }
-    if (rename(id, dest)) { seterrno(err, errlen, errno); return -1; }
+    if (fsfar_given_up() || rename(id, dest)) { seterrno(err, errlen, errno); return -1; }
     char info[PATH_MAX * 2];
     pathf(info, sizeof info, "%s/info/%s.trashinfo", dir, name);
     unlink(info);
@@ -1938,6 +2093,7 @@ static int trash_drop(const char *trash, const char *name, const TrashMark *want
 #ifdef FSOPS_TEST
     if (fsops_test_dropping) fsops_test_dropping(name);
 #endif
+    if (fsfar_given_up()) return -1;             /* before, not in the middle: half a folder would be left */
     /* a cloud's folder may be moved file by file by its provider: there, and where it can't be moved, it is deleted where it is */
     errno = 0;
     int moved = !fsops_remote_path(trash) && !move_free(AT_FDCWD, item, AT_FDCWD, aside);
@@ -2015,7 +2171,7 @@ static int empty_one(const char *trash, double asked) {
     }
     if (d) closedir(d);
     for (size_t i = 0; i < n; i++) {
-        gone += !trash_drop(trash, v[i].name, &v[i].m);
+        if (!fsfar_given_up()) gone += !trash_drop(trash, v[i].name, &v[i].m);
         free(v[i].name);
     }
     free(v);
@@ -2215,7 +2371,9 @@ int fsops_remote_type(const char *ty) { return ty && remote_type(ty); }
  * lord.fs never writes, the links on its way followed (a Desktop folder that is a link to ~/.config/autostart) */
 int fsops_stat_protected(int r, const char *target) {
     char real[PATH_MAX];
-    return r == -2 || fsops_protected(target) || (fsfar_realpath(target, real) && fsops_protected(real));
+    if (r == -2 || fsops_protected(target)) return 1;
+    if (fsfar_realpath(target, real)) return fsops_protected(real);
+    return !fsfar_nothing_there() && errno != ELOOP && errno != EACCES;       /* no answer isn't a no */
 }
 
 int fsops_remote_path(const char *real) {
@@ -2322,18 +2480,24 @@ int fsops_share_fs(const char *t) { return !strcmp(t, "fuse.rclone") || !strcmp(
 #define FSFAR_FRESH_MS 1000             /* an answer this old is still good for fsops_share_down */
 #define FSFAR_HOSTS 32
 
-typedef struct { uint64_t id; char *path; size_t len; int far, fuse; unsigned minor; } FarMount;
-static struct { FarMount *m; int n, fd, looked; } far = { .fd = -1 };       /* no mount on another computer: empty */
+static struct { FarMount *m; int n, fd, looked, some; } far = { .fd = -1 };       /* every mount; some: one of them is on another computer */
 /* what is known of each one that was asked something. down: it didn't answer. balk: lord-server's thread gave up on a call of its
  * own and nothing has come back since */
 typedef struct { uint64_t id; char mnt[PATH_MAX]; unsigned minor; int fuse, down, balk, asking, calls; double since, ended, good; } FarHost;
 static FarHost hosts[FSFAR_HOSTS];
 typedef struct { void (*fn)(void *), (*late)(void *), *arg; uint64_t id; int done, left; } FarCall;
-static pthread_mutex_t far_mu = PTHREAD_MUTEX_INITIALIZER;
+static _Thread_local const int *far_gone, *far_stop;
+static _Thread_local int far_brief;             /* a worker that doesn't wait longer than lord-server's own thread */
+int fsfar_given_up(void) {
+    if (!(far_gone && __atomic_load_n(far_gone, __ATOMIC_ACQUIRE)) && !(far_stop && __atomic_load_n(far_stop, __ATOMIC_ACQUIRE))) return 0;
+    errno = ECANCELED;
+    return 1;
+}
+void fsfar_stop_on(const int *flag) { far_stop = flag; }
+int fsfar_nothing_there(void) { return errno == ENOENT || errno == ENOTDIR; }
 static pthread_cond_t far_cv;
 static pthread_once_t far_once = PTHREAD_ONCE_INIT;
 static _Atomic pid_t far_ui;
-static _Thread_local int far_in;                /* a thread of fsfar_call: what it calls in its turn runs in it */
 
 void fsfar_ui_thread(void) { far_ui = gettid(); }
 static int on_ui(void) { return far_ui && far_ui == gettid(); }
@@ -2355,6 +2519,7 @@ static void far_look(void) {
     far.n = 0;
     far.looked = 1;
     int fd = far.fd < 0 ? -1 : fcntl(far.fd, F_DUPFD_CLOEXEC, 0), some = 0;
+    far.some = 0;
     if (fd < 0) return;
     lseek(fd, 0, SEEK_SET);
     FILE *f = fdopen(fd, "r");
@@ -2363,42 +2528,42 @@ static void far_look(void) {
     size_t cap = 0;
     while (getline(&line, &cap, f) > 0) {
         unsigned long long id;
-        unsigned minor;
+        unsigned major, minor;
         const char *sep = strstr(line, " - ");
-        if (!sep || sscanf(line, "%llu %*s %*u:%u %*s %4095s", &id, &minor, mnt) != 3 || sscanf(sep + 3, "%63s", ty) != 1) continue;
+        if (!sep || sscanf(line, "%llu %*s %u:%u %*s %4095s", &id, &major, &minor, mnt) != 4 || sscanf(sep + 3, "%63s", ty) != 1) continue;
         unescape_mount(mnt);
         FarMount *q = realloc(far.m, sizeof *q * (size_t)(far.n + 1));
         char *p = q ? strdup(mnt) : NULL;
         if (q) far.m = q;
         if (!p) continue;
-        q[far.n++] = (FarMount){ id, p, strcmp(p, "/") ? strlen(p) : 0, remote_type(ty), !strncmp(ty, "fuse", 4), minor };
+        q[far.n++] = (FarMount){ id, p, strcmp(p, "/") ? strlen(p) : 0, remote_type(ty), !strncmp(ty, "fuse", 4), minor, makedev(major, minor) };
         some |= remote_type(ty);
     }
     free(line);
     fclose(f);
-    if (!some) { for (int i = 0; i < far.n; i++) free(far.m[i].path); far.n = 0; }       /* most computers: nothing to compare with */
+    far.some = some;
 }
 
 /* (far_mu held) the mount p, written plainly, is on, when that one is on another computer: the longest one that holds it, and of two
  * on one place the last, which is on top. The mount the home folder is in isn't one: without it there is no session to keep going, and
- * an app told that its files don't answer might take them for not there */
-static const FarMount *far_at(const char *p) {
+ * an app told that its files don't answer might take them for not there. any: another disk of this computer counts too */
+static const FarMount *far_at(const char *p, int any) {
     const FarMount *best = NULL;
     for (int i = 0; i < far.n; i++) {
         const FarMount *m = &far.m[i];
         if ((!best || m->len >= best->len) && !strncmp(p, m->path, m->len) && (!p[m->len] || p[m->len] == '/')) best = m;
     }
-    return best && best->far && !(home[0] && fsprotect_under(home, best->path)) ? best : NULL;
+    return best && (any || best->far) && !(home[0] && fsprotect_under(home, best->path)) ? best : NULL;
 }
 
-/* path's mount on another computer: 1 and what it is. The links on the way are followed here, one name at a time, so that what
+/* path's mount on another computer: 1 and what it is (any: two of them, out[1] the first mount on its way that isn't the home folder's). The links on the way are followed here, one name at a time, so that what
  * goes through one to a disk mounted inside it counts as on it too */
-static int far_of(const char *path, FarMount *out, char *mnt, size_t n) {
+static int mount_on(const char *path, FarMount *out, char *mnt, size_t n, int any) {
     char todo[PATH_MAX * 3], done[PATH_MAX] = "", at[PATH_MAX * 2], to[PATH_MAX], rest[PATH_MAX * 3], part[NAME_MAX + 1];
     if (!path || !path[0]) return 0;
     pthread_mutex_lock(&far_mu);
     far_look();
-    int none = !far.n;
+    int none = !any && !far.some;                   /* most computers: nothing to compare with */
     pthread_mutex_unlock(&far_mu);
     if (none) return 0;
     full_of(path, todo, sizeof todo);
@@ -2415,7 +2580,14 @@ static int far_of(const char *path, FarMount *out, char *mnt, size_t n) {
         if (!strcmp(part, "..")) { char *s = strrchr(done, '/'); if (s) *s = 0; continue; }
         if ((size_t)snprintf(at, sizeof at, "%s/%s", done, part) >= sizeof done) return 0;
         pthread_mutex_lock(&far_mu);
-        const FarMount *m = far_at(at);
+        const FarMount *m = far_at(at, any);
+        if (m && any) {
+            /* the first one on the way, and the one the rest leads to by its text: a disk mounted inside another */
+            out[1] = *m;
+            out[1].path = NULL;
+            pathf(rest, sizeof rest, "%s%s", at, c);
+            m = far_at(rest, 1);
+        }
         if (m) { *out = *m; out->path = NULL; if (mnt) pathf(mnt, n, "%s", m->path); }
         pthread_mutex_unlock(&far_mu);
         if (m) return 1;
@@ -2429,6 +2601,8 @@ static int far_of(const char *path, FarMount *out, char *mnt, size_t n) {
     }
     return 0;
 }
+
+static int far_of(const char *path, FarMount *out, char *mnt, size_t n) { return mount_on(path, out, mnt, n, 0); }
 
 uint64_t fsfar_mount(const char *path, char *mnt, size_t n) {
     FarMount m;
@@ -2551,6 +2725,7 @@ void fsfar_gave_up(const char *path) {
 static void *far_main(void *arg) {
     FarCall *c = arg;
     far_in = 1;
+    far_gone = &c->left;
     c->fn(c->arg);
     pthread_mutex_lock(&far_mu);
     FarHost *h = far_host(c->id);
@@ -2574,7 +2749,7 @@ int fsfar_call_ms(const char *path, double ms, void (*fn)(void *), void *arg, vo
 }
 static int far_call(const FarMount *m, const char *mnt, double ms, void (*fn)(void *), void *arg, void (*late)(void *)) {
     pthread_once(&far_once, far_init);
-    const int ui = on_ui();
+    const int ui = on_ui() || far_brief;
     FarCall *c = malloc(sizeof *c);
     pthread_mutex_lock(&far_mu);
     FarHost *h = c ? far_host_new(m, mnt) : NULL;
@@ -2594,7 +2769,7 @@ static int far_call(const FarMount *m, const char *mnt, double ms, void (*fn)(vo
         struct timespec ts = { (time_t)(until / 1e3), (long)((until - (double)(time_t)(until / 1e3) * 1e3) * 1e6) };
         pthread_cond_timedwait(&far_cv, &far_mu, &ts);
     }
-    c->left = 1;                                        /* the thread has it from here */
+    __atomic_store_n(&c->left, 1, __ATOMIC_RELEASE);    /* the thread has it from here */
     if (h && ui) { h->balk = 1; far_ask(h); }
     pthread_mutex_unlock(&far_mu);
     errno = EHOSTDOWN;
@@ -2604,6 +2779,14 @@ static int far_call(const FarMount *m, const char *mnt, double ms, void (*fn)(vo
 /* The end of the session: a thread that waits for a FUSE server can't be killed, and this process, with the screen it holds, wouldn't
  * end until that server answers. What such a mount still owes is given up (its connection is the person's to abort; what rclone had
  * to send stays in its cache). cifs and nfs let go of a process that ends */
+static void far_let_go(unsigned minor, const char *mnt) {
+    char p[80];
+    snprintf(p, sizeof p, "/sys/fs/fuse/connections/%u/abort", minor);
+    int fd = open(p, O_WRONLY | O_CLOEXEC);
+    int ok = fd >= 0 && write(fd, "1", 1) == 1;
+    if (fd >= 0) close(fd);
+    fprintf(stderr, "lord-server: %s doesn't answer; %s\n", mnt, ok ? "what waited for it was given up" : "it couldn't be let go");
+}
 void fsfar_end(void) {
     if (!far.looked) return;
     for (int t = 0; t < 10; t++) {
@@ -2611,18 +2794,14 @@ void fsfar_end(void) {
         pthread_mutex_lock(&far_mu);
         for (int i = 0; i < FSFAR_HOSTS; i++) if (hosts[i].id && hosts[i].fuse) calls += hosts[i].calls + hosts[i].asking;
         pthread_mutex_unlock(&far_mu);
+        pthread_mutex_lock(&vmu);
+        for (int i = 0; i < SEE_FILE + FSOPS_VAULTS; i++) calls += seen[i].asking && seen[i].fuse;
+        pthread_mutex_unlock(&vmu);
         if (!calls) return;
         usleep(30000);
     }
-    for (int i = 0; i < FSFAR_HOSTS; i++) {
-        char p[80];
-        if (!hosts[i].id || !hosts[i].fuse || !(hosts[i].calls + hosts[i].asking)) continue;
-        snprintf(p, sizeof p, "/sys/fs/fuse/connections/%u/abort", hosts[i].minor);
-        int fd = open(p, O_WRONLY | O_CLOEXEC);
-        int ok = fd >= 0 && write(fd, "1", 1) == 1;
-        if (fd >= 0) close(fd);
-        fprintf(stderr, "lord-server: %s doesn't answer; %s\n", hosts[i].mnt, ok ? "what waited for it was given up" : "it couldn't be let go");
-    }
+    for (int i = 0; i < FSFAR_HOSTS; i++) if (hosts[i].id && hosts[i].fuse && hosts[i].calls + hosts[i].asking) far_let_go(hosts[i].minor, hosts[i].mnt);
+    for (int i = 0; i < SEE_FILE + FSOPS_VAULTS; i++) if (seen[i].asking && seen[i].fuse) far_let_go(seen[i].minor, seen[i].on);
 }
 
 /* is the share path is on known not to answer? With no news of it, it is asked: lord-server's thread waits FSFAR_UI_MS for that */
@@ -2654,7 +2833,20 @@ int fsops_share_down(const char *path) {
  * As the ones they are named after. On another computer's file system they are made on a thread, and with no answer they fail
  * with EHOSTDOWN. */
 enum { FAR_REAL, FAR_STAT, FAR_LSTAT, FAR_ACCESS, FAR_OPEN, FAR_FILE, FAR_MKDIR };
-typedef struct { int op, flags, fd, r, e; mode_t mode; struct stat st; char path[PATH_MAX], real[PATH_MAX]; } FarSys;
+typedef struct { int op, flags, fd, r, e, made; mode_t mode; struct stat st; char path[PATH_MAX], real[PATH_MAX]; } FarSys;
+/* open(), in steps, so that a call that was given up on empties nothing and what it made is known to be its own */
+static int far_open_in(FarSys *s) {
+    int soft = s->flags & ~(O_CREAT | O_EXCL | O_TRUNC), fd;
+    struct stat st;
+    if (s->flags & O_CREAT) {
+        if (fsfar_given_up()) return -1;
+        if ((fd = open(s->path, soft | O_CREAT | O_EXCL, s->mode)) >= 0) { s->made = 1; return fd; }
+        if (errno != EEXIST || (s->flags & O_EXCL)) return -1;
+    }
+    if ((fd = open(s->path, soft)) < 0 || !(s->flags & O_TRUNC)) return fd;
+    if (fstat(fd, &st) || (S_ISREG(st.st_mode) && (fsfar_given_up() || ftruncate(fd, 0)))) { int e = errno; close(fd); errno = e; return -1; }
+    return fd;
+}
 static void far_sys(void *arg) {
     FarSys *s = arg;
     errno = 0;
@@ -2663,8 +2855,8 @@ static void far_sys(void *arg) {
     case FAR_STAT: s->r = stat(s->path, &s->st); break;
     case FAR_LSTAT: s->r = lstat(s->path, &s->st); break;
     case FAR_ACCESS: s->r = access(s->path, s->flags); break;
-    case FAR_OPEN: s->r = s->fd = open(s->path, s->flags, s->mode); break;
-    case FAR_MKDIR: s->r = mkdir(s->path, s->mode); break;
+    case FAR_OPEN: s->r = s->fd = far_open_in(s); break;
+    case FAR_MKDIR: s->r = fsfar_given_up() ? -1 : mkdir(s->path, s->mode); s->made = !s->r; break;
     case FAR_FILE:
         s->r = -1;
         if (!realpath(s->path, s->real) || (s->fd = open(s->real, s->flags)) < 0) break;
@@ -2676,9 +2868,10 @@ static void far_sys(void *arg) {
 static void far_sys_late(void *arg) {
     FarSys *s = arg;
     if (s->fd >= 0) {                       /* nobody takes it any more: what it made goes too */
-        if (s->op == FAR_OPEN && (s->flags & O_CREAT) && (s->flags & O_EXCL)) unlink(s->path);
+        struct stat a, b;
+        if (s->made && !fstat(s->fd, &a) && !lstat(s->path, &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino) unlink(s->path);
         close(s->fd);
-    }
+    } else if (s->op == FAR_MKDIR && s->made) rmdir(s->path);
     free(s);
 }
 static FarSys *far_sys_of(int op, const char *path) {
@@ -2686,7 +2879,7 @@ static FarSys *far_sys_of(int op, const char *path) {
     if (!s) { errno = ENOMEM; return NULL; }
     s->op = op;
     s->fd = s->r = -1;
-    s->flags = s->e = 0;
+    s->flags = s->e = s->made = 0;
     s->mode = 0;
     s->real[0] = 0;
     if ((size_t)snprintf(s->path, sizeof s->path, "%s", path) >= sizeof s->path) { free(s); errno = ENAMETOOLONG; return NULL; }
@@ -2725,6 +2918,19 @@ char *fsfar_realpath(const char *path, char *out) {
     errno = e;
     return r ? NULL : out;
 }
+typedef struct { int (*fn)(const char *); int r; char path[PATH_MAX]; } FarYes;
+static void far_yes(void *arg) { FarYes *y = arg; y->r = y->fn(y->path); }
+int fsfar_ask(const char *path, int (*fn)(const char *), int unknown) {
+    if (!fsfar_mount(path, NULL, 0)) return fn(path);
+    FarYes *y = strlen(path) < PATH_MAX ? malloc(sizeof *y) : NULL;
+    if (!y) return unknown;
+    y->fn = fn;
+    strcpy(y->path, path);
+    if (fsfar_call(path, far_yes, y, free)) return unknown;
+    int r = y->r;
+    free(y);
+    return r;
+}
 int fsfar_file(const char *path, int flags, char *real, struct stat *st) {
     FarSys *s = far_sys_of(FAR_FILE, path);
     if (!s) return -1;
@@ -2744,7 +2950,7 @@ static int far_fd(int fd, FarMount *out, char *mnt, size_t n) {
     unsigned long long id = 0;
     pthread_mutex_lock(&far_mu);
     far_look();
-    int is = far.n > 0;
+    int is = far.some;
     pthread_mutex_unlock(&far_mu);
     if (!is || fd < 0) return 0;
     snprintf(p, sizeof p, "/proc/self/fdinfo/%d", fd);
@@ -2926,6 +3132,7 @@ int fsops_write_at(int dirfd, const char *name, const void *data, size_t len, in
     if (!e && sync && fsync(fd)) e = errno;
     if (close(fd) && !e) e = errno;
     WRITE_STEP("rename");
+    if (!e && fsfar_given_up()) e = errno;
     if (!e && renameat(dirfd, tmp, dirfd, name)) e = errno;
     if (e) { unlinkat(dirfd, tmp, 0); seterrno(err, errlen, e); return -1; }
     /* the name too: a rename that isn't on the disk yet is the old file after a power cut. Some file systems don't sync a
@@ -3085,7 +3292,11 @@ int fsops_list(const char *dir, int max, FsListFn fn, void *ud) {
         if (pathf(fp, sizeof fp, "%s/%s", dir, e->d_name) < 0) continue;
         int link = !lstat(fp, &lst) && S_ISLNK(lst.st_mode);
         /* broken link: shown anyway, and so is one to a computer that doesn't answer */
-        if (link ? fsfar_stat(fp, &st) : stat(fp, &st)) { if (!link) continue; st = lst; }
+        /* this folder isn't held for what a link in it leads to on a computer that doesn't answer */
+        far_brief = link;
+        int no = link ? fsfar_stat(fp, &st) : stat(fp, &st);
+        far_brief = 0;
+        if (no) { if (!link) continue; st = lst; }
         FsEntry x;
         memset(&x, 0, sizeof x);
         x.name = e->d_name;

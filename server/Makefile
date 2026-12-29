@@ -1195,6 +1195,14 @@ build/netcache-test: tests/netcache_test.c src/net/netcache.c src/net/netcache.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/netcache_test.c src/net/netcache.c -lpthread
 build/fsasync-test: tests/fsasync_test.c src/fsasync.c src/fsasync.h src/fsops.c src/fsops.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFSASYNC_TEST -o $@ tests/fsasync_test.c src/fsasync.c src/fsops.c -lpthread
+# a share whose computer goes to sleep (GitHub #698): a FUSE file system that stops answering, in a mount namespace of its own.
+# tests/run_suites.sh runs it with tests/fsfar.sh
+build/stuckfs: tests/stuckfs.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/stuckfs.c
+build/fsfar-test: tests/fsfar_test.c src/fsasync.c src/fsasync.h src/fsops.c src/fsops.h src/fswatch.c src/fswatch.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/fsfar_test.c src/fsasync.c src/fsops.c src/fswatch.c -lpthread
 # saving a file on a worker (docs/FILES.md "Saving"): a slow disk, a folder that changes under it, the end of the session. By hand with
 # build/fssave-tsan too (run_suites.sh runs both)
 FSSAVE_SRC := tests/fssave_test.c src/fsasync.c src/fsops.c

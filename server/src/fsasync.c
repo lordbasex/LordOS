@@ -229,6 +229,8 @@ static char *op_stat(const char *path) {
     if (s->has_btime) { jw_s(&w, ",\"btime\":"); jw_num(&w, s->btime); }
     /* the same `protected` as lord.fs.stat's (the desktop resolves its folder with statAsync, sdk/deskicons.js) */
     jw_s(&w, fsops_stat_protected(r, target) ? ",\"protected\":true" : ",\"protected\":false");
+    /* and its mark of a file that a Machines guest sent: Files never opens a runnable one by itself */
+    if (s->quarantine) { jw_s(&w, ",\"quarantine\":true,\"fromMachine\":"); jw_str(&w, s->from); }
     jw_s(&w, s->writable ? ",\"writable\":true}}" : ",\"writable\":false}}");
     free(s);
     if (w.oom) { free(w.p); return error_json("sys.outOfMemory"); }
@@ -276,7 +278,7 @@ static char *op_mkdir(const char *path) {
     const char *name;
     int fd;
     if (open_at(path, real, sizeof real, &name, &fd, &json)) return json;
-    int e = mkdirat(fd, name, 0755) ? errno : 0;
+    int e = fsfar_given_up() || mkdirat(fd, name, 0755) ? errno : 0;
     close(fd);
     return e && e != EEXIST ? errno_json(e) : strdup("{\"ok\":true}");
 }
@@ -352,7 +354,7 @@ static int open_over(Req *r, const char *name) {
     if (fd >= 0) { r->out.made = 1; return fd; }
     if (errno != EEXIST || (fd = openat(r->dirfd, name, O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC)) < 0) return -1;
     if (!regular(fd)) { close(fd); errno = EINVAL; return -1; }
-    if (cancelled(r) || ftruncate(fd, 0) || fcntl(fd, F_SETFL, 0)) { int e = cancelled(r) ? ECANCELED : errno; close(fd); errno = e; return -1; }
+    if (cancelled(r) || fsfar_given_up() || ftruncate(fd, 0) || fcntl(fd, F_SETFL, 0)) { int e = cancelled(r) ? ECANCELED : errno; close(fd); errno = e; return -1; }
     return fd;
 }
 
@@ -440,7 +442,7 @@ static char *op_keep(Req *r) {
     if (!bad) {
         snprintf(realtmp, sizeof realtmp, "%.*s%s", (int)(name - real), real, tmp);
         if (!r->how) bad = fsops_rename_at(r->dirfd, tmp, realtmp, r->dirfd, name, real, err, sizeof err);
-        else if ((bad = renameat(r->dirfd, tmp, r->dirfd, name))) lerr_set(err, sizeof err, "sys.errno", "errno", lerr_errno(errno), NULL);
+        else if ((bad = fsfar_given_up() || renameat(r->dirfd, tmp, r->dirfd, name))) lerr_set(err, sizeof err, "sys.errno", "errno", lerr_errno(errno), NULL);
     }
     if (bad) unlinkat(r->dirfd, tmp, 0);
     if (json) return json;
@@ -725,6 +727,9 @@ static int perform_far(Req *r, Req **c) {
 
 static void perform(void *arg) {
     Req *r = arg;
+    fsfar_stop_on(&r->cancel);                  /* whoever waited for it gave up (fsasync_claim) */
+    if (cancelled(r) && changes(r->op) && r->op != FSA_MAKE && r->op != FSA_DROP) { r->json = errno_json(ECANCELED); if (r->op == FSA_WRITE) r->json = write_told(r->json); }
+    else
         switch (r->op) {
         case FSA_WRITE: r->json = write_told(op_write(r)); break;
         case FSA_MAKE: r->json = op_make(r); break;
@@ -738,6 +743,7 @@ static void perform(void *arg) {
             break;
         default: r->json = run(r->op, r->path, r->path2, r->ms, r->fn);
         }
+    fsfar_stop_on(NULL);
 }
 
 static void *worker(void *arg) {
@@ -1032,7 +1038,12 @@ int fsasync_claim(int req, double ms, char **json, char **data, size_t *len) {
             req_free(r);
             return 0;
         }
-        if (late) { pthread_mutex_unlock(&mu); return -1; }
+        if (late) {                 /* nothing begins any more in the name of whoever was told no */
+            for (Req *q = todo; q; q = q->next) if (q->req == req) __atomic_store_n(&q->cancel, 1, __ATOMIC_RELEASE);
+            for (int i = 0; i < FSA_THREADS; i++) if (active[i] && active[i]->req == req) __atomic_store_n(&active[i]->cancel, 1, __ATOMIC_RELEASE);
+            pthread_mutex_unlock(&mu);
+            return -1;
+        }
     }
 }
 

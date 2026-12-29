@@ -1462,11 +1462,11 @@ static JSValue f_group_repair(JSContext *c, JSValueConst t, int argc, JSValueCon
 static char refusal[48];
 static int share_writable_ok(const char *path) {
     char real[PATH_MAX];
-    if (!fsfar_realpath(path, real)) return errno != EHOSTDOWN;            /* not there: lord-vm refuses the share itself */
+    if (!fsfar_realpath(path, real)) return fsfar_nothing_there();         /* not there: lord-vm refuses the share itself. No answer: not shared */
     return !fsops_protected_resolved(real);
 }
 /* the Passwords vault's file isn't shared with a machine in any way, not to read either (AGENTS.md "Passwords on a .kdbx", K3) */
-static int share_vault(const char *path) { char real[PATH_MAX]; return fsfar_realpath(path, real) ? fsops_vault_file_in(real) : errno == EHOSTDOWN; }
+static int share_vault(const char *path) { char real[PATH_MAX]; return fsfar_realpath(path, real) ? fsops_vault_file_in(real) : !fsfar_nothing_there(); }
 /* and the vault isn't put in a folder a machine has, nor in one other computers have open (vplace_check asks, from any thread) */
 static int vault_shared(const char *dir) { char lib[PATH_MAX]; if (sh_dir_served(dir)) return 1; return !library(lib, sizeof lib, 0) && vm_dir_shared(lib, dir); }
 static int machine_shares_ok(const char *dir) {

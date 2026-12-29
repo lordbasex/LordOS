@@ -144,16 +144,22 @@ typedef struct { int used, save, place; uint32_t ui, reqid; int fd; char id[48];
 static Pick picks[MAX_PENDING];
 
 int brokersrv_pick_reads(uint32_t ui) { for (int i = 0; i < MAX_PENDING; i++) if (picks[i].used && picks[i].ui == ui) return !picks[i].save; return 0; }
-static int open_picked(const char *path, int save) {
+/* an empty file made for nobody goes again, if that name still is it */
+static void unmake(int f, const char *real) {
+    struct stat a, b;
+    if (!fstat(f, &a) && !lstat(real, &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino && !a.st_size) unlink(real);
+}
+/* made: the file wasn't there, and is this call's */
+static int open_picked(const char *path, int save, int *made) {
     char full[PATH_MAX], real[PATH_MAX], at[64], now[PATH_MAX];
     struct stat st;
     if (!path || path[0] != '/' || snprintf(full, sizeof full, "%s", path) >= (int)sizeof full) return -1;
     /* saving never follows a link in the file's own place: which one the person picked and which was put there since can't be
      * told apart here. Reading does: files behind links are opened every day, and nothing is lost */
-    if (save && !lstat(full, &st) && S_ISLNK(st.st_mode)) return -1;
+    if (save && (lstat(full, &st) ? !fsfar_nothing_there() : S_ISLNK(st.st_mode))) return -1;
     if (!realpath(full, real)) {                 /* a new file: its folder, and the name typed */
         char *s = save && errno == ENOENT ? strrchr(full, '/') : NULL;
-        if (!s || !s[1] || !strcmp(s + 1, ".") || !strcmp(s + 1, "..") || !lstat(full, &st)) return -1;
+        if (!s || !s[1] || !strcmp(s + 1, ".") || !strcmp(s + 1, "..") || !lstat(full, &st) || !fsfar_nothing_there()) return -1;
         *s = 0;
         if (!realpath(full[0] ? full : "/", real)) return -1;
         size_t l = strlen(real);
@@ -162,27 +168,46 @@ static int open_picked(const char *path, int save) {
     if (fsops_vault(real)) return -1;                         /* the Passwords vault is no app's (K3) */
     if (save && fsops_protected_resolved(real)) return -1;    /* what lord.fs doesn't write for anybody, also with ~/.config or another folder behind a link */
     /* no link followed at the end, nothing emptied yet, and a FIFO or a device put there doesn't hold the desktop */
-    int f = open(real, (save ? O_WRONLY | O_CREAT : O_RDONLY) | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC, 0644);
+    const int how = O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC;
+    int f = -1;
+    *made = 0;
+    if (save && !fsfar_given_up() && (f = open(real, O_WRONLY | O_CREAT | O_EXCL | how, 0644)) >= 0) *made = 1;
+    else if (!save || errno == EEXIST) f = open(real, (save ? O_WRONLY : O_RDONLY) | how);
     if (f < 0) return -1;
     /* what was opened is what was picked: a regular file, at that very path (a folder on the way may be a link by now) */
     snprintf(at, sizeof at, "/proc/self/fd/%d", f);
     ssize_t n = readlink(at, now, sizeof now - 1);
     if (n > 0) now[n] = 0;
-    if (n <= 0 || strcmp(now, real) || fsops_vault(at) || fsops_vault(now) || fstat(f, &st) || !S_ISREG(st.st_mode) || (save && ftruncate(f, 0)) || fcntl(f, F_SETFL, 0)) { close(f); return -1; }
+    if (n <= 0 || strcmp(now, real) || fsops_vault(at) || fsops_vault(now) || fstat(f, &st) || !S_ISREG(st.st_mode) ||
+        /* emptied last, and never for somebody who was already told that it couldn't be saved (GitHub #698) */
+        (save && (fsfar_given_up() || ftruncate(f, 0))) || fcntl(f, F_SETFL, 0)) { if (*made) unmake(f, real); close(f); return -1; }
     return f;
 }
 
 /* the same, waited for only so long when it is on another computer (fsops.h; GitHub #698) */
-typedef struct { int save, fd; char path[PATH_MAX]; } Picked;
-static void picked_open(void *arg) { Picked *p = arg; p->fd = open_picked(p->path, p->save); }
-static void picked_late(void *arg) { Picked *p = arg; if (p->fd >= 0) close(p->fd); free(p); }
+typedef struct { int save, fd, made; char path[PATH_MAX]; } Picked;
+static void picked_open(void *arg) { Picked *p = arg; p->fd = open_picked(p->path, p->save, &p->made); }
+static void picked_late(void *arg) {
+    Picked *p = arg;
+    char l[64], now[PATH_MAX];
+    if (p->fd >= 0 && p->made) {
+        snprintf(l, sizeof l, "/proc/self/fd/%d", p->fd);
+        ssize_t n = readlink(l, now, sizeof now - 1);
+        now[n > 0 ? n : 0] = 0;
+        unmake(p->fd, now);
+    }
+    if (p->fd >= 0) close(p->fd);
+    free(p);
+}
 int brokersrv_open_picked(const char *path, int save) {
-    if (!path || !fsfar_mount(path, NULL, 0)) return open_picked(path, save);
+    int made;
+    if (!path || !fsfar_mount(path, NULL, 0)) return open_picked(path, save, &made);
     if (strlen(path) >= PATH_MAX || (save && fsops_share_down(path))) return -1;
     Picked *p = malloc(sizeof *p);
     if (!p) return -1;
     p->save = save;
     p->fd = -1;
+    p->made = 0;
     strcpy(p->path, path);
     if (fsfar_call_ms(path, save ? FSFAR_CHANGE_MS : FSFAR_UI_MS, picked_open, p, picked_late)) return -1;
     int fd = p->fd;

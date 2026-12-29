@@ -32,6 +32,13 @@ int  fsfar_call_ms(const char *path, double ms, void (*fn)(void *arg), void *arg
  * in vain or the mount is down. fsfar_gave_up: it has just done so */
 int  fsfar_refused(const char *path);
 void fsfar_gave_up(const char *path);
+/* A call that was given up on goes on in its thread, and must change nothing any more: whoever waited was told that it wasn't done.
+ * So whatever makes, empties, renames or deletes asks this right before, and stops there: 1, errno ECANCELED. (What the kernel had
+ * already been asked for can't be called back.) fsfar_stop_on: another flag to look at in this thread too; NULL: none */
+int  fsfar_given_up(void);
+void fsfar_stop_on(const int *flag);
+int  fsfar_ask(const char *path, int (*fn)(const char *path), int unknown);    /* fn(path), a yes or no; with no answer, unknown */
+int  fsfar_nothing_there(void);         /* errno, right after a call that failed: it says that there is nothing by that name. Anything else isn't an answer */
 void fsfar_end(void);                   /* before lord-server ends: nothing that waits for a server keeps it alive */
 /* as the calls they are named after; no answer is EHOSTDOWN */
 struct stat;

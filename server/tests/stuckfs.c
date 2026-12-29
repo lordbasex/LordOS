@@ -214,8 +214,28 @@ static void serve(int fd) {
         case FUSE_UNLINK: case FUSE_RMDIR:
             answer(fd, h->unique, path_of(h->nodeid, name, q, sizeof q) || (h->opcode == FUSE_RMDIR ? rmdir(q) : unlink(q)) ? errno ? errno : EIO : 0, NULL, 0);
             break;
+        case FUSE_RENAME2: answer(fd, h->unique, EINVAL, NULL, 0); break;       /* rclone doesn't take its flags either */
+        case FUSE_RENAME: {
+            const struct fuse_rename_in *r = arg;
+            name = (const char *)(r + 1);
+            const char *to = name + strlen(name) + 1;
+            if (path_of(h->nodeid, name, p, sizeof p) || path_of(r->newdir, to, q, sizeof q) || rename(p, q)) { answer(fd, h->unique, errno ? errno : EIO, NULL, 0); break; }
+            char was[PATH_MAX], now[PATH_MAX];
+            snprintf(was, sizeof was, "%s", p + strlen(source));
+            snprintf(now, sizeof now, "%s", q + strlen(source));
+            size_t l = strlen(was);
+            for (int i = 2; i < nnode; i++) {
+                if (!node[i]) continue;
+                if (!strcmp(node[i], now)) { node[i][0] = '\1'; continue; }                /* the one it replaced */
+                if (strncmp(node[i], was, l) || (node[i][l] && node[i][l] != '/')) continue;
+                char *n = NULL;
+                if (asprintf(&n, "%s%s", now, node[i] + l) > 0) node[i] = n;
+            }
+            answer(fd, h->unique, 0, NULL, 0);
+            break;
+        }
         case FUSE_DESTROY: return;
-        default: answer(fd, h->unique, ENOSYS, NULL, 0);                                   /* rename too: what LordOS does without it is not this tool's */
+        default: answer(fd, h->unique, ENOSYS, NULL, 0);
         }
     }
 }

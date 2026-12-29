@@ -281,11 +281,11 @@ int vc_start(void) {
     if (!home) return -1;
     char dir[PATH_MAX];
     const char *parts[] = { ".local", ".local/share", ".local/share/lordos", ".local/share/lordos/vault" };
-    for (int i = 0; i < 4; i++) { snprintf(dir, sizeof dir, "%s/%s", home, parts[i]); mkdir(dir, 0700); }
-    int dfd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+    for (int i = 0; i < 4; i++) { snprintf(dir, sizeof dir, "%s/%s", home, parts[i]); fsfar_mkdir(dir, 0700); }
+    int dfd = fsfar_open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
     if (dfd < 0) return -1;
     struct stat st;
-    if (fstat(dfd, &st) || st.st_uid != getuid()) { close(dfd); return -1; }
+    if (fsfar_fstat(dfd, &st) || st.st_uid != getuid()) { close(dfd); return -1; }
     fchmod(dfd, 0700);
     fsops_vault_open(dfd);                      /* what lord-vault will write in: protected from lord.fs from before it starts */
     int sv[2], ps[2];

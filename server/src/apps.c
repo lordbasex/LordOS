@@ -1547,7 +1547,7 @@ int apps_launch_flatpak_with(const char *id, const char *path) {
     /* never the home folder itself, nor a folder holding a protected one: the grant would reach it whole */
     const char *h = getenv("HOME");
     char home[PATH_MAX];
-    if (fsops_protected(real) || fsops_protected_below(real) || (h && fsfar_realpath(h, home) && !strcmp(real, home))) return -1;
+    if (fsops_protected(real) || fsops_protected_below(real) || (h && (!fsfar_realpath(h, home) || !strcmp(real, home)))) return -1;
 #if defined(__x86_64__)
     /* a file whose folder is read-only in the app's view: a lent copy, made off the main thread; the app starts when it
      * is ready (lent_ready) */
