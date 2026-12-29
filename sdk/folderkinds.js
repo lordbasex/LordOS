@@ -30,7 +30,7 @@ export function xdgPath(conf, key, home) {
 }
 
 // path → kind, for a home folder. conf: user-dirs.dirs' text ('' when missing); existing: the names of the home
-// folder's folders (a Set), for the names used without user-dirs.dirs.
+// folder's folders (a Set, or what answers has(name)), for the names used without user-dirs.dirs.
 export function folderKindMap(home, conf, existing) {
   const map = new Map();
   if (!home) return map;

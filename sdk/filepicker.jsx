@@ -141,7 +141,10 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
   const [sight, setSight] = useState({ y: 0, h: 0 });
 
   // a folder on another computer is listed on a thread: that computer may be asleep (GitHub #698). far: { dir, list, away }
-  const remote = fs.isRemote(dir);
+  // slow: a folder of this computer that leads to one that didn't answer (a link)
+  const [slow, setSlow] = useState(null);
+  const silent = useRef(null);
+  const remote = fs.isRemote(dir) || slow === dir;
   const [far, setFar] = useState(null);
   const [tries, setTries] = useState(0);
   const here = far && far.dir === dir ? far : null;
@@ -159,19 +162,23 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
   }, [remote, here]);
   const rows = useMemo(() => {
     let list = [];
-    try { list = (remote ? here?.list || [] : fs.list(dir)).filter((e) => e.dir || (mode !== 'folder' && (!filter || filter.test(e.name)))); } catch (e) { list = []; }
+    try { list = (remote ? here?.list || [] : fs.list(dir)).filter((e) => e.dir || (mode !== 'folder' && (!filter || filter.test(e.name)))); } catch (e) { list = []; if (!remote && fs.awayError(e)) silent.current = dir; }
     return sortRows(list.map((e) => ({ ...e, path: `${dir === '/' ? '' : dir}/${e.name}` })), sort);
   }, [dir, sort.by, sort.desc, remote, here]);
+  useEffect(() => { if (silent.current === dir) setSlow(dir); }, [rows]);
   const farName = remote ? fs.basename(dir) : '';
   const none = !remote || (here && !here.away) ? <EmptyState title={t('shell.picker.empty')} style={{ minHeight: 180, flex: 1 }} />
     : !here ? <EmptyState title={t('files.reach.trying', { name: farName })} style={{ minHeight: 180, flex: 1 }} />
     : <EmptyState title={t('files.reach.gone', { name: farName })} hint={t('files.reach.hint')} style={{ minHeight: 180, flex: 1 }}
         action={<Button label={t('files.reach.again')} onClick={() => { setFar(null); setTries((n) => n + 1); }} />} />;
   const [saveErr, setSaveErr] = useState('');
+  const asked = useRef(0);
+  useEffect(() => () => { asked.current++; }, []);
   const row = rows.find((e) => e.path === cursor) || null;
   // lord.fs answers for a name inside a folder it may write to: the home folder and a disk are their own roots
-  const canWrite = useMemo(() => dir === home || disks.some((d) => d.path === dir) || !!statOf(dir)?.writable, [dir, rows]);
-  const writable = mode !== 'save' || canWrite;
+  // (null: on another computer that hasn't answered yet; the save itself asks)
+  const canWrite = useMemo(() => (remote && (!here || here.away) ? null : dir === home || disks.some((d) => d.path === dir) || !!statOf(dir)?.writable), [dir, rows, here]);
+  const writable = mode !== 'save' || canWrite !== false;
 
   const show = (path) => {
     const i = rows.findIndex((r) => r.path === path);
@@ -183,6 +190,7 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
   };
   const go = (path, how = 'push') => {
     if (path === dir) return;
+    asked.current++;
     setCursor(null); setReplacing(false); setSaveErr(''); setNaming(null); setFolderErr(''); anchor.current = null;
     setNav((n) => {
       if (how === 'back') return { dir: n.back[n.back.length - 1], back: n.back.slice(0, -1), fwd: [n.dir, ...n.fwd] };
@@ -203,9 +211,15 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
       onPick(target);
     };
     setSaveErr('');
-    if (!remote) { known(statOf(target)); return; }
+    if (!remote) {
+      let st = null;
+      try { st = fs.stat(target); } catch (e) { if (fs.awayError(e)) { setSaveErr(e.message); return; } }      // a link to one that doesn't answer
+      known(st);
+      return;
+    }
+    const mine = ++asked.current;                      // the person may leave, close or type another name before it answers
     // no answer isn't "there is no such file": nothing is replaced without asking
-    fs.statAsync(target).then(known, (e) => (e.code === 'sys.errno' && e.params?.errno === 'ENOENT' ? known(null) : setSaveErr(e.message)));
+    fs.statAsync(target).then((st) => { if (mine === asked.current) known(st); }, (e) => mine === asked.current && (e.code === 'sys.errno' && e.params?.errno === 'ENOENT' ? known(null) : setSaveErr(e.message)));
   };
   // New Folder: made in the folder in view (lord.fs.mkdir, only in the home folder and the user's disks), then opened
   const startFolderName = () => { setFolderErr(''); setNaming(freeFolderName(new Set(rows.map((r) => r.name)), t('files.newFolder'))); };
@@ -404,7 +418,7 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
           {mode === 'save' ? (
             <View onMouseDown={(e) => e.stopPropagation?.()} style={{ flex: 1, minWidth: 0 }}>
               <TextInput value={saveName} placeholder={t('shell.picker.fileName')} autoFocus selectAll
-                onChange={(v) => { setSaveName(v); setReplacing(false); }} onSubmit={() => save()} onCancel={() => (replacing ? setReplacing(false) : onClose())} />
+                onChange={(v) => { asked.current++; setSaveName(v); setReplacing(false); setSaveErr(''); }} onSubmit={() => save()} onCancel={() => (replacing ? setReplacing(false) : onClose())} />
             </View>
           ) : (
             <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.caption, color: th.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{row && !row.dir ? row.name : t('files.items', { count: rows.length })}</Text>

@@ -15,7 +15,8 @@
   const M = `/media/${lord.system.info().user}/Images`, CTL = `${M.slice(0, M.lastIndexOf('/'))}/asleep`;
   let still = 0, last = 0;
   const tick = () => { const n = Date.now(); if (last && n - last - 20 > still) still = n - last - 20; last = n; setTimeout(tick, 20); };
-  const measure = async (what, ms, fn) => { still = 0; const r = fn(); await sleep(ms); step(`${what}: the desktop never stops`, still < 300, `stood still ${still} ms`); return r; };
+  // most: 300 ms, or the 400 of a call that was made for an answer (fsops.h FSFAR_UI_MS) and what a busy machine adds
+  const measure = async (what, ms, fn, most = 300) => { still = 0; const r = fn(); await sleep(ms); step(`${what}: the desktop never stops`, still < most, `stood still ${still} ms`); return r; };
   let n = 0;
   const shot = async (name) => {
     n++;
@@ -69,6 +70,23 @@
     step('it comes back by itself', back >= 0 && Date.now() - slept < 16000 + 9000, `${Date.now() - slept - 16000} ms after that computer`);
     await sleep(1500);
     await shot('back');
+
+    // a Linux app's Save dialog on it, by a link of the home folder (it doesn't list shares), and then it goes to sleep
+    const t = sdk.t, chosen = []; { const real = lord.portal.chosen; lord.portal.chosen = (id, paths) => { if (id === 98) { chosen.push(paths); return true; } return real(id, paths); }; }
+    globalThis.__lordHw('portal-file', { id: 98, app: 'test', mode: 'save', title: 'Save here', name: 'pic-1.png', folder: `${fs.home()}/far`, patterns: [] });
+    await sleep(1500);
+    step('the dialog lists it', has('pic-2.png') && has(t('shell.picker.save')));
+    fs.write(CTL, '9000');
+    await sleep(1500);
+    await measure('Save in the dialog with nobody answering', 1500, () => click(t('shell.picker.save')), 700);
+    step('nothing was chosen, and why is said', !chosen.length && !has(t('shell.picker.replace')) && has(t('errors.share.notResponding')));
+    await shot('dialog');
+    await sleep(9000);
+    click(t('shell.picker.save'));
+    await sleep(1000);
+    step('once it answers it asks before replacing', !chosen.length && has(t('shell.picker.replace')));
+    globalThis.__lordHw('portal-file', null);
+    await sleep(500);
 
     // Cancel, a second window, closing one and the end of the session, all with it asleep for good
     click('Home');

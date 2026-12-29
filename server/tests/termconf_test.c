@@ -53,7 +53,7 @@ static int far_file(const char *control) {
     if (!realpath(getenv("HOME"), H)) return 1;
     fsops_init(H, getenv("USER"));
     termconf_init(H);
-    snprintf(p, sizeof p, "/media/%s/My Share/terminal.json", getenv("USER"));
+    snprintf(p, sizeof p, "/media/%s/My Share/sub/terminal.json", getenv("USER"));
     close(open(control, O_WRONLY | O_CREAT, 0600));
     err[0] = 0;
     check(termconf_set_custom(p, err, sizeof err) && has_code(err, "termconf.unavailable") && !termconf_is_custom(), "far: no answer isn't \"not there yet\": refused");

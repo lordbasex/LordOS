@@ -8,7 +8,7 @@ import {
   formatBytes, t as tr, ScrollView, Toolbar, ToolbarButton, ToolbarGroup, SearchField, Hairline, direction, spacing, typeScale, registerDockActions,
   useDisks, admin, systemInfo, lan, shortcutTaken, useSettings, cloudModel, cloud, errorText, useCloud, formatNumber, Button, openUrl,
   wayland, linuxAppFor, shortAppName, unmountedDisks, diskRelease, statusText, useSidebar, SidebarToggle, SidebarOverlay,
-  ConfirmDialog, Checkbox, Spinner, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned, useSkinDraws,
+  ConfirmDialog, Checkbox, Spinner, EmptyState, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned, useSkinDraws,
   keyFocused, FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, nameSortKey, canShareWithAndroid, AndroidShareSheet, trashMenuItems, countTrash, handsEvent, handsNews, handsForget,
   DenyView, unkeptText, keptWithText, freeUp, safes, safesAvailable, safeRefusesAgent, useSafes, useKnownSafes, forgetSafe, forgetSafes, safeMoved, safeModel, useSafeSpace, SafeSheets, SafeSideMeter, fileSizeText, spaceText, safeMenu,
 } from '@lordos/sdk';
@@ -370,7 +370,10 @@ export default function Files() {
     remoteSeen.current = loc.path;
     // the first look at a folder lists it (rdirs.get); one seen before (going back) is listed again behind its last
     // listing (unless rdirs.get, drawing it, already started that), and so is the shown one when something changed
-    if (first ? rdirs.has(loc.path) && !rdirs.busy(loc.path) : true) rdirs.refresh(loc.path);
+    if (first ? rdirs.has(loc.path) && !rdirs.busy(loc.path) : true) {
+      rdirs.refresh(loc.path);
+      if (fs.isRemote(loc.path)) setRemoteVer((n) => n + 1);      // drawn as being asked again: it may take long, or never answer (#698)
+    }
   }, [asyncDir, loc.path, remoteDir ? version : 0, listAcc ? listAcc.listed : 0, listAcc ? cloudTick : 0, listAcc ? null : volumes]);
   const shownList = useRef({ raw: null, hidden: null, out: null });
   const atTop = withSafes && loc.type === 'dir' && isSafeTop(safeMap, loc.path);     // the top of an open safe (lostfound.js)
