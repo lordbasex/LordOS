@@ -103,7 +103,7 @@ function Opener({ no, main, onDone }) {
     withVault(no, () => { setOk(true); return new Promise((r) => { end = r; }); }).catch(() => {});
     return () => end?.();
   }, [no]);
-  return ok ? <UnlockForm sheet no={no} of={main} button={V('openIt', { name: titleOf(vaultOf(no)) })} onDone={onDone} /> : null;
+  return ok ? <UnlockForm no={no} of={main} button={V('openIt', { name: titleOf(vaultOf(no)) })} onDone={onDone} /> : null;
 }
 
 // A file that was going to be added and is the same vault as one of the list, saved twice: what it has that is new goes to that one,

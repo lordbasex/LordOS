@@ -962,6 +962,65 @@ static void test_stay(void) {
     }
     vault_lock(V);
 }
+/* v-<id>/lastway: the window's, for which way it asks for first. A word and nothing else, beside v-<id>/last, which says something else */
+static int lastway_is(const char *w) {                       /* as the status says it, and as the file has it */
+    char s[16], f[32] = "";
+    int said = field(strstr(ask("{\"op\":\"status\"}"), "\"main\"") ? strstr(last, "\"main\"") : "", "last", s, sizeof s), fd = open(own("lastway"), O_RDONLY);
+    struct stat st = { 0 };
+    if (fd >= 0) { ssize_t n = read(fd, f, sizeof f - 1); f[n > 0 ? n : 0] = 0; fstat(fd, &st); close(fd); }
+    return w ? said && !strcmp(s, w) && !strcmp(f, w) && (st.st_mode & 0777) == 0600 : !said;
+}
+static void test_lastway(void) {
+    char a[32 * 2 + 32], b[sizeof a];
+    int fd;
+    snprintf(ctx, sizeof ctx, "the way it was opened with the last time");
+    vault_up();
+    unlink(own("lastway"));
+    ok(lastway_is(NULL), "one that was never written says nothing");
+    ok(good_(unlock_old()) && lastway_is("password"), "its password");
+    vault_lock(V);
+    ok(lastway_is("password"), "and once it is locked");
+    ok(!good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"no\"}")) && lastway_is("password"), "one that isn't right");
+    plugged = 1;
+    ok(good_(ask("{\"op\":\"unlock\",\"method\":\"fido\"}")) && lastway_is("fido"), "a key");
+    vault_lock(V);
+    plugged = 3;
+    ok(!good_(ask("{\"op\":\"unlock\",\"method\":\"fido\"}")) && lastway_is("fido"), "another's key");
+    ok(good_(askf("{\"op\":\"unlock\",\"method\":\"recovery\",\"recovery\":\"%s\"}", rec_old)) && lastway_is("fido"), "the recovery key is never the usual one");
+    /* what is there under the other name is another thing: neither writes over the other */
+    fd = open(own("last"), O_RDONLY);
+    ssize_t n = fd >= 0 ? read(fd, a, sizeof a) : -1;
+    if (fd >= 0) close(fd);
+    ok(n == 64 + 1 + 16, "the last version that was here is noted in its own file");
+    vault_lock(V);
+    ok(good_(unlock_old()) && lastway_is("password"), "its password again");
+    fd = open(own("last"), O_RDONLY);
+    ok(fd >= 0 && read(fd, b, sizeof b) == n && !memcmp(a, b, (size_t)n), "and that note is as it was");
+    if (fd >= 0) close(fd);
+    vault_lock(V);
+    /* a word that isn't ours, one cut, one too long, nothing, and a link */
+    static const char *const odd[] = { "recovery", "passw", "password\n", "passwordpassword", "../../x", "session" };
+    char p[80];
+    snprintf(p, sizeof p, "v-%s/lastway", vid);
+    for (size_t i = 0; i < sizeof odd / sizeof *odd; i++) ok(!own_write(p, (const uint8_t *)odd[i], strlen(odd[i])) && lastway_is(NULL), odd[i]);
+    unlinkat(vault_dirfd, p, 0);
+    ok(!symlinkat("last", vault_dirfd, p) && lastway_is(NULL), "a link isn't followed");
+    ok(good_(unlock_old()) && lastway_is("password"), "and it is written in its place");
+    fd = open(own("last"), O_RDONLY);
+    ok(fd >= 0 && read(fd, b, sizeof b) == n && !memcmp(a, b, (size_t)n), "not through it");
+    if (fd >= 0) close(fd);
+    vault_lock(V);
+}
+/* …and of one that needs its password and a key: from here the vault each case starts from is that one */
+static void lastway_both(void) {
+    snprintf(ctx, sizeof ctx, "the way it was opened with the last time, with both");
+    vault_up();
+    ok(good_(both_open("old", 1)) && lastway_is("both"), "the two of them, one way");
+    vault_lock(V);
+    /* somebody else's file, that asks for less: nothing is said, and what they say yes to isn't remembered before they say that it was them */
+    plant(4, NULL, 0);
+    ok(less_is("another") && !strstr(ask("{\"op\":\"status\"}"), "\"last\":"), "in doubt: nothing is said of the one of before");
+}
 static void test_ways(void) {
     uint8_t a[32], b[32];
     char t[600];
@@ -4059,7 +4118,7 @@ static void test_whole(void) {
 
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "both", "ways", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "move", "whole", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3", "lv-outside", "key" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "both", "lastway", "ways", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "move", "whole", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3", "lv-outside", "key" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -4090,6 +4149,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "rules")) test_rules();
     if (!strcmp(argv[1], "key")) test_key();
     if (!strcmp(argv[1], "both")) test_both();
+    if (!strcmp(argv[1], "lastway")) { test_lastway(); use_both(1); lastway_both(); }
     if (!strcmp(argv[1], "ways")) test_ways();
     for (size_t i = 0; i < sizeof changes / sizeof *changes; i++) if ((argv[1][0] >= '0' && argv[1][0] <= '9' && atoi(argv[1]) == (int)i)) test_change(&changes[i]);
     if (!strcmp(argv[1], "outside")) test_outside();

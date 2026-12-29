@@ -272,6 +272,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     driver that there was.
   - The files of other projects that LordOS changes say so, with the date, and the packages have the patches.
 
+- **Passwords: the usual way first, and More Options for the others** (docs/UNLOCK-METHODS.md 4.4). Unlocking a vault, opening another file and confirming a change start with the way that opened that
+  vault last on this computer, or with the one it was made with, ready to be used. *More Options* lists the others it has, each with a line that says what it needs, the recovery key always at the end. One whose key has its PIN locked
+  says so. It takes the place of the row and the menu of ways that were always in sight.
+  - What is remembered is one word, which way, in LordOS's folder of that vault (`lastway`). Never which key, how many times or when, and never the recovery key. Only the Passwords window is told.
+  - A `.kdbx` doesn't say whether another program gave it a key file. "Password + key file" and "Key file" are in the list of a vault of yours only if it has them, or once what it had doesn't open it.
 - **Several vaults in Passwords** (docs/PASSWORDS-VAULTS.md). *File → Add a Vault…* makes a new one, opens a `.kdbx` there is
   already, or imports into a new one. Each is a file of its own, with its own password, keys and auto-lock clock.
   - **At the start** there is a button for each, with its name, colour and icon, and whether it is open, locked, or its disk or

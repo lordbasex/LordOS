@@ -243,7 +243,7 @@ run() {
     [ -n "$C" ] && kill "$C" 2>/dev/null
     kill "$P" 2>/dev/null; sleep 1; kill -9 "$P" 2>/dev/null; P=
     [ -n "$SCENE_LOG" ] && cat "$D/server.log" "$D/home/.cache/lordos/compositor.log" >"$OUT/$SCENE-$THEME-$LANGID-$MODE-$2server.log" 2>/dev/null
-    for k in $(seq 1 40); do [ -f "$D/home/shot-$k.png" ] && mv "$D/home/shot-$k.png" "$OUT/$SCENE-$THEME-$LANGID-$MODE-$2$k.png"; done
+    for k in $(seq 1 60); do [ -f "$D/home/shot-$k.png" ] && mv "$D/home/shot-$k.png" "$OUT/$SCENE-$THEME-$LANGID-$MODE-$2$k.png"; done
 }
 bundle 0
 run 0 ''

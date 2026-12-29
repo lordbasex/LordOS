@@ -5,7 +5,7 @@
 // The passwords, the security key's PIN and the recovery key are typed into secret fields in the app's own process
 // (PasswordField, docs/TEXT-INPUT-SECRET.md "Isolated apps"): the session takes the keys and builds the request for
 // lord-vault from the fields; this code holds a count and a handle.
-import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, Segmented, Dropdown, print, fs, useNarrow, AskLess, LessWas, lessTitle, lessText, RecoveryKeyView, ScrollView, useMoreBelow, MoreBelow, useKeyboard, hasTextFocus, useAppWindow, wm, formatBytes, t } from '@lordos/sdk';
+import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, Segmented, Dropdown, print, fs, useNarrow, AskLess, LessWas, lessTitle, lessText, RecoveryKeyView, ScrollView, useMoreBelow, MoreBelow, useKeyboard, hasTextFocus, useOpenWays, MoreOptions, WayList, useAppWindow, wm, formatBytes, t } from '@lordos/sdk';
 import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { app, req, reqSecret, reqOf, reqSecretOf, PLAIN, refreshStatus, errorText, toast, appMode, placesOk, askPlace, curVault, vsheet, nextOffer, several, vaultOf, choose, shutVault } from './api.js';
@@ -87,18 +87,24 @@ function Shell({ children, wide, picker, back }) {
 // first ({ what: 'open', … }); methods: which to offer (by default, the ones the vault has). onDone(the answer). onCancel: how to leave it, from the notice that the
 // vault asks for less than this computer knew
 export const ALL_WAYS = ['password', 'fido', 'both', 'passkey', 'keyfile', 'recovery'];
-export function UnlockForm({ prep, methods, button, onDone, onCancel, onCopy, sheet, no = app.get().cur, of }) {      // sheet: in one, a row of five ways doesn't fit in every language. no, of: another vault than the one being seen, and its status
+const KIND = { fido: 'key' }, METHOD = { key: 'fido' };                       // what "More Options" calls each one (sdk/openwaysmodel.js), and lord-vault
+export const kindOf = (method) => KIND[method] || method, methodOf = (kind) => METHOD[kind] || kind;
+export function UnlockForm({ prep, methods, button, onDone, onCancel, onCopy, no = app.get().cur, of }) {      // no, of: another vault than the one being seen, and its status
   const th = useTheme();
   const st = useStore(app);
   const [seen, setSeen] = useState(null);          // another vault's status, asked again
   const main = seen || of || st.status?.main || {};
   const slots = main.slots || [], needsBoth = slots.some((s) => s.type === 'both');
-  // a .kdbx doesn't say from outside whether its password goes with a key file. The recovery key is always a way in to one that asks for less than it did,
-  // whatever the file says of itself
-  const has = (type) => (methods ? methods.includes(type) : slots.some((s) => s.type === type) || (type === 'recovery' && !!main.less) || (main.format === 'kdbx' && !needsBoth && !main.unlocked && ['password', 'passkey', 'keyfile'].includes(type)));
-  const main0 = !methods && (needsBoth ? 'both' : slots[0]?.type);
-  const first = main0 && has(main0) ? main0 : ['password', 'passkey', 'keyfile', 'both', 'fido', 'recovery'].find(has) || 'password';
-  const [method, setMethod] = useState(first);
+  const [tried, setTried] = useState(false);       // what was typed didn't open it
+  // a .kdbx doesn't say from outside whether its password goes with a key file: another program may have changed it, so those are there too when what it had doesn't
+  // open it. The recovery key is always a way in to one that asks for less than it did, whatever the file says of itself
+  const has = (type) => (methods ? methods.includes(type) : slots.some((s) => s.type === type) || (type === 'recovery' && !!main.less) || (tried && main.format === 'kdbx' && !needsBoth && !main.unlocked && ['password', 'passkey', 'keyfile'].includes(type)));
+  // of a file that isn't known here only its password can be guessed; else the one it was made with (the first one is what the file's own key is made from)
+  const made = methods ? 'password' : needsBoth ? 'both' : slots[0]?.type || '';
+  const [keyNow, setKeyNow] = useState(null);      // what is known of the key that is plugged in, once a way that uses it has asked
+  // what was typed for another way doesn't stay
+  const w = useOpenWays({ ways: ALL_WAYS.filter(has).map((m) => ({ kind: kindOf(m) })), last: methods ? '' : kindOf(main.last), made: kindOf(made), key: keyNow, confirm: prep?.what === 'prove', onPick: () => { clear(); setErr(''); setLast(''); } });
+  const method = methodOf(w.way) || 'password';
   const pw = usePassword(PLAIN), rec = usePassword(PLAIN);
   const [keyfile, setKeyfile] = useState('');
   const [picking, setPicking] = useState(false);
@@ -111,7 +117,8 @@ export function UnlockForm({ prep, methods, button, onDone, onCancel, onCopy, sh
   const [ask, setAsk] = useState('');              // open here, and somebody gave it another key: the mark of that file, until they say whether it was them
   const needKey = method === 'fido' || method === 'both', needPw = method === 'password' || method === 'passkey' || method === 'both', needFile = method === 'keyfile' || method === 'passkey';
   const k = useVaultKey({ on: needKey, no, use: 'open', wants: methods && !slots.some((s) => s.type === method) ? undefined : wantsPin(slots, method), hold: busy, error: last });
-  useEffect(() => { setMethod(first); }, [first]);
+  useEffect(() => { if (needKey) setKeyNow(k.key); }, [needKey, k.key.at, k.key.pin, k.key.tries]);
+  useKeyboard((e) => { if (e.key === 'Escape' && w.open) w.hide(); });
   const clear = () => { pw.clear(); rec.clear(); k.clear(); };
   const look = async () => { const s = await reqOf(no, 'status'); if (of || seen) setSeen(s.main); else if (!of) await refreshStatus(); return s.main; };
   const name = nameOf(no, st, main);
@@ -141,6 +148,7 @@ export function UnlockForm({ prep, methods, button, onDone, onCancel, onCopy, sh
     } catch (e) {
       clear();
       setLast(e.code);
+      if (e.code === 'bad-key') setTried(true);
       if (e.code === 'asks-less') { setAgain(!!yes); setYes(''); await look().catch(() => {}); }                 // it isn't the file they were told about
       else if (e.code === 'ways-ask') { const m = await look().catch(() => null); if (m?.lessMark) setAsk(m.lessMark); else setErr(errorText(e.code)); }
       else setErr(errorText(e.code));
@@ -152,12 +160,17 @@ export function UnlockForm({ prep, methods, button, onDone, onCancel, onCopy, sh
   };
   if (less) return <LessFirst name={name} kind={less} again={again} onCancel={onCancel} onCopy={!of && main.place ? onCopy : null} onGo={() => { setYes(main.lessMark); setAgain(false); setErr(''); }} />;
   if (ask) return <LessAsk name={name} onMe={() => { setYes(ask); setAsk(''); }} onShut={() => { setAsk(''); onCancel?.(); }} />;
-  const opts = ALL_WAYS.filter(has).map((m) => [m, t(`passwords.method.${m}`)]);
+  if (w.open) {
+    return (
+      <View style={{ gap: 14 }}>
+        <Text style={{ fontSize: 13, color: th.textDim, textAlign: 'start' }}>{w.ask}</Text>
+        <WayList w={w} />
+        <Button label={t('passwords.picker.up')} onClick={w.hide} />
+      </View>
+    );
+  }
   return (
     <View style={{ gap: 14 }}>
-      {opts.length > 1 && <View style={{ alignItems: 'center' }}>{sheet || opts.length > 5 || opts.some((o) => o[0] === 'both')
-        ? <Dropdown value={method} options={opts} onChange={(m) => { setMethod(m); setErr(''); setLast(''); }} width={320} />
-        : <Segmented appearance="neutral" options={opts} value={method} onChange={(m) => { setMethod(m); setErr(''); setLast(''); }} />}</View>}
       {needPw && (
         <PasswordField field={pw} autoFocus placeholder={t('passwords.unlock.password')} onSubmit={go} />
       )}
@@ -169,6 +182,8 @@ export function UnlockForm({ prep, methods, button, onDone, onCancel, onCopy, sh
         // the recovery key opens the vault like its password: hidden as it is typed (it was in sight before 0.8.10)
         <PasswordField field={rec} autoFocus placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" onSubmit={go} style={{ direction: 'ltr' }} />
       )}
+      {method === 'recovery' ? <Hint>{t('safes.how.recoveryHint')}</Hint> : null}
+      <MoreOptions w={w} disabled={busy} />
       {err ? <Text style={{ fontSize: 12, color: RED, textAlign: 'center', lineHeight: 17 }}>{err}</Text> : null}
       {!prep && !main.unlocked && main.asks ? <Hint>{t('passwords.unlock.asks', { size: formatBytes(main.asks * 1048576) })}</Hint> : null}
       <Button primary disabled={!busy && needKey && !k.ready} label={busy ? (st.touch ? t('passwords.fido.touchShort') : t('passwords.unlock.working')) : button || t('passwords.unlock.button')} onClick={busy ? undefined : go} />
@@ -250,7 +265,6 @@ export function WasItYou({ onClose }) {
 export function UnlockView() {
   const st = useStore(app);
   const main = st.status?.main || {};
-  const narrow = useNarrow(720);                  // the row of ways to open is wider than a window like that
   const v = curVault(st);                         // with several vaults: this one's name and colour, and the way back to the others
   const [other, setOther] = useState(null);       // { prep, name, folder }: another vault, or its last copy
   const win = useAppWindow();
@@ -260,7 +274,7 @@ export function UnlockView() {
     return (
       <Shell back={!!v}>
         <Head pic={pic} title={(v ? titleOf(v) : other.name) || t('passwords.unlock.title')} sub={other.sub || other.folder} />
-        <UnlockForm sheet={narrow} prep={other.prep} methods={ALL_WAYS} button={t('passwords.file.open')} />
+        <UnlockForm prep={other.prep} methods={ALL_WAYS} button={t('passwords.file.open')} />
         <Button label={t('passwords.cancel')} onClick={() => { req('prepare', { what: '' }).catch(() => {}); setOther(null); }} />
       </Shell>
     );
@@ -269,7 +283,7 @@ export function UnlockView() {
   return (
     <Shell back={!!v}>
       <Head pic={pic} title={v ? titleOf(v) : t('passwords.unlock.title')} sub={place ? `${place.name}\n${place.folder}` : t('passwords.unlock.subtitle')} />
-      <UnlockForm key={st.cur} sheet={narrow} button={v ? t('passwords.vaults.openIt', { name: titleOf(v) }) : undefined} onCancel={() => (v ? choose() : wm.close(win?.id))}
+      <UnlockForm key={st.cur} button={v ? t('passwords.vaults.openIt', { name: titleOf(v) }) : undefined} onCancel={() => (v ? choose() : wm.close(win?.id))}
         onCopy={() => setOther({ prep: { what: 'copy' }, name: place?.name, sub: t('passwords.file.copyHint') })} />
       {main.unreadable && <Warning>{place ? t('passwords.file.damagedLocked') : t('passwords.unlock.unreadable')}</Warning>}
       {main.unreadable && place ? <Button label={t('passwords.file.openCopy')} onClick={() => setOther({ prep: { what: 'copy' }, name: place.name, sub: t('passwords.file.copyHint') })} /> : null}
@@ -328,7 +342,7 @@ export function CreateView() {
     return (
       <Shell>
         <Head pic={<Padlock size={64} />} title={picked ? open.name : t('passwords.vaults.offerTitle')} sub={`${picked ? '' : `${open.name}\n`}${open.folder}\n${picked ? '' : `${t('passwords.vaults.openHint')}\n`}${t('passwords.file.flatpakHint')}`} />
-        <UnlockForm key={open.token} sheet={narrow} prep={{ what: 'open', to: open.token, leave: true, names: vaultNames() }} methods={ALL_WAYS} button={t(picked ? 'passwords.file.open' : 'passwords.vaults.offerAdd')} />
+        <UnlockForm key={open.token} prep={{ what: 'open', to: open.token, leave: true, names: vaultNames() }} methods={ALL_WAYS} button={t(picked ? 'passwords.file.open' : 'passwords.vaults.offerAdd')} />
         <Button label={t('passwords.cancel')} onClick={() => { if (picked) setOpen(null); else nextOffer(); }} />
       </Shell>
     );

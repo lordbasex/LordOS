@@ -28,8 +28,9 @@ for kind in kdbx lvault; do
     "$W/new/up" open "$H" >"$W/b"; say $? "opened by this version"
     cmp -s "$W/a" "$W/b"; say $? "everything in it reads the same"
     [ "$first" = "$(sha256sum <"$F")" ]; say $? "not a byte of the file changed"
-    (cd "$H/.local/share/lordos/vault" && find . -type f | sort | xargs sha256sum) >"$W/fb"
-    cmp -s "$W/fa" "$W/fb"; say $? "nor of LordOS's folder: with one vault nothing new is written"
+    (cd "$H/.local/share/lordos/vault" && find . -type f ! -name lastway | sort | xargs sha256sum) >"$W/fb"
+    cmp -s "$W/fa" "$W/fb"; say $? "nor of LordOS's folder: with one vault nothing else is written"
+    if [ $kind = kdbx ]; then L=$(find "$H/.local/share/lordos/vault" -path '*/v-*/lastway'); [ "$(cat "$L")" = password ] && [ -s "${L%way}" ]; say $? "but the way it was opened with, beside the note of the last version, which is as it was"; fi
     "$W/new/up" more "$H" >"$W/b"; say $? "a second one added, both open"
     cmp -s "$W/a" "$W/b"; say $? "the first reads the same"
     [ "$first" = "$(sha256sum <"$F")" ]; say $? "and its file has not changed"

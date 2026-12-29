@@ -1,13 +1,13 @@
 // Vaults.jsx — several vaults (docs/PASSWORDS-VAULTS.md): the start with a button for each one, unlocking one by its name, the
 // switcher over the list, adding one (made here, a .kdbx there is already, or an import), the list of them with how each looks,
 // and taking one out of the list. With one vault nothing of this is seen, but "Add a Vault…" in the File menu.
-import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, usePassword, samePasswords, Segmented, Dropdown, ScrollView, ToolbarButton, Overlay, useNarrow, useKeyboard, hasTextFocus, direction, t } from '@lordos/sdk';
+import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, usePassword, samePasswords, Segmented, Dropdown, ScrollView, ToolbarButton, Overlay, useNarrow, useKeyboard, hasTextFocus, useOpenWays, MoreOptions, WayList, direction, t } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { app, reqOf, reqSecretOf, PLAIN, vaultCall, vaultOf, several, goTo, choose, ordered, lockAll, vsheet, nextOffer, loadVaults, toldGone, askPlace, errorText, toast, refreshStatus, withVault } from './api.js';
 import { COLORS, vaultNames } from './templates.js';
 import { Sheet, Hint, Warning, Group, StrengthBar, Check, FilePicker, RED, fileReq, fileName } from './ui.jsx';
 import { Glyph, Tile } from './glyphs.jsx';
-import { UnlockForm, RecoveryView, BothNote } from './Lock.jsx';
+import { ALL_WAYS, UnlockForm, RecoveryView, BothNote, kindOf, methodOf } from './Lock.jsx';
 import { VaultKey, useVaultKey } from './Key.jsx';
 import { MoveSheet, CopySheet } from './Move.jsx';
 
@@ -255,6 +255,7 @@ const freeName = (name) => {
 
 // offer: a file that was opened from outside (api.js offered). The same sheet, with that file and nothing else to choose
 export function AddVault({ onClose, offer }) {
+  const th = useTheme();
   const st = useStore(app);
   const [first] = useState(() => st.vaults.length === 1 && !st.vaults[0].typed);       // the one of always has no name yet
   const [step, setStep] = useState(first && !offer ? 'first' : 'add');      // with a file opened from outside, that is the question: the first one takes the name proposed
@@ -279,6 +280,10 @@ export function AddVault({ onClose, offer }) {
   const makes = how !== 'open';
   const withKey = method === 'fido' || method === 'both', k = useVaultKey({ on: withKey, no: st.cur, use: makes ? 'make' : 'open', hold: busy, error: last });
   const needPw = method === 'password' || method === 'passkey' || method === 'both', needKey = method === 'keyfile' || method === 'passkey';
+  // a file there was: what it opens with isn't known until it does, so its password first and the others in the list (docs/UNLOCK-METHODS.md 4.4)
+  const w = useOpenWays({ ways: ALL_WAYS.map((m) => ({ kind: kindOf(m) })), made: 'password', key: withKey ? k.key : null, onPick: (kind) => { clear(); setMethod(methodOf(kind)); setKeyfile(''); setErr(''); setLast(''); } });
+  const listing = !makes && w.open;
+  useKeyboard((e) => { if (e.key === 'Escape' && listing) w.hide(); });
   const leave = () => { if (fresh.current) { try { vaultCall('left', fresh.current); } catch (e) { /* */ } fresh.current = null; } };
   useEffect(() => leave, []);
   useEffect(() => {
@@ -300,7 +305,7 @@ export function AddVault({ onClose, offer }) {
   const pickFile = () => { setErr(''); setLoose(false); try { const p = askPlace('open'); if (p) take(p); } catch (e) { setLoose(e.code === 'place-home'); setErr(e.code === 'place-home' ? '' : errorText(e.code)); } };
   const bring = () => { setErr(''); setLoose(false); try { take(vaultCall('bring', t('passwords.file.name'))); } catch (e) { setErr(errorText(String(e.code).replace(/^vaults-/, 'place-'))); } };
   const pickPlace = () => { setErr(''); try { const p = askPlace('save', `${look.title.trim() || t('passwords.file.name')}.kdbx`); if (p) setPlace(p); } catch (e) { setErr(errorText(e.code)); } };
-  const clear = () => { pw.clear(); pw2.clear(); k.clear(); };
+  const clear = () => { pw.clear(); pw2.clear(); recf.clear(); k.clear(); };
   const named = () => !makes && touched;         // a file there was: a name typed for it is only for this computer
   // it is in the list: the first one takes its name now, not when its recovery key has been seen, which can be never
   const nameFirst = () => { if (first) { try { vaultCall('set', 0, own.title.trim() || V('first'), own.color, own.icon, true); } catch (e) { /* */ } } };
@@ -368,30 +373,32 @@ export function AddVault({ onClose, offer }) {
       </Sheet>
     );
   }
-  const methods = makes ? ['password', 'fido', 'both', 'keyfile', 'passkey'] : ['password', 'passkey', 'keyfile', 'fido', 'both', 'recovery'];
+  const methods = ['password', 'fido', 'both', 'keyfile', 'passkey'];
   return (
     <Sheet title={V(offer ? 'offerTitle' : 'add')} onClose={onClose} width={560} footer={[<Button key="c" label={t('passwords.cancel')} onClick={onClose} />,
-      <Button key="g" primary disabled={!busy && withKey && !k.ready} label={busy ? (st.touch ? t('passwords.fido.touchShort') : t(makes ? 'passwords.create.working' : 'passwords.unlock.working')) : V(offer ? 'offerAdd' : makes ? 'make' : 'addIt')} onClick={busy ? undefined : go} />]}>
-      {offer ? null : <Segmented appearance="neutral" fill value={how} onChange={(x) => { setHow(x); setMethod('password'); setKeyfile(''); setErr(''); setLoose(false); clear(); }} options={[['new', V('how.new')], ['open', V('how.open')], ['import', V('how.import')]]} />}
+      listing ? null : <Button key="g" primary disabled={!busy && withKey && !k.ready} label={busy ? (st.touch ? t('passwords.fido.touchShort') : t(makes ? 'passwords.create.working' : 'passwords.unlock.working')) : V(offer ? 'offerAdd' : makes ? 'make' : 'addIt')} onClick={busy ? undefined : go} />]}>
+      {offer ? null : <Segmented appearance="neutral" fill value={how} onChange={(x) => { setHow(x); w.pick('password'); w.hide(); setMethod('password'); setKeyfile(''); setErr(''); setLoose(false); clear(); }} options={[['new', V('how.new')], ['open', V('how.open')], ['import', V('how.import')]]} />}
       {!makes ? <Group><RowLine icon="drive" label={file ? file.name : V('needFile')} hint={file?.folder}>{offer ? null : <Button small label={file ? t('passwords.file.chooseFolder') : t('passwords.file.openDots')} onClick={pickFile} />}</RowLine></Group> : null}
       {loose ? <View style={{ gap: 8 }}><Warning tone="orange">{V('looseHint')}</Warning><View style={{ flexDirection: 'row' }}><Button label={V('moveIn', { folder: `~/${t('passwords.file.name')}` })} onClick={bring} /></View></View> : null}
       <Looks value={look} onChange={(l) => { setTouched(true); setLook(l); }} autoFocus={makes} />
-      <Group>
-        <RowLine icon="lock" label={t('passwords.create.how')}><Dropdown value={method} onChange={(m) => { setMethod(m); setKeyfile(''); setErr(''); }} width={230} options={methods.map((m) => [m, t(`passwords.method.${m}`)])} /></RowLine>
+      {makes || (needKey && !listing) ? <Group>
+        {makes ? <RowLine icon="lock" label={t('passwords.create.how')}><Dropdown value={method} onChange={(m) => { setMethod(m); setKeyfile(''); setErr(''); }} width={230} options={methods.map((m) => [m, t(`passwords.method.${m}`)])} /></RowLine> : null}
         {makes ? <RowLine icon="drive" label={where ? where.name : t('passwords.file.needPlace')} hint={where?.folder}><Button small label={t('passwords.file.chooseFolder')} onClick={pickPlace} /></RowLine> : null}
         {needKey ? <RowLine icon="key" label={fileName(keyfile) || t(makes ? 'passwords.create.keyWhere' : 'passwords.unlock.noKeyfile')}><Button small label={t(makes ? 'passwords.create.chooseKeyPath' : 'passwords.unlock.chooseKeyfile')} onClick={() => setPicking(true)} /></RowLine> : null}
-      </Group>
+      </Group> : null}
       {makes && method === 'both' ? <BothNote /> : null}
       {makes && method !== 'password' ? <Hint>{method === 'fido' ? V('fidoOnly') : t(`passwords.create.about.${method}`)}</Hint> : null}
-      {needPw ? (
+      {listing ? <><Text style={{ fontSize: 13, color: th.textDim, textAlign: 'start' }}>{w.ask}</Text><WayList w={w} /></> : null}
+      {needPw && !listing ? (
         <View style={{ gap: 8 }}>
           <PasswordField field={pw} placeholder={V(makes ? 'itsPassword' : 'filePassword')} onSubmit={makes ? undefined : go} />
           {makes ? <PasswordField field={pw2} placeholder={t('passwords.create.repeat')} onSubmit={go} /> : null}
           {makes && score ? <StrengthBar score={score.score} bits={score.bits} /> : null}
         </View>
       ) : null}
-      {withKey ? <VaultKey k={k} both={method === 'both'} busy={busy && !!st.touch} onSubmit={go} /> : null}
-      {method === 'recovery' ? <PasswordField field={recf} placeholder={t('passwords.method.recovery')} onSubmit={go} /> : null}
+      {withKey && !listing ? <VaultKey k={k} both={method === 'both'} busy={busy && !!st.touch} onSubmit={go} /> : null}
+      {method === 'recovery' && !listing ? <><PasswordField field={recf} placeholder={t('passwords.method.recovery')} onSubmit={go} /><Hint>{t('safes.how.recoveryHint')}</Hint></> : null}
+      {makes ? null : <MoreOptions w={w} disabled={busy} />}
       {makes && where?.removable ? <Warning tone="orange">{t('passwords.file.removable')}</Warning> : null}
       {(makes ? where && !where.suggested : file) ? <Hint>{t('passwords.file.flatpakHint')}</Hint> : null}
       <Hint>{V(how === 'open' ? 'openHint' : how === 'import' ? 'importHint' : 'newHint')}</Hint>

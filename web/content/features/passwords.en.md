@@ -28,7 +28,7 @@ The vault has one random 32-byte key. It is never derived from your password. In
 - **a password plus a key file**, as two factors;
 - **a printable recovery key** of 40 characters.
 
-Several methods can live side by side. The vault locks itself after 5 minutes of inactivity by default, when you lock the screen and when you switch users.
+Several methods can live side by side. In the next version (in development), it starts with the way you used last on this computer, and *More Options* shows the others. The vault locks itself after 5 minutes of inactivity by default, when you lock the screen and when you switch users.
 
 [[shot:1]]
 

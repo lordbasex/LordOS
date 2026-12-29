@@ -499,6 +499,26 @@ static int last_seen(const Kd *k, const uint8_t *f, size_t fn, const KdbxDoc *nd
     free(o);
     return rev[0] && kmap_seen(nd, rev);
 }
+/* v-<id>/lastway: one word, the way that opened it the last time on this computer, so that the window asks for that one first (docs/UNLOCK-METHODS.md 4.4).
+ * It opens nothing and proves nothing. Never the recovery key, nor which key, how many times or when; and nothing at all of a way that this computer doesn't
+ * know yet. A word that isn't one of these is as if there were none. */
+#define LASTWAY "lastway"
+static const char *lastway_read(const char *id) {
+    static const char *const word[] = { "password", "fido", "both", "keyfile", "passkey" };
+    char p[80];
+    size_t n = 0;
+    const char *w = NULL;
+    uint8_t *o = id[0] ? own_read(own_path(id, LASTWAY, p, sizeof p), &n) : NULL;
+    for (size_t i = 0; o && i < sizeof word / sizeof *word; i++) if (n == strlen(word[i]) && !memcmp(o, word[i], n)) w = word[i];
+    free(o);
+    return w;
+}
+static void lastway_write(const char *id, int type) {
+    const char *t = type == VS_PASSWORD || type == VS_FIDO2 || type == VS_BOTH || type == VS_KEYFILE || type == VS_PASSKEY ? vault_slot_type(type) : NULL, *o;
+    char p[80];
+    if (!t || ((o = lastway_read(id)) && !strcmp(o, t))) return;
+    own_write(own_path(id, LASTWAY, p, sizeof p), (const uint8_t *)t, strlen(t));      /* one that can't be written is only not remembered */
+}
 /* v-<id>/known, for a vault that needs its password and a key: which file's key and which ways this computer made, or was told were the person's.
  * "LORDKNW1", the block's id, a hash of the file's key, how many ways, and a hash of each. The file is never the one to say it: what a block proves is that who wrote it had
  * opened the vault once (kways.h), and that can be somebody it was taken away from since. So
@@ -1443,7 +1463,7 @@ static int carry_own(const Kd *k, const char *from, char (*pn)[80], int np) {
         unlinkat(vault_dirfd, c[i].from, 0);
     }
     free(c);
-    static const char *const rest[] = { "forget", "mail", "last", "swap", "name", KNOWN, KNOWN_NEXT };
+    static const char *const rest[] = { "forget", "mail", "last", LASTWAY, "swap", "name", KNOWN, KNOWN_NEXT };
     for (size_t i = 0; i < sizeof rest / sizeof *rest; i++) unlinkat(vault_dirfd, own_path(from, rest[i], p, sizeof p), 0);
     return 0;
 }
@@ -2085,6 +2105,7 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
         if (!k->ro) copy_write(k);
         Known kn;
         if (kways_is_both(&k->o->w) && known_read(k->id, &kn)) known_write(k, NULL);      /* the first time it is opened here */
+        lastway_write(k->id, type);
         if (k->lost_ways && !k->waiting) renew(v);       /* if not now, the next time it opens */
         if (k->stale && main >= 0) k->proved = mono();   /* they have just typed the file's new password */
         if (!k->th_on) ready_start(k);
@@ -3511,6 +3532,8 @@ void kd_status(VjB *b, Vault *v) {
     where_vault(wv);
     strays(b, k, k ? k->id : wv);
     vb_ks(b, "format", w && strstr(w, "\"kind\":\"kdbx\"") ? "kdbx" : "lvault");
+    const char *lw = lastway_read(k ? k->id : wv);
+    if (lw && !(k ? k->ro && !strcmp(k->why_ro, "ways") : less_now != NULL)) vb_ks(b, "last", lw);      /* the way it is opened with is in doubt: nothing is said of the one of before */
     if (!k) { if (asks_kib) vb_ki(b, "asks", (long long)((asks_kib + 1023) / 1024)); if (less_now) { vb_ks(b, "less", less_now); vb_ks(b, "lessMark", less_mark); } return; }
     if (ask_mark[0]) vb_ks(b, "lessMark", ask_mark);
     static const char *const mn[] = { "password", "passkey", "keyfile", "recovery" };

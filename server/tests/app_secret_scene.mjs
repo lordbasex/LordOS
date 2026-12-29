@@ -14,6 +14,7 @@ import { enableShellLayers } from '../../sdk/layers.js';
 import { AppHost, textFocusBox } from '../../sdk/components.jsx';
 import { registerBuiltinApp, wm } from '../../sdk/windows.js';
 import passwordsEn from '../../assets/locales/en/passwords.json';
+import safesEn from '../../assets/locales/en/safes.json';
 import mailEn from '../../assets/locales/en/mail.json';
 
 const { texts, parents, removed } = globalThis.__lordTest;
@@ -22,7 +23,7 @@ const flush = async () => { for (let i = 0; i < 20; i++) await new Promise((res)
 const wait = (ms) => new Promise((res) => setTimeout(res, ms));
 const check = (name, ok, detail = '') => console.log(ok ? `ok ${name}` : `FAIL ${name} ${detail}`);
 const shellCatalog = lord.locale.catalog;
-const CAT = { passwords: passwordsEn, mail: mailEn };
+const CAT = { passwords: passwordsEn, mail: mailEn, safes: safesEn };
 lord.locale.catalog = (lang, ns) => (lang === 'en' && CAT[ns] ? JSON.stringify(CAT[ns]) : shellCatalog(lang, ns));
 const P = (k) => passwordsEn[k];
 
@@ -145,6 +146,8 @@ check('the right one unlocks', calls.requestSecret[1]?.got.password === 'maestra
 status = { ...status, main: { ...status.main, unlocked: false } };
 pwApp.set((s) => ({ ...s, status, phase: 'locked' }));
 await show(null); await show('unlock');
+await clickText(safesEn['how.more'], () => shown(P('method.recovery')), -1);
+check('More Options: the ways it has in place of the field, the recovery key the last one', shown(P('method.recovery')) && shown(safesEn['how.ask']) && !shown(P('unlock.button')));
 await clickText(P('method.recovery'), () => anyText(/^XXXXX-/), -1);
 check('the recovery key\'s field', anyText(/^XXXXX-/) && sec.keys > 0);
 await type('AAAAA-BBBBB');

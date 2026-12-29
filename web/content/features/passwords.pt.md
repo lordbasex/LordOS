@@ -28,7 +28,7 @@ O cofre tem uma chave aleatória de 32 bytes. Ela nunca é derivada da sua senha
 - **uma senha mais um arquivo-chave**, como dois fatores;
 - **uma chave de recuperação imprimível** de 40 caracteres.
 
-Vários métodos podem conviver. Por padrão, o cofre se tranca sozinho depois de 5 minutos sem uso, quando você bloqueia a tela e quando troca de usuário.
+Vários métodos podem conviver. Na próxima versão (em desenvolvimento), começa pela forma que você usou da última vez neste computador, e *Mais opções* mostra as outras. Por padrão, o cofre se tranca sozinho depois de 5 minutos sem uso, quando você bloqueia a tela e quando troca de usuário.
 
 [[shot:1]]
 

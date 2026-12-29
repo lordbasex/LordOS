@@ -28,7 +28,7 @@ La bóveda tiene una única clave aleatoria de 32 bytes. Nunca se deriva de tu c
 - **una contraseña más un archivo llave**, como dos factores;
 - **una clave de recuperación imprimible** de 40 caracteres.
 
-Varios métodos pueden convivir. Por defecto, la bóveda se cierra sola después de 5 minutos sin uso, cuando bloqueás la pantalla y cuando cambiás de usuario.
+Varios métodos pueden convivir. En la próxima versión (en desarrollo) empieza por la forma que usaste la última vez en esta computadora, y *Más opciones* muestra las otras. Por defecto, la bóveda se cierra sola después de 5 minutos sin uso, cuando bloqueás la pantalla y cuando cambiás de usuario.
 
 [[shot:1]]
 

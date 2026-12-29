@@ -525,7 +525,8 @@ of theirs. The kept versions are for that day.
 Each vault has an **identity**: 16 random bytes inside its encrypted part (`LordOS_Vault`). What LordOS keeps of it is in
 `~/.local/share/lordos/vault/v-<identity>/`: the last versions (`kept`), changes that couldn't be saved yet
 (`pending….kdbx`, encrypted with the vault's key), a copy of the wrapped keys (`ways`), the hash and the mark of the last version
-that was here (`last`), and which of Mail's files are its own (`mail`). Nothing outside that folder
+that was here (`last`), the way it was opened with the last time, one word (`lastway`,
+[UNLOCK-METHODS.md](UNLOCK-METHODS.md) 4.4), and which of Mail's files are its own (`mail`). Nothing outside that folder
 is read, joined or removed for it, except a copy that the person picks to join (section 7), which is only read.
 
 | | |

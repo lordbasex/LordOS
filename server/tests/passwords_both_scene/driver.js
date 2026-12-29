@@ -7,6 +7,7 @@
 //  20 why another recovery key             21 the new one              22 a key taken off       23 a key that isn't yours
 //  24 open here, and somebody changed it   25 it asks for a lot        26 the recovery key, for one that asks for less         27 a recovery key never seen
 //  28 the keys that aren't here go on working   29 a lost one is left out   30 it can't be the one that confirms   35 one that this computer can't check
+//  37 more options               38 the same, its PIN locked              39 the same, with the one of last time
 //  31, 32, 33, 34 narrow: opening it, less than it did, both from now on, a new vault; 36 the keys go on working
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk'), rt = globalThis.__lordos.require('@lordos/runtime');
@@ -95,8 +96,22 @@
 
     // opening it
     await again({ exists: true, both: true });
-    await wait('it asks for both', () => has(P('unlock.password')) && has(Z('sk.insert')) && has(P('method.both')));
+    await wait('it asks for both', () => has(P('unlock.password')) && has(Z('sk.insert')) && has(Z('how.more')));
     await shot(8, 'opening it, with no key');
+    // the other ways it has, in place of the fields
+    await fill(P('unlock.password'), 4);
+    await press(Z('how.more'));
+    await wait('More Options: the two together, one way, and the recovery key; nothing it hasn’t', () => has(Z('how.ask')) && has(Z('how.name.both')) && has(P('method.recovery')) && !has(P('method.password')) && !has(P('method.fido')) && !has(P('method.keyfile')) && !has(P('unlock.button')));
+    step('nothing is remembered yet: it isn’t called the one of last time', !has(Z('how.last')));
+    await shot(37, 'more options');
+    await key(1, 'Escape');
+    await wait('Escape goes back to the fields, with what was typed', () => has('•'.repeat(4)) && has(Z('how.more')) && !has(Z('how.ask')));
+    await press(Z('how.more'));
+    await press(P('method.recovery'));
+    await wait('picked: its field', () => has('XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX') && has(Z('how.recoveryHint')) && !has(P('unlock.password')));
+    await press(Z('how.more'));
+    await press(Z('how.name.both'));
+    await wait('and back: what was typed for it isn’t there', () => has(P('unlock.password')) && has(Z('sk.insert')));
     V.plug(K);
     await wait('the key is there: its PIN', () => has(Z('sk.here')) && has(K.name));
     await fill(P('unlock.password'), 9);
@@ -109,6 +124,34 @@
     await again({ exists: true, both: true, key: { ...K, tries: 0 } });
     await wait('its PIN is locked: said before typing it', () => has(P('err.fido-pin-blocked')) && !has(Z('cfg.pin.field')));
     await shot(10, 'its PIN is locked');
+
+    await press(Z('how.more'));
+    await wait('and in the list, with its reason; the recovery key is there', () => has(Z('how.locked')) && has(P('method.recovery')));
+    await shot(38, 'more options, its PIN locked');
+    // the word that this computer has of the last time
+    const two = [{ id: '0000006d61696e00', type: 'password', created: 0, main: true }, { id: 'ab', type: 'fido', label: 'YubiKey', created: 0, pin: false }, { id: 'ac', type: 'recovery', created: 0 }];
+    await again({ exists: true, both: false, main: { slots: two, last: 'fido' } });
+    await wait('a key opened it the last time: it is what is asked for', () => has(Z('sk.insert')) && !has(P('unlock.password')));
+    await press(Z('how.more'));
+    await wait('and it says so', () => has(Z('how.last')) && has(P('method.password')) && has(P('method.recovery')) && !has(P('method.passkey')));
+    await shot(39, 'more options, the one of last time');
+    await press(P('method.password'));
+    await fill(P('unlock.password'), 9);
+    await press(P('unlock.button'));
+    await wait('open with another', () => has('Demo Bank') && asked('unlock').method === 'password');
+    for (const last of ['recovery', 'both', 'keyfile', 'x']) {
+      await again({ exists: true, both: false, main: { slots: two, last } });
+      await wait(`a word that isn’t of one of its ways (${last}): the one it was made with`, () => has(P('unlock.password')) && !has(Z('sk.insert')));
+    }
+    // a .kdbx may have been given a key file by another program: what isn’t known isn’t said until what it had doesn’t open it
+    await again({ exists: true, both: false, main: { slots: two.slice(0, 1) } });
+    await wait('one way only: no list', () => has(P('unlock.password')) && !has(Z('how.more')));
+    V.errors = { unlock: 'bad-key' };
+    await fill(P('unlock.password'), 9);
+    await press(P('unlock.button'));
+    await wait('it doesn’t open: with a key file is one of the ways', () => has(P('err.bad-key')) && has(Z('how.more')));
+    await press(Z('how.more'));
+    await wait('and it is there', () => has(P('method.passkey')) && has(P('method.keyfile')));
 
     // it asks for less than it did
     const less = { exists: true, both: false, key: K, main: { less: 'both', lessMark: 'a'.repeat(64) } };
@@ -156,7 +199,7 @@
     await again({ ...less, main: { less: 'another', lessMark: 'e'.repeat(64), slots: [{ id: '0000006d61696e00', type: 'password', created: 0, main: true }] } });
     await wait('another file is there: said first', () => has(Z('less.another', { name: 'Passwords' })) && !has(P('unlock.password')));
     await press(Z('open.anyway'));
-    await press(P('method.password'), true);
+    await press(Z('how.more'));
     await wait('the recovery key is one of the ways, though the file says nothing of it', () => has(P('method.recovery')));
     await press(P('method.recovery'));
     await fill('XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX', 47);

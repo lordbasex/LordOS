@@ -187,7 +187,7 @@ export function OpenSheet({ kind, onClose, onSheet }) {
   return (
     <Sheet title={kind.title || t(`passwords.file.sheet.${kind}`)} onClose={() => { req('prepare', { what: '' }).catch(() => {}); if (lockFirst) refreshStatus(); onClose(); }} width={440}>
       <Hint>{kind.hint || t(`passwords.file.sheetHint.${kind}`)}</Hint>
-      {ready ? <UnlockForm sheet prep={prep} methods={kind === 'rekey' ? ['password', 'passkey', 'keyfile'] : ALL_WAYS} onCancel={onClose} button={t('passwords.file.open')} onDone={() => (kind === 'rekey' && app.get().status?.main?.waysStale ? onSheet('ways', { what: 'renew' }) : onClose())} /> : null}
+      {ready ? <UnlockForm prep={prep} methods={kind === 'rekey' ? ['password', 'passkey', 'keyfile'] : ALL_WAYS} onCancel={onClose} button={t('passwords.file.open')} onDone={() => (kind === 'rekey' && app.get().status?.main?.waysStale ? onSheet('ways', { what: 'renew' }) : onClose())} /> : null}
     </Sheet>
   );
 }
@@ -494,7 +494,7 @@ export function WaysSheet({ what, slot, onClose }) {
       <Button key="c" label={t('passwords.cancel')} onClick={busy ? undefined : close} />,
       <Button key="g" primary={what !== 'del'} destructive={what === 'del'} disabled={!busy && (noKey || (what === 'fido' && !k.ready))} label={busy ? (st.touch ? t('passwords.fido.touchShort') : t('passwords.saving')) : what === 'del' ? t('passwords.set.remove') : t('passwords.save')} onClick={go} />] : null}>
       {proved ? null : what === 'both' ? <><Hint>{t('passwords.create.about.both')}</Hint><BothNote /></> : what === 'single' ? <Hint>{t('passwords.both.endHint')}</Hint> : null}
-      {!proved ? <><Hint>{t(what === 'del' && was ? 'passwords.both.delWith' : 'passwords.file.proveHint')}</Hint><UnlockForm sheet prep={{ what: 'prove' }} methods={ask} button={t('passwords.file.continue')} onCancel={close} onDone={() => { setErr(''); prepared(); }} />{err ? <Err>{err}</Err> : null}</> : <>
+      {!proved ? <><Hint>{t(what === 'del' && was ? 'passwords.both.delWith' : 'passwords.file.proveHint')}</Hint><UnlockForm prep={{ what: 'prove' }} methods={ask} button={t('passwords.file.continue')} onCancel={close} onDone={() => { setErr(''); prepared(); }} />{err ? <Err>{err}</Err> : null}</> : <>
         {staying && (keys.length || made) ? <StayKeys keys={keys} kept={kept} made={made} outs={outs} onOut={(id, no) => setOuts((l) => (no ? [...l.filter((o) => o !== id), id] : l.filter((o) => o !== id)))} /> : null}
         {staying ? (!typed && !keys.length ? null : <KeepKeys both keys={need} kept={[]} made={made} rest={rest + kept.length} outs={outs} onKept={(id, isNew) => (isNew ? setMade((n) => n + 1) : setKept((l) => [...l, id]))} onErr={setErr} />)
           : !adds && (keys.length || to) && !(to && !typed && !keys.length) ? <KeepKeys both={to} keys={keys} kept={kept} made={made} onKept={(id, isNew) => (isNew ? setMade((n) => n + 1) : setKept((l) => [...l, id]))} onErr={setErr} /> : null}

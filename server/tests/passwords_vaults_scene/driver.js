@@ -279,6 +279,15 @@
     await wait('narrow, with a long name', () => has(W('offerTitle')));
     await shot(33, 'narrow: a file from outside');
     inWindow('narrow: the question is inside the window');
+    // the other ways that a file can be opened with (docs/UNLOCK-METHODS.md 4.4)
+    const how = (k) => t(`safes.how.${k}`);
+    step('the password first, and the others one press away', has(W('filePassword')) && has(how('more')) && !has(P('method.recovery')));
+    await press(how('more'));
+    await wait('all the ways there can be, the recovery key last, and nothing to add with meanwhile', () => { const l = [P('method.password'), P('method.fido'), how('name.both'), P('method.passkey'), P('method.keyfile'), P('method.recovery')].map((x) => ids(x).pop()); return l.every(Boolean) && Math.max(...l.map((i) => box(i)[1])) === box(l[5])[1] && !has(W('offerAdd')) && !has(W('filePassword')); });
+    await shot(41, 'narrow: more options');
+    inWindow('narrow: the list is inside the window');
+    await press(P('method.recovery'), true);
+    await wait('the recovery key: its field, and the file is still the one asked about', () => has(how('more')) && has(W('offerAdd')) && !has(W('filePassword')) && has(W('offerTitle')));
     await press(P('cancel'));
     await frame(1080);
     // importing: what doesn't come in is said, by its name (its answer is lord-vault's own: server/tests/vault_roundtrip_test.c)
@@ -361,7 +370,7 @@
     await wait('narrow: unlocking', () => has(W('openIt', { name: 'Work' })));
     await shot(22, 'narrow: unlocking one');
     inWindow('narrow: the ways to open are inside the window');
-    await type(P('unlock.password'), 'demo-demo-1');
+    step('it is one that its key opens: the key first, no password asked for', has(how('more')) && !has(P('unlock.password')));
     await press(W('openIt', { name: 'Work' }));
     await sleep(600);
     await shot(23, 'narrow: open');

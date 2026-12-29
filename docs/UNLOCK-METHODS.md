@@ -123,16 +123,21 @@ usually lost the other one. A word that is missing, isn't one of ours or is of a
 | | Where it is | Who writes it | New |
 |---|---|---|---|
 | Safes | `used`, the date of each way's last use, in `safes.json` | lord-server, once it has opened | nothing: it was there, and the settings window shows it |
-| Passwords | `v-<id>/last`, one word (`password`, `fido`, `both`, `keyfile`, `passkey`) in the vault's own folder of this computer, 0600 | `lord-vault`, once it has opened; `last` in its `status` | the file and the field. **Not built yet** |
+| Passwords | `v-<id>/lastway`, one word (`password`, `fido`, `both`, `keyfile`, `passkey`) in the vault's own folder of this computer, 0600 (`last`, beside it, is another thing: the last version of the file that was here) | `lord-vault`, once it has opened; `last` in `main` of its `status`, for the Passwords app and the desktop's own window | the file and the field. Approved by the maintainer on 2026-12-29 |
 | Backups | nothing: a set has one mode, and the recovery key | | nothing |
+
+In Passwords nothing is remembered of a vault that opened only to be looked at because it asks for less than it did, nor said of one that is in that doubt; nor of an
+`.lvault`, which has no folder of its own here: it starts with the way it was made with. A `.kdbx` doesn't say from outside whether another program gave it a key file. So a
+vault of the list shows the ways that this computer knows of, and "Password + key file" and "Key file" come into the list only once what it had has failed to open it. A file that is opened or added for the first time shows
+all the ways there can be, its password first.
 
 **Which places have it**
 
 | Place | |
 |---|---|
-| Safes: opening, rescuing files, moving everything to a new one, every change in their settings | Yes |
+| Safes: opening one and every change in its settings | Approved, not built in yet |
 | Passwords: opening a vault, also when an app or the browser's extension asks for it; another vault or a copy; confirming a change | Yes |
-| Backups: opening, confirming a change | Yes |
+| Backups: opening, confirming a change | Approved, not built in yet |
 | Trying the recovery key ("Check…") | No: it is that key that is being tried |
 | The new password or key of a change, a new safe | No: that is choosing what it will need (4.1), not showing what it has |
 | `lordos-backup unlock`, in the Terminal | Its own way: a password or `--recovery`. A security key is never asked for there. It can name the ways that there are; it has no list to pick from |
