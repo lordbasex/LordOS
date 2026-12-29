@@ -12,7 +12,7 @@ build/age-fuzz: tests/age_fuzz.c tests/covfuzz.h src/backup/age.c src/backup/age
 	./$@ 5 || { rm -f $@; exit 1; }
 test: build/age-tool build/age-fuzz
 # The new kind of encrypted backup (src/backup/store.c): with small pieces and segments, so that a small home has all of them
-BKSTORE_SRC := src/backup/engine.c src/share/shserved.c src/backup/crypt.c src/backup/store.c src/backup/age.c src/pkg/crypto.c src/fsops.c
+BKSTORE_SRC := src/backup/engine.c src/share/shserved.c src/backup/crypt.c src/backup/store.c src/backup/age.c src/pkg/crypto.c src/fsops.c src/sec/json.c
 build/backup-store-test: tests/backup_store_test.c $(BKSTORE_SRC) src/backup/engine.h src/backup/store.h src/backup/age.h src/fsops.h build/obj/vault/monocypher.o
 	@mkdir -p build
 	$(BKAGE_CC) $(BKAGE_SAN) -DBST_TEST -DBST_OWN=300000 -DBST_PACK=1000000 -DBST_PART=8000000 '-DHOLE=(1<<20)' -DSEG_LEAST=4 -DSEG_EACH=8 -DUSE_EVERY_MS=0 \
@@ -23,7 +23,7 @@ test: build/backup-store-test
 build/backup-powerlog-test: tests/backup_powerlog_test.c tests/backup_store_test.c $(BKSTORE_SRC) src/backup/bkfiles.c src/backup/bkfiles.h src/backup/engine.h src/backup/store.h src/backup/age.h build/obj/vault/monocypher.o
 	@mkdir -p build
 	$(BKAGE_CC) -g -DBST_TEST -DBST_OWN=300000 -DBST_PACK=1000000 -DBST_PART=8000000 '-DHOLE=(1<<20)' -DSEG_LEAST=4 -DSEG_EACH=8 -DUSE_EVERY_MS=0 \
-		-Wno-unused-function -o $@ tests/backup_powerlog_test.c $(BKSTORE_SRC) src/backup/bkfiles.c src/sec/json.c build/obj/vault/monocypher.o -lpthread
+		-Wno-unused-function -o $@ tests/backup_powerlog_test.c $(BKSTORE_SRC) src/backup/bkfiles.c build/obj/vault/monocypher.o -lpthread
 # What somebody can write in its folder. 5 s here; by hand, build/backup-store-fuzz SECONDS [SEED]
 build/backup-store-fuzz: tests/backup_store_fuzz.c tests/covfuzz.h $(BKSTORE_SRC) src/backup/engine.h src/backup/store.h src/backup/age.h build/obj/vault/monocypher.o
 	@mkdir -p build
