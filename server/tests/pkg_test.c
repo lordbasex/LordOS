@@ -1094,7 +1094,7 @@ static void test_kernel_orphans(const char *dir) {
     Idx x;
     Status st = { 0 };
     CHECK(!idx_open(&x, dir) && !status_load(&st, sp, "amd64") && st.n == na, "kernels: %d installed", st.n);
-    PlanOpts o = { .orphans = 1, .autos = autos, .nautos = na, .running = "6.12.100+deb13-amd64" };
+    PlanOpts o = { .orphans = 1, .autos = autos, .nautos = na, .running = "6.12.100+deb13-amd64", .boot_mb = 5000 };
     Plan p;
     plan_make(&x, &st, NULL, 0, NULL, 0, &o, &p);
     CHECK(p.ok && p.n == 4 && has(&p, PA_REMOVE, "linux-image-6.12.99+deb13-amd64") && has(&p, PA_REMOVE, "linux-headers-6.12.99+deb13-amd64") &&
@@ -1105,6 +1105,50 @@ static void test_kernel_orphans(const char *dir) {
     plan_make(&x, &st, NULL, 0, rm, 1, &o, &p);
     CHECK(p.ok && has(&p, PA_REMOVE, "linux-image-6.12.121+deb13-amd64") && !has(&p, PA_REMOVE, "linux-image-6.12.100+deb13-amd64"), "a kernel removed by hand: %s", p.err);
     plan_free(&p);
+    status_free(&st);
+    idx_close(&x);
+}
+
+/* versions are what counts, with every flavour of theirs: a second flavour, or the debugging symbols, don't take the place of
+ * the previous version */
+static void test_kernel_flavours(const char *dir) {
+    static const char *const v[] = { "6.12.100+deb13-amd64", "6.12.121+deb13-amd64", "6.12.121+deb13-rt-amd64", "6.12.122+deb13-amd64", "6.12.122+deb13-cloud-amd64",
+                                     "6.12.122+deb13-rt-amd64-unsigned", "6.12.122+deb13-amd64-dbg", "6.1.0-28-amd64" };
+    enum { NV = sizeof v / sizeof *v };
+    char text[8192] = "", names[NV][80], sp[600], err[200];
+    const char *autos[NV];
+    size_t k = 0;
+    for (int i = 0; i < NV; i++) {
+        snprintf(names[i], sizeof names[i], "linux-image-%s", v[i]);
+        autos[i] = names[i];
+        k += (size_t)snprintf(text + k, sizeof text - k, "Package: %s\nStatus: install ok installed\nVersion: 1\nArchitecture: amd64\nDescription: k\n\n", names[i]);
+    }
+    IdxBuilder *b = idxb_new();
+    idxb_source(b, "http://x", "test", "main", "test", "T", "T", 0, 0, 500);
+    CHECK(!idxb_write(b, dir, "amd64", err, sizeof err), "flavours: index: %s", err);
+    idxb_free(b);
+    snprintf(sp, sizeof sp, "%s/status", dir);
+    write_text(sp, text);
+    Idx x;
+    Status st = { 0 };
+    CHECK(!idx_open(&x, dir) && !status_load(&st, sp, "amd64") && st.n == NV, "flavours: %d installed", st.n);
+    static const struct { const char *running; long mb; const char *gone; } c[] = {
+        { "6.12.122+deb13-amd64", 5000, "10000011" },
+        { "6.12.100+deb13-amd64", 5000, "00000011" },
+        { "6.1.0-28-amd64", 5000, "10000010" },
+        { "6.12.122+deb13-amd64", 390, "10000011" },            /* three more fit in /boot */
+        { "6.12.122+deb13-amd64", 389, "11100011" },            /* they don't: the previous version goes */
+        { "6.12.121+deb13-rt-amd64", 100, "11000011" },         /* never the one in use */
+    };
+    for (size_t t = 0; t < sizeof c / sizeof *c; t++) {
+        PlanOpts o = { .orphans = 1, .autos = autos, .nautos = NV, .running = c[t].running, .boot_mb = c[t].mb };
+        Plan p;
+        char gone[NV + 1] = "";
+        plan_make(&x, &st, NULL, 0, NULL, 0, &o, &p);
+        for (int i = 0; i < NV; i++) strcat(gone, has(&p, PA_REMOVE, names[i]) ? "1" : "0");
+        CHECK(p.ok && !strcmp(gone, c[t].gone), "flavours, running %s, %ld MB: %s, not %s", c[t].running, c[t].mb, gone, c[t].gone);
+        plan_free(&p);
+    }
     status_free(&st);
     idx_close(&x);
 }
@@ -1777,6 +1821,7 @@ int main(int argc, char **argv) {
     test_dpkg_owner(dir);
     test_progline();
     test_kernel_orphans(dir);
+    test_kernel_flavours(dir);
     test_unfinished(dir);
     test_multiarch(dir);
     test_steam_vulkan(dir);

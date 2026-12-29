@@ -22,11 +22,14 @@
 #include "deb.h"
 #include "../errcode.h"
 
+#include <limits.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <sys/utsname.h>
 
 #define T_KEEP (-2)
@@ -870,20 +873,58 @@ static const char *kernel_rel(const char *name) {
     return NULL;
 }
 
-/* The kernels that are never orphans, like apt's own rule: the one in use and the two newest images. The previous one is the
- * way back when the newest doesn't start or a driver isn't there for it. n[]: "" when there is none. */
-static void kernels_kept(S *s, char n[3][128]) {
+/* How much of a release is its version: "6.12.122+deb13" of "6.12.122+deb13-rt-amd64", "6.1.0-28" of "6.1.0-28-amd64". Its
+ * flavours (amd64, cloud-amd64, rt-amd64, also "-unsigned") have the same one. 0 for the debugging symbols ("-dbg"), which
+ * don't boot. */
+static size_t kernel_ver(const char *rel) {
+    size_t l = strlen(rel);
+    if (l > 4 && !strcmp(rel + l - 4, "-dbg")) return 0;
+    for (size_t i = 0; i + 1 < l; i++) if (rel[i] == '-' && ((rel[i + 1] | 32) >= 'a' && (rel[i + 1] | 32) <= 'z')) return i;
+    return l;
+}
+
+#define BOOT_KERNEL_MB 130              /* a Debian kernel with its initrd in /boot: 114 to 118 MB in LordOS's images */
+
+/* free MB of /boot when it is a partition of its own, else no limit */
+static long boot_free(const PlanOpts *o) {
+    struct stat a, b;
+    struct statvfs v;
+    if (o->boot_mb) return o->boot_mb;
+    if (stat("/boot", &a) || stat("/", &b) || a.st_dev == b.st_dev || statvfs("/boot", &v)) return LONG_MAX;
+    return (long)(((uint64_t)v.f_bavail * v.f_frsize) >> 20);
+}
+
+typedef struct { char ver[2][128], running[128]; } Kernels;     /* "" when there is none */
+
+/* The kernels that are never orphans, like apt's own rule: the one in use and the two newest versions, each with every
+ * flavour that is installed. The previous one is the way back when the newest doesn't start or a driver isn't there for it.
+ * In a small /boot where the next version wouldn't fit, only the newest and the one in use. */
+static void kernels_kept(S *s, Kernels *k) {
     struct utsname u;
-    n[0][0] = n[1][0] = n[2][0] = 0;
-    if (s->o->running) snprintf(n[2], 128, "%s", s->o->running);
-    else if (!uname(&u)) snprintf(n[2], 128, "%s", u.release);
+    memset(k, 0, sizeof *k);
+    if (s->o->running) snprintf(k->running, sizeof k->running, "%s", s->o->running);
+    else if (!uname(&u)) snprintf(k->running, sizeof k->running, "%s", u.release);
     for (int i = 0; i < s->st->n; i++) node_get(s, s->st->p[i].key, strlen(s->st->p[i].key));      /* a node for each installed one */
+    int flavours = 0;
     for (int i = 0; i < s->nn; i++) {
         const char *r = present(nd(s, i)) && !strncmp(nd(s, i)->name, "linux-image-", 12) ? kernel_rel(nd(s, i)->name) : NULL;
-        if (!r || strlen(r) > 127) continue;
-        if (!n[0][0] || ver_cmp(r, n[0]) > 0) { memcpy(n[1], n[0], 128); snprintf(n[0], 128, "%s", r); }
-        else if (strcmp(r, n[0]) && (!n[1][0] || ver_cmp(r, n[1]) > 0)) snprintf(n[1], 128, "%s", r);
+        size_t l = r ? kernel_ver(r) : 0;
+        char v[128];
+        if (!l || l >= sizeof v) continue;
+        snprintf(v, sizeof v, "%.*s", (int)l, r);
+        int c = k->ver[0][0] ? ver_cmp(v, k->ver[0]) : 1;
+        if (c > 0) { memcpy(k->ver[1], k->ver[0], sizeof v); memcpy(k->ver[0], v, sizeof v); flavours = 1; }
+        else if (!c) flavours++;
+        else if (!k->ver[1][0] || ver_cmp(v, k->ver[1]) > 0) memcpy(k->ver[1], v, sizeof v);
     }
+    if (boot_free(s->o) < (long)flavours * BOOT_KERNEL_MB) k->ver[1][0] = 0;
+}
+
+static int kernel_kept(const Kernels *k, const char *rel) {
+    size_t l = rel ? kernel_ver(rel) : 0;
+    if (!l) return 0;
+    for (int i = 0; i < 2; i++) if (strlen(k->ver[i]) == l && !strncmp(k->ver[i], rel, l)) return 1;
+    return !strcmp(rel, k->running);
 }
 
 /* Marks from the roots (what was installed by hand, what's essential and what's being installed
@@ -893,16 +934,15 @@ static void mark_orphans(S *s) {
     int *stack = malloc(sizeof *stack * (size_t)(s->st->n + s->nn + 16)), sp = 0;
     if (!stack) return;
     int cap = s->st->n + s->nn + 16;
-    char keep[3][128];
-    kernels_kept(s, keep);
+    Kernels keep;
+    kernels_kept(s, &keep);
     for (int i = 0; i < s->nn; i++) nd(s, i)->mark = 0;
     for (int i = 0; i < s->st->n; i++) {
         const StPkg *p = &s->st->p[i];
         int k = node_get(s, p->key, strlen(p->key));
         if (k < 0) continue;
         Node *n = nd(s, k);
-        const char *rel = kernel_rel(n->name);
-        int kernel = rel && (!strcmp(rel, keep[0]) || !strcmp(rel, keep[1]) || !strcmp(rel, keep[2]));
+        int kernel = kernel_kept(&keep, kernel_rel(n->name));
         if (present(n) && (!is_auto(s->o, n->name) || !removable(n) || n->target >= 0 || kernel)) { n->mark = 1; stack[sp++] = k; }
     }
     for (int i = 0; i < s->nn; i++)
