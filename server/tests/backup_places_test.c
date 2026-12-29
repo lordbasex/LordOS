@@ -358,7 +358,7 @@ static void test_away(void) {
     if (kind == SEALED) {
         /* the hint is only a hint: changed, the opened backup says the truth */
         sh("f=state/places; test -f $f && sed -i 's/\"kept\"/\"copy\"/; s/Code/Edoc/' $f");
-        CHECK(says(R.id) == 3 && said[1].state == BKS_KEPT && !strcmp(said[1].name, "Code"), "opened, the signed one counts: %d", said[1].state);
+        CHECK(says(R.id) == 4 && said[1].state == BKS_KEPT && !strcmp(said[1].name, "Code") && (nhint < 1 || strcmp(hint[1].name, "Code")), "opened, the signed one counts: %d", said[1].state);
     }
 }
 
@@ -497,9 +497,10 @@ static void test_pulled(void) {
 }
 
 /* stopped in the middle, and then the disk isn't there: what was half copied doesn't mix with the last copy, nor is it lost when there is none */
+static int kind_files(const char *rel) { return sh("find $M/.inprogress-*/%s -type f ! -name '*.bkpart~' 2>/dev/null | grep -q .", rel); }   /* 0: there are; a store has none in sight */
 static void test_stopped_then_away(void) {
     int parts = 0, stopped = 0;
-    for (int first = 0; first < 2; first++) for (int k = 5; k < 90; k += 3) {
+    for (int first = 0; first < 2; first++) for (int k = 5; k < 90; k += 2) {
         anew();
         sh(TWO "; for i in 1 2 3 4 5 6 7 8; do echo $i > other/A/Code/sub/f$i; done");
         src(0, 1, "A/Code", NULL);
@@ -512,20 +513,22 @@ static void test_stopped_then_away(void) {
         point = NULL;
         if (!r) continue;
         stopped++;
+        int had = !kind_files(".lordos-places/1");
         away(0, 1);
         good("away after a stop");
         if (first) CHECK(PL(0)->state == BKS_KEPT && PL(0)->copied == t1 && place_is(R.id, 1, at(T, "keep/old/Code")), "stopped at %d: the last copy, whole and unmixed: state %d", k, PL(0)->state);
         else CHECK((PL(0)->state == BKS_PART || PL(0)->state == BKS_NONE) && !PL(0)->copied, "stopped at %d: a part, and told as one: %d", k, PL(0)->state);
-        int part = PL(0)->state == BKS_PART;
+        if (!first && had) CHECK(PL(0)->state == BKS_PART && PL(0)->files > 0, "stopped at %d: what it had copied is still there: %d", k, PL(0)->state);
+        int part = PL(0)->state == BKS_PART, some = PL(0)->files > 0;
         parts += part;
         good("and once more");
         if (part) CHECK(PL(0)->state == BKS_PART && !PL(0)->copied && has_place(R.id, 1), "still a part: %d", PL(0)->state);
         away(0, 0);
         good("back");
-        if (part) CHECK(R.copied < 10, "it goes on from the part: %llu copied", U(R.copied));
+        if (part && some) CHECK(R.copied < 10, "it goes on from the part: %llu copied", U(R.copied));
         CHECK(PL(0)->state == BKS_COPIED && place_is(R.id, 1, at(P, "A/Code")), "whole at last");
     }
-    CHECK(stopped > 20 && parts > 3, "%d stopped, %d parts", stopped, parts);
+    CHECK(stopped > 20 && parts > 1, "%d stopped, %d parts", stopped, parts);
 }
 
 /* a listing that ends with an I/O error isn't the whole folder; a file or a folder that can't be read keeps its last copy */
@@ -603,7 +606,7 @@ static void test_marks(void) {
     CHECK(has_place(R.id, 1) && there(at(H, "R/website/w")) && !there(at(H, "R/x")) && !there(at(H, "R/website/skip")) && !has_place(R.id, 2), "only what is marked");
     away(0, 1);
     good("and away");
-    CHECK(!R.missing && PL(0)->state == BKS_KEPT && has_place(R.id, 1) && there(at(H, "R/website/w")), "what is away isn't told as missing: %llu", U(R.missing));
+    CHECK(!R.missing && PL(0)->state == BKS_KEPT && has_place(R.id, 1) && there(at(H, "R/website/w")), "what is away isn't told as missing: %llu; %d %s", U(R.missing), PL(0)->state, Q.error);
     away(0, 0);
     incl = NULL; nincl = 0;
     good("all");

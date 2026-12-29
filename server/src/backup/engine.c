@@ -1049,18 +1049,26 @@ static void store_entry(Walk *w, const char *rel, const char *src, const struct 
         if (w->pl && still_there(w) && bst_keep(w->bs, rel, &size)) { w->r->linked++; w->r->bytes += size; }     /* its last copy goes on */
     }
 }
+/* mark_way where rel comes by itself and not from the walk of its folders: one of those above it may be the mark */
+static int mark_way_deep(const Walk *w, const char *rel) {
+    int way = mark_way(w, rel);
+    char *p = way == 2 ? NULL : strdup(rel);
+    for (char *s; p && way != 2 && (s = strrchr(p, '/'));) { *s = 0; if (mark_find(w, p, 0) >= 0) way = 2; }
+    free(p);
+    return way;
+}
 /* a running machine's disks: vm_carry's rules */
 static int carry_want(void *ud, const char *rel, int dir) {
     Walk *w = ud;
     const char *n = strrchr(rel, '/');
     n = n ? n + 1 : rel;
-    int way = mark_way(w, rel);
+    int way = mark_way_deep(w, rel);
     return n[0] != '.' && !ends_with(n, ".part") && !ends_with(n, ".bkpart~") && (way == 2 || (way == 1 && dir));
 }
 /* a place's last copy: all but what the person has left out since then */
 static int place_want(void *ud, const char *rel, int dir) {
     Walk *w = ud;
-    int way = mark_way(w, rel);
+    int way = mark_way_deep(w, rel);
     return !excluded(w, rel) && (way == 2 || (way == 1 && dir));
 }
 static void carry_did(void *ud, const char *rel, int64_t size) {
