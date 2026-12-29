@@ -51,7 +51,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **With the keyboard:** Tab goes to the menu once, ↑ ↓ Home End move, Enter opens, and Escape in a page goes back to the menu. In a narrow window the menu
     is the section's first page, with "‹" to go back to it. The mouse's back button goes through the rows visited.
   - **Notices, buttons and Settings' search open the exact row:** "Blocklists…" in the menu bar opens Privacy › Blocklists, and searching for "camera" opens Privacy
-    › Camera. "Folder sharing is paused" opens Sharing › Shared folders, a blocked address, Who can connect, and the Control Center's network, its own row.
+    › Camera. "Folder sharing is paused" opens Sharing › Shared folders, and a blocked address, Who can connect.
   - **Settings opens at 1000 × 700** when the display has room (it was 880 × 600). A size that the person left is kept.
 
 ### Fixed

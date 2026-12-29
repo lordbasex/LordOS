@@ -214,7 +214,8 @@ own room (`apps/settings/pagewidth.js`): two columns from 632 px of page.
 
 Wi-Fi is one row instead of two: its address, DNS and details (the `wlp3s0` tab of before) go under the list of networks,
 one after another with two Wi-Fi cards, and a link to a card (`if:wlp3s0`) opens it. A computer without one has the row
-last, where it says so. The VPNs' own interfaces and `lo` have no row.
+last, where it says so. The VPNs' own interfaces and `lo` have no row. The section opens on the first
+connection that works.
 
 ### Sharing
 

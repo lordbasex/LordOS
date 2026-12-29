@@ -86,10 +86,12 @@ export function useSectionMenu(section) {
     }
   }
   groups = groups.filter((g) => g.rows.length);
+  // Network opens on the connection that works, whichever comes first
+  const start = last || (section === 'network' ? groups[0]?.rows.find((r) => r.dot === tint.ok)?.id : null);
   return {
     groups,
     // Wi-Fi is one row: a link to its card ("if:wlan0") opens it
-    shown: (sub) => rowOf(section, groups, section === 'network' && isWifiCard(sub) ? 'wifi' : sub, last),
+    shown: (sub) => rowOf(section, groups, section === 'network' && isWifiCard(sub) ? 'wifi' : sub, start),
     never: (id) => rowNever(groups, id),
     label: (id) => groups.flatMap((g) => g.rows).find((r) => r.id === id)?.label || '',
   };

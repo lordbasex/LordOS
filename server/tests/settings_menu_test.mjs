@@ -112,8 +112,8 @@ Object.assign(WANT, {
   network: {
     'apps/passwords/Detail.jsx': ["'vpn'"],
     'sdk/deskwidgets.jsx': ["'vpn'"],
-    'themes/default/components/ControlCenter.jsx': ['main ? `if:${main.name}` : undefined', "'vpn'"],
-    'themes/cube/components/ControlCenter.jsx': ['main ? `if:${main.name}` : undefined', "'vpn'"],
+    'themes/default/components/ControlCenter.jsx': [null, "'vpn'"],
+    'themes/cube/components/ControlCenter.jsx': [null, "'vpn'"],
   },
   sharing: { 'sdk/fileshare.js': ["'folders'"], 'sdk/remote.js': ["'people'"] },
 });
