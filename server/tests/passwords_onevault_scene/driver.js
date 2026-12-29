@@ -83,10 +83,10 @@
     await wait('and when it is done the row goes', () => !has('Chrome 2') && has('Chrome') && has('Firefox'));
     at(ids(P('web.rename'))[0]); await sleep(600);
     await wait('a name for it', () => has(P('web.renameTitle', { browser: 'Chrome' })));
-    for (const c of 'Mine') globalThis.__lordKey(1, 1, c, c, '', 0);
+    for (const c of ' 9') { globalThis.__lordKey(1, 1, c, c, '', 0); await sleep(80); }
     await sleep(300);
     await press(P('save'));
-    await wait('and it has it', () => /Mine$/.test(V.links[0].name) && has(V.links[0].name));
+    await sleep(600); step('and it has it', V.links[0].name === 'Chrome 9' && has(V.links[0].name), V.links[0].name);
     // a list that can't be read is never "there are none"
     V.errors.links = 'unreadable';
     V.event({ ev: 'links' });
@@ -108,7 +108,7 @@
     V.lock(main); await sleep(300); main.open = true; V.changed(); await again();
     const gear = ids('⚙').pop(); at(gear); await sleep(800);
     const tab = P('file.tab'); if (has(tab)) await press(tab);
-    if (!has(P('set.change')) && has(P('set.ways'))) await press(P('set.ways'));
+    if (!has(P('set.change'))) await press(P('set.tabUnlock'));
     await press(P('set.change'));
     await sleep(800);
     if (has(P('file.continue'))) {
