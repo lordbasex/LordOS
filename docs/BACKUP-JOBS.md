@@ -1,8 +1,9 @@
 # Backups: several jobs, several destinations, and the cloud (design)
 
 **Status: stage 1 (section 16: several jobs, several disks, whole or in part, each with its schedule) is built and in development for
-0.8.10.6; it is in no release, and 16.7 says what is left before it is. The rest is a design, not built. What was asked was approved by the
-maintainer on 2026-12-28; how it is done here is a proposal, and each row of section 13 waits for its own yes.** Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
+0.8.10.6; it is in no release, and 16.7 says what is left before it is. Stages 3 and 3b (encrypted backups that open with a password, a security key, both or a
+recovery key), restoring on another computer (5) and the command's new words are built too, for the same version: [BACKUP-KEYS.md](BACKUP-KEYS.md) says exactly what,
+and what differs from this design. The cloud (J3, stage 4) is a design, not approved.** Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
 
 Backups copies the home folder to one place. What was asked: several jobs, each with its own source (the home, or one or more folders and
 files, also outside it); one or more destinations for each, a disk or an account of Settings → Cloud, each with everything or only some of
@@ -202,8 +203,9 @@ is also **signed**:
   compares each piece with what was signed before opening it. Then links and permissions can be restored too, which an encrypted backup of
   today leaves out because nothing says who made them.
 - **The public key comes from this computer's own copy**, never from the destination. Otherwise somebody with the disk could put theirs and
-  read everything after that. A key set there that isn't the one here, or a later one signed by a computer of the set, stops that
-  destination and is told.
+  read everything after that. A key set there that isn't the one here, or a later one, is told, and only opening it here makes it this
+  computer's. As built, backups go on meanwhile, sealed to this computer's own key: this design said that they stop, but then a file that anybody
+  puts on the disk would stop them.
 - Each backup says which one came before. A missing one in the middle is noticed. **The newest ones deleted, or an old state put back, isn't
   noticed on a new computer,** which has nothing to compare with.
 
@@ -378,7 +380,9 @@ with it, in the same folder. It doesn't see the rest. What it changes there is t
 
 - **Stage 1 changes nothing in `lordos-backup`** or its channel: each verb does what it does, with **the first job and its first
   destination**, so scripts go on. `status --json` has the other jobs too, because it is `lord.backup.status()`.
-- **With J9:** `jobs`, and `--job NAME` and `--dest NAME` on the verbs that act on a backup; `now --all`.
+- **With J9 (built):** `jobs`, and `--job NAME` and `--dest NAME` on the verbs that act on a backup; `now --all`; and `unlock`, which opens encrypted backups with a
+  password or the recovery key, typed on a terminal. Not with a security key in 0.8.10.6, though it was approved: any program of the person's could ask for a touch that
+  they give for something else. The window asks for it, and says what for ([BACKUP-KEYS.md](BACKUP-KEYS.md) section 6).
 - **Only in the window, also then:** making, changing and deleting jobs, a cloud destination, sources outside of the home, and everything
   about how a backup opens. An agent with a Terminal can use the command (accepted when it was approved), and those are the ones that would
   send the person's files somewhere new.
@@ -418,8 +422,8 @@ Issue [#316](https://github.com/lordbasex/LordOS/issues/316) is a proposal by a 
 
 ## 13. Approvals this needs
 
-**J1, J2 and J7 were approved by the maintainer on 2026-12-28,** with the limits written in `AGENTS.md`; section 17 has them exactly. The
-rest waits.
+**J1, J2, J4, J5, J6, J7 and J9 were approved by the maintainer on 2026-12-28,** with the limits written in `AGENTS.md`; section 17 has the first ones
+exactly. **J3 (the cloud) waits.**
 
 **The first part of stage 1 (section 16) needs none of these.**
 
@@ -460,9 +464,8 @@ key set, and changes nothing in what is already stored.
 
 ## 15. Not verified
 
-- **Nothing of this has been built or run.** What says Known was read in the code of 2026-12-28.
-- A real security key, in anything.
-- Our own code against `age`: from its public specification; the program wasn't on the computer where this was written.
+- What says Known was read in the code of 2026-12-28. What was built since then, and how it was tested, is in 16, 17 and [BACKUP-KEYS.md](BACKUP-KEYS.md).
+- A real security key, in anything: all of it was tried with one made in software.
 - That copying `objects` last is enough with worktrees, submodules, `alternates` and other programs that write repositories (libgit2, JGit).
   The gate of stage 2 is there for that.
 - Uploading: no provider, speed or limit has been measured with pieces of 64 MB, and 64 MB and 1 GB are guesses to be measured.

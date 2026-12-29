@@ -13,7 +13,8 @@ built: the two formats, exactly, and what they do and don't protect from.
   computer of the set signed.
 - Backups made before stay as they are, in their own folder, and open with their passphrase. Nothing encrypts them again or deletes them.
 
-Code: `server/src/vault/bkset.c` (the key set, in `lord-vault`), `server/src/backup/age.c` (the file format), `server/src/backup/store.c` (the backups).
+Code: `server/src/vault/bkset.c` and `bkways.c` (the key set, in `lord-vault`), `server/src/backup/age.c` (the file format), `store.c` (the backups), `bkfiles.c` (the
+key set's files), `bkopen.c` (what is open, and the questions to `lord-vault`), `bkgate.h` (section 7). The screens: `apps/backup/keys.jsx` and `rescue.jsx`.
 Our own code over what LordOS already links (Monocypher, and SHA-256 and HMAC of our own).
 
 ## 2. The folder
@@ -121,6 +122,9 @@ At most 256 MB in one backup, and only when the disk has twice that and 1 GB mor
 Which backups stay is as before ([SYSTEM.md](SYSTEM.md)), counting only the signed ones. A piece is deleted when no `.use` in the folder names it,
 **whoever signed it**: another computer of the set may go on with the job before this one knows of it. While one `.use` can't be read, nothing is deleted.
 
+A run that is cut leaves pieces that nobody names. Before its first piece it notes on this computer that something may be left; the note goes when the run ends, and
+while it is there the next thinning looks for them. They take room until then, and nothing reads them.
+
 ### 3.8 How much it is
 
 For a home of 100,000 files and 100 GB: a list of about 23 MB in some 100 segments. An hour in which two small files changed writes those two, two segments
@@ -148,7 +152,7 @@ our writer would write. What a hostile one may ask for: Argon2id with 8 to 512 M
 |---|---|
 | `pwk` | Argon2id(the password as typed, `argon2id`), once for the set |
 | `rec` | BLAKE2b(key: the recovery key's 32 bytes, `LordOS backup keys 1 recovery\0`) |
-| `locked` | `both_lock(pk, eph, x)` of [`both.h`](../server/src/vault/both.h): `x` is `pwk` when both are needed, and 32 zeros for a security key alone and for the recovery key, where `rec` is used in the place of the key's answer |
+| `locked` | `both_lock(pk, a, eph, x)` of [`both.h`](../server/src/vault/both.h): `x` is `pwk` when both are needed, and 32 zeros for a security key alone and for the recovery key, where `rec` is used in the place of the key's answer |
 | material | `pwk` for a password alone; else BLAKE2b(`LordOS backup keys 1 mix\0` and `locked`) |
 | KEK | BLAKE2b(key: material, `LordOS backup keys 1 wrap\0`, set, n, the parameters of Argon2id, and the way without its `wrap`) |
 | `wrap` | XChaCha20-Poly1305(KEK, nonce of zeros, SK). The nonce can be fixed because a KEK is used once |
@@ -158,8 +162,13 @@ Changing the kind of a way, the number, the parameters or anything of it makes a
 
 **With both, the file doesn't say whether a password is right:** what is guessed is also locked by 256 bits that only the security key answers.
 
-**Inside** are the private keys of the backups, today's and the earlier ones; each way's public half and name, so a spare key can be kept in a new number without
-having it there; a hash of each way as it was made; and the computers that may sign. A way that doesn't match its hash isn't kept, and is told.
+**Inside** are the private keys of the backups, today's and the earlier ones; the two halves of each way's answer (`pk` and `a` of `both.h`) and its name, so a spare key can be kept in
+a new number without having it there; a hash of each way as it was made; and the computers that may sign. A way that doesn't match its hash isn't kept, and is told.
+
+**Somebody who knows the password and can write on the disk, and never had the security key**, can't make a set that the password and that key open. To lock a way for a key
+its two halves are needed. They come from what the key answers, and are written only inside: neither is in the file in the open, and the file holds only a hash of the answer. That matters most on a
+new computer, which has no copy to compare with and takes the computers that may sign from the set it opens. On a computer that has the set there is one more check: a later number has to hold
+the private key of the backups it already makes. What they can make is a set that asks for the password alone: section 9.
 
 **Another key pair.** When a password, a security key or the recovery key is changed or taken out, later backups are sealed to a new pair, which that way never
 sees. The earlier ones stay as they are.
@@ -171,18 +180,83 @@ The test vectors, `server/tests/bkset_vectors.json`, were made by a program that
 
 On this computer first, and then on each disk that is connected; the others get it when they are. In each place: another name, confirmed, renamed to
 `keys-<n+1>.json` without replacing anything, its folder confirmed, read back from the disk and compared, and only then `keys-<n>.json` is deleted.
-So a cut at any moment leaves at least one whole file. The reader takes the highest number that is whole.
+So a cut at any moment leaves at least one whole file. The reader takes the highest number that is whole. What a cut left half written is deleted the next time a
+set is put there: it may have a way that a later number no longer has.
 
 A new recovery key is shown and typed back before the first of those writes.
 
 When a disk has a number this computer doesn't know, another computer changed the set. It is taken up only when somebody opens it here and what is inside goes
-on from ours; the public key on a disk is never used just because it is there.
+on from ours; the public key on a disk is never used just because it is there. Until then this computer goes on making backups, sealed to its own public key, and
+the page says that the disk has another way of opening them. ([BACKUP-JOBS.md](BACKUP-JOBS.md) 6.3 said at first that it stops. It doesn't, because then anybody who
+can write on the disk could stop the backups with a file.)
 
-## 6. What it doesn't protect from
+There is one set for all the encrypted backups of the computer. Backups from before it stay as a second destination of the same job, made only by hand; they open
+with their passphrase, and only the person deletes them. Before the first new one the sheet says how much it takes and whether it fits, and nothing starts when it
+doesn't.
+
+## 6. Open and closed
+
+What opens the backups comes from `lord-vault` through a pipe, straight into locked memory of `lord-server`. It is there while something is looked at or restored and 10
+minutes more. **Lock**, the screen's lock, sleep and the end of the session wipe it where it is, also in the middle of a restore: what was being written then has no
+name in the home. It is never in JavaScript, in a log or in an answer.
+
+Opening, joining and changing, and a new recovery key, are only for the person at this computer: `lord-server` refuses them to an agent and to somebody who
+watches from afar, and `keysOp` tells them that there is a recovery key, not which.
+
+**From the terminal** (`lordos-backup unlock`), only with a password or the recovery key, typed on a terminal. **Not with a security key:** a program of the person's could
+ask for a touch that they would give believing that it is for something else, so that is done in the window. It is refused while the session is locked, somebody
+watches from afar or an agent works; to a program that isn't of this session (its control group is looked at through its pidfd), so over SSH; and while another
+one goes on. All of it is looked at again until the moment they open, and nothing is open before `lord-server` accepts it in its main loop, in the same step that counts it for the
+notice. If the desktop can't tell the person, they close within 15 seconds.
+
+A `tmux` that was started on the desktop and is attached over SSH looks like the desktop's: its programs are of this session. Whoever is there, with the
+password, can open the backups that way.
+
+## 7. A disk that is only for restoring
+
+Backups of another computer, or of this one before it was installed again, are opened from **Restore from a disk…**. That destination is `restoreOnly` in the settings: `lord-server`
+copies nothing there, thins nothing and deletes nothing, whoever asks. It isn't only looked at when a job starts: each write, rename, link and removal asks right before
+doing it, so a job that was going on when it became one stops there (`bkgate.h`). Only what the system was already doing ends.
+
+New backups on that disk go in another folder, beside it. Joining the set, so that they open the same way, doesn't change that.
+
+## 8. How it was tested
+
+| | |
+|---|---|
+| The format | `age` opens ours and we open its; its published vectors; the key set's vectors, by a program of its own (section 4) |
+| Hostile files | each reader fuzzed: the key set, `age`, `.use`, `.list` and the lists of files. Backups made by somebody who has the disk and the public key are never restored |
+| **The power, at every moment** | `tests/backup_powerlog.sh`, in a virtual machine of its own: nine backups, two changes of the key set, thinning and a deletion, on ext4, Btrfs and exFAT. After each flush, the disk as it was then: without what wasn't confirmed, and twice with some of it at random. Everything that was said to be done is there, every backup in the list comes back whole, and the next one goes on. Two runs on ext4 (872 cuts, 908 backups restored) and two on Btrfs (782 and 806), four on exFAT (1,296 and 1,326): nothing that was said to be done was missing or wrong |
+| A disk that fails or fills | each step of a backup, of a thinning and of a change of the key set fails, once and from there on |
+| Three computers and one disk | making, losing the computer, restoring all of it on another one with the recovery key, going on there, and the first one again |
+| Changes in the middle | the destination becomes only to restore, or is removed, at each point of each job: its folder is the same byte for byte from there on; all at once, under ThreadSanitizer |
+| The key pulled out | after each report that goes to it or comes from it, 40 places of an opening and 40 of a change: it says that the key isn't there, nothing opens and nothing changes, and with the key back it goes on |
+| Who asks | an agent and a viewer, through `lord.backup` itself: refused, what was typed is wiped, and a new recovery key isn't told. A look tells nothing of a folder that Files can't open |
+| The terminal | stopping it, leaving, asking twice, an agent, a viewer and the lock, at each point of an opening: what is open was told, once, and what was refused is closed |
+
+**exFAT keeps no journal.** After a cut its own tables may be wrong, whoever was writing. What was measured on it, 392 disks cut in the middle, each with a random half of what wasn't confirmed yet, which is
+harsher than most real cuts, and with nobody repairing anything:
+
+- in 380 the next backup went on as if nothing had happened;
+- in 12 the kernel refused to write in a damaged folder: the backup failed and said so. In all of them another folder of the same disk took the new backups;
+- in all of them, before and after, each backup that had been finished was whole and was restored.
+
+A repair of the file system (`fsck.exfat -y`) doesn't always mend that: of 135 disks gone on from with one when it was needed, 7 still took no more. So Backups says that it may happen where an exFAT disk is picked, and
+when a disk refuses to write it says what to do: not to format it, to plug it in again, and else to use another folder or disk. This was measured with encrypted backups of this kind only, not with the
+others. Ext4 and Btrfs needed nothing.
+
+**With no real security key yet:** all of it was with one made in software. **Not tested:** a disk whose own electronics say that something is written when it isn't.
+
+## 9. What it doesn't protect from
 
 - **Somebody who once opened the set.** With the old recovery key (or an old password) **and** a copy of the file from then, the backups made until it was
   changed can still be opened. They could also make a later set that a new computer, which has nothing to compare with, would take for ours. Changing the recovery
   key protects the backups made after.
+- **A set that asks for less, on a new computer.** Whoever knows the password and can write on the disk can put there a whole set of their own that opens with that password alone, with backups that they made. Nothing
+  in the disk tells it from a real one, and a new computer has nothing to compare with. The window says what each one asks for before opening it: if you chose the password and the key together and it asks only for the
+  password, don't open it. A computer that already has the set says it by itself, before anything is typed, and doesn't take up one that lacks the private key of its own backups.
+- **A security key that answers without its PIN.** LordOS asks for the PIN of a key that was added with it, but some older keys (CTAP 2.0) answer the same without: then whoever finds the key doesn't need the PIN. With the
+  password and the key together, the password is still needed. Telling which keys are like that when they are added is planned.
 - **A program running as the person** can read the home itself, and can delete the backups of a connected disk.
 - **The newest backups deleted by whoever has the disk.** Each `.use` names the one before, so one missing in the middle can be seen; that the last ones are
   gone can't, on a computer that never saw them.

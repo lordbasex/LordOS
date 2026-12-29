@@ -53,6 +53,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Backups no longer says that each backup takes the full space on an exFAT, FAT or NTFS disk when it doesn't.** It said so for every backup. The new encrypted ones don't copy again what didn't change, on any disk;
+  the others do, and there it is still said.
 - **Passwords says why a PIN isn't taken by a security key that has none.** It said "Wrong PIN."; now it says that the key has no PIN yet.
 - **A PIN typed for a security key that has none is no longer ignored when a safe is made or a key is added.** The safe was made, and the key opened it with a touch alone, without a word: whoever had typed a PIN could think
   that it was asked for. Now nothing is made, and LordOS says that the key has no PIN yet: leave it empty, or set a PIN on the key first. A key that can't say what it is gives an error instead of
@@ -81,6 +83,26 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### In development
 
+- **Backups: encrypted ones that open with a password, a security key, both together, or a recovery key** (docs/BACKUP-KEYS.md; stages 3, 3b and 5 of docs/BACKUP-JOBS.md). In development for 0.8.10.6; **not tried
+  with a real security key yet**.
+  - **Making a backup asks for nothing.** They go on by themselves, every hour, without the key or a password: each one is sealed so that this computer can write it and can't read it back. Only
+    looking inside and restoring need opening. The names of the files are encrypted too, and permissions, dates and links come back.
+  - **What opens them is chosen once** for all the encrypted backups of the computer: a password, a security key, or both always. Several keys can be added, each with its name, and removed. All of it is changed without
+    copying anything again.
+  - **A recovery key**, 8 groups of letters to keep on paper, opens them if everything else is lost. It is shown once and has to be typed back in part before anything is saved. *Create another…* replaces it, and says what that
+    doesn't undo: whoever has the old one and an old copy of the disk's key file still opens the backups made before.
+  - **Backups made before stay as they are.** They open with their passphrase, and nothing encrypts them again or deletes them. The first one of the new kind copies everything once more: the sheet says before how much, and whether
+    it fits. When it doesn't, nothing changes and it offers another disk, copying less there, or looking at the old backups.
+  - **Restore from a disk…** finds the backups of another computer, or of this one before it was installed again, and opens them with what opened them there, or with the recovery key alone. That disk is then only for
+    restoring: LordOS writes nothing on it and deletes nothing, also when a job was going on. New backups there go in a folder beside it.
+  - **Whoever has the disk can't add files to a restore.** Every backup is signed by the computer that made it, and what isn't signed by one of yours is never restored.
+  - What opens them is wiped 10 minutes after the last use, with *Lock*, when the screen locks, on sleep and at the end of the session.
+  - The files are in the public `age` format, which Debian has a program for.
+  - **`lordos-backup`** has `jobs`, `now --all`, and `--job` and `--dest`; `unlock` opens the new kind with a password or the recovery key typed on a terminal, never with a security key; if the desktop can't tell the person, they close within 15 seconds.
+  - The power was cut at every moment of nine backups on ext4, Btrfs and exFAT, in a virtual machine: what was said to be done is always there and whole. On exFAT the disk itself may
+    take no more backups after a cut in the middle of one. It is rare (12 of 392 disks cut on purpose), Backups says it where the disk is picked, and when it happens it says what to do: not to format it,
+    to plug it in again, and else another folder of that disk or another one.
+  - If a disk asks for the password alone, or the key alone, when this computer knew that both were needed, Backups says it before you type anything.
 - **Backups: several jobs, each with several disks (#200; stage 1 of docs/BACKUP-JOBS.md).** In development for 0.8.10.6.
   - A **job** says what is copied: your whole home folder, or the folders and files of it you choose. *Personal* is the one you had: same disk,
     same schedule, same folder, and nothing is copied again. Up to 16.
@@ -108,7 +130,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - A restore makes a backup that is running step aside; it was refused before.
   - Going back to an older LordOS, it goes on with the first job. What you change there comes back with you, except turning a
     destination's encryption off, which is only done here.
-  - `lordos-backup` still works on the first job's first destination only.
+  - `lordos-backup` without `--job` and `--dest` works on the first job's first destination, as before.
   - In all languages. In Spanish and Portuguese a passphrase is now "contraseña" and "senha" everywhere in Backups, and Help's page is about the new
     window.
   - *Not yet:* clouds, security keys and folders outside the home folder. *Not verified:* days of use on real disks, and the security

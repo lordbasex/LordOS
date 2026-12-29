@@ -731,6 +731,9 @@ lordos-backup delete BACKUP [--yes]
 lordos-backup dest PATH | dest --clear            lordos-backup interval hourly|daily|weekly|manual
 lordos-backup exclude add|remove PATH | exclude list                     lordos-backup battery on|off
 lordos-backup unlock [--create] [--passphrase-stdin]
+lordos-backup unlock [--recovery]                 in development (0.8.10.6): backups of the new encrypted kind, below
+lordos-backup jobs [--json]                       in development: the jobs, where each is kept, when it was last made
+lordos-backup now --all [--wait]                  in development: every job, to all its places
 lordos-backup check [--json]                      are the encrypted backups right? exit 1 when they aren't
 ```
 
@@ -742,6 +745,13 @@ line or the environment. Exit status: 0 done, 1 failed, 2 wrong command, 3 stopp
 locked, 5 no session. `--json` prints `lord.backup`'s own objects (`status` adds `session`, `interval`,
 `pauseOnBattery` and `exclude`; a change prints `{"ok":true}` or `{"ok":false,"code","error"}`). Texts:
 `assets/locales/<lang>/backupcli.json`, plus the app's `backup.json` and `errors.json`.
+
+**In development, for 0.8.10.6:** `list`, `ls`, `now`, `stop`, `pause`, `resume`, `lock`, `unlock`, `restore` and `delete` take `--job NAME` and `--dest NAME` (a destination's path or its disk's
+name); without them it is the first job's first destination, as before. A name that could be more than one is refused, never guessed. Encrypted backups of the new kind
+([BACKUP-KEYS.md](BACKUP-KEYS.md)) are opened with `unlock`: the password, or with `--recovery` the recovery key, typed on a terminal and nowhere else (no `--passphrase-stdin`). Those
+that open with a security key are opened in the window, and the command says so. It is refused over SSH, with the screen locked, and while somebody watches from afar or an
+agent works; if the desktop can't tell the person, they close within 15 seconds. The command never makes, changes or deletes a job, a destination or how a backup opens, and
+never shows a recovery key.
 
 The channel (`server/src/backup/bkcli.h`, `bkclisrv.c`; AGENTS.md "The lordos-backup command's session channel"):
 `$XDG_RUNTIME_DIR/lordos-backup.sock`, 0600, only in a session's lord-server whose backups run; a peer must have

@@ -221,8 +221,9 @@ keys-<number>.json, at the top of each destination's folder and on this computer
 | Leave them as they are | They go on, with their passphrase, in their format, and nothing is copied again. **It is the only thing they can have:** no key, no recovery key |
 | Ask for a key, or for both | A new set starts beside them in the new format. **Everything is copied once more**, and both take room for a time: the sheet has the number and says whether it fits. The old ones still open with the passphrase alone until they are deleted |
 
-The second offers to put the old key inside the new set, so that the new ways also open the old backups. That is for comfort; it closes
-nothing. And it offers, later, to delete the old ones: when the new set has as many days as the person chose, never by itself.
+**As built for 0.8.10.6** ([BACKUP-KEYS.md](BACKUP-KEYS.md)): one set for all the encrypted backups of the computer, and the old ones stay as a second destination made only by
+hand, which only the person deletes. Putting the old key inside the new set, so that the new ways also open the old backups, isn't built; it would be for comfort, and
+closes nothing.
 
 ## 7. From one mode to another
 
