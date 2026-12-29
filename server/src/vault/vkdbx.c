@@ -1860,7 +1860,7 @@ const uint8_t *kd_att(Vault *v, const VAtt *a, size_t *len) {
     return v->k->d.bins[b].data ? v->k->d.bins[b].data : (const uint8_t *)"";
 }
 int kd_att_add(Vault *v, VEntry *e, VAtt *a, const uint8_t *data, size_t len) {
-    if (v->k->ro) return -1;
+    if (v->k->ro || kmap_fit_att(e, (int)(a - e->att)) < 0) return -1;      /* beside one with its name, not in its place */
     int b = kdbxw_bin(&v->k->d, data, len, 1);
     if (b < 0) return -1;
     kmap_set_bin(a, e->id, data, len, b);

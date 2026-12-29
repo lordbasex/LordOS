@@ -26,6 +26,8 @@ int  kmap_store(KdbxDoc *d, const VModel *m, int64_t now);
 /* Before converting a vault: changes the few things a .kdbx has no way to hold (two attachments of one item with the same
  * name, control characters in a name, an item in a category that no longer exists). How many it changed, or -1. */
 int  kmap_fit(VModel *m);
+/* the same for the name of e's attachment i, among the ones before it */
+int  kmap_fit_att(VEntry *e, int i);
 /* {"f":{"holder":"Titular",…},"c":{"cards":"Tarjetas",…}}: kept in the file if it has none. */
 int  kmap_names(KdbxDoc *d, const char *json);
 

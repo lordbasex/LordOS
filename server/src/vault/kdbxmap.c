@@ -127,8 +127,17 @@ void kmap_set_bin(VAtt *a, const char *eid, const uint8_t *data, size_t len, int
 /* ---- which attribute each field is ---- */
 
 static const char *const STD[] = { "Title", "UserName", "Password", "URL", "Notes", "otp", NULL };
+/* The two older ways of keeping a 2FA code, which take several attributes. Which one is told by these pointers. */
+static const char OLD_SEED[] = "TOTP Seed", OLD_TIMEOTP[] = "TimeOtp-Secret-Base32";
+static const char *const FAMILY[2][5] = {
+    { OLD_SEED, "TOTP Settings", NULL },
+    { OLD_TIMEOTP, "TimeOtp-Period", "TimeOtp-Length", "TimeOtp-Algorithm", NULL } };
+static const char *const *family_of(const char *way) { return way == OLD_SEED ? FAMILY[0] : way == OLD_TIMEOTP ? FAMILY[1] : NULL; }
+
+/* names that say what a value is: a field that only is called that gets another */
 static int reserved(const char *a) {
     for (int i = 0; STD[i]; i++) if (!strcmp(a, STD[i])) return 1;
+    for (int i = 0; i < 2; i++) for (int k = 0; FAMILY[i][k]; k++) if (!strcmp(a, FAMILY[i][k])) return 1;
     return !strncmp(a, "KP2A_URL", 8) || !strncmp(a, "KPEX_", 5);
 }
 
@@ -235,89 +244,107 @@ static char *old_totp(const XNode *en) {
     return u;
 }
 
-typedef struct { const char *key; int used; } Seen;
+typedef struct { XNode *s; const char *key; int used; } Seen;
+/* the first String with that name that is no field yet; -1. The format has one of each name, but nothing stops a program */
+static int next_of(const Seen *s, int ns, const char *name) { for (int q = 0; q < ns; q++) if (!s[q].used && !strcmp(s[q].key, name)) return q; return -1; }
 
-/* where each field of an item is in its entry: the attribute's name, or one of the two older ways of keeping a 2FA code, which
- * take several attributes. The strings are the entry's own, or these. */
-typedef struct { const char **a; int n; } Srcs;
-static const char OLD_SEED[] = "TOTP Seed", OLD_TIMEOTP[] = "TimeOtp-Secret-Base32";
-static const char *const FAMILY[2][7] = {
-    { OLD_SEED, "TOTP Settings", NULL },
-    { OLD_TIMEOTP, "TimeOtp-Period", "TimeOtp-Length", "TimeOtp-Algorithm", NULL } };
-static const char *const *family_of(const char *src) { return src == OLD_SEED ? FAMILY[0] : src == OLD_TIMEOTP ? FAMILY[1] : NULL; }
+/* Where each field of an item is in its entry: no two in the same place. a: the attribute's name, our own copy (the entry's goes
+ * away with the attribute); "": only in our note, with nothing in it. way: one of the two above, or NULL. s: its String, only until
+ * the entry changes. */
+typedef struct { char *a; const char *way; XNode *s; } Src;
+typedef struct { Src *v; int n; } Srcs;
+static void srcs_free(Srcs *src) { for (int i = 0; i < src->n; i++) sm_free(src->v[i].a); sm_free(src->v); src->v = NULL; src->n = 0; }
 
 /* the strings of an entry as fields: first the ones LordOS_Item names, in its order, then the rest. src (or NULL): where each is */
 static int read_fields(const XNode *en, const Vj *it, VEntry *e, int *passkey, Srcs *src) {
-    int ns = 0, bad = 0;
+    static const char *const std[3][3] = { { "UserName", "username", "text" }, { "Password", "password", "hidden" }, { "URL", "url", "url" } };
+    int ns = 0, bad = 0, given[3] = { 0 };
     for (int i = 0; i < en->nkids; i++) ns += is(en->kids[i], "String");
     Seen *s = sm_alloc(sizeof *s * (size_t)(ns + 1));
-    if (src) { src->n = 0; if (!(src->a = sm_alloc(sizeof *src->a * (size_t)(ns + FIELDS_SHOWN + 1)))) { sm_free(s); return -1; } }
+    if (src) { src->n = 0; if (!(src->v = sm_alloc(sizeof *src->v * (size_t)(ns + FIELDS_SHOWN + 1)))) { sm_free(s); return -1; } }
     if (!s) return -1;
     ns = 0;
-    for (int i = 0; i < en->nkids; i++) if (is(en->kids[i], "String")) s[ns++].key = xml_text(xml_child(en->kids[i], "Key"));
-#define ADD(k, t, l, v, where) do { if (src) src->a[src->n++] = where; bad |= !new_field(e, k, t, l, v); } while (0)
-#define MARK(name) for (int q_ = 0; q_ < ns; q_++) if (!strcmp(s[q_].key, name)) s[q_].used = 1
+    for (int i = 0; i < en->nkids; i++) if (is(en->kids[i], "String")) { s[ns].s = en->kids[i]; s[ns++].key = xml_text(xml_child(en->kids[i], "Key")); }
+#define ADD(k, t, l, val, name, w, node) do { \
+        if (src) { Src *o_ = &src->v[src->n++]; o_->way = w; o_->s = node; bad |= !(o_->a = sm_strdup(name)); } \
+        bad |= !new_field(e, k, t, l, val); } while (0)
+#define MARK(name) do { int q_ = next_of(s, ns, name); if (q_ >= 0) s[q_].used = 1; } while (0)
     MARK("Title");
     MARK("Notes");
     int maxc = 0;
     int arr = it ? vj_get(it, 0, "f") : -1;
     char *ot = kdbxw_str(en, "otp", NULL) ? NULL : old_totp(en);
     const char *seed = kdbxw_str(en, OLD_SEED, NULL), *way = ot ? (seed && seed[0] ? OLD_SEED : OLD_TIMEOTP) : NULL;
+    for (const char *const *w = family_of(way); w && *w; w++) MARK(*w);      /* the code's, whatever our note says of one of them */
     if (it && vj_type(it, arr) == VJ_ARR) for (int i = 0, k = arr + 1; i < it->t[arr].count && e->nf < FIELDS_SHOWN; i++, k = it->t[k].next) {
         char key[72], ty[16], at[ANAME], *lab = NULL;
         if (vj_type(it, k) != VJ_OBJ) continue;
         vj_getsbuf(it, k, "w", at, sizeof at);
         if (at[0]) {                                         /* a code kept one of the older ways: here only for its place among the rest */
-            if (way && !strcmp(at, way)) {
-                ADD("totp", "totp", NULL, ot, way);
-                for (const char *const *w = family_of(way); *w; w++) MARK(*w);
-                way = NULL;
-            }
+            if (way && !strcmp(at, way)) { ADD("totp", "totp", NULL, ot, way, way, NULL); way = NULL; }
             continue;
         }
         vj_getsbuf(it, k, "k", key, sizeof key);
         vj_getsbuf(it, k, "t", ty, sizeof ty);
         vj_getsbuf(it, k, "a", at, sizeof at);
         lab = vj_gets(it, k, "l");
-        const char *v = at[0] ? kdbxw_str(en, at, NULL) : "";
-        int std = !strcmp(at, "UserName") || !strcmp(at, "Password") || !strcmp(at, "URL");
-        if (key[0] && valid_type(ty) && (v || std)) {        /* one that is gone was deleted by another program */
-            const char *mine = "";                          /* the entry's own copy of the name; "": only here, with nothing in it */
-            for (int q = 0; at[0] && q < ns; q++) if (!strcmp(s[q].key, at)) { mine = s[q].key; break; }
-            ADD(key, ty, lab, v, mine);
-            if (at[0]) MARK(at);
+        int q = at[0] ? next_of(s, ns, at) : -1, blank = !at[0];
+        for (int n = 0; n < 3 && q < 0; n++) if (!strcmp(at, std[n][0]) && !kdbxw_str(en, at, NULL) && !given[n]) blank = given[n] = 1;
+        /* one that is gone was deleted by another program; one that is a field already is that one */
+        if (key[0] && valid_type(ty) && (q >= 0 || blank)) {
+            ADD(key, ty, lab, q >= 0 ? kdbxw_str_value(s[q].s, NULL) : "", at, NULL, q >= 0 ? s[q].s : NULL);
+            if (q >= 0) s[q].used = 1;
         }
         if (key[0] == 'c') { int c = atoi(key + 1); if (c > maxc && c < 100000) maxc = c; }
         sm_free(lab);
     }
-    const char *v;
-    if ((v = kdbxw_str(en, "UserName", NULL)) && v[0]) for (int q = 0; q < ns; q++) if (!strcmp(s[q].key, "UserName") && !s[q].used) { ADD("username", "text", NULL, v, s[q].key); break; }
-    if ((v = kdbxw_str(en, "Password", NULL)) && v[0]) for (int q = 0; q < ns; q++) if (!strcmp(s[q].key, "Password") && !s[q].used) { ADD("password", "hidden", NULL, v, s[q].key); break; }
-    if ((v = kdbxw_str(en, "URL", NULL)) && v[0]) for (int q = 0; q < ns; q++) if (!strcmp(s[q].key, "URL") && !s[q].used) { ADD("url", "url", NULL, v, s[q].key); break; }
-    MARK("UserName"); MARK("Password"); MARK("URL");
-    if (way) {
-        ADD("totp", "totp", NULL, ot, way);
-        for (const char *const *w = family_of(way); *w; w++) MARK(*w);
+    for (int n = 0; n < 3; n++) for (int q = 0; q < ns; q++) if (!strcmp(s[q].key, std[n][0])) {      /* the first one, which is what every program shows */
+        const char *v = kdbxw_str_value(s[q].s, NULL);
+        if (!s[q].used && v[0]) ADD(std[n][1], std[n][2], NULL, v, s[q].key, NULL, s[q].s);
+        s[q].used = 1;
+        break;
     }
+    if (way) ADD("totp", "totp", NULL, ot, way, way, NULL);
     sm_free(ot);
     for (int q = 0; q < ns && !bad && e->nf < FIELDS_SHOWN; q++) {
         if (s[q].used) continue;
         s[q].used = 1;
         const char *a = s[q].key;
         int prot = 0;
-        v = kdbxw_str(en, a, &prot);
-        if (!v || !a[0]) continue;
+        const char *v = kdbxw_str_value(s[q].s, &prot);
+        if (!a[0]) continue;
         if (!strncmp(a, "KPEX_", 5)) { *passkey = 1; continue; }     /* a passkey: not a field, and never shown */
-        if (!strcmp(a, "otp")) { ADD("totp", "totp", NULL, v, a); continue; }
-        if (!strncmp(a, "KP2A_URL", 8)) { ADD("url", "url", NULL, v, a); continue; }
+        if (!strcmp(a, "otp")) { ADD("totp", "totp", NULL, v, a, NULL, s[q].s); continue; }
+        if (!strncmp(a, "KP2A_URL", 8)) { ADD("url", "url", NULL, v, a, NULL, s[q].s); continue; }
         char key[24];
         snprintf(key, sizeof key, "c%d", ++maxc);
-        ADD(key, prot ? "hidden" : strchr(v, '\n') ? "multiline" : "text", a, v, a);
+        ADD(key, prot ? "hidden" : strchr(v, '\n') ? "multiline" : "text", a, v, a, NULL, s[q].s);
     }
 #undef MARK
 #undef ADD
     sm_free(s);
     return bad ? -1 : 0;
+}
+
+/* Each field's attribute with a name that only it has, so that from here on a name says which one it is: "Key", "Key 2". What a
+ * program does with a repeated one is its own business (some don't open the file); this way none of them is lost. */
+static int own_names(XNode *en, Srcs *src) {
+    for (int i = 0; i < src->n; i++) {
+        Src *o = &src->v[i];
+        XNode *first = NULL;
+        for (int k = 0; o->s && k < en->nkids && !first; k++) if (is(en->kids[k], "String") && !strcmp(xml_text(xml_child(en->kids[k], "Key")), o->a)) first = en->kids[k];
+        if (!o->s || first == o->s) { o->s = NULL; continue; }
+        size_t len = strlen(o->a) + 24;
+        char *c = sm_alloc(len);
+        if (!c) return -1;
+        int url = !strncmp(o->a, "KP2A_URL", 8), n = url ? 1 : 2;
+        do snprintf(c, len, url ? "KP2A_URL_%d" : reserved(o->a) ? "%2$s (%1$d)" : "%2$s %1$d", n++, o->a); while (kdbxw_str(en, c, NULL));
+        sm_free(o->a);
+        o->a = c;
+        if (kdbxw_child_set(o->s, "Key", c)) return -1;
+        o->s = NULL;
+    }
+    return 0;
 }
 
 /* Tags apart from "Favorite", sorted and joined, to know whether another program changed them */
@@ -389,12 +416,15 @@ static const char *mime_of(const char *name) {
     return "application/octet-stream";
 }
 
+/* an attachment that is shown: it has a name, and contents that are there */
+static int att_bin(const KdbxDoc *d, const XNode *b) { return is(b, "Binary") && xml_text(xml_child(b, "Key"))[0] ? kdbxw_bin_of(d, b) : -1; }
+
 static int read_atts(const KdbxDoc *d, const XNode *en, const Vj *it, VEntry *e) {
     for (int i = 0; i < en->nkids; i++) {
         XNode *b = en->kids[i];
-        int bin = is(b, "Binary") ? kdbxw_bin_of(d, b) : -1;
+        int bin = att_bin(d, b);
         const char *name = xml_text(xml_child(b, "Key"));
-        if (bin < 0 || !name[0] || e->natt >= 256) continue;
+        if (bin < 0 || e->natt >= 256) continue;
         VAtt *na = sm_realloc(e->att, sizeof(VAtt) * (size_t)(e->natt + 1));
         if (!na) return -1;
         e->att = na;
@@ -698,7 +728,9 @@ int kmap_names(KdbxDoc *d, const char *json) {
 
 /* what the value is in the file: a bare 2FA secret becomes the address other programs read */
 static char *file_value(const VField *f, const char *attr, const char *title, const char *user) {
-    if (strcmp(attr, "otp") || otp_form(f->v)) return sm_strdup(f->v);
+    Totp tp;
+    if (strcmp(attr, "otp") || otp_form(f->v) || totp_parse(f->v, &tp)) return sm_strdup(f->v);      /* one emptied, or no code: as it is */
+    totp_wipe(&tp);
     VjB b;
     vb_init(&b);
     vb_raw(&b, "otpauth://totp/");
@@ -834,10 +866,30 @@ static int old_totp_set(XNode *en, const char *way, const char *was, const char 
     return r;
 }
 
-static void src_del(XNode *en, const char *src) {
-    const char *const *w = family_of(src);
-    if (!w) kdbxw_str_del(en, src);
+static void src_del(XNode *en, const Src *src) {
+    const char *const *w = family_of(src->way);
+    if (!w) kdbxw_str_del(en, src->a);
     for (; w && *w; w++) kdbxw_str_del(en, *w);
+}
+
+/* A name for a field that has none yet: base, or with a number. Not one that is there: of another field, or of something that isn't
+ * shown. fam: what the entry's code takes. */
+static char *free_name(const XNode *en, char *const *name, int nf, const char *const *fam, const char *base, int url) {
+    char c[ANAME + 24];
+    int n = url ? 0 : 2;
+    if (url) base = "URL";
+    snprintf(c, sizeof c, "%s", base);
+    for (;;) {
+        int busy = 0;
+        const char *there = kdbxw_str(en, c, NULL);
+        for (int q = 0; q < nf; q++) busy |= name[q] && !strcmp(name[q], c);
+        for (const char *const *w = fam; w && *w; w++) busy |= !strcmp(*w, c);
+        if (!busy && (!there || !there[0] || !strcmp(c, "UserName") || !strcmp(c, "Password"))) return sm_strdup(c);
+        if (!url) snprintf(c, sizeof c, "%s %d", base, n);
+        else if (n) snprintf(c, sizeof c, "KP2A_URL_%d", n);
+        else snprintf(c, sizeof c, "KP2A_URL");
+        n++;
+    }
 }
 
 /* The title and fields of an item that was already in the file. Only what the person changed is written: every other attribute
@@ -849,11 +901,12 @@ static int change_fields(KdbxDoc *d, XNode *en, const VEntry *e, VjB *item) {
     Vj j, *it = item_of(en, &j);
     int pk = 0, nf = e->nf, *from = sm_alloc(sizeof(int) * (size_t)(nf + 1));
     memset(&was, 0, sizeof was);
-    int bad = !from || read_fields(en, it, &was, &pk, &src) || name_fields(d, e->f, nf, &t);
+    int bad = !from || read_fields(en, it, &was, &pk, &src) || own_names(en, &src) || name_fields(d, e->f, nf, &t);
     if (it) vj_free(it);
     char *used = sm_alloc((size_t)was.nf + 1), **name = sm_alloc(sizeof *name * (size_t)(nf + 1));
     bad = bad || !used || !name;
     const VField *f = e->f;
+    const char *const *fam = NULL;                           /* what the entry's code takes, when it goes on being kept one of the older ways */
     /* which field of before each one is: the same in everything; else with its key and label; else with its key */
     for (int i = 0; i < nf && !bad; i++) from[i] = -1;
     for (int how = 0; how < 3 && !bad; how++) for (int i = 0; i < nf; i++) for (int q = 0; from[i] < 0 && q < was.nf; q++) {
@@ -863,32 +916,18 @@ static int change_fields(KdbxDoc *d, XNode *en, const VEntry *e, VjB *item) {
         used[q] = 1;
     }
     /* gone: the person took it away. One with nothing in it and no name of its own may only not have been sent back (Detail.jsx) */
-    for (int q = 0; q < was.nf && !bad; q++) if (!used[q] && src.a[q][0] && (was.f[q].v[0] || was.f[q].l)) src_del(en, src.a[q]);
+    for (int q = 0; q < was.nf && !bad; q++) if (!used[q] && src.v[q].a[0] && (was.f[q].v[0] || was.f[q].l)) src_del(en, &src.v[q]);
     /* the names: the one it had, unless it was given another. The user's name and the password are always where every program looks */
     for (int i = 0; i < nf && !bad; i++) {
-        const char *s = from[i] >= 0 ? src.a[from[i]] : "", *std = !strcmp(t.a[i], "UserName") || !strcmp(t.a[i], "Password") ? t.a[i] : NULL;
-        int keep = s[0] && seq(was.f[from[i]].l, f[i].l) && (family_of(s) || !(std ? strcmp(s, std) : !strcmp(s, "UserName") || !strcmp(s, "Password")));
+        Src *o = from[i] >= 0 ? &src.v[from[i]] : NULL;
+        const char *s = o ? o->a : "", *std = !strcmp(t.a[i], "UserName") || !strcmp(t.a[i], "Password") ? t.a[i] : NULL;
+        int keep = s[0] && seq(was.f[from[i]].l, f[i].l) && (o->way || !(std ? strcmp(s, std) : (!strcmp(s, "UserName") || !strcmp(s, "Password")) && taken(&t, nf, s)));
         if (keep && !(name[i] = sm_strdup(s))) bad = 1;
-        if (!keep && s[0]) src_del(en, s);
+        if (!keep && s[0]) { src_del(en, o); o->way = NULL; }         /* a code given a name of its own: an attribute like any other */
+        if (keep && o->way) fam = family_of(o->way);
     }
     for (int i = 0; i < nf && !bad; i++) {
-        if (name[i]) continue;
-        const char *b = t.a[i];
-        char c[ANAME + 24];
-        int url = !strcmp(f[i].k, "url"), n = url ? 0 : 2;
-        if (url) b = "URL";
-        snprintf(c, sizeof c, "%s", b);
-        for (;;) {                                           /* not one that is there: of another field, or of something that isn't shown */
-            int busy = 0;
-            const char *there = kdbxw_str(en, c, NULL);
-            for (int q = 0; q < nf; q++) busy |= name[q] && !strcmp(name[q], c);
-            if (!busy && (!there || !there[0] || !strcmp(c, "UserName") || !strcmp(c, "Password"))) break;
-            if (!url) snprintf(c, sizeof c, "%s %d", b, n);
-            else if (n) snprintf(c, sizeof c, "KP2A_URL_%d", n);
-            else snprintf(c, sizeof c, "KP2A_URL");
-            n++;
-        }
-        if (!(name[i] = sm_strdup(c))) bad = 1;
+        if (!name[i] && !(name[i] = free_name(en, name, nf, fam, t.a[i], !strcmp(f[i].k, "url")))) bad = 1;
     }
     bad = bad || str_change(en, "Title", e->title ? e->title : "", 0);
     const char *user = NULL;
@@ -897,23 +936,26 @@ static int change_fields(KdbxDoc *d, XNode *en, const VEntry *e, VjB *item) {
     vb_open(item, '[');
     for (int i = 0; i < nf && !bad; i++) {
         const VField *w = from[i] >= 0 ? &was.f[from[i]] : NULL;
-        const char *const *fam = from[i] >= 0 ? family_of(src.a[from[i]]) : NULL;
+        const Src *o = w && src.v[from[i]].way ? &src.v[from[i]] : NULL;
         int std = !strcmp(name[i], "UserName") || !strcmp(name[i], "Password") || !strcmp(name[i], "URL"), same = w && !strcmp(w->v, f[i].v) && seq(w->t, f[i].t);
-        if (fam) {
-            int r = same ? 0 : old_totp_set(en, src.a[from[i]], w->v, f[i].v);
+        if (o) {
+            int r = same ? 0 : old_totp_set(en, o->way, w->v, f[i].v);
             if (r < 0) { bad = 1; break; }
             if (!r) {
                 vb_sep(item);
                 vb_open(item, '{');
                 vb_ks(item, "k", "totp");
                 vb_ks(item, "t", "totp");
-                vb_ks(item, "w", src.a[from[i]]);
+                vb_ks(item, "w", o->way);
                 vb_close(item, '}');
                 continue;
             }
-            src_del(en, src.a[from[i]]);
+            src_del(en, o);
             sm_free(name[i]);
-            if (!(name[i] = sm_strdup("otp"))) { bad = 1; break; }
+            name[i] = NULL;
+            int other = kdbxw_str(en, "otp", NULL) != NULL;  /* a second code, given its name just now */
+            for (int q = 0; q < nf; q++) other |= name[q] && !strcmp(name[q], "otp");
+            if (!(name[i] = free_name(en, name, nf, NULL, !other || !strcmp(t.a[i], "otp") ? "otp" : t.a[i], 0))) { bad = 1; break; }
         }
         int prot = 0, there = kdbxw_str(en, name[i], &prot) != NULL, put = f[i].v[0] || std || there;
         if (put && !(same && there)) {
@@ -930,7 +972,7 @@ static int change_fields(KdbxDoc *d, XNode *en, const VEntry *e, VjB *item) {
     sm_free(name);
     sm_free(used);
     sm_free(from);
-    sm_free(src.a);
+    srcs_free(&src);
     sm_free(t.a);
     free_fields(&was);
     return bad ? -1 : 0;
@@ -1050,10 +1092,14 @@ static int write_entry(KdbxDoc *d, XNode *en, const VEntry *was, const VEntry *e
     if (tv) free_strs(tv, nt);
     /* attachments */
     if (!bad && (fresh || !same_atts(was, e))) {
-        for (int i = 0; !fresh && i < was->natt; i++) {
-            int keep = 0;
-            for (int k = 0; k < e->natt; k++) keep |= !strcmp(e->att[k].name, was->att[i].name);
-            if (!keep) kdbxw_detach(en, was->att[i].name);
+        /* gone: that very one, not the first with its name, which another program may have used twice. i: which one of was's it is */
+        for (int q = 0, i = 0; !fresh && q < en->nkids && i < was->natt; q++) {
+            int left = 0;                                    /* of the same name and contents: as many as there are now */
+            if (att_bin(d, en->kids[q]) < 0) continue;
+            for (int k = 0; k < e->natt; k++) left += !memcmp(e->att[k].id, was->att[i].id, 16);
+            for (int k = 0; k < i; k++) left -= !memcmp(was->att[k].id, was->att[i].id, 16);
+            if (left <= 0) kdbxw_drop(en->kids[q--]);
+            i++;
         }
         for (int i = 0; i < e->natt && !bad; i++) {
             int have = 0;
@@ -1292,26 +1338,29 @@ static int clean_name(char *s) {                            /* control character
     return n;
 }
 
+/* the name of e's attachment i, when the file can't have it or one before it has it already. How many changes; -1: no memory */
+int kmap_fit_att(VEntry *e, int i) {
+    int n = clean_name(e->att[i].name) + (!e->att[i].name[0]);
+    if (!e->att[i].name[0]) { sm_free(e->att[i].name); if (!(e->att[i].name = sm_strdup("file"))) return -1; }
+    for (int k = 0, q = 2; k < i; k++) if (!strcmp(e->att[k].name, e->att[i].name)) {
+        char *old = e->att[i].name, *dot = strrchr(old, '.');
+        size_t l = strlen(old) + 16, stem = dot && dot != old ? (size_t)(dot - old) : strlen(old);
+        char *nn = sm_alloc(l);
+        if (!nn) return -1;
+        /* "scan.png", "scan (2).png": cut the number of the try before */
+        if (q > 2) while (stem && old[stem - 1] != '(') stem--;
+        if (q > 2) stem -= 2;
+        snprintf(nn, l, "%.*s (%d)%s", (int)stem, old, q++, dot && dot != old ? dot : "");
+        sm_free(old);
+        e->att[i].name = nn;
+        n++;
+        k = -1;
+    }
+    return n;
+}
 static int fit_atts(VEntry *e) {
     int n = 0;
-    for (int i = 0; i < e->natt; i++) {
-        n += clean_name(e->att[i].name) + (!e->att[i].name[0]);
-        if (!e->att[i].name[0]) { sm_free(e->att[i].name); if (!(e->att[i].name = sm_strdup("file"))) return -1; }
-        for (int k = 0, q = 2; k < i; k++) if (!strcmp(e->att[k].name, e->att[i].name)) {
-            char *old = e->att[i].name, *dot = strrchr(old, '.');
-            size_t l = strlen(old) + 16, stem = dot && dot != old ? (size_t)(dot - old) : strlen(old);
-            char *nn = sm_alloc(l);
-            if (!nn) return -1;
-            /* "scan.png", "scan (2).png": cut the number of the try before */
-            if (q > 2) while (stem && old[stem - 1] != '(') stem--;
-            if (q > 2) stem -= 2;
-            snprintf(nn, l, "%.*s (%d)%s", (int)stem, old, q++, dot && dot != old ? dot : "");
-            sm_free(old);
-            e->att[i].name = nn;
-            n++;
-            k = -1;
-        }
-    }
+    for (int i = 0, r; i < e->natt; i++, n += r) if ((r = kmap_fit_att(e, i)) < 0) return -1;
     return n;
 }
 

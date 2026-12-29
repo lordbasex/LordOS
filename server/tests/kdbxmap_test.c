@@ -321,6 +321,212 @@ static void test_kept(void) {
     }
 }
 
+/* one more attribute with this name, after the ones there are: the format has one of each, but nothing stops a program */
+static XNode *str_more(XNode *e, const char *name, const char *value, int prot) {
+    kdbxw_str_set(e, "(more)", value, prot);
+    for (int i = 0; i < e->nkids; i++) if (eq(e->kids[i]->name, "String") && eq(xml_text(xml_child(e->kids[i], "Key")), "(more)")) { kdbxw_child_set(e->kids[i], "Key", name); return e->kids[i]; }
+    return NULL;
+}
+static int values(const XNode *e, const char *kind, const char *value) {
+    int n = 0;
+    for (int i = 0; i < e->nkids; i++) n += eq(e->kids[i]->name, kind) && eq(xml_text(xml_child(e->kids[i], "Value")), value);
+    return n;
+}
+static int no_repeats(const XNode *e, const char *kind) {
+    for (int i = 0; i < e->nkids; i++) for (int k = 0; k < i; k++)
+        if (eq(e->kids[i]->name, kind) && eq(e->kids[k]->name, kind) && eq(xml_text(xml_child(e->kids[i], "Key")), xml_text(xml_child(e->kids[k], "Key")))) return 0;
+    return 1;
+}
+static VField *with_value(VEntry *e, const char *v) { for (int i = 0; i < e->nf; i++) if (eq(e->f[i].v, v)) return &e->f[i]; return NULL; }
+static void field_out(VEntry *e, VField *f) {
+    sm_free(f->k); sm_free(f->t); sm_free(f->l); sm_free(f->v);
+    memmove(f, f + 1, sizeof *f * (size_t)(e->f + --e->nf - f));
+}
+static void put_in(char **s, const char *v) { sm_free(*s); *s = sm_strdup(v); }
+
+/* Fields that say they are the same attribute of the entry: two of our note, or an entry with the same name more than once. Each
+ * one is itself: what is done to one is done to that one, and the others stay. */
+static void test_shared(void) {
+    enum { OTHER, GONE, LABEL, VALUE, TITLE, ALL_GONE, HOWS };
+    static const char *const names[] = { "Key", "Password", "UserName", "URL", "otp", "KP2A_URL", "TOTP Seed", "TOTP Settings", "TimeOtp-Period", "Title", "Name 2", "" };
+    static const char *const vals[] = { "GEZDGNBVGY3TQOJQ", "JBSWY3DPEHPK3PXP", "MFRGGZDFMZTWQ2LK" };
+    /* the same name three times */
+    for (int n = 0; names[n][0]; n++) for (int how = 0; how < HOWS; how++) for (int which = 0; which < 3; which++) {
+        KdbxDoc d, b;
+        VModel m, v;
+        char where[200] = "";
+        kdbxw_new(&d, "Root", NOW);
+        XNode *e = kdbxw_entry_add(kdbxw_top(&d), NULL, NOW);
+        if (strcmp(names[n], "Title")) kdbxw_str_set(e, "Title", "one", 0);
+        kdbxw_str_set(e, "Name", "aside", 0);
+        for (int i = 0; i < 3; i++) str_more(e, names[n], vals[i], i & 1);
+        kdbxw_str_set(e, "Last", "last", 0);
+        ok(!kmap_load(&m, &d) && m.n == 1, "load");
+        VEntry *x = m.e[0];
+        int seen = 0, title = eq(names[n], "Title"), seed = eq(names[n], "TOTP Seed");
+        for (int i = 0; i < 3; i++) seen += with_value(x, vals[i]) != NULL;
+        /* the first one is the title; or the code, whose value is an address */
+        ok(seen == (title || seed ? 2 : 3), "each one with its own value");
+        VField *f = with_value(x, vals[which]);
+        if (!f && seed && !which) for (int i = 0; i < x->nf; i++) if (eq(x->f[i].t, "totp")) f = &x->f[i];
+        ok(f || (title && !which), "there it is");
+        int gone = 0;
+        if (how == OTHER) put_in(&with_value(x, "last")->v, "new");
+        else if (how == TITLE) put_in(&x->title, "two");
+        else if (how == ALL_GONE) while (x->nf) field_out(x, x->f);
+        else if (f && how == GONE) { field_out(x, f); gone = 1; }
+        else if (f && how == LABEL) put_in(&f->l, "Aside");
+        else if (f && how == VALUE) { put_in(&f->v, "KRSXG5CTMVRXEZLU"); gone = 1; }
+        x->modified = NOW + 5;
+        ok(!kmap_store(&d, &m, NOW + 5), "store");
+        for (int i = 0; i < 3; i++) {
+            int stays = how == ALL_GONE ? title && !i : how == TITLE && title && !i ? 0 : !(gone && i == which);
+            /* a code given a name of its own is still the same code: an address, or the attribute it was */
+            if (values(e, "String", vals[i]) != stays && !(how == LABEL && i == which && (seed || eq(names[n], "otp")))) { ok(0, "what was done to one was done to that one"); printf("  %s %d %d: %s is there %d\n", names[n], how, which, vals[i], values(e, "String", vals[i])); }
+        }
+        ok(values(e, "String", "aside") == (how != ALL_GONE) && values(e, "String", "last") == (how != ALL_GONE && how != OTHER), "the rest");
+        ok(how == GONE || how == ALL_GONE || (title && !which && how != OTHER) || no_repeats(e, "String"), "each its own name");
+        ok(xml_child(e, "History") || (title && !which && (how == GONE || how == LABEL || how == VALUE)), "as it was, in its past");
+        if (xml_child(e, "History")) for (int i = 0; i < 3; i++) ok(values(xml_child(e, "History")->kids[0], "String", vals[i]) == 1, "all of it");
+        ok(!kmap_load(&v, &d), "load again");
+        ok(v.n == 1 && v.e[0]->nf == x->nf, "as many fields");
+        for (int i = 0; i < x->nf && i < v.e[0]->nf; i++) ok(eq(v.e[0]->f[i].v, x->f[i].v) || eq(x->f[i].t, "totp"), "and the same");
+        /* once more, now with our note */
+        ok(!file_trip(&d, &b) && !kmap_store(&b, &v, NOW + 9) && kdbxw_equal(&d, &b, where, sizeof where), "storing the view changes nothing");
+        if (where[0]) printf("  changed: %s\n", where);
+        vm_free(&m); vm_free(&v);
+        kdbxw_free(&d); kdbxw_free(&b);
+    }
+    /* our note gives two fields the same attribute */
+#define F(k, t, a) "{\"k\":\"" k "\",\"t\":\"" t "\",\"a\":\"" a "\"}"
+    static const struct { const char *note; const char *attr; int fields; } t[] = {
+        { F("c1", "text", "X") "," F("c2", "text", "X"), "X", 1 }, { F("c1", "hidden", "Password") "," F("password", "hidden", "Password"), "Password", 1 },
+        { F("totp", "totp", "otp") "," F("totp", "totp", "otp"), "otp", 1 }, { F("url", "url", "URL") "," F("url", "url", "URL"), "URL", 1 },
+        { F("c1", "text", "UserName") "," F("username", "text", "UserName"), NULL, 1 },
+        { F("c1", "text", "TOTP Seed") ",{\"k\":\"totp\",\"t\":\"totp\",\"w\":\"TOTP Seed\"}", "TOTP Seed", 1 },
+        { "{\"k\":\"totp\",\"t\":\"totp\",\"w\":\"TOTP Seed\"}," F("c1", "text", "TOTP Seed"), "TOTP Seed", 1 },
+        { F("c1", "text", "X") "," F("c2", "text", "X") "," F("c3", "text", "X"), "X", 1 } };
+#undef F
+    for (size_t i = 0; i < sizeof t / sizeof *t; i++) for (int how = 0; how < HOWS; how++) for (int which = 0; which < 2; which++) {
+        KdbxDoc d;
+        VModel m, v;
+        char note[400];
+        kdbxw_new(&d, "Root", NOW);
+        XNode *e = kdbxw_entry_add(kdbxw_top(&d), NULL, NOW);
+        kdbxw_str_set(e, "Title", "one", 0);
+        if (t[i].attr) kdbxw_str_set(e, t[i].attr, vals[0], 1);
+        kdbxw_str_set(e, "Last", "last", 0);
+        snprintf(note, sizeof note, "{\"v\":1,\"f\":[%s]}", t[i].note);
+        kdbxw_custom_set(e, "LordOS_Item", note);
+        ok(!kmap_load(&m, &d) && m.n == 1, "load");
+        VEntry *x = m.e[0];
+        ok(x->nf == t[i].fields + 1, "one field for each attribute");
+        VField *f = which < x->nf ? &x->f[which] : NULL;
+        int own = f && !eq(f->v, "last");
+        if (how == OTHER) put_in(&x->f[x->nf - 1].v, "new");
+        else if (how == TITLE) put_in(&x->title, "two");
+        else if (how == ALL_GONE) while (x->nf) field_out(x, x->f);
+        else if (how == GONE) field_out(x, f);
+        else if (how == LABEL) put_in(&f->l, "Aside");
+        else put_in(&f->v, "KRSXG5CTMVRXEZLU");
+        x->modified = NOW + 5;
+        ok(!kmap_store(&d, &m, NOW + 5) && !kmap_load(&v, &d), "store");
+        int gone = how == ALL_GONE || (own && (how == GONE || how == VALUE));
+        if (t[i].attr && !(how == LABEL && own)) ok(values(e, "String", vals[0]) == !gone, "the value is there once, unless it was taken away");
+        ok(v.e[0]->nf == x->nf && no_repeats(e, "String"), "as many fields");
+        for (int k = 0; k < e->nkids; k++) if (eq(e->kids[k]->name, "String")) {
+            const char *a = xml_text(xml_child(e->kids[k], "Key"));
+            ok(eq(a, "Title") || eq(a, "Last") || eq(a, "Aside") || eq(a, "otp") || eq(a, "TOTP Settings") || eq(a, "KP2A_URL") || eq(a, "UserName") || eq(a, "Password") || (t[i].attr && eq(a, t[i].attr)), "no other name");
+        }
+        vm_free(&m); vm_free(&v);
+        kdbxw_free(&d);
+    }
+}
+
+/* the same with attachments; and a 2FA code that stops being kept the older way beside another code */
+static void test_shared_more(void) {
+    static const char *const data[] = { "a", "b", "b" };
+    for (int which = 0; which < 4; which++) {
+        KdbxDoc d;
+        VModel m, v;
+        kdbxw_new(&d, "Root", NOW);
+        XNode *e = kdbxw_entry_add(kdbxw_top(&d), NULL, NOW);
+        kdbxw_str_set(e, "Title", "one", 0);
+        for (int i = 0; i < 3; i++) {
+            ok(!kdbxw_attach(&d, e, "(more)", (const uint8_t *)data[i], 1, 0), "attached");
+            for (int k = 0; k < e->nkids; k++) if (eq(e->kids[k]->name, "Binary") && eq(xml_text(xml_child(e->kids[k], "Key")), "(more)")) kdbxw_child_set(e->kids[k], "Key", "scan.png");
+        }
+        ok(!kmap_load(&m, &d) && m.e[0]->natt == 3, "three with one name");
+        VEntry *x = m.e[0];
+        if (which < 3) { sm_free(x->att[which].name); sm_free(x->att[which].mime); memmove(x->att + which, x->att + which + 1, sizeof *x->att * (size_t)(2 - which)); x->natt--; }
+        else {                                               /* and one more */
+            att(&d, x, "scan.png", "image/png", "c");
+            ok(kmap_fit_att(x, 3) == 1 && eq(x->att[3].name, "scan (2).png"), "beside the ones there");
+            kmap_set_bin(&x->att[3], x->id, (const uint8_t *)"c", 1, kmap_bin(&x->att[3]));
+        }
+        ok(!kmap_store(&d, &m, NOW + 5) && !kmap_load(&v, &d) && v.e[0]->natt == x->natt, "store");
+        for (int i = 0; i < x->natt && i < v.e[0]->natt; i++) { size_t l = 0; void *dr; const uint8_t *p = get(&d, &v.e[0]->att[i], &l, &dr); ok(p && l == 1 && *p == (which == 3 ? "abbc" : which ? "ab" : "bb")[i], "the ones that stay"); }
+        vm_free(&m); vm_free(&v);
+        kdbxw_free(&d);
+    }
+    for (int how = 0; how < 3; how++) {
+        KdbxDoc d;
+        VModel m, v;
+        kdbxw_new(&d, "Root", NOW);
+        XNode *e = kdbxw_entry_add(kdbxw_top(&d), NULL, NOW);
+        kdbxw_str_set(e, "Title", "one", 0); kdbxw_str_set(e, "TOTP Seed", "GEZDGNBVGY3TQOJQ", 1);
+        ok(!kmap_load(&m, &d) && m.e[0]->nf == 1, "a code");
+        VEntry *x = m.e[0];
+        char *was = sm_strdup(x->f[0].v);
+        if (how) x->f = sm_realloc(x->f, sizeof *x->f * 2), x->f[x->nf++] = (VField){ .k = sm_strdup("c1"), .t = sm_strdup(how == 1 ? "totp" : "text"), .l = sm_strdup("TOTP Settings"), .v = sm_strdup("KRSXG5CTMVRXEZLU") };
+        if (how == 1) { VField f = x->f[0]; x->f[0] = x->f[1]; x->f[1] = f; }
+        VField *c = &x->f[how == 1];
+        if (!how) put_in(&c->l, "My code");                  /* given a name: the code is the same */
+        if (how == 1) put_in(&c->v, "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&algorithm=SHA256");       /* which the older way has no place for */
+        ok(!kmap_store(&d, &m, NOW + 5) && !kmap_load(&v, &d) && v.e[0]->nf == x->nf && no_repeats(e, "String"), "store");
+        VEntry *y = v.e[0];
+        if (!how) ok(eq(y->f[0].v, was) && eq(y->f[0].l, "My code"), "not lost");
+        if (how == 1) ok(strstr(y->f[0].v, "KRSXG5CTMVRXEZLU") && strstr(y->f[1].v, "JBSWY3DPEHPK3PXP"), "both codes");
+        if (how == 2) ok(eq(kdbxw_str(e, "TOTP Seed", NULL), "GEZDGNBVGY3TQOJQ") && !kdbxw_str(e, "TOTP Settings", NULL) && eq(y->f[0].v, was) && eq(y->f[1].v, "KRSXG5CTMVRXEZLU"), "another field isn't its settings");
+        sm_free(was);
+        vm_free(&m); vm_free(&v);
+        kdbxw_free(&d);
+    }
+    static const char *const odd[] = { "", "not a secret!" };
+    for (int i = 0; i < 2; i++) {
+        KdbxDoc d;
+        kdbxw_new(&d, "Root", NOW);
+        XNode *e = kdbxw_entry_add(kdbxw_top(&d), NULL, NOW);
+        kdbxw_str_set(e, "Title", "one", 0); kdbxw_str_set(e, "otp", "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP", 1);
+        edit_one(&d, "one", "totp", odd[i]);
+        ok(eq(kdbxw_str(e, "otp", NULL), odd[i]), "what isn't a code isn't made one");
+        kdbxw_free(&d);
+    }
+    /* and with no memory at each step: it says so, and what is in the document isn't saved */
+    int refused = 0;
+    for (long k = 1; k < 100000; k++) {
+        KdbxDoc d;
+        VModel m;
+        kdbxw_new(&d, "Root", NOW);
+        XNode *e = kdbxw_entry_add(kdbxw_top(&d), NULL, NOW);
+        kdbxw_str_set(e, "Title", "one", 0);
+        for (int i = 0; i < 3; i++) { str_more(e, "Key", i ? i == 1 ? "b" : "c" : "a", 0); str_more(e, "Password", i ? "q" : "p", 1); }
+        ok(!kmap_load(&m, &d), "load");
+        put_in(&with_value(m.e[0], "b")->l, "Renamed");
+        field_out(m.e[0], with_value(m.e[0], "a"));
+        extern long sm_test_fail;
+        sm_test_fail = k;
+        int r = kmap_store(&d, &m, NOW + 5), spent = !sm_test_fail;
+        sm_test_fail = 0;
+        refused += r != 0;
+        if (spent != (r != 0)) ok(0, "said");
+        vm_free(&m);
+        kdbxw_free(&d);
+        if (!spent) break;
+    }
+    ok(refused > 50, "without memory it isn't saved");
+}
+
 /* what 0.8.10.5 left of a 2FA code goes back to how it was, once, when the vault is next saved; and nothing the person did does */
 static void test_repair(void) {
 #define NOTE(a) "{\"v\":1,\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"a\":\"Password\"},{\"k\":\"totp\",\"t\":\"totp\",\"a\":\"" a "\"}]}"
@@ -831,6 +1037,7 @@ static void test_both_pasts(void) {
 }
 
 int main(int argc, char **argv) {
+    if (argc > 1 && !strcmp(argv[1], "shared")) { test_shared(); test_shared_more(); printf("shared: %d/%d\n", total - fails, total); return fails ? 1 : 0; }
     if (argc > 1) { test_ids(atoi(argv[1])); printf("case %s: %d/%d\n", argv[1], total - fails, total); return fails ? 1 : 0; }
     for (int i = 0; i < 3; i++) test_ids(i);
     test_round();
@@ -838,6 +1045,8 @@ int main(int argc, char **argv) {
     test_memory_ends();
     test_foreign();
     test_kept();
+    test_shared();
+    test_shared_more();
     test_repair();
     test_fit();
     test_merge();
