@@ -26,6 +26,8 @@ int softfido_pair(const char *pin, const char *seed, pid_t pid[2]);
 extern int softfido_pull;
 static int fails, total;
 #define CHECK(ok, ...) do { total++; if (!(ok)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); fflush(stdout); } } while (0)
+static double secs(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
+static const uint8_t *k_of(const BkoUse *u) { return u->k.keys[0]; }
 #define PW "correct horse 1"
 #define PW2 "otra cosa ñandú 2"
 #define PIN "yz-PIN-one"
@@ -363,7 +365,7 @@ static void third(const char *T, const char *disk) {
     planted(disk, sid, 9, PW2);
     bko_lock();
     was = count("ls '%s'", disk);
-    ASK("other-way", .what = BKO_OPEN, .set = sid, .folder = disk, .proof = "password", .proof_password = PW2);
+    ASK("not-ours", .what = BKO_OPEN, .set = sid, .folder = disk, .proof = "password", .proof_password = PW2);
     CHECK(!bko_is_open(sid) && strstr(sets_(), "\"n\":7,") && strstr(sets_(), "\"both\"") && count("ls '%s'", disk) == was, "theirs opened with the password, and nothing of it is taken: %s", sets_());
     ASK("done", .what = BKO_OPEN, .set = sid, .folder = disk, .proof = "both", .proof_password = PW2);
     CHECK(strstr(sets_(), "\"n\":7,") && opens() == 5, "with both, ours: %s", sets_());
@@ -595,8 +597,6 @@ static void old_and_new(const char *T, const char *own) {
     close(d);
 }
 
-static double secs(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
-static const uint8_t *k_of(const BkoUse *u) { return u->k.keys[0]; }
 
 int main(int argc, char **argv) {
     blind = argc == 5 && *argv[4];

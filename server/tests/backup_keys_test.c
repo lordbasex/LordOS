@@ -1067,8 +1067,14 @@ static void folder_wrong(void) {
     CHECK(!num_("unread") && count_of(enc_) == n + 1, "read again, by itself: unread %d, count %d of %d", num_("unread"), count_of(enc_), n + 1);
     /* its end is cut, and its head and its list are right: what is left of it is only known by opening it. Shut, it isn't deleted; open, it is */
     free(sh("truncate -s -40 '%s/backups/%s.use'; cp -a '%s/backups' '%s/cut'", at_disk, id, at_disk, T));
-    look_again();
+    char note[PATH_MAX + 8];                    /* (it is seen when room is freed) */
+    pthread_mutex_lock(&mu);
+    snprintf(note, sizeof note, "%s/sweep", dest_of(NULL, enc_)->kstate);
+    pthread_mutex_unlock(&mu);
+    fclose(fopen(note, "w"));
+    CHECK(!*(no = run_at("Personal", enc_)), "backups go on: %s", no);
     backup_away();
+    look_again();
     quiet_(20);
     e[0] = 0;
     CHECK(!strcmp(bad_(), id) && !strcmp(bad_left(), "unknown"), "shut: damaged '%s', '%s'", bad_(), bad_left());
