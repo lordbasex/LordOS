@@ -804,7 +804,7 @@ memory above 4 GB, which among these Macs, as far as we know, only the Mac Pro a
 - **On the ISO,** the menu adds it when GRUB says it is the 32-bit EFI one (`$grub_platform` is `efi` and `$grub_cpu` is `i386`), to every entry. GRUB knows
   it from its own build, so no 64-bit EFI and no BIOS can get it.
 - **On the installed system,** the installer's root side writes it in `GRUB_CMDLINE_LINUX` in `/etc/default/grub`, by the same rule as everything else here. That is where
-  `update-grub` reads it at each kernel update, for the recovery entries too.
+  `update-grub` reads it at each kernel update, for the recovery entries too. It is the person's file: LordOS doesn't write it again, nor put the option back if they take it out.
 - **Why not `nokaslr`:** it also avoids the panic, by a fixed place low in memory. But it takes a protection away from the kernel, and the wrong map of the second fault stays, for
   every later call to the firmware. No other option of Linux is narrower: none limits only where the kernel goes, and none fixes the map.
 
@@ -923,7 +923,6 @@ the new installer, menu and loaders in it, not with a whole `build.sh`, which is
 | `efi=noruntime` in the installed `/etc/default/grub` and boot menu | yes, on every entry, the recovery ones too | nowhere | nowhere |
 | The command line of the installed system's first start, from its journal | with the option | without it | without it |
 | Starts from the disk, with empty firmware variables | yes, to the desktop | yes, to the desktop | yes, to the desktop |
-| The kernel's package configured again, after taking the option out of the boot menu's file | the option is back on every entry | not repeated | not repeated |
 | GRUB's package installed again, after deleting its loaders | writes them back | not repeated | not repeated |
 | Kernel 7.3.8 from backports, and a restart | starts with it | not repeated | not repeated |
 
@@ -936,9 +935,18 @@ clusters for its size, our mistake in making them) and stopped in the firmware's
 **Another system's `EFI/BOOT`** (the same kind of disk, with another `BOOTIA32.EFI` there): the dry run and the real install were both refused with the same
 sentence, and the whole disk had the same SHA-256 afterwards.
 
-**Updates** (the whole-disk install and the first two disks above, with the option taken out of the boot menu's file by hand each time, so that it can only come back from
-`/etc/default/grub`): after configuring the kernel's package again, and then GRUB's, all 4 entries had it, the recovery one too. GRUB's package wrote the loaders again and
-left `EFI/APPLE` as it was. The whole-disk one then started to the desktop, 3 of 3 times.
+**Updates and the person's own changes** (the whole-disk install, 3 GB). `/etc/default/grub` was edited as a person would (another kernel option added, the menu's wait changed), and
+then Debian's packages were installed with `dpkg`: a new kernel (7.3.8, from backports) and GRUB's three.
+
+| What was done | `efi=noruntime` in the boot menu | The person's changes |
+|---|---|---|
+| a new kernel installed | on all 6 entries, the new kernel's and the recovery ones too | on all 6 |
+| GRUB's packages installed again | on all 6 | on all 6 |
+| the person takes the option out of `/etc/default/grub`; both again | gone, and **nothing puts it back** | on all 6 |
+| the person writes it back and runs `update-grub` | on all 6 | on all 6 |
+
+Then it started with the new kernel, 5 of 5 times to the desktop. So whoever edits that file should leave `efi=noruntime` in `GRUB_CMDLINE_LINUX` on these computers: without it, starts can stop again. On the two disks
+beside another system, configuring both packages again also brought the option back to all 4 entries, wrote GRUB's loaders again and left `EFI/APPLE` as it was.
 
 **Restarting and turning off** from the live system with the option: both work through ACPI in QEMU.
 
