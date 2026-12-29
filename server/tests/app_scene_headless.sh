@@ -97,7 +97,7 @@
 # cube_flat_scene (the desktop cube on the CPU path, sdk/cubeflat.js: a switch held at a quarter, half and three quarters
 # of the turn, both faces drawn, then at rest; a device too slow for it gets the slide; run it in en, es and ar).
 # cube_shell_scene (the desktop cube: the Cube theme's own shell, its pills with four desktops in the pager, the reef, glass
-# windows, a switch with Cube chosen but no lord.cube, and Settings → Desktop & Dock's Desktop cube rows; needs
+# windows, a switch with Cube chosen but no GPU, and Settings → Desktop & Dock's Desktop cube rows; needs
 # LordOS-themes-official's cube/ in themes/cube; run it in en dark and light, es and ar).
 # android_ux_scene (Android apps on LordOS, LordOS-bridge docs/ANDROID.md §3.1/§3.2: made-up apps in the launcher's
 # "Android apps" section and chip, their squircle icons with the "A" badge in the Dock, the Store's section over a made-up
