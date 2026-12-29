@@ -936,7 +936,7 @@ clusters for its size, our mistake in making them) and stopped in the firmware's
 sentence, and the whole disk had the same SHA-256 afterwards.
 
 **Updates and the person's own changes** (the whole-disk install, 3 GB). `/etc/default/grub` was edited as a person would (another kernel option added, the menu's wait changed), and
-then Debian's packages were installed with `dpkg`: a new kernel (7.3.8, from backports) and GRUB's three.
+then Debian's packages were installed with `dpkg`: a new kernel (7.3.8, from backports) and GRUB's three (the same version again: Debian had no newer one). LordOS's own update screen wasn't used.
 
 | What was done | `efi=noruntime` in the boot menu | The person's changes |
 |---|---|---|
@@ -945,7 +945,7 @@ then Debian's packages were installed with `dpkg`: a new kernel (7.3.8, from bac
 | the person takes the option out of `/etc/default/grub`; both again | gone, and **nothing puts it back** | on all 6 |
 | the person writes it back and runs `update-grub` | on all 6 | on all 6 |
 
-Then it started with the new kernel, 5 of 5 times to the desktop. So whoever edits that file should leave `efi=noruntime` in `GRUB_CMDLINE_LINUX` on these computers: without it, starts can stop again. On the two disks
+Then it started 5 of 5 times to the desktop, and in one more start the running system said 7.3.8, with both options in its command line. So whoever edits that file should leave `efi=noruntime` in `GRUB_CMDLINE_LINUX` on these computers: without it, starts can stop again. On the two disks
 beside another system, configuring both packages again also brought the option back to all 4 entries, wrote GRUB's loaders again and left `EFI/APPLE` as it was.
 
 **Restarting and turning off** from the live system with the option: both work through ACPI in QEMU.
