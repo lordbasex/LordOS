@@ -81,7 +81,7 @@ export function saveStep(s, e) {
   if (e.t === 'look') {
     const v = e.vaults;
     if (v.failed && several(s.vaults)) return s;
-    const to = s.to !== null && has(v, s.to) ? s.to : s.lost ? (has(v, s.lost.no) ? s.lost.no : null) : saveVault(v);
+    const to = s.to !== null && has(v, s.to) ? s.to : s.lost ? (has(v, s.lost.no) ? s.lost.no : null) : s.hang && has(v, s.hang.no) ? s.hang.no : saveVault(v);      // the one that may have it already, before another
     return { ...s, vaults: v, to };
   }
   if (e.t === 'choose') return s.busy || !s.vaults || !has(s.vaults, e.no) ? s : { ...s, to: e.no, bad: false };

@@ -66,6 +66,7 @@ eq('only one of several open: it is named', [picked(run(look(one))), several(run
 const slow = run(look(open), send, said(2, 'late'));
 eq('no answer: it may be saved, not that it isn\'t', [picked(slow), said_(slow)], [[2, null, false], [['mayBeSaved', 'Work']]]);
 eq('another one chosen meanwhile: it may be in both', said_(run(look(open), send, said(2, 'late'), { t: 'choose', no: 0 })), [['both', 'Work']]);
+eq('whoever watched has gone: the one that may have it, not the last one used', ((s) => [s.to, said_(s)])(run(look(open), { t: 'choose', no: 0 }, send, said(0, 'late'), { t: 'watched' }, look(open))), [0, [['mayBeSaved', 'Personal']]]);
 eq('the answer that comes later', [run(look(open), send, said(2, 'late'), said(2, 'ok')).done, said_(run(look(open), send, said(2, 'late'), said(2, 'io')))], [true, [['failed']]]);
 eq('and when it comes on the way to another', [run(look(open), send, said(2, 'late'), { t: 'choose', no: 0 }, send, said(2, 'ok')).done, picked(run(look(open), send, said(2, 'late'), { t: 'choose', no: 0 }, send, said(2, 'locked')))], [true, [0, 0, false]]);
 const shut = run(look(open), send, said(2, 'locked'));

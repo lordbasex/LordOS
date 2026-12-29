@@ -182,6 +182,7 @@
     F.lock(1);
     await press(t('passwords.saveOffer.save'));
     await wait('it was locked: said', () => has(t('passwords.fill.notSaved', { name: 'Trabajo' })) && called('keepSave')[1] === 1);
+    await wait('and it isn\'t one to choose any more', () => !has('Trabajo') && has('Personal'), 30);
     await shot(12, 'a sign-in, not saved');
     await press('Personal');
     await press(t('passwords.saveOffer.save'));
