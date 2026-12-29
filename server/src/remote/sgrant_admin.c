@@ -56,8 +56,8 @@ void sgrant_act(const AdminReq *r, const char *arg, size_t len) {
     }
     char path[96];
     sg_path(r->uid, path, sizeof path);
-    sg_load(path, &st);                 /* no file, or a damaged one: starts empty */
-    if (sg_set(&st, id, exe, p, s) || save(r)) { admin_err("share.grantFailed", NULL); return; }
+    /* no file, or a damaged one: starts empty. One that can't be read now isn't written over: it has the others' answers */
+    if (sg_load(path, &st) == -2 || sg_set(&st, id, exe, p, s) || save(r)) { admin_err("share.grantFailed", NULL); return; }
     admin_ok("share.granted", NULL);
 }
 
@@ -69,8 +69,8 @@ void sgrant_act_forget(const AdminReq *r, const char *arg, size_t len) {
     if (!sg_id_valid(id) && !sg_whole_id_valid(id)) { admin_err("share.badGrant", NULL); return; }
     char path[96];
     sg_path(r->uid, path, sizeof path);
-    sg_load(path, &st);
+    int unread = sg_load(path, &st) == -2;
     sg_forget(&st, id);
-    if (save(r)) { admin_err("share.grantFailed", NULL); return; }
+    if (unread || save(r)) { admin_err("share.grantFailed", NULL); return; }
     admin_ok("share.granted", NULL);
 }

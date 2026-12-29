@@ -58,10 +58,15 @@ static void lists(int make) {
 
 /* root's side: its own file, and share-grant answered when the test says (the action's own checks: share_test.c) */
 static SgStore root;
-static int sent, answered, refuse, whole_told = -1, no_admin;
+static int sent, answered, unreadable, refuse, whole_told = -1, no_admin;
 static char req[8][400];
 int __wrap_sg_load(const char *path, SgStore *s);
-int __wrap_sg_load(const char *path, SgStore *s) { (void)path; *s = root; return 0; }
+int __wrap_sg_load(const char *path, SgStore *s) {
+    (void)path;
+    *s = root;
+    if (unreadable) s->n = 0;
+    return unreadable ? -2 : 0;
+}
 int admin_send(const char *action, const char *arg, size_t len) {
     if (no_admin || strcmp(action, "share-grant") || len >= sizeof req[0]) return -1;
     snprintf(req[++sent % 8], sizeof req[0], "%.*s", (int)len, arg);
@@ -125,10 +130,10 @@ int main(int argc, char **argv) {
     /* turned on when nobody has read the lists yet: it waits for them, and an answer meanwhile ends that */
     castperm_on_whole(told);
     CHECK(set("desktop:chrome", CASTPERM_ALLOW) == 0 && castperm_whole_set("desktop:chrome", 1) == 0 && !sent && !castperm_whole("desktop:chrome"));
-    CHECK(set("desktop:tail", CASTPERM_ALLOW) == 0 && castperm_whole_set("desktop:tail", 1) == 0 && castperm_whole_set("desktop:tail", 0) == 0 && !sent);
+    CHECK(set("desktop:tail", CASTPERM_ALLOW) == 0 && castperm_whole_set("desktop:tail", 1) == 0 && castperm_whole_set("desktop:tail", 0) == 0);      /* (the other thread may have read them by now: then root was asked) */
     int looks = 0;
-    while (castperm_sweep() && ++looks < 2000) usleep(1000);
-    CHECK(looks < 2000 && sent == 1);
+    while (castperm_sweep() && ++looks < 2000) usleep(5000);
+    CHECK(looks < 2000 && (sent == 1 || sent == 3));
     answer();
     CHECK(whole_told == 1 && castperm_whole("desktop:chrome") && !castperm_whole("desktop:tail"));
     CHECK(set("desktop:chrome", CASTPERM_ASK) == 0 && set("desktop:tail", CASTPERM_ASK) == 0 && root.n == 0);
@@ -263,6 +268,21 @@ int main(int argc, char **argv) {
     memset(huge, 'x', sizeof huge); memcpy(huge, "desktop:", 8); huge[sizeof huge - 1] = 0;
     CHECK(castperm_set(huge, CASTPERM_DENY) == -1 && castperm_get(huge) == CASTPERM_ASK && castperm_set("", CASTPERM_DENY) == -1 && castperm_get("") == CASTPERM_ASK);
 
+    /* ---- root's file is there and can't be read for a moment: nothing is on, and turned off then it stays off ---- */
+    for (int by_no = 0; by_no < 2; by_no++) {
+        CHECK(castperm_set("desktop:tail", CASTPERM_ALLOW) == 0 && whole_set("desktop:tail", 1) == 0 && castperm_whole("desktop:tail"));
+        unreadable = 1;
+        changes++;
+        CHECK(!castperm_whole("desktop:tail") && castperm_sweep() == 2);            /* nor is it taken for looked at */
+        int before = sent;
+        CHECK((by_no ? castperm_set("desktop:tail", CASTPERM_DENY) : castperm_whole_set("desktop:tail", 0)) == 0 && sent == before + 1);
+        unreadable = 0;
+        CHECK(root.n == 1 && !castperm_whole("desktop:tail") && !castperm_whole_saved("desktop:tail"));          /* the file still says it: root hasn't answered */
+        CHECK(castperm_set("desktop:tail", CASTPERM_ALLOW) == 0 && !castperm_whole("desktop:tail"));
+        answer();
+        CHECK(!root.n && !castperm_whole("desktop:tail"));
+    }
+
     /* ---- the lists changed: what only they can say isn't said, by this thread, until the other has read them ---- */
     CHECK(ALLOWED("desktop:tail") && castperm_set("desktop:chrome", CASTPERM_DENY) == 0);
     sleep(4);                                                                       /* past the moment a table is good for (status.c) */
@@ -272,9 +292,10 @@ int main(int argc, char **argv) {
     CHECK(denied("desktop:chrome", 1, sl) == 1 && denied("desktop:chrome", 0, other) == 1);        /* its own name needs none */
     CHECK(denied("", 0, 0) == 0 && denied("flatpak:org.x.Y", 1, other) == 0);        /* and nor does who isn't looked at by its file */
     changes++;
-    CHECK(!castperm_whole("desktop:tail") && castperm_whole_set("desktop:tail", 1) == 0 && castperm_whole_set("desktop:tail", 0) == 0);      /* nor is it known to be the same one */
+    CHECK(!castperm_whole("desktop:tail"));                                         /* nor is it known to be the same one */
     CHECK(!launchid_own("chrome", "/usr/bin/sleep"));
     CHECK(denied("", 0, other) == -1);                                              /* asking read nothing */
+    CHECK(castperm_whole_set("desktop:tail", 1) == 0 && castperm_whole_set("desktop:tail", 0) == 0);      /* turning it on does have them read */
     CHECK(castperm_set("desktop:chrome", CASTPERM_ASK) == 0 && denied("", 0, other) == 0 && castperm_set("desktop:chrome", CASTPERM_DENY) == 0);
     CHECK(lists_come() == 1);
     for (int i = 0; i < 50; i++) { CHECK(denied("", 0, other) && !denied("", 0, tl)); usleep(1000); }

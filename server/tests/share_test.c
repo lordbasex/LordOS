@@ -393,6 +393,11 @@ static void test_whole(void) {
     CHECK(DEB("none") && DEB("gone") && DEB("../c") && sg_deb_of(info, apps, getuid() + 1, "c", got, sizeof got) && sg_deb_of("/nonexistent", apps, getuid(), "c", got, sizeof got) && sg_deb_of(info, apps, getuid(), "c", got, 5));
     snprintf(p, sizeof p, "%s/c.desktop", apps);
     CHECK(!chmod(p, 0664) && DEB("c") && !chmod(p, 0644) && !DEB("c"));
+    /* the store: there is none, one that is no use, and one that is there and can't be read now */
+    r.n = 1;
+    CHECK(sg_load("/nonexistent/1000.json", &r) == -1 && !r.n);
+    CHECK(sg_load("/etc/passwd", &r) == -1 && !r.n);
+    if (geteuid()) CHECK(!chmod(p, 0) && sg_load(p, &r) == -2 && !r.n && !chmod(p, 0644));
     put(info, "other.list", line);
     CHECK(DEB("c"));                                                    /* two say it is theirs */
     snprintf(line, sizeof line, "%s/other.list", info);

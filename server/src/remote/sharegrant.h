@@ -49,7 +49,8 @@ void sg_forget(SgStore *s, const char *id);
 
 /* <SG_DIR>/<uid>.json */
 void sg_path(uid_t uid, char *out, size_t n);
-/* Reads the store: only a regular file owned by root, not writable by group or others. 0, or -1 (empty store). */
+/* Reads the store: only a regular file owned by root, not writable by group or others. 0; -1 there is none, or it is
+ * damaged (both count as empty); -2 it is there and couldn't be read now: what it says isn't known. The store is empty then too. */
 int sg_load(const char *path, SgStore *s);
 /* What brought a launcher's entry: "deb:<package>" when <apps>/<name>.desktop is a regular file of that owner that nobody
  * else can write, and exactly one package's list in <info> has it. 0, or -1. */

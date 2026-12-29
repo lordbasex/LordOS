@@ -72,11 +72,12 @@ static int installed(const char *who, char *out, size_t n) {
 }
 
 /* What was installed when the person turned it on, from root's file; NULL: it isn't on there. */
+static int unread;                              /* the last time, the file was there and couldn't be read */
 static const SgStore *whole_store(void) {
     static SgStore s;
     char path[96];
     sg_path(getuid(), path, sizeof path);
-    sg_load(path, &s);
+    unread = sg_load(path, &s) == -2;
     return &s;
 }
 static const char *whole_tie(const char *who) {
@@ -165,7 +166,7 @@ int castperm_whole_set(const char *who, int on) {
     if (!castperm_name_ok(who)) return -1;
     want_drop(who);
     if (!on) {
-        if (!whole_tie(who) && asked_find(who) < 0) return 0;
+        if (!whole_tie(who) && !unread && asked_find(who) < 0) return 0;       /* couldn't be read: it may be on there */
         if (off_find(who) < 0) { if (noff < OFF_MAX) snprintf(whole_off[noff++], sizeof whole_off[0], "%s", who); else off_all = 1; }
         return whole_ask(who, 0, NULL);
     }
@@ -191,10 +192,10 @@ int castperm_sweep(void) {
     if (swept_once && at == swept_at) return wants;
     static SgStore all;                      /* asking changes what whole_store holds */
     all = *whole_store();
-    int any = 0;
+    int any = unread;
     for (int i = 0; i < all.n; i++) any |= all.e[i].perm == SG_WHOLE;
     if (any && now_ms() < next) return wants ? wants : 2;
-    if (any && !castperm_ready()) {         /* while dpkg works they are stale as soon as they are read: once a second */
+    if (unread || (any && !castperm_ready())) {         /* while dpkg works they are stale as soon as they are read: once a second */
         next = now_ms() + 1000;
         return wants ? wants : 2;
     }

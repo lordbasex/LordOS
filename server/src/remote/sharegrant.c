@@ -3,6 +3,7 @@
 #include "../sec/json.h"
 
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -146,14 +147,14 @@ void sg_path(uid_t uid, char *out, size_t n) { snprintf(out, n, SG_DIR "/%u.json
 int sg_load(const char *path, SgStore *s) {
     s->n = 0;
     int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-    if (fd < 0) return -1;
+    if (fd < 0) return errno == ENOENT || errno == ELOOP ? -1 : -2;
     struct stat st;
     char *b = NULL;
     int r = -1;
-    if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == 0 && !(st.st_mode & 022) && st.st_size > 0 && st.st_size <= SG_FILE_MAX &&
-        (b = malloc((size_t)st.st_size))) {
-        ssize_t got = read(fd, b, (size_t)st.st_size);
-        if (got == st.st_size) r = sg_parse(b, (size_t)got, s);
+    if (fstat(fd, &st)) r = -2;
+    else if (S_ISREG(st.st_mode) && st.st_uid == 0 && !(st.st_mode & 022) && st.st_size > 0 && st.st_size <= SG_FILE_MAX) {
+        ssize_t got = (b = malloc((size_t)st.st_size)) ? read(fd, b, (size_t)st.st_size) : -1;
+        r = got == st.st_size ? sg_parse(b, (size_t)got, s) : -2;      /* it is replaced whole, never cut: a short read is a failed one */
     }
     free(b);
     close(fd);
