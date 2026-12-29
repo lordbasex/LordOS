@@ -629,6 +629,7 @@ int  hands_agent_owns_input(void);
 int  hands_agent_recent(void);
 /* seconds since an agent last acted (a click, keys, a value set, a window opened; never a read), < 0 never (droid/droidagent.h) */
 double hands_agent_age(void);
+double hands_press_age(void);               /* the same of the person's last click or key, a remote viewer's too (not motion) */
 /* what is delivered now is an agent's input to an Android window that droid_gate has just let through */
 int  hands_droid_passed(void);              /* and at this very moment every layer of it is still that app's */
 const char *hands_droid_passed_pkg(void);   /* its package */

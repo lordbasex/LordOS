@@ -21,18 +21,26 @@ import { onVaultEvent, vaultRequest } from './vault.js';
 import { oneLine, extraOf, loginRows } from './webpwmodel.js';
 
 const sheet = createStore(null);         // lord-server's question
+const blamed = createStore(null);        // { browser, n }: nothing was given, because an agent used the mouse or the keyboard
 const opening = createStore(null);       // { browser, host }: a browser asked to open Passwords, and it is locked
 
 const api = () => (typeof lord !== 'undefined' && lord.webpw && typeof lord.webpw.sheet === 'function' ? lord.webpw : null);
 const refresh = () => { let q = null; try { q = api()?.sheet() || null; } catch (e) { q = null; } sheet.set(q); };
 
-let timer = null;
+let timer = null, blamedTimer = null;
+const closeBlamed = () => { clearTimeout(blamedTimer); blamedTimer = null; blamed.set(null); };
 const closeOpening = () => { clearTimeout(timer); timer = null; opening.set(null); };
 
 if (typeof globalThis !== 'undefined') {
   globalThis.__lordWebpw = (m) => {
     if (!m || typeof m !== 'object') return;
     if (m.ev === 'sheet') { refresh(); return; }
+    if (m.ev === 'agent') {
+      blamed.set({ browser: oneLine(m.browser), n: (blamed.get()?.n || 0) + 1 });
+      clearTimeout(blamedTimer);
+      blamedTimer = setTimeout(closeBlamed, 12000);
+      return;
+    }
     if (m.ev !== 'open') return;
     // Passwords' own window, where the vault is opened with the password or the security key: the browser has no part in it
     const from = wm.focused();
@@ -206,8 +214,10 @@ function Save({ q }) {
       h(Row, null, never, later, anew(true)));
   }
   const which = list.length > 1 || list[0].other;
+  // the browser isn't told that it is there (not before a yes here): the person is
+  const changed = t(which ? 'passwords.web.save.whichBody' : 'passwords.web.save.changeBody', { browser, host });
   return h(Modal, { q, browser },
-    h(Title, { sub: t(which ? 'passwords.web.save.whichBody' : 'passwords.web.save.changeBody', { browser, host }) }, t(cur ? 'passwords.web.save.change' : 'passwords.web.save.title')),
+    h(Title, { sub: user && !list[0].other ? `${t('passwords.web.save.have')} ${changed}` : changed }, t(cur ? 'passwords.web.save.change' : 'passwords.web.save.title')),
     h(ScrollView, { style: { maxHeight: 260 } }, h(View, { style: { gap: 8 } }, list.map((l) => h(Login, { key: l.id, l, on: which && l.id === sel, onClick: which ? () => setSel(l.id) : undefined })))),
     cur ? h(Note, null, t('passwords.web.save.past')) : null,
     h(Row, null, cur ? null : never, later, user ? anew(!cur, true) : null,
@@ -235,6 +245,15 @@ function Opening({ o }) {
     h(Row, null, h(Btn, { label: t('passwords.close'), onClick: closeOpening })));
 }
 
+// An agent used this computer a moment ago, so what a browser asked wasn't answered: the person sees why, and how to stop it
+function Blamed({ browser }) {
+  const { t } = useLocale();
+  return h(Beside, { browser },
+    h(Title, { sub: t('passwords.web.agent.body') }, t('passwords.web.agent.title', { browser })),
+    h(Note, null, t('passwords.web.agent.hint', { stop: t('hands.banner.stop') })),
+    h(Row, null, h(Btn, { label: t('passwords.close'), onClick: closeBlamed })));
+}
+
 // Mounted in the shell with the other system prompts: the questions
 export function WebPwPrompt() {
   const q = useStore(sheet);
@@ -246,8 +265,9 @@ export function WebPwPrompt() {
 // Mounted in the `agent` layer: like the others in the system band, but it leaves the keyboard where it is. The code is
 // typed in the browser with its window in view, and the vault's password in Passwords'.
 export function WebPwCard() {
-  const q = useStore(sheet), o = useStore(opening);
+  const q = useStore(sheet), o = useStore(opening), b = useStore(blamed);
   useEffect(() => (o ? watchOpening(o) : undefined), [o]);           // here: LordOS's next question may come before the vault's word
   if (q) return q.kind === 'pair' ? h(Pair, { q, key: q.n }) : null;
+  if (b) return h(Blamed, { browser: b.browser });
   return o ? h(Opening, { o, key: `${o.browser} ${o.host}` }) : null;
 }

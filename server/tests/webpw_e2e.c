@@ -36,9 +36,11 @@ static int is_agent;
 static int agent(void) { return is_agent; }
 static int was_agent;
 static int lately(void) { return is_agent || was_agent; }
+static int has_pressed, nagent;
+static int pressed(void) { return has_pressed; }
 static char ev[1024], clip[256];
 static int nsheet, nopen, clip_s;
-static void event(const char *j) { if (strstr(j, "\"ev\":\"sheet\"")) nsheet++; else { nopen++; snprintf(ev, sizeof ev, "%s", j); } }
+static void event(const char *j) { if (strstr(j, "\"ev\":\"sheet\"")) nsheet++; else if (strstr(j, "\"ev\":\"agent\",\"browser\":\"Firefox\"}")) nagent++; else { nopen++; snprintf(ev, sizeof ev, "%s", j); } }
 static void copy(const char *t, size_t l, int s) { snprintf(clip, sizeof clip, "%.*s", (int)l, t); clip_s = s; }
 
 static double skew;                         /* the test's own hurry */
@@ -203,7 +205,7 @@ int main(int argc, char **argv) {
     setenv("XDG_RUNTIME_DIR", c, 1);
     unsetenv("DBUS_SESSION_BUS_ADDRESS");
     fsops_init(home, "ana");
-    static const WebpwHooks h = { agent, lately, event, copy };
+    static const WebpwHooks h = { agent, lately, pressed, event, copy };
     if (!vc_available()) { printf("webpw-e2e: skipped: needs build/lord-vault\n"); return 77; }
     OK("the socket", !webpw_start(&h));
     snprintf(c, sizeof c, "%s/" WP_SOCK, getenv("XDG_RUNTIME_DIR"));
@@ -276,6 +278,7 @@ int main(int argc, char **argv) {
     OK("the other browser isn't", is("{\"state\":\"ask\"}"));
     SAY("{\"v\":2,\"op\":\"logins\",\"key\":\"%s\",\"origin\":\"https://banco.example.net\"}", key);
     OK("nor this one on another site", is("{\"state\":\"ask\"}"));
+#define CRED(op, u, p) "{" KO ",\"op\":\"" op "\",\"user\":\"" u "\",\"password\":\"" p "\"}", key
 #define FILL(k, i, u, h, w) SAY("{" KO ",\"op\":\"fill\",\"id\":\"%s\",\"user\":\"%s\",\"host\":\"%s\",\"what\":\"%s\"}", k, i, u, h, w)
     FILL(key, id1, "ana@example.com", "www.example.com", "login");
     OK("filled", !strcmp(A, "{\"user\":\"ana@example.com\",\"password\":\"" SECRET "\"}"));
@@ -300,7 +303,14 @@ int main(int argc, char **argv) {
     OK("an agent's click that arrives after a person's fills nothing", is("\"error\":\"refused\"") && !is(SECRET));
     SAY("{" KO ",\"op\":\"copy\",\"id\":\"%s\",\"user\":\"ana@example.com\",\"host\":\"www.example.com\"}", key, id1);
     OK("nor copies", is("\"error\":\"refused\"") && !clip[0]);
-    was_agent = 0;
+    OK("nobody pressed anything: nothing is said", !nagent);
+    has_pressed = 1;
+    FILL(key, id1, "ana@example.com", "www.example.com", "login");
+    FILL(key, id1, "ana@example.com", "www.example.com", "login");
+    OK("the person did: LordOS tells them why nothing came, each time", nagent == 2 && !strcmp(A, "{\"error\":\"refused\"}"));
+    SAY(CRED("check", "ana@example.com", "x"));
+    OK("not for what the browser asks by itself", nagent == 2 && is("refused"));
+    was_agent = has_pressed = 0;
     SAY("{" KO ",\"op\":\"copy\",\"id\":\"%s\",\"user\":\"ana@example.com\",\"host\":\"www.example.com\"}", key, id1);
     OK("copied by LordOS, and the browser gets nothing", !strcmp(A, "{}") && !strcmp(clip, SECRET) && clip_s == 30);
     own("{\"op\":\"web-list\"}");
@@ -320,8 +330,24 @@ int main(int argc, char **argv) {
         OK("not a page's address", is("\"error\":\"bad-origin\"") && !webpw_sheet()[0]);
     }
 
+    /* what the person typed for an account not allowed yet: the browser is told the same whether it is there or not; LordOS tells them */
+    static const char *const typed[] = { "ana.trabajo@example.com\",\"password\":\"canario-dos", "ana.trabajo@example.com\",\"password\":\"otra", "nadie@example.com\",\"password\":\"otra" };
+    static const char *const status[] = { "\"status\":\"same\"", "\"status\":\"changed\"", "\"status\":\"new\"" };
+    for (int i = 0; i < 3; i++) {
+        SAY("{" KO ",\"op\":\"check\",\"user\":\"%s\"}", key, typed[i]);
+        OK("the browser doesn't learn if it is there", !strcmp(A, "{\"status\":\"ask\"}"));
+        s = ask("{" KO ",\"op\":\"save\",\"user\":\"%s\"}", key, typed[i]);
+        OK("LordOS's question says it", wait_sheet() && sheet_is(status[i]));
+        OK("nor by the answer", !answer("cancel", "", "", 0) && !strcmp(hear(s, 20), "{\"error\":\"cancelled\"}"));
+        own("{\"op\":\"web-list\"}");
+        char bid[24];
+        grab(L, "id", bid, sizeof bid);
+        own("{\"op\":\"web-set\",\"id\":\"%s\",\"off\":false}", bid);        /* (three times no would turn it off) */
+    }
+
+    skew += 700;                            /* (the questions of ten minutes) */
+
     /* saving */
-#define CRED(op, u, p) "{" KO ",\"op\":\"" op "\",\"user\":\"" u "\",\"password\":\"" p "\"}", key
     SAY(CRED("check", "ana@example.com", SECRET)); OK("the same", is("\"same\""));
     SAY(CRED("check", "ana@example.com", "otra")); OK("changed", is("\"changed\""));
     SAY(CRED("check", "nueva@example.com", "x")); OK("no word on one not allowed", is("\"ask\""));

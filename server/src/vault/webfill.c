@@ -564,9 +564,7 @@ static void op_look(Chan *c, uint32_t id, const Vj *j, Browser *b, const WebAddr
     /* it says if a password is the right one: as few times a minute as the password itself is given */
     if (!all && too_many(b)) { sm_free(user); sm_free(pw); reply_err(c, id, "too-many"); return; }
     begin(&o);
-    if (all) { vb_ks(&o, "browser", b->name); vb_kb(&o, "never", is_never(origin) > 0); }
-    vb_key(&o, all ? "matches" : "of");
-    vb_open(&o, '[');
+    if (all) { vb_ks(&o, "browser", b->name); vb_kb(&o, "never", is_never(origin) > 0); vb_key(&o, "matches"); vb_open(&o, '['); }
     for (int k = WM_EXACT; k >= WM_SITE; k--)
         for (int i = 0; i < V->m.n && n < 20; i++) {
             const VEntry *e = V->m.e[i];
@@ -580,7 +578,7 @@ static void op_look(Chan *c, uint32_t id, const Vj *j, Browser *b, const WebAddr
             if (!strcmp(text(vm_field(e, "password")), pw)) same = 1;
             if (all) { vb_sep(&o); login_json(&o, e, kind, host, 1); }
         }
-    vb_close(&o, ']');
+    if (all) vb_close(&o, ']');
     vb_ks(&o, "status", !all && is_never(origin) ? "never" : same ? "same" : n ? "changed" : all ? "new" : "ask");
     sm_free(user);
     sm_free(pw);
