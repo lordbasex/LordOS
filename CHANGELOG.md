@@ -36,6 +36,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Passwords says why a PIN isn't taken by a security key that has none.** It said "Wrong PIN."; now it says that the key has no PIN yet.
+- **A PIN typed for a security key that has none is no longer ignored when a safe is made or a key is added.** The safe was made, and the key opened it with a touch alone, without a word: whoever had typed a PIN could think
+  that it was asked for. Now nothing is made, and LordOS says that the key has no PIN yet: leave it empty, or set a PIN on the key first. A key that can't say what it is gives an error instead of
+  being taken for one without a PIN. Safes that are there open as before; to have the PIN asked for, set one on the key, add the key again and remove the old one.
+- **Two programs that change how a safe opens at the same time no longer undo each other's work.** Adding a way takes a second or more, and a way that another program (another session, or
+  `cryptsetup`) added to the same safe meanwhile could be lost, or the new one could, while both had said that all went well; the recovery key still opened it. Now the file is locked while it is changed, the header is
+  looked at again right before each write, and a new way is read once more before anything is removed. If another program has it, nothing is changed and LordOS says "Another program is using the file."
+  Tests: `luks2-test` (each step of a change with another program in it), `safe-srv-test`.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
   open files 0.3 s after any program opens or closes one, and every 3 s while it is in use, a video call for example. It did so on the thread that
   draws: 26 ms each time on a fast desktop with some 800 processes. It has a thread of its own now; what the indicator shows is the

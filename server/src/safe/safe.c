@@ -26,6 +26,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/eventfd.h>
+#include <sys/file.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -167,6 +168,21 @@ static int open_file(Op *o, int how, SafeId *id, struct stat *st, const char **w
     return fd;
 }
 
+/* One change at a time in a safe's header, whoever makes it: this lord-server, another session of the person's, cryptsetup (which takes the same lock on a file). It
+ * is of the open file, so lord-vault, which gets this descriptor, works under it, and it goes when both have closed it. Not a record lock: the one of a safe that is
+ * growing says something else (safegrow.c lengthen). 0: another program kept it all that time */
+#ifndef SAFE_FILE_MS
+#define SAFE_FILE_MS 5000
+#endif
+static int hold_file(Op *o, int fd) {
+    for (int ms = 0; flock(fd, LOCK_EX | LOCK_NB); ms += 20) {
+        if (errno != EWOULDBLOCK && errno != EINTR) return 1;       /* a disk without locks: the header is looked at again before each write anyway */
+        if (ms >= SAFE_FILE_MS || cancelled(o)) return 0;
+        usleep(20000);
+    }
+    return 1;
+}
+
 static void drop_req(Op *o) {
     if (!o->req) return;
     explicit_bzero(o->req, REQ_CAP);
@@ -249,8 +265,8 @@ static const char *ask_vault(Op *o, int *fds, int nfds) {
     JDoc d;
     const char *why = lost;
     if (!json_parse(rep, rn, &d, NULL, 0)) {
-        static const char *const codes[] = { "failed", "unsure", "wrong", "other-key", "pin", "pin-needed", "pin-locked", "no-key", "no-touch", "key-unsupported", "vault-locked",
-                                             "not-kept", "not-safe", "settings", "last-way", "short", "cancelled" };
+        static const char *const codes[] = { "failed", "unsure", "wrong", "other-key", "pin", "pin-needed", "pin-unset", "pin-locked", "no-key", "no-touch", "key-unsupported", "vault-locked",
+                                             "not-kept", "in-use", "not-safe", "settings", "last-way", "short", "cancelled" };
         const char *e = json_str(d.root, "error");
         if (!e) { if (d.root && d.root->type == J_OBJ && (why = read_answer(o, d.root, &o->ans)) && lost[0] == 'u') why = lost; }
         else for (size_t i = 0; i < sizeof codes / sizeof *codes; i++) if (!strcmp(e, codes[i])) why = codes[i];
@@ -360,6 +376,7 @@ static void do_open(Op *o) {
         return;
     }
     free(is);
+    hold_file(o, fd);                                           /* opening may put a header copy right. One that is kept from it opens all the same */
     if (pipe2(p, O_CLOEXEC)) { close(fd); finish(o, "failed", NULL); return; }
     int fds[2] = { fd, p[1] };
     if ((why = ask_vault(o, fds, 2))) close(p[0]);
@@ -649,6 +666,7 @@ static void do_change(Op *o) {
     SafeOpen *is = fd >= 0 ? malloc(sizeof *is) : NULL;
     if (fd >= 0 && (!is || (safelist_find(&o->sid, is) && is->readonly))) { why = is ? "in-use" : "failed"; close(fd); fd = -1; }
     free(is);
+    if (fd >= 0 && !hold_file(o, fd)) { why = "in-use"; close(fd); fd = -1; }
     if (fd >= 0 && o->what == SAFE_NEWRECOVERY) safeconf_wait();       /* the mark is on the disk before the change is */
     if (fd >= 0) why = ask_vault(o, &fd, 1);
     finish(o, why, NULL);

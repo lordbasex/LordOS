@@ -157,6 +157,9 @@ int hw_pollfds(struct pollfd *p, int max) {
     return n;
 }
 
+static void (*hidraw_changed)(void);
+void hw_on_hidraw(void (*fn)(void)) { hidraw_changed = fn; }
+
 void hw_dispatch(const struct pollfd *p, int n) {
     for (int i = 0; i < n; i++) {
         if (!p[i].revents) continue;
@@ -168,6 +171,7 @@ void hw_dispatch(const struct pollfd *p, int n) {
             if (disp == UEV_DISPLAYS_PROBE) display_hotplug();
             else if (disp == UEV_DISPLAYS_LIST) display_backlight_changed();
             if (m & UEV_POWER) { power_changed(); hidpp_kick(); }   /* a Logitech device woke up: ask lord-hidpp again */
+            if ((m & UEV_HIDRAW) && hidraw_changed) hidraw_changed();       /* a security key, perhaps */
             if (m & UEV_VIDEO) { hw_emit("cameras", "{}"); camuse_rewatch(); }   /* a camera came or went: sdk/cameras.js lists them again */
         } else if (p[i].fd == sysbus_fd()) sysbus_dispatch();
         else if (p[i].fd == notifyd_fd()) notifyd_dispatch();

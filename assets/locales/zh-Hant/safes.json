@@ -153,6 +153,7 @@
   "err.other-key": "此安全金鑰無法開啟此保險箱。",
   "err.pin": "安全金鑰的 PIN 不正確。",
   "err.pin-needed": "此安全金鑰設有 PIN。請輸入後再試一次。",
+  "err.pin-unset": "此安全金鑰尚未設定 PIN。請將 PIN 留空，或先為金鑰設定 PIN。",
   "err.pin-locked": "PIN 錯誤次數過多，安全金鑰已自行鎖定。請用其他方式開啟保險箱。",
   "err.no-key": "沒有插入安全金鑰。",
   "err.no-touch": "未及時觸碰安全金鑰。請再試一次。",

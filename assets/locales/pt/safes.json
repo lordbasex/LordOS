@@ -153,6 +153,7 @@
   "err.other-key": "Esta chave de segurança não abre este cofre.",
   "err.pin": "O PIN da chave de segurança está errado.",
   "err.pin-needed": "Esta chave de segurança tem um PIN. Digite-o e tente de novo.",
+  "err.pin-unset": "Esta chave de segurança ainda não tem PIN. Deixe o PIN em branco ou defina primeiro um PIN na chave.",
   "err.pin-locked": "A chave de segurança se bloqueou depois de muitos PINs errados. Abra o cofre de outra forma.",
   "err.no-key": "Nenhuma chave de segurança está conectada.",
   "err.no-touch": "A chave de segurança não foi tocada a tempo. Tente de novo.",
