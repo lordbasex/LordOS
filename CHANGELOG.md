@@ -12,7 +12,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
-- **Passwords opens and saves vaults that need a password and a YubiKey in KeePassXC's way** (challenge-response; also KeePassium and KeePassDX). No new screen: type the password and touch the key when it is asked. Docs:
+- **Passwords opens and saves vaults that need a password and a YubiKey the way other password managers do it** (challenge-response, HMAC-SHA1). No new screen: type the password and touch the key when it is asked. Docs:
   docs/PASSWORDS-COMPAT.md 3. **Not tried with a real key yet.**
   - Saving doesn't ask for the key again, and the file goes on opening in the other program with the same password and key. When a phone has saved it, one touch the next time it is opened, and LordOS's own FIDO2 and recovery keys go on opening it.
   - If the key is what is missing, that is what is said, never that the password is wrong. An ordinary vault isn't asked for any key when the password is mistyped.

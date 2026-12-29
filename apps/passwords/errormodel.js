@@ -70,6 +70,7 @@ export const ERROR_TEXTS = Object.freeze({
   'fido-no-hmac-secret': 'passwords.err.fido-no-hmac',       // ctap2.c's word for it
   'fido-cancelled': 'passwords.file.err.cancelled',
   'fido-io': 'passwords.err.fido-failed',
+  'kept-salt': 'passwords.err.missing-factor',      // a file whose key has a YubiKey's answer in it, and another key for it
   'fido-protocol': 'passwords.err.fido-failed',
   'fido-error': 'passwords.err.fido-failed',
   'no-access': 'passwords.err.fido-failed',

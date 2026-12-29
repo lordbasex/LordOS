@@ -3751,13 +3751,13 @@ static void yk_lend(unsigned n) {
     if (yk_in && m.fds[0] >= 0) { close(m.fds[0]); yk_late++; } else lends += yk_in;      /* or it wasn't taken */
 }
 void vault_test_late(void);
-static int yk_late;                                          /* an answer that gets lost is waited for until its time is over */
+static int yk_clock;                                         /* an answer that gets lost is waited for until its time is over */
 static void yk_hear(void) {
     for (struct pollfd p = { yk_sys, POLLIN, 0 }; poll(&p, 1, 0) > 0;) {
         VMsg r;
         unsigned n;
         if (vw_recv(yk_sys, &r, &vw_malloc)) break;
-        if (r.kind == VW_EVT && sscanf(r.json, "{\"ev\":\"otp-want\",\"n\":%u}", &n) == 1) { wants++; if (yk_meanwhile) yk_meanwhile(); yk_lend(n); if (yk_late) vault_test_late(); }
+        if (r.kind == VW_EVT && sscanf(r.json, "{\"ev\":\"otp-want\",\"n\":%u}", &n) == 1) { wants++; if (yk_meanwhile) yk_meanwhile(); yk_lend(n); if (yk_clock) vault_test_late(); }
         if (r.kind == VW_EVT && !strncmp(r.json, "{\"ev\":\"otp-done\"", 16)) dones++;
         vw_msg_free(&r, &vw_malloc);
     }
@@ -3882,8 +3882,7 @@ static void yk_home(void) {
 static int is_open(const char *what) { return strstr(strstr(ask("{\"op\":\"status\"}"), "\"main\"") ? strstr(last, "\"main\"") : "", what) != NULL; }
 static void yk_locks(void) { vault_lock(V); }
 static void yk_saves(void) { yk_elsewhere("at that moment", "pw", YS, "pw", YS); }
-static int kdfs;
-static void kdf_count(int on) { kdfs += on; }
+extern int kdbx_runs;                                        /* derivations, all of them (kdbx.c) */
 static void yk_sound(const char *item) {                     /* whatever failed: it opens here and elsewhere with what it always did, and nothing is lost */
     lent();
     vault_lock(V);
@@ -4105,6 +4104,7 @@ static void test_yk(void) {
     clear(keep);
     sh("cp -a '%s' '%s'", home, keep);
     int steps = 0, mem = 0;
+    yk.touch_ms = 1;
 #define YK_AGAIN() do { vault_lock(V); clear(P("Docs")); clear(P(".local")); sh("cp -a '%s/.' '%s/'", keep, home); server_up(); V->exists = 0; plugged = 1; } while (0)
     for (at = 1; at < 200; at++, steps++) {
         YK_AGAIN();
@@ -4121,9 +4121,9 @@ static void test_yk(void) {
         YK_AGAIN();
         snprintf(ctx, sizeof ctx, "yk: saved on the phone; no memory at %ld", i);
         sm_test_fail = i;
-        yk_late = 1;
+        yk_clock = 1;
         yk_type("pw");
-        yk_late = 0;
+        yk_clock = 0;
         long left = sm_test_fail;
         sm_test_fail = 0;
         yk_sound("ours");
@@ -4194,13 +4194,11 @@ static void test_yk(void) {
     ok(good_(unlock_old()), "opens");
     vault_lock(V);
     int nk = 0;
-    kdbx_turn = kdf_count;
-    kdfs = 0;
+    kdbx_runs = 0;
     double t0 = clock_();
     for (; nk < 40; nk++) yk_type("mistyped");
     double each = (clock_() - t0) / nk;
-    ok(!lent() && !yk_n() && kdfs == nk, "and forty more, with one derivation each, as before this mode");
-    kdbx_turn = NULL;
+    ok(!lent() && !yk_n() && kdbx_runs == nk, "and forty more, with one derivation each, as before this mode");
     printf("  a wrong password in an ordinary vault: %.1f ms each, no key asked for\n", each);
     outside_write();
     ok(!yk_type("mistyped") && bad_(last, "bad-key") && !lent(), "saved elsewhere since");

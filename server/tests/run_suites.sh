@@ -2460,6 +2460,11 @@ for t in build/vaults-e2e build/probe/vaults-e2e "build/probe/vmove-e2e 40"; do
         *) bad "$t"; tail -20 "$T/out" ;;
     esac
 done
+# a YubiKey's keyboard interface lent for one opening, with the kernel's own hidraw and a key in software, in a small virtual machine of its own (docs/PASSWORDS-COMPAT.md 3)
+if sh tests/otplend_vm.sh >"$T/out" 2>&1; then
+    if grep -q '^skipped' "$T/out"; then skip "otplend-vm" "KVM, qemu-system-x86, cpio, the kernel in /boot and build/lord-vault"; else ok "otplend-vm"; fi
+else bad "otplend-vm"; tail -20 "$T/out"; fi
+
 # a safe's requests against the real lord-vault, with the software security key (the pretend root and kernel: build/safe-admin-test
 # and build/safe-srv-test, in their own rules; the real ones: tests/safe_e2e.sh, in a virtual machine)
 timeout -k 5 300 build/safe-vault-e2e >"$T/out" 2>&1

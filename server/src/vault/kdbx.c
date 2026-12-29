@@ -360,7 +360,14 @@ int kdbx_aes_kdf(const uint8_t comp[32], const uint8_t seed[32], uint64_t rounds
 
 static int transform_v4(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32], uint8_t out[32], ImpList *l);
 
+#ifdef VKDBX_TEST
+int kdbx_runs;                          /* tests/vkdbx_test.c counts them */
+#define RUNS (kdbx_runs++)
+#else
+#define RUNS ((void)0)
+#endif
 static int transform(const Hdr *h, const uint8_t comp[32], uint8_t out[32], ImpList *l) {
+    RUNS;
     if (h->major == 3) {
         if (h->rounds > kdbx_max_aes_rounds) return fail(l, "too-big");
         return aes_kdf(comp, h->tseed, h->rounds, out);
