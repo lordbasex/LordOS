@@ -179,6 +179,44 @@ static void first(const char *T, const char *disk) {
     CHECK(bko_is_open(s1), "and its time begins then");
     sleep(5);
     CHECK(!bko_is_open(s1), "its time is over");
+    /* looks: they are no use. One that goes on past the deadline doesn't keep the keys, which are wiped under it; nor do many, one after the other, some at every moment */
+    ASK("done", .what = BKO_OPEN, .set = s1, .proof = "recovery", .proof_recovery = rec);
+    double t0 = secs(), over = 0;
+    BkoUse *l = bko_use(s1, "job", NULL, BKO_TO_LOOK), *more[2] = { NULL, NULL };
+    CHECK(l && memcmp(k_of(l), zero, 32) && !*l->stop && opens() == 1, "looked at");
+    for (int i = 0; secs() - t0 < 8 && (!over || !*l->stop); i ^= 1) {
+        bko_done(more[i]);
+        more[i] = bko_use(s1, "job", NULL, BKO_TO_LOOK);
+        if (!more[i] && !over) over = secs() - t0;
+        CHECK(!over || (!more[i] && !bko_is_open(s1) && !bko_use(s1, "job", NULL, BKO_OPENED)), "once it is over, it is for everybody");
+        usleep(20000);
+    }
+    CHECK(over > 2 && over < 3.5, "a look doesn't move the deadline: %.2f s of 3", over);
+    CHECK(*l->stop && !memcmp(k_of(l), zero, 32) && secs() - t0 < 6, "wiped under the look, that goes on: %.2f s", secs() - t0);
+    CHECK(l->k.nsigners > 0 && !opens(), "what isn't secret it has still, and they are told as shut");
+    bko_done(more[0]);
+    bko_done(more[1]);
+    bko_done(l);
+    CHECK(!bko_is_open(s1), "its end opens nothing");
+    /* a use and a look at once: the use counts, whichever ends first */
+    ASK("done", .what = BKO_OPEN, .set = s1, .proof = "recovery", .proof_recovery = rec);
+    u = bko_use(s1, "job", NULL, BKO_OPENED);
+    l = bko_use(s1, "job", NULL, BKO_TO_LOOK);
+    sleep(4);
+    CHECK(bko_is_open(s1) && !*l->stop, "in use, it stays");
+    bko_done(u);
+    sleep(2);
+    CHECK(bko_is_open(s1) && !*l->stop, "3 s from the use");
+    sleep(3);
+    CHECK(!bko_is_open(s1) && *l->stop && !memcmp(k_of(l), zero, 32), "and not from the look");
+    bko_done(l);
+    /* Lock, and with it the screen's, sleep and the end of the session (backup_away): at once, also with a look going on */
+    ASK("done", .what = BKO_OPEN, .set = s1, .proof = "recovery", .proof_recovery = rec);
+    l = bko_use(s1, "job", NULL, BKO_TO_LOOK);
+    CHECK(l && memcmp(k_of(l), zero, 32), "looked at");
+    bko_lock();
+    CHECK(*l->stop && !memcmp(k_of(l), zero, 32) && !bko_is_open(s1) && !bko_use(s1, "job", NULL, BKO_TO_LOOK), "wiped under it, at once");
+    bko_done(l);
     /* locked while the question goes on: it opens nothing */
     int id = bko_ask(&(BkoAsk){ .what = BKO_OPEN, .set = s1, .proof = "password", .proof_password = PW });
     CHECK(bko_ask(&(BkoAsk){ .what = BKO_OPEN, .set = s1, .proof = "password", .proof_password = PW }) == -1 && errno == EBUSY, "one at a time");
@@ -556,6 +594,9 @@ static void old_and_new(const char *T, const char *own) {
     for (int i = 0; i < n; i++) bkf_free(&v[i]);
     close(d);
 }
+
+static double secs(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
+static const uint8_t *k_of(const BkoUse *u) { return u->k.keys[0]; }
 
 int main(int argc, char **argv) {
     blind = argc == 5 && *argv[4];

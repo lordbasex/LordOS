@@ -116,6 +116,11 @@ static void set_close(Set *s) {
     if (!s->mine) { bkf_mine_free(&s->m); s->used = 0; }            /* one of a disk that this computer didn't join: nothing of it stays */
 }
 
+/* somebody uses them, and not only for a look */
+static int in_use(const Keys *k) { return k->refs - k->looks > 1; }
+/* what opens it, while it does: with their time over they open nothing more, though the timer hasn't closed them yet */
+static Keys *opens(const Set *s) { return s && s->keys && (s->keys->until > now_s() || (in_use(s->keys) && !s->keys->untold)) ? s->keys : NULL; }
+
 /* closes them when their time is over. It sleeps until then */
 static void *timer(void *arg) {
     (void)arg;
@@ -127,7 +132,7 @@ static void *timer(void *arg) {
             Keys *k = sets[i].used ? sets[i].keys : NULL;
             if (!k) continue;
             any = 1;
-            if (k->refs > 1 && !k->untold) continue;                /* in use: its end says it (bko_done) */
+            if (in_use(k) && !k->untold) continue;                  /* its end says it (bko_done). A look is stopped, and isn't waited for */
             if (k->until <= now && k->untold) fprintf(stderr, "backup: opened from a terminal, and nobody could be told: closed\n");
             if (k->until <= now) { set_close(&sets[i]); closed = 1; }
             else if (!first || k->until < first) first = k->until;
@@ -218,7 +223,7 @@ int bko_unread(const char *hex) {
     return is && set_load(hex) == BKF_UNREAD;
 }
 int bko_outside(const char *hex) { pthread_mutex_lock(&mu); Set *s = set_of(hex); int r = s && s->mine && outside(&s->m); pthread_mutex_unlock(&mu); return r; }
-int bko_is_open(const char *hex) { pthread_mutex_lock(&mu); Set *s = set_of(hex); int r = s && s->keys; pthread_mutex_unlock(&mu); return r; }
+int bko_is_open(const char *hex) { pthread_mutex_lock(&mu); Set *s = set_of(hex); int r = opens(s) != NULL; pthread_mutex_unlock(&mu); return r; }
 
 BkoUse *bko_use(const char *hex, const char *job, const char *state, int open) {
     if (bko_unread(hex)) { errno = EIO; return NULL; }
@@ -227,7 +232,7 @@ BkoUse *bko_use(const char *hex, const char *job, const char *state, int open) {
     pthread_mutex_lock(&mu);
     Set *s = set_of(hex);
     int opened = open == BKO_OPENED || open == BKO_TO_LOOK;
-    int e = !s || (!opened && !s->mine) ? ENOENT : opened && !s->keys ? EACCES : open == BKO_TO_MAKE && outside(&s->m) ? EKEYREJECTED : 0;
+    int e = !s || (!opened && !s->mine) ? ENOENT : opened && !opens(s) ? EACCES : open == BKO_TO_MAKE && outside(&s->m) ? EKEYREJECTED : 0;
     if (!e) {
         BkSealed *k = &u->u.k;
         k->job = job;
@@ -1006,7 +1011,7 @@ void bko_told(unsigned n) {
     pthread_mutex_lock(&mu);
     for (int i = 0; i < BKO_SETS; i++) {
         Keys *k = sets[i].used ? sets[i].keys : NULL;
-        if (!k || !k->untold || k->untold > n) continue;
+        if (!k || !k->untold || k->untold > n || k->until <= now_s()) continue;
         k->untold = 0;
         k->until = now_s() + BKO_OPEN_S;
         pthread_cond_broadcast(&cv);
@@ -1057,7 +1062,8 @@ char *bko_sets_json(void) {
         const Set *t = &sets[i];
         const BkfMine *m = &t->m;
         if (!t->used) continue;
-        double left = !t->keys ? 0 : t->keys->refs - t->keys->looks > 1 ? BKO_OPEN_S : t->keys->until - now;
+        double left = !opens(t) ? 0 : in_use(t->keys) ? BKO_OPEN_S : t->keys->until - now;
+        if (left < 0) left = 0;
         uint8_t pub[32];
         own_pub(m->seed, pub);
         char sha[65];

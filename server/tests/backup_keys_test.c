@@ -14,6 +14,7 @@
 #include "../src/vault/vclient.h"
 #include "../src/backup/bkcli.h"
 #include "../src/backup/bkclisrv.h"
+extern int bc_open_ms;                     /* bkclisrv.c, with BKO_TEST */
 #include <poll.h>
 #include <pty.h>
 #include <semaphore.h>

@@ -932,7 +932,10 @@ static char (*list_sealed(const Dest *d, int fd, int *n, int *others, int *ndam,
         *ndam = bst_damaged(fd, &any, dam, DAMAGED_SHOWN, newer, unread, &in_others);
         /* (open, it is tried; shut, nobody says that it can be restored here) */
         BkoUse *o = *ndam ? bko_use(d->keys, d->folder, NULL, BKO_TO_LOOK) : NULL;
-        for (int i = 0; i < *ndam; i++) left[i] = (uint8_t)bst_left(fd, o ? &o->k : u ? &u->k : NULL, dam[i]);
+        for (int i = 0; i < *ndam; i++) {
+            left[i] = (uint8_t)bst_left(fd, o ? &o->k : u ? &u->k : NULL, dam[i]);
+            if (o && *o->stop && left[i] != BST_NONE) left[i] = BST_UNKNOWN;        /* locked meanwhile: it was tried with keys that weren't there any more */
+        }
         bko_done(o);
         if (u) *others -= in_others < *others ? in_others : *others;
     }
