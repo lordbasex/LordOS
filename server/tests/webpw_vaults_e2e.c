@@ -25,10 +25,44 @@ static int made(int k, const char *title, const char *rel) {
     if (ok && !k) vplace_set(0, title, vlist_color_for(0), "person", 1);
     return ok ? no : -1;
 }
+/* one of the list whose lord-vault does harm: it comes in by the requests of a real one, made here. Its number */
+static int bad_vault(const char *file, char who) {
+    char path[400], j[9000], q[3][200], id[33];
+    const char *why = NULL;
+    int sv[2], no = vplace_new("Trabajo", vlist_color_for(1), "briefcase"), ok = no > 0;
+    snprintf(path, sizeof path, "%s/Work/%s", getenv("HOME"), file);
+    FILE *f = fopen(path, "w");
+    if (f) { fprintf(f, "\x03\xd9\xa2\x9a\x67\xfb\x4b\xb5%180s", ""); fclose(f); }
+    memset(id, who, 32);
+    id[32] = 0;
+    unsigned to = vplace_candidate(path, 1, &why, j, sizeof j);
+    if (!to || socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv) || vplace_serve_of((unsigned)no, sv[0])) return -1;
+    snprintf(q[0], sizeof q[0], "{\"op\":\"who\",\"vault\":\"%s\",\"in\":true,\"root\":\"%s\"}", id, id);
+    snprintf(q[1], sizeof q[1], "{\"op\":\"check\",\"to\":%u}", to);
+    snprintf(q[2], sizeof q[2], "{\"op\":\"use\",\"to\":%u,\"kind\":\"kdbx\",\"before\":\"old\",\"vault\":\"%s\"}", to, id);
+    for (int i = 0; ok && i < 3; i++) {
+        VMsg m;
+        if (vw_send(sv[1], VW_REQ, (uint32_t)i + 1, q[i], strlen(q[i]), NULL, 0) || vw_recv(sv[1], &m, &vw_malloc)) { ok = 0; break; }
+        ok = m.json && !strncmp(m.json, "{\"ok\":true", 10);
+        if (!ok) printf("  %s: %.200s\n", q[i], m.json ? m.json : "");
+        vw_msg_free(&m, &vw_malloc);
+    }
+    close(sv[1]);
+    run(0.3);
+    return ok && !vplace_is_fresh((unsigned)no) ? no : -1;
+}
+/* what a vault is ticked by (vault/vlist.h) */
+static const char *mark_of(unsigned no) {
+    static char m[VLIST_MAX][33];
+    unsigned n[VLIST_MAX];
+    int all = vplace_marks(n, m, VLIST_MAX);
+    for (int i = 0; i < all; i++) if (n[i] == no) return m[i];
+    return "";
+}
 /* the person's tick, as Passwords does it: in the first vault's list, and in that vault */
 static int tick(int k, unsigned no, const char *br) {
     AT(0);
-    int ok = fine(own("{\"op\":\"web-set\",\"id\":\"%s\",\"with\":[%u]}", br, no));
+    int ok = fine(own("{\"op\":\"web-set\",\"id\":\"%s\",\"with\":[\"%s\"]}", br, mark_of(no)));
     AT(k);
     return ok && fine(own("{\"op\":\"web-link\",\"id\":\"%s\",\"name\":\"Firefox\"}", br));
 }
@@ -56,7 +90,8 @@ static void evil(unsigned no) {
     SAY("{" KO ",\"op\":\"check\",\"user\":\"ana@example.com\",\"password\":\"tecleada\"}", key);
     OK("what is typed doesn't get to it", access(p, F_OK));
     AT(0);
-    OK("the person ticks it", fine(own("{\"op\":\"web-set\",\"id\":\"%s\",\"with\":[%u]}", b1, no)));
+    OK("a number isn't a tick", fine(own("{\"op\":\"web-set\",\"id\":\"%s\",\"with\":[%u,\"%u\"]}", b1, no, no)) && strstr(own("{\"op\":\"web-list\"}"), "\"with\":[]"));
+    OK("the person ticks it", fine(own("{\"op\":\"web-set\",\"id\":\"%s\",\"with\":[\"%s\"]}", b1, mark_of(no))));
     s = PICK();
     vc_set_safe_hook(safe_hook);
     vc_set_job_hook(job_hook);
@@ -187,11 +222,11 @@ static void evil(unsigned no) {
     lift();
     /* the same with the browser's connection in its hands. It is another vault now, that the person ticks */
     word("lie");
-    int n2 = vplace_new("Trabajo", vlist_color_for(1), "briefcase");
+    int n2 = bad_vault("Malo2.kdbx", '2');
     OK("another", n2 > 0 && (unsigned)n2 != no && join_vault(1, (unsigned)n2));
     for (double t = now(); now() - t < 10 && !vc_vault_open((unsigned)n2);) turn();
     AT(0);
-    OK("ticked", fine(own("{\"op\":\"web-set\",\"id\":\"%s\",\"with\":[%d]}", b1, n2)));
+    OK("ticked", fine(own("{\"op\":\"web-set\",\"id\":\"%s\",\"with\":[\"%s\"]}", b1, mark_of((unsigned)n2))));
     s = PICK(); wait_sheet(); snprintf(tm, sizeof tm, "%s", tok(webpw_sheet(), "malo")); answer("pick", tm, "", 0); hear(s, 20);
     word("fill-hold"); unlink(sh);
     s = ASKM(); run(0.6);
@@ -200,26 +235,9 @@ static void evil(unsigned no) {
     OK("the browser gets the refusal and nothing else", got == 1 && !strcmp(A, "{\"error\":\"ask\"}") && access(wr, F_OK));
     close(s);
 }
-/* the number the next vault gets in another session, with only the first in the list */
-static int next_no(void) {
-    char c[64] = "";
-    FILE *p = popen("/proc/self/fd/9 new", "r");
-    if (p) { if (!fgets(c, sizeof c, p)) c[0] = 0; pclose(p); }
-    return atoi(c);
-}
-
 int main(int argc, char **argv) {
-    (void)vault_pid; (void)open_fds;
+    (void)argc; (void)vault_pid; (void)open_fds;
     setvbuf(stdout, NULL, _IOLBF, 0);
-    if (argc > 1) {
-        fsops_init(getenv("HOME"), "ana");
-        free(vc_vaults_json());
-        printf("%d\n", vplace_count() == 1 ? vplace_new("Nueva", vlist_color_for(1), "briefcase") : -2);
-        fflush(stdout);
-        _exit(0);
-    }
-    int me = open("/proc/self/exe", O_RDONLY);
-    if (me != 9) { dup2(me, 9); close(me); }
     int bad_one = strstr(argv[0], "evil") != NULL;
     const char *tmp = getenv("LORD_TEST_TMP");
     char home[300], c[1200], t1[40], t2[40], t3[40], id2[40], rev[40];
@@ -244,7 +262,7 @@ int main(int argc, char **argv) {
     OK("with one vault, the question says nothing of vaults", ({ int s = PICK(); int ok = wait_sheet() && !sheet_is("\"vaults\""); answer("cancel", "", "", 0); hear(s, 20); ok; }));
     OK("it can't be linked by its number in the first one", !fine(own("{\"op\":\"web-link\",\"id\":\"0123456789abcdef\",\"name\":\"X\"}")));
     if (bad_one) {
-        int no = vplace_new("Trabajo", vlist_color_for(1), "briefcase");
+        int no = bad_vault("Malo.kdbx", '1');
         OK("another one", no > 0 && join_vault(1, (unsigned)no));
         for (double t = now(); now() - t < 5 && !vc_vault_open((unsigned)no);) turn();
         if (no > 0) evil((unsigned)no);
@@ -472,9 +490,15 @@ int main(int argc, char **argv) {
     answer("cancel", "", "", 0); hear(s, 20);
     OK("out", !vc_vault_remove((unsigned)no2, 1));
     OK("the third too", !vc_vault_remove((unsigned)no3, 1));
-    int no4 = next_no();
-    if (no4 <= no2) printf("  %d after %d\n", no4, no2);
-    OK("nor in the next session, when there was no list left", no4 > no2);
+    AT(0);
+    OK("the tick of the one that went is gone, with no question asked", ({ run(0.5); strstr(own("{\"op\":\"web-list\"}"), "\"with\":[]") != NULL; }));
+    /* a tick for one that went while the first was locked, or that nobody knows: dropped at the first question */
+    OK("one nobody knows", fine(own("{\"op\":\"web-set\",\"id\":\"%s\",\"with\":[\"0123456789abcdef0123456789abcdef\"]}", b1)));
+    s = PICK();
+    OK("nobody else is asked", wait_sheet() && !sheet_is("casa@") && !sheet_is("trabajo"));
+    answer("cancel", "", "", 0); hear(s, 20);
+    run(0.5);
+    OK("and it is forgotten", strstr(own("{\"op\":\"web-list\"}"), "\"with\":[]") != NULL);
     lift();
 
     /* the first one's file moved by Passwords: the link stays, for it is of the vault and not of the place */

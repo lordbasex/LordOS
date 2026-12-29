@@ -57,6 +57,7 @@ int   vplace_new(const char *name, const char *color, const char *icon);
 int   vplace_same(unsigned token);                           /* the vault of the list that has the file just chosen, or -1 */
 int   vplace_copy_of(unsigned no);                           /* what "copy" was about: the vault that it turned out to be, or -1 */
 int   vplace_known(unsigned no);
+int   vplace_marks(unsigned no[], char mark[][33], int max);     /* the others in the list: each one's number and its mark (vlist.h). How many */
 int   vplace_is_fresh(unsigned no);
 int   vplace_folder(unsigned no);                            /* its folder, open: what its lord-vault gets */
 int   vplace_serve_of(unsigned no, int sock);

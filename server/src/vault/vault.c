@@ -2007,6 +2007,9 @@ static void handle_ctl(Chan *c, VMsg *m) {
     } else if (!strcmp(op, "suffixes") && m->nfds >= 1) {
         webfill_suffixes(m->fds[0]);
         reply_ok(c, m->id);
+    } else if (!strcmp(op, "web-ticks")) {
+        webfill_ticks(&j);
+        reply_ok(c, m->id);
     } else if (!strcmp(op, "prompt-done")) {
         keyring_prompt_result((unsigned)vj_getn(&j, 0, "prompt", 0), vj_getb(&j, 0, "ok", 0));
         reply_ok(c, m->id);

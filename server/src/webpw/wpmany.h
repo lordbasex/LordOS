@@ -36,7 +36,7 @@ int  wv_said(const WvMem *m, const char *br, unsigned no, unsigned gen, const ch
 /* web-hello: 'r' ready, 'l' locked, 'n' none, 'f' off, 'p' not linked; 0 not an answer. id: the browser's in the first vault;
  * apart: linked there, and that vault isn't for it */
 int  wv_hello(const WvPart *p, char id[17], int *apart);
-int  wv_with(const WvPart *p, unsigned no[WV_WITH]);      /* the other vaults it may use, by the first one's word. How many */
+int  wv_with(const WvPart *p, char mark[WV_WITH][33]);    /* the other vaults it may use, by the first one's word: their marks (vault/vlist.h). How many */
 /* an error's code, of those that can be told, or "failed" */
 const char *wv_error(const WvPart *p);
 int  wv_ok(const WvPart *p);

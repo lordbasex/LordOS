@@ -6,6 +6,7 @@
 #include "wpwire.h"
 #include "../sec/json.h"
 #include "../vault/vclient.h"
+#include "../vault/vplace.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -462,7 +463,12 @@ static void go_on(Peer *p) {
     int st = wv_hello(&p->part[0], p->br, &p->apart);
     if (st != 'r' || !p->br[0]) { fail(p, st == 'l' || st == 'n' ? "locked" : st == 'f' ? "off" : st == 'p' ? "pair" : wv_error(&p->part[0])); return; }
     unsigned no[WV_MAX], gen[WV_MAX];
-    p->nw = wv_with(&p->part[0], p->with);
+    char mark[WV_WITH][33], there[WV_WITH][33];
+    unsigned of[WV_WITH];
+    int marks = wv_with(&p->part[0], mark), all = vplace_marks(of, there, WV_WITH), known = 0;
+    p->nw = 0;
+    for (int i = 0; i < marks; i++) for (int m = 0; m < all; m++) if (!strcmp(mark[i], there[m])) { known++; if (p->nw < WV_WITH) p->with[p->nw++] = of[m]; }
+    if (known < marks) vc_ticks();              /* of a vault that isn't in the list any more: it is forgotten */
     int n = p->one ? 0 : vc_open_others(no, gen, WV_MAX - 1), sent = 0, k = 0;
     for (int i = 0; i < n; i++) if (ticked(p, no[i])) { no[k] = no[i]; gen[k++] = gen[i]; }
     if ((n = k)) {

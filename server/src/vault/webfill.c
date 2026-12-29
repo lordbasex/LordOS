@@ -26,7 +26,7 @@ typedef struct {
     int64_t created, used;
     int off, each;                      /* turned off; ask on every fill */
     int apart;                          /* linked here, and nothing of this vault is for it */
-    unsigned with[WF_WITH];             /* the first vault's: the numbers of the others it may use too */
+    char with[WF_WITH][33];             /* the first vault's: the marks of the others it may use too */
     int nw;
     int refused, at;                    /* not kept: refusals in a row; place in when[] */
     double when[WF_PER_MIN];
@@ -85,14 +85,15 @@ static void with_get(const Vj *j, int o, Browser *b) {
     if (vj_type(j, a) != VJ_ARR) return;
     b->nw = 0;
     for (int i = 0; i < j->t[a].count && b->nw < WF_WITH; i++) {
-        double v = vj_num(j, vj_at(j, a, i), 0);
-        if (v >= 1 && v < 1e9) b->with[b->nw++] = (unsigned)v;
+        char t[40] = "";
+        vj_strbuf(j, vj_at(j, a, i), t, sizeof t);
+        if (strlen(t) == 32 && strspn(t, "0123456789abcdef") == 32) memcpy(b->with[b->nw++], t, 33);
     }
 }
 static void with_put(VjB *o, const Browser *b) {
     vb_key(o, "with");
     vb_open(o, '[');
-    for (int i = 0; i < b->nw; i++) { vb_sep(o); vb_int(o, b->with[i]); }
+    for (int i = 0; i < b->nw; i++) { vb_sep(o); vb_str(o, b->with[i]); }
     vb_close(o, ']');
 }
 
@@ -640,6 +641,24 @@ static void op_save(Chan *c, uint32_t id, const Vj *j, Browser *b, const WebAddr
     if (!eid[0] && !b->each) allow(b, origin, e->id, 0);
     used(b, "save", origin, e->id);
     say(c, id, "id", e->id);
+}
+
+void webfill_ticks(const Vj *j) {
+    int a = vj_get(j, 0, "of"), was = 0, now = 0;
+    if (!V->unlocked || vault_other || vj_type(j, a) != VJ_ARR) return;
+    load();
+    for (int i = 0; i < S.nb; i++) {
+        Browser *b = &S.b[i];
+        int n = 0;
+        was += b->nw;
+        for (int k = 0; k < b->nw; k++) {
+            int in = 0;
+            for (int m = 0; m < j->t[a].count && !in; m++) { char t[40] = ""; vj_strbuf(j, vj_at(j, a, m), t, sizeof t); in = !strcmp(t, b->with[k]); }
+            if (in) memmove(b->with[n++], b->with[k], 33);
+        }
+        now += b->nw = n;
+    }
+    if (now != was) { store(); vault_event("browsers", V_MAIN); }
 }
 
 /* Passwords' own page */

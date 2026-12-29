@@ -30,6 +30,8 @@
  *   web-link id name                           (another vault's only) that browser, linked in the first one, may use this one too. It counts only
  *                                              with the first one's with: this process may have open a file made to do harm
  *
+ * with: the other vaults it may use, each by the mark it has in lord-server's list (vlist.h), which is made at random and never by its number.
+ *
  * Kept: v-<id>/browsers (or "browsers", for an .lvault) in our folder, sealed with a key made from the vault's own: it isn't
  * in the vault, isn't copied with it, and a new password for a .kdbx leaves every browser out. The sites allowed, and
  * what was done in them, are only in memory. */
@@ -48,6 +50,7 @@
 
 int  webfill_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, int own);    /* 1 if it handled op */
 void webfill_forget(void);              /* the main vault closes: everything of this in memory goes */
+void webfill_ticks(const Vj *j);         /* the first vault's: of the ticks, only those in "of" stay (the vaults there are, from lord-server) */
 void webfill_suffixes(int fd);          /* the public suffix list (webmatch.h), from lord-server */
 
 #endif

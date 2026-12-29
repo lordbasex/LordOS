@@ -19,7 +19,7 @@
   const V = globalThis.__fakeVault = { reqs: [], calls: [], answers: {}, vaults: [], fresh: -1 };
   // one more vault, as lord-server lists it, with what its lord-vault says
   V.add = (no, title, color, icon, file, folder, extra) => {
-    const v = { no, title, color, icon, typed: false, used: now - V.vaults.length, kind: 'kdbx', state: 'ok', disk: '', removable: false, file, folder, open: false, items: [], ...extra };
+    const v = { no, mark: no ? String(no).padStart(32, '0') : '', title, color, icon, typed: false, used: now - V.vaults.length, kind: 'kdbx', state: 'ok', disk: '', removable: false, file, folder, open: false, items: [], ...extra };
     V.vaults.push(v);
     return v;
   };

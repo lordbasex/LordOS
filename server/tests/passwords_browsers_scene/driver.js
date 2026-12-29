@@ -33,6 +33,7 @@
   const frame = async (width) => { sdk.wm.setFrame(w, { x: Math.round((lord.screen.width - width) / 2), y: 50, w: width, h: 700 }); await sleep(500); };
   const again = async () => { if (w) { sdk.wm.close(w); await sleep(600); } w = sdk.wm.open('passwords'); await sleep(1200); await frame(1080); };
   const now = Math.floor(Date.now() / 1000), B = (n, name, more) => ({ id: String(n).repeat(16), name, created: now - 86400 * n, used: now, off: false, each: false, apart: false, with: [], sites: [], ...more });
+  const M = (no) => String(no).padStart(32, '0');
   const kept = { 0: [B(1, 'Firefox', { sites: [{ origin: 'https://www.example.com', title: 'Demo Shop', user: 'ana@example.test', at: now - 600 }] }), B(2, 'Chromium')], 1: [], 2: [] };
   V.answers['web-list'] = (q, no) => (no === 3 ? { ok: true, browsers: 'x', never: 7 } : { ok: true, suffixes: true, browsers: kept[no] || [], never: [], done: no ? [] : [{ at: now - 600, browser: 'Firefox', what: 'fill', origin: 'https://www.example.com', title: 'Demo Shop', user: 'ana@example.test' }] });
   V.answers['web-set'] = (q, no) => { Object.assign(kept[no].find((b) => b.id === q.id), q); return { ok: true }; };
@@ -58,20 +59,19 @@
     await wait('one that is locked says so, and has no switch', () => has(P('vaults.state.locked')));
     // of the first browser's rows
     step('a switch for Work', await flip('Work'));
-    await wait('ticked in that vault and then in the first one\'s list', () => asked('web-link', 'web-set') === 'web-link@1 web-set@0' && JSON.stringify(kept[0][0].with) === '[1]' && kept[1].length === 1);
+    await wait('ticked in that vault and then in the first one\'s list', () => asked('web-link', 'web-set') === 'web-link@1 web-set@0' && kept[0][0].with.join() === M(1) && kept[1].length === 1);
     await shot(2, 'the ticks');
     step('and its switch again', await flip('Work'));
     await wait('unticked: the first one\'s word goes first', () => asked('web-link', 'web-set', 'web-remove') === 'web-link@1 web-set@0 web-set@0 web-remove@1' && !kept[0][0].with.length && !kept[1].length, asked('web-link', 'web-set', 'web-remove'));
-    kept[0][0].with = [2, 9];
+    kept[0][0].with = [M(2), M(9)];
     V.changed(); V.lock(V.vaults[3]);
     await sleep(1200);
-    await wait('one that went from the list isn\'t ticked any more', () => JSON.stringify(kept[0][0].with) === '[2]');
     step('a locked one that was ticked can be unticked', await flip('Family'));
     await wait('by the first one\'s word alone', () => !kept[0][0].with.length && !V.reqs.some((q) => q.op === 'web-remove' && q.vault === 2));
     await frame(620);
     await shot(4, 'narrow');
     await frame(1080);
-    kept[0][0].with = [1];
+    kept[0][0].with = [M(1)];
     kept[1].push(B(1, 'Firefox', { sites: [{ origin: 'https://desk.example.com', title: 'Demo Desk', user: 'ana.work@example.test', at: now - 60 }] }), B(7, 'Gone'));
     await press(P('vaults.first'), true);
     await press('Work');

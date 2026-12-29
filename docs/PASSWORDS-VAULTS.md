@@ -321,8 +321,9 @@ box of *Stop Using the Cloud…*, which waits for that call to be approved there
   place                 today's record of the vault: the principal's. Same format, not touched
   v-<identity>/ …       today's folders of the principal, not touched
   vaults                new, only from the second vault on: name, colour, icon, and for the others the file, the disk and the identity
+                        and a mark made at random when it was added. What a browser may use is kept by that mark, never by the number:
+                        a list that was lost, restored or made again never gives one vault's permission to another
   others/<number>/      one folder for each of the others, with its own v-<identity>/ and its cloud copies
-  others/.last          the last number given: none is given twice, for a browser's permission is kept by number
 ```
 
 - `vaults` is a short text, read strictly, written whole and with one rename, with the one from before beside it. If neither

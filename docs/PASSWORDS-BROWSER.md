@@ -295,10 +295,10 @@ With one vault nothing here is seen. With more (`PASSWORDS-VAULTS.md`):
 
 - **A browser is linked through the first vault,** the one that is always there, and only that vault knows its key. LordOS's card with
   the six digits says so, and so does the page in Passwords.
-- **The person ticks which vaults it may use,** in that page; only the first at first. The tick is
-  kept in the first vault's sealed file and in that vault's own, and both have to have it: another vault's word alone isn't one, because its
-  file may have been made to do harm. So it is made with that vault open; it can be undone at any time. The first can be unticked too: the browser stays linked through it and
-  gets nothing of it.
+- **The person ticks which vaults it may use,** in that page; only the first at first. The tick is kept in the first vault's sealed file, by
+  a mark made at random when that vault was added (never by its number, so no other vault can get it), and in that vault's own. Both have to
+  have it: another vault's word alone isn't one, because its file may have been made to do harm. So it is made with that vault open; it can
+  be undone at any time. The first can be unticked too: the browser stays linked through it and gets nothing of it.
 - **LordOS looks at the first vault before every question.** Locked, turned off or not linked: that is the answer, whatever the others say.
   So removing a browser there counts at once for all, and three refusals turn it off for all. The price is that **a browser works only
   while the first vault is open.** LordOS's card says which one to open; the extension says "The vault this browser is linked to is locked".
@@ -329,7 +329,7 @@ With one vault nothing here is seen. With more (`PASSWORDS-VAULTS.md`):
 | Its file is renamed, moved or deleted by another program, or its disk isn't there | Nothing works meanwhile, and Passwords says that the file isn't there. If it comes back, so does the link |
 | A new password, in a `.kdbx` | Ends |
 | Another file as the first vault (*Open Another…*, which is there only with one vault), or a new one | Ends |
-| Taken off the list | It can't be. Another vault can: its ticks go with it, its number is never given to another (`others/.last`), and the link stays |
+| Taken off the list | It can't be. Another vault can: its ticks and what was allowed in it go at once (if the first is locked, at the next question), and the link stays. Added again, it isn't ticked |
 
 Where it ends, the extension asks to be linked again and says how (its button, then the six digits), and "Browsers and sites" is empty and
 says the same. **Nothing says beforehand that a new password ends it.**

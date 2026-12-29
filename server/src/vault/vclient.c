@@ -1,6 +1,7 @@
 /* vclient.c — lord-server talks to lord-vault (see vclient.h). */
 #include "vclient.h"
 #include "vplace.h"
+#include "vlist.h"
 #include "vwire.h"
 #include "fidodev.h"
 #include "../fsops.h"
@@ -825,11 +826,23 @@ int vc_move_pipe(unsigned from, unsigned to) {
 static void open_too(unsigned no, char *out, size_t n) { snprintf(out, n, ",\"open\":%s", (no ? vc_vault_open(no) != 0 : main_open) ? "true" : "false"); }
 char *vc_vaults_json(void) { return vc_start() ? NULL : vplace_list_json(open_too); }
 
+void vc_ticks(void) {
+    unsigned no[VLIST_MAX];
+    char mark[VLIST_MAX][33], j[VLIST_MAX * 36 + 40];
+    if (!main_open) return;
+    int n = vplace_marks(no, mark, VLIST_MAX), o = snprintf(j, sizeof j, "{\"op\":\"web-ticks\",\"of\":[");
+    for (int i = 0; i < n; i++) o += snprintf(j + o, sizeof j - (size_t)o, "%s\"%s\"", i ? "," : "", mark[i]);
+    snprintf(j + o, sizeof j - (size_t)o, "]}");
+    ctl(j, NULL, 0);
+}
+
 const char *vc_vault_remove(unsigned no, int versions) {
     if (!no) return "main";
     pthread_mutex_lock(&mu);
     Other *o = other_of(no);
     if (o) other_end(o);
     pthread_mutex_unlock(&mu);
-    return vplace_remove(no, versions);
+    const char *w = vplace_remove(no, versions);
+    if (!w) vc_ticks();
+    return w;
 }

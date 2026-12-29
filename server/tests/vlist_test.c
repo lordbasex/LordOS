@@ -44,10 +44,11 @@ static void round_trip(void) {
     l->v[1].typed = 1;
     l->v[1].used = 1766900000;
     snprintf(l->v[1].disk, PATH_MAX, "/media/p/USB");
+    memcpy(l->v[1].mark, ID_A, 33);
     l->save = 1;
     int n = vlist_text(l, text, sizeof text);
     OK(n > 0 && !vlist_parse(&b, text, (size_t)n));
-    OK(b.n == 2 && b.next == 2 && b.save == 1 && b.v[1].typed && b.v[1].used == 1766900000 && !strcmp(b.v[1].disk, "/media/p/USB"));
+    OK(b.n == 2 && b.next == 2 && b.save == 1 && b.v[1].typed && b.v[1].used == 1766900000 && !strcmp(b.v[1].disk, "/media/p/USB") && !strcmp(b.v[1].mark, ID_A));
     OK(!strcmp(b.v[0].name, "Personal") && !strcmp(b.v[1].vault, ID_B) && !strcmp(b.v[0].path, "/home/p/Passwords/P.kdbx"));
     for (int i = 0; i < n; i++) OK(vlist_parse(&b, text, (size_t)i) == -1 && b.n == 0);      /* cut anywhere: no list */
     /* sixteen, with the longest paths there may be, and one more */
@@ -86,6 +87,8 @@ static void strict(void) {
         H V0 "vault 1\nname B\ncolor #0a84ff\nicon lock\nkind kdbx\npath /b\x01\nend\n",
         H V0 "vault 1\nname B\ncolor #0a84ff\nicon lock\nkind kdbx\npath /b\nid ../../x\nend\n",
         H V0 "vault -1\nname B\nend\n", H V0 "vault 1\nname  B\nend\n", H V0 "vault 1\nname\nend\n", H "\n" V0 "end\n",
+        H V0 V1 "mark 1\nend\n", H V0 V1 "mark " ID_A "\nmark " ID_B "\nend\n",
+        H V0 V1 "mark " ID_A "\nvault 2\nname C\ncolor #0a84ff\nicon lock\nkind kdbx\npath /c\nmark " ID_A "\nend\n",      /* two with one mark */
         H V0 "vault 1\nname B\ncolor #0a84ff\nicon lock\nkind kdbx\npath /b\nused 99999999999999999999\nend\n",
     };
     for (size_t i = 0; i < sizeof no / sizeof *no; i++) { if (!parse(no[i])) printf("case %zu\n", i); OK(parse(no[i]) == -1); }

@@ -162,7 +162,73 @@ static void test_remove(void) {
     ok(!vplace_remove(2, 1) && !there(VD "/others/2"), "or go, when the person says so");
     again();
     ok(vplace_count() == 1, "one again");
-    ok(add("Work/T.kdbx", B) == 3, "neither number is given again, though there was no list");
+    ok(add("Work/T.kdbx", B) == 2, "the folder of the first is still there");
+}
+
+/* what is allowed to a vault (a browser's tick) is kept by its mark: another vault never has it, though it has the number */
+static const char *mark(unsigned no) {
+    static char m[8][VLIST_MAX][33];
+    static int k;
+    unsigned n[VLIST_MAX];
+    k = (k + 1) % 8;
+    int all = vplace_marks(n, m[k], VLIST_MAX);
+    for (int i = 0; i < all; i++) if (n[i] == no) return m[k][i];
+    return "";
+}
+static int fresh_mark(const char *m, char seen[][33], int *n) {
+    int r = strlen(m) == 32;
+    for (int i = 0; i < *n; i++) r = r && strcmp(m, seen[i]);
+    snprintf(seen[(*n)++], 33, "%s", m);
+    return r;
+}
+static void no_folders(void) { char c[PATH_MAX + 64]; snprintf(c, sizeof c, "rm -r '%s'", P(VD "/others")); if (system(c)) printf("  others is still there\n"); }
+static void test_marks(void) {
+    static char seen[20][33], old[9000], old_place[3000];
+    int n = 0;
+    one();
+    add("Work/T.kdbx", B);
+    ok(fresh_mark(mark(1), seen, &n) && !mark(0)[0] && strstr(listing(), seen[0]) && strstr(get(VD "/vaults"), seen[0]), "one of its own, kept");
+    again();
+    ok(!strcmp(mark(1), seen[0]), "the same in the next session");
+    vplace_set(1, "Oficina", "#30d158", "bank", 1);
+    ok(!strcmp(mark(1), seen[0]), "and with another name");
+    snprintf(old, sizeof old, "%s", get(VD "/vaults"));
+    snprintf(old_place, sizeof old_place, "%s", get(VD "/place"));
+    /* taken off, and another one with its number: all of it went, and with no list left the next session begins to count again */
+    put(VD "/others/1/v-" B "/browsers", "x", 1);
+    ok(!vplace_remove(1, 0) && !mark(1)[0] && !there(VD "/others/1/v-" B "/browsers"), "taken off: no mark, nor what was allowed in it");
+    add("Work/T.kdbx", B);
+    ok(fresh_mark(mark(2), seen, &n), "the same file added again: another mark");
+    vplace_remove(2, 1);
+    no_folders();
+    again();
+    ok(add("Work/U.kdbx", C) == 1 && fresh_mark(mark(1), seen, &n), "another vault with the number of one that went: not its mark");
+    /* the list deleted */
+    unlink(P(VD "/vaults")); unlink(P(VD "/vaults.old"));
+    no_folders();
+    again();
+    ok(vplace_count() == 1 && !mark(1)[0] && add("Work/T.kdbx", B) == 1 && fresh_mark(mark(1), seen, &n), "the list deleted, and one added");
+    /* the list of an old copy of the home comes back: its vault with its own mark, and the one of now isn't it */
+    put(VD "/vaults", old, strlen(old)); unlink(P(VD "/vaults.old")); put(VD "/place", old_place, strlen(old_place));
+    again();
+    ok(vplace_count() == 2 && !strcmp(mark(1), seen[0]) && fsops_vault(P("Work/T.kdbx")), "an old list: the vault of then, with the mark of then");
+    int k = add("Work/U.kdbx", C);
+    ok(k > 1 && fresh_mark(mark((unsigned)k), seen, &n), "and one added to it has its own");
+    /* a list of before there were marks, or with one that isn't: never another vault's */
+    char *m = strstr(old, "mark ");
+    if (m) memmove(m, strchr(m, '\n') + 1, strlen(strchr(m, '\n')));
+    put(VD "/vaults", old, strlen(old)); unlink(P(VD "/vaults.old"));
+    again();
+    ok(vplace_count() == 2 && fresh_mark(mark(1), seen, &n) && strstr(get(VD "/vaults"), seen[n - 1]), "a list without marks: a new one, written");
+    snprintf(old, sizeof old, "%s", get(VD "/vaults"));
+    if ((m = strstr(old, "mark "))) m[5] = 'z';
+    put(VD "/vaults", old, strlen(old)); unlink(P(VD "/vaults.old"));
+    again();
+    ok(vplace_count() == 1 && there(VD "/vaults.bad") && !mark(1)[0], "a damaged one is no list");
+    /* the list can't be written: nothing is added */
+    one();
+    mkdir(P(VD "/vaults.tmp"), 0700); mkdir(P(VD "/vaults.tmp/x"), 0700);
+    ok(add("Work/T.kdbx", B) == -1 && vplace_count() == 1 && !mark(1)[0], "a list that can't be written: no new vault");
 }
 
 /* what a version that knows nothing of this leaves: "place" says another file, with what was kept of it beside the principal's */
@@ -610,6 +676,7 @@ int main(void) {
     test_add();
     test_look();
     test_remove();
+    test_marks();
     test_back();
     test_bad();
     test_kills();

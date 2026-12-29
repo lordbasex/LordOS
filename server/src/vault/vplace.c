@@ -337,6 +337,10 @@ static int list_file(const char *name, VList *to) {          /* 0 read; 1 there 
 
 /* With lmu held: the whole list, new, then one rename, with the one before beside it. With only the principal there is no list. */
 static int list_write(void) {
+    for (int i = 1; i < list.n; i++) {                       /* one that has none is new here, or of before there were any: nothing is allowed to it */
+        uint8_t r[16];
+        if (!list.v[i].mark[0] && getrandom(r, sizeof r, 0) == sizeof r) hex_encode(r, sizeof r, list.v[i].mark);
+    }
     char p[PATH_MAX], t[PATH_MAX], o[PATH_MAX];
     if (joined(p, sizeof p, g_dir, "vaults") || joined(t, sizeof t, g_dir, "vaults.tmp") || joined(o, sizeof o, g_dir, "vaults.old")) return -1;
     char *b = malloc(VLIST_TEXT);
@@ -1669,13 +1673,21 @@ char *vplace_list_json(void (*more)(unsigned no, char *out, size_t n)) {
         memcpy(nm, "\"file\"", 6);                           /* names_json says "name", which here is the vault's */
         snprintf(m1, sizeof m1, "/media/%s", g_user);
         if (more) more(v->no, m, sizeof m);
-        o += (size_t)snprintf(b + o, cap - o, "%s{\"no\":%u,\"title\":\"%s\",\"color\":\"%s\",\"icon\":\"%s\",\"typed\":%s,\"used\":%lld,\"kind\":\"%s\",\"state\":\"%s\",\"disk\":\"%s\",\"removable\":%s,%s%s}",
-                              i ? "," : "", v->no, na, v->color, v->icon, v->typed ? "true" : "false", v->used, v->kind, p ? states[p - vps] : "", dk,
+        o += (size_t)snprintf(b + o, cap - o, "%s{\"no\":%u,\"mark\":\"%s\",\"title\":\"%s\",\"color\":\"%s\",\"icon\":\"%s\",\"typed\":%s,\"used\":%lld,\"kind\":\"%s\",\"state\":\"%s\",\"disk\":\"%s\",\"removable\":%s,%s%s}",
+                              i ? "," : "", v->no, i ? v->mark : "", na, v->color, v->icon, v->typed ? "true" : "false", v->used, v->kind, p ? states[p - vps] : "", dk,
                               under(v->path, m1) || !strncmp(v->path, "/run/media/", 11) ? "true" : "false", nm, m);
     }
     pthread_mutex_unlock(&lmu);
     snprintf(b + o, cap - o, "]}");
     return b;
+}
+
+int vplace_marks(unsigned no[], char mark[][33], int max) {
+    int n = 0;
+    pthread_mutex_lock(&lmu);
+    for (int i = 1; i < list.n && n < max; i++) if (list.v[i].mark[0]) { no[n] = list.v[i].no; memcpy(mark[n++], list.v[i].mark, 33); }
+    pthread_mutex_unlock(&lmu);
+    return n;
 }
 
 /* what it is, by its first bytes: NULL when it begins as a .kdbx */
@@ -1724,31 +1736,15 @@ int vplace_same(unsigned token) {
     return n;
 }
 
-/* a number no vault has nor had: what was said of one that went (a browser's tick) isn't for the next. The list says which is next, but
- * there is no list with one vault, so the last one given is in others/.last too */
+/* a number no vault has, nor any folder of one that was taken out of the list and left its copies */
 static unsigned free_no(void) {
     unsigned n = list.next > 1 ? list.next : 1, got = 0;
-    char p[16] = "";
+    char p[16];
     struct stat st;
-    int o = down(base_open(), "others", 1), f = o >= 0 ? openat(o, ".last", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) : -1;
-    if (f >= 0) {
-        ssize_t r = read(f, p, sizeof p - 1);
-        p[r > 0 ? r : 0] = 0;
-        close(f);
-        unsigned last = (unsigned)strtoul(p, NULL, 10);
-        if (last < 1000000 && last >= n) n = last + 1;
-    }
+    int o = down(base_open(), "others", 1);
     for (; o >= 0 && !got && n < 1000000; n++) {
         snprintf(p, sizeof p, "%u", n);
         if (!vp_of(n) && !vlist_find(&list, n) && fstatat(o, p, &st, AT_SYMLINK_NOFOLLOW) && errno == ENOENT) got = n;
-    }
-    if (got) {
-        int l = snprintf(p, sizeof p, "%u", got);
-        unlinkat(o, ".last.new", 0);
-        f = openat(o, ".last.new", O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
-        int no = f < 0 || write_all(f, p, (size_t)l) || fsync(f);
-        if (f >= 0) close(f);
-        if (no || renameat(o, ".last.new", o, ".last")) { unlinkat(o, ".last.new", 0); got = 0; }
     }
     if (o >= 0) close(o);
     return got;
@@ -1815,6 +1811,8 @@ const char *vplace_remove(unsigned no, int versions) {
         for (struct dirent *e; d && (e = readdir(d));) bad |= !strncmp(e->d_name, "pending", 7);
         if (d) closedir(d);
         if (bad) { pthread_mutex_unlock(&lmu); return "waiting"; }
+        fd = down(vault_dir(no, 0), p, 0);                   /* what browsers were allowed in it ends, though its versions stay */
+        if (fd >= 0) { unlinkat(fd, "browsers", 0); close(fd); }
     }
     if (it) {
         static VList was;
@@ -1908,6 +1906,7 @@ static void settle(void) {
         }
         wrote |= memcmp(&was, &list, sizeof list) != 0;
     }
+    for (int i = 1; i < list.n; i++) wrote |= !list.v[i].mark[0];
     if (wrote) list_write();
     unsigned nos[VLIST_MAX];
     Vp *me = V;

@@ -124,12 +124,12 @@ int wv_hello(const WvPart *p, char id[17], int *apart) {
     return r;
 }
 
-int wv_with(const WvPart *p, unsigned no[WV_WITH]) {
+int wv_with(const WvPart *p, char mark[WV_WITH][33]) {
     A a;
     int n = 0;
     opened(p, &a);
     const JVal *l = json_get(a.o, "with");
-    for (const JVal *v = l && l->type == J_ARR ? l->kid : NULL; v && n < WV_WITH; v = v->next) if (v->type == J_NUM && v->num >= 1 && v->num < 1e9) no[n++] = (unsigned)v->num;
+    for (const JVal *v = l && l->type == J_ARR ? l->kid : NULL; v && n < WV_WITH; v = v->next) if (v->type == J_STR && hexed(v->str, 32)) memcpy(mark[n++], v->str, 33);
     shut(&a);
     return n;
 }
