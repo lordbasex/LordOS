@@ -127,6 +127,8 @@
   "notify.lordosBody": "新機能を確認し、再インストールせずにストアからアップデートできます。",
   "notify.lordosTitle": "LordOS {version} が利用できます",
   "notify.open": "アップデートを開く",
+  "notify.staleBody": "この日以降、完全な確認ができていません：{date}。応答しないパッケージの配布元があるため、セキュリティを含むアップデートが抜けている可能性があります。ストアでもう一度確認すると、何が失敗しているか分かります。",
+  "notify.staleTitle": "すべてのアップデートを確認できません",
   "notify.title": {
     "other": "{count} 件のアップデートが利用できます"
   },

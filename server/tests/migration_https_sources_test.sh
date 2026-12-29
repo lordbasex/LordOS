@@ -85,6 +85,31 @@ CONF=
 system envfile "$LIST"; echo 'http_proxy="http://10.0.0.2:3128"' > "$R/etc/environment"; stays "a proxy in /etc/environment" "$LIST"
 system env "$LIST"; PROXY=http_proxy=http://10.0.0.2:3128; stays "a proxy in the environment" "$LIST"; PROXY=
 
+# apt with TLS settings of its own: apt would say yes with them and LordOS's own engine, which doesn't read them, would refuse
+for line in 'Acquire::https::CaInfo "/etc/ssl/mine.pem";' 'Acquire::https::CAPath "/etc/ssl/mine";' 'Acquire::https::Verify-Peer "false";' 'Acquire::https::deb.debian.org::Verify-Peer "false";' 'Acquire::https::Verify-Host "false";' 'Acquire::https::SslCert "/etc/ssl/me.pem";'; do
+    system tls "$LIST"; CONF=$T/aptconf; printf '%s\n' 'APT "";' "$line" > "$CONF"; stays "apt's own TLS: $line" "$LIST"
+done
+printf '%s\n' 'Acquire::https::CaInfo "";' 'Acquire::https::Timeout "30";' > "$CONF"
+system notls "$LIST"; mig; check "an empty TLS setting is no setting" "$(cat "$S")" "$(https "$LIST")"
+CONF=
+
+# a power cut just after: both files are on the disk before the new one takes the old one's place
+B=$T/bin; mkdir -p "$B"
+printf '%s\n' '#!/bin/sh' 'for x; do [ -s "$x" ] && echo "${x##*/}" >> "$SYNCED"; done' 'grep -q http:// "$SOURCES" && echo "before the change" >> "$SYNCED"' 'exit ${SYNC_RC:-0}' > "$B/sync"; chmod 755 "$B/sync"
+system sync "$LIST"; : > "$T/synced"
+P0=$PATH; PATH=$B:$PATH; export PATH SYNCED="$T/synced" SOURCES="$S"; mig
+check "written to the disk before the change" "$(cat "$T/synced")" "sources.list
+sources.list.dpkg-new
+before the change"
+check "and then changed" "$RC $(cat "$S")" "0 $(https "$LIST")"
+system syncfail "$LIST"; SOURCES=$S; SYNC_RC=1; export SYNC_RC; mig; unset SYNC_RC; PATH=$P0
+check "the disk refuses: finishes, the file whole, nothing half written" "$RC $(cat "$S") $(ls "$R/etc/apt")" "0 $LIST sources.list
+sources.list.d"
+
+# what is half written can't be taken away (a folder of that name): the package is still configured
+system folder "$LIST"; mkdir -p "$S.dpkg-new"; mig
+check "a folder in the new file's place: finishes, file whole" "$RC $(cat "$S")" "0 $LIST"
+
 # a new install: LordOS wrote nothing before; an administrator's file on plain Debian is not its business
 system new "$LIST"; OLD=; stays "a new install" "$LIST"; OLD=0.8.10.5
 # it can't be written: said, and the package is still configured

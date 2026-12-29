@@ -127,6 +127,8 @@
   "notify.lordosBody": "Nézze meg az újdonságokat, és frissítsen az Áruházból, újratelepítés nélkül.",
   "notify.lordosTitle": "Elérhető a LordOS {version}",
   "notify.open": "Frissítések megnyitása",
+  "notify.staleBody": "Nem volt teljes keresés azóta: {date}. Egyes csomagforrások nem válaszolnak, ezért hiányozhatnak frissítések, biztonságiak is. Keressen újra az Áruházban, hogy lássa, mi nem sikerül.",
+  "notify.staleTitle": "A LordOS nem tud minden frissítést megkeresni",
   "notify.title": {
     "one": "{count} frissítés érhető el",
     "other": "{count} frissítés érhető el"

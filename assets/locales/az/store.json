@@ -127,6 +127,8 @@
   "notify.lordosBody": "Yenilikləri görün və yenidən quraşdırmadan Mağazadan yeniləyin.",
   "notify.lordosTitle": "LordOS {version} mövcuddur",
   "notify.open": "Yeniləmələri aç",
+  "notify.staleBody": "Bu tarixdən bəri tam yoxlama yoxdur: {date}. Bəzi paket mənbələri cavab vermir, ona görə yeniləmələr, o cümlədən təhlükəsizlik yeniləmələri çatışmaya bilər. Nəyin alınmadığını görmək üçün Mağazada yenidən yoxlayın.",
+  "notify.staleTitle": "LordOS bütün yeniləmələri yoxlaya bilmir",
   "notify.title": {
     "one": "{count} yeniləmə mövcuddur",
     "other": "{count} yeniləmə mövcuddur"

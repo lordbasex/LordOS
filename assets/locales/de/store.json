@@ -127,6 +127,8 @@
   "notify.lordosBody": "Sieh dir die Neuerungen an und aktualisiere über den Store, ohne neu zu installieren.",
   "notify.lordosTitle": "LordOS {version} ist verfügbar",
   "notify.open": "Updates öffnen",
+  "notify.staleBody": "Keine vollständige Suche seit: {date}. Einige Paketquellen antworten nicht, daher können Updates fehlen, auch Sicherheitsupdates. Suche im Store erneut, um zu sehen, was fehlschlägt.",
+  "notify.staleTitle": "LordOS kann nicht nach allen Updates suchen",
   "notify.title": {
     "one": "{count} Update ist verfügbar",
     "other": "{count} Updates sind verfügbar"

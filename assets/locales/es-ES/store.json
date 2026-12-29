@@ -127,6 +127,8 @@
   "notify.lordosBody": "Mira las novedades y actualiza desde la Tienda, sin reinstalar.",
   "notify.lordosTitle": "LordOS {version} está disponible",
   "notify.open": "Abrir Actualizaciones",
+  "notify.staleBody": "Sin una búsqueda completa desde: {date}. Hay fuentes de paquetes que no responden, así que pueden faltar actualizaciones, también de seguridad. Busca de nuevo en la Tienda para ver qué falla.",
+  "notify.staleTitle": "LordOS no puede buscar todas las actualizaciones",
   "notify.title": {
     "one": "Hay {count} actualización disponible",
     "other": "Hay {count} actualizaciones disponibles"

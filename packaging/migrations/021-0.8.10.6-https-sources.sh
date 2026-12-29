@@ -5,7 +5,8 @@
 #   /etc/apt/sources.list                       the PC ISO's and the Raspberry Pi image's three Debian lines
 #   /etc/apt/sources.list.d/raspberrypi.list    the Raspberry Pi image's line (its key was .asc once, .pgp later)
 # A mirror, a line added, taken out or commented, a link, apt's newer format or a file from Debian's own installer: left
-# as it is. So is every file when apt has a proxy or a cache set up (it may not pass HTTPS on). A file is changed only if
+# as it is. So is every file when apt has a proxy or a cache set up (it may not pass HTTPS on), or TLS settings of its own (LordOS's
+# package engine doesn't read them, so it could refuse what apt accepts). A file is changed only if
 # every list it names answers now over HTTPS, asked with apt's own downloader, certificate included: with no network, a
 # clock that is wrong or a network that blocks it, nothing changes and plain HTTP goes on working. The old file is kept in
 # /var/lib/lordos/sources-http. Running it again changes nothing, and it never fails the package's configuration.
@@ -33,6 +34,8 @@ proxied() {
     grep -qiE '^[[:space:]]*(export[[:space:]]+)?(https?|all)_proxy=.' "$R/etc/environment" 2>/dev/null && return 0
     apt_conf | grep -qiE '^Acquire::https?::(.*::)?Proxy[^ ]* "[^"]+";'
 }
+# certificates or checks of apt's own: only apt would follow them
+own_tls() { apt_conf | grep -qiE '^Acquire::https::(.*::)?(CaInfo|CaPath|Verify-Peer|Verify-Host|SslCert) "[^"]+";'; }
 
 # does this InRelease come over HTTPS? With apt's own downloader, as its user, and one try: the package is waiting
 answers() {
@@ -57,15 +60,17 @@ is() { [ -f "$1" ] && [ ! -L "$1" ] && [ "$(cat "$1")" = "$2" ]; }
 change() {
     f=$1; new=$2; shift 2
     if proxied; then say "apt goes through a proxy: $f stays as it is"; return 0; fi
+    if own_tls; then say "apt has TLS settings of its own: $f stays as it is"; return 0; fi
     for u in "$@"; do
         answers "$u" || { say "$u doesn't answer now: $f stays as it is"; return 0; }
     done
+    # both files are on the disk before the new one takes the old one's place: a power cut leaves one of them whole
     keep=$R/var/lib/lordos/sources-http
     if mkdir -p "$keep" && cp -p "$R$f" "$keep/${f##*/}" && printf '%s\n' "$new" > "$R$f.dpkg-new" &&
-        chmod 644 "$R$f.dpkg-new" && mv -f "$R$f.dpkg-new" "$R$f"; then
+        chmod 644 "$R$f.dpkg-new" && sync "$keep/${f##*/}" "$R$f.dpkg-new" && mv -f "$R$f.dpkg-new" "$R$f"; then
         say "$f is over HTTPS now; the old one is in /var/lib/lordos/sources-http/${f##*/}"
     else
-        rm -f "$R$f.dpkg-new"
+        rm -f "$R$f.dpkg-new" 2>/dev/null || true
         say "$f could not be written: it stays as it is"
     fi
 }

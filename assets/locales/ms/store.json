@@ -127,6 +127,8 @@
   "notify.lordosBody": "Lihat apa yang baharu dan kemas kini dari Kedai, tanpa memasang semula.",
   "notify.lordosTitle": "LordOS {version} tersedia",
   "notify.open": "Buka Kemas Kini",
+  "notify.staleBody": "Tiada semakan lengkap sejak: {date}. Sesetengah sumber pakej tidak menjawab, jadi mungkin ada kemas kini yang tertinggal, termasuk keselamatan. Semak semula di Kedai untuk melihat apa yang gagal.",
+  "notify.staleTitle": "LordOS tidak dapat menyemak semua kemas kini",
   "notify.title": {
     "other": "{count} kemas kini tersedia"
   },

@@ -127,6 +127,8 @@
   "notify.lordosBody": "Ona kilicho kipya na usasishe kutoka Duka, bila kusakinisha upya.",
   "notify.lordosTitle": "LordOS {version} inapatikana",
   "notify.open": "Fungua Masasisho",
+  "notify.staleBody": "Hakuna ukaguzi kamili tangu: {date}. Baadhi ya vyanzo vya vifurushi havijibu, kwa hiyo masasisho yanaweza kukosekana, hata ya usalama. Angalia tena katika Duka ili kuona kinachoshindikana.",
+  "notify.staleTitle": "LordOS haiwezi kuangalia masasisho yote",
   "notify.title": {
     "one": "Sasisho {count} linapatikana",
     "other": "Masasisho {count} yanapatikana"

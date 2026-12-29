@@ -321,14 +321,18 @@ the network can read which packages a computer downloads.
   `https://security.debian.org/debian-security`, and the Raspberry Pi image also `https://archive.raspberrypi.com/debian`
   (`tools/iso/apt-sources.sh`). The PC installer copies the live system, so it installs the same file. An image is still
   built from `$MIRROR`, which is checked by the signatures and may be the builder's own; it never stays in the image.
-- **Debian with `install.sh`.** Its sources are the person's own, whatever their address: LordOS doesn't touch them.
+- **Debian with `install.sh`.** Its sources are the person's own, whatever their address: LordOS doesn't write them. A later
+  update changes them only if the whole file happens to be, byte for byte, the three lines LordOS's images wrote (below).
 - **Systems installed before.** Migration 021 changes `/etc/apt/sources.list` and, on a Raspberry Pi,
   `/etc/apt/sources.list.d/raspberrypi.list` when the whole file is exactly what LordOS wrote. A mirror, an apt-cacher address, a
   line added, removed or commented, a link or the file of Debian's own installer stays. So does every file when apt has a
-  proxy (`apt-config dump`, the environment or `/etc/environment`), which may not pass HTTPS on. Each list is first asked for over
+  proxy (`apt-config dump`, the environment or `/etc/environment`), which may not pass HTTPS on, or TLS settings of its own
+  (`Acquire::https::` `CaInfo`, `CaPath`, `Verify-Peer`, `Verify-Host` or `SslCert`), which only apt follows: the package engine
+  uses the system's certificates and could refuse what apt accepts. Each list is first asked for over
   HTTPS with apt's own downloader; if one doesn't answer (no network, a wrong clock, a network that blocks it), the file stays on
-  HTTP and goes on working. A migration runs once, so it isn't tried again later. To go back, copy the file in
-  `/var/lib/lordos/sources-http/` over the new one.
+  HTTP and goes on working. The kept copy and the new file are written to the disk (`sync`) before the rename: on XFS a power
+  cut could otherwise leave the file empty, and with it no updates of Debian's and no error. A migration runs once, so it isn't
+  tried again later. To go back, copy the file in `/var/lib/lordos/sources-http/` over the new one.
 - By hand, on any system: `sudo sed -i 's#http://deb.debian.org#https://deb.debian.org#; s#http://security.debian.org#https://security.debian.org#' /etc/apt/sources.list`.
 - **What reads them** can speak HTTPS: the package engine through `lord-tls` ([PACKAGES.md](PACKAGES.md), "HTTPS"), and apt
   itself, both with `ca-certificates`, which the `lordos` package depends on. Pins name a server and not a scheme, so the
@@ -345,7 +349,22 @@ the time it was last on until the network sets it.
   has set it from the network, or a correctly signed list has a date after today. It only chooses the message: nothing is
   accepted because of it, and a source never goes back to HTTP.
 - The daily check (`sdk/updates.js`) tries again five minutes later, and if the clock is still wrong says so once, with a button
-  to Settings → Date & Time. It goes on trying every hour, so updates come back by themselves once the clock is right.
+  to Settings → Date & Time. It goes on trying every hour, so updates come back by themselves once the clock is right. An index with
+  a date after the clock's counts as old, so a clock behind the last check doesn't stop the checks.
+
+### Updates that stopped arriving
+
+A network that blocks or intercepts HTTPS answers `pkg.noVerifiedSource` for ever, and one where only some servers answer ends well
+with `pkg.updatedWithProblems`: the index is built without the rest and gets today's date. `sdk/updates.js` keeps in
+`settings.json` → `updates` the last check in which every source answered (`wholeAt`), the date of an index built without some of them
+(`partAt`) and when it was last said (`staleAt`).
+
+- More than seven days since `wholeAt`: one notification with that date and a button to Store → Updates, again every seven days.
+- Every check of the session counts, also one asked for by hand (`admin.onAnswer`). An index newer than `wholeAt` whose date isn't
+  `partAt` was a whole check of another account or of an earlier version. That account's own check may have had problems: then this
+  one starts to count from there.
+- With no answer at all, the first time only tries again five minutes later: after two weeks off, the network may not be up yet.
+- `pkg.busy`, a person who isn't an administrator and a wrong clock (above) don't count, and with the daily check off nothing is said.
 
 ### The daily check
 

@@ -127,6 +127,8 @@
   "notify.lordosBody": "查看新功能並從商店更新，不需要重新安裝。",
   "notify.lordosTitle": "LordOS {version} 已推出",
   "notify.open": "開啟「更新」",
+  "notify.staleBody": "自此日期起沒有完整的檢查：{date}。有些套件來源沒有回應，因此可能缺少更新，包括安全性更新。請在商店中再次檢查，查看哪裡失敗。",
+  "notify.staleTitle": "LordOS 無法檢查所有更新",
   "notify.title": {
     "other": "有 {count} 個可用的更新"
   },

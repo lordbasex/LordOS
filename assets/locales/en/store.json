@@ -127,6 +127,8 @@
   "notify.lordosBody": "See what's new and update from the Store, without reinstalling.",
   "notify.lordosTitle": "LordOS {version} is available",
   "notify.open": "Open Updates",
+  "notify.staleBody": "No complete check since: {date}. Some package sources don’t answer, so updates may be missing, security ones too. Check again in the Store to see what fails.",
+  "notify.staleTitle": "LordOS can’t check for all updates",
   "notify.title": {
     "one": "{count} update is available",
     "other": "{count} updates are available"

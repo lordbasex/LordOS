@@ -127,6 +127,8 @@
   "notify.lordosBody": "Lihat apa yang baru dan perbarui dari Toko, tanpa menginstal ulang.",
   "notify.lordosTitle": "LordOS {version} tersedia",
   "notify.open": "Buka Pembaruan",
+  "notify.staleBody": "Tidak ada pemeriksaan lengkap sejak: {date}. Beberapa sumber paket tidak menjawab, jadi mungkin ada pembaruan yang kurang, termasuk keamanan. Periksa lagi di Toko untuk melihat apa yang gagal.",
+  "notify.staleTitle": "LordOS tidak dapat memeriksa semua pembaruan",
   "notify.title": {
     "other": "{count} pembaruan tersedia"
   },

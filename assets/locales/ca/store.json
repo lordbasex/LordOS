@@ -127,6 +127,8 @@
   "notify.lordosBody": "Mira què hi ha de nou i actualitza des de la Botiga, sense reinstal·lar.",
   "notify.lordosTitle": "LordOS {version} està disponible",
   "notify.open": "Obre Actualitzacions",
+  "notify.staleBody": "Sense una cerca completa des de: {date}. Hi ha fonts de paquets que no responen, així que poden faltar actualitzacions, també de seguretat. Torna a cercar a la Botiga per veure què falla.",
+  "notify.staleTitle": "LordOS no pot cercar totes les actualitzacions",
   "notify.title": {
     "one": "Hi ha {count} actualització disponible",
     "other": "Hi ha {count} actualitzacions disponibles"

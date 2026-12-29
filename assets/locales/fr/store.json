@@ -127,6 +127,8 @@
   "notify.lordosBody": "Découvrez les nouveautés et mettez à jour depuis la Boutique, sans réinstaller.",
   "notify.lordosTitle": "LordOS {version} est disponible",
   "notify.open": "Ouvrir Mises à jour",
+  "notify.staleBody": "Aucune recherche complète depuis : {date}. Des sources de paquets ne répondent pas, il peut donc manquer des mises à jour, y compris de sécurité. Relancez la recherche dans la Boutique pour voir ce qui échoue.",
+  "notify.staleTitle": "LordOS ne peut pas rechercher toutes les mises à jour",
   "notify.title": {
     "one": "{count} mise à jour est disponible",
     "other": "{count} mises à jour sont disponibles"

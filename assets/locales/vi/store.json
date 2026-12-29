@@ -127,6 +127,8 @@
   "notify.lordosBody": "Xem có gì mới và cập nhật từ Cửa hàng, không cần cài lại.",
   "notify.lordosTitle": "Đã có LordOS {version}",
   "notify.open": "Mở Cập nhật",
+  "notify.staleBody": "Chưa có lần kiểm tra đầy đủ nào kể từ: {date}. Một số nguồn gói không phản hồi, nên có thể thiếu bản cập nhật, kể cả bảo mật. Hãy kiểm tra lại trong Cửa hàng để xem điều gì không thành công.",
+  "notify.staleTitle": "LordOS không thể kiểm tra tất cả bản cập nhật",
   "notify.title": {
     "other": "Có {count} bản cập nhật"
   },

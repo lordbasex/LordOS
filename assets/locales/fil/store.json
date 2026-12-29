@@ -127,6 +127,8 @@
   "notify.lordosBody": "Tingnan ang mga bago at mag-update mula sa Store, nang hindi nagre-reinstall.",
   "notify.lordosTitle": "Available na ang LordOS {version}",
   "notify.open": "Buksan ang Mga Update",
+  "notify.staleBody": "Walang kumpletong pagsusuri mula noong: {date}. May mga source ng package na hindi sumasagot, kaya maaaring may kulang na update, pati sa seguridad. Magsuring muli sa Store para makita kung ano ang pumapalya.",
+  "notify.staleTitle": "Hindi masuri ng LordOS ang lahat ng update",
   "notify.title": {
     "one": "May {count} update na available",
     "other": "May {count} update na available"

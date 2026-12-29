@@ -127,6 +127,8 @@
   "notify.lordosBody": "Zobacz nowości i zaktualizuj ze Sklepu, bez ponownej instalacji.",
   "notify.lordosTitle": "Dostępny jest LordOS {version}",
   "notify.open": "Otwórz Aktualizacje",
+  "notify.staleBody": "Brak pełnego sprawdzenia od: {date}. Niektóre źródła pakietów nie odpowiadają, więc może brakować aktualizacji, także zabezpieczeń. Sprawdź ponownie w Sklepie, aby zobaczyć, co się nie udaje.",
+  "notify.staleTitle": "LordOS nie może sprawdzić wszystkich aktualizacji",
   "notify.title": {
     "one": "Dostępna jest {count} aktualizacja",
     "few": "Dostępne są {count} aktualizacje",

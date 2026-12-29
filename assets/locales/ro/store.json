@@ -127,6 +127,8 @@
   "notify.lordosBody": "Vedeți noutățile și actualizați din Magazin, fără reinstalare.",
   "notify.lordosTitle": "LordOS {version} este disponibil",
   "notify.open": "Deschide Actualizări",
+  "notify.staleBody": "Nicio verificare completă din: {date}. Unele surse de pachete nu răspund, așa că pot lipsi actualizări, inclusiv de securitate. Verificați din nou în Magazin pentru a vedea ce eșuează.",
+  "notify.staleTitle": "LordOS nu poate căuta toate actualizările",
   "notify.title": {
     "one": "Este disponibilă {count} actualizare",
     "few": "Sunt disponibile {count} actualizări",
