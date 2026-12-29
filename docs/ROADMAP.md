@@ -857,7 +857,10 @@ An update through the Store and `apt` (`CHANGELOG.md`, "0.8.8.9-beta"); no new I
     guest → host", waiting for approval. Host → guest confirmed by the reporter on 0.8.8.8.
   - Mounting non-LordOS partitions automatically at startup ([#122](https://github.com/lordbasex/LordOS/issues/122),
     second step after mounting by hand).
-  - Backup with several jobs ([#200](https://github.com/lordbasex/LordOS/issues/200), maintainer's decision 2026-11-19,
+  - [ ] **In development for 0.8.10.6, stage 1** (`BACKUP-JOBS.md` section 16): several jobs, folders and files of the home, several disks each,
+    whole or in part, with a schedule and a time for each. Left: the days on real disks and the security review of 16.7. After it: other
+    disks as sources, the cloud, the security key, a destination a thread. What was asked:
+    backup with several jobs ([#200](https://github.com/lordbasex/LordOS/issues/200), maintainer's decision 2026-11-19,
     "en algún momento"): a named job each with its own source folders, exclusions, destination, schedule (time and day for
     hourly, daily, weekly) and encryption; a job's source folders picked with the file browser (the destination and the
     exclusions already are, since 0.8.9.5); a job may keep the computer from

@@ -1,0 +1,74 @@
+{
+  "personal": "Peribadi",
+  "job": "Tugas {n}",
+  "disk": "Cakera",
+  "line": "{disk}: {what}",
+  "upToDate": "terkini, {when}",
+  "lastWas": "sandaran terakhir, {when}",
+  "never": "belum ada sandaran",
+  "copying": "menyalin",
+  "copyingPct": "menyalin, {pct} %",
+  "restoring": "memulihkan fail",
+  "deleting": "memadam sandaran",
+  "unlocking": "menyemak frasa laluan",
+  "paused": "dijeda",
+  "pausedBattery": "menunggu sehingga anda mengecas komputer",
+  "waiting": "menunggu giliran",
+  "waitingFor": "menunggu {disk}, yang tidak memberi respons",
+  "silent": "tiada respons",
+  "silentHolds": "tiada respons, dan sandaran lain menunggunya",
+  "locked": "perlu frasa laluannya untuk diteruskan",
+  "away": "tidak disambungkan",
+  "awayDays": {
+    "other": "tidak disambungkan selama {count} hari"
+  },
+  "failed": "gagal. {error}",
+  "failedPlain": "sandaran terakhir gagal",
+  "refused": "tidak boleh digunakan. {error}",
+  "overdue": "lewat, sandaran terakhir {when}",
+  "overdueNever": "lewat, belum ada sandaran",
+  "checking": "menyemak cakera",
+  "unprotected": "sesetengah sandaran yang disulitkan tidak dilindungi",
+  "someFiles": {
+    "other": "disalin {when}, tetapi {count} fail tidak dapat dibaca"
+  },
+  "missingOne": "disalin {when}, tetapi “{name}” tiada di situ",
+  "missingMany": "disalin {when}, tetapi {count} folder atau fail tiada di situ",
+  "noDest": "pilih tempat menyimpannya",
+  "more": {
+    "other": "dan {count} lagi"
+  },
+  "next": "Seterusnya: {job}, {when}",
+  "today": "hari ini {time}",
+  "yesterday": "semalam {time}",
+  "tomorrow": "esok {time}",
+  "off": "Sandaran automatik dimatikan",
+  "damaged": "Tetapan sandaran anda tidak dapat dibaca. Hanya tugas pertama dikekalkan: buka Sandaran dan semak.",
+  "newer": "Sandaran ini disediakan dalam LordOS yang lebih baharu. Di sini hanya tugas pertama berfungsi.",
+  "copyAll": "Salin Semua Sekarang",
+  "pauseAll": "Jeda Semua",
+  "resume": "Sambung semula",
+  "stop": "Henti",
+  "notice.failed": "{job} tidak dapat disalin ke {disk}",
+  "notice.open": "Buka Sandaran untuk melihat apa yang berlaku.",
+  "notice.away": {
+    "other": "{disk} tidak disambungkan selama {count} hari"
+  },
+  "notice.awayPlain": "{disk} tidak disambungkan",
+  "notice.awayBody": "{job} tidak disalin ke situ. Sambungkan cakera dan sandaran dibuat dengan sendirinya.",
+  "notice.late": "{job} lewat disalin ke {disk}",
+  "notice.lateBody": "Yang terakhir {when}. Buka Sandaran untuk melihat sebabnya.",
+  "notice.lateNever": "Belum ada satu pun. Buka Sandaran untuk melihat sebabnya.",
+  "notice.lockedTitle": "{disk} perlu frasa laluannya",
+  "notice.lockedBody": "Masukkannya supaya {job} terus disalin ke situ.",
+  "notice.unprotected": "Sesetengah sandaran yang disulitkan pada {disk} tidak dilindungi",
+  "notice.done": {
+    "other": "{count} sandaran selesai"
+  },
+  "notice.some": {
+    "other": "{count} daripada {total} sandaran selesai"
+  },
+  "notice.none": "Tiada apa-apa dapat disalin",
+  "notice.goodLine": "{job}, pada {disk}",
+  "notice.badLine": "{job}, pada {disk}: {what}"
+}

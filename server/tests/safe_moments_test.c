@@ -131,6 +131,7 @@ int safelist(SafeOpen *o, int max) { int n = K->n < max ? K->n : max; memcpy(o, 
 int safelist_find(const SafeId *id, SafeOpen *o) { for (int i = 0; i < K->n; i++) if (safedm_same(&K->open[i].id, id)) { if (o) *o = K->open[i]; return 1; } return 0; }
 int safelist_io(const SafeOpen *o, uint64_t *n) { (void)o; *n = 100; return 0; }
 void safelist_refresh(void) {}
+int safelist_room(const char *mount, struct statvfs *v) { (void)mount; (void)v; return -1; }
 int safelist_gone(const SafeId *id) { return K->gone && id->ino; }
 int safelist_holds(const char *p) { (void)p; return 0; }
 int (*safelist_remote)(const char *);

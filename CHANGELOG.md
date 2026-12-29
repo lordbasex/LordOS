@@ -94,6 +94,66 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Installing LordOS on the disk takes the driver along.
   - *Not tried on a real computer of the list yet.* Tests: `build/macwifi-test` (112 models), `build/macwifi-act-test`,
     `build/macwifi-carry-test`, `tests/macwifi_model_test.mjs`, `tests/mac_wifi_scene`. See docs/PACKAGES.md.
+- **Backups: several jobs, each with several disks (#200; stage 1 of docs/BACKUP-JOBS.md).** In development for 0.8.10.6.
+  - A **job** says what is copied: your whole home folder, or the folders and files of it you choose. *Personal* is the one you had: same disk,
+    same schedule, same folder, and nothing is copied again. Up to 16.
+  - Each job has one or more **destinations**, up to 8: a disk or a folder of one. Each keeps everything of the job or only what you
+    tick, and has its own schedule, with a time for the daily and weekly ones, its own passphrase and its own state.
+  - **Backups that are already on a disk are found.** Removing a job, a damaged list of jobs, or a new computer left them on the disk with no way to
+    open them from LordOS. A destination now says that there are others, whose they are, when the last one was made and whether they have a
+    passphrase, and can go on with them or restore from them. The last backup there was is never thinned out.
+  - Changing what a job copies keeps the old folders until the new ones are accepted, in memory and in the file, also if the power goes. Replacing
+    all of them with one that was refused removed the job.
+  - A folder to copy that became a link, or is on another disk now, is told by name and the backup doesn't count as good. It was
+    told as done, with nothing of it copied, and the older backups that had it were thinned out.
+  - Asking for a passphrase stops the backup that is running, which went on without one. Where there are backups without a passphrase already, it says so
+    and can be left without one; it was a dead end.
+  - Once a destination was encrypted, backups without a passphrase that somebody puts on its disk are never restored as if they were yours.
+  - A `LordOS-Backups` folder that is a link isn't followed. It could send the backups anywhere, the home folder itself included.
+    A folder with an impossible date on the disk no longer holds Backups. An error of the disk at the very end makes the
+    backup fail. Two sessions don't write in the same folder at once. These four are in 0.8.10.4 too.
+  - After a damaged list of jobs with Backups turned off, the schedule comes back; it stayed by hand. No damaged file that was kept is written over.
+  - A disk that isn't connected, is full, is locked or fails doesn't hold the others. They are copied one at a time, so one that stops
+    answering in the middle of a copy does hold them, and Backups says which.
+  - The window is new: Jobs, Restore and Settings. It says when a job has a single destination, or one on the same disk as
+    your files. Removing a job or a destination never deletes a backup.
+  - The menu bar item shows each job's disks and what is wrong, and a notification says when a disk hasn't been connected for 7 days.
+  - A restore makes a backup that is running step aside; it was refused before.
+  - Going back to an older LordOS, it goes on with the first job. What you change there comes back with you, except turning a
+    destination's encryption off, which is only done here.
+  - `lordos-backup` still works on the first job's first destination only.
+  - In all languages. In Spanish and Portuguese a passphrase is now "contraseña" and "senha" everywhere in Backups, and Help's page is about the new
+    window.
+  - *Not yet:* clouds, security keys and folders outside the home folder. *Not verified:* days of use on real disks, and the security
+    review.
+
+- **Cloud: Google Drive is a verified provider (#693).** A person's Check This Account report on 0.8.10.4 (x86-64, rclone v1.75.2) passed its
+  10 steps, links included, so Add Account lists it with the verified ones (`assets/cloud/providers.json`, docs/CLOUD.md 19.1). As
+  with every verified provider, Add Account no longer asks which app signs in; your own app stays in the account's Advanced.
+- **Mail: Inbox Care by account, a sender's mail to the Trash, the servers and the disk space** (#449, docs/MAIL.md).
+  - **Settings → Inbox Care** has a box for each account. A newsletter two accounts got was one row, with the messages of both added up and
+    the name of neither; now it is a row in each account, with its own count.
+  - **Delete Mail…**, next to Unsubscribe, moves that sender's messages from that account's Inbox to its Trash. It counts them first and
+    says how many are read, flagged or pinned; the button that moves them is the person's alone for Hands. Nothing is deleted for
+    good, Undo puts them back while the page is open, and mail in other folders and accounts isn't touched. An account
+    with no Trash folder doesn't offer it.
+  - **Settings → Accounts** shows each account's servers, to read only: address, port, security and user name.
+  - **Settings → Disk Space**, new: what each account and each of its folders takes on this computer.
+  - In all 36 languages. Not in this change: a local archive, and choosing what to sync on the accounts that don't offer it yet.
+    There is no "unsubscribe from everything": each press contacts one server.
+
+- **Drivers that Debian doesn't have for some Intel laptops and all-in-ones of 2016 to 2019** (docs/MAC-DRIVERS.md has the models).
+  Nobody has tested them on one of those computers yet.
+  - `lordos-mac-audio`: sound on 11 models (CS8409 chip), from the snd_hda_macbookpro project. It is built only for kernels whose
+    private sound structures are known to be the ones it was written for.
+  - `lordos-mac-bluetooth`: Bluetooth on 4 models where it is missing after many starts. It starts the chip in another order, and
+    tries again when it doesn't answer.
+  - `lordos-mac-touchbar`: the keys of the touch strip above the keyboard on 4 models: Escape, F1-F12, brightness, keyboard light,
+    player and volume. No fingerprint reader. It needs the EFI partition the computer came with.
+  - `lordos-mac` installs them all. DKMS builds them from what is in the packages; nothing is downloaded.
+  - Each driver is loaded only on the models in its list. On any other computer it isn't even tried, and none of Debian's drivers is
+    replaced. If one can't be built for a new kernel, the kernel is installed all the same.
+
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
   Android has a "Network" row with the same advice.

@@ -146,6 +146,29 @@ static volatile int was;
 
 int (*safelist_remote)(const char *path);
 
+int safelist_room(const char *mount, struct statvfs *v) {
+    char p[256], *line = NULL;
+    size_t cap = 0;
+    int fd = mount[0] ? open(mount, O_PATH | O_DIRECTORY | O_CLOEXEC) : -1, id = -1, r = -1;
+    if (fd < 0) return -1;
+    snprintf(p, sizeof p, "/proc/self/fdinfo/%d", fd);
+    FILE *f = fopen(p, "re");
+    while (f && id < 0 && getline(&line, &cap, f) > 0) if (sscanf(line, "mnt_id: %d", &id) != 1) id = -1;
+    if (f) fclose(f);
+    snprintf(p, sizeof p, "%s/self/mountinfo", safelist_proc);
+    f = id < 0 ? NULL : fopen(p, "re");
+    for (int x; f && getline(&line, &cap, f) > 0;) {
+        unsigned ma, mi;
+        if (sscanf(line, "%d %*d %u:%u", &x, &ma, &mi) != 3 || x != id) continue;
+        if (safelist_dev(makedev(ma, mi)) && !fstatvfs(fd, v)) r = 0;
+        break;
+    }
+    if (f) fclose(f);
+    free(line);
+    close(fd);
+    return r;
+}
+
 void safelist_will_open(void) {
     char p[PATH_MAX];
     const char *rt = getenv("XDG_RUNTIME_DIR");

@@ -615,6 +615,7 @@ void fsops_set_growing(double (*more)(const char *real), void (*room)(const char
 static int (*broken)(const char *real);
 void fsops_set_broken(int (*fn)(const char *real)) { broken = fn; }
 double fsops_more(const char *real) { return grows ? grows(real) : 0; }
+void fsops_room(const char *real, uint64_t bytes) { if (make_room && bytes) make_room(real, bytes, NULL, NULL); }
 /* while a safe grows only lord-server's own thread is refused: the desktop would stand still with it. A worker waits like any other program, and then goes on */
 int fsops_waiting(const char *real) { int w = waits ? waits(real) : 0; return w == 2 && gettid() != getpid() ? 0 : w; }
 static const char *waiting_code(const char *real) { int w = fsops_waiting(real); return w == 2 ? "fs.growing" : w ? "fs.waiting" : NULL; }

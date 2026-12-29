@@ -22,7 +22,12 @@ int bkcli_id_valid(const char *id) {
     if (!id || strlen(id) != sizeof pat - 1) return 0;
     for (size_t i = 0; pat[i]; i++)
         if (pat[i] == 'd' ? (id[i] < '0' || id[i] > '9') : id[i] != pat[i]) return 0;
-    return 1;
+    /* a day and a time that there are, as the engine asks for */
+    static const char days[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+#define N2(i) ((id[i] - '0') * 10 + id[(i) + 1] - '0')
+    int y = N2(0) * 100 + N2(2), m = N2(5), d = N2(8), leap = (y % 4 == 0 && y % 100) || y % 400 == 0;
+    return y >= 1970 && y <= 3000 && m >= 1 && m <= 12 && d >= 1 && d <= days[m - 1] + (m == 2 && leap) && N2(11) < 24 && N2(13) < 60 && N2(15) < 60;
+#undef N2
 }
 
 int bkcli_rel_valid(const char *rel) {

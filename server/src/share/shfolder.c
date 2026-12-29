@@ -100,7 +100,7 @@ static int place_hit(const char *home, const char *shared, const char *path, con
     int n = path[0] == '/' ? snprintf(p, sizeof p, "%s%s", path, more) : snprintf(p, sizeof p, "%s/%s%s", home, path + (path[0] == '~' && path[1] == '/' ? 2 : 0), more);
     return n < 0 || n >= PATH_MAX || (in ? sh_tree_in(shared, p, 1) : sh_path_in(shared, p));
 }
-/* one of those files: 0 and it is parsed, 1 it isn't there or isn't one (the session finds no place in it either), -1 it can't be told */
+/* one of those files: 0 and it is parsed, 1 it isn't there, 2 it isn't JSON (in most, the session finds no place in it either), -1 it can't be told */
 static int own_json(const char *home, const char *file, JDoc *d) {
     char p[PATH_MAX + 64];
     int n = snprintf(p, sizeof p, "%s/.config/lordos/%s", home, file);
@@ -115,7 +115,7 @@ static int own_json(const char *home, const char *file, JDoc *d) {
         len += (size_t)r;
     }
     close(fd);
-    n = !buf ? -1 : json_parse(buf, len, d, NULL, 0) ? 1 : 0;
+    n = !buf ? -1 : json_parse(buf, len, d, NULL, 0) ? 2 : 0;
     free(buf);
     return n;
 }
@@ -154,19 +154,44 @@ static int leftover(const char *dest, const char *path, const char *shared) {
         if (stat(p, &q) || (q.st_ino == st.stx_ino && major(q.st_dev) == st.stx_dev_major && minor(q.st_dev) == st.stx_dev_minor)) return 0;
     return !sh_served_below(shared, dest);                      /* in it, or it in this one, by any other name */
 }
+/* the folder of the backups in a destination (backup/engine.h BK_DIRNAME): a copy of the home, which a restore believes. All of
+ * the jobs' are in it */
+static int dest_hit(const char *home, const char *path, const char *shared, const char *dest) {
+    return !(dest && leftover(dest, path, shared)) && place_hit(home, shared, dest, "/LordOS-Backups");
+}
+/* Backups' jobs (backup/jobs.h; that reader isn't linked here, on root's side): each destination of each one. A file that can't be
+ * understood isn't "no jobs": it can't be told. A newer LordOS's is read for what it has as here: its other destinations have no path */
+static int jobs_hit(const char *home, const char *path, const char *shared) {
+    JDoc d;
+    int r = own_json(home, "backup-jobs.json", &d), hit;
+    if (r) return r != 1;
+    const JVal *jobs = json_get(d.root, "jobs");
+    int newer = json_num(d.root, "version", 0) > 1;
+    hit = !jobs || jobs->type != J_ARR;
+    for (const JVal *j = hit ? NULL : jobs->kid; j && !hit; j = j->next) {
+        const JVal *ds = json_get(j, "dests");
+        hit = !ds || ds->type != J_ARR;
+        for (const JVal *e = hit ? NULL : ds->kid; e && !hit; e = e->next) {
+            const char *dest = json_str(e, "path");
+            hit = dest ? dest_hit(home, path, shared, dest) : !newer;
+        }
+    }
+    json_free(&d);
+    return hit;
+}
 static int kept_hit(const char *home, const char *path, const char *shared) {
     JDoc d;
     int r, hit = 0;
     /* the Terminal's configuration (termconf.c): it can type commands */
     if ((r = own_json(home, "settings.json", &d)) < 0) return 1;
     if (!r) { hit = place_hit(home, shared, json_str(d.root, "terminalConfigPath"), NULL); json_free(&d); }
-    /* the folder of the backups (backup/engine.h BK_DIRNAME): a copy of the home, which a restore believes */
+    /* the folders of the backups: what an older LordOS uses, and every job's */
     if (!hit && (r = own_json(home, "backup.json", &d)) < 0) return 1;
     if (!hit && !r) {
-        const char *dest = json_str(d.root, "dest");
-        hit = !(dest && leftover(dest, path, shared)) && place_hit(home, shared, dest, "/LordOS-Backups");
+        hit = dest_hit(home, path, shared, json_str(d.root, "dest"));
         json_free(&d);
     }
+    if (!hit) hit = jobs_hit(home, path, shared);
     /* the certificate authorities of Databases' favorites (sql/sqlc.c): they decide which server is believed */
     if (!hit && (r = own_json(home, "databases/favorites.json", &d)) < 0) return 1;
     if (!hit && !r) {

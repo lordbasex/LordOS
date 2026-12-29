@@ -962,6 +962,19 @@
           }
         },
         {
+          "id": "backups",
+          "q": {
+            "en": "Can LordOS back up my files?",
+            "es": "¿LordOS puede hacer copias de seguridad de mis archivos?",
+            "pt": "O LordOS pode fazer backup dos meus arquivos?"
+          },
+          "a": {
+            "en": "Yes. Backups copies your home folder to an external disk every hour, day or week, keeps older versions, and can encrypt them with a passphrase. Each backup only takes the space of what changed. In the latest release (0.8.10.5-beta) there is one destination. Several jobs, each with its own folders, disks and schedules, are in development. A cloud account can't be a destination.",
+            "es": "Sí. Copias de seguridad copia tu carpeta personal a un disco externo cada hora, cada día o cada semana, guarda versiones anteriores y puede cifrarlas con una contraseña. Cada copia solo ocupa lo que cambió. En la última versión (0.8.10.5-beta) hay un solo destino. Varias tareas, cada una con sus carpetas, discos y horarios, están en desarrollo. Una cuenta en la nube no puede ser un destino.",
+            "pt": "Sim. O Backups copia a sua pasta pessoal para um disco externo a cada hora, dia ou semana, guarda versões anteriores e pode criptografá-las com uma senha. Cada cópia só ocupa o que mudou. Na última versão (0.8.10.5-beta) há um só destino. Várias tarefas, cada uma com as suas pastas, discos e horários, estão em desenvolvimento. Uma conta na nuvem não pode ser um destino."
+          }
+        },
+        {
           "id": "cleaner",
           "q": {
             "en": "Does LordOS have a disk cleaner?",
@@ -1161,9 +1174,9 @@
             "pt": "Posso guardar arquivos em um cofre criptografado?"
           },
           "a": {
-            "en": "Yes, since 0.8.10.5. A safe is one encrypted file that opens as a disk in Files, with a password, a FIDO2 security key or its recovery key. It closes with ⏏, when you sign out and when the computer sleeps. It is a standard LUKS2 image, so any Linux with `cryptsetup` opens it too. While it is open, the programs you run can read it like any other disk. LordOS keeps no copy of its password or its recovery key: if you lose every way to open it, nobody can recover what is inside. It hasn't been tried with a real security key yet.",
-            "es": "Sí, desde la 0.8.10.5. Una caja fuerte es un solo archivo cifrado que se abre como un disco en Archivos, con una contraseña, una llave de seguridad FIDO2 o su clave de recuperación. Se cierra con ⏏, al cerrar la sesión y cuando la computadora se suspende. Es una imagen LUKS2 estándar, así que cualquier Linux con `cryptsetup` también la abre. Mientras está abierta, los programas que corrés pueden leerla como cualquier disco. LordOS no guarda ninguna copia de su contraseña ni de su clave de recuperación: si perdés todas las formas de abrirla, nadie puede recuperar lo que tiene adentro. Todavía no se probó con una llave de seguridad real.",
-            "pt": "Sim, desde a 0.8.10.5. Um cofre é um único arquivo criptografado que abre como um disco no Arquivos, com uma senha, uma chave de segurança FIDO2 ou a sua chave de recuperação. Ele fecha com ⏏, ao encerrar a sessão e quando o computador suspende. É uma imagem LUKS2 padrão, então qualquer Linux com `cryptsetup` também o abre. Enquanto está aberto, os programas que você executa podem lê-lo como qualquer disco. O LordOS não guarda nenhuma cópia da senha nem da chave de recuperação: se você perder todas as formas de abri-lo, ninguém consegue recuperar o que está dentro. Ainda não foi testado com uma chave de segurança real."
+            "en": "Yes, since 0.8.10.5. A safe is one encrypted file that opens as a disk in Files, with a password, a FIDO2 security key or its recovery key. It closes with ⏏, when you sign out and when the computer sleeps. It is a standard LUKS2 image, so any Linux with `cryptsetup` opens it too. While it is open, the programs you run can read it like any other disk. LordOS keeps no copy of its password or its recovery key: if you lose every way to open it, nobody can recover what is inside. One real security key, without a PIN, has been tried by hand and works.",
+            "es": "Sí, desde la 0.8.10.5. Una caja fuerte es un solo archivo cifrado que se abre como un disco en Archivos, con una contraseña, una llave de seguridad FIDO2 o su clave de recuperación. Se cierra con ⏏, al cerrar la sesión y cuando la computadora se suspende. Es una imagen LUKS2 estándar, así que cualquier Linux con `cryptsetup` también la abre. Mientras está abierta, los programas que corrés pueden leerla como cualquier disco. LordOS no guarda ninguna copia de su contraseña ni de su clave de recuperación: si perdés todas las formas de abrirla, nadie puede recuperar lo que tiene adentro. Se probó a mano una llave de seguridad real, sin PIN, y funciona.",
+            "pt": "Sim, desde a 0.8.10.5. Um cofre é um único arquivo criptografado que abre como um disco no Arquivos, com uma senha, uma chave de segurança FIDO2 ou a sua chave de recuperação. Ele fecha com ⏏, ao encerrar a sessão e quando o computador suspende. É uma imagem LUKS2 padrão, então qualquer Linux com `cryptsetup` também o abre. Enquanto está aberto, os programas que você executa podem lê-lo como qualquer disco. O LordOS não guarda nenhuma cópia da senha nem da chave de recuperação: se você perder todas as formas de abri-lo, ninguém consegue recuperar o que está dentro. Uma chave de segurança real, sem PIN, foi testada à mão e funciona."
           }
         },
         {

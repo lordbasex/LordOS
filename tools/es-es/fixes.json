@@ -72,5 +72,8 @@
   "passwords.file.waysLost": [["Agregalas", "Añádelas"]],
   "passwords.file.differs": [["no quedó de todos modos", "no ha quedado igual"]],
   "passwords.file.err.different": [["no quedó de todos modos", "no ha quedado igual"]],
-  "passwords.err.fido-failed": [["Desenchufala", "Desenchúfala"]]
+  "passwords.err.fido-failed": [["Desenchufala", "Desenchúfala"]],
+  "backup.sheet.atHelp": [["está apagada, se copia cuando la enciendas", "está apagado, se copia cuando lo enciendas"]],
+  "backup.sheet.codeNote": [["ahorrar lugar", "ahorrar espacio"]],
+  "backup.line.full": [["no queda lugar", "no queda espacio"]]
 }

@@ -23,7 +23,8 @@
  * copied counts as open. Its last copy is carried over (a hard link), so that it is in every snapshot, and safes[] says
  * since when. Restoring never replaces an open one's file: the copy goes next to it.
  *
- * This file knows nothing about threads or JS (backup.c uses it, tests/backup_test.c tests it). */
+ * This file knows nothing about threads or JS (backup.c uses it, tests/backup_test.c tests it). It keeps nothing between two
+ * calls, so several runs can go at once, each to a <machine> folder of its own. */
 #ifndef LORD_BACKUP_ENGINE_H
 #define LORD_BACKUP_ENGINE_H
 
@@ -34,13 +35,14 @@
 #include <time.h>
 
 #define BK_DIRNAME "LordOS-Backups"
-#define BK_MAX_EXCL 64
+#define BK_MAX_EXCL 72                  /* the 56 of a job (jobs.h BKJ_EXCLUDES) and LordOS's own (backup.c default_excl) */
 #define BK_MAX_SNAPS 4096
 #define BK_ID_LEN 18                    /* "2026-10-17-235959" + 0 */
 #define BK_VM_NAMES 8                   /* busy machines named in the status */
 #define BK_VM_NAME 64                   /* bytes of a machine's name, with the 0 */
 #define BK_VM_JSON_MAX (1u << 20)       /* a larger machine.json is not read (backed up, named after its folder) */
 
+#define BK_MISSING 8                    /* missing `incl` entries named */
 #define BK_SAFES 8                      /* open safes named in the status (SAFE_OPEN_MAX can be open at once) */
 #define BK_SAFE_MIN (1 << 20)           /* no safe's file is smaller (safedm.h safedm_range_ok): smaller ones aren't asked for */
 
@@ -74,6 +76,18 @@ struct BkRun {
      * "name". Returns 0, or -1 if it is not a valid machine.json (the machine is then backed up).
      * NULL: every machine is backed up and named after its folder (backup.c passes bk_vm_meta). */
     int (*vm_meta)(const char *text, size_t len, int *backup, char *name, size_t n);
+    /* Backup jobs (docs/BACKUP-JOBS.md 16.5). A mark's path is never opened by itself: the walk starts at the top and only leaves
+     * out, so one behind a link or on another disk isn't there. One that is a link is copied as a link. What another rule leaves
+     * out (excl, hold, skips, a machine's temporary files) stays out, and isn't told as missing. When nothing is left to copy,
+     * -1 with backup.sourceMissing, and nothing is written. Not a bk_rel_valid path: -1, backup.badPath */
+    const char *const *incl;            /* rels: only these, what is under them and the folders that lead to them; NULL or nincl 0: all */
+    int nincl;
+    const char *const *skips;           /* more real paths never entered, besides skip_real */
+    int nskips;
+    const char *const *keep;            /* as bk_thin's: for the backups deleted to make room */
+    int nkeep;
+    const char *keep_id;
+    int thin_later;                     /* the old backups aren't thinned out at the end: bk_thin is the caller's to call */
     /* output */
     uint64_t total_files, total_bytes;  /* from the initial count */
     uint64_t files, bytes;              /* processed */
@@ -83,9 +97,22 @@ struct BkRun {
     char vm_busy_names[BK_VM_NAMES][BK_VM_NAME];   /* UTF-8, no control characters */
     uint64_t safes_open;                /* open safes that had changed: not copied, their last copy carried over */
     struct { char name[BK_VM_NAME]; time_t copied; } safes[BK_SAFES];      /* copied: when that copy was made; 0: there is none */
+    uint64_t missing;                   /* incl entries that aren't there: not an error */
+    char missing_names[BK_MISSING][256];/* the first ones */
     char id[BK_ID_LEN];                 /* snapshot created */
     char error[256];
 };
+
+/* Our own folders on a destination, <dest>/LordOS-Backups/<machine>, by descriptor: one that is a link leads to whatever it says (the
+ * home itself, somebody else's files), and is refused, never followed: -1 with errno ELOOP (backup.folderIsLink). make: the two
+ * are made when they aren't there, never what is above. at: a path of that descriptor (/proc/self/fd/N), for as long as it is open:
+ * the functions below take it as `machine` too, and then a name that is changed meanwhile leads nowhere else. Given another
+ * path, each of them opens it like this by itself. Files in it are opened without following links as well */
+#define BK_AT 32
+int  bk_open(const char *machine, int make, char at[BK_AT]);
+/* Only one LordOS at a time writes there: an advisory lock (flock) on that descriptor, which goes when it is closed or its process
+ * ends, however it ends. 0; -1: another one has it. Where the file system has no locks: 0, as it always was */
+int  bk_lock(int fd);
 
 /* 0: done; 1: interrupted (.inprogress left to resume); -1: error (r->error). */
 int  bk_snapshot(BkRun *r, time_t now);
@@ -102,7 +129,15 @@ void bk_id_make(time_t t, char out[BK_ID_LEN]);
 void bk_retention(const time_t *t, int n, time_t now, long tz_off, int *keep);
 /* Applies retention and, if space is short (need bytes), deletes the oldest (never the newest). */
 int  bk_prune(const char *machine, time_t now, uint64_t need);
+/* The same, but for the last one that has each of those rels as a file or a folder of its own: it stays, whatever its age and
+ * however little room there is (a source that is a link now: nothing newer has what was in it). id: that backup stays too (the last
+ * one of a computer that was: what is copied after it is of another home). NULL: none */
+int  bk_thin(const char *machine, time_t now, uint64_t need, const char *const *keep, int nkeep, const char *id);
+/* What rel is in the newest backup that has it: 1 a folder or a file, 2 a link, 0 in none. No link is followed */
+int  bk_last_as(const char *machine, const char *rel);
 int  bk_delete(const char *machine, const char *id);
+/* Deletes what interrupted runs left (never a backup): before the folder is encrypted. 0; -1: something of it is still there */
+int  bk_drop_partial(const char *machine);
 
 #define BK_NAMED 16                     /* files named in a restore's answer */
 /* Restores rel ("" = everything) from a snapshot into base/rel (base: normally home).

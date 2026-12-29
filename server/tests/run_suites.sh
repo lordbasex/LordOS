@@ -436,6 +436,7 @@ EOF
     if have node; then run "editor-wrap-test (apps/editor/wrapmodel.js, View → Wrap Long Lines, #264)" node tests/editor_wrap_test.mjs; fi
     if have node; then run "backup-model-test (apps/backup/model.js exclusions, FilePicker cloud={false}, #200)" node tests/backup_model_test.mjs; fi
     if have node; then run "backup-status-model-test (sdk/backupstatusmodel.js: the bar item idle, running, error; its menu)" node tests/backup_status_model_test.mjs; fi
+    if have node; then run "backup-fixture-test (tests/fixtures/backup-status-jobs.json: every state of the jobs, docs/BACKUP-JOBS.md 16.5)" node tests/backup_fixture_test.mjs; fi
     if have node; then run "mem-figure-test (sdk/memfigure.js)" node tests/mem_figure_test.mjs; fi
     if have node; then run "openwith-model-test (sdk/openwithmodel.js, Files' Open with providers)" node tests/openwith_model_test.mjs; fi
     if have node; then run "vm-openwith-test (apps/machines/openwith.js, a machine in Open with)" node tests/vm_openwith_test.mjs; fi
@@ -1176,6 +1177,8 @@ EOF
     # phase 2's package, built and inspected (never installed; the device itself is checked on a VM)
     if have dpkg && have bash; then run "dkms-try-test (packaging/dkms: a driver that doesn't build never stops an update)" sh tests/dkms_try_test.sh; else skip "dkms-try-test" "dpkg, bash"; fi
     if have dpkg-deb; then run "studio-package-test (lordos-studio-camera)" sh tests/studio_package_test.sh; else skip "studio-package-test" dpkg-deb; fi
+    # the drivers for Intel Macs: packages built and inspected, the module compiled when the headers are there (never loaded)
+    if have dpkg-deb && have patch; then run "mac-drivers-test (lordos-mac-*)" sh tests/mac_drivers_test.sh; else skip "mac-drivers-test" "dpkg-deb and patch"; fi
     if have node; then run "studio-model-test (sdk/studiomodel.js)" node tests/studio_model_test.mjs; else skip "studio-model-test" node; fi
     # the background catalog at 4K: every entry, license, size, hash and resolution (the publish folder with LORDOS_STUDIO_STAGE)
     if have node; then run "studio-catalog-test (assets/studio/backgrounds.json, tools/studio/bg-sources.json)" node tests/studio_catalog_test.mjs; else skip "studio-catalog-test" node; fi

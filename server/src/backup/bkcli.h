@@ -94,7 +94,7 @@ size_t bkcli_answer_format(int code, const char *payload, char *out, size_t n);
 int bkcli_answer_parse(char *buf, size_t n, int *code, const char **payload);
 
 /* the fields' rules, as the JS API and the engine check them */
-int bkcli_id_valid(const char *id);           /* "YYYY-MM-DD-HHMMSS" (engine.c bk_id_valid) */
+int bkcli_id_valid(const char *id);           /* "YYYY-MM-DD-HHMMSS", a time there is (engine.c bk_id_valid) */
 int bkcli_rel_valid(const char *rel);         /* engine.c bk_rel_valid, and shorter than BKCLI_REL_MAX */
 int bkcli_abs_valid(const char *p);           /* "/…" without control characters, shorter than BKCLI_PATH_MAX */
 int bkcli_suffix_valid(const char *s);

@@ -702,7 +702,7 @@ static void do_close(Op *o) {
         if (before_close && s->mount[0]) before_close(s->mount, CLOSE_WAIT_MS);
         safegrow_hold(&s->id);
         struct statvfs v;
-        o->spare = s->grows && !s->readonly && s->mount[0] && !statvfs(s->mount, &v) ? (double)v.f_bfree * (double)v.f_frsize : 0;
+        o->spare = s->grows && !s->readonly && !safelist_room(s->mount, &v) ? (double)v.f_bfree * (double)v.f_frsize : 0;
         close_arg(arg, sizeof arg, s);
         why = ask_root(o, "safe-close", arg, -1, NULL, 0);
         if (why) safegrow_go(&s->id);

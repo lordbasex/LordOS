@@ -27,47 +27,85 @@
 //   backup.unlock(pass, create) / backup.lock()     encrypted backups (result in status.unlock)
 //   backup.unlockSecret(handle, repeat, create)     the same, the passphrase read natively from secret fields
 //
+// Several jobs (docs/BACKUP-JOBS.md 16.5): `at` says which one, { job, dest }, { job } or { all: true }, always the last argument
+// (in restore, its options job and dest); without it, the first job's first destination. backup.config({ jobs: true }) → the
+// settings of all of them (null: not known yet), and backup.configure of an object with a list of jobs saves them: the new
+// places and sources are checked meanwhile, status.choices says how, and what there was stays until they are taken.
+// status.jobs[].dests[] has the state of each, status.now what is being done, and status.found the backups that are on those
+// disks and that no job here makes: a destination goes on with one with its "folder". The statuses, one by one, are in
+// server/tests/fixtures/backup-status-jobs.json.
+//
 // A lord-server thread at the lowest priority does the copying; the status is pushed
 // (__lordBackup), never polled. When a run fails (or succeeds, if the user asked for it) the
-// user is notified with notify(), even with the app closed.
+// user is notified with notify(), even with the app closed: once for each destination and cause, not at each try
+// (backupjobsmodel.js noticeStep).
 import { createStore, useStore } from './store.js';
 import { notify } from './notify.js';
-import { t } from './i18n.js';
+import { t, formatDate, formatTime, formatNumber } from './i18n.js';
 import { errorText } from './errors.js';
 import { formatBytes } from './system.js';
 import { wm } from './windows.js';
+import { hasJobs, newMemory, noticeStep, askedFor, notAsked, backupView } from './backupjobsmodel.js';
 
 const has = () => typeof lord !== 'undefined' && lord.backup;
 const read = () => { try { return has() ? lord.backup.status() : null; } catch (e) { return null; } };
+const seconds = () => Date.now() / 1000;
 
 export const backupStatus = createStore(read());
-let asked = false;            // "Back Up Now": also notify on success
+let memory = newMemory(seconds());      // what was told already, and what was asked for with "Copy now"
 let restoring = false;
-let wrongNoticed = false;
-let lockedNoticed = false;    // "unlock your backups": once per session
+
+// The settings of all the jobs, for their names: read again when they changed (status.rev), or while they aren't known.
+let jobs = null;
+function jobSettings(st) {
+  if (!hasJobs(st) || !has()) return null;
+  const known = jobs && new Set(jobs.jobs.flatMap((j) => [j.id, ...j.dests.map((d) => d.id)]));
+  if (!known || jobs.rev !== st.rev || st.jobs.some((j) => !known.has(j.id) || j.dests.some((d) => !known.has(d.id)))) {
+    try { const c = lord.backup.config({ jobs: true }); jobs = c && Array.isArray(c.jobs) ? c : null; } catch (e) { jobs = null; }
+  }
+  return jobs;
+}
+
+// What the menu bar item shows now (backupstatus.jsx; backupjobsmodel.js backupView)
+export const backupNow = (st = backupStatus.get()) => backupView(st, jobSettings(st), { now: seconds(), lateSince: memory.lateSince });
+
+// "today 13:51", "yesterday 22:00", "tomorrow 03:00", else the date and the time
+function dayText(sec) {
+  const d = new Date(sec * 1000), day = new Date();
+  const time = formatTime(d);
+  for (const [key, off] of [['today', 0], ['yesterday', -1], ['tomorrow', 1]]) {
+    if (new Date(day.getFullYear(), day.getMonth(), day.getDate() + off).toDateString() === d.toDateString()) return t(`backupbar.${key}`, { time });
+  }
+  return `${formatDate(d, 'short')} ${time}`;
+}
+// "today at 05:45", else the short date and the time: one job's own words (apps/backup)
+const dayText1 = (sec) => {
+  const d = new Date(sec * 1000);
+  return d.toDateString() === new Date().toDateString() ? t('backup.todayAt', { time: formatTime(d) }) : `${formatDate(d, 'short')} ${formatTime(d)}`;
+};
+// A text of backupjobsmodel.js, in words
+export function backupSay(x) {
+  if (x == null || typeof x !== 'object') return x == null ? '' : String(x);
+  if (Array.isArray(x)) return x.map(backupSay).join('\n');
+  if (x.key) {
+    const vars = {};
+    for (const [k, v] of Object.entries(x.vars || {})) vars[k] = typeof v === 'number' ? v : backupSay(v);
+    return t(x.key, vars);
+  }
+  if ('error' in x) return errorText(x.error) || '';
+  if ('at' in x) return dayText(x.at);
+  if ('day' in x) return dayText1(x.day);
+  if ('pct' in x) return formatNumber(x.pct, 0);
+  return 'bytes' in x ? formatBytes(x.bytes) : '';
+}
 
 function changed(prev, st) {
-  if (!prev || !st) return;
+  if (!st) return;
   const open = [{ id: 'open', label: t('backup.notify.open'), run: () => wm.open('backup') }];
-  if (st.last.when && st.last.when !== prev.last.when) {
-    if (st.last.ok === 1 && asked) {
-      notify({ app: 'backup', title: t('backup.notify.doneTitle'),
-        body: t('backup.notify.doneBody', { count: st.last.files, size: formatBytes(st.last.bytes) }), actions: open, sound: false });
-    } else if (st.last.ok === 0) {
-      notify({ app: 'backup', title: t('backup.notify.failTitle'), body: errorText(st.last.error) || '', actions: open });
-    }
-    asked = false;
-  }
-  if (st.state === 'locked' && prev.state !== 'locked' && !lockedNoticed) {
-    lockedNoticed = true;
-    notify({ app: 'backup', title: t('backup.notify.lockedTitle'), body: t('backup.notify.lockedBody'), actions: open });
-  }
-  // encrypted backups that an earlier version left readable by others: once per session, when the check ends
-  if (st.check && st.check.state === 'done' && st.check.clear + st.check.empty > 0 && !(prev.check && prev.check.state === 'done') && !wrongNoticed) {
-    wrongNoticed = true;
-    notify({ app: 'backup', title: t('backup.check.title'), body: t('backup.check.what'), actions: open });
-  }
-  if (restoring && st.restore.done && !prev.restore.done) {
+  const step = noticeStep(memory, prev, st, { config: jobSettings(st), now: seconds() });
+  memory = step.memory;
+  for (const n of step.notices) notify({ app: 'backup', title: backupSay(n.title), body: backupSay(n.body), actions: open, ...(n.sound === false ? { sound: false } : null) });
+  if (restoring && st.restore && st.restore.done && !(prev && prev.restore && prev.restore.done)) {
     restoring = false;
     notify({ app: 'backup', title: t(st.restore.ok ? 'backup.notify.restoredTitle' : 'backup.notify.restoreFailTitle'),
       body: t('backup.notify.restoredBody', { count: st.restore.files, both: st.restore.keptBoth }), actions: open, sound: false });
@@ -76,33 +114,38 @@ function changed(prev, st) {
 
 globalThis.__lordBackup = (st) => {
   const prev = backupStatus.get();
-  backupStatus.set(st);
+  // first what is remembered (since when a backup is late), then the item draws it
   try { changed(prev, st); } catch (e) { console.log(`backup: ${e}`); }
+  backupStatus.set(st);
 };
 
 export const backup = {
   available: () => !!has(),
   status: read,
-  config: () => (has() ? lord.backup.config() : null),
+  config: (opts) => (has() ? lord.backup.config(opts) : null),
   configure: (c) => lord.backup.configure(c),
-  runNow: () => { asked = true; return lord.backup.runNow(); },
-  pause: (on) => lord.backup.pause(!!on),
-  cancel: () => lord.backup.cancel(),
-  list: () => (has() ? lord.backup.list() || [] : []),
-  ls: (id, rel = '') => lord.backup.ls(id, rel),
-  path: (id) => lord.backup.path(id),
+  runNow: (at) => {
+    const was = memory;
+    memory = askedFor(memory, backupStatus.get(), at);
+    try { return lord.backup.runNow(at); } catch (e) { memory = was; throw e; }
+  },
+  pause: (on, at) => lord.backup.pause(!!on, at),
+  cancel: (at) => { memory = notAsked(memory, backupStatus.get(), at); return lord.backup.cancel(at); },
+  list: (at) => (has() ? lord.backup.list(at) || [] : []),
+  ls: (id, rel = '', at = undefined) => lord.backup.ls(id, rel, at),
+  path: (id, at) => lord.backup.path(id, at),
   restore: (id, rel, opts = {}) => {
     restoring = true;
     return lord.backup.restore(id, rel, { suffix: t('backup.restoredSuffix'), ...opts });
   },
-  remove: (id) => lord.backup.remove(id),
+  remove: (id, at) => lord.backup.remove(id, at),
   // encryption (Monocypher): the passphrase becomes the key in the backup thread; kept only in memory
-  unlock: (pass, create = false) => lord.backup.unlock(String(pass), !!create),
+  unlock: (pass, create = false, at = undefined) => lord.backup.unlock(String(pass), !!create, at),
   // the passphrase typed into secret fields (PasswordField, docs/TEXT-INPUT-SECRET.md): lord-server reads it from the
   // field's buffer, never from JavaScript. handle: the field's (pass.take()); repeat: the second field's when it is
   // typed twice (compared natively), else 0. false: the two differ
-  unlockSecret: (handle, repeat = 0, create = false) => lord.backup.unlockSecret(handle, repeat, !!create),
-  lock: () => lord.backup.lock(),
+  unlockSecret: (handle, repeat = 0, create = false, at = undefined) => lord.backup.unlockSecret(handle, repeat, !!create, at),
+  lock: (at) => lord.backup.lock(at),
 };
 
 export const useBackup = () => useStore(backupStatus);

@@ -91,7 +91,8 @@ const dump = (tag) => { for (const w of windows.get()) log(tag + ' win ' + w.id 
 fs.mkdirSync(outDir, { recursive: true });
 await build({
   stdin: { contents: `import ${JSON.stringify(path.join(root, 'themes', 'workspaces', 'index.jsx'))};\n${driver}`, resolveDir: root, loader: 'js' },
-  outfile: path.join(outDir, 'theme.bundle.js'), bundle: true, format: 'iife', target: 'es2020', minify: true, jsx: 'automatic',
+  outfile: path.join(outDir, 'theme.bundle.js'), bundle: true, format: 'iife',
+  banner: { js: fs.readFileSync(new URL('scene_nodisks.js', import.meta.url), 'utf8') }, target: 'es2020', minify: true, jsx: 'automatic',
   alias: { '@lordos/runtime': path.join(root, 'runtime', 'index.js'), '@lordos/sdk': path.join(root, 'sdk', 'index.js') },
   plugins: [appsPlugin], define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'warning',
 });

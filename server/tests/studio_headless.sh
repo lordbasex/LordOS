@@ -39,7 +39,7 @@ case "$SCENE" in effects) TAG= ;; mic|app) TAG="-$SCENE" ;; *) echo "STUDIO_SCEN
 LABELS=$(node -e "const s=require('$ROOT/assets/locales/$LANGID/studio.json');process.stdout.write(JSON.stringify([s.open,s.background,s.mic,s.portrait]))")
 { printf "globalThis.STUDIO_STILL = '%s';\nglobalThis.STUDIO_SCENE = '%s';\n" "$D/home/studio-still.png" "$SCENE"
   printf "globalThis.STUDIO_OPEN = %s[0];\nglobalThis.STUDIO_BG = %s[1];\nglobalThis.STUDIO_MIC = %s[2];\nglobalThis.STUDIO_PORTRAIT = %s[3];\n" "$LABELS" "$LABELS" "$LABELS" "$LABELS"
-  cat tests/studio_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/studio_scene/driver.js; } >"$T/theme.bundle.js"
+  cat tests/scene_nodisks.js tests/studio_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/studio_scene/driver.js; } >"$T/theme.bundle.js"
 node tests/perf/manifest.mjs "$ROOT" "themes/zstudio/$THEME/theme.bundle.js" || exit 1
 chmod 700 "$D"
 printf '{"schema": 9, "desktopChosen": true, "language": "%s", "studio": {"mode": "blur", "blur": 60}}\n' "$LANGID" >"$D/home/.config/lordos/settings.json"

@@ -1,0 +1,80 @@
+{
+  "personal": "Személyes",
+  "job": "{n}. feladat",
+  "disk": "Lemez",
+  "line": "{disk}: {what}",
+  "upToDate": "naprakész, {when}",
+  "lastWas": "utolsó mentés: {when}",
+  "never": "még nincs mentés",
+  "copying": "mentés zajlik",
+  "copyingPct": "mentés zajlik, {pct} %",
+  "restoring": "fájlok visszaállítása",
+  "deleting": "mentés törlése",
+  "unlocking": "a jelmondat ellenőrzése",
+  "paused": "szüneteltetve",
+  "pausedBattery": "arra vár, hogy hálózatra csatlakoztassa a számítógépet",
+  "waiting": "sorára vár",
+  "waitingFor": "erre vár: {disk}, amely nem válaszol",
+  "silent": "nem válaszol",
+  "silentHolds": "nem válaszol, és más mentések rá várnak",
+  "locked": "a folytatáshoz kell a jelmondat",
+  "away": "nincs csatlakoztatva",
+  "awayDays": {
+    "one": "{count} napja nincs csatlakoztatva",
+    "other": "{count} napja nincs csatlakoztatva"
+  },
+  "failed": "sikertelen. {error}",
+  "failedPlain": "az utolsó mentés sikertelen",
+  "refused": "nem használható. {error}",
+  "overdue": "késik, az utolsó mentés: {when}",
+  "overdueNever": "késik, még nincs mentés",
+  "checking": "a lemez ellenőrzése",
+  "unprotected": "néhány titkosított mentés nincs védve",
+  "someFiles": {
+    "one": "mentve: {when}, de {count} fájl nem volt olvasható",
+    "other": "mentve: {when}, de {count} fájl nem volt olvasható"
+  },
+  "missingOne": "mentve: {when}, de „{name}” nem volt a helyén",
+  "missingMany": "mentve: {when}, de {count} mappa vagy fájl nem volt a helyén",
+  "noDest": "válassza ki, hová kerüljön",
+  "more": {
+    "one": "és még {count}",
+    "other": "és még {count}"
+  },
+  "next": "Következő: {job}, {when}",
+  "today": "ma {time}",
+  "yesterday": "tegnap {time}",
+  "tomorrow": "holnap {time}",
+  "off": "Az automatikus mentés ki van kapcsolva",
+  "damaged": "A mentések beállításai nem voltak olvashatók. Csak az első feladat maradt meg: nyissa meg a Biztonsági mentések alkalmazást, és ellenőrizze.",
+  "newer": "Ezeket a mentéseket egy újabb LordOS-ban állították be. Itt csak az első feladat működik.",
+  "copyAll": "Minden mentése most",
+  "pauseAll": "Szünet mindenre",
+  "resume": "Folytatás",
+  "stop": "Leállítás",
+  "notice.failed": "{job}: nem sikerült a mentés ide: {disk}",
+  "notice.open": "A Biztonsági mentésekben látja, mi történt.",
+  "notice.away": {
+    "one": "{disk}: {count} napja nincs csatlakoztatva",
+    "other": "{disk}: {count} napja nincs csatlakoztatva"
+  },
+  "notice.awayPlain": "{disk} nincs csatlakoztatva",
+  "notice.awayBody": "{job}: oda nem készül mentés. Csatlakoztassa a lemezt, és a mentés magától elkészül.",
+  "notice.late": "{job}: késik a mentés ide: {disk}",
+  "notice.lateBody": "Az utolsó: {when}. A Biztonsági mentésekben látja, miért.",
+  "notice.lateNever": "Még egy sincs. A Biztonsági mentésekben látja, miért.",
+  "notice.lockedTitle": "{disk}: kell a jelmondat",
+  "notice.lockedBody": "Adja meg, hogy továbbra is készüljön oda mentés: {job}.",
+  "notice.unprotected": "{disk}: néhány titkosított mentés nincs védve",
+  "notice.done": {
+    "one": "A mentés elkészült",
+    "other": "{count} mentés elkészült"
+  },
+  "notice.some": {
+    "one": "{total} mentésből {count} elkészült",
+    "other": "{total} mentésből {count} elkészült"
+  },
+  "notice.none": "Semmit sem sikerült menteni",
+  "notice.goodLine": "{job} ({disk})",
+  "notice.badLine": "{job} ({disk}): {what}"
+}

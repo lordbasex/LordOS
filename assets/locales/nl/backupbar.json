@@ -1,0 +1,80 @@
+{
+  "personal": "Persoonlijk",
+  "job": "Taak {n}",
+  "disk": "Schijf",
+  "line": "{disk}: {what}",
+  "upToDate": "actueel, {when}",
+  "lastWas": "laatste reservekopie: {when}",
+  "never": "nog geen reservekopieën",
+  "copying": "kopieert",
+  "copyingPct": "kopieert, {pct} %",
+  "restoring": "herstelt bestanden",
+  "deleting": "verwijdert een reservekopie",
+  "unlocking": "controleert de wachtzin",
+  "paused": "gepauzeerd",
+  "pausedBattery": "wacht tot je de computer op de stroom aansluit",
+  "waiting": "wacht op zijn beurt",
+  "waitingFor": "wacht op {disk}, die niet reageert",
+  "silent": "reageert niet",
+  "silentHolds": "reageert niet, en andere reservekopieën wachten erop",
+  "locked": "heeft de wachtzin nodig om door te gaan",
+  "away": "niet aangesloten",
+  "awayDays": {
+    "one": "al {count} dag niet aangesloten",
+    "other": "al {count} dagen niet aangesloten"
+  },
+  "failed": "mislukt. {error}",
+  "failedPlain": "de laatste reservekopie is mislukt",
+  "refused": "niet te gebruiken. {error}",
+  "overdue": "te laat, laatste reservekopie: {when}",
+  "overdueNever": "te laat, nog geen reservekopieën",
+  "checking": "controleert de schijf",
+  "unprotected": "sommige versleutelde reservekopieën zijn niet beschermd",
+  "someFiles": {
+    "one": "gekopieerd: {when}, maar {count} bestand kon niet worden gelezen",
+    "other": "gekopieerd: {when}, maar {count} bestanden konden niet worden gelezen"
+  },
+  "missingOne": "gekopieerd: {when}, maar “{name}” was er niet",
+  "missingMany": "gekopieerd: {when}, maar {count} mappen of bestanden waren er niet",
+  "noDest": "kies waar het wordt bewaard",
+  "more": {
+    "one": "en nog {count}",
+    "other": "en nog {count}"
+  },
+  "next": "Volgende: {job}, {when}",
+  "today": "vandaag om {time}",
+  "yesterday": "gisteren om {time}",
+  "tomorrow": "morgen om {time}",
+  "off": "Automatische reservekopieën staan uit",
+  "damaged": "De instellingen van je reservekopieën konden niet worden gelezen. Alleen de eerste taak is behouden: open Reservekopieën en controleer die.",
+  "newer": "Deze reservekopieën zijn ingesteld in een nieuwere LordOS. Hier werkt alleen de eerste taak.",
+  "copyAll": "Kopieer nu alles",
+  "pauseAll": "Pauzeer alles",
+  "resume": "Ga verder",
+  "stop": "Stop",
+  "notice.failed": "{job} kon niet naar {disk} worden gekopieerd",
+  "notice.open": "Open Reservekopieën om te zien wat er is gebeurd.",
+  "notice.away": {
+    "one": "{disk} is al {count} dag niet aangesloten",
+    "other": "{disk} is al {count} dagen niet aangesloten"
+  },
+  "notice.awayPlain": "{disk} is niet aangesloten",
+  "notice.awayBody": "{job} wordt daar niet gekopieerd. Sluit de schijf aan en de reservekopie wordt vanzelf gemaakt.",
+  "notice.late": "{job} is te laat op {disk}",
+  "notice.lateBody": "De laatste was {when}. Open Reservekopieën om te zien waarom.",
+  "notice.lateNever": "Er is er nog geen. Open Reservekopieën om te zien waarom.",
+  "notice.lockedTitle": "{disk} heeft de wachtzin nodig",
+  "notice.lockedBody": "Voer hem in zodat {job} daar gekopieerd blijft worden.",
+  "notice.unprotected": "Sommige versleutelde reservekopieën op {disk} zijn niet beschermd",
+  "notice.done": {
+    "one": "Reservekopie voltooid",
+    "other": "{count} reservekopieën voltooid"
+  },
+  "notice.some": {
+    "one": "{count} van {total} reservekopieën voltooid",
+    "other": "{count} van {total} reservekopieën voltooid"
+  },
+  "notice.none": "Er kon niets worden gekopieerd",
+  "notice.goodLine": "{job}, op {disk}",
+  "notice.badLine": "{job}, op {disk}: {what}"
+}

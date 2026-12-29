@@ -17,6 +17,7 @@ static void released(void);
 #undef pthread_mutex_unlock
 #pragma GCC diagnostic ignored "-Wformat-truncation"
 #include <ftw.h>
+#include "fd_path.h"
 
 static int fails, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { fails++; if (fails < 40) { fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } } while (0)
@@ -28,6 +29,8 @@ static const char SECRET[] = "THE-TEXT-NOBODY-MAY-READ";
 
 static int on(const char *p, const char *root) { size_t n = strlen(root); return p && !strncmp(p, root, n) && (!p[n] || p[n] == '/'); }
 static int cut(const char *p) {
+    char real[PATH_MAX];
+    p = fd_path(p, real);
     if ((disk_out && on(p, D)) || (info_eio && p && !strcmp(p, INFO))) { errno = EIO; return 1; }
     return 0;
 }
@@ -123,10 +126,11 @@ static void new_files(void) {
     }
     round_no++;
 }
-static State state_now(void) { pthread_mutex_lock(&mu); State s = state; pthread_mutex_unlock(&mu); return s; }
+static State state_now(void) { pthread_mutex_lock(&mu); State s = first() ? first()->state : S_IDLE; pthread_mutex_unlock(&mu); return s; }
 static int settled(void) {
     pthread_mutex_lock(&mu);
-    int r = state == S_LOCKED || (!want_run && (state == S_IDLE || state == S_NODEST));
+    const Dest *d = first();
+    int r = !d || d->state == S_LOCKED || (!d->asked && (d->state == S_IDLE || d->state == S_NODEST));
     pthread_mutex_unlock(&mu);
     return r;
 }
@@ -134,7 +138,7 @@ static int settled(void) {
 #define BACK_NODEST 0
 #define LOOK_AGAIN(i) do { if (!((i) % 20)) (void)backup_look(); } while (0)
 #else                                       /* the released code: it looks by itself each time it is woken */
-#define BACK_NODEST (state == S_NODEST)
+#define BACK_NODEST (first()->state == S_NODEST)
 #define LOOK_AGAIN(i) do { if (!((i) % 20)) backup_pause(0); } while (0)
 #endif
 /* the destination, its encryption.json and its key as they were, nothing going on */
@@ -152,8 +156,9 @@ static void put_back(int with_key) {
         free(c);
         if (!here && !(i % 100)) plain_config(D);
         pthread_mutex_lock(&mu);
-        int r = here && !strcmp(cfg.dest, D) && (state == S_IDLE || BACK_NODEST) && dest_enc;
-        if (r) { if (with_key) memcpy(key, the_key, sizeof key); have_key = with_key; want_run = 0; last.id[0] = 0; last_error[0] = 0; }
+        Dest *d = first();
+        int r = here && d && !strcmp(d->path, D) && (d->state == S_IDLE || BACK_NODEST) && d->enc;
+        if (r) { if (with_key) memcpy(d->sec->key, the_key, sizeof d->sec->key); d->have_key = with_key; d->asked = 0; d->last.id[0] = 0; d->last_error[0] = 0; }
         pthread_mutex_unlock(&mu);
         if (r) return;
         LOOK_AGAIN(i);
@@ -188,9 +193,10 @@ static void every_point(int what) {
         CHECK(!in_the_clear(D2) , "%s at point %d: %s, on the other disk, is in the clear though encryption was on", changes[what].name, k, clear_at);
         /* a backup that says it is done comes back whole with the key */
         pthread_mutex_lock(&mu);
-        int done = last.ok == 1 && last.id[0] && !last.errors;
+        const Last *l = &first()->last;
+        int done = l->ok == 1 && l->id[0] && !l->errors;
         char id[BK_ID_LEN];
-        snprintf(id, sizeof id, "%s", last.id);
+        snprintf(id, sizeof id, "%s", l->id);
         pthread_mutex_unlock(&mu);
         char s[2800];
         struct stat st;
@@ -221,7 +227,7 @@ static void before(const char *name, void (*fn)(void), int with_key, const char 
     char *j = backup_status_json();
     CHECK(j && strstr(j, says), "%s: the status says why (%s): %.1200s", name, says, j ? j : "");
     CHECK(!in_the_clear(D), "%s: %s is in the clear", name, clear_at);
-    CHECK(strstr(says, "nodest") || state_now() == S_LOCKED || last.ok == 0, "%s: no backup", name);
+    CHECK(strstr(says, "nodest") || state_now() == S_LOCKED || first()->last.ok == 0, "%s: no backup", name);
     free(j);
 }
 
@@ -301,8 +307,8 @@ int main(void) {
     put_back(0);
     write_info("");
     CHECK(!backup_unlock("a new passphrase", 1, err, sizeof err), "asked: %s", err);
-    for (int i = 0; i < 3000 && !ures.done; i++) usleep(2000);
-    CHECK(!ures.ok && !strcmp(ures.error, "backup.encUnreadable"), "not set up again: %s", ures.error);
+    for (int i = 0; i < 3000 && !first()->ures.done; i++) usleep(2000);
+    CHECK(!first()->ures.ok && !strcmp(first()->ures.error, "backup.encUnreadable"), "not set up again: %s", first()->ures.error);
     char now[8] = "";
     fd = open(INFO, O_RDONLY);
     CHECK(fd >= 0 && read(fd, now, 7) == 0, "encryption.json is left alone");

@@ -1,0 +1,169 @@
+From: LordOS
+Subject: build as a Mac-only module on Debian's 6.12 and 7.3 kernels
+
+- The jack table is a linked list (Linux 7.3, and Debian's 6.12.y): walk it and add to it as the kernel's own
+  hda_jack.c / jack.c does. Written from Debian's linux 6.12.122-1 and 7.3.8-1~bpo13+1.
+- The driver structure of this module has these operations from the start (cs8409-mac.c), so nothing replaces the
+  operations of a driver at run time, and a second bind finds its probe function.
+- On removal the codec gets its own verb function back: the codec outlives this module.
+- %ps for a function name: %pF is gone from the kernel.
+---
+--- a/cirrus_apple.h
++++ b/cirrus_apple.h
+@@ -915,12 +915,11 @@
+ static struct hda_jack_tbl *
+ cs8409_any_jack_tbl_get_from_nid(struct hda_codec *codec, hda_nid_t nid)
+ {
+-        struct hda_jack_tbl *jack = codec->jacktbl.list;
+-        int i;
++        struct hda_jack_tbl *jack;
+ 
+-        if (!nid || !jack)
++        if (!nid)
+                 return NULL;
+-        for (i = 0; i < codec->jacktbl.used; i++, jack++)
++        for (jack = codec->jacktbl; jack; jack = jack->next)
+                 if (jack->nid == nid)
+                         return jack;
+         return NULL;
+@@ -941,7 +940,7 @@
+ 
+         if (jack)
+                 return jack;
+-        jack = snd_array_new(&codec->jacktbl);
++        jack = kzalloc(sizeof(*jack), GFP_KERNEL);
+         if (!jack)
+                 return NULL;
+         jack->nid = nid;
+@@ -949,6 +948,12 @@
+         jack->dev_id = dev_id;
+ #endif
+         jack->jack_dirty = 1;
++        if (codec->jacktbl)
++                codec->jacktbl_last->next = jack;
++        else
++                codec->jacktbl = jack;
++        codec->jacktbl_last = jack;
++        codec->jacktbl_used++;
+         if (existing_nid_jack) {
+                 jack->tag = existing_nid_jack->tag;
+ 
+@@ -959,7 +964,7 @@
+                  */
+                 jack->jack_detect = existing_nid_jack->jack_detect;
+         } else {
+-                jack->tag = codec->jacktbl.used;
++                jack->tag = codec->jacktbl_used;
+         }
+         //// use this to prevent AC_VERB_GET_PIN_SENSE (f09) verbs being sent - not seen in OSX logs
+         // well it does but it also makes the jack seem permanently connected
+@@ -989,13 +994,13 @@
+ // quick debug callback list function
+ void cs_8409_dump_callback(struct hda_codec *codec)
+ {
+-        struct hda_jack_tbl *jack = codec->jacktbl.list;
+-        int i;
++        struct hda_jack_tbl *jack;
++        int i = 0;
+         struct hda_jack_callback *cb;
+ 
+-        for (i = 0; i < codec->jacktbl.used; i++, jack++) {
++        for (jack = codec->jacktbl; jack; jack = jack->next, i++) {
+                 for (cb = jack->callback; cb; cb = cb->next) {
+-		        printk("snd_hda_intel: cs_8409_dump_callback jack num %d nid 0x%02x tag 0x%08x func %pF\n",i,jack->nid,jack->tag,cb->func);
++		        printk("snd_hda_intel: cs_8409_dump_callback jack num %d nid 0x%02x tag 0x%08x func %ps\n",i,jack->nid,jack->tag,cb->func);
+                 }
+         }
+ 
+@@ -2077,6 +2082,10 @@
+ 
+ void cs_8409_apple_remove(struct hda_codec *codec)
+ {
++        struct cs8409_spec *mac_spec = codec->spec;
++
++        if (mac_spec->exec_verb)
++                codec->core.exec_verb = mac_spec->exec_verb;
+ #if 0
+         struct cs8409_spec *spec = codec->spec;
+ 
+@@ -2094,10 +2103,11 @@
+ // note this must come after any function definitions used
+ 
+ static const struct hda_codec_ops cs_8409_apple_ops = {
++	MAC_HDA_OPS_PROBE
+ 	.build_controls = cs_8409_apple_build_controls,
+ 	.build_pcms = cs_8409_apple_build_pcms,
+ 	.init = cs_8409_apple_init,
+-	.remove = cs_8409_apple_remove,
++	.MAC_HDA_OPS_REMOVE = cs_8409_apple_remove,
+ 	.unsol_event = cs_8409_cs42l83_unsol_event_handler,
+ #ifdef CONFIG_PM
+         .resume = cs_8409_apple_resume,
+@@ -3182,7 +3192,6 @@
+ 
+ static int cs8409_apple(struct hda_codec *codec)
+ {
+-        struct hda_codec_driver *driver;
+         struct cs8409_apple_spec *spec;
+         int err;
+         int itm;
+@@ -3302,7 +3311,6 @@
+ 
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0)
+ 
+-        driver = hda_codec_to_driver(codec);
+ 
+ 	//codec->ops = cs8409_cs42l83_ops;
+ 
+@@ -3311,7 +3319,7 @@
+                //driver->ops = &cs_8409_apple_ops_explicit;
+                }
+         else
+-               driver->ops = &cs_8409_apple_ops;
++               { } /* this module's driver has these ops from the start */
+ 
+ #else
+ 
+@@ -3464,14 +3472,13 @@
+ 
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0)
+ 
+-        driver = hda_codec_to_driver(codec);
+ 
+         if (explicit)
+                {
+                //driver->ops = &cs_8409_apple_ops_explicit;
+                }
+         else
+-               driver->ops = &cs_8409_apple_ops;
++               { } /* this module's driver has these ops from the start */
+ 
+ #else
+ 
+@@ -3632,7 +3639,7 @@
+ 
+         // the jack detect enable callback can be either in PRE_PROBE or PROBE phase
+ 
+-        myprintk("snd_hda_intel: cs 8409 jack used %d\n",codec->jacktbl.used);
++        myprintk("snd_hda_intel: cs 8409 jack used %d\n",codec->jacktbl_used);
+ 
+         // we need to figure out how to setup the jack detect callback
+         // not clear what nid should be used - 0x01 or 0x47
+@@ -3640,7 +3647,7 @@
+         // so far the tag seems to be 0x37
+         //cs_8409_hda_jack_detect_enable_callback(codec, 0x01, 0, 0x37, cs_8409_cs42l83_callback);
+ 
+-        //myprintk("snd_hda_intel: cs 8409 jack used callback %d\n",codec->jacktbl.used);
++        //myprintk("snd_hda_intel: cs 8409 jack used callback %d\n",codec->jacktbl_used);
+ 
+ 
+         //      cs8409_pinmux_init(codec);
+@@ -3724,7 +3731,7 @@
+ 	snd_hda_codec_set_name(codec, "CS8409/CS42L83");
+ 
+ 
+-	myprintk("snd_hda_intel: cs 8409 jack used post %d\n",codec->jacktbl.used);
++	myprintk("snd_hda_intel: cs 8409 jack used post %d\n",codec->jacktbl_used);
+ 
+ #ifdef MYSOUNDDEBUGFULL
+ 	cs_8409_dump_callback(codec);
