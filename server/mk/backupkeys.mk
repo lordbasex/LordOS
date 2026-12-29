@@ -45,6 +45,7 @@ test: build/backup-keys-test
 build/backup-apart-test: tests/backup_apart_test.c build/backup-keys-test
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=gnu11 $(BKKEYS_DEF) -Wno-unused-function -Wl,--wrap=fsops_allowed -o $@ $< $(filter-out tests/backup_keys_test.c,$(BKKEYS_SRC)) $(BKT_OBJ) -lpthread -lm
+	./$@ || { rm -f $@; exit 1; }
 test: build/backup-apart-test
 BKKEYS_DEF = -DBKJ_MOUNTS='"/there/is/none"' -DBKO_TEST -DBKO_TOLD_S=4.0 -DBC_OPEN_MS=1500
 # a destination that only restores, or is removed, from the middle of a job: its folder doesn't change any more; and everything at once

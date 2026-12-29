@@ -550,7 +550,7 @@ static void damaged(void) {
     anew();
     sh("mkdir -p $H/Docs; for i in $(seq 20); do echo $i > $H/Docs/f$i; done");
     char id[4][BK_ID_LEN], bad[4][BK_ID_LEN];
-    for (int i = 0; i < 4; i++) { sh("echo %d > $H/Docs/new", i); good("one"); snprintf(id[i], BK_ID_LEN, "%s", R.id); now_ += 86400 * 40; }
+    for (int i = 0; i < 4; i++) { sh("echo %d > $H/Docs/new", i); good("one"); snprintf(id[i], BK_ID_LEN, "%s", R.id); now_ += 86400 * 40; if (i == 1) sh("cp -a $H old/then"); }
     int newer = -1, un = -1, d = dirfd_();
     BkSealed k = key(0, 0);
     /* how many there are, and what is said, after a thinning that would leave one of each month */
@@ -583,6 +583,9 @@ static void damaged(void) {
         CHECK(bst_opens(d, &k, id[1]) == !!v && !!v == (C[i].bad && !C[i].un), "%zu: opens %d, said %d: %s", i, !!v, bst_opens(d, &k, id[1]), v ? "" : e_);
         bst_view_free(v);
         if (v) {
+            char then[900];
+            snprintf(then, sizeof then, "%s/old/then", T);
+            back(id[1], then, "damaged, and all of it is still restored");
             sh("L=$M/backups/%s.list; chmod u+w $L; printf X | dd of=$L bs=1 seek=60 conv=notrunc status=none", id[1]);
             CHECK(!bst_opens(d, &k, id[1]) && !bst_view(d, &o_, id[1], e_, sizeof e_), "%zu: nor with its list damaged", i);
         }

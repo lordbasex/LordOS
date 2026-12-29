@@ -234,7 +234,7 @@
     await click(x('do.openIt'), 0); await shot('to go on'); step('joined, not only opened', shown(x('do.join'))); await click(t('backup.cancel'));
     b.set(id, { replaced: true }); await sleep(300); await click(x('do.openIt'), 0); await type(pass, 12); await shot('the only one there was replaced here');
     const asks = b.asked.length; await foot(x('ok.join')); step('nothing is asked before a yes', b.asked.length === asks && shown(x('replaced.body')));
-    await click(x('replaced.ok')); await type(pass, 12); await foot(x('ok.join')); step('and then it says so', last()?.q.what === 'join' && last().q.replaced === true, JSON.stringify(last()?.q));
+    await click(x('replaced.ok')); /* what was typed stays */ await foot(x('ok.join')); step('and then it says so', last()?.q.what === 'join' && last().q.replaced === true, JSON.stringify(last()?.q));
     b.op({ st: 'error', code: 'cancelled' }); await sleep(200); await click(t('backup.cancel'));
     b.set(id, { why: 'backup.keysUnread', later: null, replaced: false }); await sleep(300); await shot('its copy cannot be read now');
     // the folder
