@@ -692,10 +692,11 @@ whether they are on this disk or are downloaded.
 6. Unloads the free drivers and loads `wl`. When that isn't possible it says to restart.
 
 **After a power cut.** Just before `dpkg` starts, the names of the packages that are new go to `/var/lib/lordos/pkg/mac-wifi.new` (root's,
-0600), which is deleted when the action ends. The next run reads it: a first installation that left no `wl` on any kernel is taken out
-before starting afresh (with dpkg's `--force-remove-reinstreq`: the package that was being unpacked when the power went is one dpkg
-refuses to remove otherwise); if the driver works on some kernel, they stay and are written down as dependencies. A file that isn't root's alone, or has
-anything but package names, is ignored.
+0600), which is deleted when the action ends, and to the list of dependencies, so that removing the driver takes them whatever happens.
+The next run reads the first: when the installation was cut and left no `wl` on any kernel, the packages of it that are still
+dependencies are taken out before starting afresh (with dpkg's `--force-remove-reinstreq`: the one that was being unpacked when the power went is
+one dpkg refuses to remove otherwise). One that the person asked for by its name since then stays. If the driver works on some
+kernel, all of it stays. A file that isn't root's alone, or has anything but package names, is ignored.
 
 Removing it is `pkg-remove broadcom-sta-dkms --purge`: the file that turns the free drivers off is a configuration file, so
 only a purge brings them back. DKMS goes with it when nothing else uses it. The kernel's headers and the compiler stay (about

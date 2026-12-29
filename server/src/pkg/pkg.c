@@ -1513,20 +1513,6 @@ static int macwifi_new_add(const char *name) {
     return 0;
 }
 
-/* apply_plan's plan_starts */
-static int macwifi_journal(const Plan *p) {
-    for (int i = 0; i < p->n; i++) if (p->items[i].action == PA_INSTALL && macwifi_new_add(p->items[i].name)) return -1;
-    unlink(MACWIFI_JOURNAL ".tmp");
-    int fd = open(MACWIFI_JOURNAL ".tmp", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600), dir;
-    FILE *f = fd >= 0 ? fdopen(fd, "w") : NULL;
-    if (!f) return -1;
-    for (int i = 0; i < macwifi_nnew; i++) fprintf(f, "%s\n", macwifi_new[i]);
-    int bad = fflush(f) || ferror(f) || fsync(fd);
-    if (fclose(f) || bad || rename(MACWIFI_JOURNAL ".tmp", MACWIFI_JOURNAL)) { unlink(MACWIFI_JOURNAL ".tmp"); return -1; }
-    if ((dir = open(PKG_DIR, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) >= 0) { fsync(dir); close(dir); }
-    return 0;
-}
-
 /* One that isn't root's alone, or has a line that isn't a package's name, isn't followed. */
 static void macwifi_journal_read(void) {
     struct stat st;
@@ -1552,13 +1538,13 @@ static int macwifi_purge(void) {
     return left;
 }
 
-/* The list of dependencies as it is now: the new packages that are there are in it, except the driver and linux-headers-amd64,
- * which are what was asked for; those that went aren't. */
-static void macwifi_autos(void) {
+/* The list of dependencies as it is now: the new packages that are there (coming: that will be) are in it, except the driver and
+ * linux-headers-amd64, which are what was asked for; those that went aren't. */
+static void macwifi_autos(int coming) {
     PlanItem *it = calloc((size_t)macwifi_nnew + 1, sizeof *it);
     for (int i = 0; it && i < macwifi_nnew; i++) {
         it[i].name = macwifi_new[i];
-        it[i].action = in_dpkg(macwifi_new[i]) ? PA_INSTALL : PA_REMOVE;
+        it[i].action = coming || in_dpkg(macwifi_new[i]) ? PA_INSTALL : PA_REMOVE;
         it[i].requested = !strcmp(macwifi_new[i], MACWIFI_PKG) || !strcmp(macwifi_new[i], "linux-headers-amd64");
     }
     Plan p = { .items = it, .n = it ? macwifi_nnew : 0 };
@@ -1566,14 +1552,39 @@ static void macwifi_autos(void) {
     free(it);
 }
 
+/* apply_plan's plan_starts. The list of dependencies is written now too: when the power goes after the driver was built, nothing
+ * brings the person back to this action, and removing the driver later has to take them. */
+static int macwifi_journal(const Plan *p) {
+    for (int i = 0; i < p->n; i++) if (p->items[i].action == PA_INSTALL && macwifi_new_add(p->items[i].name)) return -1;
+    unlink(MACWIFI_JOURNAL ".tmp");
+    int fd = open(MACWIFI_JOURNAL ".tmp", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600), dir;
+    FILE *f = fd >= 0 ? fdopen(fd, "w") : NULL;
+    if (!f) return -1;
+    for (int i = 0; i < macwifi_nnew; i++) fprintf(f, "%s\n", macwifi_new[i]);
+    int bad = fflush(f) || ferror(f) || fsync(fd);
+    if (fclose(f) || bad || rename(MACWIFI_JOURNAL ".tmp", MACWIFI_JOURNAL)) { unlink(MACWIFI_JOURNAL ".tmp"); return -1; }
+    if ((dir = open(PKG_DIR, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) >= 0) { fsync(dir); close(dir); }
+    macwifi_autos(1);
+    return 0;
+}
+
 /* The action before this one was cut short (a power cut). A first installation, with no module on any kernel, is taken out:
  * this one starts afresh. Otherwise what it brought stays, as what it is. dpkg's lock is held. */
 static void macwifi_recover(void) {
-    int first = 0;
+    int first = 0, n = 0;
+    AutoList al;
     macwifi_journal_read();
-    for (int i = 0; i < macwifi_nnew; i++) first |= !strcmp(macwifi_new[i], MACWIFI_PKG);
+    auto_load(&al);
+    for (int i = 0; i < macwifi_nnew; i++) {                /* one that isn't a dependency any more was asked for by its name since */
+        int driver = !strcmp(macwifi_new[i], MACWIFI_PKG), ours = driver || !strcmp(macwifi_new[i], "linux-headers-amd64");
+        for (int j = 0; j < al.n && !ours; j++) ours = !strcmp(al.v[j], macwifi_new[i]);
+        first |= driver;
+        if (ours) memmove(macwifi_new[n++], macwifi_new[i], sizeof *macwifi_new);
+    }
+    macwifi_nnew = n;
+    auto_free(&al);
     if (first && !macwifi_built(NULL) && macwifi_purge()) return;           /* what is left is still this action's to undo */
-    macwifi_autos();
+    macwifi_autos(0);
     macwifi_nnew = 0;
     unlink(MACWIFI_JOURNAL);
 }
@@ -1584,7 +1595,7 @@ static void macwifi_undo(const Plan *p, int had, char *out, size_t on) {
     int upgraded = 0, lk = macwifi_nnew ? lock_dpkg() : -1, left = macwifi_nnew;
     for (int i = 0; i < p->n; i++) upgraded += p->items[i].action == PA_UPGRADE;
     if (lk >= 0) { left = macwifi_purge(); close(lk); }
-    macwifi_autos();
+    macwifi_autos(0);
     if (left) lerr_set(out, on, "macwifi.notUndone", NULL);
     else if (had > macwifi_built(NULL)) out[0] = 0;             /* a kernel lost it meanwhile: nothing is as it was */
     else if (had >= 0) lerr_set(out, on, upgraded ? "macwifi.asBeforeKept" : "macwifi.asBefore", upgraded ? "count" : NULL, lerr_int(upgraded), NULL);
@@ -1639,7 +1650,7 @@ static int macwifi_install(const char *kernel, const char *hdr) {
     if (room >= 0 && room < need) { admin_err("macwifi.space", "mb", mb, NULL); goto out; }
     if (nn && !macwifi_store_open(&x, dir, sizeof dir)) {
         plan_make(&x, &st, names, nn, NULL, 0, &o, &p);
-        have = p.ok && p.n > 0;
+        have = p.ok && p.n > 0 && !macwifi_older(&p);
         for (int i = 0; have && i < p.n; i++)
             if (p.items[i].rec >= 0 && macwifi_store_copy(&x, p.items[i].rec)) have = 0;
         if (!have) {
@@ -1679,7 +1690,7 @@ static int macwifi_install(const char *kernel, const char *hdr) {
         close(dl);
     }
     ok = !bad && macwifi_built(kernel);
-    if (ok) macwifi_autos();
+    if (ok) macwifi_autos(0);
     else {
         int noted = macwifi_noted(kernel);
         room = macwifi_room();

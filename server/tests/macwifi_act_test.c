@@ -5,6 +5,7 @@
  *   build/macwifi-act-test          (make test; from server/) */
 #include "hw/macwifi.h"
 #include "pkg/idx.h"
+#include "pkg/pin.h"
 #include "pkg/status.h"
 #include "pkg/http.h"
 #include "pkg/crypto.h"
@@ -244,6 +245,7 @@ static void made_up_try(const char *k) {
 
 /* a fresh system: a MacBookPro8,2 with its card, the list, Debian's store and nothing of the driver */
 static void fresh(void) {
+    pin_root = PKG_SYS;                 /* never the machine's own /etc/apt/preferences */
     gone(PKG_SYS);
     mkdirs(PKG_SYS "/run", 0755);
     mkdirs(PKG_SYS "/var/lib/dpkg/updates", 0755);
@@ -509,13 +511,18 @@ int main(void) {
     CHECK(listed(MACWIFI_PKG) && strstr(slurp(PKG_SYS "/var/lib/dpkg/status"), "7.3.8-1~bpo13+1"), "a newer linux-headers-amd64 stays as it is, and the driver goes in: %s", ran_dpkg() ? "dpkg ran" : "no dpkg");
     fresh(); gone(PKG_SYS MACWIFI_STORE); debian_prio = 1000; debian(all, NALL); debian_prio = 500; net = NET_OK; installed(newmeta, 3);
     SAYS("ERR macwifi.conflict"); CHECK(!ran_dpkg(), "nor back to an older one, even with a pin of 1000");
+    /* the person's own APT pins count for what the ISO brought too */
+    fresh(); installed(newmeta, 3); put(PKG_SYS "/etc/apt/preferences", "Package: *\nPin: release n=trixie\nPin-Priority: 1001\n");
+    act("install"); CHECK(!strncmp(said, "ERR", 3) && !ran_dpkg(), "nor to the store's older one: %s", said);
 
     /* ---- a first installation that a power cut ended: known the next time ---- */
 #define NEW_ONES() (listed(MACWIFI_PKG) || listed("dkms") || listed("gcc") || listed("libx") || listed("linux-headers-" K) || listed("linux-headers-amd64"))
 #define CUT() (fresh(), mode("power"), act_cut(), mode("ok"))
     CUT();
     { struct stat js;
-      CHECK(listed(MACWIFI_PKG) && !stat(JOURNAL, &js) && (js.st_mode & 07777) == 0600 && !strcmp(auto_list(), "other\n"), "half of it is there, and written down for root only: %s", slurp(JOURNAL)); }
+      CHECK(listed(MACWIFI_PKG) && !stat(JOURNAL, &js) && (js.st_mode & 07777) == 0600, "half of it is there, and written down for root only: %s", slurp(JOURNAL));
+      const char *a = auto_list();
+      CHECK(!strncmp(a, "other\n", 6) && strstr(a, "\ngcc\n") && strstr(a, "\nlinux-headers-" K "\n") && !strstr(a, MACWIFI_PKG) && !strstr(a, "linux-headers-amd64"), "and what came as a dependency already is one: %s", a); }
     SAYS("OK macwifi.restart");
     { const char *a = auto_list();
       CHECK(strstr(a, "\ngcc\n") && strstr(a, "\nlibx\n") && strstr(a, "\ndkms\n") && !strstr(a, MACWIFI_PKG) && access(JOURNAL, F_OK), "tried again and well: its dependencies are written down, and the journal goes: %s", a); }
@@ -524,8 +531,15 @@ int main(void) {
     CHECK(!NEW_ONES() && listed("base") && listed("lordos") && !strcmp(auto_list(), "other\n") && access(JOURNAL, F_OK) && !count(MACWIFI_NOTES "/*"), "tried again and not built: all of it goes, nothing \"was there before\"");
     CUT(); gone(PKG_SYS MACWIFI_STORE);
     SAYS("ERR macwifi.needsInternet"); CHECK(!NEW_ONES() && !strcmp(auto_list(), "other\n") && access(JOURNAL, F_OK), "tried again without the packages: nothing of it is left");
+    /* meanwhile the person asked for one of them by its name, in the Store */
+    CUT(); put(PKG_DIR "/auto", "other\ndkms\nlibx\nlinux-headers-" K "\n"); mode("refused");
+    SAYS("ERR macwifi.buildFailed kernel=6.12.122+deb13-amd64 reason=macwifi.undone");
+    CHECK(listed("gcc") && !listed("dkms") && !listed(MACWIFI_PKG) && !strstr(auto_list(), "gcc"), "it is theirs now, and stays: %s", auto_list());
     CUT(); mode("stuck"); act("install");
     CHECK(strstr(auto_list(), "\ngcc\n") && strstr(said, "macwifi.notUndone"), "what doesn't go is a dependency from then on: %s", auto_list());
+    /* the power went after it was built: this action isn't needed any more, and removing the driver takes all of it all the same */
+    CUT(); put(PKG_SYS "/lib/modules/" K "/updates/dkms/wl.ko.xz", "ko"); SAYS("OK macwifi.restart");
+    CHECK(listed(MACWIFI_PKG) && strstr(auto_list(), "\ngcc\n") && strstr(auto_list(), "\ndkms\n"), "it was built when the power went: what it brought is written down: %s", auto_list());
     /* it was finished by somebody else, and works on a kernel: it isn't a first installation any more */
     CUT(); put(ELSEWHERE, "ko"); put(MAKEFILE, ""); mode("refused");
     CHECK(!system("sed -i 's/^Status: .*/Status: install ok installed/' " PKG_SYS "/var/lib/dpkg/status"), "sed");
