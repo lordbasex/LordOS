@@ -2450,5 +2450,7 @@ else run "kdbxw-cli (KeePassXC opens and changes our files, and we its own)" sh 
 if ! have keepassxc-cli; then skip "kdbxmerge-cli" "keepassxc-cli"
 elif [ ! -x build/kdbxmerge-test ]; then skip "kdbxmerge-cli" "build/kdbxmerge-test"
 else run "kdbxmerge-cli (one file changed by LordOS and by KeePassXC, joined)" sh tests/kdbxmerge_cli.sh; fi
+# new encrypted backups: the age format against its published vectors, a program made from its specification, and age when it is installed
+if have python3; then run "age-vectors (files in the age format, both ways)" python3 tests/age_vectors.py; else skip "age-vectors" "python3"; fi
 printf '== %d passed, %d failed, %d skipped\n' "$pass" "$fails" "$skips"
 [ "$fails" -eq 0 ] || { echo "failed: $failed"; exit 1; }
