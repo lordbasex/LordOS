@@ -227,7 +227,7 @@ function AlmaHero({ st, width }) {
     <View style={{ flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'flex-start' : 'center', gap: 20, padding: 18, borderRadius: 14,
       border: `1px solid ${t.separator}`, background: t.mode === 'dark' ? 'linear-gradient(135deg, #2c2148, #241d33 55%, #2d1b2b)' : 'linear-gradient(135deg, #ece6ff, #f6f2fb 55%, #fbe9f1)' }}>
       <Alma pose={st.pose} size={140} />
-      <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
+      <View style={{ flex: narrow ? undefined : 1, alignSelf: narrow ? 'stretch' : undefined, minWidth: 0, gap: 8 }}>
         <Text style={{ fontSize: typeScale.title, fontWeight: 700, color: t.text, textAlign: 'start' }}>{tr('settings.aiStore.alma.title')}</Text>
         <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('settings.aiStore.alma.tagline')}</Text>
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('settings.aiStore.alma.acronym')}</Text>

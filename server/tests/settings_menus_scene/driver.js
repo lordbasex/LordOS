@@ -205,7 +205,7 @@
       await open('privacy', 'network', 880, 600); await shot('privacy-880');
       await open('privacy', null, 600, 860); await shot('narrow-menu');
       await click(row(tr('privacy.perm.camera'))); await sleep(300); await shot('narrow-page');
-      await open('general', null, 1000, 940); await shot('main-column');
+      await open('keyboard', null, 1000, 940); await shot('main-column');
     });
     await part('pictures2', async () => {
       await open('cloud', null, 1000, 700); await shot('cloud-overview');
