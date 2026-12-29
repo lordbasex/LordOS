@@ -516,9 +516,32 @@ static void test_late(void) {
     usleep(300000);
 }
 
+/* a vault takes a place in the table: only that place's own descriptor may be closed, never one somebody else has by now */
+static int still(int fd, const struct stat *was) { struct stat n; return !fstat(fd, &n) && n.st_dev == was->st_dev && n.st_ino == was->st_ino; }
+static void test_fds(void) {
+    int o[64];
+    struct stat zero, null;
+    if (fcntl(0, F_GETFD) < 0) ok(open("/dev/null", O_RDONLY) == 0, "there is a 0");
+    fstat(0, &zero);
+    stat("/dev/null", &null);
+    for (int turn = 0; turn < 3; turn++) {
+        one();                                               /* the table made anew: what was in it is closed */
+        for (int i = 0; i < 64; i++) o[i] = open("/dev/null", O_RDONLY | O_CLOEXEC);
+        int a = vplace_new("One", "#0a84ff", "lock"), b = vplace_new("Two", "#0a84ff", "lock"), live = still(0, &zero);
+        ok(a > 0 && b > 0, "two new ones");
+        for (int i = 0; i < 64; i++) live &= still(o[i], &null);
+        ok(live, "nobody else's descriptor is closed");
+        vplace_remove((unsigned)a, 0);
+        ok(vplace_new("Three", "#0a84ff", "lock") > 0, "in the place of one that went");
+        for (int i = 0; i < 64; i++) { live &= still(o[i], &null); close(o[i]); }
+        ok(live && still(0, &zero), "nor then");
+    }
+}
+
 int main(void) {
     const char *t = test_home("vplaces-test");
     if (!t || !realpath(t, home)) return 1;
+    test_fds();                                              /* first: no place of the table was used yet */
     test_add();
     test_look();
     test_remove();

@@ -1065,6 +1065,7 @@ static void where_json(char *out, size_t n) {
 }
 
 static void answer(char *rep, size_t n, const char *why) { if (why) snprintf(rep, n, "{\"error\":\"%s\"}", why); else snprintf(rep, n, "{\"ok\":true}"); }
+static void wake_close(Vp *v) { if (v->wake_fd >= 0) close(v->wake_fd); v->wake_fd = -1; }       /* the number doesn't stay: it is somebody else's next */
 static void wake(void) { if (V->wake_fd >= 0) { uint64_t one = 1; ssize_t r = write(V->wake_fd, &one, sizeof one); (void)r; } }
 
 static int several(void) { pthread_mutex_lock(&lmu); int n = list.n; pthread_mutex_unlock(&lmu); return n > 1; }
@@ -1694,7 +1695,7 @@ int vplace_new(const char *name, const char *color, const char *icon) {
     for (int i = 0; i < VLIST_MAX; i++) { n += vps[i].used; if (!v && i && !vps[i].used && !vps[i].serving) v = &vps[i]; }
     unsigned no = v && n < VLIST_MAX ? free_no() : 0;
     if (!no) { pthread_mutex_unlock(&lmu); return n >= VLIST_MAX ? VPLACE_FULL : -1; }
-    if (v->wake_fd >= 0) close(v->wake_fd);                  /* of the one that was in this place */
+    wake_close(v);                                           /* of the one that was in this place */
     memset(v, 0, sizeof *v);
     pthread_mutex_init(&v->mu, NULL);
     v->no = no;
@@ -1708,7 +1709,7 @@ int vplace_new(const char *name, const char *color, const char *icon) {
     snprintf(v->it.icon, sizeof v->it.icon, "%s", icon);
     int fd = vault_dir(no, 1);
     if (fd >= 0) { close(fd); v->used = 1; if (list.next <= no) list.next = no + 1; r = (int)no; }
-    else if (v->wake_fd >= 0) close(v->wake_fd);
+    else wake_close(v);
     pthread_mutex_unlock(&lmu);
     return r;
 }
@@ -1809,7 +1810,7 @@ static void settle(void) {
     char p[PATH_MAX], def[PATH_MAX];
     struct stat st;
     static VList got;
-    for (int i = 1; i < VLIST_MAX; i++) if (vps[i].used) { vps[i].used = 0; if (vps[i].wake_fd >= 0) close(vps[i].wake_fd); }
+    for (int i = 1; i < VLIST_MAX; i++) { vps[i].used = 0; wake_close(&vps[i]); }
     memset(&list, 0, sizeof list);
     memset(states, 0, sizeof states);
     int a = list_file("vaults", &got), b = a ? list_file("vaults.old", &got) : 1;
@@ -1870,6 +1871,8 @@ int vplace_init(const char *home, const char *user, void (*notify)(const char *j
     snprintf(g_user, sizeof g_user, "%s", user && user[0] ? user : "-");
     if (joined(g_dir, sizeof g_dir, g_home, ".local/share/lordos/vault")) { pthread_mutex_unlock(&V->mu); return -1; }
     notify_fn = notify;
+    static int once;
+    if (!once) for (int i = once = 1; i < VLIST_MAX; i++) vps[i].buf_fd = vps[i].wake_fd = -1;       /* 0 is somebody's descriptor */
     if (V->wake_fd < 0) V->wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
     record_read();
     /* the list, once: the principal's lord-vault may be started again with the others at work */
