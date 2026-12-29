@@ -5,14 +5,22 @@
  *   1  a computer makes the set, changes a disk that had plain backups to encrypted ones, and goes on without the key or a password
  *   2  that computer is lost: a new LordOS with the same name, and only the disk. Each way opens the backups and no other does; everything comes back; and what
  *      was on the disk is the same, byte for byte, whatever is asked of it (without keys, with the password of before, and with keys)
- *   3  the new one goes on: its backups go beside, never among those; both of them write in one folder when a person says so; Lock in the middle of a restore */
+ *   3  the new one goes on: its backups go beside, never among those; both of them write in one folder when a person says so; Lock in the middle of a restore
+ *   4  the first one, after all that
+ *   5  lordos-backup, the real command on a terminal: which job and destination, and opening them (docs/BACKUP-JOBS.md J9) */
 #include "../src/backup/backup.c"
 #pragma GCC diagnostic ignored "-Wformat-truncation"
 #include "../src/vault/fidodev.h"
 #include "../src/vault/vclient.h"
+#include "../src/backup/bkcli.h"
+#include "../src/backup/bkclisrv.h"
 #include <poll.h>
+#include <pty.h>
 #include <semaphore.h>
 #include <signal.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <sys/wait.h>
 
 int softfido_pair(const char *pin, const char *seed, pid_t pid[2]);
 static int fails, total;
@@ -603,8 +611,179 @@ static void first_again(void) {
     CHECK(!*(no = restore_all("Personal", enc)), "and the one before is restored: %s", no);
 }
 
+/* ---- 5: the terminal ---- */
+/* (who may ask is wl/kbinhibit.c's and wl/dndgate.c's: tests/backup_cli_e2e.py) */
+int kbi_peer_proc(int s, int pid) { (void)s; (void)pid; return -1; }
+int dndg_proc_sandboxed(int fd) { (void)fd; return 0; }
+static int who_types;
+static int who(void) { return who_types; }
+static void serve(int ms) {
+    struct pollfd p[1 + BKCLISRV_FDS] = { { backup_fd(), POLLIN, 0 } };
+    int n = bkclisrv_pollfds(p + 1, BKCLISRV_FDS);
+    if (poll(p, (nfds_t)n + 1, ms) > 0 && p[0].revents) backup_dispatch(on_event);
+    bkclisrv_dispatch(p + 1, n);
+}
+/* one line straight to the channel, and its answer */
+static char *raw(const char *line) {
+    static char b[65536];
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    snprintf(a.sun_path, sizeof a.sun_path, "%s/" BKCLI_SOCK, getenv("XDG_RUNTIME_DIR"));
+    int s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    size_t n = 0;
+    if (!connect(s, (struct sockaddr *)&a, sizeof a) && send(s, line, strlen(line), MSG_NOSIGNAL) > 0)
+        for (int i = 0; i < 3000 && n < sizeof b - 1; i++) {
+            ssize_t r = recv(s, b + n, sizeof b - 1 - n, MSG_DONTWAIT);
+            if (r == 0) break;
+            if (r > 0) n += (size_t)r; else serve(5);
+        }
+    close(s);
+    b[n] = 0;
+    return b;
+}
+/* the real command on a terminal of its own; what is typed: a prompt and its answer, one after the other. tty 0: without one, what is typed goes to its standard
+ * input. stop_s: it is killed after that long. Its exit, and what it said in `said_` */
+static char said_[65536];
+static int term(int tty, double stop_s, const char *const *typed, const char *args) {
+    int in = -1, out = -1, pi[2], po[2];
+    char c[2000];
+    snprintf(c, sizeof c, "exec ./build/lordos-backup %s", args);
+    if (!tty && (pipe2(pi, O_CLOEXEC) || pipe2(po, O_CLOEXEC))) return -1;
+    pid_t p = tty ? forkpty(&in, NULL, NULL, NULL) : fork();
+    if (!p) {
+        if (!tty) { setsid(); dup2(pi[0], 0); dup2(po[1], 1); dup2(po[1], 2); }
+        setenv("LC_ALL", "C.UTF-8", 1);
+        execl("/bin/sh", "sh", "-c", c, (char *)NULL);
+        _exit(127);
+    }
+    if (tty) out = in; else { in = pi[1]; out = po[0]; close(pi[0]); close(po[1]); }
+    size_t n = 0, from = 0;
+    int st = 0, over = 0;
+    double t0 = now_();
+    for (;;) {
+        serve(5);
+        struct pollfd q = { out, POLLIN, 0 };
+        ssize_t r = poll(&q, 1, 0) > 0 && n < sizeof said_ - 1 ? read(out, said_ + n, sizeof said_ - 1 - n) : 0;
+        if (r > 0) n += (size_t)r;
+        said_[n] = 0;
+        if (typed && typed[0] && (!tty || strstr(said_ + from, typed[0]))) {
+            if (tty) usleep(100000);                                                /* (the echo goes before the prompt comes) */
+            from = n;
+            if (write(in, typed[1], strlen(typed[1])) < 0 || write(in, "\n", 1) < 0) perror("typing");
+            typed += 2;
+        }
+        if (over && r <= 0) break;
+        if (!over && waitpid(p, &st, WNOHANG) == p) over = 1;
+        if (!over && (stop_s ? now_() - t0 > stop_s : now_() - t0 > 90)) { kill(p, SIGKILL); if (!stop_s) CHECK(0, "it never ended: %s", args); }
+    }
+    if (!tty) close(in);
+    close(out);
+    return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+}
+#define CLI(want, typed, text, ...) do { char a_[1500]; snprintf(a_, sizeof a_, __VA_ARGS__); int r_ = term(1, 0, typed, a_); \
+        CHECK(r_ == (want) && strstr(said_, text), "lordos-backup %s: %d, not %d: %s", a_, r_, want, said_); } while (0)
+#define TYPE(...) (const char *const[]){ __VA_ARGS__, NULL }
+
+static void terminal(void) {
+    char p[700], enc[40], *r = load("rec");
+    computer("one", 0);
+    CHECK(!bkclisrv_start(), "the channel");
+    snprintf(enc, sizeof enc, "%s", taken("Personal", 0));
+    int n = count_of(enc);
+    CHECK(n >= 1, "there are some");
+    CLI(0, NULL, "/a\r\n", "jobs");
+    CHECK(strstr(said_, "Personal") && strstr(said_, "/b\r\n") && !strstr(said_, load("set")), "the jobs: %s", said_);
+    CHECK(!term(0, 0, NULL, "jobs --json") && strstr(said_, "\"keys\":true") && strstr(said_, "\"restoreOnly\":false"), "for a program: %s", said_);
+    CLI(0, NULL, "lordos-backup unlock", "status");
+    /* which one */
+    CLI(1, NULL, "more than one", "list --dest a");
+    CLI(1, NULL, "No place called", "list --dest c");
+    CLI(1, NULL, "No job called", "now --job Trabajo");
+    CLI(2, NULL, "--job", "interval daily --job Personal");
+    CLI(2, NULL, "--dest", "exclude add Fotos --dest b");
+    CLI(2, NULL, "--job", "now --all --job Personal");
+    CLI(2, NULL, "NAME", "now --job");
+    CLI(0, NULL, "Backups: ", "list --job Personal --dest %s", enc);
+    /* made with nothing typed and no key, one and all; the one with a password of before says what it is */
+    sleep(1);
+    CLI(0, NULL, "is done", "now --wait --job Pers --dest %s", enc);
+    CHECK(count_of(enc) == n + 1, "one more: %d", count_of(enc));
+    sleep(1);
+    CLI(4, NULL, "is done", "now --all --wait");
+    CHECK(count_of(enc) == n + 2 && strstr(said_, "/b: "), "all: %d, %s", count_of(enc), said_);
+    /* shut */
+    CLI(4, NULL, "lordos-backup unlock", "ls latest --dest %s", enc);
+    CLI(4, NULL, "lordos-backup unlock", "restore latest carta.txt --dest %s", enc);
+    /* opened only from a terminal, only by the person here, and only with what opens it */
+    CHECK(term(0, 0, TYPE("", PW), "unlock") == 2 && strstr(said_, "terminal"), "a pipe: %s", said_);
+    CHECK(term(0, 0, TYPE("", PW), "unlock --passphrase-stdin") == 2 && strstr(said_, "terminal"), "nor with that word: %s", said_);
+    CLI(2, NULL, "terminal", "unlock --create");
+    CLI(2, NULL, "unknown", "unlock --job Personal --create");
+    CLI(2, NULL, "unknown", "unlock '" PW "'");
+    who_types = 1;
+    CLI(1, TYPE("Password: ", PW, "PIN of", PIN), "remote desktop", "unlock");
+    who_types = 2;
+    CLI(1, TYPE("Password: ", PW, "PIN of", PIN), "lordos-backup: ", "unlock");
+    who_types = 0;
+    plugged = 1;
+    CLI(1, TYPE("Password: ", "not that one", "PIN of", PIN), "Check it", "unlock");
+    CLI(1, TYPE("Password: ", PW, "PIN of", "4321"), "PIN isn't right", "unlock");
+    plugged = 2;
+    CLI(1, TYPE("Password: ", PW, "PIN of", PIN), "lordos-backup: ", "unlock");
+    CLI(1, TYPE("Recovery key: ", "XK4RT-9MWQ2-H7CPD-3VNYB-T8FJA-6ZRGE-W2QKM-5DHXU"), "lordos-backup: ", "unlock --recovery");
+    CHECK(term(1, 0, NULL, "ls latest") == 4, "still shut: %s", said_);
+    plugged = 1;
+    CLI(0, TYPE("Password: ", PW, "PIN of", PIN), "Open.", "unlock");
+    CHECK(!strstr(said_, PW) && !strstr(said_, PIN), "what was typed isn't seen: %s", said_);
+    CLI(0, NULL, "already", "unlock");
+    CLI(0, NULL, "open now", "status");
+    CLI(0, NULL, "carta.txt", "ls latest");
+    CLI(0, NULL, "otra.bin", "ls latest Fotos --job Personal --dest %s", enc);
+    snprintf(p, sizeof p, "%s/carta.txt", H);
+    CHECK(!unlink(p), "a file is lost");
+    CLI(0, NULL, "Restored. Files: 1", "restore latest carta.txt --wait --dest %s", enc);
+    char *t = sh("cat '%s'", p);
+    CHECK(!strcmp(t, SECRET) && !strstr(said_, "Links"), "it is back: %s, %s", t, said_);
+    free(t);
+    CLI(0, NULL, "", "lock --job Personal");
+    CHECK(term(1, 0, NULL, "ls latest") == 4, "shut again: %s", said_);
+    plugged = 0;
+    CLI(0, TYPE("Recovery key: ", r), "Open.", "unlock --recovery");
+    CHECK(!strstr(said_, r), "nor the recovery key: %s", said_);
+    CLI(0, NULL, "carta.txt", "ls latest");
+    CLI(0, NULL, "", "lock");
+    CHECK(term(1, 0, NULL, "ls latest") == 4, "the word of before shuts them too: %s", said_);
+
+    /* the command goes away while the key is waited for: it isn't waited for any more */
+    term(1, 3, TYPE("Password: ", PW, "PIN of", PIN), "unlock");
+    CHECK(strstr(said_, "Plug in"), "it waits: %s", said_);
+    char *j = backup_keys_op();
+    CHECK(j && strstr(j, "\"st\":\"insert\""), "the question goes on: %s", j);
+    free(j);
+    for (double e = now_() + 9; now_() < e;) serve(50);
+    j = backup_keys_op();
+    CHECK(j && strstr(j, "cancelled"), "and is over: %s", j);
+    free(j);
+
+    /* a question of the app's: neither its recovery key nor its end is the channel's */
+    char line[80], *a;
+    plugged = 1;
+    ASK("recovery", .what = "change", .change = "recovery", .set = load("set"), .proof = "both", .proof_password = PW, .proof_pin = PIN);
+    plugged = 0;
+    snprintf(line, sizeof line, "open-state\t%d\n", op_no);
+    a = raw(line);
+    CHECK(a[0] == '1' && rec[0] && !strstr(a, rec) && !strstr(a, "recovery"), "it isn't told: %s", a);
+    snprintf(line, sizeof line, "open-cancel\t%d\n", op_no);
+    raw(line);
+    j = backup_keys_op();
+    CHECK(j && strstr(j, "\"st\":\"recovery\""), "nor stopped: %.60s", j);
+    free(j);
+    backup_keys_cancel(op_no);
+    CHECK(!strstr(raw("status\n"), rec) && !strstr(raw("jobs\n"), rec), "and it is in no answer");
+    CHECK(raw("in\t00000000\t3f0a91c2\topen\tpassword\t\tp\n")[0] == '1' && raw("in\t9b1d22f7\t\tnow\n")[0] == '1', "one that isn't there");
+}
+
 int main(int argc, char **argv) {
-    static void (*const parts[])(void) = { first_computer, new_computer, goes_on, first_again };
+    static void (*const parts[])(void) = { first_computer, new_computer, goes_on, first_again, terminal };
     enum { N = sizeof parts / sizeof *parts };
     if (argc == 3) {
         snprintf(T, sizeof T, "%s", argv[2]);
@@ -615,6 +794,7 @@ int main(int argc, char **argv) {
         sem_init(&want_key, 0, 0);
         sem_init(&have_key, 0, 0);
         if (pthread_create(&t, NULL, plugger, NULL)) return 2;
+        bkclisrv_set_who(who);
         parts[argv[1][0] - '1']();
         printf("  part %s: %d checks, %d failed\n", argv[1], total, fails);
         fflush(stdout);

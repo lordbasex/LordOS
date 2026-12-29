@@ -11,6 +11,9 @@
 /* listens on $XDG_RUNTIME_DIR/lordos-backup.sock; only in a session's lord-server whose backups are running
  * (backup_start). 0, or -1 (no channel: the command then says there is no session) */
 int  bkclisrv_start(void);
+/* who is asking, for `open`: 0 the person here, 1 a remote desktop's viewer or the screen-sharing API is connected, 2 an AI agent has the input (main.c).
+ * Until it is set nobody opens anything */
+void bkclisrv_set_who(int (*who)(void));
 /* its descriptors for poll() (at most BKCLISRV_FDS); how many */
 int  bkclisrv_pollfds(struct pollfd *p, int max);
 /* after poll(): p and n as bkclisrv_pollfds gave them */

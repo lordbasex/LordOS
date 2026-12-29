@@ -33,10 +33,10 @@ build/bkopen-test: $(BKO_SRC) ../tests/fido-soft/softfido.c src/backup/bkopen.h 
 	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -DBKO_OPEN_S=3.0 -o $@ $(BKO_SRC) build/obj/vault/monocypher.o -lpthread -lm
 test: build/bkopen-test
 # all of it, from Backups' settings to the files that come back, on three computers that share a disk (tests/backup_keys_test.c; tests/run_suites.sh runs it)
-BKKEYS_SRC = tests/backup_keys_test.c tests/softfido_pair.c src/backup/bkopen.c src/backup/age.c src/backup/engine.c src/backup/store.c src/backup/crypt.c \
+BKKEYS_SRC = tests/backup_keys_test.c tests/softfido_pair.c src/backup/bkclisrv.c src/backup/bkopen.c src/backup/age.c src/backup/engine.c src/backup/store.c src/backup/crypt.c \
              $(filter-out tests/bkopen_stub.c src/backup/engine.c src/backup/store.c src/backup/age.c src/backup/crypt.c,$(BKDISK_SRC)) \
              $(filter-out src/vault/fidodev.c $(BKDISK_SRC),$(VC_SRC)) src/vault/smem.c src/vault/vcrypto.c src/vault/p256.c src/vault/cbor.c
-build/backup-keys-test: $(BKKEYS_SRC) ../tests/fido-soft/softfido.c src/backup/backup.c $(wildcard src/backup/*.h) build/obj/vault/monocypher.o build/lord-vault
+build/backup-keys-test: $(BKKEYS_SRC) ../tests/fido-soft/softfido.c src/backup/backup.c $(wildcard src/backup/*.h) build/obj/vault/monocypher.o build/lord-vault build/lordos-backup
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=gnu11 -Wl,--wrap=fsops_allowed -o $@ $(BKKEYS_SRC) build/obj/vault/monocypher.o -lpthread -lm
 test: build/backup-keys-test

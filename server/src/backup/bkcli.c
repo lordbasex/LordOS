@@ -10,10 +10,19 @@ static const char *const verbs[] = {
     [BKCLI_LS] = "ls", [BKCLI_DELETE] = "delete", [BKCLI_RESTORE] = "restore", [BKCLI_DEST] = "dest",
     [BKCLI_INTERVAL] = "interval", [BKCLI_EXCL_ADD] = "exclude-add", [BKCLI_EXCL_REMOVE] = "exclude-remove",
     [BKCLI_BATTERY] = "battery", [BKCLI_UNLOCK] = "unlock",
+    [BKCLI_JOBS] = "jobs", [BKCLI_NOW_ALL] = "now-all", [BKCLI_OPEN] = "open", [BKCLI_OPEN_STATE] = "open-state",
+    [BKCLI_OPEN_CANCEL] = "open-cancel",
 };
 #define NVERBS ((int)(sizeof verbs / sizeof verbs[0]))
 
 const char *bkcli_verb_name(int verb) { return verb > 0 && verb < NVERBS ? verbs[verb] : NULL; }
+
+int bkcli_verb_at(int v) {
+    return v == BKCLI_LIST || v == BKCLI_LS || v == BKCLI_NOW || v == BKCLI_STOP || v == BKCLI_PAUSE || v == BKCLI_RESUME || v == BKCLI_LOCK ||
+           v == BKCLI_DELETE || v == BKCLI_RESTORE || v == BKCLI_UNLOCK || v == BKCLI_OPEN;
+}
+
+int bkcli_at_valid(const char *id) { return id && strlen(id) == BKCLI_AT_ID - 1 && strspn(id, "0123456789abcdef") == BKCLI_AT_ID - 1; }
 
 static int ctl(unsigned char c) { return c < 0x20 || c == 0x7f; }
 
@@ -75,7 +84,31 @@ static int copy(char *out, size_t n, const char *s) {
     return 0;
 }
 
-int bkcli_req_parse(char *buf, size_t n, BkCliReq *r) {
+/* what is typed: nothing but its bytes, and a TAB only where it is the rest of the line */
+static int typed(const char *s, size_t max, int tabs) {
+    size_t n = strlen(s);
+    if (n > max) return 0;
+    for (size_t i = 0; i < n; i++) if (ctl((unsigned char)s[i]) && !(tabs && s[i] == '\t')) return 0;
+    return 1;
+}
+
+/* open PROOF PIN SECRET, from after its first TAB */
+static int parse_open(char *c, BkCliReq *r) {
+    char *pin = strchr(c, '\t'), *sec = pin ? strchr(pin + 1, '\t') : NULL;
+    if (!sec) return -1;
+    *pin++ = 0;
+    *sec++ = 0;
+    int key = !strcmp(c, "key"), both = !strcmp(c, "both");
+    if (!key && !both && strcmp(c, "password") && strcmp(c, "recovery")) return -1;
+    if (!typed(pin, BKCLI_PIN_MAX, 0) || !typed(sec, BKCLI_SECRET_MAX, 1) || (pin[0] && !key && !both) || (sec[0] == 0) != key) return -1;
+    memcpy(r->path, c, strlen(c) + 1);
+    r->pin = pin;
+    r->pass = sec;
+    r->verb = BKCLI_OPEN;
+    return 0;
+}
+
+static int parse_one(char *buf, size_t n, BkCliReq *r) {
     if (!buf || !r || n < 2 || n > BKCLI_LINE_MAX || buf[n - 1] != '\n') return -1;
     memset(r, 0, sizeof *r);
     /* one line: no NUL and no other newline inside; '\r' and other controls only where a field allows them (none
@@ -93,6 +126,7 @@ int bkcli_req_parse(char *buf, size_t n, BkCliReq *r) {
             *p = 0;
             verb = verb_of(f[0]);
             if (!verb) return -1;
+            if (verb == BKCLI_OPEN) return parse_open(p + 1, r);
             if (verb == BKCLI_UNLOCK) {
                 /* CREATE, then the passphrase: everything after the second TAB, TABs included */
                 char *c = p + 1, *t = strchr(c, '\t');
@@ -116,7 +150,7 @@ int bkcli_req_parse(char *buf, size_t n, BkCliReq *r) {
     char **a = f + 1;
     switch (verb) {
     case BKCLI_STATUS: case BKCLI_CONFIG: case BKCLI_LIST: case BKCLI_NOW: case BKCLI_STOP: case BKCLI_PAUSE:
-    case BKCLI_RESUME: case BKCLI_LOCK:
+    case BKCLI_RESUME: case BKCLI_LOCK: case BKCLI_JOBS: case BKCLI_NOW_ALL:
         if (args) return -1;
         break;
     case BKCLI_LS:
@@ -159,10 +193,31 @@ int bkcli_req_parse(char *buf, size_t n, BkCliReq *r) {
         if (args != 1 || (strcmp(a[0], "on") && strcmp(a[0], "off"))) return -1;
         r->flag = !strcmp(a[0], "on");
         break;
+    case BKCLI_OPEN_STATE: case BKCLI_OPEN_CANCEL: {
+        size_t k = args == 1 ? strlen(a[0]) : 0;
+        if (!k || k > 9 || strspn(a[0], "0123456789") != k || a[0][0] == '0') return -1;
+        for (size_t i = 0; i < k; i++) r->op = r->op * 10 + (a[0][i] - '0');
+        break;
+    }
     default:
-        return -1;                      /* unlock without its fields */
+        return -1;                      /* unlock or open without their fields */
     }
     r->verb = verb;
+    return 0;
+}
+
+int bkcli_req_parse(char *buf, size_t n, BkCliReq *r) {
+    enum { AT = 3 + BKCLI_AT_ID };      /* "in\tJOB\t" */
+    if (!buf || !r || n < AT + 2 || n > BKCLI_LINE_MAX || memcmp(buf, "in\t", 3)) return parse_one(buf, n, r) || r->verb == BKCLI_OPEN ? -1 : 0;     /* open says whose */
+    char job[BKCLI_AT_ID] = "", dest[BKCLI_AT_ID] = "";
+    char *t = memchr(buf + AT, '\t', n - AT);
+    if (buf[AT - 1] != '\t' || !t || (t != buf + AT && t != buf + AT + BKCLI_AT_ID - 1)) return -1;
+    memcpy(job, buf + 3, BKCLI_AT_ID - 1);
+    memcpy(dest, buf + AT, (size_t)(t - (buf + AT)));
+    if (!bkcli_at_valid(job) || (t != buf + AT && !bkcli_at_valid(dest))) return -1;
+    if (parse_one(t + 1, n - (size_t)(t + 1 - buf), r) || !bkcli_verb_at(r->verb) || (r->verb == BKCLI_UNLOCK && r->flag)) return -1;
+    memcpy(r->job, job, sizeof job);
+    memcpy(r->dest, dest, sizeof dest);
     return 0;
 }
 
@@ -181,7 +236,8 @@ size_t bkcli_req_format(const BkCliReq *r, char *out, size_t n) {
     const char *v = r ? bkcli_verb_name(r->verb) : NULL;
     if (!v || !out || n < 2) return 0;
     size_t o = 0;
-    if (put(out, n, &o, v, 0)) return 0;
+    if (r->job[0] && (put(out, n, &o, "in", 0) || put(out, n, &o, r->job, 1) || put(out, n, &o, r->dest, 1))) return 0;
+    if (put(out, n, &o, v, r->job[0] != 0)) return 0;
     int bad = 0;
     switch (r->verb) {
     case BKCLI_LS:
@@ -207,10 +263,19 @@ size_t bkcli_req_format(const BkCliReq *r, char *out, size_t n) {
     case BKCLI_UNLOCK:
         bad = !r->pass || put(out, n, &o, r->flag ? "1" : "0", 1) || put(out, n, &o, r->pass, 1);
         break;
+    case BKCLI_OPEN:
+        bad = !r->pass || !r->pin || put(out, n, &o, r->path, 1) || put(out, n, &o, r->pin, 1) || put(out, n, &o, r->pass, 1);
+        break;
+    case BKCLI_OPEN_STATE: case BKCLI_OPEN_CANCEL: {
+        char num[16];
+        snprintf(num, sizeof num, "%d", r->op);
+        bad = put(out, n, &o, num, 1);
+        break;
+    }
     default:
         break;
     }
-    if (bad || o + 2 > n) return 0;
+    if (bad || o + 2 > n) { explicit_bzero(out, o); return 0; }
     out[o++] = '\n';
     out[o] = 0;
     /* only what the other side would take: check it with the parser, on a copy */
@@ -219,8 +284,8 @@ size_t bkcli_req_format(const BkCliReq *r, char *out, size_t n) {
     memcpy(tmp, out, o);
     BkCliReq chk;
     int ok = !bkcli_req_parse(tmp, o, &chk) && chk.verb == r->verb;
-    memset(tmp, 0, o);                  /* it may hold a passphrase */
-    if (!ok) { memset(out, 0, o); return 0; }
+    explicit_bzero(tmp, o);             /* it may hold a passphrase */
+    if (!ok) { explicit_bzero(out, o); return 0; }
     return o;
 }
 

@@ -13,7 +13,9 @@
  * parse, a longer one, or anything after it is answered BKCLI_USAGE and closed. The request is done here, on the main
  * thread, by the same backup_* calls lord.backup makes (js_backup.c), with their checks; the answer is written as the
  * peer reads it (within BC_WRITE_MS) and the connection closed. The request's buffer is wiped (it may hold a
- * passphrase). It runs no command and reads no file for the peer but the snapshot listings backup_ls_json makes.
+ * passphrase; its memory is locked). With `in`, the same is asked of one job's destination, by its id. `open` is backup_keys_ask's "open", never another
+ * question of it: refused while a viewer or an agent may be who types (bkclisrv_set_who), told by its number only to who asks with it, without the recovery
+ * key of a question of the app's, and cancelled BC_OPEN_MS after the command stopped asking. It runs no command and reads no file for the peer but the snapshot listings backup_ls_json makes.
  *
  * This is the thread that draws the desktop, so it never waits for the destination's disk: a request that only the disk
  * can answer (list, ls, a new destination, the first status) leaves its peer waiting (state 3) and is answered when
@@ -29,6 +31,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -40,6 +43,8 @@
 #define BC_DISK_MS  50000           /* what only the disk knows (list, ls, a new destination): then it failed */
 #define BC_FIRST_MS 2000            /* status: for the destination's first look; then it is said as it is, "checking" */
 
+#define BC_OPEN_MS  6000            /* `open` goes on while its command asks how it goes */
+
 typedef struct {
     int fd, state;                  /* 0 free, 1 reading its line, 2 writing the answer, 3 waiting for the disk */
     long long deadline;
@@ -50,10 +55,16 @@ typedef struct {
     int verb;                       /* waiting: what for (never a passphrase) */
     long look;
     char id[BKCLI_ID_LEN], *rel;
+    char job[BKCLI_AT_ID], dest[BKCLI_AT_ID];
 } BcPeer;
 
 static int lfd = -1;
 static BcPeer peers[BKCLISRV_PEERS];
+static int (*who_asks)(void);
+static int open_op;                 /* the command's question (backup_keys_ask), 0 none */
+static long long open_seen;
+
+void bkclisrv_set_who(int (*who)(void)) { who_asks = who; }
 
 static long long now_ms(void) {
     struct timespec ts;
@@ -61,9 +72,17 @@ static long long now_ms(void) {
     return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 }
 
+static void unbuf(BcPeer *p) {
+    if (!p->buf) return;
+    explicit_bzero(p->buf, BKCLI_LINE_MAX);
+    munlock(p->buf, BKCLI_LINE_MAX);
+    free(p->buf);
+    p->buf = NULL;
+}
+
 static void drop(BcPeer *p) {
     if (p->fd >= 0) close(p->fd);
-    if (p->buf) { explicit_bzero(p->buf, BKCLI_LINE_MAX); free(p->buf); }
+    unbuf(p);
     free(p->out);
     free(p->rel);
     memset(p, 0, sizeof *p);
@@ -116,6 +135,7 @@ static void take_peers(void) {
         if (sandboxed) { fprintf(stderr, "backup: refused a lordos-backup peer in a sandbox (pid %d)\n", (int)cr.pid); close(c); continue; }
         char *buf = malloc(BKCLI_LINE_MAX);
         if (!buf) { close(c); continue; }
+        mlock(buf, BKCLI_LINE_MAX);             /* what is typed isn't swapped out, where the limit lets it */
         memset(p, 0, sizeof *p);
         p->fd = c;
         p->state = 1;
@@ -134,7 +154,7 @@ static void answer_owned(BcPeer *p, int code, const char *payload) {
         n = o ? bkcli_answer_format(BKCLI_FAILED, "backup.readFailed", o, 64) : 0;
         if (!n) { drop(p); return; }
     }
-    if (p->buf) { explicit_bzero(p->buf, BKCLI_LINE_MAX); free(p->buf); p->buf = NULL; }
+    unbuf(p);
     p->out = o;
     p->on = n;
     p->off = 0;
@@ -193,6 +213,13 @@ static int reconfigure(const BkCliReq *q, char *err, size_t en) {
     return r;
 }
 
+/* which one, for the _at functions: NULL without `in` */
+static const BkAt *at_of(const char *job, const char *dest, BkAt *a) {
+    if (!job[0]) return NULL;
+    *a = (BkAt){ .job = job, .dest = dest[0] ? dest : NULL };
+    return a;
+}
+
 static void said(const BcPeer *p, const char *err) {
     fprintf(stderr, "backup: lordos-backup %s%s%s\n", bkcli_verb_name(p->verb), err ? ": " : "", err ? err : "");
 }
@@ -201,6 +228,8 @@ static void said(const BcPeer *p, const char *err) {
 static int settle(BcPeer *p, int late) {
     char err[256] = "";
     char *j = NULL;
+    BkAt a_;
+    const BkAt *at = at_of(p->job, p->dest, &a_);
     if (p->verb == BKCLI_DEST) {
         int r = backup_choice(err, sizeof err);
         if (r > 0 && !late) return 0;
@@ -210,9 +239,9 @@ static int settle(BcPeer *p, int late) {
         return 1;
     }
     if (p->verb == BKCLI_LS) {
-        if (!(j = backup_ls_json(p->id, p->rel, err, sizeof err)) && !err[0] && !late) return 0;
-    } else if (!backup_looked(p->look) && !late) return 0;
-    else j = p->verb == BKCLI_LIST ? backup_looked(p->look) ? backup_list_json() : NULL : backup_status_json();
+        if (!(j = backup_ls_json_at(at, p->id, p->rel, err, sizeof err)) && !err[0] && !late) return 0;
+    } else if (!backup_looked_at(at, p->look) && !late) return 0;
+    else j = p->verb == BKCLI_LIST ? backup_looked_at(at, p->look) ? backup_list_json_at(at, err, sizeof err) : NULL : backup_status_json();
     if (!j && !err[0]) snprintf(err, sizeof err, "backup.readFailed");
     said(p, j ? NULL : err);
     answer_owned(p, j ? BKCLI_OK : BKCLI_FAILED, j ? j : err);
@@ -223,35 +252,88 @@ static int settle(BcPeer *p, int late) {
 static void await_disk(BcPeer *p, const BkCliReq *q, int ms) {
     p->verb = q->verb;
     memcpy(p->id, q->id, sizeof p->id);
+    memcpy(p->job, q->job, sizeof p->job);
+    memcpy(p->dest, q->dest, sizeof p->dest);
     p->rel = strdup(q->verb == BKCLI_LS ? q->rels[0] : "");
-    p->look = q->verb == BKCLI_LIST ? backup_look() : 0;
-    if (!p->rel) { answer_owned(p, BKCLI_FAILED, "backup.readFailed"); return; }
-    explicit_bzero(p->buf, BKCLI_LINE_MAX);
-    free(p->buf);
-    p->buf = NULL;
+    char err[256] = "";
+    BkAt a;
+    p->look = q->verb == BKCLI_LIST ? backup_look_at(at_of(p->job, p->dest, &a), err, sizeof err) : 0;
+    if (!p->rel || err[0]) { answer_owned(p, BKCLI_FAILED, err[0] ? err : "backup.readFailed"); return; }
+    unbuf(p);
     p->state = 3;
     p->deadline = now_ms() + ms;
     settle(p, 0);
+}
+
+/* ---- opening encrypted backups (docs/BACKUP-KEYS.md) ---- */
+
+static int open_ask(const BkCliReq *q, char *out, size_t n, char *err, size_t en) {
+    int who = who_asks ? who_asks() : 1;
+    if (who) { snprintf(err, en, who == 2 ? "hands.refused" : "backup.keys.afar"); return -1; }
+    int rec = !strcmp(q->path, "recovery");
+    BackupKeysAsk a = { .what = "open", .proof = q->path, .job = q->job, .dest = q->dest, .proof_pin = q->pin[0] ? q->pin : NULL,
+                        .proof_password = !rec && q->pass[0] ? q->pass : NULL, .proof_recovery = rec ? q->pass : NULL };
+    if (!q->dest[0]) { snprintf(err, en, "backup.noSuchJob"); return -1; }
+    int id = backup_keys_ask(&a, err, en);
+    if (id < 0) return -1;
+    open_op = id;
+    open_seen = now_ms();
+    snprintf(out, n, "{\"id\":%d}", id);
+    return 0;
+}
+
+/* how it goes, and nothing else of what backup_keys_op says: a question of the app's may have a new recovery key in it */
+static int open_state(int id, char *out, size_t n) {
+    static const char *const words[] = { "work", "insert", "touch", "saving", "done", "error" };
+    char *j = backup_keys_op();
+    size_t len = j ? strlen(j) : 0;
+    JDoc d;
+    int r = -1, now = 0;
+    /* by its number, before anything of it is copied */
+    if (j && sscanf(j, "{\"id\":%d,", &now) == 1 && now == id && id == open_op && !json_parse(j, len, &d, NULL, 0)) {
+        const char *st = d.root && d.root->type == J_OBJ ? json_str(d.root, "st") : NULL, *code = st ? json_str(d.root, "code") : NULL;
+        for (size_t i = 0; st && i < sizeof words / sizeof *words; i++) {
+            if (strcmp(st, words[i])) continue;
+            size_t o = (size_t)snprintf(out, n, "{\"st\":\"%s\",\"left\":%d,\"code\":", words[i], (int)json_num(d.root, "left", 0));
+            o += json_quote(out + o, n - o, code && strlen(code) < 32 ? code : "");
+            snprintf(out + o, n - o, "}");
+            r = 0;
+            if (i >= 4) open_op = 0;            /* told how it ended */
+        }
+        json_free(&d);
+    }
+    if (j) explicit_bzero(j, len);
+    free(j);
+    if (!r) open_seen = now_ms();
+    return r;
 }
 
 static void handle(BcPeer *p, BkCliReq *q) {
     char err[256] = "";
     char *j = NULL;
     int r = 0, json = 0;
+    char small[256] = "";
+    BkAt a_;
+    const BkAt *at = at_of(q->job, q->dest, &a_);
     switch (q->verb) {
     case BKCLI_STATUS:
         if (!backup_looked(0)) { await_disk(p, q, BC_FIRST_MS); return; }
         j = backup_status_json(); json = 1; break;
     case BKCLI_CONFIG: j = backup_config_json(); json = 1; break;
     case BKCLI_LIST: case BKCLI_LS: await_disk(p, q, BC_DISK_MS); return;
-    case BKCLI_NOW:    r = backup_run_now(err, sizeof err); break;
-    case BKCLI_STOP:   backup_cancel(); break;
-    case BKCLI_PAUSE:  backup_pause(1); break;
-    case BKCLI_RESUME: backup_pause(0); break;
-    case BKCLI_LOCK:   backup_lock(); break;
-    case BKCLI_DELETE: r = backup_delete(q->id, err, sizeof err); break;
+    case BKCLI_JOBS:   j = backup_settings_json(); json = 1; break;
+    case BKCLI_NOW_ALL: a_ = (BkAt){ .all = 1 }; r = backup_run_now_at(&a_, err, sizeof err); break;
+    case BKCLI_NOW:    r = backup_run_now_at(at, err, sizeof err); break;
+    case BKCLI_STOP:   if (at) r = backup_cancel_at(at, err, sizeof err); else backup_cancel(); break;
+    case BKCLI_PAUSE:  if (at) r = backup_pause_at(at, 1, err, sizeof err); else backup_pause(1); break;
+    case BKCLI_RESUME: if (at) r = backup_pause_at(at, 0, err, sizeof err); else backup_pause(0); break;
+    case BKCLI_LOCK:   if (at) r = backup_lock_at(at, err, sizeof err); else backup_lock(); break;
+    case BKCLI_DELETE: r = backup_delete_at(at, q->id, err, sizeof err); break;
+    case BKCLI_OPEN:   if (!(r = open_ask(q, small, sizeof small, err, sizeof err))) { j = strdup(small); json = 1; } break;
+    case BKCLI_OPEN_STATE: if (!(j = open_state(q->op, small, sizeof small) ? NULL : strdup(small))) snprintf(err, sizeof err, "backup.keys.failed"); json = 1; break;
+    case BKCLI_OPEN_CANCEL: if (q->op == open_op) { backup_keys_cancel(open_op); open_op = 0; } break;
     case BKCLI_RESTORE:
-        r = backup_restore_list(q->id, q->rels, q->nrels, q->flag, q->suffix, q->path[0] ? q->path : NULL, err, sizeof err);
+        r = backup_restore_list_at(at, q->id, q->rels, q->nrels, q->flag, q->suffix, q->path[0] ? q->path : NULL, err, sizeof err);
         break;
     case BKCLI_DEST:
         r = reconfigure(q, err, sizeof err);
@@ -262,11 +344,11 @@ static void handle(BcPeer *p, BkCliReq *q) {
         break;
     case BKCLI_UNLOCK:
         r = q->flag ? reconfigure(q, err, sizeof err) : 0;
-        if (!r) r = backup_unlock(q->pass, q->flag, err, sizeof err);
+        if (!r) r = at ? backup_unlock_at(at, q->pass, 0, err, sizeof err) : backup_unlock(q->pass, q->flag, err, sizeof err);
         break;
     default: r = -1; break;
     }
-    fprintf(stderr, "backup: lordos-backup %s%s%s\n", bkcli_verb_name(q->verb), r || (json && !j) ? ": " : "",
+    if (q->verb != BKCLI_OPEN_STATE) fprintf(stderr, "backup: lordos-backup %s%s%s\n", bkcli_verb_name(q->verb), r || (json && !j) ? ": " : "",
             r || (json && !j) ? (err[0] ? err : "failed") : "");
     if (json) {
         if (j) answer_owned(p, BKCLI_OK, j);
@@ -317,6 +399,7 @@ int bkclisrv_pollfds(struct pollfd *pf, int max) {
 
 void bkclisrv_dispatch(const struct pollfd *pf, int n) {
     if (lfd < 0) return;
+    if (open_op && now_ms() - open_seen > BC_OPEN_MS) { backup_keys_cancel(open_op); open_op = 0; }     /* its command is gone: the key isn't waited for */
     for (int k = 0; k < n; k++) {
         if (!pf[k].revents) continue;
         if (pf[k].fd == lfd) { take_peers(); continue; }
@@ -339,7 +422,8 @@ void bkclisrv_dispatch(const struct pollfd *pf, int n) {
 }
 
 int bkclisrv_timeout_ms(void) {
-    long long now = now_ms(), best = -1;
+    long long now = now_ms(), best = open_op ? open_seen + BC_OPEN_MS + 1 - now : -1;
+    if (open_op && best < 0) best = 0;
     for (int i = 0; i < BKCLISRV_PEERS; i++) {
         if (!peers[i].state) continue;
         long long left = peers[i].deadline - now;

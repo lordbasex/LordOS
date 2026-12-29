@@ -859,7 +859,9 @@ static const char *secfield_paste_text(void) {
     const char *t = term_clipboard();
     return t && t[0] ? t : NULL;
 }
-static void safe_sleep(void) { safe_moment("sleep"); }
+/* who may be typing for `lordos-backup unlock` (backup/bkclisrv.h): what a security key or a password opens is the person's, at this computer */
+static int backup_who(void) { return mirror_viewers() || share_holder() ? 1 : hands_delivering() || hands_agent_owns_input() ? 2 : 0; }
+static void safe_sleep(void) { safe_moment("sleep"); backup_away(); }
 static const SecFieldHost secfield_host_impl = { secfield_event, secfield_now, secfield_paste_text, brokersecret_event };
 /* can a secret field be typed into now (lord.secret.usable)? Only this computer's keyboards type into one: not without
  * one, not while a remote-desktop viewer is connected, not while the screen-sharing API holds the session. The SDK's
@@ -4404,6 +4406,7 @@ int main(int argc, char **argv) {
     if (ok && net_open()) fprintf(stderr, "lord-server: no network notifications (rtnetlink)\n");
     /* Backups: a thread running as the user, nice 19 and idle I/O (backup/backup.c) */
     if (ok && !s.greeter && getenv("HOME") && session_user) backup_start(getenv("HOME"), session_user);
+    bkclisrv_set_who(backup_who);
     /* the lordos-backup command asks this session (backup/bkclisrv.c): $XDG_RUNTIME_DIR/lordos-backup.sock */
     if (ok && !s.greeter && backup_fd() >= 0 && bkclisrv_start()) fprintf(stderr, "lord-server: no channel for the lordos-backup command\n");
     /* Cloud: rclone rcd on a Unix socket, started when there is an account (cloud/cloud.c, docs/CLOUD.md) */

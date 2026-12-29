@@ -9,7 +9,9 @@
  *   lordos-backup delete BACKUP [--yes]
  *   lordos-backup dest PATH | dest --clear           lordos-backup interval hourly|daily|weekly|manual
  *   lordos-backup exclude add|remove PATH | exclude list [--json]
- *   lordos-backup battery on|off                     lordos-backup unlock [--create] [--passphrase-stdin]
+ *   lordos-backup battery on|off                     lordos-backup unlock [--create] [--passphrase-stdin] [--recovery]
+ *   lordos-backup jobs [--json]                      lordos-backup now --all [--wait]
+ *   --job NAME and --dest NAME                       with list, ls, now, stop, pause, resume, lock, unlock, restore and delete: which job's destination
  *
  * Everything goes to the person's running LordOS session (backup/bkcli.h: $XDG_RUNTIME_DIR/lordos-backup.sock, same
  * uid only, a closed set of requests), where lord-server's one backup thread does it with the Backups app's own
@@ -20,6 +22,11 @@
  * BACKUP is a backup's name (2026-11-29-101500), "latest", or the unique start of a name. PATH is a file or folder of
  * the home folder: relative to it, "~/…", or an absolute path inside it. A passphrase is read from the terminal with
  * no echo, or one line of standard input with --passphrase-stdin; never from the command line or the environment.
+ *
+ * Without --job and --dest it is all about the first job and its first destination, as before there were several. Encrypted backups that open with a
+ * password, a security key, both or a recovery key (docs/BACKUP-KEYS.md) are opened by `unlock` too, to look at and restore them: what is typed comes only from
+ * a terminal, and the key is touched. This command makes, changes and removes no job and no way of opening them, and shows no recovery key
+ * (BACKUP-JOBS.md J9, approved by the maintainer 2026-12-28).
  *
  * Messages come from assets/locales/<lang>/backupcli.json (and backup.json, errors.json for the app's own words), by
  * LC_ALL, LC_MESSAGES or LANG, English for anything missing. Exit status: bkcli.h BKCLI_*. --json is stable: keys are
@@ -185,10 +192,18 @@ static const char *err_text_depth(const char *line, int depth) {
     mcli_fill(tmpl, kv, out, sizeof res[0]);
     return out;
 }
-static const char *err_text(const char *line) { return err_text_depth(line, 0); }
+/* what a question about keys answers (backup/bkopen.h) has the window's words */
+static const char *err_text(const char *line) {
+    char k[64];
+    if (line && !strncmp(line, "backup.keys.", 12)) {
+        snprintf(k, sizeof k, "keys.err.%.40s", line + 12);
+        return TB(lookup(&bk_lang, &bk_en, k) ? k : "keys.err.failed");
+    }
+    return err_text_depth(line, 0);
+}
 
 static int exit_for(const char *errline) {
-    if (errline && (!strncmp(errline, "backup.locked", 13))) return BKCLI_LOCKED;
+    if (errline && (!strncmp(errline, "backup.locked", 13) || !strncmp(errline, "backup.openFirst", 16))) return BKCLI_LOCKED;
     if (errline && !strncmp(errline, "backup.interrupted", 18)) return BKCLI_INTERRUPTED;
     return BKCLI_FAILED;
 }
@@ -205,6 +220,7 @@ static int fail_line(const char *errline, int rc) {
         fputs("lordos-backup: ", stderr);
         tputs_clean(err_text(errline), stderr);
         fputc('\n', stderr);
+        if (errline && !strncmp(errline, "backup.openFirst", 16)) fprintf(stderr, "%s\n", T("openHint"));
     }
     return rc;
 }
@@ -273,9 +289,14 @@ static int sock_path(char *out, size_t n) {
 
 static char *answer_buf;            /* the last answer (its payload points into it) */
 
+static char at_job[BKCLI_AT_ID], at_dest[BKCLI_AT_ID];      /* --job and --dest, as ids: everything that is asked is about that one */
+
 /* one request to the person's lord-server: its answer's code, *payload in answer_buf; -1 when there's no session */
-static int ask(const BkCliReq *q, const char **payload) {
+static int ask(const BkCliReq *q0, const char **payload) {
     static char line[BKCLI_LINE_MAX];
+    BkCliReq to = *q0, *q = &to;
+    if (at_job[0] && bkcli_verb_at(q->verb)) { memcpy(q->job, at_job, sizeof at_job); memcpy(q->dest, at_dest, sizeof at_dest); }
+    mlock(line, sizeof line);
     size_t ln = bkcli_req_format(q, line, sizeof line);
     if (!ln) return -2;
     char path[sizeof ((struct sockaddr_un *)0)->sun_path];
@@ -446,6 +467,7 @@ static int load_ids(int *session) {
     }
     if (r > 0) { fail_line(err, r); return -2; }
     if (session) *session = 0;
+    if (at_job[0]) { no_session(); return -2; }        /* which destination that is only the session knows */
     Offline o;
     if (!offline_read(&o)) return -1;
     nids = offline_list(&o, ids, MAX_SNAPS);
@@ -488,6 +510,8 @@ static const char *state_text(const char *s) {
     snprintf(k, sizeof k, "state.%s", s ? s : "idle");
     return T(k);
 }
+
+static const JVal *dest_now(const JDoc *st, const char *job, const char *dest);
 
 static int cmd_status(void) {
     JDoc st, cf;
@@ -577,7 +601,13 @@ static int cmd_status(void) {
         printf("%s · %s\n", TB(iv ? iv : "hourly"), T(json_bool(cf.root, "pauseOnBattery", 1) ? "battery.on" : "battery.off"));
     }
     label("label.encryption", w);
-    if (!json_bool(s, "encrypted", 0) && json_bool(s, "checking", 0)) puts(TB("checking"));
+    const JVal *fd = dest_now(&st, "", "");
+    const char *fk = fd ? json_str(fd, "keys") : NULL;
+    int kopen = 0;
+    const JVal *ks = fk ? json_get(s, "keySets") : NULL;
+    for (const JVal *e = ks && ks->type == J_ARR ? ks->kid : NULL; e; e = e->next) if (json_str(e, "id") && !strcmp(json_str(e, "id"), fk)) kopen = json_num(e, "open", 0) > 0;
+    if (fk) puts(T(kopen ? "enc.keysOpen" : "enc.keysClosed"));
+    else if (!json_bool(s, "encrypted", 0) && json_bool(s, "checking", 0)) puts(TB("checking"));
     else puts(T(!json_bool(s, "encrypted", 0) ? "enc.off" : json_bool(s, "locked", 0) ? "enc.locked" : "enc.unlocked"));
     const JVal *last = json_get(s, "last");
     double lastok = json_num(s, "lastOk", 0);
@@ -843,6 +873,76 @@ static int wait_backup(double when0) {
     }
 }
 
+#define MAX_AT 256
+typedef struct { char job[BKCLI_AT_ID], dest[BKCLI_AT_ID], name[320]; double when0; int done, idle; } At;
+static At ats[MAX_AT];
+static int nats;
+
+/* the backups that were asked for, each to its end. One whose disk isn't there, or that can't be made, is said and isn't waited for */
+static int wait_many(void) {
+    int rc = BKCLI_OK, left = nats;
+    while (left) {
+        JDoc d;
+        if (status_now(&d)) { progress_end(); return fail_msg(BKCLI_FAILED, T("sessionGone")); }
+        for (int i = 0; i < nats; i++) {
+            At *a = &ats[i];
+            if (a->done) continue;
+            const JVal *e = dest_now(&d, a->job, a->dest), *pr = e ? json_get(e, "progress") : NULL, *last = e ? json_get(e, "last") : NULL;
+            const char *s = e ? json_str(e, "state") : NULL, *why = e ? json_str(e, "why") : NULL, *text = NULL;
+            int going = pr && pr->type == J_OBJ, one = BKCLI_OK;
+            int busy = s && (!strcmp(s, "running") || !strcmp(s, "waiting") || (!strcmp(s, "paused") && going));
+            char f[32], c[32], b[64], er[32];
+            if (!e) { text = err_text("backup.noSuchJob"); one = BKCLI_FAILED; }
+            else if (!busy && last && json_num(last, "when", 0) != a->when0) {
+                int ok = (int)json_num(last, "ok", 0);
+                one = ok == 1 ? BKCLI_OK : ok < 0 ? BKCLI_INTERRUPTED : BKCLI_FAILED;
+                text = ok == 1 ? say("backupDone", "id", json_str(last, "id") ? json_str(last, "id") : "", "files", num_text(json_num(last, "files", 0), f, sizeof f),
+                                     "copied", num_text(json_num(last, "copied", 0), c, sizeof c), "size", bytes_text(json_num(last, "bytes", 0), b, sizeof b),
+                                     "errors", num_text(json_num(last, "errors", 0), er, sizeof er), NULL)
+                               : err_text(json_str(last, "error"));
+            } else if (busy) {
+                a->idle = 0;
+                if (!strcmp(s, "running") && going) {
+                    char pc[16], line[2400];
+                    double tf = json_num(pr, "totalFiles", 0), fi = json_num(pr, "files", 0);
+                    snprintf(pc, sizeof pc, "%.0f%%", tf > 0 ? 100.0 * fi / tf : 0.0);
+                    snprintf(line, sizeof line, "%s: %s", a->name, say("progress", "percent", pc, "files", num_text(fi, f, sizeof f), "total", num_text(tf, c, sizeof c), NULL));
+                    progress_line(line);
+                }
+            } else if (s && ++a->idle > 5 && (!strcmp(s, "nodest") || !strcmp(s, "refused") || !strcmp(s, "locked"))) {
+                text = !strcmp(s, "nodest") ? TB("destMissing") : err_text(!strcmp(s, "locked") ? "backup.locked" : why && why[0] ? why : "sys.unknown");
+                one = !strcmp(s, "locked") ? BKCLI_LOCKED : BKCLI_FAILED;
+            }
+            if (!text) continue;
+            a->done = 1;
+            left--;
+            if (one && (rc == BKCLI_OK || one == BKCLI_FAILED)) rc = one;
+            progress_end();
+            if (!json_out) {
+                FILE *to = one ? stderr : stdout;
+                if (one) fputs("lordos-backup: ", to);
+                tputs_clean(a->name, to);
+                fputs(": ", to);
+                tputs_clean(text, to);
+                fputc('\n', to);
+                fflush(to);
+            }
+        }
+        json_free(&d);
+        if (left) nap(WAIT_POLL_MS);
+    }
+    if (json_out) print_status_json();
+    return rc;
+}
+
+static int cmd_now_many(int all, int wait) {
+    const char *pl = NULL;
+    int c = ask_verb(all ? BKCLI_NOW_ALL : BKCLI_NOW, &pl);
+    if (c < 0) return no_session();
+    if (c) return fail_line(pl, exit_for(pl));
+    return wait ? wait_many() : ok_done(T("started"));
+}
+
 static int cmd_now(int wait) {
     JDoc d;
     double when0 = 0;
@@ -874,7 +974,9 @@ static int wait_restore(const char *id) {
         if (status_now(&d)) { progress_end(); return fail_msg(BKCLI_FAILED, T("sessionGone")); }
         const JVal *rs = json_get(d.root, "restore");
         const char *rid = rs ? json_str(rs, "id") : NULL;
-        if (rs && json_bool(rs, "done", 0) && rid && !strcmp(rid, id)) {
+        const char *rj = rs ? json_str(rs, "job") : NULL, *rd = rs ? json_str(rs, "dest") : NULL;
+        int ours = !at_job[0] || !rj || (!strcmp(rj, at_job) && (!at_dest[0] || !rd || !strcmp(rd, at_dest)));
+        if (rs && json_bool(rs, "done", 0) && rid && !strcmp(rid, id) && ours) {
             progress_end();
             int ok = json_bool(rs, "ok", 0);
             const char *e = json_str(rs, "error");
@@ -965,7 +1067,8 @@ static int cmd_restore(int argc, char **argv) {
     }
     JDoc sd;
     if (!json_out && !recover && !status_now(&sd)) {        /* said before, not only after */
-        if (json_bool(sd.root, "destEncrypted", 0)) fprintf(stderr, "%s\n", TB("linksNever"));
+        const JVal *e = dest_now(&sd, at_job, at_dest);
+        if (e ? json_bool(e, "encrypted", 0) && !json_str(e, "keys") : json_bool(sd.root, "destEncrypted", 0)) fprintf(stderr, "%s\n", TB("linksNever"));
         json_free(&sd);
     }
     const char *pl = NULL;
@@ -1177,17 +1280,33 @@ static int read_pass(const char *prompt, int from_stdin, char *out, size_t n) {
     return (int)k;
 }
 
+static int open_keys(const JDoc *st, const JVal *e, int recovery);
+static int aim(const char *job, const char *dest, int all, int one);
+
 static int cmd_unlock(int argc, char **argv) {
-    int create = 0, from_stdin = 0;
+    int create = 0, from_stdin = 0, recovery = 0;
     for (int i = 0; i < argc; i++) {
+        if (!strcmp(argv[i], "--recovery")) { recovery = 1; continue; }
         if (!strcmp(argv[i], "--create")) create = 1;
         else if (!strcmp(argv[i], "--passphrase-stdin")) from_stdin = 1;
         else return usage_err(say("unknown", "arg", argv[i], NULL));
     }
     JDoc d;
     if (status_now(&d)) return no_session();
-    int enc = json_bool(d.root, "destEncrypted", 0), locked = json_bool(d.root, "locked", 0);
+    if (create && at_job[0]) { json_free(&d); return usage_err(say("unknown", "arg", "--create", NULL)); }      /* how a job's backups open is Backups' to say */
+    const JVal *e = dest_now(&d, at_job, at_dest);
+    if (e && json_str(e, "keys")) {
+        /* (the first one, when nobody said which: the line says whose they are) */
+        int r = create || from_stdin ? usage_err(T("keysTerminal")) : !at_job[0] ? aim(NULL, NULL, 0, 1) : 0;
+        if (!r && !create && !from_stdin) r = open_keys(&d, e, recovery);
+        json_free(&d);
+        return r;
+    }
+    if (recovery) { json_free(&d); return fail_line("backup.keys.other-way", BKCLI_FAILED); }
+    int one = e && at_job[0];
+    int enc = one ? json_bool(e, "encrypted", 0) : json_bool(d.root, "destEncrypted", 0), locked = one ? json_bool(e, "locked", 0) : json_bool(d.root, "locked", 0);
     json_free(&d);
+    if (one && !enc) return fail_line("backup.notEncrypted", BKCLI_FAILED);
     if (!create && enc && !locked) return ok_done(T("alreadyUnlocked"));
     static char pass[BKCLI_PASS_MAX + 2], again[BKCLI_PASS_MAX + 2];
     mlock(pass, sizeof pass);
@@ -1216,7 +1335,7 @@ static int cmd_unlock(int argc, char **argv) {
     for (;;) {
         nap(WAIT_POLL_MS);
         if (status_now(&d)) { progress_end(); rc = fail_msg(BKCLI_FAILED, T("sessionGone")); goto out; }
-        const JVal *u = json_get(d.root, "unlock");
+        const JVal *ue = at_job[0] ? dest_now(&d, at_job, at_dest) : d.root, *u = ue ? json_get(ue, "unlock") : NULL;
         if (u && json_bool(u, "done", 0)) {
             progress_end();
             if (json_bool(u, "ok", 0)) rc = ok_done(T(create ? "encryptionOn" : "unlocked"));
@@ -1230,6 +1349,234 @@ out:
     explicit_bzero(pass, sizeof pass);
     explicit_bzero(again, sizeof again);
     return rc;
+}
+
+/* ---- encrypted backups with keys ---- */
+
+static int says(const JVal *o, const char *k, const char *v) { const char *s = o ? json_str(o, k) : NULL; return s && !strcmp(s, v); }
+
+/* opens them, to look and restore: what the set opens with is typed on the terminal, or its security key is touched. st: the status; e: the destination in it */
+static int open_keys(const JDoc *st, const JVal *e, int recovery) {
+    const char *id = json_str(e, "keys");
+    const JVal *sets = json_get(st->root, "keySets"), *set = json_get(e, "later");
+    if (set && set->type != J_OBJ) set = NULL;
+    for (const JVal *s = sets && sets->type == J_ARR ? sets->kid : NULL; s; s = s->next)
+        if (says(s, "id", id)) {
+            if (json_num(s, "open", 0) > 0) return ok_done(T("keysOpenAlready"));
+            if (!set) set = s;
+        }
+    if (!set) return fail_msg(BKCLI_FAILED, json_bool(e, "available", 0) ? TB("keys.err.not-set") : TB("destMissing"));
+    const char *proof = recovery ? "recovery" : json_str(set, "mode");
+    if (!proof || (strcmp(proof, "password") && strcmp(proof, "key") && strcmp(proof, "both") && strcmp(proof, "recovery"))) return fail_line("backup.keys.newer", BKCLI_FAILED);
+    int key = !strcmp(proof, "key") || !strcmp(proof, "both"), pin = 0;
+    const JVal *ways = json_get(set, "ways");
+    for (const JVal *w = ways && ways->type == J_ARR ? ways->kid : NULL; key && w; w = w->next) pin |= json_bool(w, "pin", 0);
+    /* the person has to be at a terminal, for the touch too */
+    int tty = open("/dev/tty", O_RDWR | O_CLOEXEC | O_NOCTTY);
+    if (tty < 0) return fail_msg(BKCLI_USAGE, T("keysTerminal"));
+    close(tty);
+    static char secret[BKCLI_SECRET_MAX + 2], num[BKCLI_PIN_MAX + 2];
+    mlock(secret, sizeof secret);
+    mlock(num, sizeof num);
+    int rc = BKCLI_FAILED;
+    for (int again = 0; again < 2; again++) {
+        secret[0] = num[0] = 0;
+        if (strcmp(proof, "key") && read_pass(T(recovery ? "recoveryPrompt" : "passwordPrompt"), 0, secret, sizeof secret) <= 0) { rc = fail_line("backup.keys.wrong", BKCLI_FAILED); break; }
+        if (pin && read_pass(T("pinPrompt"), 0, num, sizeof num) < 0) { rc = fail_line("backup.keys.pin", BKCLI_FAILED); break; }
+        BkCliReq q = { .verb = BKCLI_OPEN, .pin = num, .pass = secret };
+        snprintf(q.path, sizeof q.path, "%s", proof);
+        const char *pl = NULL;
+        int c = ask(&q, &pl);
+        explicit_bzero(secret, sizeof secret);
+        explicit_bzero(num, sizeof num);
+        if (c == -2) { rc = fail_line("backup.keys.wrong", BKCLI_FAILED); break; }
+        if (c < 0) { rc = no_session(); break; }
+        if (c) { rc = fail_line(pl, exit_for(pl)); break; }
+        JDoc d;
+        BkCliReq qs = { .verb = BKCLI_OPEN_STATE };
+        if (json_parse(pl, strlen(pl), &d, NULL, 0)) { rc = fail_line("sys.unknown", BKCLI_FAILED); break; }
+        qs.op = (int)json_num(d.root, "id", 0);
+        json_free(&d);
+        char was[16] = "", code[40] = "";
+        for (;;) {
+            const char *err = NULL;
+            int r = ask_json(&qs, &d, &err);
+            if (r) { rc = r < 0 ? fail_msg(BKCLI_FAILED, T("sessionGone")) : fail_line(err, r); snprintf(code, sizeof code, "-"); break; }
+            const char *s = json_str(d.root, "st");
+            int end = says(d.root, "st", "done") ? 1 : says(d.root, "st", "error") ? 2 : 0;
+            if (end == 2) snprintf(code, sizeof code, "%.38s", json_str(d.root, "code") && json_str(d.root, "code")[0] ? json_str(d.root, "code") : "failed");
+            if (!end && s && strcmp(s, was)) {          /* said once each: there may be nothing on the screen that can be written over */
+                snprintf(was, sizeof was, "%.15s", s);
+                if (!json_out && !strcmp(s, "insert")) fprintf(stderr, "%s\n", T("keyInsert"));
+                if (!json_out && !strcmp(s, "touch")) fprintf(stderr, "%s\n", T("keyTouch"));
+            }
+            json_free(&d);
+            if (end) break;
+            nap(WAIT_POLL_MS);
+        }
+        if (!code[0]) { rc = ok_done(T("keysOpen")); break; }
+        if (!strcmp(code, "-")) break;
+        /* a key that asks for its PIN although the set was told it had none: once more, with it */
+        if (!strcmp(code, "pin-needed") && !pin) { pin = 1; if (!json_out) fprintf(stderr, "%s\n", TB("keys.err.pin-needed")); continue; }
+        char line[64];
+        snprintf(line, sizeof line, "backup.keys.%s", code);
+        rc = fail_line(line, BKCLI_FAILED);
+        break;
+    }
+    explicit_bzero(secret, sizeof secret);
+    explicit_bzero(num, sizeof num);
+    return rc;
+}
+
+/* ---- jobs ---- */
+
+/* the status's line of a destination; job "": the first job's first. NULL: there isn't */
+static const JVal *dest_now(const JDoc *st, const char *job, const char *dest) {
+    const JVal *js = json_get(st->root, "jobs");
+    for (const JVal *j = js && js->type == J_ARR ? js->kid : NULL; j; j = j->next) {
+        if (job[0] && !says(j, "id", job)) continue;
+        const JVal *ds = json_get(j, "dests");
+        for (const JVal *e = ds && ds->type == J_ARR ? ds->kid : NULL; e; e = e->next) if (!dest[0] || says(e, "id", dest)) return e;
+        return NULL;
+    }
+    return NULL;
+}
+
+/* the first job may have no name: the window's word for it */
+static const char *job_name(const JVal *j) { const char *n = json_str(j, "name"); return n && n[0] ? n : TB("job.personal"); }
+
+static int jobs_read(JDoc *cf, JDoc *st) {
+    BkCliReq q = { .verb = BKCLI_JOBS }, qs = { .verb = BKCLI_STATUS };
+    const char *err = NULL;
+    int r = ask_json(&q, cf, &err);
+    if (r) return r < 0 ? no_session() : fail_line(err, r);
+    r = ask_json(&qs, st, &err);
+    if (!r) return 0;
+    json_free(cf);
+    return r < 0 ? no_session() : fail_line(err, r);
+}
+
+static int cmd_jobs(void) {
+    JDoc cf, st;
+    int r = jobs_read(&cf, &st), n = 0;
+    if (r) return r;
+    const JVal *js = json_get(cf.root, "jobs");
+    char a[64], b[64];
+    if (json_out) putchar('[');
+    for (const JVal *j = js && js->type == J_ARR ? js->kid : NULL; j; j = j->next, n++) {
+        const char *jid = json_str(j, "id") ? json_str(j, "id") : "";
+        if (json_out) {
+            printf("%s{\"id\":", n ? "," : "");
+            mcli_json_str(stdout, jid);
+            fputs(",\"name\":", stdout);
+            mcli_json_str(stdout, job_name(j));
+            fputs(",\"dests\":[", stdout);
+        } else {
+            if (n) putchar('\n');
+            tputs_clean(job_name(j), stdout);
+            putchar('\n');
+        }
+        const JVal *ds = json_get(j, "dests");
+        int k = 0;
+        for (const JVal *c = ds && ds->type == J_ARR ? ds->kid : NULL; c; c = c->next, k++) {
+            const char *id = json_str(c, "id") ? json_str(c, "id") : "", *path = json_str(c, "path") ? json_str(c, "path") : "", *iv = json_str(c, "interval");
+            const JVal *e = id[0] ? dest_now(&st, jid, id) : NULL;
+            const char *state = e ? json_str(e, "state") : NULL;
+            double ok = e ? json_num(e, "lastOk", 0) : 0, next = e ? json_num(e, "next", 0) : 0;
+            int only = json_bool(c, "restoreOnly", 0), keys = json_str(c, "keys") != NULL;
+            if (json_out) {
+                printf("%s{\"id\":", k ? "," : "");
+                mcli_json_str(stdout, id);
+                fputs(",\"path\":", stdout);
+                mcli_json_str(stdout, path);
+                fputs(",\"interval\":", stdout);
+                mcli_json_str(stdout, iv ? iv : "");
+                fputs(",\"state\":", stdout);
+                mcli_json_str(stdout, state ? state : "");
+                printf(",\"backups\":%.0f,\"lastOk\":%.0f,\"next\":%.0f,\"encrypted\":%s,\"keys\":%s,\"restoreOnly\":%s}", e ? json_num(e, "count", 0) : 0, ok, next,
+                       json_bool(c, "encrypt", 0) || (e && json_bool(e, "encrypted", 0)) ? "true" : "false", keys ? "true" : "false", only ? "true" : "false");
+                continue;
+            }
+            fputs("  ", stdout);
+            tputs_clean(path, stdout);
+            printf("\n      %s: %s · %s: %s\n", T("label.last"), ok > 0 ? time_text(ok, a, sizeof a) : TB("never"), T("label.next"), only ? T("job.only") : next > 0 ? time_text(next, b, sizeof b) : T("next.none"));
+            char key[48];
+            snprintf(key, sizeof key, "job.state.%.32s", state ? state : "idle");
+            if (state && strcmp(state, "idle")) printf("      %s: %s\n", T("label.state"), T(key));
+        }
+        if (json_out) fputs("]}", stdout);
+        else if (!k) printf("  %s\n", T("none"));
+    }
+    if (json_out) puts("]");
+    json_free(&cf);
+    json_free(&st);
+    return 0;
+}
+
+/* a name of the command line against a thing's: 3 its id or all of it, 2 the last part of a path, 1 its beginning, 0 */
+static int named(const char *arg, const char *id, const char *name, int path) {
+    if (!strcmp(arg, id) || !strcmp(arg, name)) return 3;
+    const char *s = path ? strrchr(name, '/') : NULL;
+    if (s && !strcmp(arg, s + 1)) return 2;
+    if (s) name = s + 1;
+    return arg[0] && !strncmp(arg, name, strlen(arg)) ? 1 : 0;
+}
+
+/* --job and --dest → at_job and at_dest, and what `now` waits for. all: every destination that makes backups. one: a verb about one destination. 0, or the exit */
+static int aim(const char *job, const char *dest, int all, int one) {
+    JDoc cf, st;
+    int r = jobs_read(&cf, &st);
+    if (r) return r;
+    const JVal *js = json_get(cf.root, "jobs"), *bj = NULL, *bd = NULL;
+    int best = 0, many = 0, bestj = 0, manyj = 0;
+    for (const JVal *j = !all && js && js->type == J_ARR ? js->kid : NULL; j; j = j->next) {
+        const char *jid = json_str(j, "id");
+        if (!jid || !bkcli_at_valid(jid)) continue;
+        int mj = job ? named(job, jid, job_name(j), 0) : 1;
+        if (job && mj && mj >= bestj) { manyj = mj == bestj; bestj = mj; if (!dest) bj = j; }
+        if (!job && !dest && !bj) bj = j;           /* nobody said: the first */
+        const JVal *ds = json_get(j, "dests");
+        for (const JVal *c = mj && dest && ds && ds->type == J_ARR ? ds->kid : NULL; c; c = c->next) {
+            const char *id = json_str(c, "id"), *path = json_str(c, "path");
+            int m = id && path && bkcli_at_valid(id) ? named(dest, id, path, 1) : 0;
+            if (!m || mj * 4 + m < best) continue;      /* the better name of the job goes first, then of the destination */
+            many = mj * 4 + m == best;
+            best = mj * 4 + m;
+            bj = j;
+            bd = c;
+        }
+    }
+    if (!all) {
+        const char *lost = job && !bestj ? job : dest && !bd ? dest : NULL;
+        if (lost || (dest ? many : manyj)) {
+            r = fail_msg(BKCLI_FAILED, lost ? say(lost == job ? "noSuchJobNamed" : "noSuchDest", "name", lost, NULL) : say("ambiguousAt", "name", dest ? dest : job, NULL));
+            goto out;
+        }
+        const JVal *ds = json_get(bj, "dests");
+        if (!bd && one && ds && ds->type == J_ARR) bd = ds->kid;
+        if (!bd && one) { r = fail_line("backup.noDestination", BKCLI_FAILED); goto out; }
+        snprintf(at_job, sizeof at_job, "%.8s", json_str(bj, "id"));
+        if (bd) snprintf(at_dest, sizeof at_dest, "%.8s", json_str(bd, "id") ? json_str(bd, "id") : "");
+    }
+    for (const JVal *j = js && js->type == J_ARR ? js->kid : NULL; j; j = j->next) {
+        const char *jid = json_str(j, "id");
+        const JVal *ds = json_get(j, "dests");
+        if (!jid || (!all && strcmp(jid, at_job))) continue;
+        for (const JVal *c = ds && ds->type == J_ARR ? ds->kid : NULL; c && nats < MAX_AT; c = c->next) {
+            const char *id = json_str(c, "id"), *path = json_str(c, "path");
+            if (!id || !path || json_bool(c, "restoreOnly", 0) || (!all && at_dest[0] && strcmp(id, at_dest))) continue;
+            const JVal *e = dest_now(&st, jid, id), *last = e ? json_get(e, "last") : NULL;
+            At *t = &ats[nats++];
+            snprintf(t->job, sizeof t->job, "%.8s", jid);
+            snprintf(t->dest, sizeof t->dest, "%.8s", id);
+            snprintf(t->name, sizeof t->name, "%.120s, %.180s", job_name(j), path);
+            t->when0 = last ? json_num(last, "when", 0) : 0;
+        }
+    }
+out:
+    json_free(&cf);
+    json_free(&st);
+    return r;
 }
 
 /* ---- check ---- */
@@ -1294,8 +1641,9 @@ static int cmd_help(void) {
         { "restore BACKUP PATH... --recover [--wait]", "help.recover" }, { "delete BACKUP [--yes]", "help.delete" },
         { "dest PATH | dest --clear", "help.dest" }, { "interval hourly|daily|weekly|manual", "help.interval" },
         { "exclude add|remove PATH | exclude list", "help.exclude" }, { "battery on|off", "help.battery" },
-        { "unlock [--create] [--passphrase-stdin]", "help.unlock" }, { "lock", "help.lock" },
-        { "check [--json]", "help.check" },
+        { "unlock [--create] [--passphrase-stdin]", "help.unlock" }, { "unlock [--recovery]", "help.open" }, { "lock", "help.lock" },
+        { "check [--json]", "help.check" }, { "jobs [--json]", "help.jobs" }, { "now --all [--wait]", "help.nowAll" },
+        { "… --job NAME, --dest NAME", "help.at" },
     };
     for (size_t i = 0; i < sizeof C / sizeof C[0]; i++) printf("  lordos-backup %s\n      %s\n", C[i][0], T(C[i][1]));
     putchar('\n');
@@ -1321,10 +1669,28 @@ int main(int argc, char **argv) {
     /* --json anywhere after the command */
     char *args[256];
     int na = 0;
-    for (int i = 2; i < argc && na < 255; i++) { if (!strcmp(argv[i], "--json")) json_out = 1; else args[na++] = argv[i]; }
+    const char *job = NULL, *dest = NULL;
+    int rest = 0;               /* after "--" everything is a path */
+    for (int i = 2; i < argc && na < 255; i++) {
+        const char **to = rest ? NULL : !strcmp(argv[i], "--job") ? &job : !strcmp(argv[i], "--dest") ? &dest : NULL;
+        if (to) { if (++i >= argc || !argv[i][0]) return usage_err(say("missing", "what", "NAME", NULL)); *to = argv[i]; continue; }
+        if (!strcmp(argv[i], "--")) rest = 1;
+        if (!rest && !strcmp(argv[i], "--json")) json_out = 1; else args[na++] = argv[i];
+    }
     args[na] = NULL;
     if (json_out) tty_out = 0;
     const char *cmd = argv[1];
+    if (job || dest) {
+        static const char *const one[] = { "list", "ls", "restore", "delete", "unlock", NULL }, *const any[] = { "now", "stop", "pause", "resume", "lock", NULL };
+        int k = 0;
+        for (int i = 0; one[i]; i++) if (!strcmp(cmd, one[i])) k = 1;
+        for (int i = 0; any[i]; i++) if (!strcmp(cmd, any[i])) k = 2;
+        for (int i = 0; k == 2 && i < na; i++) if (!strcmp(args[i], "--all")) k = 0;
+        if (!k) return usage_err(say("unknown", "arg", job ? "--job" : "--dest", NULL));
+        int r = aim(job, dest, 0, k == 1);
+        if (r) return r;
+    }
+    if (!strcmp(cmd, "jobs")) return na ? usage_err(say("unknown", "arg", args[0], NULL)) : cmd_jobs();
     if (!strcmp(cmd, "status")) return na ? usage_err(say("unknown", "arg", args[0], NULL)) : cmd_status();
     if (!strcmp(cmd, "list")) return na ? usage_err(say("unknown", "arg", args[0], NULL)) : cmd_list();
     if (!strcmp(cmd, "ls")) {
@@ -1333,9 +1699,10 @@ int main(int argc, char **argv) {
         return cmd_ls(args[0], na > 1 ? args[1] : "");
     }
     if (!strcmp(cmd, "now")) {
-        int wait = 0;
-        for (int i = 0; i < na; i++) { if (!strcmp(args[i], "--wait")) wait = 1; else return usage_err(say("unknown", "arg", args[i], NULL)); }
-        return cmd_now(wait);
+        int wait = 0, all = 0;
+        for (int i = 0; i < na; i++) { if (!strcmp(args[i], "--wait")) wait = 1; else if (!strcmp(args[i], "--all")) all = 1; else return usage_err(say("unknown", "arg", args[i], NULL)); }
+        if (all) { int r = aim(NULL, NULL, 1, 0); if (r) return r; }
+        return all || at_job[0] ? cmd_now_many(all, wait) : cmd_now(wait);
     }
     if (!strcmp(cmd, "check")) return na ? usage_err(say("unknown", "arg", args[0], NULL)) : cmd_check();
     if (!strcmp(cmd, "stop") || !strcmp(cmd, "pause") || !strcmp(cmd, "resume") || !strcmp(cmd, "lock")) {

@@ -22,6 +22,21 @@
  *   unlock    CREATE PASS             CREATE "0" | "1" (set up encryption on a destination without backups);
  *                                     PASS is the rest of the line: 1 to BKCLI_PASS_MAX bytes, TABs allowed
  *
+ * With several jobs (docs/BACKUP-JOBS.md J9, 0.8.10.6; approved 2026-12-28): what is above is about the first job and its first destination, and
+ *
+ *   jobs                              the jobs and their destinations (backup.h backup_settings_json)
+ *   now-all                           every one that makes backups
+ *   in        JOB DEST VERB …         one of list, ls, now, stop, pause, resume, lock, delete, restore, unlock (CREATE "0") and open, about that
+ *                                     destination: their ids, 8 of 0-9a-f, never a name. DEST "": the whole job (now, stop, pause, resume,
+ *                                     lock), else its first one
+ *   in JOB DEST open  PROOF PIN SECRET    opens encrypted backups of the kind with keys (docs/BACKUP-KEYS.md) to look or restore. PROOF password,
+ *                                     key, both or recovery; PIN "" or the security key's; SECRET the rest of the line, a password or a
+ *                                     recovery key, "" only for "key". The answer: { "id" }
+ *   open-state ID                     how that goes: { "st", "left", "code" } (backup/bkopen.h). It is stopped when nobody asks for a while
+ *   open-cancel ID
+ *
+ * There is no request that makes, changes or removes a job, a destination, a source or how a backup opens, and none that answers a recovery key.
+ *
  * Every field is checked here as the JS API checks it: ID is a snapshot's name (YYYY-MM-DD-HHMMSS), REL a relative
  * path (bk_rel_valid's rules: no leading or trailing '/', no "", "." or ".." component, no control characters,
  * shorter than BKCLI_REL_MAX), SUFFIX 1..BKCLI_SUFFIX_MAX bytes without '/' or control characters, TO and PATH
@@ -43,6 +58,9 @@
 #define BKCLI_PATH_MAX    4096                  /* an absolute path, its NUL included */
 #define BKCLI_SUFFIX_MAX  79                    /* backup.c rjob.suffix */
 #define BKCLI_PASS_MAX    255                   /* backup.c ujob.pass */
+#define BKCLI_PIN_MAX     63                    /* a security key's PIN (CTAP 2.1) */
+#define BKCLI_SECRET_MAX  1023                  /* a password of a key set, or a recovery key as it is typed */
+#define BKCLI_AT_ID       9                     /* a job's or a destination's id, with its NUL (jobs.h BKJ_ID) */
 #define BKCLI_EXCL_MAX    255                   /* an exclusion (backup.c parse_config) */
 #define BKCLI_LINE_MAX    (BKCLI_RELS * BKCLI_REL_MAX + BKCLI_PATH_MAX + 256)   /* the longest request, newline included */
 #define BKCLI_ANSWER_MAX  (48u << 20)           /* ls of 20000 entries with long names fits */
@@ -51,7 +69,7 @@
 enum {
     BKCLI_STATUS = 1, BKCLI_CONFIG, BKCLI_LIST, BKCLI_NOW, BKCLI_STOP, BKCLI_PAUSE, BKCLI_RESUME, BKCLI_LOCK,
     BKCLI_LS, BKCLI_DELETE, BKCLI_RESTORE, BKCLI_DEST, BKCLI_INTERVAL, BKCLI_EXCL_ADD, BKCLI_EXCL_REMOVE,
-    BKCLI_BATTERY, BKCLI_UNLOCK,
+    BKCLI_BATTERY, BKCLI_UNLOCK, BKCLI_JOBS, BKCLI_NOW_ALL, BKCLI_OPEN, BKCLI_OPEN_STATE, BKCLI_OPEN_CANCEL,
 };
 
 /* the answer's code, and the command's exit statuses */
@@ -60,23 +78,30 @@ enum {
     BKCLI_FAILED = 1,       /* refused or failed (the payload says why) */
     BKCLI_USAGE = 2,        /* wrong command line, or a request that doesn't parse */
     BKCLI_INTERRUPTED = 3,  /* the backup or restore was stopped before the end */
-    BKCLI_LOCKED = 4,       /* the destination is encrypted and locked: `lordos-backup unlock` */
+    BKCLI_LOCKED = 4,       /* the backups are encrypted and locked, or not open: `lordos-backup unlock` */
     BKCLI_NO_SESSION = 5,   /* it needs the person's LordOS session, and there's none */
 };
 
 typedef struct {
     int verb;
+    char job[BKCLI_AT_ID], dest[BKCLI_AT_ID];      /* with `in`; "" without */
     char id[BKCLI_ID_LEN];
     int flag;                       /* restore: 1 replace, 2 recover (backup.h BACKUP_RECOVER, then path is empty); unlock: create; battery: on */
     char suffix[BKCLI_SUFFIX_MAX + 1];
-    char path[BKCLI_PATH_MAX];      /* restore: to; dest: path; interval: its word */
+    char path[BKCLI_PATH_MAX];      /* restore: to; dest: path; interval, open: its word */
     int nrels;
     const char *rels[BKCLI_RELS];   /* ls, restore, exclude-*: pointers into the parsed buffer (bkcli_req_parse's) */
-    const char *pass;               /* unlock: into the parsed buffer */
+    const char *pass;               /* unlock, and open's SECRET: into the parsed buffer */
+    const char *pin;                /* open: the same */
+    int op;                         /* open-state, open-cancel */
 } BkCliReq;
 
 /* the verb's wire name, or NULL */
 const char *bkcli_verb_name(int verb);
+
+/* 1: a verb that `in` can say where of */
+int bkcli_verb_at(int verb);
+int bkcli_at_valid(const char *id);
 
 /* The parse works in place: buf (n bytes, the whole line with its '\n' and nothing after it) gets its TABs and the
  * newline replaced by NULs, and r's rels and pass point into it. 0 and *r, or -1 (buf may be changed). */
