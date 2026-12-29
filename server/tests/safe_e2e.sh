@@ -358,7 +358,8 @@ if [ -n "${SAFE_E2E_DISK:-}" ]; then for FS in ext4 btrfs; do
     has "$FS: ⏏ with a file open: said to be in use" "$(cat /tmp/full.out)" '"code":"busy"'; echo "      in $((($(date +%s%N) - T0) / 1000000)) ms"
     for i in $(seq 200); do runs lsv || break; sleep 0.1; done
     is "$FS: sign-out, in use and with a full disk" "$(sign_out) $(live)" "left 0 0"
-    # the kernel frees the loop device by itself, a few thousandths of a second after (at most 70 in 30 times): with the program still there
+    # the kernel frees the loop device by itself, at most 70 ms after in 30 times, with the program still there. The I/O errors that it logs when that program
+    # lets go are ext4 closing its journal with the key gone, after everything was saved: no loss of data (docs/ENCRYPTED-DISKS.md 17.8)
     for i in $(seq 200); do [ "$(loops)" = "$LOOPS0" ] && break; sleep 0.01; done
     is "$FS: and its loop device goes, with the file still open" "$(loops) $(runs reader && echo open)" "$LOOPS0 open"
     stop reader; sleep 1; room

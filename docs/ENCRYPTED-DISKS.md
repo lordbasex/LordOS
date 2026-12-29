@@ -986,6 +986,13 @@ On 2026-12-23, in throwaway virtual machines (Debian 13, kernel `6.12.122+deb13-
   wrong numbers, `/etc/passwd`, a block device), the ninth safe, `cryptsetup` both ways, safes on FAT32, exFAT, btrfs, xfs and NTFS, the ways to
   open, a removed password with a header from before, Passwords, the software security key with and without a PIN and plugged in late, closing by
   itself after 5 minutes, and a program of the person's, stopped, mounted over the safe's folder.
+- **Signing out with a file open and the disk below full**, again and again (2026-12-29, a virtual machine; a program waiting to write each time). Two things there look like a
+  fault and aren't one:
+  - *The loop device can last a moment longer than the sign-out.* The kernel frees it by itself. With safes as LordOS makes them, 58 times (33 on ext4, 25 on btrfs): gone at
+    once in all. With safes that grow (18), 30 times: at once in 25, and within 70 ms in 5, with the file still open. None was left. The script waits for it.
+  - *The kernel logs I/O errors when the last program lets go of its file*: "Aborting journal", "lost sync page write", "I/O error while writing superblock". By then the key is
+    gone and nothing under the mapping answers, and ext4 is closing its journal. Everything was saved before that: 8 of 8 files that were waiting for
+    room at that moment were there afterwards, whole, and the safe opened again. **They aren't a loss of data.** What a program writes to that file after the sign-out isn't saved.
 - **The disk below filling**, on ext4 and btrfs: with a program writing at full speed the safe waited with 344 to 500 MB left, and every byte was
   there once there was room. Its keeper killed, lord-server killed, all of them killed at once, the desktop's own thread writing in it (free after
   0.9 s), going to sleep, ⏏ and a sign-out while it waited.
