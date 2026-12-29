@@ -1255,6 +1255,32 @@ static int pending_names(const char *id, char v[][80], int max) {
 }
 static int pending_left(const char *id) { char v[32][80]; return pending_names(id, v, 32); }
 
+/* v-<id>/joined….kdbx: changes that waited and that the person joined (op_join_kin). They are in the file; what they were before stays until another save
+ * has been read back, or until something is taken away from the vault: they open with what opened it then. Nothing asks about them */
+static int joined_is(const char *name) { return !strncmp(name, "joined", 6); }
+static void joined_put(const Kd *k, const char *from) {
+    char p[80];
+    size_t n = 0;
+    struct stat st;
+    int i = 0;
+    do {
+        if (i) snprintf(p, sizeof p, "v-%s/joined-%d.kdbx", k->id, i); else own_path(k->id, "joined.kdbx", p, sizeof p);
+    } while (!fstatat(vault_dirfd, p, &st, AT_SYMLINK_NOFOLLOW) && ++i < 100);
+    uint8_t *b = i < 100 ? own_read(from, &n) : NULL;
+    if (b) own_write(p, b, n);
+    free(b);
+    unlinkat(vault_dirfd, from, 0);                          /* it is in the file, read back: were it left it would be asked about again */
+}
+static int joined_gone(const Kd *k, int go) {                /* how many there are; go: they are removed */
+    char p[80];
+    int fd = openat(vault_dirfd, own_path(k->id, "", p, sizeof p), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), n = 0;
+    DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
+    if (!d) { if (fd >= 0) close(fd); return 0; }
+    for (struct dirent *e; (e = readdir(d));) if (joined_is(e->d_name)) { n++; if (go) unlinkat(dirfd(d), e->d_name, 0); }
+    closedir(d);
+    return n;
+}
+
 /* The notes of what was taken away (v-<id>/forget, see forget_old), 16 bytes each. When there are more than fit, or they can't be
  * read, one that is of no ring in particular stands for them: a cleaning is due all the same, and it is for all of them at once */
 #define NOTES_MAX 64
@@ -1385,7 +1411,7 @@ static int carry_own(const Kd *k, const char *from, char (*pn)[80], int np) {
         if (!d) { close(fd); bad = 1; continue; }
         for (struct dirent *e; !bad && (e = readdir(d));) {
             char src[340];
-            if (e->d_name[0] == '.' || (!s && (strncmp(e->d_name, "pending", 7) || !strstr(e->d_name, ".kdbx")))) continue;
+            if (e->d_name[0] == '.' || (!s && !joined_is(e->d_name) && (strncmp(e->d_name, "pending", 7) || !strstr(e->d_name, ".kdbx")))) continue;
             snprintf(src, sizeof src, "%s/%.255s", p, e->d_name);
             if (fstatat(vault_dirfd, src, &st, AT_SYMLINK_NOFOLLOW)) { bad = 1; break; }
             if (!S_ISREG(st.st_mode) || !st.st_size) continue;
@@ -1394,7 +1420,7 @@ static int carry_own(const Kd *k, const char *from, char (*pn)[80], int np) {
                 if (!m) { bad = 1; break; }
                 c = m;
             }
-            bad = carry_one(k, &c[n], src, dir[s], e->d_name, !s);
+            bad = carry_one(k, &c[n], src, dir[s], e->d_name, !s && !joined_is(e->d_name));
             if (!bad) n++;
         }
         closedir(d);
@@ -1589,6 +1615,7 @@ static int save_ex(Vault *v, int again) {
         copy_write(k);
         struct stat ps;
         if (!fstatat(vault_dirfd, k->pend, &ps, AT_SYMLINK_NOFOLLOW) && in_the_file(v)) unlinkat(vault_dirfd, k->pend, 0);
+        if (joined_gone(k, 0) && in_the_file(v)) joined_gone(k, 1);
         v->m.dirty = 0;
     } else {
         k->waiting = 1;
@@ -1681,6 +1708,7 @@ static void forget_old(Kd *k, char (*pn)[80], int np) {
     const char *p = r ? NULL : strstr(rep, "\"left\":");
     if (!p) return;
     k->leftover = atoi(p + 7) + pending_left(k->id);
+    joined_gone(k, 1);
     if (!atoi(p + 7)) unlinkat(vault_dirfd, own_path(k->id, "forget", f, sizeof f), 0);      /* confirmed: only the version of now is left, so it was for all of them */
 }
 
@@ -1872,7 +1900,9 @@ static int kept_in(Kd *k, KdbxDoc *nd, const KSnap *now, const uint8_t *f, size_
 }
 
 /* changes that were left waiting, put into nd. 1 if there were; -1: nd is half changed and is thrown away */
-static int pending_in(Kd *k, const char *name, KdbxDoc *nd, const uint8_t comp[32], KMerge *g) {
+/* kin: the person says that it is of this vault, and only they know it (op_join_kin). What it was made from is no measure of this one then: without it nothing goes
+ * away or to the Trash, and what was deleted there is asked (kmap_join_said) */
+static int pending_in(Kd *k, const char *name, KdbxDoc *nd, const uint8_t comp[32], KMerge *g, int kin) {
     size_t n = 0;
     uint8_t *b = own_read(name, &n);
     char err[64];
@@ -1891,9 +1921,9 @@ static int pending_in(Kd *k, const char *name, KdbxDoc *nd, const uint8_t comp[3
     memset(&s, 0, sizeof s);
     mail_missing(k, &p);                                 /* the keys of Mail's files it has, too */
     char *t = sm_strdup(kdbxw_custom(kdbxw_meta(&p), M_BASE));
-    int based = t && !ksnap_parse(&s, t);
+    int based = !kin && t && !ksnap_parse(&s, t);
     sm_free(t);
-    r = kdbxw_custom_set(kdbxw_meta(&p), M_BASE, NULL) || take_in(k, nd, based ? &s : NULL, &p, g) ? -1 : 1;
+    r = kdbxw_custom_set(kdbxw_meta(&p), M_BASE, NULL) || (kin ? FAILS("merge") || kmap_join_said(nd, &p, now_s(), g) : take_in(k, nd, based ? &s : NULL, &p, g)) ? -1 : 1;
     ksnap_free(&s);
     kdbxw_free(&p);
     return r;
@@ -1982,7 +2012,7 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
     for (int i = 0; i < np && !r; i++) {
         KMerge one;
         memset(&one, 0, sizeof one);
-        int in = pend < 0 ? 0 : pending_in(k, pn[i], &nd, comp, &one);
+        int in = pend < 0 ? 0 : pending_in(k, pn[i], &nd, comp, &one, 0);
         if (in < 0) {                                    /* half in: the file as it is, and all of them wait for another time */
             kdbxw_free(&nd);
             pend = -1;                                   /* none of them is in it, the ones before this one neither */
@@ -2483,7 +2513,7 @@ void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, cons
     VjB o;
     if (base_of_doc(&base, &k->d) || answer_room(&o)) { vm_free(&view); goto fail; }
     char more[120];
-    snprintf(more, sizeof more, ",\"kind\":\"kdbx\",\"vault\":\"%s\",\"before\":\"%s\"", k->id, conv ? "old" : "leave");
+    snprintf(more, sizeof more, ",\"kind\":\"kdbx\",\"vault\":\"%s\",\"before\":\"%s\"%s", k->id, conv ? "old" : "leave", conv ? ",\"made\":true" : "");
     int u = rpc_to("use", arm->to, more, NULL, rep, sizeof rep, err, sizeof err);
     if (u && rpc_lost) {                                 /* no answer: where the vault is says whether it was done */
         const char *w = vp_where();
@@ -2905,7 +2935,7 @@ static int kd_back_with(Chan *c, uint32_t id, Vault *v, int type, const VFactors
     int fd = -1;
     static Vault o;                                      /* the old one, beside the one that is open */
     if (!vp_kdbx(v)) { reply_err(c, id, "locked"); return -1; }
-    if (rpc("{\"op\":\"read\",\"old\":true}", &fd, rep, sizeof rep, err, sizeof err)) { reply_err(c, id, err); return -1; }
+    if (rpc("{\"op\":\"read\",\"old\":true,\"over\":true}", &fd, rep, sizeof rep, err, sizeof err)) { reply_err(c, id, err); return -1; }
     memset(&o, 0, sizeof o);
     o.file = v->file;
     o.fd = -1;
@@ -3078,7 +3108,8 @@ static int is_kin(const Kd *k, const char *id) {
     return !memcmp(c.root, root, 16);
 }
 /* {"op":"place-join","kin":id}: the person says that the changes kept under that identity are of this vault (is_kin): they go into the file as it is on the
- * disk, as when it is opened with changes waiting, and once they are in it the rest that was kept under it comes too */
+ * disk, and once they are in it the rest that was kept under it comes too. A copy, or a file made from the same one, has this root group as well, and only
+ * the person said that it isn't: so it is joined as two that nobody knows the past of (pending_in, kin), and nothing is lost if they were wrong */
 static void op_join_kin(Chan *c, uint32_t id, Vault *v, const char *from) {
     Kd *k = v->k;
     char rep[512], err[64] = "io", pn[32][80];
@@ -3108,7 +3139,7 @@ static void op_join_kin(Chan *c, uint32_t id, Vault *v, const char *from) {
     for (int i = 0; i < np && !r; i++) {
         KMerge one;
         memset(&one, 0, sizeof one);
-        int got = pending_in(k, pn[i], &nd, comp, &one);
+        int got = pending_in(k, pn[i], &nd, comp, &one, 1);
         if (got <= 0) pn[i][0] = 0;
         for (int q = 0; got > 0 && q < one.n; q++) { KConflict *nv = sm_realloc(g.v, sizeof *nv * (size_t)(g.n + 1)); if (nv) { g.v = nv; nv[g.n++] = one.v[q]; } }
         if (got > 0) in++;
@@ -3125,7 +3156,7 @@ static void op_join_kin(Chan *c, uint32_t id, Vault *v, const char *from) {
         k->dirty = 1;
         if (kd_save(v) != VF_OK) { snprintf(err, sizeof err, "not-saved"); r = -1; }
         else if (!k->waiting && in_the_file(v)) {
-            for (int i = 0; i < np; i++) if (pn[i][0]) unlinkat(vault_dirfd, pn[i], 0);
+            for (int i = 0; i < np; i++) if (pn[i][0]) joined_put(k, pn[i]);
             memcpy(k->from, from, 33);
             good_as(k, 0, NULL, 0);                      /* if it can't be now, it is with the next one */
             k->unmerged = pending_left(k->id) - !fstatat(vault_dirfd, k->pend, &st, AT_SYMLINK_NOFOLLOW);

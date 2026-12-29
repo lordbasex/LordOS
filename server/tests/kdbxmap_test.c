@@ -666,6 +666,33 @@ static void test_merge(void) {
     for (int i = 0; del && i < del->nkids; i++) { uint8_t x[16]; buried |= !kdbxw_uuid(del->kids[i], x) && !memcmp(x, u, 16); }
     ok(!buried, "without a record that would delete it again");
     kmerge_free(&r); ksnap_free(&b); kdbxw_free(&o); kdbxw_free(&t);
+    /* joined only because the person says that they are of one vault: nothing is taken away and nothing goes to the Trash, all is asked */
+    two(&o, &t, &b);
+    ksnap_free(&b);
+    for (int i = 0; i < 2; i++) { uid(ID(6), u); kdbxw_entry_add(ent(i ? &t : &o, ID(1))->parent, u, NOW); }
+    uid("0123456789abcdef0123456789abcdef", u);
+    for (int i = 0; i < 2; i++) { KdbxDoc *d = i ? &t : &o; kdbxw_move(ent(d, ID(5)), kdbxw_group_add(kdbxw_top(d), "Theirs too", u, NOW), NOW); }
+    kdbxw_delete(&o, ent(&o, ID(1)), NOW + 2);
+    kdbxw_recycle(&o, ent(&o, ID(2)), "Bin", NOW + 2);
+    change(&o, ID(6), "ours", NOW + 1);
+    change(&t, ID(6), "theirs", NOW + 3);
+    kdbxw_delete(&t, ent(&t, ID(4)), NOW + 2);
+    kdbxw_recycle(&o, kdbxw_find(&o, "Group", u), "Bin", NOW + 2);
+    int binned = 0;
+    for (const XNode *n = ent(&o, ID(5)); n; n = n->parent) binned |= !strcmp(n->name, "Group") && eq(xml_text(xml_child(n, "Name")), "Papelera");
+    ok(binned, "one is in the Trash of ours, with its category");
+    ok(!kmap_join_said(&t, &o, NOW + 9, &r) && r.deleted == 0, "joined without what both had before");
+    static const char *const five[] = { NULL, ID(1), ID(2), ID(6), ID(4), ID(5) };
+    KConflict *cv;
+    int nc = kmap_conflicts(&t, &cv), kinds = 0;
+    for (int i = 0; i < nc; i++) for (int k = 1; k <= 5; k++) { uid(five[k], u); if (!memcmp(u, cv[i].id, 16)) kinds |= cv[i].kind << 2 * k; }
+    ok(nc == 5 && kinds == (KC_DELETED_HERE << 2 | KC_DELETED_HERE << 4 | KC_BOTH << 6 | KC_DELETED_THERE << 8 | KC_DELETED_HERE << 10), "each of the five is asked, by what it is");
+    for (int k = 1, in = 0; k <= 5; k++) {
+        in = 0;
+        for (const XNode *n = ent(&t, five[k]); n; n = n->parent) in |= !strcmp(n->name, "Group") && eq(xml_text(xml_child(n, "Name")), "Papelera");
+        ok(ent(&t, five[k]) && !in, "and it is there, not in the Trash");
+    }
+    sm_free(cv); kmerge_free(&r); kdbxw_free(&o); kdbxw_free(&t);
     /* what a program changes just by saving is not a change; the snapshot through text */
     two(&o, &t, &b);
     char *txt = ksnap_text(&b);

@@ -3,7 +3,7 @@
 // and taking one out of the list. With one vault nothing of this is seen, but "Add a Vault…" in the File menu.
 import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, usePassword, samePasswords, Segmented, Dropdown, ScrollView, ToolbarButton, Overlay, useNarrow, useKeyboard, hasTextFocus, direction, t } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
-import { app, reqOf, reqSecretOf, PLAIN, vaultCall, vaultOf, several, goTo, choose, ordered, lockAll, vsheet, nextOffer, loadVaults, askPlace, errorText, toast, refreshStatus, withVault } from './api.js';
+import { app, reqOf, reqSecretOf, PLAIN, vaultCall, vaultOf, several, goTo, choose, ordered, lockAll, vsheet, nextOffer, loadVaults, toldGone, askPlace, errorText, toast, refreshStatus, withVault } from './api.js';
 import { COLORS, vaultNames } from './templates.js';
 import { Sheet, Hint, Warning, Group, StrengthBar, Check, FilePicker, RED, fileReq, fileName } from './ui.jsx';
 import { Glyph, Tile } from './glyphs.jsx';
@@ -90,6 +90,12 @@ export function Chooser() {
       <View style={{ minHeight: '100%', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
         <Text style={{ fontSize: 22, fontWeight: 600, color: th.text }}>{V('choose')}</Text>
         <Text style={{ marginTop: 6, fontSize: 13, color: th.textDim }}>{V('chooseHint')}</Text>
+        {st.gone ? (
+          <View style={{ marginTop: 16, width: 460, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 10, backgroundColor: th.control }}>
+            <Text style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 17, color: th.text }}>{V('leftList', { name: st.gone })}</Text>
+            <Button small label={t('passwords.done')} onClick={toldGone} />
+          </View>
+        ) : null}
         <View style={{ marginTop: 24, width: narrow ? w : cols * w + (cols - 1) * 16, maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', gap: narrow ? 8 : 16, justifyContent: 'center' }}>
           {list.map((v, i) => <Card key={v.no} v={v} w={w} focus={i === at} onClick={() => enter(v.no)} />)}
         </View>

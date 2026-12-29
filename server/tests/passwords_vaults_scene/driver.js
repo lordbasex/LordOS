@@ -4,7 +4,7 @@
 //   5 the switcher               6 the start, two               7 unlocking one           8 the start, six
 //   9 its disk is away          10 its file isn't there         11 the list of them       12 taking one out
 //  13 a file loose in the home  14 a copy of another        15 changing one that is locked    16 a 3.1 file's ways    17 its password and keys
-//  18 converting it
+//  18 converting it             19 one that left the list by itself
 //  25 an item to another vault   26 opening it there       27 it asks for less           28 it waits for its file
 //  30 what its format can't hold   20 others take a field from it   40 out of the list, when its versions may be the last
 //  31 a file opened from outside   32 the next one, which is damaged   33 narrow, with a long name   34 with no vault yet, 36 after Cancel   38 what an import left out, 39 narrow   35 with only the one of always
@@ -110,6 +110,12 @@
     const rtl = sdk.direction() === 'rtl', x = (s) => box(ids(s)[0])[0] * (rtl ? -1 : 1);
     step('the last one used is first', x('Work') < x(W('first')));
     await shot(6, 'the start, two');
+    V.gone = 'Viajes ‮2027';
+    V.changed();
+    await wait('one that left the list by itself: which, and what to do', () => has(W('leftList', { name: V.gone })));
+    await shot(19, 'one that left the list');
+    await press(P('done'));
+    await wait('seen, and it is not said again', () => called('told') && !all().includes(W('leftList', { name: '' }).slice(-30)));
     await key(rtl ? 105 : 106, rtl ? 'ArrowLeft' : 'ArrowRight');
     await key(28, 'Enter');
     await wait('arrows and Return open the other', () => has(W('openIt', { name: W('first') })) && has(W('all')));

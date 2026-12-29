@@ -121,7 +121,7 @@ export async function joinCopy(what) {
     const p = what ? null : askPlace('open');
     if (!what && !p) return;
     const r = await req('place-join', p ? { to: p.token } : what);
-    toast(t(r.nothing ? 'passwords.file.joinNothing' : 'passwords.file.joined'));
+    toast(t(what?.kin ? 'passwords.file.kinJoined' : r.nothing ? 'passwords.file.joinNothing' : 'passwords.file.joined'));
     await refreshStatus();
   } catch (e) { toast(errorText(e.code), 'warn'); }
 }
@@ -273,20 +273,20 @@ export function FileTab({ onSheet, first = null }) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 7 }}>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <Text style={{ fontSize: 13, color: th.text }}>{t('passwords.file.before', { date: formatDate(new Date(old.date * 1000)) })}</Text>
-              <Text style={{ fontSize: 11, color: th.textDim, lineHeight: 15 }}>{t('passwords.file.beforeHint')}</Text>
+              <Text style={{ fontSize: 11, color: th.textDim, lineHeight: 15 }}>{t(old.made ? 'passwords.file.beforeHint' : 'passwords.file.beforeUnsure')}</Text>
             </View>
             <Button small label={t('passwords.file.goBack')} onClick={() => setSure('back')} />
-            <Button small destructive label={t('passwords.file.delete')} onClick={() => setSure('delete')} />
+            {old.made ? <Button small destructive label={t('passwords.file.delete')} onClick={() => setSure('delete')} /> : null}
           </View>
         </Group>
       ) : null}
       {sure ? (
         <View style={{ gap: 10, padding: 14, borderRadius: 10, border: `1px solid ${th.separator}` }}>
-          <Hint>{t(`passwords.file.sure.${sure}`)}</Hint>
+          <Hint>{t(sure === 'back' && !old?.made ? 'passwords.file.sure.backOther' : `passwords.file.sure.${sure}`)}</Hint>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' }}>
             <Button label={t('passwords.cancel')} onClick={() => setSure(null)} />
-            {sure === 'back' ? <Button label={t('passwords.file.backAsWas')} onClick={() => run(async () => { await req('place-back'); await refreshStatus(); })} /> : null}
-            {sure === 'back' ? <Button primary label={t('passwords.file.backWith')} onClick={() => onSheet('back')} />
+            {sure === 'back' ? <Button primary={!old?.made} label={t('passwords.file.backAsWas')} onClick={() => run(async () => { await req('place-back'); await refreshStatus(); })} /> : null}
+            {sure === 'back' ? (old?.made ? <Button primary label={t('passwords.file.backWith')} onClick={() => onSheet('back')} /> : null)
               : sure === 'to4' ? <Button primary label={busy ? t('passwords.saving') : t('passwords.file.convertDots')} onClick={() => run(async () => { await req('vault-to4'); setSure(null); await refreshStatus(); })} />
               : <Button destructive label={t('passwords.file.delete')} onClick={() => run(async () => { await req('old-delete'); setSure(null); await refreshStatus(); })} />}
           </View>

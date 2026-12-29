@@ -30,7 +30,7 @@
   const out = [];
   const listed = () => V.vaults.filter((v) => v.no !== V.fresh).map(({ items, more, look, ...v }) => v);
   const event = (e, no) => out.push({ id: 0, kind: 'evt', data: e, ...(no ? { vault: no } : {}) });
-  V.changed = () => out.push({ id: 0, kind: 'vaults', vault: 0, data: { max: 16, save: 0, vaults: listed() } });
+  V.changed = () => out.push({ id: 0, kind: 'vaults', vault: 0, data: { max: 16, save: 0, gone: V.gone, vaults: listed() } });
   V.lock = (v) => { v.open = false; event({ ev: 'locked', v: 'main' }, v.no); V.changed(); };
   const full = (e) => ({ ...e, pwch: now - 20 * DAY, f: [{ k: 'username', t: 'text', v: e.sub }, { k: 'password', t: 'hidden', has: true }, { k: 'url', t: 'url', v: e.url }], tags: [], att: [], hist: [] });
   const answer = (op, q, no) => {
@@ -56,7 +56,7 @@
   const vaults = (verb, ...a) => {
     V.calls.push([verb, ...a]);
     if (V.errors?.[verb]) return { error: V.errors[verb] };
-    if (verb === 'list') return { max: 16, save: 0, vaults: listed() };
+    if (verb === 'list') return { max: 16, save: 0, gone: V.gone, vaults: listed() };
     if (verb === 'open') { const v = of(a[0]); return v ? { ok: true } : { error: 'failed' }; }
     if (verb === 'new') { const no = Math.max(...V.vaults.map((v) => v.no)) + 1; V.add(no, a[0], a[1], a[2], `${a[0]}.kdbx`, '~/Passwords', { used: now + no }); V.fresh = no; return { no }; }
     if (verb === 'pipe') return { no: 77 };
@@ -64,6 +64,7 @@
     if (verb === 'left') { if (V.fresh === a[0]) { V.vaults = V.vaults.filter((v) => v.no !== a[0]); V.fresh = -1; } return { ok: true }; }
     if (verb === 'remove') { V.vaults = V.vaults.filter((v) => v.no !== a[0]); V.changed(); return { ok: true }; }
     if (verb === 'lock') { for (const v of V.vaults) if (v.open) V.lock(v); return { ok: true }; }
+    if (verb === 'told') { V.gone = undefined; V.changed(); return { ok: true }; }
     if (verb === 'same') return { no: V.same ?? -1 };
     if (verb === 'copy-of') return { no: V.copyOf ?? -1 };
     if (verb === 'bring') { V.placeError = null; return { token: ++token, folder: `~/${a[0]}`, name: 'Loose.kdbx' }; }

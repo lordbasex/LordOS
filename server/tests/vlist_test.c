@@ -116,7 +116,8 @@ static void names(void) {
     OK(vlist_color_ok("#0a84ff") && !vlist_color_ok("#0A84FF") && !vlist_color_ok("red") && !vlist_color_ok(NULL));
 }
 
-static VPlaceIs at(const char *kind, const char *path, const char *id) { VPlaceIs p = { kind, path, "", id }; return p; }
+static VPlaceIs at(const char *kind, const char *path, const char *id) { VPlaceIs p = { kind, path, "", id, 0 }; return p; }
+static VPlaceIs from_old(VPlaceIs p) { p.made = 1; return p; }
 static int again_(const VList *l) { static VList b; int n = vlist_text(l, text, sizeof text); return n > 0 && !vlist_parse(&b, text, (size_t)n) && b.n == l->n; }
 static void settle(void) {
     VPlaceIs none = at("", "", ""), p;
@@ -134,17 +135,39 @@ static void settle(void) {
     p = at("kdbx", "/home/p/New One.kdbx", ID_C);
     OK(vlist_settle(l, &p, &none, DEF, 0, &o) == VLS_BACK && o == 2 && l->n == 3 && l->v[2].no == 2 && l->next == 3 && !strcmp(l->v[2].name, "New One"));
     OK(!strcmp(l->v[0].vault, ID_A));
-    /* converted by the version of before: what it keeps as the old one is the principal */
+    /* converted, and "place" says so: the principal is the new file */
+    VPlaceIs old = at("lvault", DEF, "");
+    l = two("", "");
+    p = from_old(at("kdbx", "/home/p/Passwords/N.kdbx", ID_C));
+    OK(vlist_settle(l, &p, &old, DEF, 1, &o) == VLS_RIGHT && !strcmp(l->v[0].path, "/home/p/Passwords/N.kdbx") && !strcmp(l->v[0].kind, "kdbx") && l->n == 2 && !l->gone[0]);
+    /* the same, and the new file has the name of one of the list, whose file was moved or deleted: that one leaves the list, and it is told */
+    for (int in = 0; in < 2; in++) {
+        l = two("", "");
+        l->save = 1;
+        l->v[1].in = in;
+        p = from_old(at("kdbx", "/home/p/Passwords/Trabajo.kdbx", ID_C));
+        OK(vlist_settle(l, &p, &old, DEF, 1, &o) == VLS_RIGHT && o == -1 && l->n == 1 && !l->save && !strcmp(l->v[0].path, "/home/p/Passwords/Trabajo.kdbx") && !strcmp(l->v[0].vault, ID_C) && !strcmp(l->gone, "Trabajo") && again_(l));
+    }
+    /* without the mark of a conversion the two are in the list */
     l = two("", "");
     p = at("kdbx", "/home/p/Passwords/N.kdbx", ID_C);
-    VPlaceIs old = at("lvault", DEF, "");
-    OK(vlist_settle(l, &p, &old, DEF, 1, &o) == VLS_RIGHT && !strcmp(l->v[0].path, "/home/p/Passwords/N.kdbx") && !strcmp(l->v[0].kind, "kdbx") && l->n == 2);
-    /* the same, and the new file has the name of one of the list, whose file was moved or deleted: that one leaves the list */
+    OK(vlist_settle(l, &p, &old, DEF, 1, &o) == VLS_BACK && l->n == 3 && o == 2 && !l->v[0].path[0] && !strcmp(l->v[0].kind, "lvault") && !strcmp(l->v[2].path, "/home/p/Passwords/N.kdbx") && !l->gone[0] && again_(l));
+    /* on one of the list that never said who it is: that version gives it another identity each time. It is that one */
     l = two("", "");
-    l->save = 1;
     p = at("kdbx", "/home/p/Passwords/Trabajo.kdbx", ID_C);
-    OK(vlist_settle(l, &p, &old, DEF, 1, &o) == VLS_RIGHT && o == -1 && l->n == 1 && !l->save && !strcmp(l->v[0].path, "/home/p/Passwords/Trabajo.kdbx") && !strcmp(l->v[0].vault, ID_C) && again_(l));
-    /* that one itself, opened by the version of before with the .lvault kept as the old one: it isn't a conversion */
+    OK(vlist_settle(l, &p, &old, DEF, 1, &o) == VLS_BACK && l->n == 2 && o == 1 && !l->v[0].path[0] && !strcmp(l->v[1].vault, ID_B) && !strcmp(l->v[1].name, "Trabajo") && !l->gone[0] && again_(l));
+    /* on one whose identity is in its file: the file there is another vault's now. The .lvault and that one are in the list, and the one that isn't there any more is told */
+    l = two("", "");
+    l->v[1].in = 1;
+    l->save = 1;
+    OK(vlist_settle(l, &p, &old, DEF, 1, &o) == VLS_BACK && l->n == 2 && o == 1 && !l->save && !l->v[0].path[0] && !strcmp(l->v[1].vault, ID_C) && l->v[1].no == 2 && !strcmp(l->v[1].path, "/home/p/Passwords/Trabajo.kdbx") && !strcmp(l->gone, "Trabajo") && again_(l));
+    /* a name to tell stays until it is seen, and one that isn't as it is written here is no list */
+    static VList g;
+    int gn = vlist_text(l, text, sizeof text);
+    OK(gn > 0 && !vlist_parse(&g, text, (size_t)gn) && !strcmp(g.gone, "Trabajo"));
+    char *gl = strstr(text, "gone Trabajo");
+    if (gl) { gl[5] = ' '; OK(vlist_parse(&g, text, (size_t)gn) == -1); } else OK(0);
+    /* that one itself, with the .lvault kept as the old one and without the mark: it isn't a conversion */
     l = two("", "");
     p = at("kdbx", "/home/p/Passwords/Trabajo.kdbx", ID_B);
     OK(vlist_settle(l, &p, &old, DEF, 1, &o) == VLS_BACK && l->n == 2 && !l->v[0].path[0] && !strcmp(l->v[1].vault, ID_B) && again_(l));

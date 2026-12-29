@@ -13,6 +13,7 @@
  *              "pipe\0from\0to"                    a pipe between two open vaults, for an item the person moves or copies (vault/vmove.h) → its
  *                                                    number; lord-server keeps neither end. "locked": one of them isn't open
  *              "lock"                              all of them are locked
+ *              "told"                              the person has seen "gone" of the list: the name of the one that left it at the start
  *              "same\0to"                          a place the person chose (vault/vplace.h): the number of the listed vault whose file it is, or -1
  *              "copy-of\0no"                       the listed vault the one being added turned out to be a copy of, or -1
  *              "bring\0folder"                     the file they chose just now, refused for being loose in the home, moved as it is to that
@@ -122,6 +123,9 @@ void brokervaults_handle(int conn, int fd, uint32_t reqid, const char *payload, 
         char s[16];
         snprintf(s, sizeof s, "%d", r);
         if (r < 0) say(fd, reqid, BST_ERROR, "locked"); else say(fd, reqid, BST_OK, s);
+    } else if (n == 1 && !strcmp(a[0], "told")) {
+        vplace_told();
+        say(fd, reqid, BST_OK, "");
     } else if (n == 1 && !strcmp(a[0], "lock")) {
         vc_lock_vaults("screen");
         say(fd, reqid, BST_OK, "");

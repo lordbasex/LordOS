@@ -346,12 +346,24 @@ box of *Stop Using the Cloud…*, which waits for that call to be approved there
   - The file is, byte for byte, the last version that LordOS saw of it: it is that vault, with all that was kept.
   - It isn't, and there are changes that wait: they come along, apart. A bar over the list says so: if it is that vault, *Join* puts them in; if it is another
     copy, they are left as they are, and the bar stays while they wait (`vkdbx.c` `op_join_kin`; `build/vkdbx-test whose`).
+  - *Join* here rests only on the person's word, so nothing is measured against what the file was before (`kmap_join_said`). Nothing of either is taken away or
+    put in the Trash: what differs, and what was deleted in one and is in the other, is asked item by item. The file that waited is kept as it was, encrypted, as
+    `joined.kdbx` in the vault's own folder, until another save after that one has been read back.
+  - One that is still in the list with another file is looked at too, but only when a vault is added.
   - It isn't, and nothing waits: the versions stay where they were, and nothing is asked. They are found when that file is as it was.
 - **What waits of a vault that isn't in the list is told.** *Add a Vault* that is left halfway puts it back beside the principal's, and so does each start for the
   folders of numbers that aren't in the list, if it was lost. There the bar *Changes to … were never saved* says it (`waits_told`).
 - **Another vault where the file of one of the list was** gets nothing, and gives nothing: what is kept of either stays where it is (`alien`).
-- **A conversion made by 0.8.10.5 is the principal's**, also when the new file has the name that one of the list had: that one, whose file was moved or deleted,
-  leaves the list. Added again from where it is now, it finds what was kept of it (`vlist_settle`).
+- **Which file was made from the `.lvault` is written down.** When LordOS converts it, and has read the new file back, it writes that in `place`
+  (`old-made`, with the new file's identity), in the same write that puts it in use. *Vault from before* can be deleted only with that line, and `lord-server`
+  refuses it without. A `place` without the line, written by another version, isn't taken for a conversion:
+  - With several vaults, both are in the list: the `.lvault` is still the principal, with its name, and the `.kdbx` is another one. Nothing offers to delete either.
+  - With one, the `.kdbx` is the vault, as it was. Settings names the one from before, says that LordOS can't be sure that everything in it is also in the
+    one in use, and has *Go Back…* and no *Delete* (`tests/vault_upgrade.sh`).
+- **One of the list whose file was where the new one is now** leaves the list only when it is known that the file isn't its own any more. The start says its name, once,
+  and how to have it back (`gone` in `vaults`; the request `told`). Added again from where it is now, it finds what was kept of it (`vlist_settle`).
+- **`vaults` is written before `place`.** A power cut between the two leaves one twice, which the next start settles, and never one that is in neither
+  (`build/vplaces-test`, killed at every step).
 - **Leaving *Add a Vault* halfway never deletes what came along.** The folder made for it goes only if there is nothing waiting and no version in it (`holds`).
 - **Removing a vault *with its versions* needs its file within reach.** If the disk isn't there, or the file is gone, is empty or isn't a `.kdbx`, those versions may
   be the last copies: the box isn't offered, and lord-server refuses it too (`no-file`). It isn't looked at whether the file is that same vault: that
@@ -484,6 +496,12 @@ Each one can be released by itself, and each is reviewed (security and correctne
 **Later:** the browser extension with several vaults; making another vault the principal (it means moving Mail's keys and the
 safes' passwords: an explicit move, with both open); a vault inside a safe (K8); looking for copies by itself; two accounts
 for one vault; reading the name KeePassXC keeps in the clear.
+
+**Later: deleting the vault from before after comparing it.** For the one from before that can only be gone back to (section 9). *Delete…* would ask for that vault's
+own password or key, and open it in its own `lord-vault`, which only reads. Every item, attachment, earlier version, one-time code and passkey in it is looked for in
+the vault in use, by content and not by name. If everything is there, it says how many were compared and deletes it; if something isn't, it says which and offers to
+copy it first, and nothing is deleted. The comparing is lord-vault's: Passwords only gets the names of what is missing, and lord-server the answer. Person-only,
+as deleting is today. A file that can't be opened is never deleted from there.
 
 **A conflict to settle elsewhere:** `docs/UNLOCK-METHODS.md`, on the branch `design/backup-jobs-keys`, has "security key only"
 and "password *and* security key" for vaults. Other programs would open such a file with the recovery key only. With the rule

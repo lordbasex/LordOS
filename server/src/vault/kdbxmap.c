@@ -2014,6 +2014,7 @@ typedef struct {
     const KSnap *under;                                      /* base has another program's changes: the save they were made on */
     int sure;                                                /* theirs was made from base, all of it: what isn't there was taken away */
     const KSnap *last;                                       /* a later one, with changes of another program, that theirs may have seen or not */
+    int keep;                                                /* kmap_join_said: what ours deleted stays, and is asked */
     int flip;                                                /* kmap_join: ours is the copy, and who is who is told the other way round */
     int64_t now;
     KMerge *out;
@@ -2251,6 +2252,7 @@ static int merge_groups(Mg *g) {
             if (bad) return -1;
             if (ours) g->out->touched = 1;
         }
+        if (g->keep && in_bin(so->p) && !in_bin(st->p)) continue;       /* and it isn't put there with everything in it */
         if (memcmp(so->p, st->p, 16) && place_ours(g, a, m, so, st, b) && m != g->bt && move_to(g, m, a->parent, kdbxw_time(a, "LocationChanged"))) return -1;
     }
     return 0;
@@ -2284,7 +2286,7 @@ static int only_ours(Mg *g, const uint8_t *id, const XNode *e, const KSnapItem *
     if (b && same && (g->sure || gone)) { g->out->deleted++; return 0; }        /* they took it away, and it was as it was */
     if (gone && !same && as_was(snap_get(g->last, id, 0), so)) b = NULL;        /* nothing of ours in it since that one: the same doubt */
     if (!b && gone) {                                        /* they deleted a version of it, nobody knows which: ours goes to the Trash, and it is told */
-        trash = 1;
+        trash = !g->keep;
     }
     XNode *p = trash ? their_bin(g) : same_group(g, e->parent, 0), *c;
     if (!p && !trash) return -1;
@@ -2302,6 +2304,7 @@ static int only_ours(Mg *g, const uint8_t *id, const XNode *e, const KSnapItem *
     g->out->touched = 1;
     if (trash) return in_bin(so->p) ? 0 : conflict(g, id, KC_DELETED_THERE, 1, NULL);
     if (same) g->out->back++;
+    else if (gone && g->keep) return in_bin(so->p) ? 0 : conflict(g, id, KC_DELETED_THERE, 1, NULL);
     else if (b && !in_bin(so->p) && conflict(g, id, KC_DELETED_THERE, 1, NULL)) return -1;
     return alive(g, id, !in_bin(so->p) && !same, 0);
 }
@@ -2342,7 +2345,10 @@ static int in_both(Mg *g, const uint8_t *id, const XNode *e, XNode *m, const KSn
         if (!theirs_only && past_join(g, m, g->o, e, !same)) return -1;
     }
     if (asked && conflict(g, id, KC_BOTH, who > 0, who > 0 ? st->h : so->h)) return -1;
-    if (memcmp(so->p, st->p, 16)) {
+    if (g->keep && in_bin(so->p) && !in_bin(st->p)) {        /* it is in the Trash of ours: it stays where it is, and whether it goes there is asked */
+        g->out->touched = 1;
+        if (conflict(g, id, KC_DELETED_HERE, 0, NULL)) return -1;
+    } else if (memcmp(so->p, st->p, 16)) {
         XNode *was = m->parent;
         uint8_t p[16];
         int ours = place_ours(g, e, m, so, st, b);
@@ -2366,6 +2372,10 @@ static int only_theirs(Mg *g, const KSnapItem *st, const KSnapItem *b) {
     if (b) {
         if (!memcmp(b->h, st->h, 16) && !past_grew(b, st) && !pending_on(g->t, st->id)) { g->out->touched = 1; return idx_delete(&g->xt, g->t, m, g->now); }
         return in_bin(st->p) ? 0 : conflict(g, st->id, KC_DELETED_HERE, 0, NULL) || alive(g, st->id, 0, 1) ? -1 : 0;
+    }
+    if (gone && g->keep && !in_bin(st->p)) {
+        g->out->touched = 1;
+        return conflict(g, st->id, KC_DELETED_HERE, 0, NULL) || alive(g, st->id, 0, 1) ? -1 : 0;
     }
     if (gone && !in_bin(st->p)) {                            /* a version of it was deleted here once, and another one comes: to the Trash, not lost */
         char name[120];
@@ -2668,6 +2678,10 @@ static int merged(Mg *g, const KSnap *last, const KSnap *before, int nbefore) {
 int kmap_merge(KdbxDoc *t, const KdbxDoc *o, const KSnap *last, const KSnap *before, int nbefore, int64_t now, KMerge *out) {
     Mg g = { .t = t, .o = o, .now = now, .out = out };
     return merged(&g, last, before, nbefore);
+}
+int kmap_join_said(KdbxDoc *t, const KdbxDoc *o, int64_t now, KMerge *out) {
+    Mg g = { .t = t, .o = o, .now = now, .out = out, .keep = 1 };
+    return merged(&g, NULL, NULL, 0);
 }
 int kmap_join(KdbxDoc *file, const KdbxDoc *copy, const KSnap *seen, int nseen, int64_t now, KMerge *out) {
     Mg g = { .t = file, .o = copy, .now = now, .out = out, .flip = 1 };
