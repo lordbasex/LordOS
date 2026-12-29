@@ -1067,7 +1067,7 @@ build/lord-server: build/obj/vault/monocypher.o
 test: build/backup-test
 build/backup-test: tests/backup_test.c src/backup/engine.c src/share/shserved.c src/backup/crypt.c src/backup/store.c src/backup/age.c src/pkg/crypto.c src/fsops.c src/sec/json.c src/backup/engine.h src/backup/crypt.h src/fsops.h $(BKT_OBJ)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) -isystem ../third_party/monocypher $(CFLAGS) $(WARN) -std=c11 -o $@ tests/backup_test.c src/backup/engine.c src/share/shserved.c src/backup/crypt.c src/backup/store.c src/backup/age.c src/pkg/crypto.c src/fsops.c src/sec/json.c $(BKT_OBJ) -lpthread
+	$(CC) $(CPPFLAGS) -isystem ../third_party/monocypher $(CFLAGS) $(WARN) -std=c11 -o $@ tests/backup_test.c src/backup/engine.c src/share/shserved.c src/backup/crypt.c src/backup/store.c src/backup/age.c src/pkg/crypto.c src/fsops.c src/sec/json.c $(BKT_OBJ) -lpthread -lpthread
 	./$@ || { rm -f $@; exit 1; }
 # Monitor's MaxMind DB reader (country of an IP): known lookups and broken files
 build/mmdb-test: tests/mmdb_test.c src/monitor/mmdb.c src/monitor/mmdb.h src/pkg/xz.c build/obj/ui/stb.o

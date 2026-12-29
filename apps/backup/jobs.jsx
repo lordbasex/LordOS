@@ -8,7 +8,7 @@ import * as K from './keysmodel.js';
 import { modeLine } from './keys.jsx';
 import {
   Row, Label, Caption, Dot, Badge, Note, Box, Item, LinkButton, Columns, JobGlyph, FolderGlyph, FileGlyph, DriveGlyph, tint, when, lastWas, cap, apart, errText, thrown, count, listOf,
-  jobName, relName, onDisk, destName, destTitle, schedule, lineOf, nowSec,
+  whenFull, jobName, relName, onDisk, destName, destTitle, schedule, lineOf, nowSec,
 } from './parts.jsx';
 
 const idTime = (id) => {
@@ -75,7 +75,7 @@ function placeNote(p) {
   return `${why} ${tr(`backup.place.${(p.state === 'kept' || p.state === 'left') && !at ? 'part' : p.state}`, { when: at })}`;
 }
 
-function DestCard({ job, c, st, vols, home, onSheet, act }) {
+function DestCard({ job, c, st, vols, home, onSheet, onAsk, act }) {
   const th = useTheme();
   const d = statusOf(st, job.id, c.id), v = destView({ ...c, job }, d, st, nowSec()), at = { job: job.id, dest: c.id };
   const vol = vols.find((x) => c.path === x.path || c.path.startsWith(`${x.path}/`));
@@ -86,7 +86,10 @@ function DestCard({ job, c, st, vols, home, onSheet, act }) {
   const room = d?.available && d.total > 0 ? tr('backup.card.free', { free: formatBytes(d.free) }) : '';
   const notes = [];
   const add = (tone, text, title, action) => notes.push({ tone, text, title, action });
-  if (v.key === 'refused') add('bad', errText(d.unreadable ? 'backup.encUnreadable' : d.why || last?.error));
+  // how these backups open: with the button that opens them, which is also what puts this computer back in when it was left out, or gives it back what it lost
+  const openIt = (ask) => <Button small final={false} label={tr('backup.keys.do.openIt')} onClick={() => onSheet({ kind: 'keys', ask: { ...ask, job: job.id, dest: c.id } })} />;
+  const enc = d?.encrypted || c.encrypt, keyed = K.hasKeys(c, d), set = K.setOf(st, c, d), mends = K.mends(d);
+  if (v.key === 'refused') add('bad', errText(d.unreadable ? 'backup.encUnreadable' : d.why || last?.error), undefined, mends ? openIt({ what: mends, later: mends === 'join', set: set?.id }) : null);
   if (v.key === 'failed' || v.key === 'full') add('bad', [errText(last?.error) || tr('backup.card.failed'), takesNoMore(last?.error) ? tr('backup.card.noMore') : ''].filter(Boolean).join('\n'));
   if (v.key === 'silent') add('bad', tr('backup.card.silent'));
   if (v.key === 'locked') add('warn', tr('backup.card.locked'));
@@ -114,8 +117,13 @@ function DestCard({ job, c, st, vols, home, onSheet, act }) {
       tr('backup.check.where', { list: bad.ids.slice(0, 6).map((id) => when(idTime(id))).join(' · ') + (bad.ids.length > 6 || bad.more ? ' …' : '') }),
       bad.exposed ? tr('backup.check.what') : ''].filter(Boolean).join('\n'), bad.exposed ? tr('backup.check.title') : errText('backup.verifyFailed'));
   }
-  const enc = d?.encrypted || c.encrypt, keyed = K.hasKeys(c, d), set = K.setOf(st, c, d);
-  if (d?.later) add('warn', tr('backup.keys.later.body'), tr('backup.keys.later.title'), <Button small final={false} label={tr('backup.keys.do.openIt')} onClick={() => onSheet({ kind: 'keys', ask: { what: 'open', later: true, set: set?.id, job: job.id, dest: c.id } })} />);
+  if (d?.later && d.why !== 'backup.keysLost') add('warn', tr('backup.keys.later.body'), tr('backup.keys.later.title'), openIt({ what: 'open', later: true, set: set?.id }));
+  for (const n of keyed ? K.folderNotes(d) : []) {
+    const day = n.id ? when(idTime(n.id)) : '';
+    const askDelete = () => onAsk({ title: tr('backup.deleteTitle'), ok: tr('backup.delete'), detail: tr('backup.deleteBody', { when: day }), run: () => backup.remove(n.id, at) });
+    add('warn', [n.first ? tr(`backup.keys.${n.first}`) : '', tr(`backup.keys.${n.key}.body`, { count: formatNumber(n.count || 0, 0) })].filter(Boolean).join('\n'), tr(`backup.keys.${n.key}.title`, { when: n.id ? whenFull(idTime(n.id)) : '' }), n.id && !c.restoreOnly
+      ? <Button small final={false} label={tr('backup.delete')} onClick={askDelete} /> : null);
+  }
   return (
     <View style={{ flex: 1, borderRadius: th.groupRadius, padding: 16, gap: 8, backgroundColor: th.mode === 'dark' ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.028)', border: `1px solid ${th.separator}` }}>
       <Row style={{ gap: 12, marginBottom: 2 }}>
@@ -234,7 +242,7 @@ function JobPage({ job, cfg, st, vols, home, cols, onSheet, onAsk, onPick, onErr
       <View style={{ gap: 7 }}><Caption>{tr('backup.source.title')}</Caption><Box>{rows}</Box>{asks}</View>
       <View style={{ gap: 7 }}>
         <Caption>{tr('backup.dests.title')}</Caption>
-        {job.dests.length ? <Columns cols={cols}>{job.dests.map((c) => <DestCard key={c.id} job={job} c={c} st={st} vols={vols} home={home} onSheet={onSheet} act={act} />)}</Columns>
+        {job.dests.length ? <Columns cols={cols}>{job.dests.map((c) => <DestCard key={c.id} job={job} c={c} st={st} vols={vols} home={home} onSheet={onSheet} onAsk={onAsk} act={act} />)}</Columns>
           : <Note tone="warn" title={tr('backup.risk.noneTitle')} action={backup.keys.available() ? <LinkButton label={tr('backup.keys.rescue.button')} onClick={() => onSheet({ kind: 'rescue' })} /> : null}>{tr('backup.risk.none')}</Note>}
         {risk === 'one' || risk === 'same' ? <Note tone="warn">{tr(`backup.risk.${risk}`)}</Note> : null}
         <Row style={{ gap: 12, paddingTop: 4 }}>

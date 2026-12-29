@@ -1,6 +1,6 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh backup_keys_scene: how encrypted backups open (docs/BACKUP-KEYS.md), over a made-up
 // lord.backup and a made-up security key (standin.js). Each flow is made from the window, and what was asked of lord-server is looked at. Run it with
-// SCENE_SIZE=1300x860 in en, es, de and ar, dark and light, with SCENE_WIN=1120x720 and 700x640. Lines start with "APP-SCENE" in the shell log.
+// SCENE_SIZE=1300x860 in en, es, de and ar, dark and light, with SCENE_WIN=1120x720 and 700x640. Everything at once is more screenshots than one session keeps: SCENE_ONLY=later,dest,exfat,apart,terminal goes apart. Lines start with "APP-SCENE" in the shell log.
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk');
   const P = globalThis.__appScene, b = P.b, t = sdk.t, x = (k, v) => t(`backup.keys.${k}`, v);
@@ -28,7 +28,12 @@
     const mid = (id) => { const r = box(id); return r[1] + r[3] / 2; }, c = all(t('backup.cancel')).pop(), row = c ? all(label).filter((id) => Math.abs(mid(id) - mid(c)) < 6 && (sdk.direction() === 'rtl' ? box(id)[0] < box(c)[0] : box(id)[0] > box(c)[0])) : [];
     if (row.length) await press(row.pop()); else log(`"${label}" beside Cancel missing (${JSON.stringify([c && box(c), all(label).map(box)])})`);
   };
-  const type = async (label, n) => { if (await click(label, -1, 200)) { P.type(n); await sleep(150); } };
+  // (a field of the sheet: what is under it can say the same, and its texts may have been made later)
+  const type = async (label, n) => {
+    await until(label);
+    const c = all(t('backup.cancel')).pop(), up = c ? all(label).filter((id) => box(id)[1] < box(c)[1]) : [];
+    if (up.length ? (await press(up.pop(), 200), true) : await click(label, -1, 200)) { P.type(n); await sleep(150); }
+  };
   let n = 0;
   const shot = async (what) => {
     await sleep(300);
@@ -207,6 +212,36 @@
     const l = b.st.jobs[0].dests[0].last;
     b.set('3f0a91c2', { state: 'failed', last: { ...l, when: l.when + 60, ok: 0, error: 'backup.destUnwritable errno=EIO' } }); await sleep(400); await shot('the disk takes no more');
     step('and what to do', [...P.texts.values()].some((x) => bare(x).endsWith(t('backup.card.noMore'))));
+  };
+  // computers that changed them apart, and what can be wrong in the folder or in this computer's own copy
+  flows.apart = async () => {
+    const said = (s) => [...P.texts.values()].some((v) => bare(v).includes(bare(s))), left = t('errors.backup.keysLeftOut');
+    b.key({ pin: true }); b.keyed('password', { outside: true }, { state: 'refused', why: 'backup.keysLeftOut' }); await sleep(400); await shot('this computer was left out');
+    step('it is said', said(left)); await click(x('do.openIt'), 0); step('opening them is what puts it back in', shown(x('do.open')));
+    await click(x('useRecovery')); await type(x('recovery'), 47); await shot('with the recovery key'); await foot(x('ok.open'));
+    b.op({ st: 'error', code: 'password-needed' }); await sleep(300); await shot('back in with the recovery key: a new password'); step('why is said', shown(x('goesIn')) && shown(fresh));
+    await click(t('backup.cancel'));
+    // changed on a disk that this one hadn't seen
+    b.keyed('both'); await sleep(300); await click(x('change')); await beside(x('mode.password'), t('backup.change'), x('opensWith')); await sleep(300);
+    await type(pass, 12); await type(pin, 6); await type(fresh, 16); await type(again, 16); await foot(x('ok.password'));
+    b.op({ st: 'error', code: 'changed', where: '/media/ana/Backup/LordOS-Backups/pc-ana~0a1b2c3d.v2', later: { ...b.WAYS('password'), n: 9 } }); await shot('another computer changed them first');
+    await click(x('do.openIt')); await sleep(300); await shot('and it is opened from there'); step('with what opens that one', shown(x('do.open')) && !shown(pin));
+    await type(pass, 12); await foot(x('ok.open')); step('that folder is the one asked', last()?.q.what === 'open' && last().q.folder === 'pc-ana~0a1b2c3d.v2' && last().q.job === undefined, JSON.stringify(last()?.q));
+    b.op({ st: 'error', code: 'cancelled' }); await sleep(200); await click(t('backup.cancel')); await click(t('backup.protect.done'));
+    // this computer lost its copy
+    b.patch({ keySets: [] }); const id = b.cfg.jobs[0].dests[0].id;
+    b.set(id, { state: 'refused', why: 'backup.keysLost', later: b.WAYS('password') }); await sleep(400); await shot('this computer lost its copy');
+    await click(x('do.openIt'), 0); await shot('to go on'); step('joined, not only opened', shown(x('do.join'))); await click(t('backup.cancel'));
+    b.set(id, { replaced: true }); await sleep(300); await click(x('do.openIt'), 0); await type(pass, 12); await shot('the only one there was replaced here');
+    const asks = b.asked.length; await foot(x('ok.join')); step('nothing is asked before a yes', b.asked.length === asks && shown(x('replaced.body')));
+    await click(x('replaced.ok')); await type(pass, 12); await foot(x('ok.join')); step('and then it says so', last()?.q.what === 'join' && last().q.replaced === true, JSON.stringify(last()?.q));
+    b.op({ st: 'error', code: 'cancelled' }); await sleep(200); await click(t('backup.cancel'));
+    b.set(id, { why: 'backup.keysUnread', later: null, replaced: false }); await sleep(300); await shot('its copy cannot be read now');
+    // the folder
+    const bad = '2026-11-03-100000';
+    b.keyed('password', {}, { why: '', state: 'idle', damaged: [{ id: bad, readable: true }], older: true, others: 2 }); await sleep(400); await shot('a damaged one, an earlier way and others');
+    await click(t('backup.delete')); await shot('the damaged one is deleted: asked first'); step('it is asked', shown(t('backup.deleteTitle'))); await click(t('backup.cancel'));
+    b.keyed('password', {}, { damaged: [], older: false, others: 0, newer: 1 }); await sleep(400); await shot('one of a newer LordOS'); step('nothing offers to delete it', shown(x('newer.title')) && !shown(t('backup.delete')));
   };
   // opened with lordos-backup (the end of the flows above, for its notice stays over the window)
   flows.terminal = async () => {

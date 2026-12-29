@@ -299,8 +299,9 @@ static void third(const char *T, const char *disk) {
     /* a later one that it doesn't know: told, ours beside it, and nothing is taken up nor deleted for being there */
     to_disk(disk, BKF_LATER, 1);
     CHECK(count("ls '%s'", disk) == 2 && strstr(sets_(), "\"n\":5,"), "both are there");
-    ASK("changed", .what = BKO_CHANGE, .set = sid, .folder = disk, .change = "password", .password = "x", .proof = "both", .proof_password = PW);
+    /* (what was typed is tried on it with the key: it opens this computer's own and not that one, so it was changed there) */
     plugged = 2;
+    ASK("changed", .what = BKO_CHANGE, .set = sid, .folder = disk, .change = "password", .password = "x", .proof = "both", .proof_password = PW);
     ASK("done", .what = BKO_OPEN, .set = sid, .folder = disk, .proof = "both", .proof_password = PW);
     CHECK(strstr(sets_(), "\"n\":5,") != NULL, "with what it had: its own still opens, and the later one isn't taken up");
     to_disk(disk, BKF_LATER, 1);
@@ -470,9 +471,96 @@ static void sixth(const char *T, const char *disk) {
     if (system(c)) {}
 }
 
+/* what this computer knew is damaged, and the disk has a file that it had replaced: that one opens with the password that was changed */
+static void seventh(const char *T, const char *disk) {
+    char h[200], own[200], sid[40], c[1600], dir[400];
+    home(h, sizeof h, T, "seven");
+    snprintf(own, sizeof own, "%s-7", disk);
+    mkdir(own, 0700);
+    bko_start(h, "pc-siete", news);
+    ASK("recovery", .what = BKO_MAKE, .mode = "password", .password = PW);
+    CHECK(!bko_noted(op_id()) && !strcmp(wait_op(), "done"), "a set of its own");
+    snprintf(sid, sizeof sid, "%s", setid);
+    snprintf(dir, sizeof dir, "%s/.local/share/lordos/backup/%s", h, sid);
+    to_disk(own, 0, 0);
+    snprintf(c, sizeof c, "cp '%s'/keys-1.json '%s/old'", own, T);
+    CHECK(!system(c), "a disk that was away has it");
+    ASK("done", .what = BKO_CHANGE, .set = sid, .change = "password", .password = PW2, .proof = "password", .proof_password = PW);
+    to_disk(own, 0, 0);
+    CHECK(count("ls '%s'/keys-2.json", own) == 1 && count("ls '%s'", own) == 1, "the password was changed there");
+    snprintf(c, sizeof c, "cp -a '%s' '%s/good' && cp '%s'/keys-2.json '%s/new'", dir, T, own, T);
+    CHECK(!system(c), "kept");
+    pid_t p = 0;
+    int st = 0;
+    /* each of the two files damaged, with the one that was replaced alone on the disk, and with both; each in a process that starts again */
+    for (int k = 0; k < 6; k++) {
+        fflush(stdout);
+        if (!(p = fork())) {
+            fails = total = 0;
+            int both = k & 1, known = k / 2;                   /* known.json: whole, cut short after `had`, and cut before it */
+            static const char *const damage[] = { "true", "sed -i 's/\"of\":\"../\"of\":\"zz/' \"$D/known.json\"", "truncate -s 30 \"$D/known.json\"" };
+            setenv("D", dir, 1); setenv("K", T, 1); setenv("O", own, 1);
+            snprintf(c, sizeof c, "rm -f \"$D\"/* \"$O\"/*; cp -a \"$K\"/good/. \"$D\"/ && truncate -s 60 \"$D\"/keys-2.json && %s && cp \"$K\"/old \"$O\"/keys-1.json && %s",
+                     damage[known], both ? "cp \"$K\"/new \"$O\"/keys-2.json" : "true");
+            CHECK(!system(c), "as it would be");
+            snprintf(h, sizeof h, "%s/seven", T);
+            execl("/proc/self/exe", "bkopen-test", both ? "9" : "8", T, own, known == 2 ? "blind" : "", (char *)NULL);
+            _exit(3);
+        }
+        CHECK(p > 0 && waitpid(p, &st, 0) == p && WIFEXITED(st) && !WEXITSTATUS(st), "case %d", k);
+    }
+    snprintf(c, sizeof c, "find '%s' '%s/good' '%s/old' '%s/new' -delete", own, T, T, T);
+    if (system(c)) {}
+}
+static int blind;                       /* nothing is left that says what it replaced */
+static void only_old(const char *T, const char *own) {
+    char h[200];
+    BkfSet v[BKF_FILES];
+    int old = -1, d = open(own, O_RDONLY | O_DIRECTORY), n = bkf_list(d, v, BKF_FILES);
+    home(h, sizeof h, T, "seven");
+    bko_start(h, "pc-siete", news);
+    CHECK(n == 1, "one on the disk: %d", n);
+    char hex[33];
+    bkf_hex(v[0].set, hex);
+    CHECK(!bko_is(hex) && !bko_pick(hex, v, n, &old) && old == !blind, "the window is told before anything is typed: %d", old);
+    if (!blind) {
+        ASK("replaced", .what = BKO_JOIN, .folder = own, .proof = "password", .proof_password = PW);
+        CHECK(!bko_is(hex) && count("ls '%s'/keys-1.json", own) == 1, "nothing was made");
+        ASK("wrong", .what = BKO_JOIN, .folder = own, .proof = "password", .proof_password = PW2, .replaced = 1);
+    }
+    ASK("done", .what = BKO_JOIN, .folder = own, .proof = "password", .proof_password = PW, .replaced = !blind);
+    CHECK(bko_is(hex) && strstr(sets_(), "\"n\":2,"), "with a yes: %s", sets_());
+    for (int i = 0; i < n; i++) bkf_free(&v[i]);
+    close(d);
+}
+/* the one that it had last is there too: that is the one to go on with, whatever number the replaced one has */
+static void old_and_new(const char *T, const char *own) {
+    char h[200], hex[33];
+    BkfSet v[BKF_FILES], w[2];
+    int old = -1, d = open(own, O_RDONLY | O_DIRECTORY), n = bkf_list(d, v, BKF_FILES);
+    home(h, sizeof h, T, "seven");
+    bko_start(h, "pc-siete", news);
+    CHECK(n == 2, "two on the disk: %d", n);
+    if (n != 2) return;
+    bkf_hex(v[0].set, hex);
+    CHECK(!strcmp(v[0].name, "keys-2.json") && !bko_pick(hex, v, n, &old) && !old, "the one that wasn't replaced");
+    w[0] = v[1]; w[1] = v[0];
+    CHECK(bko_pick(hex, w, n, &old) == !blind && !old, "also when the replaced one goes before");
+    ASK("wrong", .what = BKO_JOIN, .folder = own, .proof = "password", .proof_password = PW);
+    CHECK(!bko_is(hex), "the password that was changed opens nothing");
+    ASK("done", .what = BKO_JOIN, .folder = own, .proof = "password", .proof_password = PW2);
+    CHECK(bko_is(hex) && strstr(sets_(), "\"n\":3,"), "and it goes on: %s", sets_());
+    /* (what is known of before goes from the disk; with no record, the earlier one may be another computer's) */
+    to_disk(own, 0, blind);
+    CHECK(count("ls '%s'", own) == 1 + blind, "on the disk");
+    for (int i = 0; i < n; i++) bkf_free(&v[i]);
+    close(d);
+}
+
 int main(int argc, char **argv) {
-    if (argc == 4) {
-        static void (*const parts[])(const char *, const char *) = { first, second, third, fourth, fifth, sixth };
+    blind = argc == 5 && *argv[4];
+    if (argc == 4 || argc == 5) {
+        static void (*const parts[])(const char *, const char *) = { first, second, third, fourth, fifth, sixth, seventh, only_old, old_and_new };
         signal(SIGPIPE, SIG_IGN);
         pthread_t t;
         sem_init(&want_key, 0, 0);
@@ -487,7 +575,7 @@ int main(int argc, char **argv) {
     snprintf(disk, sizeof disk, "%s/disk", T);
     mkdir(disk, 0700);
     int bad = 0;
-    for (int i = 1; i < 7 && !bad; i++) { snprintf(c, sizeof c, "'%s' %d '%s' '%s'", argv[0], i, T, disk); fflush(stdout); bad = system(c); }
+    for (int i = 1; i < 8 && !bad; i++) { snprintf(c, sizeof c, "'%s' %d '%s' '%s'", argv[0], i, T, disk); fflush(stdout); bad = system(c); }
     snprintf(c, sizeof c, "find '%s' -delete", T);
     if (!bad && system(c)) {}
     puts(bad ? "bkopen-test: failed" : "bkopen-test: right");

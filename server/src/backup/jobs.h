@@ -147,6 +147,8 @@ typedef struct {
 } BkjFound;
 int    bkj_set_in(const char *dest, const char *folder, char set[33]);      /* that folder's, also without a backup in it. 1; 0 it has none; -1 it isn't there */
 int    bkj_found(const char *dest, BkjFound *out, int max);
+int    bkj_key_folders(const char *dest, char (*out)[PATH_MAX], int max);    /* whole paths, of the ones with a key set. How many */
+int    bkj_disks(int (*ok)(const char *path), char (*out)[PATH_MAX], int max);      /* where the disks that are in are mounted, of those that ok lets */
 int    bkj_found_in(const char *dest, const char *folder, BkjFound *out);
 int    bkj_same_disk(const char *a, const char *b);
 int    bkj_source_check(const char *home, const char *rel, char *err, size_t en);

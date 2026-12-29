@@ -253,13 +253,13 @@ static int recipient(Head *h, const char *l, size_t n, uint8_t eph[32], uint8_t 
 }
 
 /* the file's key. AGE_ENOKEY goes on to the end first: a header that isn't well made is AGE_EBAD whatever the keys */
-static int read_head(Head *h, const uint8_t (*keys)[32], int nk, uint8_t fk[16]) {
+static int read_head_(Head *h, const uint8_t (*keys)[32], int nk, uint8_t fk[16], uint8_t body[32]) {
     size_t at;
     int found = 0;
     long n = head_line(h, &at);
     if (n != (long)sizeof V1 - 2 || memcmp(h->p, V1, sizeof V1 - 2)) return h->bad ? h->bad : AGE_EBAD;
     for (int count = 0;; count++) {
-        uint8_t eph[32], body[32], pub[32], k[32], nonce[12] = { 0 }, mac[32], want[32];
+        uint8_t eph[32], pub[32], k[32], nonce[12] = { 0 }, mac[32], want[32];
         const size_t start = h->n;
         if ((n = head_line(h, &at)) < 0) return h->bad;
         const char *l = (const char *)h->p + at;
@@ -274,11 +274,21 @@ static int read_head(Head *h, const uint8_t (*keys)[32], int nk, uint8_t fk[16])
         if (o < 0) return h->bad ? h->bad : AGE_EBAD;
         for (int i = 0; i < nk && o && !found; i++) {
             crypto_x25519_public_key(pub, keys[i]);
-            if (wrap_key(keys[i], eph, eph, pub, k)) return AGE_EBAD;
+            if (wrap_key(keys[i], eph, eph, pub, k)) { crypto_wipe(k, sizeof k); return AGE_EBAD; }
             found = !unlock(fk, body + 16, k, nonce, body, 16);
             crypto_wipe(k, sizeof k);
         }
     }
+}
+
+/* whatever it ends in, no file key is left anywhere but in fk, and there only when it is the right one */
+static int read_head(Head *h, const uint8_t (*keys)[32], int nk, uint8_t fk[16]) {
+    uint8_t body[32];
+    memset(fk, 0, 16);
+    int r = read_head_(h, keys, nk, fk, body);
+    crypto_wipe(body, sizeof body);
+    if (r) crypto_wipe(fk, 16);
+    return r;
 }
 
 /* what follows the header: first what was read with it */

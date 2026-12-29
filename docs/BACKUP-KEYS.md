@@ -110,6 +110,18 @@ opens the backups once and it is made again, or everything is copied once more: 
 
 If the home is full and it can't be written, the backup is made all the same.
 
+There too, for each key set, are its file, the seed this computer signs with (`sign`), and `known.json`: which computers may sign, the names of the ways, and `had`, a hash of every file of the set that this computer had
+before. That one is what tells an old file on a disk from one that another computer made. What happens when any of it isn't right:
+
+- **It can't be read** (the disk or the memory failed). It isn't known what it says, so nothing is written over it and nothing is changed, and no backup is made with that set: the window says that it couldn't be read, and it is read
+  again each time.
+- **It was read, and it is damaged.** The damaged file stays beside, as `known.json.damaged` (then `-2`, `-3`…), and a new one is made with what can be known: the hashes in `had` that are whole, and this computer among the signers.
+  The history is marked as **incomplete**. From then on a file of the set with a lower number, that would have passed as an old one of another computer, is told: *An earlier way of opening these backups is still on this disk*.
+- **It isn't there.** With no destination that makes backups with that set, it is the first use. With one, it was lost: the window says so, and opening the backups once gives it back, with the history marked as incomplete.
+- **The key file or the seed is damaged, or gone.** The same: opening the backups there joins the set again. With its seed whole, this computer goes on with the same signature; else the folder is put aside, as
+  `<set>.damaged-<time>`, and it gets another one. Of the files on the disk it goes on with the highest that this computer never replaced. If there are only replaced ones, whose password or key shouldn't open anything any more, it
+  says so before anything is typed, and goes on only with an explicit yes.
+
 ### 3.6 Putting pieces together
 
 After months, a piece may have little that any recent backup uses, and hourly backups leave many small ones. Nothing here can open a piece to write it again
@@ -123,7 +135,11 @@ At most 256 MB in one backup, and only when the disk has twice that and 1 GB mor
 ### 3.7 Deleting
 
 Which backups stay is as before ([SYSTEM.md](SYSTEM.md)), counting only the signed ones. A piece is deleted when no `.use` in the folder names it,
-**whoever signed it**: another computer of the set may go on with the job before this one knows of it. While one `.use` can't be read, nothing is deleted.
+**whoever signed it**: another computer of the set may go on with the job before this one knows of it. While one `.use` can't be read, nothing is deleted,
+because it may name any piece. The window says which one it is, and deletes it when the person says so; the next backup frees the room.
+It also says whether something of it can still be restored: when its head and its list are right it opens as any other, and only what is damaged fails; when either is damaged, nothing of it can be opened.
+
+One that a **newer LordOS** made (its first line has a version that this one doesn't know) stops it the same, and isn't damaged: it is told apart, and nothing offers to delete it.
 
 A run that is cut leaves pieces that nobody names. Before its first piece it notes on this computer that something may be left; the note goes when the run ends, and
 while it is there the next thinning looks for them. They take room until then, and nothing reads them.
@@ -192,7 +208,8 @@ A new recovery key is shown and typed back before the first of those writes.
 **The security keys that aren't there, and the recovery key, go on** in the new number without being asked for, by their two halves, which are inside (docs/UNLOCK-METHODS.md, U3). The recovery key changes only when the way
 of opening does, or when another one is asked for. The window lists the keys by their names, each one as *Goes on working*, with *Remove this key* for one that was lost or stolen:
 
-- a key that is removed opens none of the backups on the disks that got the new file, the earlier ones included. With an old copy of the file it still opens what was made until then; what is made later is sealed to another
+- a key that is removed opens none of the backups on the disks that got the new file, the earlier ones included. That is so of the files that this computer had. **An earlier number that another computer made, and that this one never
+  had, stays on the disk**: it isn't this one's to delete, and its ways still open what was made until then. With an old copy of the file the removed key opens that too; what is made later is sealed to another
   pair. It can be added again;
 - it can't be the one that confirms the change either. `lord-vault` passes it over before a PIN or a touch, and when it is the only one there it answers `key-out` and which one it is, and makes nothing. What was made is looked at
   at the end: if a key that was left out were in it, nothing would be answered;
@@ -207,6 +224,24 @@ When a disk has a number this computer doesn't know, another computer changed th
 on from ours; the public key on a disk is never used just because it is there. Until then this computer goes on making backups, sealed to its own public key, and
 the page says that the disk has another way of opening them. ([BACKUP-JOBS.md](BACKUP-JOBS.md) 6.3 said at first that it stops. It doesn't, because then anybody who
 can write on the disk could stop the backups with a file.)
+
+**Two computers with one set.** Each one has its own copy, and may change it while the other one is off or its disk away. The rules are:
+
+- A computer that finds in a set, when it is opened, that it isn't among the ones that may sign **adds itself**, in a new number and with its own signature, keeping everything else. That is asked of nobody: whoever opened it has just
+  shown that they may.
+- Until it does, its backups fail and say so: *Another computer changed how these backups open, and this one was left out*. It never makes a backup that no computer of the set would show.
+- With the recovery key alone, a set that needs a password asks for a new one: the recovery key doesn't say the one there was.
+- **Before a change**, the backups folders of all the disks that are in are looked at, not only the folder of the question. If another computer only joined in the meantime, the change takes that along by itself. If it changed how they
+  open, the answer is `changed`: nothing is made, and the window opens that one from where it is.
+- Of two later files with the same number, the one that opens and goes on from ours is taken.
+- **Both took something off, each on its own, without seeing the other's.** Then each one's backups are sealed to a pair that the other one hasn't. Neither can take up the other's set. Each goes on with its own, its own backups are listed
+  and restored, and that other set is remembered as another's, so it doesn't stop later changes. What each one can't open of the other's opens with what the other one uses.
+- A disk that was away during a change gets the new file the next time it is in. Until then, what was changed or removed still opens that disk.
+
+Backups in a folder that aren't signed by a computer of the set are counted and told, never shown or restored: *There are backups here from a computer that isn't on your list*.
+
+**A change that is told as failed didn't happen**: when a step fails after the new file is in its place on this computer, it is taken out again. When the disk fails also for that, and it can't be known which one counts at the next start, that is what the
+window says, with the advice of keeping both what opened them before and the new one (`unsure`).
 
 There is one set for all the encrypted backups of the computer. Backups from before it stay as a second destination of the same job, made only by hand; they open
 with their passphrase, and only the person deletes them. Before the first new one the sheet says how much it takes and whether it fits, and nothing starts when it
@@ -252,6 +287,9 @@ New backups on that disk go in another folder, beside it. Joining the set, so th
 | Changes in the middle | the destination becomes only to restore, or is removed, at each point of each job: its folder is the same byte for byte from there on; all at once, under ThreadSanitizer |
 | The key pulled out | after each report that goes to it or comes from it, 40 places of an opening and 40 of a change: it says that the key isn't there, nothing opens and nothing changes, and with the key back it goes on |
 | Keys that aren't there | each kind of change with the spare one away: it opens the new set and the backups of before, and so does the recovery key. One left out opens neither; plugged in together with another, that one confirms; alone, or with a wrong PIN, it is refused by its name without a touch or a try. With the recovery key and every key left out nothing is made. The file changed between the window and the press, a key that is in another place, two with the same name, and two swapped on the disk. An entry that was changed or taken off is told (`tests/bkways_e2e.c`, `tests/bkopen_test.c`) |
+| Two and three computers on one set | every order of up to three changes of the password, by two computers with the disk in or away and by three, one of which may join in the middle: 129 orders. After each change that computer makes a backup. At the end each computer lists and restores its own backups, and so does a new one with the recovery key. The code of before failed 3 of the first 8 orders (`tests/backup_apart_test.c`) |
+| This computer's own copy | each read of it fails, each write fails, it is cut at every byte, it is lost, and what is on the disk is one that was replaced (`tests/bkfiles_test.c`, `tests/bkopen_test.c`) |
+| Damaged backups | a `.use` cut, emptied or changed at its head and at its end: told by its name, deleted, and room is made again; and the ones of a later version, which are never told as damaged (`tests/backup_store_test.c`) |
 | Who asks | an agent and a viewer, through `lord.backup` itself: refused, what was typed is wiped, and a new recovery key isn't told. A look tells nothing of a folder that Files can't open |
 | The terminal | stopping it, leaving, asking twice, an agent, a viewer and the lock, at each point of an opening: what is open was told, once, and what was refused is closed |
 
@@ -279,7 +317,9 @@ others. Ext4 and Btrfs needed nothing.
 - **A security key that answers without its PIN.** LordOS asks for the PIN of a key that was added with it, but some older keys (CTAP 2.0) answer the same without: then whoever finds the key doesn't need the PIN. With the
   password and the key together, the password is still needed. Telling which keys are like that when they are added is planned.
 - **A program running as the person** can read the home itself, and can delete the backups of a connected disk.
-- **The newest backups deleted by whoever has the disk.** Each `.use` names the one before, so one missing in the middle can be seen; that the last ones are
-  gone can't, on a computer that never saw them.
+- **Backups deleted by whoever has the disk.** Nothing says that one is missing, neither the newest nor one in the middle: Backups itself deletes some of them as time goes by. (Each `.use` has the name and a hash of the one before. LordOS doesn't
+  look at them today.)
+- **Whoever can write on the disk can stop the changes.** With a file that has the set's name and a very high number (`keys-2147483647.json`) nothing false is taken, and backups go on. But while that disk is in, a change of how they open answers that
+  another computer changed them, and a new computer can't join from it. Without that disk, or without that file, both work.
 - **A computer of the future that breaks X25519** would open what somebody copied today.
 - **Losing every way.** Nobody opens them: not the person, not us.

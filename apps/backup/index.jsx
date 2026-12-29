@@ -183,6 +183,7 @@ export default function Backup() {
         onDone={(m) => { setChosen(m.job); setTab('restore'); close(); if (m.pass) setSheet({ kind: 'protect', job: m.job, dest: m.dest }); }} /> : null}
       {/* what is asked for the keys, over the sheet that wanted it */}
       {over ? <KeysAsk key={over.what} st={st} area={size} what={over.what} way={over.way} name={over.name} path={over.path} folder={over.folder} set={over.disk || over.later ? over.disk || laterOf(setById(st, over.set || sheet?.set), statusOf(st, over.job || sheet?.job, over.dest || sheet?.dest)) : typeof over.set === 'object' ? over.set : setById(st, over.set || sheet?.set)} job={over.job || sheet?.job} dest={over.dest || sheet?.dest}
+        onOther={(there) => (keys ? setKeys({ what: 'open', ...there }) : setSheet({ ...sheet, over: { what: 'open', ...there } }))}
         onDone={(id) => { const then = over.then; setKeys(null); if (sheet?.over) setSheet({ ...sheet, over: null }); else if (sheet?.ask) close(); then?.(id); }}
         onCancel={() => { setKeys(null); if (sheet?.over) setSheet({ ...sheet, over: null }); else if (sheet?.ask) close(); }} /> : null}
       {ask ? (

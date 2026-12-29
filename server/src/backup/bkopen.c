@@ -52,9 +52,9 @@ typedef struct { int used, mine; char hex[33]; BkfMine m; Keys *keys; } Set;    
 typedef struct { BkoUse u; Keys *keys; uint8_t seed[32], signers[BKF_SIGNERS][32]; } Use;
 
 /* what was typed, in locked memory */
-typedef struct { char proof_password[TEXT_MAX], proof_pin[TEXT_MAX], proof_recovery[TEXT_MAX], password[TEXT_MAX], pin[TEXT_MAX]; char req[BKF_MAX * 2 + TEXT_MAX * 14]; } Typed;
+typedef struct { char proof_password[TEXT_MAX], proof_pin[TEXT_MAX], proof_recovery[TEXT_MAX], password[TEXT_MAX], pin[TEXT_MAX]; char req[BKF_MAX * 2 + TEXT_MAX * 14 + BKF_SIGNERS * (BKF_NAME * 6 + 100)]; } Typed;
 typedef struct Op {
-    int id, what, with_key, terminal;
+    int id, what, with_key, terminal, lost, replaced;
     unsigned locks;
     char change[12], mode[12], proof[12], set[33], folder[4096], key_name[BKF_NAME], way[33], out[BKF_WAYS * 33 + 1], seen[65];
     Typed *t;
@@ -66,6 +66,7 @@ typedef struct Op {
     char code[48];
     int left;
     char at[33];                        /* the way that code is about */
+    char where[4096], there[BKF_WAYS * 40 + 100];           /* CHANGE, "changed": the folder of a disk with what another computer changed, and what it says it opens with */
     char recovery[48], done_set[33];
     int ready;                          /* m is what is to be saved, once the recovery key is noted */
     int opened;                         /* its keys were kept: there is nothing left to stop */
@@ -78,6 +79,8 @@ static pthread_cond_t cv;
 static Set sets[BKO_SETS];
 static Op *op;                          /* the one there is, or the last one */
 static int op_no, running, top = -1, timing;
+static char where[4096];                /* the last Op.where: its folder may be opened (bko_where) */
+static int (*places)(char (*out)[4096], int max);    /* the backups' folders of the disks that are in (bko_places) */
 static unsigned from_terminal;          /* how many times something was opened from one (bko_accept) */
 static unsigned locks;                  /* how many times everything was locked: what was asked before the last one opens nothing */
 static char computer[BKF_NAME];
@@ -93,6 +96,15 @@ static Set *set_new(const char *hex) {
     for (int i = 0; i < BKO_SETS; i++) if (!sets[i].used) { memset(&sets[i], 0, sizeof sets[i]); sets[i].used = 1; snprintf(sets[i].hex, 33, "%s", hex); return &sets[i]; }
     return NULL;
 }
+static void own_pub(const uint8_t seed[32], uint8_t pub[32]) {
+    uint8_t sk[64], s[32];
+    memcpy(s, seed, 32);
+    crypto_eddsa_key_pair(sk, pub, s);
+    explicit_bzero(sk, sizeof sk);
+}
+static int signs(const BkfMine *m, const uint8_t pub[32]) { for (int i = 0; i < m->nsigners; i++) if (!memcmp(m->signer[i].pub, pub, 32)) return 1; return 0; }
+/* this computer isn't among those that may sign: what it makes counts for nobody until it is there again (bko_use, do_open) */
+static int outside(const BkfMine *m) { uint8_t p[32]; own_pub(m->seed, p); return !signs(m, p); }
 static void keys_let(Keys *k) { if (k && !--k->refs) unlocked(k); }
 static void set_close(Set *s) {
     if (!s->keys) return;
@@ -194,14 +206,26 @@ void bko_lock(void) {
 }
 
 int bko_is(const char *hex) { pthread_mutex_lock(&mu); Set *s = set_of(hex); int r = s && s->mine; pthread_mutex_unlock(&mu); return r; }
+/* the sets of this computer that couldn't be read when they were wanted (not damaged: the disk or the memory failed). They are tried again each time somebody asks */
+static char unread[BKO_SETS][33];
+static int unread_i(const char *hex) { for (int i = 0; hex && hex[0] && i < BKO_SETS; i++) if (!strcmp(unread[i], hex)) return i; return -1; }
+static int set_load(const char *hex);
+int bko_unread(const char *hex) {
+    pthread_mutex_lock(&mu);
+    int is = unread_i(hex) >= 0;
+    pthread_mutex_unlock(&mu);
+    return is && set_load(hex) == BKF_UNREAD;
+}
+int bko_outside(const char *hex) { pthread_mutex_lock(&mu); Set *s = set_of(hex); int r = s && s->mine && outside(&s->m); pthread_mutex_unlock(&mu); return r; }
 int bko_is_open(const char *hex) { pthread_mutex_lock(&mu); Set *s = set_of(hex); int r = s && s->keys; pthread_mutex_unlock(&mu); return r; }
 
 BkoUse *bko_use(const char *hex, const char *job, const char *state, int open) {
+    if (bko_unread(hex)) { errno = EIO; return NULL; }
     Use *u = locked(sizeof *u);
     if (!u) return NULL;
     pthread_mutex_lock(&mu);
     Set *s = set_of(hex);
-    int e = !s || (!open && !s->mine) ? ENOENT : open && !s->keys ? EACCES : 0;
+    int e = !s || (open != BKO_OPENED && !s->mine) ? ENOENT : open == BKO_OPENED && !s->keys ? EACCES : open == BKO_TO_MAKE && outside(&s->m) ? EKEYREJECTED : 0;
     if (!e) {
         BkSealed *k = &u->u.k;
         k->job = job;
@@ -214,7 +238,7 @@ BkoUse *bko_use(const char *hex, const char *job, const char *state, int open) {
         for (int i = 0; i < s->m.nsigners; i++) memcpy(u->signers[i], s->m.signer[i].pub, 32);
         k->signers = (const uint8_t (*)[32])u->signers;
         k->nsigners = s->m.nsigners;
-        if (open) {
+        if (open == BKO_OPENED) {
             u->keys = s->keys;
             u->keys->refs++;
             k->keys = (const uint8_t (*)[32])u->keys->k;
@@ -264,9 +288,9 @@ int bko_put(const char *hex, int dir, int *others) {
     errno = e;
     return r;
 }
-int bko_look(const char *hex, const BkfSet *v, int n, int *later) {
+int bko_look(const char *hex, const BkfSet *v, int n, int *later, int *doubt) {
     int here = 0, old = 0;
-    *later = -1;
+    *later = *doubt = -1;
     pthread_mutex_lock(&mu);
     Set *s = set_of(hex);
     int mine = s && s->mine;
@@ -274,10 +298,24 @@ int bko_look(const char *hex, const BkfSet *v, int n, int *later) {
         if (memcmp(v[i].set, s->m.s.set, 16)) continue;
         if (!memcmp(v[i].sha, s->m.s.sha, 32)) here++;
         else if (bkf_had(&s->m, v[i].sha)) old = 1;
-        else if (*later < 0 && v[i].n >= s->m.s.n) *later = i;      /* (the highest is first) */
+        else if (v[i].n >= s->m.s.n) { if (*later < 0) *later = i; }        /* (the highest is first) */
+        else if (s->m.partial && *doubt < 0) *doubt = i;
     }
     pthread_mutex_unlock(&mu);
     return mine && (here != 1 || old);
+}
+static int pick(const BkfMine *m, const BkfSet *v, int n, int *replaced) {
+    *replaced = 0;
+    for (int i = 0; i < n; i++) if (!memcmp(v[i].set, v[0].set, 16) && !bkf_had((void *)m, v[i].sha)) return i;
+    *replaced = 1;
+    return 0;
+}
+int bko_pick(const char *hex, const BkfSet *v, int n, int *replaced) {
+    BkfMine m;
+    memset(&m, 0, sizeof m);
+    int r = bko_unread(hex) || bkf_mine_rest(top, hex, &m) == BKF_UNREAD ? -1 : pick(&m, v, n, replaced);
+    bkf_mine_free(&m);
+    return r;
 }
 int bko_sha(const char *hex, uint8_t sha[32]) {
     pthread_mutex_lock(&mu);
@@ -383,6 +421,14 @@ static int ids(const char *s, size_t most) {
     return 1;
 }
 
+static void b64_of(const uint8_t p[32], char b[48]) {
+    static const char abc[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    for (int i = 0, q = 0; i < 33; i += 3) {
+        uint32_t v = (uint32_t)p[i] << 16 | (uint32_t)p[i + 1] << 8 | (i < 30 ? p[i + 2] : 0);
+        b[q++] = abc[v >> 18]; b[q++] = abc[v >> 12 & 63]; b[q++] = abc[v >> 6 & 63]; b[q++] = i < 30 ? abc[v & 63] : '=';
+        b[q] = 0;
+    }
+}
 /* ,"key":"value" into the request, which is in locked memory */
 static void add(Typed *t, const char *k, const char *v) {
     size_t o = strlen(t->req);
@@ -390,8 +436,9 @@ static void add(Typed *t, const char *k, const char *v) {
     o += (size_t)snprintf(t->req + o, sizeof t->req - o, ",\"%s\":", k);
     json_quote(t->req + o, sizeof t->req - o, v);
 }
+/* by: OPEN, this computer's copy of that set. If it isn't in the file, or another that it knows isn't, they go in: the answer has a "file" then, a new number (renew: always) */
 /* An answer, parsed, or the reason. pipe: what opens the backups goes into keys, in locked memory from the beginning */
-static const char *ask(Op *o, const char *verb, const char *file, Keys *keys, JDoc *d) {
+static const char *ask(Op *o, const char *verb, const char *file, const BkfMine *by, int renew, Keys *keys, JDoc *d) {
     static const char *const codes[] = { "wrong", "other-key", "other-way", "pin", "pin-needed", "pin-unset", "pin-locked", "no-key", "no-touch", "key-unsupported", "key-needed", "password-needed",
                                          "not-set", "newer", "full", "last-way", "no-recovery", "always-pin", "key-out", "changed", "busy", "cancelled" };
     Typed *t = o->t;
@@ -412,18 +459,28 @@ static const char *ask(Op *o, const char *verb, const char *file, Keys *keys, JD
         if (change && o->with_key) snprintf(t->req + k, sizeof t->req - k, ",\"key\":true");
         add(t, "way", o->way);
         add(t, "out", o->out);
-        uint8_t sk[64], pub[32], seed[32];
-        char b[48];
-        memcpy(seed, o->m.seed, 32);
-        crypto_eddsa_key_pair(sk, pub, seed);
-        explicit_bzero(sk, sizeof sk);
-        static const char abc[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        for (int i = 0, q = 0; i < 33; i += 3) {
-            uint32_t v = (uint32_t)pub[i] << 16 | (uint32_t)pub[i + 1] << 8 | (i < 30 ? pub[i + 2] : 0);
-            b[q++] = abc[v >> 18]; b[q++] = abc[v >> 12 & 63]; b[q++] = abc[v >> 6 & 63]; b[q++] = i < 30 ? abc[v & 63] : '=';
-            b[q] = 0;
+        if (!strcmp(verb, "make") || o->what == BKO_JOIN) by = &o->m;
+    } else if (by) {
+        if (!strcmp(o->proof, "recovery")) add(t, "password", t->password);        /* the recovery key is what was typed, and there is a password in it: a new one goes with it */
+        size_t k = strlen(t->req);
+        snprintf(t->req + k, sizeof t->req - k, "%s,\"signers\":[", renew ? ",\"renew\":true" : "");
+        for (int i = 0; i < by->nsigners; i++) {
+            char b[48], q[BKF_NAME * 6 + 8];
+            b64_of(by->signer[i].pub, b);
+            json_quote(q, sizeof q, by->signer[i].name);
+            k = strlen(t->req);
+            snprintf(t->req + k, sizeof t->req - k, "%s{\"key\":\"%s\",\"name\":%s,\"added\":%lld}", i ? "," : "", b, q, by->signer[i].added);
         }
-        if (!strcmp(verb, "make") || o->what == BKO_JOIN) { add(t, "signer", b); add(t, "signerName", computer); }
+        k = strlen(t->req);
+        snprintf(t->req + k, sizeof t->req - k, "]");
+    }
+    if (by) {
+        uint8_t pub[32];
+        char b[48];
+        own_pub(by->seed, pub);
+        b64_of(pub, b);
+        add(t, "signer", b);
+        add(t, "signerName", computer);
     }
     size_t n = strlen(t->req);
     if (n + 2 > sizeof t->req) return "failed";
@@ -516,10 +573,12 @@ static int among(const Keys *k, const uint8_t pub[32]) {
 static const char *save(BkfMine *m, Keys *keys, Op *o) {
     char hex[33];
     bkf_hex(m->s.set, hex);
-    if (top < 0 || bkf_mine_save(top, m)) {
-        fprintf(stderr, "backup: the key set wasn't saved: %s\n", top < 0 ? "no folder" : strerror(errno));
+    int r = top < 0 ? -1 : bkf_mine_save(top, m), e = errno;
+    if (r) {
+        fprintf(stderr, "backup: the key set wasn't saved: %s\n", top < 0 ? "no folder" : strerror(e));
         unlocked(keys);
-        return errno == ENOSPC || errno == EDQUOT ? "no-room" : errno == EEXIST ? "changed" : "failed";
+        errno = e;
+        return r == -2 ? "unsure" : errno == ENOSPC || errno == EDQUOT ? "no-room" : errno == EEXIST ? "changed" : "failed";
     }
     pthread_mutex_lock(&mu);
     Set *s = set_of(hex);
@@ -553,30 +612,60 @@ static int next_one(const char *no) {
     return 0;
 }
 
+/* a file of this computer's set that it doesn't know, and that isn't from before what it has: another computer changed it */
+static int later_one(BkfMine *m, const BkfSet *v) { return !memcmp(v->set, m->s.set, 16) && v->n >= m->s.n && !bkf_had(m, v->sha); }
+
+/* that one doesn't have what opens our backups: something was taken off by both sides, and neither can take up the other's. It isn't in the way of a change any more */
+static void went_apart(const char *hex, const uint8_t sha[32]) {
+    BkfMine c;
+    if (top < 0 || mine_copy(hex, &c)) return;
+    if (!bkf_mine_apart(top, &c, sha)) {
+        pthread_mutex_lock(&mu);
+        Set *s = set_of(hex);
+        if (s && s->mine) { s->m.napart = c.napart; memcpy(s->m.apart, c.apart, sizeof c.apart); }
+        pthread_mutex_unlock(&mu);
+    }
+    bkf_mine_free(&c);
+}
+
 /* Opens this computer's set, and one of the disk's that another computer changed. A later one that has what opens our backups, which only somebody who could
- * open them can have put there, is this computer's from now on. One that this computer doesn't know at all is only open while it is looked at */
+ * open them can have put there, is this computer's from now on. One that this computer doesn't know at all is only open while it is looked at.
+ * Two computers may have changed the set apart, each without what the other did. So this one, and the others it knows, go in what is taken up, in a number above
+ * both: otherwise what they made, and what this one makes from now on, would count for nobody. It is the same with its own, if it was left out before */
 static const char *do_open(Op *o) {
     BkfMine m = { 0 };
-    int have = o->set[0] && !mine_copy(o->set, &m), n = 0;
+    int n = 0;
     BkfSet *v = disk_sets(o->folder, &n);
+    if (!o->set[0]) for (int i = 0; i < n && !o->set[0]; i++) { char hex[33]; bkf_hex(v[i].set, hex); if (bko_is(hex)) snprintf(o->set, sizeof o->set, "%s", hex); }
+    int have = o->set[0] && !mine_copy(o->set, &m);
     const char *why = "not-set";
     Keys *all = locked(sizeof *all);
     if (!all) why = "failed";
     JDoc d;
     for (int i = 0; all && i < n; i++) {
-        if (have && (memcmp(v[i].set, m.s.set, 16) || v[i].n <= m.s.n || bkf_had(&m, v[i].sha))) continue;
+        if (have && !later_one(&m, &v[i])) continue;
         Keys *k = locked(sizeof *k);
-        const char *no = k ? ask(o, "open", v[i].text, k, &d) : "failed";
-        if (!no && have && !among(k, m.s.pub)) { json_free(&d); no = "not-ours"; }
+        /* (from a terminal nothing is written but what is there already: who is in is said in the window) */
+        const char *no = k ? ask(o, "open", v[i].text, have && !o->terminal ? &m : NULL, v[i].n <= m.s.n, k, &d) : "failed";
+        if (!no && have && !among(k, m.s.pub)) { json_free(&d); no = "not-ours"; went_apart(o->set, v[i].sha); }
         if (!no) {
             BkfMine t = { 0 };
             uint8_t was[32];
+            uint32_t wn = m.s.n;
             char hex[33];
+            int lost = 0, made = json_str(d.root, "file") != NULL;
             bkf_hex(v[i].set, hex);
+            BkfSigner *knew = have ? malloc(sizeof m.signer) : NULL;
+            int nknew = m.nsigners;
+            if (knew) memcpy(knew, m.signer, sizeof m.signer);
             if (have) { t = m; memset(&m, 0, sizeof m); memcpy(was, t.s.sha, 32); }
-            if (learn(d.root, v[i].text, &t)) no = "failed";
-            else if (have) { if (!remember(&t, was)) no = save(&t, k, o); else { unlocked(k); no = "failed"; } }
-            else {
+            if ((have && !knew) || learn(d.root, made ? NULL : v[i].text, &t)) no = "failed";
+            else if (have) {
+                for (int q = 0; q < nknew; q++) lost |= !signs(&t, knew[q].pub);
+                if (outside(&t) || t.s.n <= wn || (o->terminal && lost)) no = "in-window";
+                else if (remember(&t, was) || (made && remember(&t, v[i].sha))) no = "failed";
+                if (!no) no = save(&t, k, o); else unlocked(k);
+            } else {
                 pthread_mutex_lock(&mu);
                 Set *s = set_of(hex);
                 if (!s) s = set_new(hex);
@@ -585,6 +674,7 @@ static const char *do_open(Op *o) {
                 else { unlocked(k); no = "full"; }
                 pthread_mutex_unlock(&mu);
             }
+            free(knew);
             bkf_mine_free(&t);
             json_free(&d);
             why = no;
@@ -596,12 +686,14 @@ static const char *do_open(Op *o) {
         if (!next_one(no)) break;                                   /* (the one the person knows may be ours, from before the change) */
     }
     if (have && all && next_one(why)) {
-        const char *no = ask(o, "open", m.s.text, all, &d);
+        const char *no = ask(o, "open", m.s.text, o->terminal ? NULL : &m, 0, all, &d);
         bko_point(2);
         if (!no && !among(all, m.s.pub)) { no = "failed"; json_free(&d); }
         if (!no) {
-            int stale = !m.nnames;                                  /* a cut left the names unknown */
-            if (learn(d.root, m.s.text, &m)) no = "failed";
+            int made = json_str(d.root, "file") != NULL, stale = made || !m.nnames;       /* a cut left the names unknown */
+            uint8_t was[32];
+            memcpy(was, m.s.sha, 32);
+            if (learn(d.root, made ? NULL : m.s.text, &m) || (made && remember(&m, was))) no = "failed";
             json_free(&d);
             if (!no && stale) { no = save(&m, all, o); all = NULL; }
             else if (!no) {
@@ -630,14 +722,28 @@ static const char *do_join(Op *o) {
     if (n && k) {
         char hex[33];
         bkf_hex(v[0].set, hex);
-        why = bko_is(hex) ? "joined" : ask(o, "open", v[0].text, k, &d);
+        /* There may be a folder of this set here that can't be used, whose key files are damaged. It says which ones this computer had: the highest one on the disk may
+         * be one that it replaced, with a password or a key that shouldn't open anything any more. The one to go on with is the highest that it never had */
+        int was = bko_unread(hex) ? BKF_UNREAD : bko_is(hex) ? 0 : bkf_mine_rest(top, hex, &o->m), old, use = pick(&o->m, v, n, &old);
+        why = was == BKF_UNREAD ? "unread" : bko_is(hex) ? "joined" : old && !o->replaced ? "replaced" : NULL;
+        if (!why) why = ask(o, "open", v[use].text, NULL, 0, k, &d);
         if (!why) {
             json_free(&d);
-            if (bkc_random(o->m.seed, 32)) why = "failed";
-            else if (!(why = ask(o, "change", v[0].text, NULL, &d))) {
-                if (learn(d.root, NULL, &o->m) || !among(k, o->m.s.pub) || remember(&o->m, v[0].sha)) why = "failed";
+            /* it goes on signing with the same key as before, when that is whole; when it isn't, the folder is put aside, and nothing of it is deleted */
+            char aside[80];
+            snprintf(aside, sizeof aside, "%s.damaged-%lld", hex, (long long)time(NULL));
+            o->m.partial |= o->lost;
+            if (was && bkc_random(o->m.seed, 32)) why = "failed";
+            else if (!(why = ask(o, "change", v[use].text, NULL, 0, NULL, &d))) {
+                if (learn(d.root, NULL, &o->m) || !among(k, o->m.s.pub) || remember(&o->m, v[use].sha)) why = "failed";
                 json_free(&d);
-                if (!why) { snprintf(o->done_set, 33, "%s", hex); why = save(&o->m, k, o); k = NULL; }
+                if (!why && was == -1 && bkf_mine_aside(top, hex, aside)) why = "failed";
+                if (!why) {
+                    snprintf(o->done_set, 33, "%s", hex);
+                    why = save(&o->m, k, o);
+                    k = NULL;
+                    if (why && was == -1) bkf_mine_aside(top, aside, hex);        /* (when a new one was begun there, it stays aside) */
+                }
             }
         }
     }
@@ -645,6 +751,81 @@ static const char *do_join(Op *o) {
     for (int i = 0; i < n; i++) bkf_free(&v[i]);
     free(v);
     return why;
+}
+
+/* Does a folder of a disk that is in have this set changed by another computer? The one of the question first, and then every one with backups: it may be a folder
+ * that no destination of this computer uses. A disk that is away can't be asked, so two may still go apart, and do_open puts them together */
+static int elsewhere(Op *o, BkfSet *found) {
+    char (*at)[4096] = calloc(BKO_PLACES + 1, sizeof *at);
+    int na = 0, hit = -1;
+    if (!at) return 0;
+    if (o->folder[0]) memcpy(at[na++], o->folder, sizeof o->folder);
+    if (places) na += places(at + na, BKO_PLACES);
+    for (int k = 0; k < na && hit < 0 && !gone(o); k++) {
+        int n = 0;
+        BkfSet *v = disk_sets(at[k], &n);
+        for (int i = 0; i < n; i++) if (hit < 0 && later_one(&o->m, &v[i]) && !bkf_apart(&o->m, v[i].sha)) { hit = k; *found = v[i]; } else bkf_free(&v[i]);
+        free(v);
+    }
+    if (hit >= 0) {
+        static const char *const kinds[] = { "", "password", "key", "both", "recovery" };
+        char t[sizeof o->there], hex[33];
+        bkf_hex(found->set, hex);
+        size_t k = (size_t)snprintf(t, sizeof t, "{\"id\":\"%s\",\"n\":%u,\"mode\":\"%s\",\"ways\":[", hex, found->n, kinds[found->mode]);
+        for (int i = 0; i < found->nw; i++) k += (size_t)snprintf(t + k, sizeof t - k, "%s{\"kind\":\"%s\",\"pin\":%s}", i ? "," : "", kinds[found->w[i].kind], found->w[i].pin ? "true" : "false");
+        snprintf(t + k, sizeof t - k, "]}");
+        pthread_mutex_lock(&mu);
+        memcpy(where, at[hit], sizeof where);
+        memcpy(o->where, where, sizeof where);
+        memcpy(o->there, t, sizeof t);
+        pthread_mutex_unlock(&mu);
+    }
+    free(at);
+    return hit >= 0;
+}
+
+/* the same ways, one by one: what was changed is who may sign, or nothing that the person has to look at before going on */
+static int same_ways(const BkfSet *a, const BkfSet *b) {
+    int r = a->mode == b->mode && a->nw == b->nw;
+    for (int i = 0; r && i < a->nw; i++) {
+        int n = 0;
+        for (int k = 0; k < b->nw; k++) n += a->w[i].kind == b->w[k].kind && a->w[i].pin == b->w[k].pin && !strcmp(a->w[i].id, b->w[k].id);
+        r = n > 0;
+    }
+    return r;
+}
+/* Before a change: what other computers changed in it, as far as the disks that are in say. When one only joined, that is taken along, with what the person has just
+ * proved; anything else is "changed": it is opened first, and looked at. NULL: o->m is what the change is made on. Nothing is saved here */
+static const char *take_along(Op *o) {
+    BkfSet v;
+    for (int i = 0; i < BKF_FILES && elsewhere(o, &v); i++) {
+        if (!same_ways(&o->m.s, &v)) { bkf_free(&v); return "changed"; }
+        Keys *k = locked(sizeof *k);
+        JDoc d;
+        uint8_t was[32];
+        const char *no = k ? ask(o, "open", v.text, &o->m, v.n <= o->m.s.n, k, &d) : "failed";
+        if (!no) {
+            int made = json_str(d.root, "file") != NULL;
+            memcpy(was, o->m.s.sha, 32);
+            if (!among(k, o->m.s.pub)) { no = "not-ours"; went_apart(o->set, v.sha); bkf_mine_apart(-1, &o->m, v.sha); }
+            else if (learn(d.root, made ? NULL : v.text, &o->m) || remember(&o->m, was) || (made && remember(&o->m, v.sha))) no = "failed";
+            json_free(&d);
+        }
+        unlocked(k);
+        bkf_free(&v);
+        if (no && !strcmp(no, "not-ours")) continue;                /* nothing of it can be taken, and it isn't in the way */
+        if (no && next_one(no) && strcmp(no, "failed")) {           /* what was typed is right here and not there: it was changed. Or it is wrong in both */
+            const char *own = (k = locked(sizeof *k)) ? ask(o, "open", o->m.s.text, NULL, 0, k, &d) : "failed";
+            if (!own) { json_free(&d); own = "changed"; }
+            unlocked(k);
+            return own;
+        }
+        if (no) return no;
+    }
+    pthread_mutex_lock(&mu);
+    o->where[0] = where[0] = 0;
+    pthread_mutex_unlock(&mu);
+    return NULL;
 }
 
 /* a new set, or the one there is changed: made in memory. NULL: o->m has it, and o->recovery the new key when there is one */
@@ -660,14 +841,10 @@ static const char *do_make(Op *o) {
         bkf_hex(o->m.s.sha + 16, now + 32);
         if (o->seen[0] && strcmp(o->seen, now)) return "changed";       /* the person was looking at another one */
         /* another computer changed it, and a disk that is here has that: it is opened first, or there would be two */
-        int n = 0, later = 0;
-        BkfSet *v = disk_sets(o->folder, &n);
-        for (int i = 0; i < n; i++) { later |= !memcmp(v[i].set, o->m.s.set, 16) && v[i].n >= o->m.s.n && !bkf_had(&o->m, v[i].sha); bkf_free(&v[i]); }
-        free(v);
-        if (later) return "changed";
+        if ((why = take_along(o))) return why;
         memcpy(was, o->m.s.sha, 32);
     } else if (bkc_random(o->m.seed, 32)) return "failed";
-    if ((why = ask(o, change ? "change" : "make", change ? o->m.s.text : NULL, NULL, &d))) return why;
+    if ((why = ask(o, change ? "change" : "make", change ? o->m.s.text : NULL, NULL, 0, NULL, &d))) return why;
     const char *rec = json_str(d.root, "recovery");
     if (learn(d.root, NULL, &o->m) || (change && remember(&o->m, was)) || (rec && strlen(rec) != 47) || (!change && !rec)) why = "failed";
     if (!why && rec) {
@@ -748,6 +925,8 @@ int bko_ask(const BkoAsk *a) {
     o->what = a->what;
     o->with_key = a->with_key;
     o->terminal = a->terminal;
+    o->lost = a->lost;
+    o->replaced = a->replaced;
     int m = word(o->mode, a->mode, modes), p = word(o->proof, a->proof, proofs), c = word(o->change, a->change, changes);
     snprintf(o->set, sizeof o->set, "%s", a->set ? a->set : "");
     snprintf(o->key_name, sizeof o->key_name, "%.*s", BKF_NAME - 1, a->key_name ? a->key_name : "");
@@ -848,12 +1027,14 @@ void bko_cancel(int id) {
     if (told) tell();
 }
 char *bko_op_json(void) {
-    char *s = malloc(512);
-    if (!s) return NULL;
+    const size_t cap = 4096 * 6 + 600;
+    char *s = malloc(cap), *q = malloc(cap);
+    if (!s || !q) { free(s); free(q); return NULL; }
     pthread_mutex_lock(&mu);
-    if (!op) snprintf(s, 512, "null");
-    else snprintf(s, 512, "{\"id\":%d,\"st\":\"%s\",\"left\":%d,\"way\":\"%s\",\"code\":\"%s\",\"recovery\":\"%s\",\"set\":\"%s\"}", op->id, op->st, op->left, op->at, op->code, op->ready ? op->recovery : "", op->done_set);
+    if (!op) snprintf(s, cap, "null");
+    else { json_quote(q, cap, op->where); snprintf(s, cap, "{\"id\":%d,\"st\":\"%s\",\"left\":%d,\"way\":\"%s\",\"code\":\"%s\",\"recovery\":\"%s\",\"set\":\"%s\",\"where\":%s,\"later\":%s}", op->id, op->st, op->left, op->at, op->code, op->ready ? op->recovery : "", op->done_set, q, op->there[0] ? op->there : "null"); }
     pthread_mutex_unlock(&mu);
+    free(q);
     return s;
 }
 
@@ -871,14 +1052,12 @@ char *bko_sets_json(void) {
         const BkfMine *m = &t->m;
         if (!t->used) continue;
         double left = !t->keys ? 0 : t->keys->refs > 1 ? BKO_OPEN_S : t->keys->until - now;
-        uint8_t sk[64], pub[32], seed[32];
-        memcpy(seed, m->seed, 32);
-        crypto_eddsa_key_pair(sk, pub, seed);
-        explicit_bzero(sk, sizeof sk);
+        uint8_t pub[32];
+        own_pub(m->seed, pub);
         char sha[65];
         bkf_hex(m->s.sha, sha);
         bkf_hex(m->s.sha + 16, sha + 32);
-        ADD("%s{\"id\":\"%s\",\"sha\":\"%s\",\"n\":%u,\"mode\":\"%s\",\"made\":%lld,\"mine\":%s,\"open\":%.0f,\"ways\":[", k++ ? "," : "", t->hex, sha, m->s.n, kinds[m->s.mode], m->made, t->mine ? "true" : "false", left > 0 ? left : 0);
+        ADD("%s{\"id\":\"%s\",\"sha\":\"%s\",\"n\":%u,\"mode\":\"%s\",\"made\":%lld,\"mine\":%s,\"outside\":%s,\"open\":%.0f,\"ways\":[", k++ ? "," : "", t->hex, sha, m->s.n, kinds[m->s.mode], m->made, t->mine ? "true" : "false", t->mine && !signs(m, pub) ? "true" : "false", left > 0 ? left : 0);
         for (int w = 0; w < m->s.nw; w++) {
             json_quote(q, sizeof q, w < m->nnames ? m->name[w].name : "");
             ADD("%s{\"kind\":\"%s\",\"id\":\"%s\",\"pin\":%s,\"name\":%s,\"added\":%lld%s}", w ? "," : "", kinds[m->s.w[w].kind], m->s.w[w].id, m->s.w[w].pin ? "true" : "false", q, w < m->nnames && m->name[w].added > 0 ? m->name[w].added : 0, w < m->nnames && m->name[w].added < 0 ? ",\"odd\":true" : "");
@@ -898,6 +1077,33 @@ char *bko_sets_json(void) {
     return s;
 }
 
+void bko_places(int (*fn)(char (*out)[4096], int max)) { places = fn; }
+int  bko_where(const char *folder) { pthread_mutex_lock(&mu); int r = where[0] && !strcmp(where, folder); pthread_mutex_unlock(&mu); return r; }
+
+/* one of the folder's. What bkf_mine_load says: BKF_UNREAD, it is still not known what it has */
+static int set_load(const char *hex) {
+    BkfMine m;
+    int r = top < 0 ? -1 : bkf_mine_load(top, hex, &m), at;
+    if (r == BKF_UNREAD) fprintf(stderr, "backup: how the backups of %s open couldn't be read on this computer: %s\n", hex, strerror(errno));
+    if (!r && !m.nsigners) {                /* known.json was damaged or lost: this one may sign, and the others are known when it is opened */
+        own_pub(m.seed, m.signer[0].pub);
+        m.nsigners = 1;
+        fprintf(stderr, "backup: known.json of %s was damaged or wasn't there: which keys were replaced isn't all known any more\n", hex);
+    }
+    pthread_mutex_lock(&mu);
+    at = unread_i(hex);
+    if (r != BKF_UNREAD && at >= 0) unread[at][0] = 0;
+    for (int i = 0; r == BKF_UNREAD && at < 0 && i < BKO_SETS; i++) if (!unread[i][0]) { snprintf(unread[i], sizeof unread[i], "%s", hex); at = i; }
+    if (!r) {
+        Set *s = set_of(hex);
+        if (s && s->mine) bkf_mine_free(&m);        /* somebody else was first */
+        else if (s || (s = set_new(hex))) { bkf_mine_free(&s->m); s->m = m; s->mine = 1; }
+        else bkf_mine_free(&m);
+    }
+    pthread_mutex_unlock(&mu);
+    return r;
+}
+
 void bko_start(const char *home, const char *name, void (*fn)(void)) {
     static const char *const parts[] = { ".local", "share", "lordos", "backup" };
     pthread_condattr_t a;
@@ -907,6 +1113,7 @@ void bko_start(const char *home, const char *name, void (*fn)(void)) {
     news = fn;
     snprintf(computer, sizeof computer, "%.63s", name);
     int dir = open(home, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    memset(unread, 0, sizeof unread);
     for (size_t i = 0; i < 4 && dir >= 0; i++) {
         mkdirat(dir, parts[i], 0700);
         int in = openat(dir, parts[i], O_RDONLY | O_DIRECTORY | O_CLOEXEC | (i == 3 ? O_NOFOLLOW : 0));
@@ -918,10 +1125,8 @@ void bko_start(const char *home, const char *name, void (*fn)(void)) {
     int fd = top >= 0 ? openat(top, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC) : -1;
     DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
     for (struct dirent *e; d && (e = readdir(d));) {
-        BkfMine m;
-        if (strlen(e->d_name) != 32 || bkf_mine_load(top, e->d_name, &m)) continue;
-        Set *s = set_new(e->d_name);
-        if (s) { s->m = m; s->mine = 1; } else bkf_mine_free(&m);
+        uint8_t set[16];
+        if (strlen(e->d_name) == 32 && !bkf_unhex(e->d_name, set)) set_load(e->d_name);
     }
     if (d) closedir(d);
     vc_set_backup_hook(on_vault);

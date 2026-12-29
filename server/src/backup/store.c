@@ -477,7 +477,10 @@ static int use_peek(int bdir, const char *id, const BkSealed *k, Use *u) {
     int fd = plain(bdir, name, &st);
     ssize_t n = fd < 0 ? -1 : pread(fd, b, sizeof b, 0);
     if (fd >= 0) close(fd);
-    return n <= 0 || use_in(b, (size_t)n, k, u) || strcmp(u->id, id) ? -1 : 0;
+    if (n < 0) return -1;
+    if (n && !use_in(b, (size_t)n, k, u) && !strcmp(u->id, id)) return 0;
+    errno = EBADMSG;
+    return -1;
 }
 
 static int by_id(const void *a, const void *b) { return strcmp(a, b); }
@@ -1491,6 +1494,67 @@ static void lists_sweep(int bdir) {
     }
     closedir(d);
 }
+#define DAMAGED "damaged"               /* in the state: the ids of the .use that stopped the last bst_thin because they aren't whole */
+/* its first line says that it is of a version that this LordOS doesn't know: it isn't damaged, whatever is made of the rest, and nobody is told to delete it */
+static int other_version(int bdir, const char *id) {
+    static const char L[] = "LordOS backup ";
+    char name[BK_ID_LEN + 8], b[sizeof L + 10];
+    struct stat st;
+    snprintf(name, sizeof name, "%s.use", id);
+    int fd = plain(bdir, name, &st);
+    ssize_t n = fd < 0 ? -1 : pread(fd, b, sizeof b - 1, 0);
+    if (fd >= 0) close(fd);
+    if (n < (ssize_t)sizeof L || memcmp(b, L, sizeof L - 1)) return 0;
+    b[n] = 0;
+    const char *v = b + sizeof L - 1;
+    size_t d = strspn(v, "0123456789");
+    return d && v[d] == '\n' && !(d == 1 && *v == '2');
+}
+enum { HEAD_BAD = 1, HEAD_OTHER };
+/* its head can't be read, whoever made it: damaged, or of another version. 0: it can, or not now */
+static int head_bad(int bdir, const char *id, Use *u) {
+    errno = 0;
+    if (!use_peek(bdir, id, NULL, u) || (errno && errno != EBADMSG)) return 0;
+    return other_version(bdir, id) ? HEAD_OTHER : HEAD_BAD;
+}
+int bst_damaged(int mfd, const BkSealed *k, char (*out)[BK_ID_LEN], int max, int *newer, int *unsigned_) {
+    int bdir = sub(mfd, "backups", 0), n = 0;
+    int st = k->state ? open(k->state, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) : -1;
+    char (*ids)[BK_ID_LEN] = malloc(BK_MAX_SNAPS * sizeof *ids);
+    Use *u = malloc(sizeof *u);
+    size_t len = 0;
+    char *t = st >= 0 ? whole(st, DAMAGED, FILE_READ, &len) : NULL;
+    int c = ids && u && bdir >= 0 ? use_ids(bdir, ids, BK_MAX_SNAPS) : 0;
+    *unsigned_ = *newer = 0;
+    for (int i = 0; i < c; i++) {
+        int head = head_bad(bdir, ids[i], u);
+        *unsigned_ += head != 0;
+        *newer += head == HEAD_OTHER;
+        char line[BK_ID_LEN + 1];
+        snprintf(line, sizeof line, "%s\n", ids[i]);
+        if (head != HEAD_OTHER && (head || (t && strstr(t, line))) && n < max) memcpy(out[n++], ids[i], BK_ID_LEN);
+    }
+    free(t); free(u); free(ids);
+    if (st >= 0) close(st);
+    if (bdir >= 0) close(bdir);
+    return n;
+}
+int bst_opens(int mfd, const BkSealed *k, const char *id) {
+    int bdir = sub(mfd, "backups", 0), r = 0;
+    Use *u = malloc(sizeof *u);
+    char name[BK_ID_LEN + 8];
+    size_t n;
+    uint8_t h[32];
+    if (u && bdir >= 0 && bk_id_valid(id) && !use_peek(bdir, id, k, u) && (!k || u->trusted)) {
+        snprintf(name, sizeof name, "%s.list", id);
+        char *b = whole(bdir, name, FILE_READ, &n);
+        if (b) { sha256(b, n, h); r = n == u->list_size && !memcmp(h, u->list_sha, 32); }
+        free(b);
+    }
+    free(u);
+    if (bdir >= 0) close(bdir);
+    return r;
+}
 static int thin_one(int bdir, int data, const char *id, const Table *hold, Thin *v) {
     size_t n;
     char *b = use_file(bdir, id, NULL, &v->u, &n);
@@ -1536,14 +1600,23 @@ static int thin(int mfd, int bdir, int data, const BkSealed *k, time_t now, uint
     for (int i = 0; i < n && v->sweep; i++) v->keep[i] = 2;
     for (int i = 0; i < n; i++) more += !v->keep[i];
     if (!more && !hold && !v->sweep && (!need || room(mfd) >= need) && st >= 0 && faccessat(st, "sweep", F_OK, AT_SYMLINK_NOFOLLOW)) return 0;
-    /* who uses each piece: everybody, whoever they are. One that can't be read may use any */
+    /* who uses each piece: everybody, whoever they are. One that can't be read may use any. The damaged ones are written down, all of them, for the person to be told:
+     * until they are deleted or whole again no room is freed here */
+    Buf dam = { 0 };
+    int bad = 0;
     for (int i = 0; i < all; i++) {
         size_t len;
+        if (bk_stop()) { free(dam.p); return -1; }      /* not all of them were looked at: what was known of the damaged ones stays */
+        errno = 0;
         char *b = use_file(bdir, v->ids[i], NULL, &v->u, &len);
-        int bad = bk_stop() || !b || use_pieces(b, len, &v->u, refs_more, &v->t2);
+        if (b && !use_pieces(b, len, &v->u, refs_more, &v->t2)) { free(b); continue; }
+        if (b ? errno != ENOMEM : errno == EBADMSG && !other_version(bdir, v->ids[i])) addf(&dam, "%s\n", v->ids[i]);
         free(b);
-        if (bad) return -1;
+        bad = 1;
     }
+    if (st >= 0) { if (dam.n && !dam.bad) file_put(st, DAMAGED, dam.p, dam.n); else if (!bad) del(st, DAMAGED); }
+    free(dam.p);
+    if (bad) return -1;
     if (st >= 0) file_put(st, "sweep", "", 0);      /* if this is cut, there is something to look for */
     for (int i = 0; i < n; i++) if (!v->keep[i] && !bk_stop() && !thin_one(bdir, data, v->ids[v->at[i]], hold, v)) { gone++; v->keep[i] = -1; }
     pieces_sweep(data, &v->t2, hold);

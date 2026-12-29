@@ -26,21 +26,31 @@
 
 void  bko_start(const char *home, const char *computer, void (*news)(void));
 void  bko_lock(void);                   /* everything that is open, and a question that is going on */
-/* [{ "id", "n", "mode", "made", "mine", "ways": [{ "kind", "pin", "name", "added" }], "computers": [{ "name", "added", "this" }], "open": seconds left or 0 }]; new memory */
+/* [{ "id", "n", "mode", "made", "mine", "outside", "ways": [{ "kind", "pin", "name", "added" }], "computers": [{ "name", "added", "this" }], "open": seconds left or 0 }]; new memory */
 char *bko_sets_json(void);
 int   bko_is(const char *hex);          /* 1: this computer can make backups with that set; 0 */
 int   bko_is_open(const char *hex);
+/* 1: this computer has it and isn't among the ones that may sign with it: another one changed it without knowing of this one. bko_use answers EKEYREJECTED to BKO_TO_MAKE */
+int   bko_outside(const char *hex);
+/* 1: this computer's copy of that set couldn't be read, nor now: the disk or the memory failed. It isn't known what it has, so nothing is made with it nor over it */
+int   bko_unread(const char *hex);
 
 /* For one run, one restore or one look: in locked memory of its own but for what opens them, which is the set's and is wiped under it by bko_lock: then *stop
- * is 1. job and state: as store.h, and they have to last. NULL: errno ENOENT this computer has no such set, EACCES it isn't open and `open` was asked */
+ * is 1. job and state: as store.h, and they have to last. NULL: errno EIO bko_unread, ENOENT this computer has no such set, EACCES it isn't open and BKO_OPENED was asked,
+ * EKEYREJECTED for BKO_TO_MAKE: this computer isn't among those that may sign, so nobody would list what it makes. Opening them puts it there again */
+enum { BKO_TO_MAKE = 0, BKO_OPENED, BKO_TO_LIST };
 typedef struct BkoUse { BkSealed k; volatile int *stop; } BkoUse;
 BkoUse *bko_use(const char *hex, const char *job, const char *state, int open);
 void    bko_done(BkoUse *u);
 /* the set's file onto a disk's folder: bkf_put, with its answers; whoever calls has its lock */
 int     bko_put(const char *hex, int dir, int *others);
 /* what a disk's folder has (bkf_list), against this computer's: 1 bko_put has something to do there. *later: the place in v of one that was changed on another
- * computer and that this one doesn't know, or -1 */
-int     bko_look(const char *hex, const BkfSet *v, int n, int *later);
+ * computer and that this one doesn't know, or -1. *doubt: that of one from before what it has, when this computer lost part of its record of which ones it had
+ * itself, or -1: it may be one that was replaced here, whose keys would open what was made until then */
+int     bko_look(const char *hex, const BkfSet *v, int n, int *later, int *doubt);
+/* a set that this computer hasn't: which of a disk's files (bkf_list, the highest first; n > 0) it would go on with. When its own copy was lost or damaged, what is
+ * left of it says which ones it replaced: they aren't taken. *replaced: there is no other one, and it is v[0]. -1: what is here can't be read now */
+int     bko_pick(const char *hex, const BkfSet *v, int n, int *replaced);
 int     bko_sha(const char *hex, uint8_t sha[32]);      /* of the file of now: what was put. 0 */
 
 /* ---- questions ---- */
@@ -52,6 +62,8 @@ typedef struct {
     const char *set;                    /* CHANGE and OPEN: which one. JOIN: "" */
     const char *folder;                 /* a folder of a disk whose key files are looked at too, or NULL. JOIN: that one's */
     int with_key;                       /* MODE: with one more security key */
+    int replaced;                       /* JOIN: the person said yes to one that was replaced on this computer (the answer "replaced") */
+    int lost;                           /* JOIN: this computer was making backups there, so it had a copy of the set, and it is gone */
     int terminal;                       /* OPEN: asked for from one. Only with a password or the recovery key, and nothing is open until bko_accept */
     const char *key_name;
     /* CHANGE. way: REMOVE's. out: the ones that are left out, that were lost or stolen, with commas; the others go on. Each by its BkfWay.id, never by its place. seen: the
@@ -67,8 +79,13 @@ void  bko_cancel(int id);               /* nothing changes; one that is being sa
 int      bko_accept(int id);
 unsigned bko_from_terminal(void);
 void     bko_told(unsigned n);          /* the person was told up to that one */
-/* { "id", "st", "left", "way", "code", "recovery", "set" } or "null"; new memory, to be wiped by who frees it. st: work, insert, touch (left: how many more after this
- * one), recovery (shown, nothing written yet), confirm (bko_accept), saving, done, error (code; way: which one "key-out" speaks of, by its id, or "") */
+/* { "id", "st", "left", "way", "code", "recovery", "set", "where" } or "null"; new memory, to be wiped by who frees it. st: work, insert, touch (left: how many more after this
+ * one), recovery (shown, nothing written yet), confirm (bko_accept), saving, done, error (code; way: which one "key-out" speaks of, by its id, or ""; where: with "changed", the
+ * folder of a disk with what another computer changed, or "") */
 char *bko_op_json(void);
+int   bko_where(const char *folder);    /* 1 if it was the last `where`: that one may be opened */
+/* every folder with encrypted backups of the disks that are in, for a change to look at; from a question's thread */
+#define BKO_PLACES 64
+void  bko_places(int (*fn)(char (*out)[4096], int max));
 
 #endif

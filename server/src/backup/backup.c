@@ -134,7 +134,8 @@ typedef struct { uint8_t key[BKC_KEY], run[BKC_KEY], chk[BKC_KEY]; char pass[256
 static Secret secrets[DESTS_MAX + 32];      /* 32: removed ones that somebody still holds */
 static char secret_used[DESTS_MAX + 32];
 
-typedef struct { int is, ours, open; dev_t dev; ino_t ino; struct timespec t; } SealedRead;
+typedef struct { int is, ours, open; dev_t dev; ino_t ino; struct timespec t, dam; } SealedRead;
+#define DAMAGED_SHOWN 20                   /* damaged backups named in the status */
 
 /* A destination: a job on a disk */
 typedef struct Dest {
@@ -168,6 +169,12 @@ typedef struct Dest {
         char (*ids)[BK_ID_LEN], real[PATH_MAX];     /* the backups, oldest first, and their folder's real path */
         double used;                        /* keyed: what its folder takes */
         int nothers;                        /* keyed: backups there that no computer of the set signed */
+        int ndamaged;                       /* keyed: the ones that aren't whole. While there is one no room is freed there */
+        char damaged[DAMAGED_SHOWN][BK_ID_LEN];
+        uint32_t opens;                     /* of those, by their bits, the ones that something can still be restored of */
+        int newer;                          /* keyed: made by a LordOS that this one doesn't know yet: no room is freed there either */
+        int replaced;                       /* keyed: "later" is one that this computer replaced: its copy was damaged, and there is no other one */
+        int older;                          /* keyed: a set from before that may be one that was replaced here (bko_look's doubt) */
         BkjFound later;                     /* keyed: a set there that isn't this computer's (later.set) */
         SealedRead read;                    /* keyed: what its list was read from (look_sealed) */
         BkjFound *found;                    /* the folders with backups on that disk, its own too (docs/BACKUP-JOBS.md 16.3) */
@@ -322,6 +329,7 @@ static void check_go(void);
 static void check_forget(Dest *d);
 static void threads_go(void);
 static long look(Dest *d);
+static int key_places(char (*out)[PATH_MAX], int max);
 static void keys_news(void);
 
 /* ---- the destinations (all with mu held) ---- */
@@ -359,7 +367,7 @@ static int keyed(const Dest *d) { return d->keys[0] != 0; }
 /* (with mu held; of one that is gone nothing is known but that nothing is written there) */
 static int only(const Dest *d) { return d->gone || d->cf->only; }
 static int restores(const Dest *d) { return only(d) || (keyed(d) && !d->ours); }
-static const char *restores_why(const Dest *d) { return only(d) ? "backup.restoreOnly" : "backup.notJoined"; }
+static const char *restores_why(const Dest *d) { return only(d) ? "backup.restoreOnly" : d->disk.why ? d->disk.why : "backup.notJoined"; }
 static int want_enc(const Dest *d) { return d->enc || d->cf->encrypt; }
 /* Are they encrypted, or was it only asked for? For what is shown and what can be done about it, never for what may be written or
  * restored: that is want_enc, which only the person takes back, and only where they were never seen encrypted (sealed) */
@@ -909,14 +917,22 @@ static char (*list_of(const char *machine, int *n))[BK_ID_LEN] {
 
 /* the same of a folder whose backups open with a key set: the ones that a computer of the set signed, when this one knows which they are; else what the names say,
  * which is only shown. -1: it can't be read, and what was known stays */
-static char (*list_sealed(const Dest *d, int fd, int *n, int *others))[BK_ID_LEN] {
+static char (*list_sealed(const Dest *d, int fd, int *n, int *others, int *ndam, char (*dam)[BK_ID_LEN], uint32_t *opens, int *newer))[BK_ID_LEN] {
     char (*ids)[BK_ID_LEN] = malloc(BK_MAX_SNAPS * sizeof *ids);
-    BkoUse *u = bko_use(d->keys, d->folder, NULL, 0);
-    if (!u) u = bko_use(d->keys, d->folder, NULL, 1);
+    BkoUse *u = bko_use(d->keys, d->folder, NULL, BKO_TO_LIST);
+    if (!u) u = bko_use(d->keys, d->folder, NULL, BKO_OPENED);
     BstOne *all = u ? malloc(BK_MAX_SNAPS * sizeof *all) : NULL;
     *others = 0;
     *n = !ids || (u && !all) ? -1 : u ? bst_list(fd, &u->k, all, BK_MAX_SNAPS, others) : bst_names(fd, ids, BK_MAX_SNAPS);
     for (int i = 0; u && i < *n; i++) memcpy(ids[i], all[i].id, BK_ID_LEN);
+    if (ndam) {
+        const BkSealed any = { .state = d->kstate };
+        int in_others;
+        *ndam = bst_damaged(fd, &any, dam, DAMAGED_SHOWN, newer, &in_others);
+        *opens = 0;
+        for (int i = 0; i < *ndam; i++) *opens |= (uint32_t)bst_opens(fd, u ? &u->k : NULL, dam[i]) << i;
+        if (u) *others -= in_others < *others ? in_others : *others;
+    }
     free(all);
     bko_done(u);
     if (*n > 0) return ids;
@@ -928,33 +944,39 @@ static char (*list_now(const Dest *d, const char *at, int *n))[BK_ID_LEN] {
     char p[BK_AT];
     if (!keyed(d)) return list_of(at, n);
     *n = 0;
-    char (*ids)[BK_ID_LEN] = (fd = bk_open(at, 0, p)) >= 0 ? list_sealed(d, fd, n, &others) : NULL;
+    char (*ids)[BK_ID_LEN] = (fd = bk_open(at, 0, p)) >= 0 ? list_sealed(d, fd, n, &others, NULL, NULL, NULL, NULL) : NULL;
     if (fd >= 0) close(fd);
     return ids;
 }
 
 /* The rest of a look at one of those: its list, what it takes, and its key set, which is put there again when it changed here since (a change of how
  * they open gets to each disk like this; never over one that another computer changed: that one is told, and only opening it says whose it is) */
-typedef struct { char (*ids)[BK_ID_LEN]; int n, others, same; double used; BkjFound later; const char *why; SealedRead read; } Sealed;
+typedef struct { char (*ids)[BK_ID_LEN]; int n, others, same, older, ndamaged, newer, replaced; char damaged[DAMAGED_SHOWN][BK_ID_LEN]; uint32_t opens; double used; BkjFound later; const char *why; SealedRead read; } Sealed;
 /* (without mu: nothing of its settings is read here. writes: this computer writes there, asked with mu right before) */
 static void look_sealed(Dest *d, int fd, int writes, const SealedRead *was, Sealed *o) {
     BkfSet v[BKF_FILES];
     struct stat st;
-    int n = bkf_list(fd, v, BKF_FILES), at = -1, other = 0;
+    int n = bkf_list(fd, v, BKF_FILES), at = -1, doubt = -1, other = 0, unread = bko_unread(d->keys);
     SealedRead *q = &o->read;
     q->ours = bko_is(d->keys);
     q->open = bko_is_open(d->keys);
     for (int i = 0; i < n; i++) { char hex[33]; bkf_hex(v[i].set, hex); other |= strcmp(hex, d->keys) != 0; }
     if (other) o->why = "backup.keysOther";
     else if (q->ours) {
-        if (bko_look(d->keys, v, n, &at) && n >= 0 && writes && !bk_lock(fd)) {
+        if (bko_look(d->keys, v, n, &at, &doubt) && n >= 0 && writes && !bk_lock(fd)) {
             gate(d);                    /* and again at each thing it writes: it may have been removed, or only restore, since */
             if (bko_put(d->keys, fd, NULL) < 0 && errno != ECANCELED) fprintf(stderr, "backup: the key set wasn't written on a destination: %s\n", strerror(errno));
             gate(NULL);
             flock(fd, LOCK_UN);
         }
-    } else if (n > 0) at = 0;
-    else if (n == 0) o->why = "backup.keysGone";
+        o->older = doubt >= 0;
+        if (writes && bko_outside(d->keys)) o->why = "backup.keysLeftOut";      /* (said before a backup fails for it) */
+    } else if (n > 0) {
+        at = bko_pick(d->keys, v, n, &o->replaced);
+        if (unread || at < 0) o->why = "backup.keysUnread";
+        else if (writes) o->why = "backup.keysLost";         /* it was making backups there: it had a copy, and it is gone. Opening them there gives it back */
+    }
+    else if (n == 0) o->why = unread ? "backup.keysUnread" : "backup.keysGone";
     if (at >= 0) {
         snprintf(o->later.set, sizeof o->later.set, "%s", d->keys);
         o->later.kn = v[at].n;
@@ -967,9 +989,12 @@ static void look_sealed(Dest *d, int fd, int writes, const SealedRead *was, Seal
     int b = openat(fd, "backups", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     if (b >= 0 && !fstat(b, &st)) { q->is = 1; q->dev = st.st_dev; q->ino = st.st_ino; q->t = st.st_mtim; }
     if (b >= 0) close(b);
-    o->same = q->is && was->is && was->ours == q->ours && was->open == q->open && was->dev == q->dev && was->ino == q->ino && was->t.tv_sec == q->t.tv_sec && was->t.tv_nsec == q->t.tv_nsec;
+    char dam[PATH_MAX + 16];
+    snprintf(dam, sizeof dam, "%s/damaged", d->kstate);
+    if (!lstat(dam, &st)) q->dam = st.st_mtim;
+    o->same = q->is && was->is && was->ours == q->ours && was->open == q->open && was->dev == q->dev && was->ino == q->ino && was->t.tv_sec == q->t.tv_sec && was->t.tv_nsec == q->t.tv_nsec && was->dam.tv_sec == q->dam.tv_sec && was->dam.tv_nsec == q->dam.tv_nsec;
     if (o->same) return;
-    o->ids = list_sealed(d, fd, &o->n, &o->others);
+    o->ids = list_sealed(d, fd, &o->n, &o->others, &o->ndamaged, o->damaged, &o->opens, &o->newer);
     o->used = (double)bst_used(fd);
     if (o->n < 0) { o->n = 0; if (!o->why) o->why = "backup.readFailed"; }
 }
@@ -1039,7 +1064,7 @@ static void *look_main(void *arg) {
         pthread_mutex_lock(&mu);
         if (d->gone) { if (mfd >= 0) close(mfd); break; }
         const char *so_far = keyed(d) && !why && usable && d->disk.known == 2 ? d->disk.why : why;       /* what its key set says is known after it is read */
-        int writes = usable && !why && !restores(d);
+        int writes = usable && !why && !only(d);            /* (also without its keys: those are lost, and it is told so) */
         int news = !d->disk.known || d->disk.avail != avail || d->disk.freeb != freeb || d->disk.totalb != totalb || d->disk.why != so_far;
         d->disk.avail = avail;
         d->disk.usable = usable;
@@ -1086,11 +1111,18 @@ static void *look_main(void *arg) {
         d->disk.doubt = doubt;
         snprintf(d->disk.real, sizeof d->disk.real, "%s", real);
         if (sealed) {
-            news |= d->disk.why != (why ? why : k.why) || memcmp(&d->disk.later, &k.later, sizeof k.later);
+            news |= d->disk.why != (why ? why : k.why) || memcmp(&d->disk.later, &k.later, sizeof k.later) || d->disk.older != k.older || d->disk.replaced != k.replaced;
+            d->disk.older = k.older;
             d->disk.why = why ? why : k.why;
             d->disk.later = k.later;
+            d->disk.replaced = k.replaced;
+            if (keys_now(d)) { news = 1; wake(); look(d); }         /* what couldn't be read before was read by this look (bko_unread): it goes on, and it is looked at with it */
             if (!k.same) {
-                news |= d->disk.used != k.used || d->disk.nothers != k.others;
+                news |= d->disk.used != k.used || d->disk.nothers != k.others || d->disk.newer != k.newer || d->disk.ndamaged != k.ndamaged || d->disk.opens != k.opens || memcmp(d->disk.damaged, k.damaged, sizeof k.damaged);
+                d->disk.ndamaged = k.ndamaged;
+                d->disk.opens = k.opens;
+                d->disk.newer = k.newer;
+                memcpy(d->disk.damaged, k.damaged, sizeof k.damaged);
                 d->disk.used = k.used;
                 d->disk.nothers = k.others;
                 d->disk.read = k.read;
@@ -1901,7 +1933,7 @@ static int sealed_ready(const Dest *d, int fd, char *err, size_t n) {
     snprintf(seg, sizeof seg, "%s/seg", d->kstate);
     mkdir(d->kstate, 0700);
     if (access(p, F_OK) || access(seg, F_OK)) {
-        BkoUse *u = bko_use(d->keys, d->folder, d->kstate, 1);
+        BkoUse *u = bko_use(d->keys, d->folder, d->kstate, BKO_OPENED);
         if (u) { bst_reindex(fd, &u->k, no, sizeof no); bko_done(u); }
     }
     return bk_stop();
@@ -1959,12 +1991,13 @@ static void do_snapshot(Dest *d, long asked) {
     run->nincl = incl ? nmarks : 0;
     run->cancel = NULL;                     /* checkpoint says it, with mu: asked at the same places */
     run->key = how == RUN_ENCRYPTED ? take_key(d) : NULL;
-    BkoUse *use = how == RUN_SEALED ? bko_use(d->keys, d->folder, d->kstate, 0) : NULL;
+    BkoUse *use = how == RUN_SEALED ? bko_use(d->keys, d->folder, d->kstate, BKO_TO_MAKE) : NULL;
+    const int why_none = use ? 0 : errno;
     if (how == RUN_SEALED && !use) {        /* never the other kind instead */
         rels_free(incl, nmarks);
         rels_free(excl, nexcl);
         free(strict);
-        failed_early(d, "sys.unknown");
+        failed_early(d, why_none == EKEYREJECTED ? "backup.keysLeftOut" : why_none == EIO ? "backup.keysUnread" : why_none == ENOENT ? "backup.keysLost" : "sys.unknown");
         return;
     }
     run->sealed = use ? &use->k : NULL;
@@ -2154,7 +2187,7 @@ static void do_restore(void) {
     int fd = no ? -1 : bk_open(d->machine, 0, at);
     if (!no && fd < 0) no = errno == ELOOP ? "backup.folderIsLink" : "backup.noSuchBackup";
     /* one of a key set: what opens it is wiped under us by Lock, and then it stops (keys_news). What isn't signed by a computer of the set isn't there */
-    BkoUse *use = !no && keyed(d) ? bko_use(d->keys, d->folder, NULL, 1) : NULL;
+    BkoUse *use = !no && keyed(d) ? bko_use(d->keys, d->folder, NULL, BKO_OPENED) : NULL;
     BkView *view = NULL;
     char vno[256] = "";
     if (!no && keyed(d)) {
@@ -2237,7 +2270,7 @@ static void do_delete(Dest *d) {
     emit();
     pthread_mutex_unlock(&mu);
     char at[BK_AT];
-    BkoUse *use = keyed(d) && !no ? bko_use(d->keys, d->folder, d->kstate, 0) : NULL;
+    BkoUse *use = keyed(d) && !no ? bko_use(d->keys, d->folder, d->kstate, BKO_TO_LIST) : NULL;
     int fd = use ? bk_open(d->machine, 0, at) : -1;
     gate_with(d, delete_stop, d);
     if (fd >= 0 && !bk_lock(fd) && !bst_delete(fd, &use->k, id)) bst_sweep(fd, &use->k);
@@ -2398,6 +2431,7 @@ int backup_start(const char *h, const char *u) {
     efd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     mlock(secrets, sizeof secrets);     /* no key goes to swap */
     /* before the settings: which sets this computer has. (hn: what the other computers of a set call this one) */
+    bko_places(key_places);
     bko_start(home, hn, keys_news);
     int save = load_config();           /* (nobody else is here yet: without mu) */
     started_at = time(NULL);
@@ -2578,7 +2612,9 @@ static void add_dest(Text *t, const Dest *d, time_t now, int names) {
     add(t, ",\"stopping\":%s", tf(stopping(d)));
     if (keyed(d)) {
         const BkjFound *l = &d->disk.later;
-        add(t, ",\"keys\":\"%s\",\"used\":%.0f,\"others\":%d,\"later\":", d->keys, here ? d->disk.used : -1, here ? d->disk.nothers : 0);
+        add(t, ",\"keys\":\"%s\",\"used\":%.0f,\"others\":%d,\"newer\":%d,\"replaced\":%s,\"older\":%s,\"damaged\":[", d->keys, here ? d->disk.used : -1, here ? d->disk.nothers : 0, here ? d->disk.newer : 0, tf(here && d->disk.replaced), tf(here && d->disk.older));
+        for (int i = 0; here && i < d->disk.ndamaged; i++) add(t, "%s{\"id\":\"%s\",\"readable\":%s}", i ? "," : "", d->disk.damaged[i], d->disk.opens >> i & 1 ? "true" : "false");
+        add(t, "],\"later\":");
         if (!here || !l->set[0]) add(t, "null");
         else add_ways(t, l);
     }
@@ -3330,7 +3366,7 @@ static char *ls_sealed(const Dest *d, const char *id, const char *rel, char *err
     char at[BK_AT], no[256] = "";
     Ents l = { 0 };
     struct stat st;
-    BkoUse *u = bko_use(d->keys, d->folder, NULL, 1);
+    BkoUse *u = bko_use(d->keys, d->folder, NULL, BKO_OPENED);
     if (!u) { lerr_set(err, en, "backup.openFirst", NULL); return NULL; }
     int fd = bk_open(d->machine, 0, at), r = 0;
     BkView *v = fd >= 0 ? bst_view(fd, &u->k, id, no, sizeof no) : NULL;
@@ -3668,11 +3704,35 @@ static int look_found(const char *path, const char *folder) {
     return hit;
 }
 
+static int may_look(const char *path) {
+    char real[PATH_MAX];
+    return realpath(path, real) && fsops_allowed(real) && !fsops_protected(real) && !fsops_cloud_path(real);
+}
+/* bko_places: every folder with encrypted backups of the disks that are in, a destination's or not (from a question's thread, without mu) */
+static int key_places(char (*out)[PATH_MAX], int max) {
+    enum { ROOTS = 32 };
+    char (*root)[PATH_MAX] = malloc(ROOTS * sizeof *root);
+    int n = 0, k = 0;
+    if (!root) return 0;
+    pthread_mutex_lock(&mu);
+    for (int i = 0; i < ndests && n < ROOTS; i++) {
+        const Dest *d = dests[i];
+        int had = d->disk.known < 2 || !d->disk.avail;          /* (one that doesn't answer isn't waited for) */
+        for (int j = 0; j < n && !had; j++) had = !strcmp(root[j], d->path);
+        if (!had) memcpy(root[n++], d->path, strlen(d->path) + 1);
+    }
+    pthread_mutex_unlock(&mu);
+    n += bkj_disks(may_look, root + n, ROOTS - n);
+    for (int i = 0; i < n; i++) if (may_look(root[i])) k += bkj_key_folders(root[i], out + k, max - k);
+    free(root);
+    return k;
+}
+
 /* its number, or -1. Where the disk's own key files are looked at is only a folder of a destination, or of what a look found: never a path that is given */
 int backup_keys_ask(const BackupKeysAsk *q, char *err, size_t n) {
     static const struct { const char *word; int what; } whats[] = { { "make", BKO_MAKE }, { "open", BKO_OPEN }, { "change", BKO_CHANGE }, { "join", BKO_JOIN } };
     BkoAsk a = { .change = q->change, .mode = q->mode, .proof = q->proof, .set = q->set, .way = q->way, .with_key = q->with_key, .out = q->out, .seen = q->seen, .terminal = q->terminal, .key_name = q->key_name, .proof_password = q->proof_password,
-                 .proof_pin = q->proof_pin, .proof_recovery = q->proof_recovery, .password = q->password, .pin = q->pin };
+                 .proof_pin = q->proof_pin, .proof_recovery = q->proof_recovery, .password = q->password, .pin = q->pin, .replaced = q->replaced };
     char folder[PATH_MAX] = "", set_[33] = "";
     int bad = 0;
     for (size_t i = 0; q->what && i < sizeof whats / sizeof *whats; i++) if (!strcmp(q->what, whats[i].word)) a.what = whats[i].what;
@@ -3680,12 +3740,14 @@ int backup_keys_ask(const BackupKeysAsk *q, char *err, size_t n) {
     if (!a.what) { lerr_set(err, n, "sys.badArgument", NULL); return -1; }
     pthread_mutex_lock(&mu);
     if (q->path) {
-        bad = !q->folder || !bkj_folder_ok(q->folder) || !bkj_is_v2(q->folder) || q->path[0] != '/' || !look_found(q->path, q->folder) || pathf(folder, sizeof folder, "%s/" BK_DIRNAME "/%s", q->path, q->folder);
+        bad = !q->folder || !bkj_folder_ok(q->folder) || !bkj_is_v2(q->folder) || q->path[0] != '/' || pathf(folder, sizeof folder, "%s/" BK_DIRNAME "/%s", q->path, q->folder) ||
+              (!look_found(q->path, q->folder) && !bko_where(folder));         /* or where a change was told that another computer made one */
     } else if (q->job || q->dest) {
         const Dest *d = q->job && q->dest ? dest_of(q->job, q->dest) : NULL;
         bad = !d || !keyed(d);
         if (!bad && d->disk.known == 2 && d->disk.avail) snprintf(folder, sizeof folder, "%s", d->machine);
         if (!bad) snprintf(set_, sizeof set_, "%s", d->keys);
+        if (!bad) a.lost = !d->cf->only;
     }
     /* any disk that has a later one, or that is here: a change is refused when another computer made one before (bkopen.h "changed") */
     for (int i = 0; !bad && a.what == BKO_CHANGE && i < ndests; i++) {

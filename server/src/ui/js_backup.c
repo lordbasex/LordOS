@@ -26,7 +26,7 @@
  *
  * How encrypted backups open (docs/BACKUP-KEYS.md, backup.h BackupKeysAsk). What is typed is a secret field's handle, never a text, and is wiped and closed
  * whatever happens; an AI agent's input can't ask any of these (docs/HANDS.md), nor can somebody who watches from afar:
- *   keysAsk({ what, change, mode, proof, set, job, dest | path, folder, way, withKey, keyName, out, seen },
+ *   keysAsk({ what, change, mode, proof, set, job, dest | path, folder, way, withKey, keyName, out, seen, replaced },
  *           { password, repeat, pin, proofPassword, proofPin, proofRecovery })            its number; how it goes: keysOp() at each status
  *   keysOp()                         { id, st, left, way, code, recovery, set } | null: a new recovery key is told only here, until keysNoted, and only to who is at this
  *                                    computer ('' and hidden: true for an agent and a viewer)
@@ -376,6 +376,9 @@ static JSValue f_keys_ask(JSContext *c, JSValueConst t, int argc, JSValueConst *
     if (JS_IsObject(o)) {
         JSValue v = JS_GetPropertyStr(c, o, "withKey");
         k.q.with_key = JS_ToBool(c, v) > 0;
+        JS_FreeValue(c, v);
+        v = JS_GetPropertyStr(c, o, "replaced");
+        k.q.replaced = JS_ToBool(c, v) > 0;
         JS_FreeValue(c, v);
     } else bad = 1;
     int other = not_here();

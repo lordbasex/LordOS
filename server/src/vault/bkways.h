@@ -5,6 +5,9 @@
  * descriptor of a backup ever comes here, and lord-server is the one that writes the file that is answered:
  *   backup-keys-open    file, proof; a pipe     → what the set is, and keys: how many private halves went into the pipe, 32 bytes each, the newest first. They are
  *                                                 never in the answer. Without any, or if it failed, the pipe is only closed
+ *       and with signer, signerName, signers [{ key, name, added }]: the computer that asks makes backups with that set, and those are the others that it knows. When
+ *       one of them isn't in it, two computers changed the set apart, and what they made would stop counting: they go in, in a new number (renew: in one whatever is
+ *       there), with the same proof; the answer is of that one, and has its file
  *   backup-keys-make    mode: password | key | both, password, pin, keyName, signer, signerName     → file, recovery, and what it is
  *   backup-keys-change  file, proof, what:
  *       add        pin, keyName                         one more security key

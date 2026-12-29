@@ -37,6 +37,7 @@ typedef struct BJob {
     char refused[33];                   /* "key-out": which one */
     char name[BKS_NAME * 4 + 1];
     BksSigner signer; int has_signer;
+    BksSigner more[BKS_SIGNERS]; int nmore, renew, made;        /* OPEN with a signer: the other computers it knows; a new number whatever is in it; one was made */
     /* with mu */
     int want, dev, dev_answer, cancelled, busy;
     int out, nout;                      /* the pipe for what opens the backups */
@@ -268,6 +269,14 @@ static void cost(VKdf *k) {
     k->lanes = 1;
 }
 
+static int signs(const BksSigner *s, int n, const uint8_t pub[32]) { while (n-- > 0) if (!memcmp(s[n].pub, pub, 32)) return 1; return 0; }
+/* Opened by a computer that makes backups with it, and that computer, or another one it knows, isn't in it: two computers changed the set apart. It goes in, in a new number */
+static int left_out(const BJob *j, const BksInside *in) {
+    int r = j->renew || !signs(in->s, in->ns, j->signer.pub);
+    for (int i = 0; i < j->nmore && !r; i++) r = in->ns < BKS_SIGNERS && !signs(in->s, in->ns, j->more[i].pub);
+    return j->has_signer && r;
+}
+
 /* the set as it will be, from what there was (old, in: NULL for a new one), into j->set and j->in */
 static void make_set(BJob *j, const BkSet *old, const BksInside *in) {
     uint8_t *sec = sm_alloc(64), *hs = sec, *rec = sec + 32;
@@ -326,6 +335,7 @@ static void make_set(BJob *j, const BkSet *old, const BksInside *in) {
         while (at < p.ns && memcmp(s[at].pub, j->signer.pub, 32)) at++;
         if (at == p.ns) { if (p.ns == BKS_SIGNERS) { j->err = "full"; goto out; } s[p.ns++] = j->signer; s[at].added = p.now; }
     }
+    for (int i = 0; i < j->nmore && p.ns < BKS_SIGNERS; i++) if (!signs(s, p.ns, j->more[i].pub)) s[p.ns++] = j->more[i];
     if (p.mode != BKW_KEY) {
         p.pw = pw;
         p.npw = strlen(pw);
@@ -367,7 +377,15 @@ static void *job_thread(void *arg) {
     j->in = bks_inside_new();
     if (!in || !j->in) j->err = "failed";
     else if (j->op == BJ_MAKE) make_set(j, NULL, NULL);
-    else if (j->op == BJ_OPEN) { if (!open_set(j, &j->set, j->in)) give_keys(j); else if (!j->err) j->err = "failed"; }
+    else if (j->op == BJ_OPEN) {
+        BkSet s;
+        memset(&s, 0, sizeof s);
+        if (open_set(j, &s, in)) { if (!j->err) j->err = "failed"; }
+        else if (left_out(j, in)) { j->what = WH_SIGNER; make_set(j, &s, in); j->made = !j->err; }
+        else { BksInside *t = in; in = j->in; j->in = t; j->set = s; memset(&s, 0, sizeof s); }
+        bks_free(&s);
+        if (!j->err) give_keys(j);
+    }
     else {
         BkSet s;
         memset(&s, 0, sizeof s);
@@ -405,7 +423,8 @@ static void finish(BJob *j) {
     on_key = 0;
     VjB b, f;
     memset(&f, 0, sizeof f);
-    if (!j->err && j->op != BJ_OPEN && bks_write(&j->set, &f)) j->err = "failed";
+    const int as_is = j->op == BJ_OPEN && !j->made;       /* the file that was given: what is inside may be of another order */
+    if (!j->err && !as_is && bks_write(&j->set, &f)) j->err = "failed";
     if (j->err && !strcmp(j->err, "key-out")) {
         vb_init(&b);
         vb_open(&b, '{'); vb_ks(&b, "error", j->err); vb_ks(&b, "way", j->refused); vb_close(&b, '}');
@@ -429,14 +448,14 @@ static void finish(BJob *j) {
         /* the names of the security keys that were in it and whose way isn't there any more, or was changed: they are told by them. (Nothing else has a name) */
         const char *lost[BKS_WAYS];
         int nlost = 0, told = 0;
-        for (int k = 0; j->op == BJ_OPEN && k < in->nw; k++) {
+        for (int k = 0; as_is && k < in->nw; k++) {
             int there = 0;
             for (int i = 0; i < j->set.nw; i++) there |= in->at[i] == k;
             if (!there && in->w[k].name[0]) lost[nlost++] = in->w[k].name;
         }
         vb_key(&b, "ways"); vb_open(&b, '[');
         for (int i = 0; i < j->set.nw; i++) {
-            int at = j->op == BJ_OPEN ? in->at[i] : i;
+            int at = as_is ? in->at[i] : i;
             vb_sep(&b); vb_open(&b, '{');
             vb_ks(&b, "kind", kinds[j->set.w[i].kind]);
             vb_kb(&b, "pin", j->set.w[i].pin);
@@ -450,7 +469,7 @@ static void finish(BJob *j) {
         for (int i = 0; i < in->ns; i++) { vb_sep(&b); vb_open(&b, '{'); vb_b64(&b, "key", in->s[i].pub, 32); vb_ks(&b, "name", in->s[i].name); vb_ki(&b, "added", in->s[i].added); vb_close(&b, '}'); }
         vb_close(&b, ']');
         if (j->op == BJ_OPEN) vb_ki(&b, "keys", j->nout);
-        else { vb_key(&b, "file"); vb_strn(&b, f.p, f.n); }
+        if (!as_is) { vb_key(&b, "file"); vb_strn(&b, f.p, f.n); }
         if (j->newrec[0]) vb_ks(&b, "recovery", j->newrec);
         vb_close(&b, '}');
         reply(j->c, j->id, &b);
@@ -539,6 +558,19 @@ int bkways_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, in
         if (k && n == 32) { memcpy(s->signer.pub, k, 32); s->has_signer = 1; }
         sm_free(k);
         if (!s->has_signer) s->op = 0;
+    }
+    if (what == BJ_OPEN && s->has_signer) {
+        int a = vj_get(j, 0, "signers");
+        s->renew = vj_getb(j, 0, "renew", 0);
+        for (int i = 0, o = a + 1; vj_type(j, a) == VJ_ARR && i < j->t[a].count && s->nmore < BKS_SIGNERS; i++, o = j->t[o].next) {
+            BksSigner *g = &s->more[s->nmore];
+            size_t n = 0;
+            uint8_t *k = vj_type(j, o) == VJ_OBJ && vj_getsbuf(j, o, "key", signer, sizeof signer) ? b64_decode(signer, strlen(signer), &n) : NULL;
+            vj_getsbuf(j, o, "name", g->name, sizeof g->name);
+            g->added = vj_getn(j, o, "added", 0);
+            if (k && n == 32) { memcpy(g->pub, k, 32); s->nmore++; } else s->op = 0;
+            sm_free(k);
+        }
     }
     if (!s->op || (what != BJ_MAKE && (!s->file || !s->proof)) || (what == BJ_CHANGE && !s->what) || (what == BJ_OPEN && s->out < 0) || ((what == BJ_MAKE || s->what == WH_MODE) && !s->mode) || ((what == BJ_MAKE || s->what == WH_SIGNER) && !s->has_signer)) {
         reply_err(c, id, "failed");
