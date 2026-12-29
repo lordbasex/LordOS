@@ -1,0 +1,323 @@
+/* backup_apart_test.c — computers that share a key set and change it each by its side, in every order (docs/BACKUP-KEYS.md 5). The real C calls of the window, with
+ * the real lord-vault, over one made-up disk where each has its folder.
+ *
+ *   build/backup-apart-test                 the orders that matter most, several at a time
+ *   build/backup-apart-test all [N]         every order of up to N changes (3), by two computers, with the disk in or away; and by three
+ *   build/backup-apart-test one "A b B"     one: a letter for each change of the password, by that computer (A made the set, B and C joined). A capital: with the
+ *                                           disk in; a small one: with it away. "Aj" and the like: C joins from A's folder then, not at the beginning
+ *
+ * After each change that computer makes a backup. At the end each one opens what the window tells it to open, as the person would, and then: every backup that it
+ * ever made is in its list, the last one is restored whole, and one more is made and is in the list too. And a new computer, with the recovery key alone, opens every
+ * folder, lists all of them and restores the last one. Every computer is a process of its own. */
+#define main keys_main
+#include "backup_keys_test.c"
+#undef main
+
+#define POOL 5
+static char me;                             /* 'A', 'B', 'C', or 'Z': the new one */
+static char *keep(const char *k) { char f[40]; snprintf(f, sizeof f, "%c-%s", me, k); char *v = load(f); return v ? v : strdup(""); }
+static void keep_(const char *k, const char *v) { char f[40]; snprintf(f, sizeof f, "%c-%s", me, k); save(f, v); }
+static int keep_n(const char *k, int more) { char *v = keep(k), t[20]; int n = atoi(v) + more; free(v); if (more) { snprintf(t, sizeof t, "%d", n); keep_(k, t); } return n; }
+static char disk[320];
+static void disk_in(int in) {
+    char w[340];
+    snprintf(w, sizeof w, "%s-away", disk);
+    if (in ? !access(w, F_OK) && rename(w, disk) : rename(disk, w)) perror("the disk");
+}
+/* the disk is looked at again, as when the window is open */
+static void looked(void) { pthread_mutex_lock(&mu); for (int i = 0; i < ndests; i++) look(dests[i]); pthread_mutex_unlock(&mu); for (int i = 0; i < 6; i++) turn(50); quiet_(20); }
+static void on(void) {
+    char h[8] = { 'h', me, 0 };
+    snprintf(disk, sizeof disk, "%s/a", D);
+    mkdir(disk, 0700);
+    computer(h, access((snprintf(why_not, sizeof why_not, "%.70s", ""), T), F_OK) ? 0 : keep_n("been", 0) == 0);
+    keep_n("been", 1);
+    looked();
+}
+
+/* the job of its own: the home's folder, on the disk, with that set */
+static void own_job(const char *sid) {
+    char v[8000], *c = conf(), *q = strstr(c, "\"jobs\":["), *z = strrchr(c, ']');
+    int none = z - q <= 8;
+    snprintf(v, sizeof v, "[%.*s%s{\"name\":\"Own\",\"icon\":\"home\",\"sources\":[\"\"],\"exclude\":[],\"dests\":[{\"path\":\"%s\",\"include\":null,\"interval\":\"manual\",\"at\":null,\"encrypt\":true,\"keys\":\"%s\"}]}]",
+             none ? 0 : (int)(z - q - 8), q + 8, none ? "" : ",", disk, sid);
+    const char *no = set_jobs(v);
+    CHECK(!no[0], "%c: its job: %s", me, no);
+    keep_("own", taken("Own", 0));
+    CHECK(dest_id[0], "%c: taken: %s", me, why_not);
+}
+static void backs_up(void) {
+    char t[80], *own = keep("own");
+    snprintf(t, sizeof t, "what %c wrote before backup %d", me, keep_n("made", 0) + 1);
+    put("letter.txt", t, 3000);
+    const char *no = run_at("Own", own);
+    if (!no[0]) keep_n("made", 1);
+    CHECK(!no[0], "%c: a backup: %s", me, no);
+    free(own);
+}
+/* what opens the sets that anybody made: the person knows them all */
+static int npw(void) { char *v = load("npw"); int n = v ? atoi(v) : 0; free(v); return n; }
+static const char *pw(int i) { static char t[2][40]; static int k; k ^= 1; snprintf(t[k], 40, "the password number %d", i); return t[k]; }
+static const char *asks(BackupKeysAsk q) {
+    static char e[256];
+    e[0] = 0;
+    int n = backup_keys_ask(&q, e, sizeof e);
+    if (n > 0) { const char *s = wait_op(); if (s != e) snprintf(e, sizeof e, "%s", s); }
+    return e;
+}
+static char said_where[PATH_MAX];
+static void where_of(void) {
+    char *j = backup_keys_op();
+    JDoc d;
+    said_where[0] = 0;
+    if (j && !json_parse(j, strlen(j), &d, NULL, 0)) { if (json_str(d.root, "where")) snprintf(said_where, sizeof said_where, "%s", json_str(d.root, "where")); json_free(&d); }
+    free(j);
+}
+/* with every password there has been, the newest first. "done", or the last answer that isn't "wrong" */
+static const char *opens_with_any(BackupKeysAsk q) {
+    static char r[64];
+    snprintf(r, sizeof r, "wrong");
+    for (int i = npw(); i >= 1; i--) {
+        q.proof = "password";
+        q.proof_password = pw(i);
+        const char *a = asks(q);
+        if (!strcmp(a, "done")) return "done";
+        if (strcmp(a, "wrong")) snprintf(r, sizeof r, "%.60s", a);
+    }
+    return r;
+}
+
+static void makes(void) {
+    on();
+    ASK("recovery", .what = "make", .mode = "password", .password = pw(1));
+    CHECK(!backup_keys_noted(op_no) && !strcmp(wait_op(), "done"), "noted");
+    save("set", setid);
+    save("rec", rec);
+    save("npw", "1");
+    own_job(setid);
+    backs_up();
+}
+/* the other one's folder, only to restore: the window's Restore from a disk…, and then Join */
+static void looks_at(const char *folder, const char *job) {
+    char e[256] = "", *sid = load("set");
+    const char *paths[] = { disk };
+    CHECK(!backup_keys_look(paths, 1, e, sizeof e), "a look: %s", e);
+    quiet_(20);
+    const char *no = rescue_job(job, disk, folder, 1, sid, ",\"restoreOnly\":true", "manual");
+    if (!strcmp(no, "backup.openFirst")) {              /* it knows nothing of the set: opened where it is, first */
+        char *r = load("rec");
+        const char *a = me == 'Z' ? asks((BackupKeysAsk){ .what = "open", .path = disk, .folder = folder, .proof = "recovery", .proof_recovery = r })
+                                  : opens_with_any((BackupKeysAsk){ .what = "open", .path = disk, .folder = folder });
+        CHECK(!strcmp(a, "done"), "%c opens %s's folder: %s", me, job, a);
+        no = rescue_job(job, disk, folder, 1, sid, ",\"restoreOnly\":true", "manual");
+        free(r);
+    }
+    CHECK(!no[0] && taken(job, 0)[0], "%c: %s's folder: %s %s", me, job, no, why_not);
+    free(sid);
+}
+static void joins(const char *whose) {
+    char f[40], job[20], *sid = load("set");
+    on();
+    snprintf(f, sizeof f, "%c-folder", whose[0]);
+    snprintf(job, sizeof job, "Of%c", whose[0]);
+    char *folder = load(f);
+    looks_at(folder, job);
+    char d[40];
+    snprintf(d, sizeof d, "%s", dest_id);
+    const char *a = "wrong";
+    for (int i = npw(); i >= 1 && strcmp(a, "done"); i--) a = asks((BackupKeysAsk){ .what = "join", .job = job_id(job), .dest = d, .proof = "password", .proof_password = pw(i) });
+    CHECK(!strcmp(a, "done"), "%c joins from %s: %s", me, whose, a);
+    own_job(sid);
+    backs_up();
+    free(folder); free(sid);
+}
+/* the folder of its own job, for the others */
+static void says_folder(void) {
+    char *own = keep("own");
+    pthread_mutex_lock(&mu);
+    const Dest *d = dest_of(NULL, own);
+    if (d) keep_("folder", strrchr(d->machine, '/') + 1);
+    pthread_mutex_unlock(&mu);
+    CHECK(d != NULL, "%c: its folder", me);
+    free(own);
+}
+static void changes(int in) {
+    on();
+    char *sid = load("set"), t[20];
+    if (!in) { disk_in(0); looked(); }
+    const char *a = "";
+    int n = npw() + 1;
+    for (int turns = 0; turns < 4; turns++) {
+        a = "wrong";
+        for (int i = n - 1; i >= 1 && !strcmp(a, "wrong"); i--) a = asks((BackupKeysAsk){ .what = "change", .change = "password", .set = sid, .proof = "password", .proof_password = pw(i), .password = pw(n) });
+        if (strcmp(a, "changed")) break;
+        /* what the window says then: open that one first. When nothing of it can be taken, it isn't in the way any more */
+        where_of();
+        char *cut = strstr(said_where, "/" BK_DIRNAME "/");
+        CHECK(in && cut, "%c: where it was changed is told: %s", me, said_where);
+        if (!cut) break;
+        *cut = 0;
+        const char *o = opens_with_any((BackupKeysAsk){ .what = "open", .path = said_where, .folder = cut + strlen("/" BK_DIRNAME "/") });
+        CHECK(!strcmp(o, "done") || !strcmp(o, "not-ours"), "%c opens what was changed: %s", me, o);
+    }
+    CHECK(!strcmp(a, "done"), "%c changes the password with the disk %s: %s", me, in ? "in" : "away", a);
+    snprintf(t, sizeof t, "%d", n);
+    save("npw", t);
+    if (!in) { disk_in(1); looked(); }
+    backs_up();
+    free(sid);
+}
+static void all_there(const char *job, const char *dest, const char *of, int made) {
+    char want[100], got[200] = "", id[BK_ID_LEN], p[700];
+    CHECK(count_of(dest) == made, "%c: every backup of %s is in the list: %d of %d (%d that nobody known signed), %s", me, of, count_of(dest), made, (int)json_num(dest_st(dest), "others", -1), json_str(dest_st(dest), "why"));
+    last_id_of(job, dest, id);
+    snprintf(want, sizeof want, "what %s wrote before backup %d", of, made);
+    put("letter.txt", "something else now", 0);
+    const char *no = restore_all(job, dest);
+    char *f = sh("cat '%s/letter.txt' '%s/letter (r).txt' 2>/dev/null | tr -d '\\0' | head -c 120", H, H);
+    CHECK(!no[0] && memmem(f, strlen(f), want, strlen(want)), "%c: the last one of %s is restored: '%s' (%.60s)", me, of, no, f);
+    (void)got; (void)p;
+    free(f);
+    snprintf(p, sizeof p, "%s/letter (r).txt", H);
+    unlink(p);
+}
+/* the window is opened: whatever it says that another computer changed is opened, and then this one's backups are all there and go on */
+static void at_the_end(void) {
+    on();
+    char *own = keep("own"), *sid = load("set");
+    for (const char *x = "ABC"; *x; x++) {
+        char f[20], job[20];
+        snprintf(f, sizeof f, "%c-folder", *x);
+        char *folder = load(f);
+        if (*x == me || !folder || !folder[0]) { free(folder); continue; }
+        snprintf(job, sizeof job, "Of%c", *x);
+        if (!job_id(job)[0]) looks_at(folder, job); else taken(job, 0);
+        looked();
+        char d[40];
+        snprintf(d, sizeof d, "%s", dest_id);
+        const JVal *l = json_get(dest_st(d), "later");
+        if (l && l->type == J_OBJ) {
+            const char *a = opens_with_any((BackupKeysAsk){ .what = "open", .set = sid, .job = job_id(job), .dest = d });
+            CHECK(!strcmp(a, "done") || !strcmp(a, "not-ours"), "%c opens %c's, which was changed: %s", me, *x, a);
+            printf("    %c takes up %c's: %s\n", me, *x, a);
+        }
+        free(folder);
+    }
+    backup_away();
+    looked();
+    const char *a = opens_with_any((BackupKeysAsk){ .what = "open", .set = sid, .job = job_id("Own"), .dest = own });
+    CHECK(!strcmp(a, "done"), "%c opens its own: %s", me, a);
+    looked();
+    char name[2] = { me, 0 };
+    all_there("Own", own, name, keep_n("made", 0));
+    backs_up();
+    all_there("Own", own, name, keep_n("made", 0));
+    free(own); free(sid);
+}
+/* nothing but the disk and the recovery key */
+static void a_new_one(void) {
+    on();
+    char *r = load("rec");
+    for (const char *x = "ABC"; *x; x++) {
+        char f[20], job[20], name[2] = { *x, 0 }, d[40];
+        snprintf(f, sizeof f, "%c-folder", *x);
+        char *folder = load(f);
+        if (!folder || !folder[0]) { free(folder); continue; }
+        snprintf(job, sizeof job, "Of%c", *x);
+        looks_at(folder, job);
+        snprintf(d, sizeof d, "%s", dest_id);
+        ASK("done", .what = "open", .job = job_id(job), .dest = d, .proof = "recovery", .proof_recovery = r);
+        looked();
+        snprintf(f, sizeof f, "%c-made", *x);
+        char *made = load(f);
+        all_there(job, d, name, atoi(made));
+        free(made);
+        free(folder);
+        backup_away();
+        looked();
+    }
+    free(r);
+}
+
+/* ---- the orders ---- */
+static const char *self;
+static int step(const char *what, char who, const char *arg, const char *dir) {
+    char c[900];
+    snprintf(c, sizeof c, "'%s' step %s %c '%s' '%s' 2>>'%s/log'", self, what, who, arg, dir, dir);
+    return system(c);
+}
+static int order(const char *o) {
+    const char *b = getenv("TMPDIR");
+    char t[180], c[400];
+    snprintf(t, sizeof t, "%s/lordos-bkapart-XXXXXX", b ? b : "/tmp");
+    if (!mkdtemp(t)) return 2;
+    snprintf(c, sizeof c, "%s/disk", t);
+    mkdir(c, 0700);
+    int three = strchr(o, 'C') || strchr(o, 'c'), late = strchr(o, 'j') != NULL;
+    int bad = step("make", 'A', "", t) | step("join", 'B', "A", t);
+    if (three && !late) bad |= step("join", 'C', "B", t);
+    for (const char *p = o; *p; p++) {
+        if (*p == ' ' || *p == 'j') continue;
+        if (p[1] == 'j') { char w[2] = { *p, 0 }; bad |= step("join", 'C', w, t); continue; }
+        bad |= step("change", (char)(*p & ~32), *p & 32 ? "away" : "in", t);
+    }
+    /* who looks first is another order: both are tried by the letter that began */
+    const char *w = (*o & ~32) == 'B' ? "BAC" : "ABC";
+    for (; *w; w++) if (*w != 'C' || three) bad |= step("end", *w, "", t);
+    bad |= step("new", 'Z', "", t);
+    /* and once more, now that each has seen what the others did */
+    for (w = "AB"; *w; w++) bad |= step("end", *w, "", t);
+    printf("  %-14s %s\n", o, bad ? "FAILED" : "right");
+    fflush(stdout);
+    if (!bad || !getenv("KEEP")) { snprintf(c, sizeof c, "chmod -R u+w '%s'; find '%s' -delete", t, t); if (system(c)) { } } else printf("  kept: %s\n", t);
+    return bad != 0;
+}
+static char orders_[4096][16];
+static int norders;
+static void every(const char *abc, int len, char *at, int n) {
+    if (n) { at[n] = 0; if (norders < 4096) memcpy(orders_[norders++], at, 16); }
+    if (n < len) for (const char *p = abc; *p; p++) { char k[16] = { 0 }; memcpy(k, at, (size_t)n); k[n] = *p; every(abc, len, k, n + 1); }
+}
+int main(int argc, char **argv) {
+    self = argv[0];
+    if (argc == 6 && !strcmp(argv[1], "step")) {
+        snprintf(T, sizeof T, "%s", argv[5]);
+        snprintf(D, sizeof D, "%s/disk", T);
+        me = argv[3][0];
+        signal(SIGPIPE, SIG_IGN);
+        alarm(400);
+        const char *w = argv[2];
+        if (!strcmp(w, "make")) { makes(); says_folder(); }
+        else if (!strcmp(w, "join")) { joins(argv[4]); says_folder(); }
+        else if (!strcmp(w, "change")) changes(!strcmp(argv[4], "in"));
+        else if (!strcmp(w, "end")) at_the_end();
+        else if (!strcmp(w, "new")) a_new_one();
+        else return 2;
+        fflush(stdout);
+        _exit(fails != 0);
+    }
+    if (argc == 3 && !strcmp(argv[1], "one")) return order(argv[2]);
+    if (argc >= 2 && !strcmp(argv[1], "all")) {
+        char k[16] = { 0 };
+        int n = argc > 2 ? atoi(argv[2]) : 3;
+        every("ABab", n, k, 0);
+        for (int i = 0; i < 64; i++) { const char s[] = "AaBbCc"; if (i < 36) snprintf(orders_[norders++], 16, "%c%c", s[i / 6], s[i % 6]); }
+        static const char *const more[] = { "Ajb", "aAjB", "aajbb", "abAjc", "aaBjcc", "abcabc", "aabbcc", "CcBbAa", "aBcAbC" };
+        for (size_t i = 0; i < sizeof more / sizeof *more; i++) snprintf(orders_[norders++], 16, "%s", more[i]);
+    } else {
+        /* the two of the review (one change, and two, that the other didn't see), each one's own, both at once, and three computers */
+        static const char *const few[] = { "a", "aa", "ab", "aAb", "bBa", "AB", "aajb", "aac" };
+        for (size_t i = 0; i < sizeof few / sizeof *few; i++) snprintf(orders_[norders++], 16, "%s", few[i]);
+    }
+    int going = 0, bad = 0, st;
+    for (int i = 0; i < norders; i++) {
+        if (going == POOL) { if (wait(&st) > 0) { going--; bad += st != 0; } }
+        fflush(stdout);
+        pid_t p = fork();
+        if (!p) { fflush(stdout); _exit(order(orders_[i])); }
+        going += p > 0;
+    }
+    while (going && wait(&st) > 0) { going--; bad += st != 0; }
+    printf("backup-apart-test: %d orders, %d failed\n", norders, bad);
+    return bad != 0;
+}

@@ -435,7 +435,7 @@ static const char *ask(Op *o, const char *verb, const char *file, const BkfMine 
         add(t, "out", o->out);
         if (!strcmp(verb, "make") || o->what == BKO_JOIN) by = &o->m;
     } else if (by) {
-        add(t, "password", t->password);                            /* the recovery key is what was typed, and there is a password in it: a new one goes with it */
+        if (!strcmp(o->proof, "recovery")) add(t, "password", t->password);        /* the recovery key is what was typed, and there is a password in it: a new one goes with it */
         size_t k = strlen(t->req);
         snprintf(t->req + k, sizeof t->req - k, "%s,\"signers\":[", renew ? ",\"renew\":true" : "");
         for (int i = 0; i < by->nsigners; i++) {
@@ -713,7 +713,7 @@ static const char *do_join(Op *o) {
 
 /* Does a folder of a disk that is in have this set changed by another computer? The one of the question first, and then every one with backups: it may be a folder
  * that no destination of this computer uses. A disk that is away can't be asked, so two may still go apart, and do_open puts them together */
-static int elsewhere(Op *o) {
+static int elsewhere(Op *o, BkfSet *found) {
     char (*at)[4096] = calloc(BKO_PLACES + 1, sizeof *at);
     int na = 0, hit = -1;
     if (!at) return 0;
@@ -722,12 +722,56 @@ static int elsewhere(Op *o) {
     for (int k = 0; k < na && hit < 0 && !gone(o); k++) {
         int n = 0;
         BkfSet *v = disk_sets(at[k], &n);
-        for (int i = 0; i < n; i++) { if (later_one(&o->m, &v[i]) && !bkf_apart(&o->m, v[i].sha)) hit = k; bkf_free(&v[i]); }
+        for (int i = 0; i < n; i++) if (hit < 0 && later_one(&o->m, &v[i]) && !bkf_apart(&o->m, v[i].sha)) { hit = k; *found = v[i]; } else bkf_free(&v[i]);
         free(v);
     }
     if (hit >= 0) { pthread_mutex_lock(&mu); memcpy(where, at[hit], sizeof where); memcpy(o->where, where, sizeof where); pthread_mutex_unlock(&mu); }
     free(at);
     return hit >= 0;
+}
+
+/* the same ways, one by one: what was changed is who may sign, or nothing that the person has to look at before going on */
+static int same_ways(const BkfSet *a, const BkfSet *b) {
+    int r = a->mode == b->mode && a->nw == b->nw;
+    for (int i = 0; r && i < a->nw; i++) {
+        int n = 0;
+        for (int k = 0; k < b->nw; k++) n += a->w[i].kind == b->w[k].kind && a->w[i].pin == b->w[k].pin && !strcmp(a->w[i].id, b->w[k].id);
+        r = n > 0;
+    }
+    return r;
+}
+/* Before a change: what other computers changed in it, as far as the disks that are in say. When one only joined, that is taken along, with what the person has just
+ * proved; anything else is "changed": it is opened first, and looked at. NULL: o->m is what the change is made on. Nothing is saved here */
+static const char *take_along(Op *o) {
+    BkfSet v;
+    for (int i = 0; i < BKF_FILES && elsewhere(o, &v); i++) {
+        if (!same_ways(&o->m.s, &v)) { bkf_free(&v); return "changed"; }
+        Keys *k = locked(sizeof *k);
+        JDoc d;
+        uint8_t was[32];
+        const char *no = k ? ask(o, "open", v.text, &o->m, v.n <= o->m.s.n, k, &d) : "failed";
+        if (!no) {
+            int made = json_str(d.root, "file") != NULL;
+            memcpy(was, o->m.s.sha, 32);
+            if (!among(k, o->m.s.pub)) { no = "not-ours"; went_apart(o->set, v.sha); bkf_mine_apart(-1, &o->m, v.sha); }
+            else if (learn(d.root, made ? NULL : v.text, &o->m) || remember(&o->m, was) || (made && remember(&o->m, v.sha))) no = "failed";
+            json_free(&d);
+        }
+        unlocked(k);
+        bkf_free(&v);
+        if (no && !strcmp(no, "not-ours")) continue;                /* nothing of it can be taken, and it isn't in the way */
+        if (no && next_one(no) && strcmp(no, "failed")) {           /* what was typed is right here and not there: it was changed. Or it is wrong in both */
+            const char *own = (k = locked(sizeof *k)) ? ask(o, "open", o->m.s.text, NULL, 0, k, &d) : "failed";
+            if (!own) { json_free(&d); own = "changed"; }
+            unlocked(k);
+            return own;
+        }
+        if (no) return no;
+    }
+    pthread_mutex_lock(&mu);
+    o->where[0] = where[0] = 0;
+    pthread_mutex_unlock(&mu);
+    return NULL;
 }
 
 /* a new set, or the one there is changed: made in memory. NULL: o->m has it, and o->recovery the new key when there is one */
@@ -743,7 +787,7 @@ static const char *do_make(Op *o) {
         bkf_hex(o->m.s.sha + 16, now + 32);
         if (o->seen[0] && strcmp(o->seen, now)) return "changed";       /* the person was looking at another one */
         /* another computer changed it, and a disk that is here has that: it is opened first, or there would be two */
-        if (elsewhere(o)) return "changed";
+        if ((why = take_along(o))) return why;
         memcpy(was, o->m.s.sha, 32);
     } else if (bkc_random(o->m.seed, 32)) return "failed";
     if ((why = ask(o, change ? "change" : "make", change ? o->m.s.text : NULL, NULL, 0, NULL, &d))) return why;
