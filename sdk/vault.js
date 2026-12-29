@@ -17,6 +17,7 @@
 import { createElement as h, useEffect, useRef, useState } from 'react';
 import { View, Text, mainBox } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
+import { createWire } from './vaultwire.js';
 import { useTheme } from './theme.js';
 import { t } from './i18n.js';
 import { Button } from './components.jsx';
@@ -30,33 +31,15 @@ import { exactMatches, alreadySaved, loginEntry, loginHosts } from './loginmodel
 const has = () => typeof lord !== 'undefined' && typeof lord.vault !== 'undefined';
 export const vaultAvailable = () => has() && lord.vault.available();
 
-const waiting = new Map();          // id → { resolve, reject }
-const listeners = new Set();
+const wire = createWire((s) => console.log(s)), listeners = wire.listeners;
 let fast = null, slow = null;
 
-function dispatch(m) {
-  if (m.kind === 'evt') {
-    for (const fn of listeners) { try { fn(m.data || {}, m.vault || 0); } catch (e) { console.log(`vault: ${e.message}`); } }
-    if (m.data?.ev === 'crash') for (const [id, w] of [...waiting]) if (w.vault === (m.vault || 0)) { waiting.delete(id); w.reject(Object.assign(new Error('crash'), { code: 'crash' })); }
-    return;
-  }
-  const w = waiting.get(m.id);
-  if (!w) return;
-  waiting.delete(m.id);
-  const d = m.data || {};
-  if (d.error) w.reject(Object.assign(new Error(d.error), { code: d.error, data: d }));
-  else w.resolve(d);
-}
-
 function pump() {
-  let s = null;
-  try { s = lord.vault.poll(); } catch (e) { s = null; }
-  if (s) {
-    let list = [];
-    try { list = JSON.parse(s); } catch (e) { list = []; }
-    for (const m of list) dispatch(m);
-  }
-  if (!waiting.size && fast) { clearInterval(fast); fast = null; }
+  let list = null;
+  try { list = lord.vault.poll(); } catch (e) { list = null; }
+  if (typeof list === 'string') { try { list = JSON.parse(list); } catch (e) { list = null; } }      // a scene's stand-in
+  if (list) wire.take(list);
+  if (!wire.busy() && fast) { clearInterval(fast); fast = null; }
 }
 
 // Events (auto-lock, Secret Service notices) arrive even when nobody is waiting for anything.
@@ -77,10 +60,8 @@ export function vaultRequestSecret(verb, fields, args = {}, { fds, vault = 0 } =
   catch (e) { return Promise.reject(Object.assign(new Error(e.message), { code: e.code === 'vault.unavailable' ? 'unavailable' : e.code === 'hands.refused' ? 'hands.refused' : 'bad-request' })); }
   if (id === -2) return Promise.reject(Object.assign(new Error('mismatch'), { code: 'mismatch' }));
   startSlow();
-  return new Promise((resolve, reject) => {
-    waiting.set(id, { resolve, reject, vault });
-    if (!fast) fast = setInterval(pump, 8);
-  });
+  if (!fast) fast = setInterval(pump, 8);
+  return wire.wait(id, vault);
 }
 
 // vault: another of the person's vaults, by its number (the Passwords app only, docs/PASSWORDS-VAULTS.md); 0 or missing: the first
@@ -102,10 +83,8 @@ export function vaultRequest(op, args = {}, { files, fds, vault = 0 } = {}) {
   // lord.vault.request throws translated errors with a code (server/src/ui/js_err.h)
   catch (e) { return Promise.reject(Object.assign(new Error(e.message), { code: e.code === 'vault.unavailable' ? 'unavailable' : 'file' })); }
   startSlow();
-  return new Promise((resolve, reject) => {
-    waiting.set(id, { resolve, reject, vault });
-    if (!fast) fast = setInterval(pump, 8);
-  });
+  if (!fast) fast = setInterval(pump, 8);
+  return wire.wait(id, vault);
 }
 
 // The keyring's unlock with the password typed into a secret field (passwordfield.jsx): lord-server builds the request

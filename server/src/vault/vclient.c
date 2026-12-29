@@ -438,34 +438,32 @@ int vc_private_pending(void) {
 }
 
 /* JSON of the text as a string inside another reply: data goes as-is (it is already JSON) */
-char *vc_poll(void) {
+void vc_poll_each(void (*fn)(uint32_t id, int evt, const char *json, size_t n, void *ctx), void *ctx) {
     pthread_mutex_lock(&mu);
     Ev *list = qhead;
     qhead = qtail = NULL;
     pthread_mutex_unlock(&mu);
-    if (!list) return NULL;
-    size_t total = 3;
-    for (Ev *e = list; e; e = e->next) total += e->len + 64;
-    char *out = malloc(total);
-    size_t o = 0;
-    if (out) out[o++] = '[';
-    for (Ev *e = list; e;) {
-        Ev *n = e->next;
-        if (out) {
-            o += (size_t)snprintf(out + o, total - o, "%s{\"id\":%u,\"kind\":\"%s\",\"data\":", o > 1 ? "," : "", e->id,
-                                  e->kind == VW_EVT ? "evt" : "rep");
-            if (e->len && e->json[0]) { memcpy(out + o, e->json, e->len); o += e->len; }
-            else { memcpy(out + o, "{}", 2); o += 2; }
-            out[o++] = '}';
-        }
+    for (Ev *e = list, *n; e; e = n) {
+        n = e->next;
+        fn(e->id, e->kind == VW_EVT, e->json, e->len, ctx);
         explicit_bzero(e->json, e->len);
         free(e->json);
         free(e);
-        e = n;
     }
-    if (out) { out[o++] = ']'; out[o] = 0; }
-    return out;
 }
+typedef struct { char *s; size_t n; } Text;
+static void text_add(uint32_t id, int evt, const char *json, size_t n, void *x) {
+    Text *t = x;
+    char *b = malloc(t->n + n + 80);
+    if (!b) return;
+    if (t->s) { memcpy(b, t->s, t->n - 1); explicit_bzero(t->s, t->n); free(t->s); }
+    int o = t->n ? (int)t->n - 1 : 0;
+    o += sprintf(b + o, "%s{\"id\":%u,\"kind\":\"%s\",\"data\":", o ? "," : "[", id, evt ? "evt" : "rep");
+    o += sprintf(b + o, "%.*s}]", n ? (int)n : 2, n ? json : "{}");
+    t->s = b;
+    t->n = (size_t)o;
+}
+char *vc_poll(void) { Text t = { NULL, 0 }; vc_poll_each(text_add, &t); return t.s; }
 
 void vc_poll_free(char *s) { if (s) { explicit_bzero(s, strlen(s)); free(s); } }
 

@@ -18,7 +18,9 @@ int   vc_start(void);                         /* launches it if not running; 0 o
 /* Request (JSON) with optional fds (it takes ownership of them). Returns the id (> 0) or -1. */
 int   vc_request(const char *json, size_t len, int *fds, int nfds);
 /* Pending replies and events: [{"id":n,"kind":"rep"|"evt","data":{…}}] (malloc) or NULL. */
-char *vc_poll(void);
+/* What is in the queue, one message at a time: how JavaScript gets it (ui/vaultch.h) */
+void  vc_poll_each(void (*fn)(uint32_t id, int evt, const char *json, size_t n, void *ctx), void *ctx);
+char *vc_poll(void);                            /* all of it as text, for the test programs */
 void  vc_poll_free(char *s);                  /* wipes and frees what vc_poll returned */
 int   vc_pending(void);                       /* requests without a reply */
 /* Control (lord-server only) */

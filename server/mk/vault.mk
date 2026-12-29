@@ -39,7 +39,7 @@ build/vault-test: tests/vault_test.c $(VAULT_CORE) build/obj/vault/monocypher.o 
 test: build/vault-test
 # lord-vault: the confined Passwords and keyring helper (src/vault/vault.c)
 LV_SRC := $(VAULT_CORE) src/vault/vault.c src/vault/keyring.c src/vault/mailkeys.c src/vault/safevault.c src/vault/luks2.c src/vault/vimport.c src/vault/csvp.c src/vault/kdbx.c src/vault/twofish.c src/vault/xmlmini.c \
-          src/vault/vkdbx.c src/vault/kdbxmap.c src/vault/kdbxw.c src/vault/kways.c \
+          src/vault/vkdbx.c src/vault/vlist.c src/vault/kdbxmap.c src/vault/kdbxw.c src/vault/kways.c \
           src/vault/qr.c src/vault/ctap2.c src/vault/p256.c src/vault/cbor.c src/vault/secretsvc.c src/vault/dbus.c \
           src/sec/sandbox.c src/sec/cgroup.c
 build/lord-vault: $(LV_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o $(VAULT_HDR)
@@ -53,9 +53,9 @@ all: build/lord-vault
 endif
 # lord-server side: launching lord-vault, its channel and lord.vault (src/vault/vclient.c, src/ui/js_vault.c).
 # They are added to build/lord-server as prerequisites ($^ includes them in the link).
-VC_OBJ := build/obj/vault/vclient.o build/obj/vault/vplace.o build/obj/vault/vlist.o build/obj/vault/vwire.o build/obj/vault/fidodev.o build/obj/ui/js_vault.o
+VC_OBJ := build/obj/vault/vclient.o build/obj/vault/vplace.o build/obj/vault/vlist.o build/obj/vault/vwire.o build/obj/vault/fidodev.o build/obj/ui/js_vault.o build/obj/ui/vaultch.o
 build/lord-server: $(VC_OBJ)
-$(VC_OBJ): $(wildcard src/vault/vclient.h src/vault/vplace.h src/vault/vlist.h src/fsops.h src/vault/vwire.h src/vault/fidodev.h src/ui/js_vault.h)
+$(VC_OBJ): $(wildcard src/vault/vclient.h src/vault/vplace.h src/vault/vlist.h src/fsops.h src/vault/vwire.h src/vault/fidodev.h src/ui/js_vault.h src/ui/vaultch.h)
 # lord-server's side of lord-vault, for the programs below
 VC_SRC := src/vault/vclient.c src/vault/vplace.c src/vault/vlist.c src/vault/vwire.c src/vault/fidodev.c src/fsops.c src/sec/json.c src/pkg/crypto.c
 # lord-vault end to end with lord-server's client (needs build/lord-vault; does not run by itself)
@@ -86,6 +86,13 @@ build/vplaces-test: tests/vplaces_test.c tests/test_home.h $(VPLACE_SRC) src/vau
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -DVPLACE_TEST -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/vplaces_test.c $(VPLACE_SRC) -lpthread
 	./$@ || { rm -f $@; exit 1; }
 test: build/vplaces-test
+# what comes from each vault's lord-vault as JavaScript has it, with stand-ins that lie
+VCH_SRC := tests/vaultch_test.c src/ui/vaultch.c src/vault/vwire.c
+build/vaultch-test: $(VCH_SRC) src/ui/vaultch.h src/vault/vclient.h src/vault/vwire.h $(QJS_OBJ)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ $(VCH_SRC) $(QJS_OBJ) -lm -lpthread
+	./$@ || { rm -f $@; exit 1; }
+test: build/vaultch-test
 # several vaults at once with the real lord-vault (tests/run_suites.sh runs both), and what another vault's process can reach: a
 # lord-vault with one request more, in a folder of its own
 VES_SRC := tests/vaults_e2e.c $(VC_SRC) src/vault/vjson.c src/vault/smem.c

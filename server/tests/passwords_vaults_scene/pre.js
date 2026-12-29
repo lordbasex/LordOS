@@ -30,7 +30,7 @@
   const out = [];
   const listed = () => V.vaults.filter((v) => v.no !== V.fresh).map(({ items, more, ...v }) => v);
   const event = (e, no) => out.push({ id: 0, kind: 'evt', data: e, ...(no ? { vault: no } : {}) });
-  V.changed = () => event({ ev: 'vaults', list: { max: 16, save: 0, vaults: listed() } });
+  V.changed = () => out.push({ id: 0, kind: 'vaults', vault: 0, data: { max: 16, save: 0, vaults: listed() } });
   V.lock = (v) => { v.open = false; event({ ev: 'locked', v: 'main' }, v.no); V.changed(); };
   const full = (e) => ({ ...e, pwch: now - 20 * DAY, f: [{ k: 'username', t: 'text', v: e.sub }, { k: 'password', t: 'hidden', has: true }, { k: 'url', t: 'url', v: e.url }], tags: [], att: [], hist: [] });
   const answer = (op, q, no) => {

@@ -497,9 +497,22 @@ of 2026-12-28 (compatible, always) those two can't be what is offered first, and
 - With one vault, one thing changes besides the menu item: in a window narrower than 720 points the row with the ways to unlock
   was wider than the window (picture 06), and is now a menu. Everything else is the same to the pixel, except the clock.
 
+**What one vault's process can't do to another, inside `lord-server`:**
+
+- *The protected files.* Which place in the table is whose is known only in `fsops.c`, by the vault's number
+  (`fsops_protect_vault`). When another theme loads, or the list can't be read or isn't there, nothing already protected is let go.
+- *Links.* Another vault's process writes in its own folder, so what is in there isn't trusted: every folder is reached from
+  LordOS's own, one component at a time, and no link is followed.
+- *Whose it is.* The identity in its file is written down in the list (`in-file 1`) and never changes from then on. Until the file
+  has one, the one given here can give way once: the same file, without an identity, added on two computers in step, takes the
+  one that reached the file first.
+- *What it says.* Each message is read by itself, is exactly one JSON object or is replaced by an error, and carries the number of
+  the channel it came by (`ui/vaultch.c`). An answer is taken only from the vault that was asked (`sdk/vaultwire.js`).
+
 **Tests.** `build/vlist-test`, `build/vplaces-test` (the list, the way back, folders and moves), `build/vaults-e2e` (real
 `lord-vault` processes: files of KeePassXC and KeePass without a byte changed, one killed or locked and the others as they were, sixteen
-and eight), `build/probe/vaults-e2e` (what a process can reach under its real sandbox), `tests/vault_upgrade.sh` (the released
+and eight), `build/probe/vaults-e2e` (what a process can reach under its real sandbox), `build/vaultch-test` and
+`tests/vaultwire_test.mjs` (a process that lies), `tests/vault_upgrade.sh` (the released
 0.8.10.5 and this version in turns over the same home, `.kdbx` and `.lvault`), `tests/passwords_vaults_scene`.
 
 **Not tried:** a real security key added to two vaults.
