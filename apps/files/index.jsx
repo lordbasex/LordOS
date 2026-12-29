@@ -641,7 +641,13 @@ export default function Files() {
   const bounds = () => { const l = root.current ? lord.getLayout(root.current.id) : [0, 0, 800, 600]; return { w: l[2], h: l[3] }; };
 
   // ---- actions ----
-  const report = (e) => { console.log(`files: ${e?.code || 'error'}`); setMsg(String(e?.message || e)); };
+  const report = (e) => {
+    console.log(`files: ${e?.code || 'error'}`);
+    const said = String(e?.message || e);
+    // it says what can be moved instead: too long for the status bar's one line, and gone in 4 s, so it goes with the moves that failed
+    if (e?.code === 'fs.protectedBrowser') jobErrors.set((l) => (l.includes(said) ? l : [...l, said].slice(-5)));
+    else setMsg(said);
+  };
   // the read-only notice (GitHub #139): an action that would change a folder Files only browses says why, with the way
   // to change it (the Terminal there), instead of being greyed out or doing nothing. true when it was shown.
   const blocked = (why = roWhy, dir = curDir) => {

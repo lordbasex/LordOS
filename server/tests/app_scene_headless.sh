@@ -5,6 +5,7 @@
 # and the sticky notes on the desktop, GitHub #238), files_marquee_scene (Files' rubber-band selection, GitHub #233),
 # screenshots_menu_scene (Screenshots' Options menu above the bar on its first open, #237) and settings_region_scene
 # (Settings → Region names each region's language, #239), files_renamelayout_scene (Files' rename field keeps the layout)
+# files_browserfolder_scene (Files won't put a browser's folder in the Trash: the whole reason on screen until it is put away; made-up folders),
 # passwords_vaults_scene (several vaults: the start, the switcher, adding, settings, narrow windows; made-up vaults, no lord-vault; ar too),
 # passwords_onevault_scene (one browser, one vault: linking, the page, a list that can't be read, what ended by itself; made-up; es and ar too),
 # passwords_offer_scene (two .kdbx opened from outside with the real isolated Passwords; TMPDIR on a disk, not in memory) and

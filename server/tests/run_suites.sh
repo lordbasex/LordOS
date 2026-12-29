@@ -2322,6 +2322,13 @@ EOF
             *) bad "files-renamelayout-scene $th (tests/files_renamelayout_scene, headless lord-server)" ;;
         esac
     done
+    # (0.8.10.6) Files won't put a browser's folder in the Trash: the whole reason on screen, until it is put away
+    SCENE_TIMEOUT=100 SCENE_WAIT=110 sh tests/app_scene_headless.sh files_browserfolder_scene "$T/scene" default es >"$T/out" 2>&1
+    case $? in
+        0) ok "files-browserfolder-scene (tests/files_browserfolder_scene, headless lord-server)" ;;
+        77) skip "files-browserfolder-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
+        *) bad "files-browserfolder-scene (tests/files_browserfolder_scene, headless lord-server)" ;;
+    esac
     # (#484, #600) the arrows, Home, End and typing keep their item in sight in Files' list, icons and columns
     SCENE_TIMEOUT=160 sh tests/app_scene_headless.sh files_keyscroll_scene "$T/scene" default >"$T/out" 2>&1
     case $? in

@@ -918,6 +918,18 @@ Chrome and Firefox, and told; a link that LordOS didn't make is told, and left a
 without https is offered nothing, and a vault that locks while the menu is open. The last two were seen in Firefox with the stand-in too, and
 none of the three in Chrome.
 
+**One browser, one vault,** 2026-12-29, the same machine with the package built again from this branch, and two vaults, each with its own
+account for the same made-up site. Chromium was linked with the second vault, Google Chrome and Firefox ESR with the first, chosen in
+LordOS's question. Chrome's was locked at that moment: LordOS asked for it to be opened, then showed the six digits. Each browser
+was offered the account of its own vault and no word of the other's, and the site got exactly that login from each. Firefox,
+unlinked in Passwords and linked again with the second vault, got the other account. An account typed by hand and sent with Enter in
+Firefox was offered to be saved, and went to its vault. Chrome's link, renamed "Firefox" and its extension then removed in
+Passwords: Chrome's link ended and the real Firefox's stayed. A vault whose five idle minutes ran out about when LordOS's question was
+answered was found locked, and nothing was filled. Afterwards the made-up passwords were in no file of the person's folder nor in LordOS's logs, except the lists they were imported from.
+
+Two things seen there that aren't solved: Firefox's own list of what was typed before in a field covers part of the extension's list, and
+when a browser asks for a locked vault, Passwords opens at the vault used last, which may be another one (LordOS's card names the right one).
+
 **The package that goes away** (`dpkg` on that machine): the same package again changes no link; removed, Chrome's and Firefox's links
 go, and other people's links beside them, or in their very places, stay. Chromium's, in the person's folder, stays and names nothing: at its
 next start Chromium takes the extension out by itself, and with LordOS installed again it comes back.
