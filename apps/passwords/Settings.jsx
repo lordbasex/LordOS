@@ -17,10 +17,10 @@ const slotIcon = { password: 'lock', keyfile: 'drive', passkey: 'drive', fido: '
 
 // ---- settings ----
 
-export function SettingsSheet({ onClose, onSheet }) {
+export function SettingsSheet({ onClose, onSheet, tab: first = 'unlock' }) {
   const th = useTheme();
   const st = useStore(app);
-  const [tab, setTab] = useState('unlock');
+  const [tab, setTab] = useState(first);
   const [convert, setConvert] = useState(false);     // to the file's page, with that question
   const [add, setAdd] = useState(null);         // password | keyfile | passkey | fido | change
   // typed into secret fields in the app's own process (PasswordField, docs/TEXT-INPUT-SECRET.md "Isolated apps")

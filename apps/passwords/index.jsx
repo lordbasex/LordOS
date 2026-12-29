@@ -14,6 +14,7 @@ import { app, req, refreshStatus, wireEvents, reload, reloadLogin, keepCopy, toa
 import { allCategories, builtinById, catName } from './templates.js';
 import { CatIcon, EntryIcon, Overlays } from './ui.jsx';
 import { Glyph } from './glyphs.jsx';
+import { CloudSheet, CloudKeySheet } from './Cloud.jsx';
 import { UnlockView, CreateView, WasItYou } from './Lock.jsx';
 import { EntryView, EntryEditor, tagColor, copyMenuItems } from './Detail.jsx';
 import { SecurityView, CodesView } from './Security.jsx';
@@ -425,10 +426,12 @@ function Passwords() {
       </View>
       {side.narrow && side.shown ? <SidebarOverlay width={sideW} onClose={side.close}>{sidebar}</SidebarOverlay> : null}
       {sheet === 'gen' && <GeneratorSheet onClose={() => setSheet(null)} />}
-      {sheet === 'settings' && <SettingsSheet onClose={() => setSheet(null)} onSheet={openSheet} />}
+      {sheet === 'settings' && <SettingsSheet key={sheetArg?.tab} {...sheetArg} onClose={() => setSheet(null)} onSheet={openSheet} />}
       {sheet === 'import' && <ImportSheet onClose={() => setSheet(null)} />}
       {sheet === 'export' && <ExportSheet onClose={() => setSheet(null)} />}
       {sheet === 'mailkey-import' && <MailKeyImportSheet onClose={() => { setSheet(null); reload(); }} />}
+      {sheet === 'cloud' && <CloudSheet onClose={() => setSheet(null)} onSheet={openSheet} />}
+      {sheet === 'cloud-key' && <CloudKeySheet onClose={() => setSheet(null)} />}
       {sheet === 'convert' && <ConvertSheet onClose={() => setSheet(null)} />}
       {sheet === 'merge' && <MergeSheet onClose={() => setSheet(null)} />}
       {sheet === 'wasit' && <WasItYou onClose={() => setSheet(null)} />}

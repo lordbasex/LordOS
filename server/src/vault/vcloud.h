@@ -19,7 +19,8 @@ int   vcloud_init(const char *home, void (*changed)(void));       /* after vplac
 const char *vcloud_on(unsigned no, const char *account, const char *object);
 const char *vcloud_off(unsigned no);                      /* what is in the account stays there */
 const char *vcloud_off_id(const char *vault);             /* the same, of one that has just left the list */
-/* "now": look; "again": it was deleted there; "send": ours, over the one that waits for the person; "use": that one, an older version of this vault.
+/* "now": look; "again": it was deleted there; "send": ours, over the one that waits for the person; "use": that one, an older version of this vault, or one of a
+ * later format, whose items come and which gets ours back in the one it has.
  * For these two name is its "which", from the list: what they were told about, and nothing is done if another came since. "join": the file beside it
  * with that name. NULL, or "off" / "bad" */
 const char *vcloud_do(unsigned no, const char *what, const char *name);

@@ -208,7 +208,7 @@ static double round_(Vc *v, char why[16]) {
         if ((!strcmp(force, "send") || !strcmp(force, "use")) && (!r.have_brought || memcmp(said, r.brought, 32))) force[0] = 0;      /* they were told about another one */
         if (force[0] && strcmp(force, "now") && strcmp(force, "use") && !vc_force(&r, force, &s) && keep(v, &r)) { if (fd >= 0) close(fd); snprintf(why, 16, "error"); return 0; }
         if (!strcmp(force, "now") && r.need[0] && strcmp(r.need, "gone")) r.need[0] = 0;      /* looked at again: something here may have changed */
-        if (!strcmp(force, "use") && !strcmp(r.need, "older")) { r.need[0] = 0; use = 1; }
+        if (!strcmp(force, "use") && (!strcmp(r.need, "older") || !strcmp(r.need, "format"))) { r.need[0] = 0; use = 1; }
         int next = vc_next(&r, &h, &s, open);
         if (next == VC_BRING) {
             if (fd >= 0) close(fd);

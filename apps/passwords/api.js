@@ -28,6 +28,7 @@ export const app = createStore({
   offers: [],                // files opened from outside, waiting for the person's answer (offered)
   gone: '',                  // the name of one that left the list by itself, until the person has seen it
   vsheet: null,              // { kind: 'add' | 'vaults' | 'remove'… }
+  came: null,                // a vault brought from an account, or why not: { place } (Vaults.jsx AddVault)
   want: null,                // the sheet to open when the vault is: 'settings', 'import'
 });
 
@@ -219,6 +220,7 @@ export function wireEvents() {
   wired = true;
   onVaultEvent((ev, no) => {
     if (ev.ev === 'vaults') { const l = ev.list?.vaults || app.get().vaults, cur = app.get().cur; app.set((s) => ({ ...s, vaults: l, gone: ev.list ? ev.list.gone || '' : s.gone })); if (l.length < 2 && cur && !app.get().vsheet) start(); return; }
+    if (ev.ev === 'came') { app.set((s) => ({ ...s, came: { place: ev.place } })); return; }
     if (no !== app.get().cur) return;
     if (ev.ev === 'crash' && no) { goTo(no, true).catch(() => {}); return; }
     if (ev.ev === 'locked' && ev.v === 'main') app.set((s) => ({ ...s, phase: s.phase === 'unlocked' ? 'locked' : s.phase, entries: [], touch: false }));

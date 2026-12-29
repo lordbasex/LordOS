@@ -4,14 +4,16 @@
 import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, usePassword, samePasswords, Segmented, Dropdown, ScrollView, ToolbarButton, Overlay, useNarrow, useKeyboard, hasTextFocus, direction, t } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { app, reqOf, reqSecretOf, PLAIN, vaultCall, vaultOf, several, goTo, choose, ordered, lockAll, vsheet, nextOffer, loadVaults, toldGone, askPlace, errorText, toast, refreshStatus, withVault } from './api.js';
+import { errorKeyOf } from './errormodel.js';
 import { COLORS, vaultNames } from './templates.js';
 import { Sheet, Hint, Warning, Group, StrengthBar, Check, FilePicker, RED, fileReq, fileName } from './ui.jsx';
 import { Glyph, Tile } from './glyphs.jsx';
 import { UnlockForm, RecoveryView, BothNote } from './Lock.jsx';
 import { VaultKey, useVaultKey } from './Key.jsx';
+import { CloudPick, CloudNotes, cloudOn, cloudReady } from './Cloud.jsx';
 import { MoveSheet, CopySheet } from './Move.jsx';
 
-const V = (k, p) => t(`passwords.vaults.${k}`, p);
+const V = (k, p) => t(`passwords.vaults.${k}`, p), C = (k, p) => t(`passwords.cloud.${k}`, p);
 const ell = { whiteSpace: 'nowrap', textOverflow: 'ellipsis' };
 export const ICON_SET = ['person', 'briefcase', 'home', 'terminal', 'bank', 'folder', 'star', 'globe', 'shield', 'archive'];     // server/src/vault/vlist.c
 const VAULT_COLORS = COLORS.slice(0, 10);
@@ -269,6 +271,8 @@ export function AddVault({ onClose, offer }) {
   const [place, setPlace] = useState(null);      // where the new one goes, when it was chosen
   const [file, setFile] = useState(offer?.token ? offer : null);        // the .kdbx there is
   const [loose, setLoose] = useState(false);     // it was loose in the home: it can be moved to its folder
+  const [far, setFar] = useState(null);          // the account it is in step with: { account, object, name }
+  const [bringing, setBringing] = useState('');  // from an account: 'pick', then 'wait' until it is here
   const [keyfile, setKeyfile] = useState('');
   const [picking, setPicking] = useState(false);
   const [err, setErr] = useState('');
@@ -294,10 +298,23 @@ export function AddVault({ onClose, offer }) {
     const same = vaultCall('same', p.token).no;
     if (same >= 0) { toast(V('listed', { name: titleOf(vaultOf(same)) })); onClose(); enter(same); return; }
     setLoose(false);
+    setBringing('');
     setFile(p);
     if (!touched) setLook((l) => ({ ...l, title: stem(p.name).slice(0, 40) }));
   };
-  const pickFile = () => { setErr(''); setLoose(false); try { const p = askPlace('open'); if (p) take(p); } catch (e) { setLoose(e.code === 'place-home'); setErr(e.code === 'place-home' ? '' : errorText(e.code)); } };
+  const fetch = () => {
+    setErr('');
+    if (!far || !cloudReady(far)) return;
+    app.set((s) => ({ ...s, came: null }));
+    try { vaultCall('cloud-fetch', far.account, far.object.trim(), t('passwords.file.name')); setBringing('wait'); } catch (e) { setErr(errorText(e.code)); }
+  };
+  useEffect(() => {
+    if (!st.came || bringing !== 'wait') return;
+    const p = st.came.place;
+    app.set((s) => ({ ...s, came: null }));
+    if (p?.token) { try { take(p); } catch (e) { setBringing('pick'); setErr(errorText(e.code)); } } else { setBringing('pick'); const c = String(p?.error || 'error'); setErr(errorText(errorKeyOf(`vaults-${c}`) ? `vaults-${c}` : `place-${c}`)); }
+  }, [st.came]);
+  const pickFile = () => { setFar(null); setErr(''); setLoose(false); try { const p = askPlace('open'); if (p) take(p); } catch (e) { setLoose(e.code === 'place-home'); setErr(e.code === 'place-home' ? '' : errorText(e.code)); } };
   const bring = () => { setErr(''); setLoose(false); try { take(vaultCall('bring', t('passwords.file.name'))); } catch (e) { setErr(errorText(String(e.code).replace(/^vaults-/, 'place-'))); } };
   const pickPlace = () => { setErr(''); try { const p = askPlace('save', `${look.title.trim() || t('passwords.file.name')}.kdbx`); if (p) setPlace(p); } catch (e) { setErr(errorText(e.code)); } };
   const clear = () => { pw.clear(); pw2.clear(); k.clear(); };
@@ -307,6 +324,7 @@ export function AddVault({ onClose, offer }) {
   const finish = async (no) => {                 // and the window shows the new one
     fresh.current = null;
     try { vaultCall('set', no, look.title.trim(), look.color, look.icon, named()); } catch (e) { /* */ }
+    if (far) { try { await cloudOn(no, far); } catch (e) { toast(C('notOn', { why: errorText(e.code) }), 'warn'); } }
     loadVaults();
     app.set((s) => ({ ...s, order: s.order.includes(no) ? s.order : [...s.order, no] }));
     onClose();
@@ -323,6 +341,8 @@ export function AddVault({ onClose, offer }) {
     if (makes && needPw && !samePasswords(pw, pw2)) { setErr(t('passwords.create.mismatch')); return; }
     if (needKey && !keyfile) { setErr(t(makes ? 'passwords.create.needKeyPath' : 'passwords.unlock.needKeyfile')); return; }
     if (makes ? !where : !file) { setErr(whereErr || (makes ? t('passwords.file.needPlace') : V('needFile'))); return; }
+    if (makes && far && !cloudReady(far)) { setErr(errorText('vaults-name')); return; }
+    if (makes && far && needPw && (score?.score ?? 0) < 3) { setErr(C('strongNew')); return; }
     if (withKey && !k.ready) return;
     setBusy(true);
     app.set((s) => ({ ...s, touch: false, kept: '' }));
@@ -368,17 +388,30 @@ export function AddVault({ onClose, offer }) {
       </Sheet>
     );
   }
+  if (step === 'where' || bringing) {
+    const wait = bringing === 'wait', get = !!bringing;
+    const back = () => { setErr(''); setBringing(''); setStep('add'); if (get) setFar(null); };
+    return (
+      <Sheet title={get ? C('fromTitle') : C('where', { name: look.title.trim() || V('add') })} onClose={onClose} width={520} footer={[<Button key="c" label={t('passwords.cancel')} onClick={back} />,
+        <Button key="g" primary disabled={wait || (get && !far) || !cloudReady(far)} label={wait ? C('bringing') : get ? C('bring') : t('passwords.file.continue')} onClick={get ? fetch : () => { setErr(''); setStep('add'); }} />]}>
+        <CloudPick none={get} value={far} onChange={(x) => { setErr(''); setFar(x); }} file={get ? `${t('passwords.file.name')}.kdbx` : `${look.title.trim() || t('passwords.file.name')}.kdbx`} />
+        {get ? <Hint>{C('fromHint', { folder: `~/${t('passwords.file.name')}` })}</Hint> : far ? <CloudNotes name={far.name} /> : null}
+        {err ? <Text style={{ fontSize: 12, color: RED, lineHeight: 17 }}>{err}</Text> : null}
+      </Sheet>
+    );
+  }
   const methods = makes ? ['password', 'fido', 'both', 'keyfile', 'passkey'] : ['password', 'passkey', 'keyfile', 'fido', 'both', 'recovery'];
   return (
     <Sheet title={V(offer ? 'offerTitle' : 'add')} onClose={onClose} width={560} footer={[<Button key="c" label={t('passwords.cancel')} onClick={onClose} />,
       <Button key="g" primary disabled={!busy && withKey && !k.ready} label={busy ? (st.touch ? t('passwords.fido.touchShort') : t(makes ? 'passwords.create.working' : 'passwords.unlock.working')) : V(offer ? 'offerAdd' : makes ? 'make' : 'addIt')} onClick={busy ? undefined : go} />]}>
-      {offer ? null : <Segmented appearance="neutral" fill value={how} onChange={(x) => { setHow(x); setMethod('password'); setKeyfile(''); setErr(''); setLoose(false); clear(); }} options={[['new', V('how.new')], ['open', V('how.open')], ['import', V('how.import')]]} />}
-      {!makes ? <Group><RowLine icon="drive" label={file ? file.name : V('needFile')} hint={file?.folder}>{offer ? null : <Button small label={file ? t('passwords.file.chooseFolder') : t('passwords.file.openDots')} onClick={pickFile} />}</RowLine></Group> : null}
+      {offer ? null : <Segmented appearance="neutral" fill value={how} onChange={(x) => { setHow(x); setFar(null); setMethod('password'); setKeyfile(''); setErr(''); setLoose(false); clear(); }} options={[['new', V('how.new')], ['open', V('how.open')], ['import', V('how.import')]]} />}
+      {!makes ? <Group><RowLine icon="drive" label={file ? file.name : V('needFile')} hint={file?.folder}>{offer ? null : <Button small label={file ? t('passwords.file.chooseFolder') : t('passwords.file.openDots')} onClick={pickFile} />}{offer ? null : <Button small label={C('from')} onClick={() => { setFar(null); setErr(''); setBringing('pick'); }} />}</RowLine></Group> : null}
       {loose ? <View style={{ gap: 8 }}><Warning tone="orange">{V('looseHint')}</Warning><View style={{ flexDirection: 'row' }}><Button label={V('moveIn', { folder: `~/${t('passwords.file.name')}` })} onClick={bring} /></View></View> : null}
       <Looks value={look} onChange={(l) => { setTouched(true); setLook(l); }} autoFocus={makes} />
       <Group>
         <RowLine icon="lock" label={t('passwords.create.how')}><Dropdown value={method} onChange={(m) => { setMethod(m); setKeyfile(''); setErr(''); }} width={230} options={methods.map((m) => [m, t(`passwords.method.${m}`)])} /></RowLine>
         {makes ? <RowLine icon="drive" label={where ? where.name : t('passwords.file.needPlace')} hint={where?.folder}><Button small label={t('passwords.file.chooseFolder')} onClick={pickPlace} /></RowLine> : null}
+        {makes ? <RowLine icon="cloud" label={far ? C('plus', { name: far.name }) : C('only')} hint={far ? far.object : C('onlyHint')}><Button small label={t('passwords.file.chooseFolder')} onClick={() => { setErr(''); setStep('where'); }} /></RowLine> : null}
         {needKey ? <RowLine icon="key" label={fileName(keyfile) || t(makes ? 'passwords.create.keyWhere' : 'passwords.unlock.noKeyfile')}><Button small label={t(makes ? 'passwords.create.chooseKeyPath' : 'passwords.unlock.chooseKeyfile')} onClick={() => setPicking(true)} /></RowLine> : null}
       </Group>
       {makes && method === 'both' ? <BothNote /> : null}

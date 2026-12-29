@@ -8,6 +8,7 @@ import { vaultNames } from './templates.js';
 import { Sheet, Hint, Warning, FilePicker, Group, RED, ORANGE, GREEN, Check, fileReq, fileName } from './ui.jsx';
 import { Glyph } from './glyphs.jsx';
 import { ALL_WAYS, BothNote, RecoveryView, UnlockForm } from './Lock.jsx';
+import { CloudBlock, cloudBar } from './Cloud.jsx';
 import { VaultKey, KeyKept, useVaultKey, wantsPin } from './Key.jsx';
 
 const suggestedName = () => `${t('passwords.file.name')}.kdbx`;
@@ -96,6 +97,8 @@ export function VaultBars({ onSheet }) {
     out.push(<Bar key="wt" text={place.state === 'no-disk' ? t('passwords.file.waitDisk', { disk: place.disk }) : place.state === 'missing' ? t('passwords.file.waitGone') : t('passwords.file.wait', { why: errorText(m.waiting) })}>
       {place.state === 'missing' ? <Button small label={t('passwords.file.writeAgain')} onClick={again} /> : null}</Bar>);
   }
+  const far = cloudBar(st);
+  if (far) out.push(<Bar key="cl" text={far}><Button small label={t('passwords.file.look')} onClick={() => onSheet('settings', { tab: 'file' })} /></Bar>);
   if (place.beside) out.push(<Bar key="bs" text={t('passwords.file.beside', { name: place.beside })}><Button small label={t('passwords.file.joinDots')} onClick={() => joinCopy()} /></Bar>);
   if (m.conflicts) out.push(<Bar key="cf" text={t('passwords.file.conflicts', { count: m.conflicts })}><Button small label={t('passwords.file.look')} onClick={() => onSheet('merge')} /></Bar>);
   if (m.older) out.push(<Bar key="od" text={t('passwords.file.older')}><Button small label={t('passwords.file.join')} onClick={() => joinCopy({ later: true })} /><Button small label={t('passwords.file.openLater')} onClick={() => onSheet('later')} /></Bar>);
@@ -246,6 +249,7 @@ export function FileTab({ onSheet, first = null }) {
           </View>
         ) : null}
       </Group>
+      <CloudBlock onSheet={onSheet} />
       {move ? (
         <View style={{ gap: 10, padding: 14, borderRadius: 10, border: `1px solid ${th.separator}` }}>
           <Text style={{ fontSize: 13, fontWeight: 600, color: th.text }}>{t('passwords.file.moveTo', { name: move.name, folder: move.folder })}</Text>
