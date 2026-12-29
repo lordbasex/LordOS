@@ -1192,6 +1192,9 @@ build/trash-race-test: tests/trash_race_test.c src/fsasync.c src/fsasync.h src/f
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=c11 -DFSASYNC_TEST -DFSOPS_TEST -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/trash_race_test.c src/fsasync.c src/fsops.c -lpthread
 	./$@ || { rm -f $@; exit 1; }
+build/slowcalls-preload.so: tests/slowcalls_preload.c
+	@mkdir -p build
+	$(CC) -O1 $(WARN) -std=c11 -shared -fPIC -o $@ $< -ldl
 build/slowdisk-preload.so: tests/slowdisk_preload.c
 	@mkdir -p build
 	$(CC) -O1 $(WARN) -std=c11 -shared -fPIC -o $@ $< -ldl
