@@ -106,6 +106,11 @@ What each kind of item looks like in KeePassXC:
   code of now is letter by letter the one LordOS would have made from that version: one the person changed stays.
 - **An edit writes only what was edited.** Names of attributes, those with nothing in them, their "protect in memory" and the
   numbers of `KP2A_URL_…` stay as the other program left them. (0.8.10.5 wrote all of an item's attributes again.)
+- **An entry with the same name twice.** The format has one attribute of each name, but a program can write two. `keepassxc-cli`
+  2.7.10 doesn't open such a file; LordOS does, and shows each with its own value. What is done to one is done to that one. When
+  a field of the item is edited, the repeated names get a number ("Key", "Key 2"), so that no value is lost; the entry as it
+  was stays in its history. Two attachments with one name are left as they are, and removing one removes that one. A file added
+  with the name of one that is there goes beside it ("scan (2).png"). (0.8.10.5 put it in its place.)
 - **Passkeys.** KeePassXC keeps them as entry attributes [4]. In 2.7.10 their names begin with `KPEX_PASSKEY_`
   (`…CREDENTIAL_ID`, `…PRIVATE_KEY_PEM`, `…RELYING_PARTY`, `…USERNAME`, `…USER_HANDLE`; seen in the program, its guide
   doesn't list them). LordOS has no passkeys. An item with them shows one line, "Passkey, made by another program";
@@ -738,7 +743,8 @@ On 2026-12-28, for 0.8.10.6, other people's files (the programs, versions and se
 | Ours, with three ciphers, three derivations, compressed or not, in four programs, changed there and read back here | 18 of 18 in KeePassXC and `pykeepass`; the 12 without Twofish in KeePass 2 and `kdbxweb`, which don't have it |
 | `tests/kdbxw_cli.sh`, now with Twofish | 133 of 133 |
 | `build/kdbxw-test`: a 3.1 file that stays 3.1, notes in it that lie, contents that no entry uses, an empty password with a key file | 762 of 762 |
-| `build/kdbxmap-test`: what an edit leaves alone, one-time codes in every form, those that 0.8.10.5 moved | 1,269 of 1,269 |
+| `build/kdbxmap-test`: what an edit leaves alone, one-time codes in every form, those that 0.8.10.5 moved, names there more than once | 5,609 of 5,609 |
+| `build/vkdbx-test same-name`: two more attachments with the name of the first | 14 of 14 |
 | `build/vkdbx-test`, parts `v3` (opening writes nothing; what other programs leave beside the file; saving, converting, a failure at each step) and `blank` | 74 of 74; 39 of 39 |
 | `build/twofish-test`: the authors' own vectors, on x86-64 and on ARM under `qemu-aarch64` | 24 of 24 |
 | `tests/kdbxmerge_cli.sh`, again, with `keepassxc-cli` 2.7.10 and `pykeepass` | 43 of 43 |
