@@ -1,0 +1,123 @@
+From: LordOS
+Subject: v4l2: cut the chip off before giving the buffers back, whatever the
+ reason it didn't stop
+
+A stop that is refused, or accepted without the buffers coming back, is as uncertain as one without an answer: the chip may
+still be writing in memory that is about to belong to somebody else.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_drv.h  |  3 ++-
+ fthd_hw.c   | 16 ++++++++++++++++
+ fthd_hw.h   |  2 ++
+ fthd_isp.c  |  2 +-
+ fthd_v4l2.c | 27 ++++++++++++++-------------
+ 5 files changed, 35 insertions(+), 15 deletions(-)
+
+diff --git a/fthd_drv.h b/fthd_drv.h
+index c2d22d4..bcb24b3 100644
+--- a/fthd_drv.h
++++ b/fthd_drv.h
+@@ -135,7 +135,8 @@ struct fthd_private {
+ 	u32 frame_rate; /* 1/256 fps */
+ 	int exposure_auto_priority;
+ 	unsigned int sequence;
+-	/* It didn't stop when it was asked to: nothing more is asked of it */
++	/* Cut off from the computer's memory (fthd_cut_off): it can neither
++	 * write there nor interrupt, so nothing more is asked of it */
+ 	bool dead;
+ 	struct dentry *debugfs;
+ };
+diff --git a/fthd_hw.c b/fthd_hw.c
+index 9fe357c..0b7b4af 100644
+--- a/fthd_hw.c
++++ b/fthd_hw.c
+@@ -632,6 +632,22 @@ void fthd_ddr_phy_restore_regs(struct fthd_private *dev_priv)
+ 	}
+ }
+ 
++/*
++ * After this the chip can't write in the computer's memory: neither pictures
++ * nor interrupts, which are writes too. Call it before giving back or freeing
++ * anything the chip has the address of.
++ */
++void fthd_cut_off(struct fthd_private *dev_priv)
++{
++	u16 cmd;
++
++	dev_priv->dead = true;
++	pci_clear_master(dev_priv->pdev);
++	/* What it had already sent arrives before the answer to a read. One of
++	 * its configuration space, which answers even if the ISP has no clock. */
++	pci_read_config_word(dev_priv->pdev, PCI_COMMAND, &cmd);
++}
++
+ int fthd_irq_enable(struct fthd_private *dev_priv)
+ {
+ 	FTHD_ISP_REG_WRITE(0xf8, ISP_IRQ_ENABLE);
+diff --git a/fthd_hw.h b/fthd_hw.h
+index a8fbe93..56548c0 100644
+--- a/fthd_hw.h
++++ b/fthd_hw.h
+@@ -29,6 +29,8 @@ static inline void fthd_hw_pci_post(struct fthd_private *dev_priv)
+ #define FTHD_ISP_REG_READ(offset) _FTHD_ISP_REG_READ(dev_priv, (offset))
+ #define FTHD_ISP_REG_WRITE(val, offset) _FTHD_ISP_REG_WRITE(dev_priv, (val), (offset))
+ 
++extern void fthd_cut_off(struct fthd_private *dev_priv);
++
+ /* Offsets and sizes the firmware writes are not to be trusted: is this inside the chip's memory? */
+ static inline bool fthd_s2_mem_ok(struct fthd_private *dev_priv, u32 offset, u32 len)
+ {
+diff --git a/fthd_isp.c b/fthd_isp.c
+index 5c2e48b..5354a3d 100644
+--- a/fthd_isp.c
++++ b/fthd_isp.c
+@@ -1415,7 +1415,7 @@ int fthd_start_channel(struct fthd_private *dev_priv, int channel)
+ 	return 0;
+ }
+ 
+-/* -ETIMEDOUT means that the chip may still be writing pictures. */
++/* Any error means that the chip may still be writing pictures. */
+ int fthd_stop_channel(struct fthd_private *dev_priv, int channel)
+ {
+ 	int ret;
+diff --git a/fthd_v4l2.c b/fthd_v4l2.c
+index e851c22..350e6d2 100644
+--- a/fthd_v4l2.c
++++ b/fthd_v4l2.c
+@@ -415,21 +415,22 @@ static void fthd_stop_streaming(struct vb2_queue *vq)
+ 			fthd_buffer_done(dev_priv, ctx, VB2_BUF_STATE_ERROR);
+ 	}
+ 
+-	if (ret == -ETIMEDOUT) {
+-		/*
+-		 * No answer: it may still be writing. Its buffers are about to
+-		 * be freed, so its access to the computer's memory goes first.
+-		 * Interrupts are writes too and end with it. The camera comes
+-		 * back when the driver starts again (also after sleep).
+-		 */
++	/*
++	 * Only a clear yes is good enough: no answer and an answer that says no
++	 * are the same here, it may still be writing. A yes with buffers that
++	 * don't come back isn't clear. (vb2_wait_for_all_buffers() would wait
++	 * for them for ever, in a process that can't be killed.)
++	 *
++	 * The buffers are about to be freed, so before that the chip loses its
++	 * access to the computer's memory. The camera comes back when the driver
++	 * starts again, which also happens after sleep.
++	 */
++	if (!ret && !wait_event_timeout(vq->done_wq, !atomic_read(&vq->owned_by_drv_count), HZ))
++		ret = -EBUSY;
++	if (ret && !dev_priv->dead) {
+ 		dev_err(&dev_priv->pdev->dev,
+ 			"the camera doesn't stop (%d); it is cut off until the next start\n", ret);
+-		dev_priv->dead = true;
+-		pci_clear_master(dev_priv->pdev);
+-	} else if (!wait_event_timeout(vq->done_wq, !atomic_read(&vq->owned_by_drv_count), HZ)) {
+-		/* Stopped, so nothing is written any more. Without a limit the
+-		 * program could not be closed, not even killed. */
+-		dev_warn(&dev_priv->pdev->dev, "the camera didn't return every buffer\n");
++		fthd_cut_off(dev_priv);
+ 	}
+ 
+ 	for (i = 0; i < FTHD_BUFFERS; i++)

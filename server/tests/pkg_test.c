@@ -9,6 +9,7 @@
  *                                        admin.c runs them (progress goes to stdout); pkg-source-add <id>
  *                                        reads <dir>/apt/catalog.json, <dir> being two folders above the
  *                                        binary (root-owned, as the lordos package installs it) */
+#include "pkg/clock.h"
 #include "pkg/crypto.h"
 #include "pkg/deb.h"
 #include "pkg/idx.h"
@@ -755,22 +756,25 @@ static void test_lordos_web(const char *dir) {
     status_free(&st);
 }
 
-static void test_pins(const char *dir) {
-    char root[600], path[700];
-    snprintf(root, sizeof root, "%s/pins", dir);
+/* scheme: the pins name a server, not how it is reached, so moving the sources to https:// changes nothing (#637) */
+static void test_pins(const char *dir, const char *scheme) {
+    char root[600], path[700], du[64], ru[64];
+    snprintf(root, sizeof root, "%s/pins-%s", dir, scheme);
+    snprintf(du, sizeof du, "%s://deb.debian.org/debian", scheme);
+    snprintf(ru, sizeof ru, "%s://archive.raspberrypi.com/debian", scheme);
     snprintf(path, sizeof path, "%s/etc", root); mkdir(root, 0755); mkdir(path, 0755);
     snprintf(path, sizeof path, "%s/etc/apt", root); mkdir(path, 0755);
     snprintf(path, sizeof path, "%s/etc/apt/preferences.d", root); mkdir(path, 0755);
     pin_root = root;
     IdxBuilder *b = idxb_new();
-    int deb = idxb_source(b, "http://deb.debian.org/debian", "stable", "main", "trixie", "Debian", "Debian", 0, 0, 500);
-    int rpi = idxb_source(b, "http://archive.raspberrypi.com/debian", "trixie", "main", "trixie", "Raspberry Pi Foundation", "Raspberry Pi Foundation", 0, 0, 500);
+    int deb = idxb_source(b, du, "stable", "main", "trixie", "Debian", "Debian", 0, 0, 500);
+    int rpi = idxb_source(b, ru, "trixie", "main", "trixie", "Raspberry Pi Foundation", "Raspberry Pi Foundation", 0, 0, 500);
     int lord = idxb_source(b, "https://lordos.org/apt", "stable", "rpi", "lordos", "LordOS", "LordOS", 0, 0, 500);
     idxb_packages(b, deb, PI_DEBIAN, strlen(PI_DEBIAN), "arm64");
     idxb_packages(b, rpi, PI_RPI, strlen(PI_RPI), "arm64");
     idxb_packages(b, lord, PI_LORDOS, strlen(PI_LORDOS), "arm64");
     char idir[700], err[200];
-    snprintf(idir, sizeof idir, "%s/pinidx", dir);
+    snprintf(idir, sizeof idir, "%s/pinidx-%s", dir, scheme);
     mkdir(idir, 0755);
     CHECK(!idxb_write(b, idir, "arm64", err, sizeof err), "write pinned index: %s", err);
     idxb_free(b);
@@ -817,6 +821,22 @@ static void test_pins(const char *dir) {
     CHECK(!strcmp(cand_ver(&x, "chromium", &new_chr), "-"), "nothing newer than the installed one: no candidate");
     idx_close(&x);
     pin_root = dir;                     /* the other tests: no preferences */
+}
+
+/* When no source can be verified, is the clock why? (src/pkg/clock.h, #637) */
+static void test_clock(void) {
+    const char *tls = "pkg.http.tlsFailed host=deb.debian.org";
+    int64_t built = 1798000000;
+    CHECK(clock_doubt(tls, built - 86400, built, 0), "clock before this LordOS was built: the clock");
+    CHECK(clock_doubt(tls, built - 86400, built, 1), "even if it says it was set from the network");
+    CHECK(clock_doubt(tls, built + 86400, built, 0), "a certificate refused with a clock nobody checked: maybe the clock");
+    CHECK(!clock_doubt(tls, built + 86400, built, 1), "a certificate refused with the clock set from the network: not the clock (a sign-in page, an interception)");
+    CHECK(clock_doubt("pkg.release.future", built + 1, built, 1), "a signed list from the future: the clock, over plain HTTP too");
+    CHECK(clock_doubt("pkg.pgp.futureSignature key=AA", built + 1, built, 1), "a signature from the future: the clock");
+    CHECK(!clock_doubt("pkg.http.connectFailed host=deb.debian.org", built - 86400, built, 0), "no network: never the clock");
+    CHECK(!clock_doubt("pkg.release.expired", built + 1, built, 0), "an expired list can be an attack: never called the clock");
+    CHECK(!clock_doubt("", built - 1, built, 0), "no reason: no");
+    (void)clock_synced();
 }
 
 static int cmd_plan(int argc, char **argv) {
@@ -1714,7 +1734,9 @@ int main(int argc, char **argv) {
     test_android_image(dir);
     test_held(dir);
     test_deep(dir);
-    test_pins(dir);
+    test_pins(dir, "http");
+    test_pins(dir, "https");
+    test_clock();
     test_dpkg_owner(dir);
     test_progline();
     test_unfinished(dir);

@@ -147,6 +147,36 @@ for (const lang of readdirSync(`${root}assets/locales`)) {
   same('its texts', [...kept], ['/media/alex/Old disk/Photos', '/media/alex/Old disk/a']);
   same('kept, and a new one left out', K({ favoriteFolders: [...file.favoriteFolders, { path: '/media/alex/Papers/T', name: 'T' }], tags: file.tags }, kept), file);
 }
+// a text that starts with "/", or has none, is told without looking at the three forms: the same answers
+{
+  const three = (s) => { const m = /^(?:[\w.-]+:)?(\/(?!\/)[\s\S]*|~\/[\s\S]*)$/.exec(s); if (m) return m[1]; if (/^file:\/\/\/?/.test(s)) { try { return decodeURIComponent(s.replace(/^file:\/\/[^/]*/, '')); } catch (e) { return '/?'; } } return /\/(?:media|mnt)\/[^\s/]/.test(s) || /\/home\/[^\s/]+\/./.test(s) ? '/?' : ''; };
+  const bits = ['/', '//', '~', '~/', 'a', 'file:', 'file://', 'media', '/media/', '/mnt/', '/home/', ' ', '\n', ':', '.', '%', '%20', 'é', '-'], bad = [];
+  for (let i = 0; i < 60000; i++) { let t = ''; for (let k = i % 6; k >= 0; k--) t += bits[Math.floor(Math.random() * bits.length)]; if (M.pathIn(t) !== three(t)) bad.push(t); }
+  same('60,000 texts', bad.slice(0, 3), []);
+}
+// the settings' file (insafe.js gate.text): nothing is looked for while no safe has been open; from then on, what the file had stays, and
+// what is in a safe isn't added
+{
+  let open = false;
+  const asked = [];
+  globalThis.lord = { safe: { wasOpen: () => open, outside: (p) => { asked.push(p); return p === '/home/alex/out'; } } };
+  const { safeGate } = await import('../../sdk/insafe.js');
+  const real = String.prototype.includes;
+  let looks = 0;
+  String.prototype.includes = function (...a) { looks++; return real.apply(this, a); };
+  const gate = safeGate({}), v = { recent: ['/media/alex/Old disk/a'], mode: 'dark' };
+  looks = 0;
+  const text = gate.text(v), before = looks;
+  v.recent.push('/media/alex/Papers/changed afterwards');       // not in the file, whoever changes the value later
+  open = true;
+  const next = JSON.parse(gate.text({ recent: ['/media/alex/Old disk/a', '/media/alex/Papers/changed afterwards', '/home/alex/out'], mode: 'dark' })), third = JSON.parse(gate.text({ recent: ['/home/alex/out', '/media/alex/Papers/x'] }));
+  String.prototype.includes = real;
+  same('no safe has been open: written as it is, and no text is looked at', [JSON.parse(text), before], [{ recent: ['/media/alex/Old disk/a'], mode: 'dark' }, 0]);
+  same('one has: what the file had, and what is outside', next, { recent: ['/media/alex/Old disk/a', '/home/alex/out'], mode: 'dark' });
+  same('and again', third, { recent: ['/home/alex/out'] });
+  same('what the file had isn\'t asked about', asked.includes('/media/alex/Old disk/a'), false);
+  delete globalThis.lord;
+}
 // how much of it is used
 {
   const G = 1024 ** 3, S = M.spaceOf, r = (x) => x && { ...x, used: x.used / G, max: x.max / G, free: x.free === null ? null : x.free / G, part: x.part === null ? null : Math.round(x.part * 100) };

@@ -1,0 +1,76 @@
+From: LordOS
+Subject: hw: check the range of every copy to and from the chip's memory
+
+memcpy_toio() and memcpy_fromio() took offsets that the firmware writes (a channel's messages, the answer to a command, the
+table of channels) and read or wrote outside the mapping: an oops. The single reads and writes only checked their first byte.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_hw.h | 26 ++++++++++++++++++++++----
+ 1 file changed, 22 insertions(+), 4 deletions(-)
+
+diff --git a/fthd_hw.h b/fthd_hw.h
+index 58d8024..a8fbe93 100644
+--- a/fthd_hw.h
++++ b/fthd_hw.h
+@@ -29,6 +29,12 @@ static inline void fthd_hw_pci_post(struct fthd_private *dev_priv)
+ #define FTHD_ISP_REG_READ(offset) _FTHD_ISP_REG_READ(dev_priv, (offset))
+ #define FTHD_ISP_REG_WRITE(val, offset) _FTHD_ISP_REG_WRITE(dev_priv, (val), (offset))
+ 
++/* Offsets and sizes the firmware writes are not to be trusted: is this inside the chip's memory? */
++static inline bool fthd_s2_mem_ok(struct fthd_private *dev_priv, u32 offset, u32 len)
++{
++	return len <= dev_priv->s2_mem_len && offset <= dev_priv->s2_mem_len - len;
++}
++
+ static inline u32 _FTHD_S2_REG_READ(struct fthd_private *dev_priv, u32 offset)
+ {
+ 	if (offset >= dev_priv->s2_io_len) {
+@@ -57,8 +63,8 @@ static inline void _FTHD_S2_REG_WRITE(struct fthd_private *dev_priv, u32 val,
+ 
+ static inline u32 _FTHD_S2_MEM_READ(struct fthd_private *dev_priv, u32 offset)
+ {
+-	if (offset >= dev_priv->s2_mem_len) {
+-		dev_err(&dev_priv->pdev->dev,
++	if (!fthd_s2_mem_ok(dev_priv, offset, 4)) {
++		dev_err_ratelimited(&dev_priv->pdev->dev,
+ 			"S2 MEM read out of range at %u\n", offset);
+ 		return 0;
+ 	}
+@@ -70,8 +76,8 @@ static inline u32 _FTHD_S2_MEM_READ(struct fthd_private *dev_priv, u32 offset)
+ static inline void _FTHD_S2_MEM_WRITE(struct fthd_private *dev_priv, u32 val,
+ 				      u32 offset)
+ {
+-	if (offset >= dev_priv->s2_mem_len) {
+-		dev_err(&dev_priv->pdev->dev,
++	if (!fthd_s2_mem_ok(dev_priv, offset, 4)) {
++		dev_err_ratelimited(&dev_priv->pdev->dev,
+ 			"S2 MEM write out of range at %u\n", offset);
+ 		return;
+ 	}
+@@ -83,6 +89,11 @@ static inline void _FTHD_S2_MEM_WRITE(struct fthd_private *dev_priv, u32 val,
+ static inline void _FTHD_S2_MEMCPY_TOIO(struct fthd_private *dev_priv, const void *buf,
+ 					u32 offset, int len)
+ {
++	if (len < 0 || !fthd_s2_mem_ok(dev_priv, offset, len)) {
++		dev_err_ratelimited(&dev_priv->pdev->dev,
++			"S2 MEM write of %d bytes out of range at %u\n", len, offset);
++		return;
++	}
+ 	memcpy_toio(dev_priv->s2_mem + offset, buf, len);
+ }
+ 
+@@ -90,6 +101,13 @@ static inline void _FTHD_S2_MEMCPY_TOIO(struct fthd_private *dev_priv, const voi
+ static inline void _FTHD_S2_MEMCPY_FROMIO(struct fthd_private *dev_priv, void *buf,
+ 					  u32 offset, int len)
+ {
++	if (len < 0 || !fthd_s2_mem_ok(dev_priv, offset, len)) {
++		dev_err_ratelimited(&dev_priv->pdev->dev,
++			"S2 MEM read of %d bytes out of range at %u\n", len, offset);
++		if (len > 0)
++			memset(buf, 0, len);
++		return;
++	}
+ 	memcpy_fromio(buf, dev_priv->s2_mem + offset, len);
+ }
+ 

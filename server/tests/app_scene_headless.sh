@@ -14,6 +14,7 @@
 # settings_wallpaper_scene (Settings → Wallpaper's gallery: the cards, a collection, a sheet, a search; run it in ar too),
 # settings_ai_scene (Settings → Artificial intelligence, the store around Alma: home, Voice, Brain, Image, Sentinela; ar too),
 # alma_scene (the 3D Alma in the tour, an empty state and About; it also takes docs/brand/mascot/screens),
+# Every scene goes after tests/scene_nodisks.js: none lists the disks of whoever runs it (SCENE_DISKS=<name> lets one test disk in).
 # about_labels_scene (About's list: no label cut, at its own size and narrow; run it in es, de, ar and fi),
 # files_copyfail_scene (2026-12-24: a copy with no room, a drag and a cancel on a real slow disk; its driver.js says how to make one),
 # files_conflict_headless_scene (Files asks on a taken name: Merge, then Replace; the Trash holds the old ones, #263), and
@@ -57,6 +58,9 @@
 # the notice on Settings → AI → Hands and in Alma's panel, over a made-up status; every style, dark and light, ar too).
 # settings_sound_scene (#332: Settings → Sound over a made-up sound server: a card left on Pro Audio has a row that says
 # so, its pop-up names the modes, the choice sends the card's own profile and is remembered; nothing real is changed).
+# source_shots_scene (the microphone and the camera in the settings of Voice Recorder, Camera, Screenshots, LordOS Studio and
+# Personal Voice, whole and narrow, with one unplugged, denied and none, over a made-up sound server and camera; nothing real is
+# opened; SCENE_SIZE=1280x1040, SOURCE_STILLS=a folder with pictures for the camera, optional; es and ar too).
 # settings_hands_scene (2026-12-04: Settings → AI → Hands, its column and every page over a made-up status: each control,
 # the links, the page remembered, a search, the chips, and that an agent reads none of it; SCENE_SIZE=1440x900, every
 # style, dark and light, ar too).
@@ -107,6 +111,8 @@
 # settings_microg_scene (QA ws239 M-3: Settings → Android's microG card with microG off and its two apps still installed:
 # they are listed with Remove, Remove sends the store's microG job, and a failed removal is said in the card with what is
 # still there; over a made-up lord.android.store).
+# installer_t1_scene (the installer on a MacBook Pro with a T1 chip: the warning before its EFI partition is erased, its
+# tick, Advanced, and that another computer has none of it; SCENE_SIZE=1440x1000, also in es and ar; docs/ISO.md).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and
@@ -137,6 +143,8 @@
 # settings_fileshare_scene (GitHub #528: Settings → Sharing → Folder sharing over a made-up root side: what is asked in
 # order when it is turned on, the page with it on, a folder changed, paused on another network, removing it;
 # SCENE_SIZE=1440x2400, run it in es, de and ar too).
+# settings_notify_all_scene (GitHub #690: Settings → Notifications → All apps at once: chosen, said, cancelled, changed, undone;
+# every official theme, dark and light, es and ar; SCENE_SIZE=1280x1000).
 # settings_session_scene (GitHub #500: Settings → Log Out & Session lists what starts at login: the Dock's Open at Login
 # apps with Remove, the machines that start with the session, and how long the session's desktop took to come).
 # safes_scene (docs/ENCRYPTED-DISKS.md part A, in development: New safe, its recovery key, opening with a password and a
@@ -150,6 +158,8 @@
 # fs_unsaved_scene (a log out while a disk never finishes; with SLOW_DISK_MS=300000 SCENE_END=75, otherwise as fs_slowsave_scene).
 # fs_slowdisk_scene (how long the desktop stands still on a slow stick; tests/fs_slowdisk_vm.sh runs it, in a virtual machine).
 # fs_export_scene (what apps export and record to a disk that takes its time to make a file, too; its driver.js says how).
+# updates_notices_scene (GitHub #637: the first start says LordOS looks for updates every day and where to turn it off, and a
+# wrong clock is said, with its button to Date & Time, and by the Store; over a made-up helper; run it in es and ar too).
 #   SCENE_SERVER (default build/lord-server): build/lord-server-test has the hooks some scenes ask for.
 #   SCENE_PRELOAD (a library): LD_PRELOAD for the server. SCENE_END (seconds): the first session ends by itself, waited for so long.
 cd "$(dirname "$0")/.." || exit 1
@@ -181,14 +191,15 @@ cp -r "$ROOT/themes/$THEME" "$T"
 bundle() {
     { printf 'globalThis.SCENE_RESTART = %s;\n' "$1"
       for ns in notes files shell; do printf 'globalThis.L_%s = ' "$ns"; cat "$ROOT/assets/locales/$LANGID/$ns.json"; printf ';\n'; done
-      cat "tests/$SCENE/pre.js"
+      printf 'globalThis.SCENE_DISKS = ["%s"];\n' "$(printf '%s' "${SCENE_DISKS:-}" | tr -cd 'A-Za-z0-9_-')"
+      cat tests/scene_nodisks.js "tests/$SCENE/pre.js"
       # a native the scene plays itself, written as a module (safes_scene)
       if [ -f "tests/$SCENE/standin.js" ]; then "$ROOT/node_modules/.bin/esbuild" "tests/$SCENE/standin.js" --bundle --format=iife --global-name=__sceneStandin --log-level=warning; echo "__sceneStandin.installSafeStandin();"; fi
       cat "$ROOT/themes/$THEME/theme.bundle.js" "tests/$SCENE/driver.js"; } >"$T/theme.bundle.js"
     # a community theme runs in the theme host (a new realm, assets/theme-host.bundle.js): the driver goes after it too,
     # and the host's own copy comes back when the scene ends
     if [ -n "$SCENE_COMMUNITY" ]; then
-        { printf 'globalThis.SCENE_RESTART = %s;\n' "$1"; cat "$D/theme-host.bundle.js" "tests/$SCENE/driver.js"; } >"$ROOT/assets/theme-host.bundle.js"
+        { printf 'globalThis.SCENE_RESTART = %s;\n' "$1"; cat tests/scene_nodisks.js "$D/theme-host.bundle.js" "tests/$SCENE/driver.js"; } >"$ROOT/assets/theme-host.bundle.js"
     fi
     node tests/perf/manifest.mjs "$ROOT" "themes/zscene/$THEME/theme.bundle.js" || exit 1
 }

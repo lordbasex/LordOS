@@ -86,7 +86,9 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [PASSWORDS-YUBIKEY-TEST.md](PASSWORDS-YUBIKEY-TEST.md) | Trying a real security key with that vault, by hand |
 | [SAFE-SETTINGS.md](SAFE-SETTINGS.md) | A safe's settings: one window for its keys and password, when it closes, its file and its copies. In development |
 | [ENCRYPTED-DISKS.md](ENCRYPTED-DISKS.md) | Safes (an encrypted file that opens as a disk): how they are built, since 0.8.10.5; and the design, not built, of encrypted drives in Disks and of encrypting the computer from the installer |
-| [SAFES-YUBIKEY-TEST.md](SAFES-YUBIKEY-TEST.md) | The procedure to try a real YubiKey on a safe, in a local virtual machine (not run yet) |
+| [UNLOCK-METHODS.md](UNLOCK-METHODS.md) | Design, not built: password only, security key only, or both, with several keys and the recovery key, in Safes, Passwords and Backups |
+| [SAFES-YUBIKEY-TEST.md](SAFES-YUBIKEY-TEST.md) | The procedure to try a real YubiKey on a safe, and the results of the first tries |
+| [LOGIN-KEY.md](LOGIN-KEY.md) | Signing in to the account with a security key, alone or with the password: approved design, not built |
 | [PASSWORDS-BROWSER.md](PASSWORDS-BROWSER.md) | Design, not approved: Passwords in the browsers, through KeePassXC's published protocol and an extension of our own |
 | [COMPLIANCE.md](COMPLIANCE.md) | Licence compliance, the SBOM, and the standards our processes align with |
 | [SOURCE-OFFER.md](SOURCE-OFFER.md) | The written offer for the source of the GPL programs in the images, and each image's list of source packages |
@@ -108,6 +110,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [DOCUMENTS.md](DOCUMENTS.md) | PDFs, archives, fonts and emoji |
 | [PRINTING.md](PRINTING.md) | Printing and scanning |
 | [MEDIA.md](MEDIA.md) | Photos, Player, Screenshots, Camera and Recorder |
+| [MAC-DRIVERS.md](MAC-DRIVERS.md) | The `lordos-mac-*` packages: drivers for Intel Macs that Debian doesn't have, how to test them, how to remove them; not tested on a real Mac yet |
 | [CAMERA-STUDIO-PLAN.md](CAMERA-STUDIO-PLAN.md) | Plan: Camera Studio, camera effects for any app (virtual camera, segmentation, backgrounds, mic modes): approved; phases 0 to 3 released in 0.8.9.5 |
 | [VIDEO.md](VIDEO.md) | Video in the browser without hardware decoding (H.264 instead of VP9/AV1) |
 | [MAIL.md](MAIL.md) | Mail, Calendar, Contacts and Reminders |
@@ -120,6 +123,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [SENTINELA.md](SENTINELA.md) | Sentinela, the process guard: rules over the Monitor's process list, a local model (llama-server in its sandbox, no network) that explains alerts; since 0.8.9.6 |
 | [SPELLING.md](SPELLING.md) | Spell checking in LordOS's text fields: lord-spell (Hunspell in its sandbox), the frames, languages, the personal dictionary shared with lord-web; ✨ AI on selected text is in AI.md; since 0.8.9.6.2 |
 | [MONITOR.md](MONITOR.md) | Monitor: usage, processes, network map and connections, firewall, disk health, cooling |
+| [BACKUP-JOBS.md](BACKUP-JOBS.md) | Design, not built: Backups with several jobs, each with its sources and one or more destinations (disks and cloud accounts), and the format for encrypted ones |
 | [BACKUP-CHANGES.md](BACKUP-CHANGES.md) | Proposal, not built: Backups storing only what changed in a large file (safes, machines), with numbers |
 | [SYSTEM.md](SYSTEM.md) | Disks, Backups, Logs, Clock and Help |
 | [CLEANER.md](CLEANER.md) | Cleaner: storage and maintenance |

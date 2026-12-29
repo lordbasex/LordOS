@@ -416,8 +416,14 @@ unmodified, approved on 2026-11-10); `lord-server` never parses an SVG.
   quarter pixel. It answers premultiplied BGRA in a sealed memfd and `{"width","height"}`. A symbolic
   icon keeps each pixel's coverage and takes the color, as other desktops do for `-symbolic` icons.
   Errors are codes (`media.svgTooLarge`, `media.svgTooComplex`, `media.notAnImage`).
-- **Time.** A `MW_SVG` job has 3 s (`SVG_JOB_MS` in `media.c`): past that the worker is killed, the
-  icon stays empty, and the next job starts a new worker. A real icon takes a few milliseconds.
+- **Time.** A `MW_SVG` job has 3 s (`SVG_JOB_MS` in `media.c`): past that the worker is killed, and
+  the next job starts a new one. A real icon takes a few milliseconds.
+- **No answer isn't a refusal.** Only an answer of lord-media that says no to the file leaves its icon empty for good. When
+  there was none (killed for being slow, crashed, not started, no room in the queue), the computer may just have been busy: until
+  0.8.10.5-beta that icon stayed empty for the rest of the session. Now it is asked for again by itself while something shows it, after 5 s, 15 s, 1 min and 5 min, and
+  then no more. A file made to hang the helper costs five times 3 s of a worker at the most, over more than six minutes, also when it is shown and hidden
+  over and over (its tries stay with it in the cache). A retry waits until the foreground worker has nothing to do, one runs at a time, and
+  after one with no answer none starts for 5 s, so an icon asked for the first time waits for one of them at the most. The path and the file are checked again each time.
 - **The cache.** The pictures live in lord-server's image cache (`image_get_ext`, `ui/image.c`) under
   path, modification time, size, side and color: the Dock and the bar showing one icon draw it once,
   a file that changes is drawn again, and idle pictures are dropped with the other idle images.
@@ -425,7 +431,8 @@ unmodified, approved on 2026-11-10); `lord-server` never parses an SVG.
   malformed markup, huge and infinite numbers, a huge stroke, tiny dashes, a gradient with NaN stops,
   deep nesting, too many elements and points, a file over 1 MB, and nesting or elements hidden from a
   separate scan in quotes, comments, CDATA, `<?` and `<!`. `build/media-test svg` (`make
-  test-full`): the same kind of files through the real helper and its sandbox. `build/iconfind-test`:
+  test-full`): the same kind of files through the real helper and its sandbox. `build/svgicon-test` (`make test`): what is
+  asked for again, when, and its limits. `build/iconfind-test`:
   the lookup order. `server/tests/iconsrc_test.mjs`: the `src` the SDK builds.
 - **Checked on VM 127**: the volume applet's symbolic tray icon is drawn in the bar's text color.
 
@@ -457,8 +464,8 @@ browser's screen-sharing test page. The details are in `WAYLAND.md` ("Sharing a 
 | `screenshot(app, { x, y, width, height, display, until, also })` → id, `crop`, `annotate(base, ops, dest)` | Screenshots (`screen` permission). `until`: a window's frame node (`wm.frameNode(id)`); the screen is painted up to that window and no further (`paint_capture_until`), so a window capture is the window whole, without the windows, menus or Dock that covered it (#70). `also`: up to 8 nodes painted over it afterwards, each only if it is still on screen: the window's sheets (`wm.sheetNodes(id)`, a `<Layer name="modal">` its app opened, such as Settings → Wallpaper's file dialog), which a window capture used to leave out (#58) |
 | `resize(id, width, height)`, `rotate(id, quarterTurns)` → id | The markup editor (0.8.8.4, issue #30): a new picture from a capture or a decoded image; whole sides 1..8192, turns -3..3, anything else refused in C (`server/src/media/imgops.c`) |
 | `saveImage(id, output, { format })`, `copyImage(id)` | PNG/JPEG to a file or to the clipboard |
-| `screenRecord(app, output.mp4, { mic, source, fps, region: { x, y, w, h }, cursor })` (region: a part of the main display, logical px; cursor: 0 leaves the pointer out), `audioRecord(app, output.wav)`, `stop(id)` | Recordings (`screen`, `microphone` permissions) |
-| `cameras()`, `camerasAsync()` → req (the same list from an `fsasync.c` worker, answered through `__lordFsReply`; the SDK's `useCameras()`, `sdk/cameras.js`, lists again on a `video4linux` uevent), `camera(app, device, { width, height })`, `photo(id, output, mirror)`, `cameraRecord(id, output \| null, { mic, mirror })` | Camera (`camera` permission) |
+| `screenRecord(app, output.mp4, { mic, source, fps, region: { x, y, w, h }, cursor })` (region: a part of the main display, logical px; cursor: 0 leaves the pointer out), `audioRecord(app, output.wav, { source })`, `stop(id)` | Recordings (`screen`, `microphone` permissions). `source`: the microphone, by its `name` in `lord.sound`'s state; one that isn't there now, or an output's monitor, is the system's instead (`snd_mic_source`, `server/src/sound/snd.c`) |
+| `cameras()`, `camerasAsync()` → req (the same list from an `fsasync.c` worker, answered through `__lordFsReply`; the SDK's `useCameras()`, `sdk/cameras.js`, lists again on a `video4linux` uevent), `camera(app, device, { width, height })`, `photo(id, output, mirror)`, `cameraRecord(id, output \| null, { mic, mirror, source })` | Camera (`camera` permission); `source` as above, only with `mic` and the `microphone` permission |
 | `info(id)`, `close(id)`, `protectedCount()`, `hwaccel()` | |
 
 Events: `__lordMedia(id, type, data)`. Types: `info`, `pos`, `state`, `sub`, `stats`, `level`,

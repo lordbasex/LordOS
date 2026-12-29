@@ -154,6 +154,7 @@ void admin_dispatch(void (*fn)(int, const char *, const char *)) {
     else { nopen = 0; fn(last_admin, "OK", "closed"); }
 }
 int safelist(SafeOpen *o, int max) { int n = nopen < max ? nopen : max; memcpy(o, opened, sizeof *o * (size_t)n); return n; }
+int safelist_room(const char *mount, struct statvfs *v) { (void)mount; (void)v; return -1; }
 int safelist_gone(const SafeId *id) { (void)id; return 0; }
 int safelist_find(const SafeId *id, SafeOpen *o) { for (int i = 0; i < nopen; i++) if (opened[i].id.ino == id->ino) { if (o) *o = opened[i]; return 1; } return 0; }
 static uint64_t io = 100;

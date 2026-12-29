@@ -4385,7 +4385,7 @@ static int wait_thumbs(int want) {
 }
 
 /* images another part of lord-server makes (SVG icons, media/svgicon.c): shared under their key, empty until their
- * pixels come, the nodes that show them repainted; a failure stays empty; an answer for a dropped one finds nobody */
+ * pixels come, the nodes that show them repainted; a failure stays empty; one hidden before its answer still gets it */
 static void test_image_ext(void) {
     ui_reset();
     int made = 0, again = 0;
@@ -4413,12 +4413,14 @@ static void test_image_ext(void) {
     Image *again_img = image_get_ext("svg:32:ffffff:1.0:10:/x/icon.svg", &made);
     CHECK(again_img == c->img && made == 0, "a failed one held by a node isn't asked for again");
     image_release(again_img);
-    /* a pending one nobody shows any more is dropped; its answer finds nobody */
+    /* a pending one nobody shows any more is kept for its answer: showing and hiding an icon asks for it once, and its
+     * tries (image_ext_late) aren't forgotten */
     Image *gone = image_get_ext("svg:16:-:1.0:10:/x/gone.svg", &made);
     image_release(gone);
     image_ext_done("svg:16:-:1.0:10:/x/gone.svg", 2, 2, px);
     Image *back = image_get_ext("svg:16:-:1.0:10:/x/gone.svg", &made);
-    CHECK(made == 1, "dropped while pending: asked for again when shown again");
+    if (back) image_size(back, &w, &h);
+    CHECK(back && made == 0 && w == 2, "hidden while pending: there when shown again, asked for once");
     image_release(back);
     node_destroy(a);
     node_destroy(b);

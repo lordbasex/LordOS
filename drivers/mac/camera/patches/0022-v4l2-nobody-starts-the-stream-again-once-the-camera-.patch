@@ -1,0 +1,112 @@
+From: LordOS
+Subject: v4l2: nobody starts the stream again once the camera is being removed
+
+read() and poll() can start a stream. One that was waiting for the queue's lock when the camera was removed took it just
+after the queue was released, set the queue up again and sent commands to a chip whose memory was being unmapped.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_drv.h  |  3 +++
+ fthd_v4l2.c | 42 +++++++++++++++++++++++++++++++++++++++---
+ 2 files changed, 42 insertions(+), 3 deletions(-)
+
+diff --git a/fthd_drv.h b/fthd_drv.h
+index 9522e44..b14e859 100644
+--- a/fthd_drv.h
++++ b/fthd_drv.h
+@@ -136,6 +136,9 @@ struct fthd_private {
+ 	u32 frame_rate; /* 1/256 fps */
+ 	int exposure_auto_priority;
+ 	unsigned int sequence;
++	/* The driver is letting go of the camera: no stream starts any more.
++	 * Set under vb2_queue_lock. */
++	bool gone;
+ 	/* Cut off from the computer's memory (fthd_cut_off): it can neither
+ 	 * write there nor interrupt, so nothing more is asked of it */
+ 	bool dead;
+diff --git a/fthd_v4l2.c b/fthd_v4l2.c
+index 247cddc..5ac7e9d 100644
+--- a/fthd_v4l2.c
++++ b/fthd_v4l2.c
+@@ -64,6 +64,9 @@ static int fthd_buffer_queue_setup(
+ 	unsigned int i, allocated, slots, limit;
+ 	bool create = *nplanes != 0;
+ 
++	if (dev_priv->gone)
++		return -ENODEV;
++
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 8, 0)
+ 	allocated = vb2_get_num_buffers(vq);
+ 	slots = vq->max_num_buffers;
+@@ -278,6 +281,9 @@ static int fthd_buffer_prepare(struct vb2_buffer *vb)
+ 
+ 	pr_debug("%p\n", vb);
+ 
++	if (dev_priv->gone)
++		return -ENODEV;
++
+ 	if (vb2_plane_size(vb, 0) < dev_priv->fmt.fmt.sizeimage) {
+ 		dev_err_ratelimited(&dev_priv->pdev->dev,
+ 				    "buffer of %lu bytes for a picture of %u\n",
+@@ -392,7 +398,7 @@ static int fthd_start_streaming(struct vb2_queue *vq, unsigned int count)
+ 	pr_debug("count = %d\n", count);
+ 	dev_priv->sequence = 0;
+ 
+-	ret = fthd_start_channel(dev_priv, 0);
++	ret = dev_priv->gone ? -ENODEV : fthd_start_channel(dev_priv, 0);
+ 	if (ret) {
+ 		/* vb2 owns the buffers again if the queue never starts. */
+ 		for (i = 0; i < FTHD_BUFFERS; i++)
+@@ -466,13 +472,38 @@ static struct vb2_ops vb2_queue_ops = {
+ #endif
+ };
+ 
++/*
++ * For read() and poll(), which can start a stream by themselves, V4L2 looks at
++ * whether the device is registered before they take the queue's lock, and not
++ * again after. (For ioctls it does.) One that waited for the lock while the
++ * camera was removed comes in when everything has been freed: "gone" stops it in
++ * fthd_buffer_queue_setup(), and here it gets the answer of a camera that isn't
++ * there.
++ */
++static ssize_t fthd_v4l2_read(struct file *filp, char __user *buf, size_t count, loff_t *ppos)
++{
++	struct fthd_private *dev_priv = video_drvdata(filp);
++	ssize_t ret = READ_ONCE(dev_priv->gone) ? -ENODEV : vb2_fop_read(filp, buf, count, ppos);
++
++	/* It may have gone while this was waiting for a picture */
++	return ret < 0 && READ_ONCE(dev_priv->gone) ? -ENODEV : ret;
++}
++
++static __poll_t fthd_v4l2_poll(struct file *filp, poll_table *wait)
++{
++	struct fthd_private *dev_priv = video_drvdata(filp);
++	__poll_t ret = READ_ONCE(dev_priv->gone) ? 0 : vb2_fop_poll(filp, wait);
++
++	return READ_ONCE(dev_priv->gone) ? EPOLLERR | EPOLLHUP | EPOLLPRI : ret;
++}
++
+ static struct v4l2_file_operations fthd_vdev_fops = {
+ 	.owner          = THIS_MODULE,
+ 	.open           = v4l2_fh_open,
+ 
+-	.read		= vb2_fop_read,
++	.read		= fthd_v4l2_read,
+ 	.release        = vb2_fop_release,
+-	.poll           = vb2_fop_poll,
++	.poll           = fthd_v4l2_poll,
+ 	.mmap           = vb2_fop_mmap,
+ 	.unlocked_ioctl = video_ioctl2
+ };
+@@ -1009,6 +1040,11 @@ void fthd_v4l2_unregister(struct fthd_private *dev_priv)
+ #if LINUX_VERSION_CODE < KERNEL_VERSION(4,8,0)
+ 	vb2_dma_sg_cleanup_ctx(dev_priv->alloc_ctx);
+ #endif
++	/* Before the queue is released, so that nobody starts it again after */
++	mutex_lock(&dev_priv->vb2_queue_lock);
++	WRITE_ONCE(dev_priv->gone, true);
++	mutex_unlock(&dev_priv->vb2_queue_lock);
++
+ 	/* Not video_unregister_device(): that leaves the stream running until
+ 	 * the file is closed, and the chip is about to go. */
+ 	vb2_video_unregister_device(dev_priv->videodev);

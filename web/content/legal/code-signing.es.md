@@ -54,7 +54,7 @@ El sistema base y todos los paquetes de la sección Debian de la Tienda vienen d
 - Cada lista de paquetes y cada `.deb` se verifican contra el SHA-256 de ese índice firmado antes de guardarlos o pasárselos a `dpkg`.
 - LordOS hace estas verificaciones con su propio motor de paquetes, y `apt` sigue funcionando al lado con las mismas claves.
 
-Las descargas van por HTTPS cuando la dirección de la fuente es `https://` (nunca se rebajan a HTTP, ni siquiera por una redirección), y por HTTP en los demás casos, igual que con `apt` y `deb.debian.org`: la seguridad viene de las firmas y los hashes, así que por HTTP común alguien en la red puede ver qué paquetes descargás pero no puede cambiarlos.
+Las descargas van por HTTPS cuando la dirección de la fuente es `https://` (nunca se rebajan a HTTP, ni siquiera por una redirección), y por HTTP en los demás casos, igual que con `apt` y `deb.debian.org`: la seguridad viene de las firmas y los hashes, así que por HTTP común alguien en la red puede ver qué paquetes descargás pero no puede cambiarlos. Las fuentes de Debian son `https://` en los sistemas instalados con imágenes hechas desde la 0.8.10.6 (*en desarrollo*), y una actualización pasa a HTTPS las que LordOS había escrito antes.
 
 ## El repositorio de actualizaciones de LordOS
 

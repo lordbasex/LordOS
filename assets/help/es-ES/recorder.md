@@ -15,4 +15,4 @@ Notas de voz con el micrófono.
 
 La primera vez pide el permiso de **micrófono**. Graba con el micrófono elegido en
 [Ajustes → Sonido](settings:sound), o con otro si lo eliges en los ajustes de Grabadora: el engranaje arriba de la lista, o
-**Configuración…** en el menú de la app (❖,). Ahí están también el formato para exportar y la carpeta de las grabaciones.
+**Configuración…** en el menú de la app (❖,). Un nivel en vivo muestra que te escucha. Ahí están también el formato para exportar y la carpeta de las grabaciones.

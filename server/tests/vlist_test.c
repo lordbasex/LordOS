@@ -117,6 +117,7 @@ static void names(void) {
 }
 
 static VPlaceIs at(const char *kind, const char *path, const char *id) { VPlaceIs p = { kind, path, "", id }; return p; }
+static int again_(const VList *l) { static VList b; int n = vlist_text(l, text, sizeof text); return n > 0 && !vlist_parse(&b, text, (size_t)n) && b.n == l->n; }
 static void settle(void) {
     VPlaceIs none = at("", "", ""), p;
     int o;
@@ -156,6 +157,18 @@ static void settle(void) {
     while (l->n < VLIST_MAX) { char q[40], id[33]; snprintf(q, sizeof q, "/home/p/%d.kdbx", l->n); snprintf(id, sizeof id, "%032x", l->n); l->v[l->n] = item((unsigned)l->n, "x", q, id); l->n++; }
     p = at("kdbx", "/home/p/z.kdbx", ID_C);
     OK(vlist_settle(l, &p, &none, DEF, 0, &o) == VLS_BACK && o == -1 && l->n == VLIST_MAX);
+    /* the principal's file, with another identity (another computer wrote it, or the list wasn't written that time): it is the principal */
+    l = two("/home/p/P.kdbx", ID_A);
+    p = at("kdbx", "/home/p/P.kdbx", ID_C);
+    OK(vlist_settle(l, &p, &none, DEF, 0, &o) == VLS_RIGHT && o == -1 && l->n == 2 && !strcmp(l->v[0].vault, ID_C) && !strcmp(l->v[0].path, "/home/p/P.kdbx") && again_(l));
+    /* but not with the identity of another of the list: a copy of that one was put in its place. Nobody's file changes */
+    l = two("/home/p/P.kdbx", ID_A);
+    p = at("kdbx", "/home/p/P.kdbx", ID_B);
+    OK(vlist_settle(l, &p, &none, DEF, 0, &o) == VLS_BACK && l->n == 2 && !strcmp(l->v[0].vault, ID_A) && !strcmp(l->v[1].path, "/home/p/Passwords/Trabajo.kdbx") && again_(l));
+    /* another's file with an identity nobody knows: never two with one file, which wouldn't be a list at the next start */
+    l = two("/home/p/P.kdbx", ID_A);
+    p = at("kdbx", "/home/p/Passwords/Trabajo.kdbx", ID_C);
+    OK(vlist_settle(l, &p, &none, DEF, 0, &o) == VLS_BACK && l->n == 2 && !strcmp(l->v[0].path, "/home/p/P.kdbx") && !strcmp(l->v[1].vault, ID_B) && again_(l));
     /* and what comes out can be written, and read */
     static VList b;
     int n = vlist_text(l, text, sizeof text);

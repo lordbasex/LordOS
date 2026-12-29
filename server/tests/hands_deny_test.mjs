@@ -3,7 +3,7 @@
 // the lists really use them (no local copy that could drift).
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { PERSON_ONLY_SETTINGS, PERSON_ONLY_APPS, settingsPageDenied, appDenied, LENDABLE_SETTINGS, LENDABLE_APPS, settingsPageDeny, appDeny, NEVER_APPS, appNever } from '../../sdk/handsdeny.js';
+import { PERSON_ONLY_SETTINGS, PERSON_ONLY_APPS, settingsPageDenied, appDenied, LENDABLE_SETTINGS, LENDABLE_APPS, settingsPageDeny, appDeny, NEVER_APPS, appNever, capturePatch } from '../../sdk/handsdeny.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 let pass = 0, fail = 0;
@@ -699,6 +699,33 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('what changes how it opens or closes is refused away from this computer', /CHANGES = Object\.freeze\(\['addWay', 'removeWay', 'newRecovery', 'setClosing'/.test(safe) && /if \(CHANGES\.includes\(name\) && !safeChangeable\(\)\) \{ reject\(new SafeError\('afar'\)\); return; \}/.test(safe) && /setClosing: \(path, options\) => \{ if \(!mine\(\) \|\| !safeChangeable\(\)\) return false;/.test(safe));
   yes('nobody else answers whether to close it when the key is taken out', /function answerKey\(stay\) \{\n  if \(!mine\(\)\) return;\n  if \(!safeChangeable\(\)\)/.test(safe) && /keepOpen: \(path\) => \{ if \(!mine\(\) \|\| !safeChangeable\(\)/.test(safe));
   yes('safes: a closed row and ⏏ too', /<DenyView key=\{r\.path\} handsDeny=\{r\.open \? undefined : 'never'\}>/.test(files) && /onClick: \(\) => closeSafe\(r\.path\), handsDeny: 'never'/.test(files));
+}
+{
+  // (2026-12-28) which microphone or camera an app uses, and recording with one, is never an agent's change
+  // (the windows themselves: tests/source_settings_scene.mjs)
+  const KEYS = ['mic', 'micSource', 'camera'];
+  const saved = { mic: false, micSource: 'desk', timer: 0 };
+  const was = globalThis.lord;
+  const words = [];
+  const by = (injecting) => { words.length = 0; globalThis.lord = { hands: { injecting, refuseInput: (w) => words.push(w) } }; };
+  const same = (name, a, b) => yes(`capturePatch: ${name}`, JSON.stringify(a) === JSON.stringify(b));
+  const all = { mic: true, micSource: 'usb', camera: 'cam', timer: 5 };
+  by(() => false);
+  same('the person\'s change is whole', [capturePatch(saved, all, KEYS), words], [all, []]);
+  by(() => true);
+  same('an agent\'s keeps only the rest, and is refused', [capturePatch(saved, all, KEYS), words], [{ timer: 5 }, ['person-only']]);
+  same('an agent may turn one off', [capturePatch({ mic: true }, { mic: false }, KEYS)], [{ mic: false }]);
+  same('back to the automatic one is a change too', [capturePatch(saved, { micSource: '' }, KEYS)], [{}]);
+  words.length = 0;
+  same('nothing changed: nothing refused', [capturePatch(saved, { micSource: 'desk', timer: 9 }, KEYS), capturePatch(null, { micSource: '' }, KEYS), words], [{ micSource: 'desk', timer: 9 }, { micSource: '' }, []]);
+  by(() => { throw new Error('no answer'); });
+  same('no answer about who it is: refused', capturePatch(saved, all, KEYS), { timer: 5 });
+  globalThis.lord = was;
+  const src = (f) => readFileSync(`${root}${f}`, 'utf8');
+  const cards = src('sdk/sourcepicker.jsx');
+  yes('the microphone and camera cards are never an agent\'s, in any window', (cards.match(/<DenyView handsDeny="never"/g) || []).length === 3);
+  for (const f of ['apps/screenshots/state.js', 'apps/recorder/Settings.jsx', 'apps/camera/source.js', 'apps/settings/PersonalVoice.jsx', 'sdk/studio.jsx'])
+    yes(`${f}: its write goes through capturePatch`, /capturePatch\(/.test(src(f)));
 }
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

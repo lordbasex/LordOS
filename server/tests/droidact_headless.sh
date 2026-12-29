@@ -13,7 +13,7 @@
 #    enter is what made the composer ask for the raise, with a serial that granted it).
 # 2. CI-1 (QA Round 10: the first clicks on an Android window that had just opened after a cold start did nothing for 2 to
 #    10 s while keys worked). A window over the pointer parked before it maps; three clicks at 0.3, 1 and 2 s after its
-#    first buffer, the first two with no motion at all: each press and release must reach the app.
+#    first frame, the first two with no motion at all: each press and release must reach the app.
 cd "$(dirname "$0")/.." || exit 1
 SERVER=${DROIDACT_SERVER:-build/lord-server-test}
 [ -x "$SERVER" ] && [ -x build/droidact-client ] || { echo "skipped: needs $SERVER and build/droidact-client"; exit 77; }
@@ -80,11 +80,10 @@ sleep 4                                 # the desktop is up (Flow's start on the
 XDG_RUNTIME_DIR="$K" WAYLAND_DISPLAY=wayland-0 ./build/droidact-client click >"$K/client.out" 2>&1
 CR=$?
 [ -n "$DROIDACT_DEBUG" ] && cat "$K/client.out"
-if [ $CR -eq 77 ]; then echo "skipped: the click part needs lord-server-test --test-hooks"
-elif [ $CR -ne 0 ]; then echo "FAIL the click client ended with $CR: $(tail -3 "$K/client.out")"; R=1
+if [ $CR -ne 0 ]; then echo "FAIL the click client ended with $CR: $(tail -3 "$K/client.out")"; R=1
 else
     PR=$(grep -c " pressed$" "$K/client.out") RE=$(grep -c " released$" "$K/client.out")
-    if [ "$PR" -eq 3 ] && [ "$RE" -eq 3 ]; then echo "ok   the first three clicks on a window that just opened all reach it (the first one 0.3 s after its first buffer, with no motion)"
+    if [ "$PR" -eq 3 ] && [ "$RE" -eq 3 ]; then echo "ok   the first three clicks on a window that just opened all reach it (the first one 0.3 s after its first frame, with no motion)"
     else echo "FAIL $PR presses and $RE releases of 3 reached the window:"; cat "$K/client.out"; R=1; fi
 fi
 stop

@@ -94,6 +94,30 @@ int main(void) {
     check(safelist_find(&id, NULL) == 1, "found");
     id.ino = 4243;
     check(safelist_find(&id, NULL) == 0, "another person's isn't");
+    {
+        /* how much is free: asked only of a safe's own disk, and by the mount that was reached, not by its name */
+        char l[200], fake[900];
+        int fd = open(root, O_PATH | O_CLOEXEC), id = -1;
+        snprintf(l, sizeof l, "/proc/self/fdinfo/%d", fd);
+        FILE *f = fopen(l, "r");
+        while (f && fgets(l, sizeof l, f) && sscanf(l, "mnt_id: %d", &id) != 1) {}
+        if (f) fclose(f);
+        close(fd);
+        struct statvfs v = { 0 };
+        snprintf(fake, sizeof fake, "%d 1 254:0 / %s rw - ext4 /dev/dm-0 rw\n%d 1 0:99 / %s rw - fuse x rw\n", id, root, id + 100000, root);
+        put(fake, "/proc/self/mountinfo");
+        check(id > 0 && !safelist_room(root, &v) && v.f_frsize && v.f_blocks, "a safe's folder: asked");
+        memset(&v, 0, sizeof v);
+        snprintf(fake, sizeof fake, "%d 1 254:0 / %s rw - ext4 /dev/dm-0 rw\n%d 1 0:99 / %s rw - fuse x rw\n", id + 100000, root, id, root);
+        put(fake, "/proc/self/mountinfo");
+        check(safelist_room(root, &v) == -1 && !v.f_frsize, "a program's over it: not asked");
+        snprintf(fake, sizeof fake, "%d 1 254:2 / %s rw - ext4 /dev/dm-2 rw\n", id, root);
+        put(fake, "/proc/self/mountinfo");
+        check(safelist_room(root, &v) == -1 && !v.f_frsize, "another disk's: not asked");
+        put("", "/proc/self/mountinfo");
+        check(safelist_room(root, &v) == -1 && safelist_room("", &v) == -1 && safelist_room("/nowhere", &v) == -1, "not known, unmounted, or not there");
+        put(mi, "/proc/self/mountinfo");
+    }
     put("  10 0 800 5 20 0 1200 9 0 14 14\n", "/sys/dev/block/254:0/stat");
     uint64_t io = 0;
     check(a >= 0 && !safelist_io(&o[a], &io) && io == 2000, "%llu", (unsigned long long)io);

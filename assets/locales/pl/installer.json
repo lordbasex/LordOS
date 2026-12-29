@@ -245,5 +245,16 @@
   "adv.noResize": "Aby zmienić rozmiar istniejącej partycji, otwórz {app}, zmniejsz ją lub powiększ, a potem wróć i naciśnij {refresh}.",
   "disk.makeRoom": "Aby zrobić miejsce, zmniejsz partycję w {app}, a potem wróć i naciśnij {refresh}.",
   "adv.openDisks": "Otwórz {app}",
-  "adv.refresh": "Odśwież"
+  "adv.refresh": "Odśwież",
+  "t1.title": "Touch Bar i kamera tego komputera {mac} przestałyby działać",
+  "t1.why": "Na tym komputerze {mac} Touch Bar (z klawiszem Escape i klawiszami od F1 do F12), kamera i czujnik światła uruchamiają się tylko dzięki plikom na małej części dysku, partycji EFI. Twój wybór ją wymazuje.",
+  "t1.back": "Aby je odzyskać, trzeba by ponownie zainstalować {macos} i raz go uruchomić, a to może wymazać LordOS.",
+  "t1.keepFree": "Aby nadal działały, wybierz „{option}”: użyte zostanie wolne miejsce, a ta partycja pozostanie nietknięta.",
+  "t1.noFree": "Aby nadal działały, najpierw zrób miejsce, jak wyjaśniono powyżej, a potem wybierz „{option}”.",
+  "t1.room": "LordOS nie zmieści się jeszcze obok {macos}: potrzebuje co najmniej 8 GB bez partycji, a lepiej około {size}. Aby zrobić miejsce, uruchom {macos}, zmniejsz jego partycję i ponownie otwórz ten instalator.",
+  "t1.otherTitle": "Touch Bar i kamera tego komputera {mac} zależą od jego własnego dysku",
+  "t1.otherWhy": "Na tym komputerze {mac} Touch Bar (z klawiszem Escape i klawiszami od F1 do F12), kamera i czujnik światła uruchamiają się tylko dzięki plikom na własnym dysku komputera {mac}. Na wybranym dysku raczej ich nie ma, więc instalacja tutaj nie powinna na nie wpłynąć.",
+  "t1.otherToggle": "Rozumiem, że te pliki są na własnym dysku komputera {mac} i że na tym dysku raczej ich nie ma.",
+  "t1.keepManual": "Aby nadal działały, nie usuwaj ani nie formatuj {part}.",
+  "t1.toggle": "Rozumiem, że Touch Bar, kamera i czujnik światła przestaną działać, dopóki {macos} nie zostanie ponownie zainstalowany."
 }

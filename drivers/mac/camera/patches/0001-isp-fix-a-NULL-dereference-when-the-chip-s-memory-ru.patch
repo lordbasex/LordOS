@@ -1,0 +1,136 @@
+From: LordOS
+Subject: isp: fix a NULL dereference when the chip's memory runs out, and keep
+ a list of what is allocated
+
+isp_mem_create() cleared the pointer when allocate_resource() failed and used it in the next line. The list is what the
+following changes look objects up in and what frees them at the end.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_drv.c |  2 ++
+ fthd_drv.h |  3 +++
+ fthd_isp.c | 31 +++++++++++++++++++++++++++++--
+ fthd_isp.h |  4 ++++
+ 4 files changed, 38 insertions(+), 2 deletions(-)
+
+diff --git a/fthd_drv.c b/fthd_drv.c
+index b85b44d..476cf24 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -475,6 +475,8 @@ static int fthd_pci_probe(struct pci_dev *pdev,
+ 	mutex_init(&dev_priv->ioctl_lock);
+ 	atomic_set(&dev_priv->users, 0);
+ 	INIT_LIST_HEAD(&dev_priv->buffer_queue);
++	INIT_LIST_HEAD(&dev_priv->mem_objs);
++	spin_lock_init(&dev_priv->mem_lock);
+ 	INIT_WORK(&dev_priv->irq_work, fthd_irq_work);
+ 
+ 	dev_priv->pdev = pdev;
+diff --git a/fthd_drv.h b/fthd_drv.h
+index 4f006a0..40a46bc 100644
+--- a/fthd_drv.h
++++ b/fthd_drv.h
+@@ -86,6 +86,9 @@ struct fthd_private {
+ 	struct resource *mem;
+ 	/* Resource for managing IO mmu slots */
+ 	struct resource *iommu;
++	/* Every ISP memory object there is, so that none is left behind */
++	struct list_head mem_objs;
++	spinlock_t mem_lock;
+ 	/* ISP memory objects */
+ 	struct isp_mem_obj *firmware;
+ 	struct isp_mem_obj *set_file;
+diff --git a/fthd_isp.c b/fthd_isp.c
+index 8e459ab..f1b9eb0 100644
+--- a/fthd_isp.c
++++ b/fthd_isp.c
+@@ -48,11 +48,15 @@ struct isp_mem_obj *isp_mem_create(struct fthd_private *dev_priv,
+ 	struct resource *root = dev_priv->mem;
+ 	int ret;
+ 
++	if (!size || size > resource_size(root))
++		return NULL;
++
+ 	obj = kzalloc(sizeof(struct isp_mem_obj), GFP_KERNEL);
+ 	if (!obj)
+ 		return NULL;
+ 
+ 	obj->type = type;
++	obj->dev_priv = dev_priv;
+ 	obj->base.name = "S2 ISP";
+ 	ret = allocate_resource(root, &obj->base, size, root->start, root->end,
+ 				PAGE_SIZE, NULL, NULL);
+@@ -61,26 +65,49 @@ struct isp_mem_obj *isp_mem_create(struct fthd_private *dev_priv,
+ 			"Failed to allocate resource (size: %Ld, start: %Ld, end: %Ld)\n",
+ 			size, root->start, root->end);
+ 		kfree(obj);
+-		obj = NULL;
++		return NULL;
+ 	}
+ 
+ 	obj->offset = obj->base.start - root->start;
+ 	obj->size = size;
+ 	obj->size_aligned = obj->base.end - obj->base.start;
++
++	spin_lock(&dev_priv->mem_lock);
++	list_add(&obj->list, &dev_priv->mem_objs);
++	spin_unlock(&dev_priv->mem_lock);
+ 	return obj;
+ }
+ 
+ int isp_mem_destroy(struct isp_mem_obj *obj)
+ {
+ 	if (obj) {
++		spin_lock(&obj->dev_priv->mem_lock);
++		list_del(&obj->list);
++		spin_unlock(&obj->dev_priv->mem_lock);
+ 		release_resource(&obj->base);
+ 		kfree(obj);
+-		obj = NULL;
+ 	}
+ 
+ 	return 0;
+ }
+ 
++/* The object of this type that starts exactly at this offset, or NULL */
++struct isp_mem_obj *isp_mem_find(struct fthd_private *dev_priv, unsigned int type,
++				 unsigned long offset)
++{
++	struct isp_mem_obj *obj, *found = NULL;
++
++	spin_lock(&dev_priv->mem_lock);
++	list_for_each_entry(obj, &dev_priv->mem_objs, list) {
++		if (obj->type == type && obj->offset == offset) {
++			found = obj;
++			break;
++		}
++	}
++	spin_unlock(&dev_priv->mem_lock);
++	return found;
++}
++
+ static int isp_acpi_set_power(struct fthd_private *dev_priv, int power)
+ {
+ 	acpi_status status;
+diff --git a/fthd_isp.h b/fthd_isp.h
+index 7ae74b7..eca16a5 100644
+--- a/fthd_isp.h
++++ b/fthd_isp.h
+@@ -470,6 +470,8 @@ enum isp_debug_cmds {
+ 
+ struct isp_mem_obj {
+ 	struct resource base;
++	struct fthd_private *dev_priv;
++	struct list_head list; /* in dev_priv->mem_objs */
+ 	unsigned int type;
+ 	resource_size_t size;
+ 	resource_size_t size_aligned;
+@@ -716,6 +718,8 @@ extern struct isp_mem_obj *isp_mem_create(struct fthd_private *dev_priv,
+ 					  unsigned int type,
+ 					  resource_size_t size);
+ extern int isp_mem_destroy(struct isp_mem_obj *obj);
++extern struct isp_mem_obj *isp_mem_find(struct fthd_private *dev_priv, unsigned int type,
++					unsigned long offset);
+ extern int fthd_isp_cmd_start(struct fthd_private *dev_priv);
+ extern int fthd_isp_cmd_stop(struct fthd_private *dev_priv);
+ extern int isp_powerdown(struct fthd_private *dev_priv);

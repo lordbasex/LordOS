@@ -35,6 +35,8 @@ ROOT=$(pwd)
 [ -f "$ROOT/package.json" ] && [ -d "$ROOT/server" ] && [ -f "$ROOT/tools/iso/mkdeb.sh" ] || {
     echo "build-img.sh: run from the repository root" >&2; exit 1; }
 . "$ROOT/tools/rpi/kernel-check.sh"
+# the sources the image ships: Debian's and Raspberry Pi's own servers over HTTPS, whatever $MIRROR it is built from (#637)
+. "$ROOT/tools/iso/apt-sources.sh"
 VERSION=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' package.json | head -1)
 WORK=${1:-/var/tmp/lordos-rpi}
 MIRROR=${MIRROR:-http://deb.debian.org/debian}
@@ -179,6 +181,7 @@ bootstrap() {
         [ -n "$Q" ] && cp "$Q" "$dir/usr/bin/"
         chroot "$dir" /debootstrap/debootstrap --second-stage >> "$log" 2>&1 || { tail -20 "$log"; exit 1; }
     fi
+    # only for the build; the image's own are written at step 3 (tools/iso/apt-sources.sh)
     cat > "$dir/etc/apt/sources.list" <<EOF
 deb $MIRROR $SUITE main contrib non-free non-free-firmware
 deb $MIRROR $SUITE-updates main contrib non-free non-free-firmware
@@ -339,6 +342,8 @@ sh "$ROOT/tools/iso/browser-defaults.sh" "$CH"
 
 # ---- 3. configuration (same as the ISO, minus the live parts) ----
 echo "== configuration"
+write_sources "$CH" "$SUITE" main contrib non-free non-free-firmware
+write_rpi_source "$CH" "$SUITE"
 cat > "$CH/etc/locale.gen" <<'EOF'
 es_ES.UTF-8 UTF-8
 es_AR.UTF-8 UTF-8

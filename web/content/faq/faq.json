@@ -279,6 +279,19 @@
           }
         },
         {
+          "id": "macbook-touch-bar",
+          "q": {
+            "en": "I have a MacBook Pro with a Touch Bar. What should I know before installing?",
+            "es": "Tengo una MacBook Pro con Touch Bar. ¿Qué tengo que saber antes de instalar?",
+            "pt": "Tenho um MacBook Pro com Touch Bar. O que preciso saber antes de instalar?"
+          },
+          "a": {
+            "en": "Don't erase the whole disk if you want to keep the Touch Bar. On MacBookPro13,2, 13,3, 14,2 and 14,3 (2016 and 2017) the Touch Bar, with Escape and F1 to F12, the camera and the light sensor start from files on the disk's EFI partition. If it's erased they stop working until macOS is installed again and started once, and that can erase LordOS. Make room from macOS (at least 8 GB, better about 20 GB) and choose **Beside what is there**, which leaves that partition alone. The released installer doesn't warn about this. The warning is in development, and it hasn't been tried on a real one of these computers, and neither has LordOS's support for the Touch Bar itself. See [Install it your way](/features/installing/).",
+            "es": "No borres el disco entero si querés conservar la Touch Bar. En las MacBookPro13,2, 13,3, 14,2 y 14,3 (2016 y 2017), la Touch Bar, con Escape y F1 a F12, la cámara y el sensor de luz arrancan con unos archivos de la partición EFI del disco. Si se borra, dejan de funcionar hasta que se vuelva a instalar macOS y se inicie una vez, y eso puede borrar LordOS. Hacé lugar desde macOS (al menos 8 GB, mejor unos 20 GB) y elegí **Junto a lo que hay**, que no toca esa partición. El instalador publicado no avisa de esto. El aviso está en desarrollo y no se probó en una de estas computadoras real; tampoco se probó en una el soporte de LordOS para la Touch Bar. Mirá [Instalalo a tu manera](/features/installing/).",
+            "pt": "Não apague o disco inteiro se quiser manter a Touch Bar. Nos MacBookPro13,2, 13,3, 14,2 e 14,3 (2016 e 2017), a Touch Bar, com Escape e F1 a F12, a câmera e o sensor de luz iniciam com arquivos da partição EFI do disco. Se ela for apagada, eles param de funcionar até que o macOS seja instalado de novo e iniciado uma vez, e isso pode apagar o LordOS. Abra espaço a partir do macOS (pelo menos 8 GB, melhor cerca de 20 GB) e escolha **Ao lado do que existe**, que não mexe nessa partição. O instalador lançado não avisa sobre isso. O aviso está em desenvolvimento e não foi testado num desses computadores de verdade; o suporte do LordOS à Touch Bar também não. Veja [Instale do seu jeito](/features/installing/)."
+          }
+        },
+        {
           "id": "resize-partitions",
           "q": {
             "en": "Can I shrink a partition to make room for LordOS?",
@@ -962,6 +975,19 @@
           }
         },
         {
+          "id": "backups",
+          "q": {
+            "en": "Can LordOS back up my files?",
+            "es": "¿LordOS puede hacer copias de seguridad de mis archivos?",
+            "pt": "O LordOS pode fazer backup dos meus arquivos?"
+          },
+          "a": {
+            "en": "Yes. Backups copies your home folder to an external disk every hour, day or week, keeps older versions, and can encrypt them with a passphrase. Each backup only takes the space of what changed. In the latest release (0.8.10.5-beta) there is one destination. Several jobs, each with its own folders, disks and schedules, are in development. A cloud account can't be a destination.",
+            "es": "Sí. Copias de seguridad copia tu carpeta personal a un disco externo cada hora, cada día o cada semana, guarda versiones anteriores y puede cifrarlas con una contraseña. Cada copia solo ocupa lo que cambió. En la última versión (0.8.10.5-beta) hay un solo destino. Varias tareas, cada una con sus carpetas, discos y horarios, están en desarrollo. Una cuenta en la nube no puede ser un destino.",
+            "pt": "Sim. O Backups copia a sua pasta pessoal para um disco externo a cada hora, dia ou semana, guarda versões anteriores e pode criptografá-las com uma senha. Cada cópia só ocupa o que mudou. Na última versão (0.8.10.5-beta) há um só destino. Várias tarefas, cada uma com as suas pastas, discos e horários, estão em desenvolvimento. Uma conta na nuvem não pode ser um destino."
+          }
+        },
+        {
           "id": "cleaner",
           "q": {
             "en": "Does LordOS have a disk cleaner?",
@@ -995,9 +1021,22 @@
             "pt": "Posso escolher o que a tecla Print Screen faz?"
           },
           "a": {
-            "en": "Yes, since 0.8.9.5. Open the Screenshots toolbar with ❖⇧5, then Options → Print Screen Key: the whole screen (the default), an area, a window, the toolbar or nothing. Screenshots may capture the screen without asking, since pressing the key is the request; you can still set it to Deny in Settings → Privacy, and protected windows such as Passwords stay hidden.",
-            "es": "Sí, desde la 0.8.9.5. Abrí la barra de Capturas con ❖⇧5 y elegí Opciones → Tecla Imprimir pantalla: toda la pantalla (por defecto), un área, una ventana, la barra o nada. Capturas puede capturar la pantalla sin preguntar, porque apretar la tecla ya es el pedido; igual podés ponerlo en Denegar en Ajustes → Privacidad, y las ventanas protegidas como Contraseñas siguen ocultas.",
-            "pt": "Sim, desde a 0.8.9.5. Abra a barra de Capturas com ❖⇧5 e escolha Opções → Tecla Print Screen: a tela inteira (o padrão), uma área, uma janela, a barra ou nada. Capturas pode capturar a tela sem perguntar, porque apertar a tecla já é o pedido; você ainda pode pôr em Negar em Ajustes → Privacidade, e as janelas protegidas como Senhas continuam ocultas."
+            "en": "Yes, since 0.8.9.5. Open the Screenshots toolbar with ❖⇧5, then Options → Print Screen Key: the whole screen (the default), an area, a window, the toolbar or nothing. In the next version, now in development, it is in Options → Settings…. Screenshots may capture the screen without asking, since pressing the key is the request; you can still set it to Deny in Settings → Privacy, and protected windows such as Passwords stay hidden.",
+            "es": "Sí, desde la 0.8.9.5. Abrí la barra de Capturas con ❖⇧5 y elegí Opciones → Tecla Imprimir pantalla: toda la pantalla (por defecto), un área, una ventana, la barra o nada. En la próxima versión, todavía en desarrollo, está en Opciones → Configuración…. Capturas puede capturar la pantalla sin preguntar, porque apretar la tecla ya es el pedido; igual podés ponerlo en Denegar en Ajustes → Privacidad, y las ventanas protegidas como Contraseñas siguen ocultas.",
+            "pt": "Sim, desde a 0.8.9.5. Abra a barra de Capturas com ❖⇧5 e escolha Opções → Tecla Print Screen: a tela inteira (o padrão), uma área, uma janela, a barra ou nada. Na próxima versão, ainda em desenvolvimento, fica em Opções → Configurações…. Capturas pode capturar a tela sem perguntar, porque apertar a tecla já é o pedido; você ainda pode pôr em Negar em Ajustes → Privacidade, e as janelas protegidas como Senhas continuam ocultas."
+          }
+        },
+        {
+          "id": "choose-microphone",
+          "q": {
+            "en": "Can I choose the microphone and the camera of each app?",
+            "es": "¿Puedo elegir el micrófono y la cámara de cada app?",
+            "pt": "Posso escolher o microfone e a câmera de cada app?"
+          },
+          "a": {
+            "en": "In the latest release, 0.8.10.5, Voice Recorder has its microphone in its own settings, Screenshots in the toolbar's Options, and Camera and LordOS Studio let you change the camera. In development for the next version: each of them has it in a Settings window, with the name of the one in use now and a live level to see that it hears you, and Camera's videos can use the microphone you choose. If you unplug the chosen one, the app says so, uses the system's meanwhile and goes back to it when it returns. The level listens only while that window is open, with the app's permission, and records nothing. An AI agent can't change any of it.",
+            "es": "En la última versión publicada, la 0.8.10.5, Grabadora tiene su micrófono en sus propios ajustes, Capturas en las Opciones de la barra, y Cámara y LordOS Studio dejan cambiar la cámara. En desarrollo para la próxima versión: cada una lo tiene en una ventana de Ajustes, con el nombre del que está en uso ahora y un nivel en vivo para ver que te escucha, y los videos de Cámara pueden usar el micrófono que elijas. Si desenchufás el elegido, la app lo avisa, usa el del sistema mientras tanto y vuelve a él cuando lo conectás. El nivel escucha solo mientras esa ventana está abierta, con el permiso de la app, y no graba nada. Un agente de IA no puede cambiar nada de esto.",
+            "pt": "Na última versão publicada, a 0.8.10.5, o Gravador tem o microfone nos próprios ajustes, Capturas nas Opções da barra, e Câmera e LordOS Studio deixam mudar a câmera. Em desenvolvimento para a próxima versão: cada um tem isso numa janela de Ajustes, com o nome do que está em uso agora e um nível ao vivo para ver que ele ouve você, e os vídeos da Câmera podem usar o microfone que você escolher. Se você desconectar o escolhido, o app avisa, usa o do sistema enquanto isso e volta a ele quando for conectado. O nível só ouve enquanto essa janela está aberta, com a permissão do app, e não grava nada. Um agente de IA não pode mudar nada disso."
           }
         },
         {
@@ -1161,9 +1200,9 @@
             "pt": "Posso guardar arquivos em um cofre criptografado?"
           },
           "a": {
-            "en": "Yes, since 0.8.10.5. A safe is one encrypted file that opens as a disk in Files, with a password, a FIDO2 security key or its recovery key. It closes with ⏏, when you sign out and when the computer sleeps. It is a standard LUKS2 image, so any Linux with `cryptsetup` opens it too. While it is open, the programs you run can read it like any other disk. LordOS keeps no copy of its password or its recovery key: if you lose every way to open it, nobody can recover what is inside. In development: one window, Safe Settings, to change what opens it and to replace a lost recovery key. It hasn't been tried with a real security key yet.",
-            "es": "Sí, desde la 0.8.10.5. Una caja fuerte es un solo archivo cifrado que se abre como un disco en Archivos, con una contraseña, una llave de seguridad FIDO2 o su clave de recuperación. Se cierra con ⏏, al cerrar la sesión y cuando la computadora se suspende. Es una imagen LUKS2 estándar, así que cualquier Linux con `cryptsetup` también la abre. Mientras está abierta, los programas que corrés pueden leerla como cualquier disco. LordOS no guarda ninguna copia de su contraseña ni de su clave de recuperación: si perdés todas las formas de abrirla, nadie puede recuperar lo que tiene adentro. En desarrollo: una sola ventana, Ajustes de la caja fuerte, para cambiar con qué se abre y reemplazar una clave de recuperación perdida. Todavía no se probó con una llave de seguridad real.",
-            "pt": "Sim, desde a 0.8.10.5. Um cofre é um único arquivo criptografado que abre como um disco no Arquivos, com uma senha, uma chave de segurança FIDO2 ou a sua chave de recuperação. Ele fecha com ⏏, ao encerrar a sessão e quando o computador suspende. É uma imagem LUKS2 padrão, então qualquer Linux com `cryptsetup` também o abre. Enquanto está aberto, os programas que você executa podem lê-lo como qualquer disco. O LordOS não guarda nenhuma cópia da senha nem da chave de recuperação: se você perder todas as formas de abri-lo, ninguém consegue recuperar o que está dentro. Em desenvolvimento: uma só janela, Ajustes do cofre, para mudar o que o abre e substituir uma chave de recuperação perdida. Ainda não foi testado com uma chave de segurança real."
+            "en": "Yes, since 0.8.10.5. A safe is one encrypted file that opens as a disk in Files, with a password, a FIDO2 security key or its recovery key. It closes with ⏏, when you sign out and when the computer sleeps. It is a standard LUKS2 image, so any Linux with `cryptsetup` opens it too. While it is open, the programs you run can read it like any other disk. LordOS keeps no copy of its password or its recovery key: if you lose every way to open it, nobody can recover what is inside. In development: one window, Safe Settings, to change what opens it and to replace a lost recovery key. One real security key, without a PIN, has been tried by hand and works.",
+            "es": "Sí, desde la 0.8.10.5. Una caja fuerte es un solo archivo cifrado que se abre como un disco en Archivos, con una contraseña, una llave de seguridad FIDO2 o su clave de recuperación. Se cierra con ⏏, al cerrar la sesión y cuando la computadora se suspende. Es una imagen LUKS2 estándar, así que cualquier Linux con `cryptsetup` también la abre. Mientras está abierta, los programas que corrés pueden leerla como cualquier disco. LordOS no guarda ninguna copia de su contraseña ni de su clave de recuperación: si perdés todas las formas de abrirla, nadie puede recuperar lo que tiene adentro. En desarrollo: una sola ventana, Ajustes de la caja fuerte, para cambiar con qué se abre y reemplazar una clave de recuperación perdida. Se probó a mano una llave de seguridad real, sin PIN, y funciona.",
+            "pt": "Sim, desde a 0.8.10.5. Um cofre é um único arquivo criptografado que abre como um disco no Arquivos, com uma senha, uma chave de segurança FIDO2 ou a sua chave de recuperação. Ele fecha com ⏏, ao encerrar a sessão e quando o computador suspende. É uma imagem LUKS2 padrão, então qualquer Linux com `cryptsetup` também o abre. Enquanto está aberto, os programas que você executa podem lê-lo como qualquer disco. O LordOS não guarda nenhuma cópia da senha nem da chave de recuperação: se você perder todas as formas de abri-lo, ninguém consegue recuperar o que está dentro. Em desenvolvimento: uma só janela, Ajustes do cofre, para mudar o que o abre e substituir uma chave de recuperação perdida. Uma chave de segurança real, sem PIN, foi testada à mão e funciona."
           }
         },
         {
@@ -1359,6 +1398,19 @@
           }
         },
         {
+          "id": "mac-drivers",
+          "q": {
+            "en": "Do the sound, Bluetooth, Touch Bar and camera work on Intel MacBooks?",
+            "es": "¿Funcionan el sonido, el Bluetooth, la Touch Bar y la cámara en las MacBook con Intel?",
+            "pt": "O som, o Bluetooth, a Touch Bar e a câmera funcionam nos MacBooks com Intel?"
+          },
+          "a": {
+            "en": "It depends on the model. Many work with the drivers Linux already has, a camera connected inside by USB for example. Debian has none for the sound of several models of 2015 to 2019, the Touch Bar's keys on four of them, or the FaceTime HD camera of 15 models of 2013 to 2017, and on four models Bluetooth is often missing after a start. In development, not in any release yet: optional packages for that, each only for the models in its list. The camera also needs its firmware, a file that belongs to Apple: LordOS doesn't have it, share it or download it, and without it the driver isn't loaded. We haven't tried any of them on a real Mac, only in a virtual machine with made-up hardware: whoever installs one will be testing it. The models, how to try each one and how to undo it are in docs/MAC-DRIVERS.md.",
+            "es": "Depende del modelo. Muchas cosas funcionan con los controladores que Linux ya trae, por ejemplo una cámara conectada por dentro por USB. Debian no tiene ninguno para el sonido de varios modelos de 2015 a 2019, las teclas de la Touch Bar de cuatro de ellos ni la cámara FaceTime HD de 15 modelos de 2013 a 2017, y en cuatro modelos el Bluetooth muchas veces falta después de arrancar. En desarrollo, todavía en ninguna versión: paquetes opcionales para eso, cada uno solo para los modelos de su lista. La cámara necesita además su firmware, un archivo que es de Apple: LordOS no lo tiene, no lo comparte ni lo descarga, y sin él el controlador no se carga. No probamos ninguno en una Mac real, solo en una máquina virtual con hardware simulado: quien instale uno lo va a estar probando. Los modelos, cómo probar cada uno y cómo deshacerlo están en docs/MAC-DRIVERS.md.",
+            "pt": "Depende do modelo. Muita coisa funciona com os drivers que o Linux já traz, por exemplo uma câmera ligada por dentro por USB. O Debian não tem nenhum para o som de vários modelos de 2015 a 2019, as teclas da Touch Bar de quatro deles nem a câmera FaceTime HD de 15 modelos de 2013 a 2017, e em quatro modelos o Bluetooth muitas vezes falta depois de iniciar. Em desenvolvimento, ainda em nenhuma versão: pacotes opcionais para isso, cada um só para os modelos da sua lista. A câmera também precisa do seu firmware, um arquivo que é da Apple: o LordOS não o tem, não o compartilha nem o baixa, e sem ele o driver não é carregado. Não testamos nenhum num Mac de verdade, só numa máquina virtual com hardware simulado: quem instalar um estará testando. Os modelos, como testar cada um e como desfazer estão em docs/MAC-DRIVERS.md."
+          }
+        },
+        {
           "id": "bluetooth",
           "q": {
             "en": "Does Bluetooth work?",
@@ -1480,9 +1532,9 @@
             "pt": "Ele lida com árabe, hebraico, escritas asiáticas e métodos de entrada?"
           },
           "a": {
-            "en": "Yes. Text layout supports bidirectional text with a mirrored right-to-left interface, Arabic and Indic shaping, Thai, and Chinese, Japanese and Korean. Built-in input methods cover Korean, Japanese (kana and SKK) and Chinese (pinyin), along with every standard keyboard layout. Since 0.8.8.8 they also type inside Linux apps. Since 0.8.10.5: The Japanese input method remembers the word you last chose for each reading, only on this computer and never from a password field; Settings → Keyboard turns that off or forgets the words.",
-            "es": "Sí. El texto soporta escritura bidireccional con la interfaz espejada de derecha a izquierda, el modelado del árabe y de las escrituras índicas, el tailandés y el chino, japonés y coreano. Los métodos de entrada incluidos cubren coreano, japonés (kana y SKK) y chino (pinyin), además de todas las distribuciones de teclado estándar. Desde la 0.8.8.8 también escriben dentro de las apps de Linux. Desde la 0.8.10.5: El método de entrada japonés recuerda la última palabra que elegiste para cada lectura, solo en esta computadora y nunca desde un campo de contraseña; Ajustes → Teclado lo apaga u olvida las palabras.",
-            "pt": "Sim. O texto suporta escrita bidirecional com a interface espelhada da direita para a esquerda, a modelagem do árabe e das escritas índicas, o tailandês e o chinês, japonês e coreano. Os métodos de entrada incluídos cobrem coreano, japonês (kana e SKK) e chinês (pinyin), além de todos os layouts de teclado padrão. Desde a 0.8.8.8 eles também digitam dentro dos apps Linux. Desde a 0.8.10.5: O método de entrada japonês lembra a última palavra que você escolheu para cada leitura, só neste computador e nunca a partir de um campo de senha; Ajustes → Teclado desliga isso ou esquece as palavras."
+            "en": "Yes. Text layout supports bidirectional text with a mirrored right-to-left interface, Arabic and Indic shaping, Thai, and Chinese, Japanese and Korean. Built-in input methods cover Korean, Japanese (kana and SKK) and Chinese (pinyin), along with every standard keyboard layout. Since 0.8.8.8 they also type inside Linux apps. Since 0.8.10.5: The Japanese input method remembers the word you last chose for each reading, only on this computer and never from a password field; Settings → Keyboard turns that off or forgets the words. In development for 0.8.10.6: Japanese loanwords (メール, コンピューター) are kept whole and offered in katakana.",
+            "es": "Sí. El texto soporta escritura bidireccional con la interfaz espejada de derecha a izquierda, el modelado del árabe y de las escrituras índicas, el tailandés y el chino, japonés y coreano. Los métodos de entrada incluidos cubren coreano, japonés (kana y SKK) y chino (pinyin), además de todas las distribuciones de teclado estándar. Desde la 0.8.8.8 también escriben dentro de las apps de Linux. Desde la 0.8.10.5: El método de entrada japonés recuerda la última palabra que elegiste para cada lectura, solo en esta computadora y nunca desde un campo de contraseña; Ajustes → Teclado lo apaga u olvida las palabras. En desarrollo para la 0.8.10.6: los préstamos japoneses (メール, コンピューター) quedan enteros y se ofrecen en katakana.",
+            "pt": "Sim. O texto suporta escrita bidirecional com a interface espelhada da direita para a esquerda, a modelagem do árabe e das escritas índicas, o tailandês e o chinês, japonês e coreano. Os métodos de entrada incluídos cobrem coreano, japonês (kana e SKK) e chinês (pinyin), além de todos os layouts de teclado padrão. Desde a 0.8.8.8 eles também digitam dentro dos apps Linux. Desde a 0.8.10.5: O método de entrada japonês lembra a última palavra que você escolheu para cada leitura, só neste computador e nunca a partir de um campo de senha; Ajustes → Teclado desliga isso ou esquece as palavras. Em desenvolvimento para a 0.8.10.6: os estrangeirismos japoneses (メール, コンピューター) ficam inteiros e são oferecidos em katakana."
           }
         },
         {

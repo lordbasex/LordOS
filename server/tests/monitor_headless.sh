@@ -30,7 +30,7 @@ cp -r "$ROOT/themes/$THEME" "$T"
 # the labels the driver clicks, in the scene's language
 LABELS=$(node -e "const m=require('$ROOT/assets/locales/$LANGID/monitor.json');process.stdout.write(JSON.stringify({grouped:m['group.toggle'],terminal:m['comp.terminal'],processes:m['processes'],stats:m['proc.tab.stats'],flatpak:m['filter.flatpak'],quitAll:m['group.quitAll']}))")
 { printf 'globalThis.MONITOR_L = %s;\n' "$LABELS"
-  cat tests/monitor_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/monitor_scene/driver.js; } >"$T/theme.bundle.js"
+  cat tests/scene_nodisks.js tests/monitor_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/monitor_scene/driver.js; } >"$T/theme.bundle.js"
 node tests/perf/manifest.mjs "$ROOT" "themes/zmonitor/$THEME/theme.bundle.js" || exit 1
 chmod 700 "$D"
 printf '{"schema": 9, "desktopChosen": true, "language": "%s", "mode": "%s"}\n' "$LANGID" "$MODE" >"$D/home/.config/lordos/settings.json"

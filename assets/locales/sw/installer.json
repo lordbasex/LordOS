@@ -244,5 +244,16 @@
   "adv.noResize": "Ili kubadilisha ukubwa wa kizigeu kilichopo, fungua {app}, kipunguze au kikuze hapo, kisha rudi na ubonyeze {refresh}.",
   "disk.makeRoom": "Ili kupata nafasi, punguza kizigeu katika {app}, kisha rudi na ubonyeze {refresh}.",
   "adv.openDisks": "Fungua {app}",
-  "adv.refresh": "Onyesha upya"
+  "adv.refresh": "Onyesha upya",
+  "t1.title": "Touch Bar na kamera ya {mac} hii zingeacha kufanya kazi",
+  "t1.why": "Kwenye {mac} hii, Touch Bar (pamoja na kitufe cha Escape na F1 hadi F12), kamera na kihisi mwanga huanza tu kwa faili zilizohifadhiwa kwenye sehemu ndogo ya diski, kigawanyo cha EFI. Ulichochagua kinakifuta.",
+  "t1.back": "Ili kuzirudisha ungelazimika kusakinisha {macos} tena na kuiwasha mara moja, na hilo linaweza kufuta LordOS.",
+  "t1.keepFree": "Ili ziendelee kufanya kazi, chagua “{option}”: hutumia nafasi iliyo wazi na haigusi kigawanyo hicho.",
+  "t1.noFree": "Ili ziendelee kufanya kazi, kwanza tengeneza nafasi kama ilivyoelezwa hapo juu, kisha uchague “{option}”.",
+  "t1.room": "LordOS bado haiwezi kukaa kando ya {macos}: inahitaji angalau GB 8 zisizo na vigawanyo, na takriban {size} ni bora zaidi. Ili kutengeneza nafasi, washa {macos}, punguza kigawanyo chake na ufungue kisakinishi hiki tena.",
+  "t1.otherTitle": "Touch Bar na kamera ya {mac} hii hutegemea diski yake yenyewe",
+  "t1.otherWhy": "Kwenye {mac} hii, Touch Bar (pamoja na kitufe cha Escape na F1 hadi F12), kamera na kihisi mwanga huanza tu kwa faili zilizohifadhiwa kwenye diski ya {mac} yenyewe. Haitarajiwi kuwa diski uliyochagua ina faili hizo, kwa hivyo kusakinisha hapa hakupaswi kuziathiri.",
+  "t1.otherToggle": "Ninaelewa kwamba faili hizo ziko kwenye diski ya {mac} yenyewe, na haitarajiwi kuwa diski hii ina faili hizo.",
+  "t1.keepManual": "Ili ziendelee kufanya kazi, usifute wala kuumbiza {part}.",
+  "t1.toggle": "Ninaelewa kwamba Touch Bar, kamera na kihisi mwanga zitaacha kufanya kazi hadi {macos} isakinishwe tena."
 }

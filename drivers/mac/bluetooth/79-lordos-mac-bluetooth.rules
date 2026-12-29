@@ -1,0 +1,5 @@
+# lordos-mac-bluetooth: on the four Macs of its list, the package's driver must be there before the kernel's (hci_uart),
+# which 80-drivers.rules loads for the same device; whichever registers first takes the chip. Both the ACPI device and the
+# serial one it makes have this name. On any other computer nothing is loaded, not even tried. The list is the module's own
+# (hci-bcm-mac.c); server/tests/mac_drivers_test.sh compares them.
+ACTION=="add", ENV{MODALIAS}=="acpi:BCM2E7C:*", ATTR{[dmi/id]sys_vendor}=="Apple Inc.", ATTR{[dmi/id]product_name}=="MacBook9,1|MacBook10,1|MacBookPro13,1|MacBookPro14,1", RUN{builtin}+="kmod load hci_bcm_mac"

@@ -161,6 +161,8 @@ int keygrab_match(int code, char letter, unsigned mods) {
      * app in front got ⌃⌥Space (foot rang its bell) and the source never changed. An app holding the shortcuts (a machine,
      * a remote desktop: kbinhibit.c, asked before this) still gets them. */
     if (kbd_next && !letter && code == KEY_SPACE && (mods == (KG_CTRL | KG_ALT) || mods == (KG_META | KG_ALT))) return KG_TAKE;
+    /* 半角/全角 on a Japanese keyboard, the key that switches the input source there (#675): under the same rule */
+    if (kbd_next && !letter && code == KEY_ZENKAKUHANKAKU && !mods) return KG_TAKE;
     for (size_t i = 0; i < count + extra_count; i++) {
         const Grab *g = i < count ? &table[i] : &extra[i - count];
         if (g->mods != mods) continue;

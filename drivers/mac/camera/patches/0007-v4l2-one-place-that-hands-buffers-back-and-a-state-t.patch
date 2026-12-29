@@ -1,0 +1,310 @@
+From: LordOS
+Subject: v4l2: one place that hands buffers back, and a state that is right
+ before the chip sees them
+
+- A buffer was marked as sent after sending it. If it came back first, the mark was wrong for ever and the buffer never
+  used again.
+- After STREAMON with no buffer queued, the first ones were sent before the channel was started.
+- buf_prepare() took the first context that was free or the buffer's own. With a free one before its own, a buffer had two,
+  only one was undone, and the chip kept a mapping to memory that was freed.
+- buf_queue() could keep a buffer without telling vb2, which waits for it for ever.
+- The interrupt work and stop_streaming() could both give the same buffer back.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_drv.c  |   1 +
+ fthd_drv.h  |   2 +
+ fthd_v4l2.c | 167 ++++++++++++++++++++++++++++------------------------
+ 3 files changed, 93 insertions(+), 77 deletions(-)
+
+diff --git a/fthd_drv.c b/fthd_drv.c
+index ee7ecb1..dd0a268 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -473,6 +473,7 @@ static int fthd_pci_probe(struct pci_dev *pdev,
+ 	mutex_init(&dev_priv->ioctl_lock);
+ 	atomic_set(&dev_priv->users, 0);
+ 	INIT_LIST_HEAD(&dev_priv->buffer_queue);
++	spin_lock_init(&dev_priv->buf_lock);
+ 	INIT_LIST_HEAD(&dev_priv->mem_objs);
+ 	spin_lock_init(&dev_priv->mem_lock);
+ 	INIT_WORK(&dev_priv->irq_work, fthd_irq_work);
+diff --git a/fthd_drv.h b/fthd_drv.h
+index 40a46bc..223bbb4 100644
+--- a/fthd_drv.h
++++ b/fthd_drv.h
+@@ -125,6 +125,8 @@ struct fthd_private {
+ 	struct vb2_alloc_ctx *alloc_ctx;
+ #endif
+ 	struct h2t_buf_ctx h2t_bufs[FTHD_BUFFERS];
++	/* h2t_bufs[].state and .vb, between the ioctls and the interrupt work */
++	spinlock_t buf_lock;
+ 
+ 	struct v4l2_ctrl_handler v4l2_ctrl_handler;
+ 	u32 frame_rate; /* 1/256 fps */
+diff --git a/fthd_v4l2.c b/fthd_v4l2.c
+index 2fde92a..51851d3 100644
+--- a/fthd_v4l2.c
++++ b/fthd_v4l2.c
+@@ -136,23 +136,63 @@ static int fthd_buffer_queue_setup(
+ 	return 0;
+ }
+ 
++/* The context of this buffer, or NULL */
++static struct h2t_buf_ctx *fthd_buffer_ctx(struct fthd_private *dev_priv, struct vb2_buffer *vb)
++{
++	int i;
++
++	for (i = 0; i < FTHD_BUFFERS; i++)
++		if (dev_priv->h2t_bufs[i].state != BUF_FREE && dev_priv->h2t_bufs[i].vb == vb)
++			return &dev_priv->h2t_bufs[i];
++	return NULL;
++}
++
++static void fthd_buffer_state(struct fthd_private *dev_priv, struct h2t_buf_ctx *ctx,
++			      enum fthd_buffer_state state)
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&dev_priv->buf_lock, flags);
++	ctx->state = state;
++	spin_unlock_irqrestore(&dev_priv->buf_lock, flags);
++}
++
++/*
++ * Gives a buffer that is queued back to vb2, once: the interrupt work and the
++ * end of the stream may both want to. vb2_buffer_done() is called with the lock
++ * held, so that whoever sees the new state also sees that vb2 has the buffer.
++ */
++static void fthd_buffer_done(struct fthd_private *dev_priv, struct h2t_buf_ctx *ctx,
++			     enum vb2_buffer_state vb_state)
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&dev_priv->buf_lock, flags);
++	if (ctx->state == BUF_HW_QUEUED || ctx->state == BUF_DRV_QUEUED) {
++		if (vb_state == VB2_BUF_STATE_DONE) {
++			struct vb2_v4l2_buffer *vbuf = to_vb2_v4l2_buffer(ctx->vb);
++
++			vbuf->sequence = dev_priv->sequence++;
++			vbuf->vb2_buf.timestamp = ktime_get_ns();
++			vbuf->field = V4L2_FIELD_NONE;
++		}
++		ctx->state = BUF_ALLOC;
++		vb2_buffer_done(ctx->vb, vb_state);
++	}
++	spin_unlock_irqrestore(&dev_priv->buf_lock, flags);
++}
++
+ static void fthd_buffer_cleanup(struct vb2_buffer *vb)
+ {
+ 	struct fthd_private *dev_priv = vb2_get_drv_priv(vb->vb2_queue);
+-	struct h2t_buf_ctx *ctx = NULL;
++	struct h2t_buf_ctx *ctx = fthd_buffer_ctx(dev_priv, vb);
+ 	int i;
+ 
+ 	pr_debug("%p\n", vb);
+-	for(i = 0; i < FTHD_BUFFERS; i++) {
+-		if (dev_priv->h2t_bufs[i].vb == vb) {
+-			ctx = dev_priv->h2t_bufs + i;
+-			break;
+-		};
+-	}
+-	if (!ctx || ctx->state == BUF_FREE)
++	if (!ctx)
+ 		return;
+ 
+-	ctx->state = BUF_FREE;
++	fthd_buffer_state(dev_priv, ctx, BUF_FREE);
+ 	ctx->vb = NULL;
+ 	isp_mem_destroy(ctx->dma_desc_obj);
+ 	for(i = 0; i < dev_priv->fmt.planes; i++) {
+@@ -183,60 +223,57 @@ static void fthd_buffer_queue(struct vb2_buffer *vb)
+ {
+ 	struct fthd_private *dev_priv = vb2_get_drv_priv(vb->vb2_queue);
+ 	struct dma_descriptor_list *list;
+-	struct h2t_buf_ctx *ctx = NULL;
++	struct h2t_buf_ctx *ctx = fthd_buffer_ctx(dev_priv, vb);
+ 
+-	int i;
+ 	pr_debug("vb = %p\n", vb);
+-	for(i = 0; i < FTHD_BUFFERS; i++) {
+-		if (dev_priv->h2t_bufs[i].vb == vb) {
+-			ctx = dev_priv->h2t_bufs + i;
+-			break;
+-		};
+-	}
+-
+-	if (!ctx)
+-		return;
+-
+-	if (ctx->state != BUF_ALLOC)
++	if (!ctx || ctx->state != BUF_ALLOC) {
++		/* vb2 waits for every buffer it hands over */
++		vb2_buffer_done(vb, VB2_BUF_STATE_ERROR);
+ 		return;
++	}
+ 
+-	if (!vb->vb2_queue->streaming) {
+-		ctx->state = BUF_DRV_QUEUED;
++	/*
++	 * Not "is it streaming": after STREAMON with no buffer queued, vb2 calls
++	 * this for the first ones before start_streaming(), and they would go to
++	 * a channel that has not been started and never come back.
++	 */
++	if (!vb2_start_streaming_called(vb->vb2_queue)) {
++		fthd_buffer_state(dev_priv, ctx, BUF_DRV_QUEUED);
+ 	} else {
+ 		list = &ctx->dma_desc_list;
+ 		list->field0 = 1;
+-		ctx->state = BUF_HW_QUEUED;
+-		wmb();
+-		pr_debug("%d: field0: %d, count %d, pool %d, addr0 0x%08x, addr1 0x%08x tag 0x%08llx vb = %p\n", i, list->field0,
++		pr_debug("field0: %d, count %d, pool %d, addr0 0x%08x, addr1 0x%08x tag 0x%08llx vb = %p\n", list->field0,
+ 			 list->desc[0].count, list->desc[0].pool, list->desc[0].addr0, list->desc[0].addr1, list->desc[0].tag, ctx->vb);
+ 
+-		if (fthd_send_h2t_buffer(dev_priv, ctx)) {
+-			vb2_buffer_done(vb, VB2_BUF_STATE_ERROR);
+-			ctx->state = BUF_ALLOC;
+-		}
++		/* Before it is sent: it may come back before the send returns */
++		fthd_buffer_state(dev_priv, ctx, BUF_HW_QUEUED);
++		if (fthd_send_h2t_buffer(dev_priv, ctx))
++			fthd_buffer_done(dev_priv, ctx, VB2_BUF_STATE_ERROR);
+ 	}
+-	return;
+ }
+ 
+ static int fthd_buffer_prepare(struct vb2_buffer *vb)
+ {
+ 	struct fthd_private *dev_priv = vb2_get_drv_priv(vb->vb2_queue);
+ 	struct sg_table *sgtable;
+-	struct h2t_buf_ctx *ctx = NULL;
++	struct h2t_buf_ctx *ctx;
+ 	struct dma_descriptor_list *dma_list;
+ 	int i;
+ 
+ 	pr_debug("%p\n", vb);
+-	for(i = 0; i < FTHD_BUFFERS; i++) {
+-		if (dev_priv->h2t_bufs[i].state == BUF_FREE ||
+-		    (dev_priv->h2t_bufs[i].state == BUF_ALLOC && dev_priv->h2t_bufs[i].vb == vb)) {
+-			ctx = dev_priv->h2t_bufs + i;
+-			break;
+-		}
+-	}
++
++	/* Its own context first, and a free one only if it has none: with both
++	 * in one search a buffer could get a second one, and the first one's
++	 * mapping was left behind when the memory was freed. */
++	ctx = fthd_buffer_ctx(dev_priv, vb);
++	for (i = 0; !ctx && i < FTHD_BUFFERS; i++)
++		if (dev_priv->h2t_bufs[i].state == BUF_FREE)
++			ctx = &dev_priv->h2t_bufs[i];
+ 
+ 	if (!ctx)
+ 		return -ENOBUFS;
++	if (ctx->state != BUF_FREE && ctx->state != BUF_ALLOC)
++		return -EBUSY;
+ 
+ 	if (ctx->state == BUF_FREE) {
+ 		pr_debug("allocating new entry\n");
+@@ -245,7 +282,7 @@ static int fthd_buffer_prepare(struct vb2_buffer *vb)
+ 			return -ENOMEM;
+ 
+ 		ctx->vb = vb;
+-		ctx->state = BUF_ALLOC;
++		fthd_buffer_state(dev_priv, ctx, BUF_ALLOC);
+ 
+ 		for(i = 0; i < dev_priv->fmt.planes; i++) {
+ 		  sgtable = vb2_dma_sg_plane_desc(vb, i);
+@@ -285,8 +322,8 @@ err_free:
+ 	}
+ 	isp_mem_destroy(ctx->dma_desc_obj);
+ 	ctx->dma_desc_obj = NULL;
++	fthd_buffer_state(dev_priv, ctx, BUF_FREE);
+ 	ctx->vb = NULL;
+-	ctx->state = BUF_FREE;
+ 	return -ENOMEM;
+ }
+ 
+@@ -319,17 +356,7 @@ void fthd_buffer_return_handler(struct fthd_private *dev_priv, u32 offset, int s
+ 		pr_debug("%d: field0: %d, count %d, pool %d, addr0 0x%08x, addr1 0x%08x tag 0x%08llx vb = %p, ctx = %p\n", i, list.field0,
+ 			 list.desc[i].count, list.desc[i].pool, list.desc[i].addr0, list.desc[i].addr1, list.desc[i].tag, ctx->vb, ctx);
+ 
+-		if (ctx->state == BUF_HW_QUEUED || ctx->state == BUF_DRV_QUEUED) {
+-			struct vb2_v4l2_buffer *vbuf = to_vb2_v4l2_buffer(ctx->vb);
+-
+-			vbuf->sequence = dev_priv->sequence++;
+-			vbuf->vb2_buf.timestamp = ktime_get_ns();
+-			vbuf->field = V4L2_FIELD_NONE;
+-
+-			ctx->state = BUF_ALLOC;
+-			vb2_buffer_done(ctx->vb, VB2_BUF_STATE_DONE);
+-		}
+-
++		fthd_buffer_done(dev_priv, ctx, VB2_BUF_STATE_DONE);
+ 	}
+ }
+ 
+@@ -345,13 +372,8 @@ static int fthd_start_streaming(struct vb2_queue *vq, unsigned int count)
+ 	ret = fthd_start_channel(dev_priv, 0);
+ 	if (ret) {
+ 		/* vb2 owns the buffers again if the queue never starts. */
+-		for (i = 0; i < FTHD_BUFFERS; i++) {
+-			ctx = dev_priv->h2t_bufs + i;
+-			if (ctx->state != BUF_DRV_QUEUED)
+-				continue;
+-			vb2_buffer_done(ctx->vb, VB2_BUF_STATE_QUEUED);
+-			ctx->state = BUF_ALLOC;
+-		}
++		for (i = 0; i < FTHD_BUFFERS; i++)
++			fthd_buffer_done(dev_priv, dev_priv->h2t_bufs + i, VB2_BUF_STATE_QUEUED);
+ 		return ret;
+ 	}
+ 
+@@ -363,12 +385,10 @@ static int fthd_start_streaming(struct vb2_queue *vq, unsigned int count)
+ 		if (ctx->state != BUF_DRV_QUEUED)
+ 			continue;
+ 
+-		if (fthd_send_h2t_buffer(dev_priv, ctx)) {
+-			vb2_buffer_done(ctx->vb, VB2_BUF_STATE_ERROR);
+-			ctx->state = BUF_ALLOC;
+-			continue;
+-		}
+-		ctx->state = BUF_HW_QUEUED;
++		/* Before it is sent: it may come back before the send returns */
++		fthd_buffer_state(dev_priv, ctx, BUF_HW_QUEUED);
++		if (fthd_send_h2t_buffer(dev_priv, ctx))
++			fthd_buffer_done(dev_priv, ctx, VB2_BUF_STATE_ERROR);
+ 	}
+ 	return 0;
+ }
+@@ -384,10 +404,8 @@ static void fthd_stop_streaming(struct vb2_queue *vq)
+ 	/* Buffers never sent to the firmware will not come back from it */
+ 	for(i = 0; i < FTHD_BUFFERS; i++) {
+ 		ctx = dev_priv->h2t_bufs + i;
+-		if (ctx->state == BUF_DRV_QUEUED) {
+-			ctx->state = BUF_ALLOC;
+-			vb2_buffer_done(ctx->vb, VB2_BUF_STATE_ERROR);
+-		}
++		if (ctx->state == BUF_DRV_QUEUED)
++			fthd_buffer_done(dev_priv, ctx, VB2_BUF_STATE_ERROR);
+ 	}
+ 
+ 	if (!ret) {
+@@ -396,13 +414,8 @@ static void fthd_stop_streaming(struct vb2_queue *vq)
+ 		pr_debug("done\n");
+ 	} else {
+ 	    /* Firmware doesn't respond. */
+-	    for(i = 0; i < FTHD_BUFFERS;i++) {
+-		    ctx = dev_priv->h2t_bufs + i;
+-		    if (ctx->state == BUF_DRV_QUEUED || ctx->state == BUF_HW_QUEUED) {
+-			    vb2_buffer_done(ctx->vb, VB2_BUF_STATE_ERROR);
+-			    ctx->state = BUF_ALLOC;
+-		}
+-	    }
++	    for (i = 0; i < FTHD_BUFFERS; i++)
++		    fthd_buffer_done(dev_priv, dev_priv->h2t_bufs + i, VB2_BUF_STATE_ERROR);
+ 	}
+ }
+ 

@@ -250,6 +250,14 @@ EOF
     else run "toolkit-audit x11.py" python3 -I ../tools/toolkit-audit/x11_test.py; fi
 
     run "sound-test" build/sound-test
+    run "mic-source-test (the microphone a recording opens, the level meter; a pretend sound server)" build/mic-source-test
+    # the same from the call: lord.media.cameraRecord and audioRecord, lord.sound.meter, to the sound server
+    sh tests/mic_source_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "mic-source (tests/mic_source_scene, headless lord-server-test: the chosen microphone, never a monitor, permission, agent)" ;;
+        77) skip "mic-source" "build/lord-server-test, build/pulse-fake and build/lord-media (make)" ;;
+        *) bad "mic-source (tests/mic_source_scene, headless lord-server-test)"; cat "$T/out" ;;
+    esac
     # lordos-issue's parsers of untrusted text (packaging/bin/lordos-issue): the WAYLAND_DEBUG scrubbing, the programs on the
     # Wayland and X11 sockets, lordos-testbench --globals' summary, --app with a fake program (tests/data/lordos-issue)
     run "session-keep-test (lordos-keep@.service and its PAM file, as approved)" bash tests/session_keep_test.sh
@@ -331,6 +339,11 @@ EOF
     # (0.8.10.3) USB scanners: the scanner group made and every person's account in it (GitHub #370)
     run "migration 019 scanner-group" sh tests/migration_scanner_group_test.sh
     run "migration 020 folder-sharing, and the unit's limits" sh tests/migration_folder_sharing_test.sh
+    # (0.8.10.6) Debian's sources over HTTPS: only the files LordOS wrote, only when HTTPS answers; and the images' (#637)
+    run "migration 021 https-sources, and the images' sources" sh tests/migration_https_sources_test.sh
+    # (0.8.10.6) the daily check said at the first start, and a wrong clock (sdk/updates.js, #637)
+    if have node; then run "updates-test (the daily check's notices)" node tests/updates_test.mjs
+    else skip "updates-test" "node"; fi
     # (0.8.9.6) LordOS as a Machines guest: the agent port for the video group, lordos-guest started after the update
     run "migrations 012, 013 guest-agent port" sh tests/migration_guest_port_test.sh
     # the LordOS Guest Tools disc's installer: its choices per package manager, init system and prompt (tools/guest/install.sh)
@@ -395,7 +408,7 @@ EOF
     if have node; then run "crashreport-test (sdk/crashreport.js, an app crash's Copy details)" node tests/crashreport_test.mjs; fi
     if have node; then run "admin-js-test (sdk/admin.js: PROGRESS is progress, not the answer)" node tests/admin_js_test.mjs; fi
     if have node; then run "installer-disk-model-test (apps/installer/diskmodel.js, #280)" node tests/installer_disk_model_test.mjs; fi
-    if have node; then run "installer-warnings-test (apps/installer/warningsmodel.js, Windows warnings W1-W4)" node tests/installer_warnings_test.mjs; fi
+    if have node; then run "installer-warnings-test (apps/installer/warningsmodel.js, Windows warnings W1-W4, the T1 chip's EFI partition)" node tests/installer_warnings_test.mjs; fi
     if have node; then run "installer-manual-test (apps/installer/manualmodel.js, the Advanced editor: closed mount points, BIOS and UEFI, plan fields)" node tests/installer_manual_test.mjs; fi
     if have node; then run "installer-templates-test (apps/installer/templates.js, Simple / Separate /home / Server, 20 GB to 4 TB, 2 to 64 GB of RAM)" node tests/installer_templates_test.mjs; fi
     if have node; then run "filepicker-model-test (sdk/filepickermodel.js, the system file dialog)" node tests/filepicker_model_test.mjs; fi
@@ -439,6 +452,7 @@ EOF
     if have node; then run "editor-wrap-test (apps/editor/wrapmodel.js, View → Wrap Long Lines, #264)" node tests/editor_wrap_test.mjs; fi
     if have node; then run "backup-model-test (apps/backup/model.js exclusions, FilePicker cloud={false}, #200)" node tests/backup_model_test.mjs; fi
     if have node; then run "backup-status-model-test (sdk/backupstatusmodel.js: the bar item idle, running, error; its menu)" node tests/backup_status_model_test.mjs; fi
+    if have node; then run "backup-fixture-test (tests/fixtures/backup-status-jobs.json: every state of the jobs, docs/BACKUP-JOBS.md 16.5)" node tests/backup_fixture_test.mjs; fi
     if have node; then run "mem-figure-test (sdk/memfigure.js)" node tests/mem_figure_test.mjs; fi
     if have node; then run "openwith-model-test (sdk/openwithmodel.js, Files' Open with providers)" node tests/openwith_model_test.mjs; fi
     if have node; then run "vm-openwith-test (apps/machines/openwith.js, a machine in Open with)" node tests/vm_openwith_test.mjs; fi
@@ -632,7 +646,7 @@ EOF
     # Machines: lord.vm.list's cache and lord-server's events for the shell over a throwaway library (no machine runs)
     sh tests/vm_list_headless.sh >"$T/out" 2>&1
     case $? in
-        0) ok "vm-list-cache (tests/vm_list_headless.sh: cached under 1 ms, a change seen, state events for a start and a lord-vm gone)" ;;
+        0) ok "vm-list-cache (tests/vm_list_headless.sh: cached under 1 ms or as fast as its parse, a change seen, state events for a start and a lord-vm gone)" ;;
         77) skip "vm-list-cache" "build/lord-server and OVMF (make, ovmf)" ;;
         *) bad "vm-list-cache (tests/vm_list_headless.sh)"; cat "$T/out" ;;
     esac
@@ -871,7 +885,7 @@ EOF
     # installed (docs/WAYLAND.md, "Frame timing")
     sh tests/wltiming_headless.sh >"$T/out" 2>&1
     case $? in
-        0) ok "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing and a blocked loop found late, errors, vkcube)" ;;
+        0) ok "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing and a blocked loop found late, errors, vkcube)$(sed -n 's/^skipped: this computer has no/; a control skipped: this computer has no/p' "$T/out" | head -1)" ;;
         77) skip "wltiming" "build/lord-server and the default theme (make, npm run build)" ;;
         *) bad "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing, errors, vkcube)" ;;
     esac
@@ -1178,6 +1192,10 @@ EOF
     run "voice-idle-test (the microphone opens only while something records; a private PipeWire)" bash tests/voice_idle_test.sh
     # phase 2's package, built and inspected (never installed; the device itself is checked on a VM)
     if have dpkg-deb; then run "studio-package-test (lordos-studio-camera)" sh tests/studio_package_test.sh; else skip "studio-package-test" dpkg-deb; fi
+    # the drivers for Intel Macs: packages built and inspected, the module compiled when the headers are there (never loaded)
+    if have dpkg-deb && have patch; then run "mac-drivers-test (lordos-mac-*)" sh tests/mac_drivers_test.sh; else skip "mac-drivers-test" "dpkg-deb and patch"; fi
+    if have bwrap && have pipewire && have wireplumber && have pw-cat && have pw-dump && have pw-link && have dbus-run-session; then run "mac-audio12-profile-test (12-inch MacBooks' speaker filter)" python3 tests/mac_audio12_profile_test.py; else skip "mac-audio12-profile-test" "bwrap, pipewire, its tools, wireplumber and dbus-run-session"; fi
+    run "mac-camera-file-test (Apple's file for the camera, made up)" sh tests/mac_camera_file_test.sh
     if have node; then run "studio-model-test (sdk/studiomodel.js)" node tests/studio_model_test.mjs; else skip "studio-model-test" node; fi
     # the background catalog at 4K: every entry, license, size, hash and resolution (the publish folder with LORDOS_STUDIO_STAGE)
     if have node; then run "studio-catalog-test (assets/studio/backgrounds.json, tools/studio/bg-sources.json)" node tests/studio_catalog_test.mjs; else skip "studio-catalog-test" node; fi
@@ -1236,6 +1254,9 @@ EOF
     # (0.8.8.8) Settings → Notifications → Sound: Default, None or one of LordOS's sounds (sdk/notifytones.js)
     if have node; then run "notify-tones-test (sdk/notifytones.js)" node tests/notify_tones_test.mjs
     else skip "notify-tones-test" "node"; fi
+    # Settings → Notifications → All apps at once (apps/settings/notifyallmodel.js, GitHub #690)
+    if have node; then run "notify-all-test (apps/settings/notifyallmodel.js)" node tests/notify_all_test.mjs
+    else skip "notify-all-test" "node"; fi
     # glibc region names: what the installer and Settings send for every UTF-8 region (sdk/localename.js)
     if have node; then run "localename-test (sdk/localename.js)" node tests/localename_test.mjs
     else skip "localename-test" "node"; fi
@@ -1875,6 +1896,11 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "recorder-mic-scene (apps/recorder/Settings.jsx, micmodel.js)" node tests/menubar_test.mjs recorder_mic_scene.mjs
     else skip "recorder-mic-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.10.6) the microphone and the camera in every app's settings window: what a person chooses, what an agent can't
+    if have node; then run "source-model-test (sdk/sourcemodel.js)" node tests/source_model_test.mjs; fi
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "source-settings-scene (sdk/sourcepicker.jsx in Recorder, Camera, Screenshots, Studio, Personal Voice; Hands refused)" node tests/menubar_test.mjs source_settings_scene.mjs
+    else skip "source-settings-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) Camera with every region a theme may draw stubbed (tests/app_skin_helpers.js)
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "camera-skin-scene (apps/camera regions)" node tests/menubar_test.mjs camera_skin_scene.mjs
@@ -2423,8 +2449,9 @@ case $? in
     77) skip "luks2-cryptsetup" "cryptsetup (cryptsetup-bin)" ;;
     *) bad "luks2-cryptsetup (tests/luks2_cryptsetup.sh)" ;;
 esac
-# several vaults at once with the real lord-vault, and what another vault's process can reach (docs/PASSWORDS-VAULTS.md 10 and 11)
-for t in build/vaults-e2e build/probe/vaults-e2e; do
+# several vaults at once with the real lord-vault, and what another vault's process can reach (docs/PASSWORDS-VAULTS.md 10 and 11); and an item from one
+# to another, with either process killed at 40 moments of it (by hand, with a thousand)
+for t in build/vaults-e2e build/probe/vaults-e2e "build/probe/vmove-e2e 40"; do
     timeout -k 5 600 $t >"$T/out" 2>&1
     case $? in
         0) ok "$t" ;;

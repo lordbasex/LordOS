@@ -10,7 +10,7 @@ fails=0
 say() { if [ "$1" = 0 ]; then echo "  ok: $2"; else echo "  FAIL: $2"; fails=$((fails + 1)); fi; }
 CC="cc -D_GNU_SOURCE -Isrc -Ibuild/gen -O2 -g -std=c11 -include stdio.h -include stdlib.h -include limits.h"
 S="src/vault/vclient.c src/vault/vplace.c src/vault/vwire.c src/vault/fidodev.c src/fsops.c src/sec/json.c src/pkg/crypto.c"
-mkdir -p "$W/old" "$W/new"
+mkdir -p "$W/old" "$W/new" "$W/other"
 [ -x "$OLD/build/lord-vault" ] || nice make -C "$OLD" build/lord-vault >/dev/null || exit 1
 cp "$OLD/build/lord-vault" "$W/old/" && cp build/lord-vault "$W/new/" || exit 1
 HERE=$PWD
@@ -48,6 +48,14 @@ for kind in kdbx lvault; do
         grep -q "In the new" "$W/b" && ! grep -q There "$W/b"; say $? "each with its own"
         [ "$first" = "$(sha256sum <"$F")" ]; say $? "and the first one's file has not changed"
         "$W/old/up" open "$H" >"$W/b" && grep -q "In the new" "$W/b"; say $? "and in the old one the first is again the one that opens"
+        # another file put in the place of the first (another computer's, with an identity of its own), and opened by the old version
+        "$W/old/up" make "$W/other" kdbx >/dev/null; cp "$W/other/Passwords/Passwords.kdbx" "$F"
+        "$W/old/up" open "$H" >"$W/b"; say $? "the first one's file is another's, and the old version opens it"
+        L="$H/.local/share/lordos/vault/vaults"
+        n=0
+        for i in 1 2 3; do "$W/new/up" both "$H" >"$W/b" && [ "$(grep -c '^vault ' "$L")" = 2 ] && [ "$(grep '^path ' "$L" | sort -u | wc -l)" = 2 ] && n=$((n + 1)); done
+        [ $n = 3 ]; say $? "in this version it is the first, once, and the second is there, at each start"
+        [ ! -e "$H/.local/share/lordos/vault/vaults.bad" ]; say $? "and the list is a list"
     fi
 done
 [ $fails = 0 ] && echo "vault-upgrade: passed" || { echo "vault-upgrade: $fails failed"; exit 1; }

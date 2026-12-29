@@ -104,7 +104,7 @@ build/probe/lord-vault: $(LV_SRC) tests/nosync.c build/obj/vault/monocypher.o bu
 	@mkdir -p build/probe
 	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -DVAULT_PROBE -std=c11 -o $@ $(LV_SRC) $(NOSYNC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
 build/probe/vaults-e2e: $(VES_SRC) tests/test_home.h $(VAULT_HDR) build/probe/lord-vault
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -DPROBE -std=c11 -o $@ $(VES_SRC) -lpthread
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -Wno-unused-function -DPROBE -std=c11 -o $@ $(VES_SRC) -lpthread
 # an item from one vault to another, with either process killed at each step (vmove.c); `build/probe/vmove-e2e 1000` for a thousand
 build/probe/vmove-e2e: tests/vmove_e2e.c tests/nosync.c $(VES_SRC) tests/test_home.h $(VAULT_HDR) build/probe/lord-vault
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -Wno-unused-function -DVMOVE -std=c11 -o $@ tests/vmove_e2e.c $(NOSYNC) $(filter-out tests/vaults_e2e.c,$(VES_SRC)) -lpthread

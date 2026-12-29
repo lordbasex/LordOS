@@ -46,6 +46,14 @@ int  kmap_same(const VModel *a, KmapGet ga, void *ca, const VModel *b, KmapGet g
 
 /* ---- one item to another vault (vmove.c) ---- */
 
+/* Entries that share a UUID with an earlier one get one of their own, the same each time these bytes are read. 0, or -1 without memory */
+int kmap_ids_once(KdbxDoc *d);
+/* the file says that this UUID was deleted for good */
+int kmap_buried(const KdbxDoc *d, const uint8_t id[16]);
+/* How many other entries, not in the Trash, have a field that takes its text from one of these by its UUID ({REF:P@I:…}); by: the first cap of them.
+ * *has: how many of these have a {REF:…} themselves. An item that goes to another file has another UUID there, so none of them finds the other. -1: no memory */
+int kmap_refs(const KdbxDoc *d, const uint8_t (*id)[16], int n, uint8_t (*by)[16], int cap, int *has);
+
 /* Items id[] of from, whole (their past, attachments, picture, and what another program put in them), into to, as as[]. Each goes in the
  * category it was in: one everybody has, or the person's with the same name; else "general". make: to is the parcel on its way, and
  * the person's categories are made in it. 0; or -1 with to as it was, but for a category it may have got. */

@@ -1,0 +1,74 @@
+{
+  "personal": "個人",
+  "job": "工作 {n}",
+  "disk": "磁碟",
+  "line": "{disk}：{what}",
+  "upToDate": "已是最新，{when}",
+  "lastWas": "上次備份，{when}",
+  "never": "尚無備份",
+  "copying": "正在備份",
+  "copyingPct": "正在備份，{pct}%",
+  "restoring": "正在還原檔案",
+  "deleting": "正在刪除備份",
+  "unlocking": "正在檢查密碼短語",
+  "paused": "已暫停",
+  "pausedBattery": "等待你將電腦接上電源",
+  "waiting": "排隊等候",
+  "waitingFor": "正在等待沒有回應的 {disk}",
+  "silent": "沒有回應",
+  "silentHolds": "沒有回應，其他備份正在等待它",
+  "locked": "需要密碼短語才能繼續",
+  "away": "未連接",
+  "awayDays": {
+    "other": "已 {count} 天未連接"
+  },
+  "failed": "失敗。{error}",
+  "failedPlain": "上次備份失敗",
+  "refused": "無法使用。{error}",
+  "overdue": "已逾期，上次備份是 {when}",
+  "overdueNever": "已逾期，尚無備份",
+  "checking": "正在檢查磁碟",
+  "unprotected": "部分加密備份未受保護",
+  "someFiles": {
+    "other": "已於 {when} 備份，但 {count} 個檔案無法讀取"
+  },
+  "missingOne": "已於 {when} 備份，但「{name}」不存在",
+  "missingMany": "已於 {when} 備份，但 {count} 個資料夾或檔案不存在",
+  "noDest": "請選擇存放位置",
+  "more": {
+    "other": "以及另外 {count} 個"
+  },
+  "next": "下次：{job}，{when}",
+  "today": "今天 {time}",
+  "yesterday": "昨天 {time}",
+  "tomorrow": "明天 {time}",
+  "off": "自動備份已關閉",
+  "damaged": "無法讀取你的備份設定。只保留了第一個工作：請開啟「備份」進行查看。",
+  "newer": "這些備份是在較新版本的 LordOS 中設定的。此處只有第一個工作有效。",
+  "copyAll": "立即備份全部",
+  "pauseAll": "全部暫停",
+  "resume": "繼續",
+  "stop": "停止",
+  "notice.failed": "無法將 {job} 備份到 {disk}",
+  "notice.open": "開啟「備份」查看發生了什麼事。",
+  "notice.away": {
+    "other": "{disk} 已 {count} 天未連接"
+  },
+  "notice.awayPlain": "{disk} 未連接",
+  "notice.awayBody": "{job} 目前沒有備份到那裡。連接磁碟後會自動備份。",
+  "notice.late": "{job} 在 {disk} 上的備份已逾期",
+  "notice.lateBody": "上次是 {when}。開啟「備份」查看原因。",
+  "notice.lateNever": "目前還沒有備份。開啟「備份」查看原因。",
+  "notice.lockedTitle": "{disk} 需要密碼短語",
+  "notice.lockedBody": "請輸入，讓 {job} 繼續備份到那裡。",
+  "notice.unprotected": "{disk} 上的部分加密備份未受保護",
+  "notice.done": {
+    "other": "{count} 份備份已完成"
+  },
+  "notice.some": {
+    "other": "{total} 份備份中已完成 {count} 份"
+  },
+  "notice.none": "未能備份任何內容",
+  "notice.goodLine": "{job}，{disk}",
+  "notice.badLine": "{job}，{disk}：{what}"
+}

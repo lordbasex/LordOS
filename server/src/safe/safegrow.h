@@ -24,7 +24,8 @@ void   safegrow_hurry(int *hurry);              /* main thread: sets it, and wak
 int    safegrow_waits(const char *real);        /* who writes there may have to wait now, while it grows: 1. lord-server's own thread stays away meanwhile (fsops.h) */
 int    safegrow_broken(const char *real);       /* the disk that holds it turned read-only: the kernel found errors in it. It can't grow, and that isn't a lack of space */
 double safegrow_more(const char *real);         /* what the safe that path is in can still grow by, in bytes for its files: added to what its disk says is there */
-/* room for a file of n bytes is about to be needed there: waits until there is, or it can't be. Nothing outside a safe that grows */
+/* room for a file of n bytes is about to be needed there: waits until there is, or it can't be. A small one waits only for the first look at a safe
+ * that was open before this session, two seconds and a half at most. Nothing outside a safe that grows */
 void   safegrow_room(const char *real, uint64_t n, int (*stop)(const void *), const void *ud);      /* stop: 1 nobody wants it any more. NULL: never */
 /* what goes in it is known, and it is asked for with room: no space ahead, so it ends as long as what it holds (safe.c do_shrink) */
 void   safegrow_exact(const SafeId *id);
@@ -45,7 +46,7 @@ extern uint64_t safegrow_floor, safegrow_little;
 uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rush, int kind, int exact);
 
 #ifdef SAFE_TEST
-extern int safegrow_fails, safegrow_fails_late;
+extern int safegrow_fails, safegrow_fails_late, safegrow_slow;
 extern int (*safegrow_inside)(const char *mount, uint64_t *used, uint64_t *avail, uint64_t *files);
 extern int (*safegrow_holes)(const char *file);
 extern int (*safegrow_limited)(unsigned maj, unsigned min);

@@ -88,6 +88,32 @@ Downloaded on demand, not in this repository; each clip's author, license and so
 and in the README of the `LordOS-wallpapers` repository. NASA material (public domain), CC0, CC BY 3.0 and CC BY-SA 4.0
 works; see `docs/WALLPAPERS.md`. The built-in clip is the project's own.
 
+## Drivers for Intel Macs
+
+`lordos-mac-audio` (GPL-2.0, `drivers/mac/audio/`): the CS8409 sound driver of
+[snd_hda_macbookpro](https://github.com/davidjo/snd_hda_macbookpro) by davidjo, Leif Liddy and others, GPL-2.0, commit
+`1931615d723899f64b352e9e7ed2368c21c49728`, with LordOS's changes in `patches/`; and the private sound headers of
+Debian's `linux` 6.12.122-1 and 7.3.8-1~bpo13+1 (GPL-2.0-or-later). `SOURCES` has the SHA-256 of every file. It is source
+only, in a package of its own; nothing of it is linked into LordOS. See `docs/MAC-DRIVERS.md`.
+
+`lordos-mac-bluetooth` (GPL-2.0-or-later, `drivers/mac/bluetooth/`): made from `hci_bcm.c` and `hci_serdev.c` of Debian's `linux`
+6.12.122-1, by Intel Corporation, Linaro, Qualcomm, Maxim Krasnyansky, Marcel Holtmann, Lukas Wunner and others. Facts about these
+machines come from the issues of [macbook12-bluetooth-driver](https://github.com/leifliddy/macbook12-bluetooth-driver) (18, 33, 35),
+which has no license and none of whose code is here, and from
+[mbp-2016-linux](https://github.com/Dunedan/mbp-2016-linux/issues/29) (29).
+
+`lordos-mac-touchbar` (GPL-2.0, `drivers/mac/touchbar/`): based on `hid-appletb-kbd.c` of Debian's `linux` 7.3.8-1~bpo13+1, by Ronald
+Tschalär, Kerem Karabay and Aditya Garg (GPL-2.0). The vendor form of its request and the ACPI method that wakes the T1 are from
+[apple-ib-drv](https://github.com/t2linux/apple-ib-drv) by Ronald Tschalär, GPL-2.0, commit
+`4afd30950a7364b06b8cef8a34d6cc6653ca3120`.
+
+`lordos-mac-camera` (GPL-2.0, `drivers/mac/camera/`): [facetimehd](https://github.com/patjak/facetimehd) by Patrik Jakobsson, Sven
+Schnelle and others, GPL-2.0, commit `4159eef064e4170cbd94fd6c633cbd04bf589c4d`, with LordOS's changes in `patches/`. The camera's
+firmware and calibration belong to Apple and are not in LordOS: `apple/apple-files` has only their sizes and SHA-256, which come from
+[facetimehd-firmware](https://github.com/patjak/facetimehd-firmware), commit `961774dc3bbcb77c5b1ed257b179fb37d0d9534e`.
+
+They are source only, in packages of their own, like the first. Each folder's `SOURCES` has the origins and SHA-256.
+
 ## LordOS Studio's backgrounds
 
 The catalog `assets/studio/backgrounds.json` lists 158 backgrounds (121 pictures, 37 short loops) with each one's title,

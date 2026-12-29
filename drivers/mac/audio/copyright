@@ -1,0 +1,31 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Source: https://github.com/lordbasex/LordOS (drivers/mac/audio), with the parts below
+
+Files: *
+Copyright: LordOS contributors
+License: GPL-2
+
+Files: cirrus_apple.h patch_cirrus_*.h
+Copyright: davidjo, Leif Liddy and the other authors of snd_hda_macbookpro
+License: GPL-2
+Comment: https://github.com/davidjo/snd_hda_macbookpro, commit
+ 1931615d723899f64b352e9e7ed2368c21c49728. cirrus_apple.h is changed by LordOS:
+ patches/ beside the source has the changes, and SOURCES the SHA-256 of every
+ original file.
+
+Files: cs8409-mac.h
+Copyright: 2021 Cirrus Logic, Inc. and Cirrus Logic International Semiconductor Ltd.
+           davidjo and the authors of snd_hda_macbookpro
+License: GPL-2
+Comment: From Debian's linux 6.12.122-1 (GPL-2.0-or-later), with
+ snd_hda_macbookpro's additions (GPL-2.0).
+
+Files: kernel-6.12/* kernel-7.3/*
+Copyright: Takashi Iwai <tiwai@suse.de> and the Linux kernel's authors
+License: GPL-2
+Comment: Unmodified, from Debian's linux 6.12.122-1 and 7.3.8-1~bpo13+1. The
+ terms of each file are in its first lines (GPL-2.0 or later).
+
+License: GPL-2
+ The full text is in /usr/share/common-licenses/GPL-2 and in COPYING beside
+ the source, /usr/src/lordos-mac-audio-*/COPYING.

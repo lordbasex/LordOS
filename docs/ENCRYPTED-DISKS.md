@@ -345,7 +345,7 @@ reaching the disk in any order, over one model of a disk and of the memory in fr
 Tried by hand on 2026-12-23 in a Debian 13 VM (cryptsetup 2.7.5, systemd 257): a file of ours, with 512 and with 4096-byte
 sectors, mapped by `cryptsetup` and by a table made only from our answer, with the same data after changing its slots;
 and a software FIDO2 key, with and without PIN, enrolled by systemd and opened by us, and the other way round. A real
-YubiKey has not been tried.
+YubiKey, without a PIN, was tried on 2026-12-28: `SAFES-YUBIKEY-TEST.md`, "Results".
 
 What writing it showed:
 
@@ -486,8 +486,21 @@ In the installer, on "Erase the disk": **Encrypt this disk**, off at first, with
   use.
 - Erase only: not beside Windows, not in free space, not converting an installed system. To encrypt an existing
   LordOS: back up, install again, restore.
-- The security key at start needs FIDO2 in Debian's start-up image, which its `cryptsetup` scripts don't have: later.
-  Opening by the computer's TPM waits for Secure Boot, because without it the TPM protects much less.
+- The security key at start needs FIDO2 in Debian's start-up image. Checked again on 2026-12-28: `cryptsetup-initramfs`
+  2:2.7.5-2 has nothing about FIDO2 or the TPM. The way in Debian 13 is `systemd-cryptsetup` inside a `dracut` image, in
+  place of `initramfs-tools`. That changes how every computer starts, so it is a step of its own: after the password
+  works, and tried first in a virtual machine with a kernel update and a start with no key plugged in. The password and
+  the recovery key always stay as ways to open. `IMMUTABLE.md` needs dracut too: one decision for both.
+- **The whole disk, or only the home?** The whole disk. Encrypting only the home leaves traces of its files outside: swap,
+  logs, `/var`, the caches of services. A home of its own per person (`systemd-homed`) would also change how accounts,
+  sign-in and Backups work, for less protection. Not planned.
+- **What to tell people before they turn it on:** it protects a computer that is off, or a disk taken out of it. It doesn't
+  protect an open session, nor from a program running in it. Whoever loses the password, the key and the recovery key
+  loses everything on the disk, so the installer has to see the recovery key kept before it goes on.
+- **Order of the work:** 1, the keyboard at the start screen; 2, that screen with a real encrypted disk; 3, the installer with
+  password and recovery key, after S7 is approved; 4, speed on NVMe, a mechanical disk and a computer without AES
+  instructions, with the result said in the installer; 5, the security key at start; 6, the TPM.
+- Opening by the computer's TPM waits for Secure Boot, because without it the TPM protects much less.
 - After the password at start, the sign-in screen stays, unless the person turns it off.
 - Raspberry Pi: later. The Pi 4 has no AES instructions, and its speed has to be measured first.
 
@@ -980,6 +993,14 @@ On 2026-12-23, in throwaway virtual machines (Debian 13, kernel `6.12.122+deb13-
   wrong numbers, `/etc/passwd`, a block device), the ninth safe, `cryptsetup` both ways, safes on FAT32, exFAT, btrfs, xfs and NTFS, the ways to
   open, a removed password with a header from before, Passwords, the software security key with and without a PIN and plugged in late, closing by
   itself after 5 minutes, and a program of the person's, stopped, mounted over the safe's folder.
+- **Signing out with a file open and the disk below full**, again and again (2026-12-29, a virtual machine; a program waiting to write each time). Two things there look like a
+  fault and aren't one:
+  - *The loop device can last a moment longer than the sign-out.* The kernel frees it by itself. With safes as LordOS makes them, 58 times (33 on ext4, 25 on btrfs): gone at
+    once in all. With safes that grow (18), 30 times: at once in 25, and within 70 ms in 5, with the file still open; and 80 times with room on the disk, at once in 52 and within
+    22 ms in 28. None was left. The script waits for it.
+  - *The kernel logs I/O errors when the last program lets go of its file*: "Aborting journal", "lost sync page write", "I/O error while writing superblock". By then the key is
+    gone and nothing under the mapping answers, and ext4 is closing its journal. Everything was saved before that: 8 of 8 files that were waiting for
+    room at that moment were there afterwards, whole, and the safe opened again. **They aren't a loss of data.** What a program writes to that file after the sign-out isn't saved.
 - **The disk below filling**, on ext4 and btrfs: with a program writing at full speed the safe waited with 344 to 500 MB left, and every byte was
   there once there was room. Its keeper killed, lord-server killed, all of them killed at once, the desktop's own thread writing in it (free after
   0.9 s), going to sleep, ⏏ and a sign-out while it waited.
@@ -996,7 +1017,7 @@ On 2026-12-23, in throwaway virtual machines (Debian 13, kernel `6.12.122+deb13-
 
 The scripts and the suite are from the code as it is; the 40 power cuts, and what was done by hand on the screen, are from commit `0c2e30725` or before, and weren't repeated.
 
-**Not tried:** a real security key (`SAFES-YUBIKEY-TEST.md` has the procedure); a real sleep (only the signal's path, in `build/sleeplock-test` and `build/safe-srv-test`); a computer
+**Not tried:** a real security key with a PIN, nor a second one (one without a PIN was: `SAFES-YUBIKEY-TEST.md`, "Results"); a real sleep (only the signal's path, in `build/sleeplock-test` and `build/safe-srv-test`); a computer
 without AES instructions; arm64; a safe of hundreds of GB, whose check before opening (`e2fsck -f`) takes longer the more it holds.
 
 ## 18. A file that is as small as what it holds
@@ -1143,7 +1164,14 @@ changes (`build/safe-admin-test`, on a real image). `-y` is never used. Getting 
 
 **Turned off until then (2026-12-28).** The code is in LordOS and one constant, `SAFE_GROWS` in `server/src/safe/safe.h`, keeps it off: a new safe has its whole size from the start, as in 0.8.10.5, `SAFE_SHRINK` is refused before lord-vault or
 root are asked for anything, and `lord.safe.grows` tells the desktop to show neither. A safe that grows and is already there opens, grows and closes with it off too: refusing it would leave its files out of reach. So do the closing when a stick is
-pulled out, the damaged safe left alone and the rescue (6.3), which are for every safe. `build/safe-srv-test` tries both, and `build/safe-e2e` makes growing safes unless its environment has `SAFE_GROWS=0`. When the 40 below are done it becomes 1.
+pulled out, the damaged safe left alone and the rescue (6.3), which are for every safe. `build/safe-srv-test` tries both, and `build/safe-e2e` makes growing safes unless its environment has `SAFE_GROWS=0`. It becomes 1 when all of this is done:
+
+- the 40 cuts below;
+- `tests/safe_grow_e2e.sh` on every file system with nothing failed. On 2026-12-28 a save of 1 MB made right after lord-server started, in a safe that
+  was left open and full, got "no space left", because the safe hadn't been looked at yet. Such a save now waits for that first look, 2.5 seconds at most
+  (`safegrow_room`); `build/safe-grow-test` tries it, and that script has to pass with it;
+- `tests/safe_e2e.sh` with growing safes and nothing failed. The same day it found that closing asked the safe's folder how much is free, and that a program
+  mounted over the folder which doesn't answer kept the close waiting. The folder is asked only if the mount that is reached is the safe's own (`safelist_room`).
 
 Before any of section 18 is shipped, a power cut has to lose nothing that had been saved: while a safe grows, and while Make It Smaller works beside it. Three ways to try it, that prove different things, and are counted apart:
 
@@ -1169,7 +1197,8 @@ and says which ones are missing. It says when to pull and what to do next, check
 Those are simulated. **Of the 40 by hand, none has been done yet.**
 
 **Virtual cuts (2026-12-24 and 25).** The same script in a virtual machine, with a virtual USB stick of 16 GB (`tests/powercut/lossy_stick.py`) that keeps what is written in its memory until it is told to flush. They are a rehearsal, and count for none of
-the 40. Every file that had been saved was whole in all of them.
+the 40. Every file that had been saved was whole in all of them. Again on 2026-12-28, with the code as it was joined for 0.8.10.6: 26 cuts, 24 of them counted (exFAT, FAT32 and
+ext4; 4 growing and 4 made smaller on each), every file whole; none fell while the file was getting longer.
 
 | | Cuts | With unflushed writes lost | The stick had to be repaired before the safe opened |
 |---|---|---|---|

@@ -62,7 +62,7 @@ int   vplace_folder(unsigned no);                            /* its folder, open
 int   vplace_serve_of(unsigned no, int sock);
 int   vplace_set(unsigned no, const char *name, const char *color, const char *icon, int typed);
 void  vplace_used(unsigned no);
-const char *vplace_remove(unsigned no, int versions);        /* NULL, or why not: "main", "waiting", "io", "not-found" */
+const char *vplace_remove(unsigned no, int versions);        /* NULL, or why not: "main", "waiting", "io", "not-found", "no-file" (its versions, without its file at hand) */
 
 /* Why a place can't be used, as a code for the interface (place.<code> in the catalogs), or NULL when it can. existing:
  * the file must be there (a vault the person has) or must not (a new one). real: the path to use. */

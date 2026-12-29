@@ -332,6 +332,17 @@ box of *Stop Using the Cloud…*, which waits for that call to be approved there
 - **A vault opened before with *Open Another…*** may have left its own `v-<identity>/` beside the principal's, with changes
   that waited (KDBX 6.5). When that vault is added, its folder moves to `others/<number>/` in one rename, before anything is
   read from it, so nothing is left behind.
+- **A number is never enough to say whose a folder is.** The list may be an old one that somebody put back, or have been deleted. The
+  `v-<identity>` inside says whose the folder is. At the start, one of the list whose number is another's folder gets the one where its own things are, or a new
+  number; a new vault never gets a folder that exists; and removing one with its versions deletes its `v-<identity>`, and the rest of the
+  folder only if nothing of another vault's is in it (`vplace.c` `folders_right`, `versions_gone`; `build/vplaces-test`).
+- **What is kept of a vault is found wherever it is.** When a vault is added, or put in the principal's place with *Open Another…*, and at each start for the
+  ones of the list, its `v-<identity>` is looked for in every `others/<number>/` that is nobody's in the list, as well as beside the principal's. All of them are
+  joined, none is chosen: each change that waits and each version keeps its place, with another name if two had the same (`bring`).
+- **Leaving *Add a Vault* halfway never deletes what came along.** The folder made for it goes only if there is nothing waiting and no version in it (`holds`).
+- **Removing a vault *with its versions* needs its file within reach.** If the disk isn't there, or the file is gone, is empty or isn't a `.kdbx`, those versions may
+  be the last copies: the box isn't offered, and lord-server refuses it too (`no-file`). It isn't looked at whether the file is that same vault: that
+  would take its password.
 - **`.lvault`:** can only be the principal, and goes on as it is. The others are `.kdbx`.
 - **Going back to 0.8.10.5:** it opens the principal as always, and doesn't look at `vaults` or `others/`. The other files are
   ordinary `.kdbx`: that version opens them one at a time with *Open Another…*, but doesn't protect them from other apps while
@@ -342,7 +353,9 @@ box of *Stop Using the Cloud…*, which waits for that call to be approved there
   `vaults` also has the principal's identity and file, and at each start, before any process, the two are compared. If `place`
   has the principal's identity, it is right, even at another path: it was moved. If it has the identity of one of the others,
   or one that isn't known, `place` goes back to the principal's file, and the other is, or becomes, one of the list, with its
-  `v-<identity>/`. If the principal's file isn't there, it is shown as missing, never replaced by the other. A vault without
+  `v-<identity>/`. **The principal's own file with an identity that nobody in the list has is still the principal**: another computer gave it one, or the list
+  couldn't be written that time. Two of the list never have one file, which wouldn't be read as a list at the next start: a list is read back before
+  it takes the place of the one there is (`list_write`). If the principal's file isn't there, it is shown as missing, never replaced by the other. A vault without
   an identity yet is compared by its file.
 - **With one vault, *Open Another…* stays and does what it does today.** With several it isn't there: *Add a Vault…* takes its
   place.
@@ -546,6 +559,12 @@ and eight), `build/probe/vaults-e2e` (what a process can reach under its real sa
 - **Moving again after a cut doesn't make a second one.** The id at the destination comes from the vault, the item and what it
   says, so the same item finds itself there. A copy gets a new id each time the sheet is opened, and the same one if that sheet
   tries again.
+- **An item deleted for good there and moved again gets another id.** The first one is in that file's `DeletedObjects`, and another computer or another program
+  would take the item away when it joins the two. The next id is made of the same things and a number, so a cut still finds it.
+- **In the Trash isn't arrived.** If the save joined what another computer did and the item came out in the Trash, the source keeps its own (`different`).
+- **`{REF:…}`.** In a file of another program a field can take its text from another entry, by its UUID. The item has another UUID in the other vault, so the ones that
+  look for it won't find it. `lord-vault` counts them (`kmap_refs`, without the Trash) and gives nothing until the sheet has said how many and which, and the button is
+  pressed again. The same if the item that goes, or is copied, takes a field from another. Only references by UUID are counted: one by title or by user name isn't.
 - **Neither one waits for the other.** The pipe is one more thing the process's loop listens to, so "lock all", the auto-lock or
   suspending are heard in the middle of a transfer: it ends there, what had come is wiped, and the vault locks. The whole transfer
   has 60 seconds from the request, however little by little the other side sends.

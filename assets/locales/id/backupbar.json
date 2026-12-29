@@ -1,0 +1,74 @@
+{
+  "personal": "Pribadi",
+  "job": "Tugas {n}",
+  "disk": "Disk",
+  "line": "{disk}: {what}",
+  "upToDate": "terkini, {when}",
+  "lastWas": "cadangan terakhir, {when}",
+  "never": "belum ada cadangan",
+  "copying": "menyalin",
+  "copyingPct": "menyalin, {pct} %",
+  "restoring": "memulihkan berkas",
+  "deleting": "menghapus cadangan",
+  "unlocking": "memeriksa frasa sandi",
+  "paused": "dijeda",
+  "pausedBattery": "menunggu sampai Anda mengisi daya komputer",
+  "waiting": "menunggu giliran",
+  "waitingFor": "menunggu {disk}, yang tidak merespons",
+  "silent": "tidak merespons",
+  "silentHolds": "tidak merespons, dan pencadangan lain menunggunya",
+  "locked": "perlu frasa sandinya untuk melanjutkan",
+  "away": "tidak terhubung",
+  "awayDays": {
+    "other": "tidak terhubung selama {count} hari"
+  },
+  "failed": "gagal. {error}",
+  "failedPlain": "pencadangan terakhir gagal",
+  "refused": "tidak dapat digunakan. {error}",
+  "overdue": "terlambat, cadangan terakhir {when}",
+  "overdueNever": "terlambat, belum ada cadangan",
+  "checking": "memeriksa disk",
+  "unprotected": "beberapa cadangan terenkripsi tidak terlindungi",
+  "someFiles": {
+    "other": "disalin {when}, tetapi {count} berkas tidak dapat dibaca"
+  },
+  "missingOne": "disalin {when}, tetapi “{name}” tidak ada di sana",
+  "missingMany": "disalin {when}, tetapi {count} folder atau berkas tidak ada di sana",
+  "noDest": "pilih tempat menyimpannya",
+  "more": {
+    "other": "dan {count} lainnya"
+  },
+  "next": "Berikutnya: {job}, {when}",
+  "today": "hari ini {time}",
+  "yesterday": "kemarin {time}",
+  "tomorrow": "besok {time}",
+  "off": "Pencadangan otomatis mati",
+  "damaged": "Pengaturan cadangan Anda tidak dapat dibaca. Hanya tugas pertama yang tersisa: buka Cadangan dan periksa.",
+  "newer": "Cadangan ini diatur di LordOS yang lebih baru. Di sini hanya tugas pertama yang berfungsi.",
+  "copyAll": "Salin Semua Sekarang",
+  "pauseAll": "Jeda Semua",
+  "resume": "Lanjutkan",
+  "stop": "Berhenti",
+  "notice.failed": "{job} tidak dapat disalin ke {disk}",
+  "notice.open": "Buka Cadangan untuk melihat apa yang terjadi.",
+  "notice.away": {
+    "other": "{disk} tidak terhubung selama {count} hari"
+  },
+  "notice.awayPlain": "{disk} tidak terhubung",
+  "notice.awayBody": "{job} tidak disalin ke sana. Hubungkan disk dan pencadangan berjalan sendiri.",
+  "notice.late": "{job} terlambat disalin ke {disk}",
+  "notice.lateBody": "Yang terakhir {when}. Buka Cadangan untuk melihat alasannya.",
+  "notice.lateNever": "Belum ada satu pun. Buka Cadangan untuk melihat alasannya.",
+  "notice.lockedTitle": "{disk} perlu frasa sandinya",
+  "notice.lockedBody": "Masukkan agar {job} tetap disalin ke sana.",
+  "notice.unprotected": "Beberapa cadangan terenkripsi di {disk} tidak terlindungi",
+  "notice.done": {
+    "other": "{count} pencadangan selesai"
+  },
+  "notice.some": {
+    "other": "{count} dari {total} pencadangan selesai"
+  },
+  "notice.none": "Tidak ada yang dapat disalin",
+  "notice.goodLine": "{job}, di {disk}",
+  "notice.badLine": "{job}, di {disk}: {what}"
+}

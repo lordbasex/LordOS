@@ -76,7 +76,7 @@ That code was only read to follow the format: it isn't linked or copied.
 | `setPort('sink' \| 'source', index, port)` | speakers ↔ headphones, etc. (a port from `ports`) |
 | `move('input', app, sink)` / `move('output', app, source)` | moves an app to another output or input |
 | `setProfile(card, profile)` | a card's profile: a card of `cards` and one of that card's own `profiles`, by its exact name (a headset's high fidelity or headset mode; a built-in card's mode). Anything else is refused in C (`snd_cards_can_set`) |
-| `meter(sourceIndex)` / `meter(-1)` | turns the meter on or off; for an output, its `monitor` is used |
+| `meter(sourceIndex[, app])` / `meter(-1)` | turns the meter on or off; for an output, its `monitor` is used. `app`: the app the level is shown for: refused unless that app has the microphone permission and the source is a microphone. One at a time: apps and Settings ask through the SDK's `useMicLevel` (below), never this |
 | `spectrum('sink' \| 'input' \| 'source', index)` / `spectrum(null)` | what the sound wave widget listens to, one at a time: the desktop (an output's monitor; `-1` = the default output), one app playing (its `inputs` index) or a microphone (`-1` = the default input); `null` turns it off. See "Sound wave" below |
 | `play('pop' \| 'notify' \| 'error' \| 'chime' \| 'ping' \| 'drop')` | system sound (the per-app notification sound is chosen from `sdk/notifytones.js`) |
 
@@ -116,6 +116,16 @@ Shape of the state:
 
 Inputs with `monitorOf >= 0` are the "monitor" of an output, what plays through it. The UI
 normally hides them from the microphone list.
+
+## A microphone's level
+
+`useMicLevel(name, { app, on, front })` (`sdk/sound.js`) is the one way to show a level. The meter hears one microphone at a
+time, so every window that shows one asks a common desk (`meterDesk`, `sdk/sourcemodel.js`): the window in front has it, another
+says that a different window is showing it, and it goes back when that one closes. A refused window isn't asked for again by
+itself; its button asks. The meter stops when the last window goes or is minimized.
+
+Settings → Sound gives no `app` (it is the computer's own page). Every app's settings give theirs, and `lord-server` checks its
+permission: with "Deny" the window offers Settings → Privacy, and before the first question a button asks it.
 
 ## Sound wave (0.8.8.10, Workspaces' widget)
 

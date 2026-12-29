@@ -1,0 +1,80 @@
+{
+  "personal": "Personal",
+  "job": "Tarea {n}",
+  "disk": "Disco",
+  "line": "{disk}: {what}",
+  "upToDate": "al día, {when}",
+  "lastWas": "última copia, {when}",
+  "never": "todavía sin copias",
+  "copying": "copiando",
+  "copyingPct": "copiando, {pct} %",
+  "restoring": "restaurando archivos",
+  "deleting": "borrando una copia",
+  "unlocking": "comprobando la contraseña",
+  "paused": "en pausa",
+  "pausedBattery": "espera a que enchufes la computadora",
+  "waiting": "espera su turno",
+  "waitingFor": "espera a {disk}, que no responde",
+  "silent": "no responde",
+  "silentHolds": "no responde, y otras copias lo están esperando",
+  "locked": "falta la contraseña para seguir",
+  "away": "sin conectar",
+  "awayDays": {
+    "one": "sin conectar hace {count} día",
+    "other": "sin conectar hace {count} días"
+  },
+  "failed": "falló. {error}",
+  "failedPlain": "la última copia falló",
+  "refused": "no se puede usar. {error}",
+  "overdue": "atrasada, la última copia fue {when}",
+  "overdueNever": "atrasada, todavía sin copias",
+  "checking": "comprobando el disco",
+  "unprotected": "hay copias cifradas sin protección",
+  "someFiles": {
+    "one": "copiado {when}, pero {count} archivo no se pudo leer",
+    "other": "copiado {when}, pero {count} archivos no se pudieron leer"
+  },
+  "missingOne": "copiado {when}, pero «{name}» no estaba",
+  "missingMany": "copiado {when}, pero {count} carpetas o archivos no estaban",
+  "noDest": "falta elegir dónde se guarda",
+  "more": {
+    "one": "y {count} más",
+    "other": "y {count} más"
+  },
+  "next": "Próxima: {job}, {when}",
+  "today": "hoy {time}",
+  "yesterday": "ayer {time}",
+  "tomorrow": "mañana {time}",
+  "off": "Las copias automáticas están apagadas",
+  "damaged": "No se pudo leer la configuración de tus copias. Quedó solo la primera tarea: abrí Copias de seguridad y revisala.",
+  "newer": "Estas copias se configuraron en un LordOS más nuevo. Acá solo funciona la primera tarea.",
+  "copyAll": "Copiar todo ahora",
+  "pauseAll": "Pausar todo",
+  "resume": "Seguir",
+  "stop": "Detener",
+  "notice.failed": "No se pudo copiar {job} en {disk}",
+  "notice.open": "Abrí Copias de seguridad para ver qué pasó.",
+  "notice.away": {
+    "one": "{disk} está sin conectar hace {count} día",
+    "other": "{disk} está sin conectar hace {count} días"
+  },
+  "notice.awayPlain": "{disk} está sin conectar",
+  "notice.awayBody": "{job} no se está copiando ahí. Conectá el disco y la copia se hace sola.",
+  "notice.late": "La copia de {job} en {disk} está atrasada",
+  "notice.lateBody": "La última fue {when}. Abrí Copias de seguridad para ver por qué.",
+  "notice.lateNever": "Todavía no hay ninguna. Abrí Copias de seguridad para ver por qué.",
+  "notice.lockedTitle": "Falta la contraseña de {disk}",
+  "notice.lockedBody": "Escribila para que {job} se siga copiando ahí.",
+  "notice.unprotected": "Hay copias cifradas sin protección en {disk}",
+  "notice.done": {
+    "one": "Copia de seguridad terminada",
+    "other": "{count} copias de seguridad terminadas"
+  },
+  "notice.some": {
+    "one": "Se hizo {count} de {total} copias",
+    "other": "Se hicieron {count} de {total} copias"
+  },
+  "notice.none": "No se pudo copiar nada",
+  "notice.goodLine": "{job}, en {disk}",
+  "notice.badLine": "{job}, en {disk}: {what}"
+}

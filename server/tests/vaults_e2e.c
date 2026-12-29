@@ -241,6 +241,8 @@ static void many(void) {
     int full = make(&c[7], "V", "Work/m7.kdbx", "clave de muchas");
     check(full == VC_MANY && count() == 8, "not a ninth");
     check(ok(ask(&c[0], "{\"op\":\"lock\"}", -1)), "one is locked, with Passwords looking at it");
+    /* the answer to them and the notice to lord-server go by two sockets: the notice can be read after it */
+    for (int i = 0; i < 200 && listed_open((unsigned)no[0]); i++) usleep(20000);
     no[7] = make(&c[7], "V", "Work/m7.kdbx", "clave de muchas");
     check(no[7] > 0 && wait_helpers(8) && count() == 9, "and makes room");
     for (int i = 0; i < 8; i++) leave(&c[i]);

@@ -1,0 +1,82 @@
+From: LordOS
+Subject: drv: limit the messages taken from one channel too
+
+The limit of the interrupt work was looked at between passes over the channels. Inside one, the loop that empties the ring
+went on for as long as the firmware kept filling it. Both loops now share one limit: 10000 steps and one second.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_drv.c | 29 ++++++++++++++++++++++++-----
+ 1 file changed, 24 insertions(+), 5 deletions(-)
+
+diff --git a/fthd_drv.c b/fthd_drv.c
+index 4e8320b..0a57612 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -166,7 +166,24 @@ static int buf_t2h_handler(struct fthd_private *dev_priv,
+ 					 0, 0x80000000, NULL);
+ }
+ 
+-static void fthd_handle_irq(struct fthd_private *dev_priv, struct fw_channel *chan)
++/*
++ * How long the interrupt work goes on without a pause. Both limits have to be
++ * passed: on a busy computer a second may go by with hardly any work done, and
++ * that is not the camera's fault.
++ */
++struct fthd_irq_budget {
++	unsigned int steps;
++	unsigned long end;
++};
++
++static bool fthd_irq_spent(struct fthd_irq_budget *budget)
++{
++	cond_resched();
++	return ++budget->steps > 10000 && time_after(jiffies, budget->end);
++}
++
++static void fthd_handle_irq(struct fthd_private *dev_priv, struct fw_channel *chan,
++			    struct fthd_irq_budget *budget)
+ {
+ 	u32 entry;
+ 	int ret = 0;
+@@ -210,6 +227,9 @@ static void fthd_handle_irq(struct fthd_private *dev_priv, struct fw_channel *ch
+ 					    "%s: a message could not be answered: %d\n", chan->name, ret);
+ 			break;
+ 		}
++		/* The firmware can fill the ring as fast as it is emptied */
++		if (fthd_irq_spent(budget))
++			break;
+ 	}
+ }
+ 
+@@ -225,7 +245,7 @@ static void fthd_irq_work(struct work_struct *work)
+ 
+ 	/* Pairs with smp_store_release() in isp_fill_channel_info() */
+ 	struct fw_channel **channels = smp_load_acquire(&dev_priv->channels);
+-	unsigned long end = jiffies + HZ;
++	struct fthd_irq_budget budget = { .end = jiffies + HZ };
+ 	u32 pending;
+ 	int i;
+ 
+@@ -250,19 +270,18 @@ static void fthd_irq_work(struct work_struct *work)
+ 			chan = channels[i];
+ 			if (!((0x10 << chan->source) & pending))
+ 				continue;
+-			fthd_handle_irq(dev_priv, chan);
++			fthd_handle_irq(dev_priv, chan, &budget);
+ 		}
+ 
+ 		/* The interrupt is asked for again as soon as it is cleared.
+ 		 * Mask it in the chip; removing the driver frees it. */
+-		if (time_after(jiffies, end)) {
++		if (fthd_irq_spent(&budget)) {
+ 			dev_err(&dev_priv->pdev->dev,
+ 				"the camera's interrupt is stuck, disabling it\n");
+ 			FTHD_ISP_REG_WRITE(0, ISP_IRQ_ENABLE);
+ 			pci_write_config_dword(dev_priv->pdev, 0x94, 0);
+ 			return;
+ 		}
+-		cond_resched();
+ 	}
+ 	pci_write_config_dword(dev_priv->pdev, 0x94, 0x200);
+ }

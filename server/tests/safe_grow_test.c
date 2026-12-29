@@ -6,6 +6,7 @@
 #include "safe/safewait.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,6 +30,7 @@ static uint64_t inside_len, used, files = 1000000, below_left = 500 * GB;     /*
 static char arg[128], action[32];
 
 int safelist(SafeOpen *o, int max) { pthread_mutex_lock(&mu); int n = is_open && max > 0; if (n) *o = one; pthread_mutex_unlock(&mu); return n; }
+int safelist_room(const char *mount, struct statvfs *v) { (void)mount; (void)v; return -1; }
 int safelist_find(const SafeId *id, SafeOpen *o) { SafeOpen x; int n = safelist(&x, 1) && safedm_same(&x.id, id); if (n && o) *o = x; return n; }
 int safelist_io(const SafeOpen *o, uint64_t *n) { (void)o; static uint64_t v; *n = ++v; return 0; }
 static int looked_now;
@@ -74,6 +76,14 @@ static void turn(void) {
 }
 #define UNTIL(c) do { for (double e_ = now_ms() + 5000; !(c) && now_ms() < e_;) turn(); } while (0)
 static void pump(int ms) { for (double e = now_ms() + ms; now_ms() < e;) turn(); }
+/* it is being made longer now: safegrow.c has its lock meanwhile, until the disk says that it is there */
+static int longer(void) {
+    struct flock l = { .l_type = F_WRLCK, .l_whence = SEEK_SET };
+    int fd = open(file, O_RDONLY | O_CLOEXEC), r = fd >= 0 && !fcntl(fd, F_OFD_GETLK, &l) && l.l_type != F_UNLCK;
+    if (fd >= 0) close(fd);
+    return r;
+}
+static void settled(int ms) { for (double e = now_ms() + 60000; longer() && now_ms() < e;) turn(); pump(ms); }     /* nothing is being made any more, however slow the disk is */
 static void opened(uint64_t len, uint64_t max) {
     struct stat st;
     is_open = 0; safegrow_look(); pump(320);
@@ -94,7 +104,9 @@ static void *wants(void *n) { static double t; t = now_ms(); safegrow_room("/med
 static int hurry;
 static void *waits_open(void *n) { (void)n; static double t; t = now_ms(); safegrow_opened(&one.id, &hurry); t = now_ms() - t; if (inside_len < 300 * MB && !hurry) t = 1e9; return &t; }
 
+/* SAFE_SLOW_MS=600: all of it on a disk that takes that long each time */
 int main(void) {
+    if (getenv("SAFE_SLOW_MS")) safegrow_slow = atoi(getenv("SAFE_SLOW_MS"));
     /* ---- how much: whatever is asked, it is never shorter, never past the maximum, whole sectors, and enough ---- */
     unsigned seed = 7;
 #define RND(n) ((((uint64_t)rand_r(&seed) << 31) ^ (uint64_t)rand_r(&seed)) % (n))
@@ -127,6 +139,17 @@ int main(void) {
     /* it is said to be open once there is room ahead, and at once when it has it */
     opened(128 * MB, 100 * GB);
     { pthread_t w; void *ms; pthread_create(&w, NULL, waits_open, NULL); UNTIL(inside_len > 128 * MB); pthread_join(w, &ms); check(inside_len == 368 * MB && *(double *)ms < 1500, "%.0f ms", *(double *)ms); }
+
+    /* one that was left open and full, when a session begins: a small save waits for the first look at it, and no more than that */
+    for (int k = 0; k < 3; k++) {
+        static uint64_t small = MB;
+        pthread_t w; void *ms;
+        opened(36 * MB, 100 * GB); refuse = k == 1; went = 0;
+        if (k == 2) { UNTIL(inside_len > 36 * MB); settled(120); }
+        pthread_create(&w, NULL, wants, &small); UNTIL(went); pthread_join(w, &ms);
+        if (k == 1) check(inside_len == 36 * MB && *(double *)ms > 2000 && *(double *)ms < 3000, "root doesn't make it larger: it is written all the same, and fails: %.0f ms", *(double *)ms);
+        else check(inside_len >= used + small && *(double *)ms < (k ? 60 : 1500), "%d: %.0f ms", k, *(double *)ms);
+    }
 
     /* a lock, a sleep or a sign-out: it isn't waited for one moment more, whether it came before or in the middle */
     for (int k = 0; k < 2; k++) {
@@ -183,6 +206,22 @@ int main(void) {
     used = inside_len; n = asked; pump(300);
     check(inside_len == 3 * GB && file_len() == OFF + 3 * GB && asked == n && safegrow_more("/media/ana/Papers") == 0, "full is full: %llu MB inside, file %llu, asked %d more, more %.0f", (unsigned long long)inside_len / MB, (unsigned long long)(file_len() - OFF) / MB, asked - n, safegrow_more("/media/ana/Papers"));
 
+    /* root has taken all of the longer file, and the disk hasn't said yet that it is there: with little left inside, root isn't asked again and again meanwhile. And when it couldn't take
+     * it, it is asked once more after that */
+    const int slow = safegrow_slow;
+    for (int k = 0; k < 2; k++) {
+        opened(128 * MB, 368 * MB); safegrow_slow = 1500; refuse = k;
+        pthread_mutex_lock(&mu); used = inside_len - 20 * MB; pthread_mutex_unlock(&mu);
+        if (k) { UNTIL(asked && longer()); n = asked; settled(0); refuse = 0; UNTIL(inside_len == 368 * MB); check(n > 0 && inside_len == 368 * MB, "taken after root couldn't: %d", n); continue; }
+        UNTIL(inside_len == 368 * MB);
+        pthread_mutex_lock(&mu); used = inside_len; pthread_mutex_unlock(&mu);
+        n = asked;
+        const int on = longer();
+        settled(100);
+        check(on && inside_len == 368 * MB && asked == n, "asked %d times more while the disk writes (%d)", asked - n, on);
+    }
+    safegrow_slow = slow;
+
     /* room for a large file, before it is written */
     opened(128 * MB, 100 * GB);
     pump(200);
@@ -214,7 +253,7 @@ int main(void) {
     check(asked >= 1 && inside_len >= 640 * MB && safegrow_solid(&one.id, &tight), "%d asked, %llu", asked, (unsigned long long)inside_len / MB);
     /* and a large file there: a piece of the room for it, and not all of it written before it begins */
     pump(400); used = inside_len - 300 * MB; big = 2 * GB; { uint64_t was_ = inside_len; pthread_create(&t, NULL, wants, &big); pump(300); pthread_join(t, &took); check(inside_len < was_ + 700 * MB && *(double *)took < 1500, "%llu MB more for one of 2 GB, in %.0f ms", (unsigned long long)(inside_len - was_) / MB, *(double *)took); }
-    pump(400);
+    settled(400);
     pthread_mutex_lock(&mu); below_left = 520 * MB; used = inside_len - 20 * MB; pthread_mutex_unlock(&mu);
     l = file_len(); n = asked; pump(500);
     check(file_len() == l && asked == n && safegrow_solid(&one.id, &tight) && tight, "no room below: its file stays, and it says that little is left");

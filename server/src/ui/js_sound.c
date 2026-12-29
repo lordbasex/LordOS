@@ -6,6 +6,9 @@
 #include "js.h"
 #include "../droid/droidagent.h"
 #include "../hands/hands.h"
+#include "../fw/rules.h"
+#include "../sec/perms.h"
+#include "../sec/restrict.h"
 #include "../sound/snd.h"
 
 #include <stdlib.h>
@@ -153,6 +156,10 @@ static JSValue f_set_profile(JSContext *c, JSValueConst this_val, int argc, JSVa
 }
 
 /* meter(input index) turns the meter on ("peak" events); meter(-1) or meter() turns it off. */
+#define BUILTIN_FWID "lordos"           /* LordOS's own apps' firewall id (docs/FIREWALL.md), as js_media.c */
+/* meter(source[, app]): app, when given, is the app the level is shown for: it must have the microphone's permission, LordOS's
+ * apps must not be restricted from the microphone in the firewall, and the source must be a microphone. It only narrows the call: Settings →
+ * Sound, which shows the level of the computer's own inputs, gives none. */
 static JSValue f_meter(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
     uint32_t idx = 0xffffffffu;
@@ -164,6 +171,12 @@ static JSValue f_meter(JSContext *c, JSValueConst this_val, int argc, JSValueCon
     /* the meter is a capture stream on that microphone (only its peak comes out): turning it on is never an AI agent's
      * input (hands.h hands_capture_on_refused); turning it off is never refused */
     if (hands_capture_on_refused(0, idx != 0xffffffffu, js_run_origin())) return JS_FALSE;
+    if (idx != 0xffffffffu && argc > 1 && !JS_IsUndefined(argv[1]) && !JS_IsNull(argv[1])) {
+        const char *app = arg_name(c, argv[1]);
+        int ok = app && perm_get_builtin(app, PERM_MICROPHONE) == PERM_ALLOW && !restrict_blocks(BUILTIN_FWID, FW_R_NO_MIC) && snd_index_is_input(idx);
+        if (app) JS_FreeCString(c, app);
+        if (!ok) return JS_FALSE;
+    }
     return JS_NewBool(c, snd_meter(idx) == 0);
 }
 
@@ -244,7 +257,7 @@ static const JSCFunctionListEntry sound_funcs[] = {
     JS_CFUNC_DEF("setPort", 3, f_set_port),
     JS_CFUNC_DEF("move", 3, f_move),
     JS_CFUNC_DEF("setProfile", 2, f_set_profile),
-    JS_CFUNC_DEF("meter", 1, f_meter),
+    JS_CFUNC_DEF("meter", 2, f_meter),
     JS_CFUNC_DEF("play", 1, f_play),
     JS_CFUNC_DEF("spectrum", 2, f_spectrum),
 };

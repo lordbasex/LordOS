@@ -28,6 +28,16 @@ Desde la 0.8.10.1, un **disco en blanco** (un disco nuevo, o el de una máquina 
 
 También desde la 0.8.10.1 se aceptan los discos particionados con **cfdisk, fdisk o sfdisk** (GitHub [#361](https://github.com/lordbasex/LordOS/issues/361)): antes se rechazaban con "la tabla de particiones tiene problemas". En todo lo demás la comprobación es igual de estricta, y cuando una tabla de verdad no está sana el instalador ahora dice qué comprobación falló: el disco no se puede leer, una cabecera está dañada, el disco se agrandó después de particionarlo, etc. Una partición FAT a la que le quedó el tipo "Linux filesystem" (el que cfdisk pone por defecto) se señala como el problema: cambiá su tipo a **EFI System** en tu herramienta de particiones y abrí el instalador de nuevo.
 
+## MacBook Pro con Touch Bar (en desarrollo)
+
+En cuatro modelos (MacBookPro13,2, 13,3, 14,2 y 14,3, de 2016 y 2017), la Touch Bar, con la tecla Escape y las teclas F1 a F12, la cámara y el sensor de luz arrancan con unos archivos guardados en una parte chica del disco, la partición EFI. Si una instalación la borra, dejan de funcionar hasta que se vuelva a instalar macOS y se inicie una vez.
+
+En la próxima versión, el instalador lo dice antes de borrar nada en esas computadoras, ofrece primero **Junto a lo que hay**, que no toca esa partición, y sigue solo después de un tilde aparte. Todavía no se probó en una de estas computadoras real, así que hacé antes una copia de seguridad.
+
+## Sonido, Bluetooth, Touch Bar y cámara en Mac con Intel (en desarrollo)
+
+Debian no tiene un controlador para el sonido de varias Mac con Intel de 2015 a 2019, ni para las teclas de la Touch Bar de cuatro de ellas, ni uno que inicie siempre el Bluetooth en otras cuatro, ni para la cámara FaceTime HD de 15 modelos de 2013 a 2017. Estamos haciendo paquetes opcionales para eso. Todavía no están en ninguna versión publicada y **no los probamos en una Mac real**, solo en una máquina virtual con hardware simulado: quien instale uno lo va a estar probando, así que hacé antes una copia de seguridad y contanos cómo te fue. En cualquier otra computadora no hacen nada. La cámara necesita además su firmware, un archivo de Apple que LordOS no tiene, no comparte ni descarga. Los modelos están en [docs/MAC-DRIVERS.md](https://github.com/lordbasex/LordOS/blob/main/docs/MAC-DRIVERS.md).
+
 ## Windows en el mismo disco
 
 Antes de que elijas, el instalador lee el disco, sin escribir en él, y te avisa de lo que podría costarte datos o impedir que Windows arranque:
@@ -62,3 +72,4 @@ Las mismas opciones funcionan sin nadie en el teclado, desde un archivo `lordos-
 - Btrfs se instala sin subvolúmenes, y todavía no hay cifrado del sistema instalado.
 - El cambio de tamaño de Discos es una primera fase: solo discos GPT (MBR está planeado), solo se mueve el final de una partición, XFS no se puede achicar y FAT no se cambia de tamaño.
 - Por ahora hay que desactivar Secure Boot.
+- El aviso para las MacBook Pro con Touch Bar está en desarrollo: todavía no está en ninguna versión publicada y no se probó en una real.

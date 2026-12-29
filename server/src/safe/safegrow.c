@@ -26,6 +26,7 @@
 #define QUIET_MS 50                     /* (the first quarter of a second of a fast copy is three hundred megabytes) */
 #define FILES_LOW 4096                  /* thousands of small files fill its list of files before its space */
 #define PIECE_FIRST (256ull << 20)
+#define FIRST_MS 2500                   /* less than what closing waits for a save (safe.c CLOSE_WAIT_MS) */
 #define LOOK_MS 20                      /* and while its file is being made longer */
 #define ASK_MS 300000                   /* root waits two minutes at most for a longer file, and before that for what was written to be on a slow stick */
 
@@ -71,7 +72,7 @@ uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t ava
 
 static int inside_of(const char *mount, uint64_t *used, uint64_t *avail, uint64_t *files) {
     struct statvfs v;
-    if (statvfs(mount, &v)) return -1;
+    if (safelist_room(mount, &v)) return -1;
     *used = (uint64_t)(v.f_blocks - v.f_bfree) * v.f_frsize;
     *avail = (uint64_t)v.f_bavail * v.f_frsize;
     *files = v.f_favail;
@@ -103,6 +104,7 @@ int (*safegrow_limited)(unsigned maj, unsigned min) = limited_of;
 
 /* the safe's own, by the path the kernel has for it and checked by its number */
 #ifdef SAFE_TEST
+int safegrow_slow;                          /* as if it took this long, in ms, to say that what is new is on it */
 int safegrow_fails, safegrow_fails_late;     /* as if the disk that holds it had errors: opening its file, or making it longer, ends with this errno */
 #endif
 int safegrow_open_file(const SafeOpen *s) {
@@ -150,6 +152,9 @@ static int lengthen(Grow *x, const SafeOpen *s, uint64_t to, int kind) {
         if (!e && kind == SAFE_TAKEN && pwrite(fd, "", 1, (off_t)at - 1) != 1) e = errno ? -errno : -EIO;
         if (!e && kind != SAFE_HOLES && fdatasync(fd)) e = -errno;
     }
+#ifdef SAFE_TEST
+    if (safegrow_slow) usleep((useconds_t)safegrow_slow * 1000);
+#endif
     if (!e && fsync(fd)) e = -errno;
     close(fd);
     return e;
@@ -257,7 +262,7 @@ static void *follow(void *arg) {
                 pthread_mutex_unlock(&mu);
                 const int little = !safegrow_inside(s.mount, &used, &avail, &files) && avail < safegrow_little;
                 pthread_mutex_lock(&mu);
-                if (little && !l.done && !x->gone && !x->holding) ask(x);
+                if (little && !l.done && !x->gone && !x->holding && x->len < to) ask(x);       /* (else root has taken all of it, and only the disk is awaited) */
             }
             pthread_mutex_unlock(&mu);
             pthread_join(th, NULL);
@@ -434,6 +439,8 @@ void safegrow_room(const char *real, uint64_t n, int (*stop)(const void *), cons
     pthread_mutex_lock(&mu);
     Grow *x = with(real);
     const uint64_t most = x ? x->s.max : 0;
+    /* a small one goes in what it always has free. But one that was open and full when this session began has nothing free until it is looked at and grows */
+    for (double end = clock_ms() + FIRST_MS; x && n <= 32 * MB && x->used && !x->gone && !x->holding && !x->ready && !x->full && x->avail < n && clock_ms() < end && !(stop && stop(ud));) nap(100);
     /* without holes all of it would be written first, minutes on a stick with nothing to show for it: a piece, and the rest as it is filled */
     if (x && x->kind != SAFE_HOLES && n > PIECE_FIRST) n = PIECE_FIRST;
     if (x && n > 32 * MB && n < most) {

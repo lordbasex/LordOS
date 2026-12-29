@@ -883,9 +883,8 @@ static int mail_save(Kd *k, const VModel *m) {
         char name[64];
         VFactors fk = { .keyfile = f->key };
         mail_name(f, name, sizeof name);
-        vf_header_new(&h);
         memset(&sl, 0, sizeof sl);
-        int r = vc_random(vk, 32) || vf_make_slot(&h, &sl, VS_KEYFILE, &fk, vk, NULL, "") != VF_OK;
+        int r = vf_header_new(&h) != VF_OK || vc_random(vk, 32) || vf_make_slot(&h, &sl, VS_KEYFILE, &fk, vk, NULL, "") != VF_OK;
         if (!r) { h.slots[h.nslots++] = sl; r = vf_save(vault_dirfd, name, &h, vk, (const uint8_t *)s, n, NULL, 0) != VF_OK; }
         sm_wipe(vk, sizeof vk);
         if (r) { sm_free(s); return -1; }
@@ -1117,13 +1116,22 @@ static const char *code(const char *e) {                 /* kdbx.c's words, as t
     return !strcmp(e, "bad-password") || !strcmp(e, "bad-keyfile") ? "bad-key" : !strcmp(e, "truncated") ? "corrupt" : e;
 }
 
+/* every document that is read here: each entry of it with a UUID of its own (kdbxmap.h) */
+static int doc_open(KdbxDoc *d, const uint8_t *b, size_t n, const uint8_t comp[32], char *err, size_t errn) {
+    int r = kdbxw_open(d, b, n, comp, err, errn);
+    if (r || !kmap_ids_once(d)) return r;
+    kdbxw_free(d);
+    snprintf(err, errn, "memory");
+    return -1;
+}
+
 /* opens these bytes with whatever the factors lead to. main: what the file's key is made from, when that is what opened it */
 static int open_with(KdbxDoc *d, const uint8_t *f, size_t n, const Tries *t, uint8_t comp[32], int *main, char *err, size_t errn) {
     char e[64] = "bad-key";
     *main = -1;
     if (!t->n && t->why) snprintf(e, sizeof e, "%s", t->why);
     for (int i = 0; i < t->n; i++) {
-        if (!kdbxw_open(d, f, n, t->c[i], e, sizeof e)) { memcpy(comp, t->c[i], 32); *main = t->m[i]; return 0; }
+        if (!doc_open(d, f, n, t->c[i], e, sizeof e)) { memcpy(comp, t->c[i], 32); *main = t->m[i]; return 0; }
         if (strcmp(e, "bad-password")) break;
     }
     /* a way of ours opened, and the file refuses the key it keeps: the password was changed by another program */
@@ -1475,11 +1483,11 @@ static int absorb(Vault *v, int fd, char *err, size_t errn) {
     k->behind = 1;
     memcpy(comp, k->o->comp, 32);
     snprintf(err, errn, "corrupt");
-    if (f) r = kdbxw_open(&nd, f, n, comp, err, errn);
+    if (f) r = doc_open(&nd, f, n, comp, err, errn);
     if (r && k->maybe && !strcmp(err, "bad-password")) {     /* a change of keys that did reach the file */
         memcpy(comp, k->maybe, 32);
         main = k->maybe_main;
-        r = kdbxw_open(&nd, f, n, comp, err, errn);
+        r = doc_open(&nd, f, n, comp, err, errn);
         mine = !r;
     }
     if (mine && next_take(k->id, f, n)) mine = 0;          /* and what is to be remembered with it is already */
@@ -1605,7 +1613,7 @@ static int opens_right(const uint8_t *f, size_t n, const Opens *o, const KdbxDoc
     uint8_t ring[32], c[32];
     char err[64], *r64 = o->has_ring ? b64_encode(o->ring, 32) : NULL;
     size_t bn = 0;
-    if (FAILS("read-back") || kdbxw_open(&t, f, n, o->comp, err, sizeof err)) { sm_free(r64); return 0; }
+    if (FAILS("read-back") || doc_open(&t, f, n, o->comp, err, sizeof err)) { sm_free(r64); return 0; }
     int ok = !d || kdbxw_equal(&t, d, err, sizeof err);
     const uint8_t *b = kdbxw_public(&t, KWAYS_ITEM, &bn);
     const char *s = kdbxw_custom(kdbxw_meta(&t), M_WAYS);
@@ -1807,12 +1815,12 @@ static int answer_room(VjB *b);
 static int open_kin(Kd *k, const KdbxDoc *nd, const uint8_t comp[32], KdbxDoc *p, const uint8_t *b, size_t n, char *err, size_t errn) {
     Opens *o = NULL;
     uint8_t c[32];
-    int r = kdbxw_open(p, b, n, comp, err, errn);
+    int r = doc_open(p, b, n, comp, err, errn);
     if (r && !strcmp(err, "bad-password") && opens_read(k, nd, comp, 0, &o) >= 0) {     /* the password was changed since: the ring key knows the one before */
         KWays w;
         size_t bn = 0;
         const uint8_t *x = kdbxw_public_of(b, n, KWAYS_ITEM, &bn);
-        if (o->has_ring && x && !kways_parse(&w, x, bn) && !kways_file_key(&w, o->ring, c)) r = kdbxw_open(p, b, n, c, err, errn);
+        if (o->has_ring && x && !kways_parse(&w, x, bn) && !kways_file_key(&w, o->ring, c)) r = doc_open(p, b, n, c, err, errn);
         sm_wipe(c, sizeof c);
         opens_free(o);
     }
@@ -1946,8 +1954,9 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
     /* a vault that needs both, and that opens in another way than this computer knows: it opens to look at, and nothing of ours goes in it */
     int ask = !r && armed != VA_COPY && (less || ways_new(wid, comp, &w) || (strcmp(wid, k->id) && ways_new(k->id, comp, &w)));
     /* one of several: lord-server says whether it is one of the list already (a copy, which isn't opened as another vault), and brings
-     * what was kept of it when it was opened as the only one. Before anything of that is looked for */
-    if (!r && vault_other && armed != VA_COPY) {
+     * what was kept of it when it was opened as the only one, or had another number. The one that takes the principal's place too: it may have been in
+     * the list. Before anything of that is looked for */
+    if (!r && (vault_other ? armed != VA_COPY : armed == VA_OPEN)) {
         char q[160], rep[256], rh[33];
         uint8_t rt[16];
         root_of(&nd, rt);
@@ -1974,7 +1983,7 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
         if (in < 0) {                                    /* half in: the file as it is, and all of them wait for another time */
             kdbxw_free(&nd);
             pend = -1;                                   /* none of them is in it, the ones before this one neither */
-            if (kdbxw_open(&nd, b, n, comp, err, errn)) { memset(&nd, 0, sizeof nd); r = -1; }
+            if (doc_open(&nd, b, n, comp, err, errn)) { memset(&nd, 0, sizeof nd); r = -1; }
             kmerge_free(&told);
             while (k->nring) ksnap_free(&k->ring[--k->nring]);
             if (!r && look && (kept = kept_in(k, &nd, &base, b, n, comp, &mine, &told)) < 0) r = -1;
@@ -2233,7 +2242,7 @@ static int read_back(unsigned to, const uint8_t *b, size_t n, const Kd *k, const
     close(fd);
     KdbxDoc d;
     VModel m;
-    int r = !disk || dn != n || memcmp(disk, b, n) || !opens_right(disk, dn, k->o, &k->d, p, np, both) || kdbxw_open(&d, disk, dn, k->o->comp, err, errn);
+    int r = !disk || dn != n || memcmp(disk, b, n) || !opens_right(disk, dn, k->o, &k->d, p, np, both) || doc_open(&d, disk, dn, k->o->comp, err, errn);
     free(disk);
     if (r) { snprintf(err, errn, "read-back"); return -1; }
     r = kmap_load(&m, &d);
@@ -3006,7 +3015,7 @@ static void op_join(Chan *c, uint32_t id, Vault *v, unsigned to, int later) {
     f = r ? NULL : read_all(fd, &n);
     if (!r) close(fd);
     snprintf(err, sizeof err, "%s", r ? "io" : "changed-now");
-    r = !f || kdbxw_open(&nd, f, n, comp, rep, sizeof rep) ? -1 : 0;
+    r = !f || doc_open(&nd, f, n, comp, rep, sizeof rep) ? -1 : 0;
     free(f);
     if (!r && !same_vault(k, &nd)) { kdbxw_free(&nd); snprintf(err, sizeof err, "join-other"); r = -1; }   /* another vault in our place */
     if (!r && adopt_id(k, &nd)) { kdbxw_free(&nd); snprintf(err, sizeof err, "io"); r = -1; }      /* the same vault under another id (we only minted ours): take the file's */

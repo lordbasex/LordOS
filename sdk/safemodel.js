@@ -217,7 +217,8 @@ export const openAmong = (safes, paths) => Object.keys(safes || {}).filter((p) =
 
 // The path in a text that is one: "/…", "~/…", "file:///…", or after a word and a colon ("file:/home/…"). '' when it isn't
 export function pathIn(s) {
-  if (typeof s !== 'string') return '';
+  if (typeof s !== 'string' || !s.includes('/')) return '';     // (nearly every text of the settings, which are looked at whole each time they are saved)
+  if (s[0] === '/' && s[1] !== '/') return s;
   const m = /^(?:[\w.-]+:)?(\/(?!\/)[\s\S]*|~\/[\s\S]*)$/.exec(s);
   if (m) return m[1];
   if (/^file:\/\/\/?/.test(s)) { try { return decodeURIComponent(s.replace(/^file:\/\/[^/]*/, '')); } catch (e) { return '/?'; } }

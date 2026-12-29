@@ -6,7 +6,7 @@
 //  13 a file loose in the home  14 a copy of another        15 changing one that is locked    16 a 3.1 file's ways    17 its password and keys
 //  18 converting it
 //  25 an item to another vault   26 opening it there       27 it asks for less           28 it waits for its file
-//  30 what its format can't hold
+//  30 what its format can't hold   20 others take a field from it   40 out of the list, when its versions may be the last
 //  31 a file opened from outside   32 the next one, which is damaged   33 narrow, with a long name   34 with no vault yet, 36 after Cancel   38 what an import left out, 39 narrow   35 with only the one of always
 // The wide window first; the ones that change with a narrow one again as 21…
 (function () {
@@ -143,7 +143,9 @@
     await wait('its file isn’t there', () => has(W('gone', { name: 'Archive 2019' })) && has(W('removeDots')));
     await shot(10, 'its file isn’t there');
     await press(W('removeDots'));
-    await wait('taking it out of the list says that the file stays', () => has(W('removeTitle', { name: 'Archive 2019' })) && has(W('removeStays')) && has(W('removeVersions')));
+    await wait('taking it out of the list says that the file stays', () => has(W('removeTitle', { name: 'Archive 2019' })) && has(W('removeStays')));
+    step('its file isn’t within reach: what LordOS keeps of it isn’t offered to go', has(W('removeNoFile')) && !has(W('removeVersions')));
+    await shot(40, 'the last copies stay');
     await press(W('remove'));
     await wait('and it is out', () => called('remove')?.[1] === 5 && called('remove')[2] === false && !V.vaults.some((v) => v.no === 5) && has(W('choose')));
     await press('Work');
@@ -332,8 +334,12 @@
     fam.items = fam.items.filter((e) => e.title !== 'Work mail');
     await press(W('moveDots'));
     await press(W('moveMove'));
+    V.refs = { count: 5, has: 1, by: wk.items.filter((e) => e.title !== 'Work mail').slice(0, 4).map((e) => e.id) };
     await press(W('moveButton'));
-    await wait('moved', () => !has(W('moveTitle')) && !names(wk).includes('Work mail') && names(fam).includes('Work mail'));
+    await wait('others take a field from it: said before, and nothing goes', () => all().some((x) => x.includes(W('moveRefsGo'))) && all().some((x) => x.includes(W('moveRefsHas', { from: 'Work', name: 'Family' }))) && names(wk).includes('Work mail') && !names(fam).includes('Work mail'));
+    await shot(20, 'others take a field from it');
+    await press(W('moveButton'));
+    await wait('moved', () => asked('move-give', wk.no)?.refs === true && !has(W('moveTitle')) && !names(wk).includes('Work mail') && names(fam).includes('Work mail'));
     await shot(29, 'moved');
     step('nothing of it is left on the screen', !has('Work mail'));
     step('by both at once, with one pipe, and only what the other says it has goes', called('pipe') && asked('move-give', wk.no)?.n === 77 && asked('move-take', fam.no)?.n === 77 && asked('move-drop', wk.no)?.items.every((x) => x.sum.length === 32));

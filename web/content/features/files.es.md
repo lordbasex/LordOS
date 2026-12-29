@@ -39,7 +39,7 @@ Lo que no hace:
 - **Esconde lo que tiene adentro, pero no prueba que nadie haya modificado el archivo cerrado.**
 - No se puede abrir desde una carpeta de red o de la nube, ni desde adentro de otra caja.
 
-Se probó en máquinas virtuales, con 40 cortes de luz incluidos, y con una llave de seguridad hecha por software. **Todavía no se probó con una llave de seguridad real, con una suspensión real ni en arm64.**
+Se probó en máquinas virtuales, con 40 cortes de luz incluidos, y con una llave de seguridad hecha por software. Después se probó a mano una llave de seguridad real, sin PIN, y funciona. **Todavía no se probó con PIN en una llave real, con una segunda llave, con una suspensión real ni en arm64.**
 
 ## Copias que dicen la verdad (desde la 0.8.10.5)
 

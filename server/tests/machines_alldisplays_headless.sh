@@ -29,7 +29,7 @@ cp -r "$ROOT/themes/$THEME" "$T"
 W=${SIZE%x*}; H=${SIZE#*x}
 LABELS=$(node -e "const m=require('$ROOT/assets/locales/$LANGID/machines.json');process.stdout.write(JSON.stringify({item:m['alld.item'],back:m['alld.back'],half:Math.floor($W/2)&~1,h:$H&~1}))")
 { printf 'globalThis.APP_L = %s;\n' "$LABELS"
-  cat tests/machines_alldisplays_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/machines_alldisplays_scene/driver.js; } >"$T/theme.bundle.js"
+  cat tests/scene_nodisks.js tests/machines_alldisplays_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/machines_alldisplays_scene/driver.js; } >"$T/theme.bundle.js"
 node tests/perf/manifest.mjs "$ROOT" "themes/zmalld/$THEME/theme.bundle.js" || exit 1
 chmod 700 "$D"
 printf '{"schema": 9, "desktopChosen": true, "language": "%s", "mode": "dark"}\n' "$LANGID" >"$D/home/.config/lordos/settings.json"

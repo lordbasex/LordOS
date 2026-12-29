@@ -64,12 +64,15 @@ is "the loop device starts at the data" "$(cat /sys/block/$L/loop/offset)" 16777
 is "direct I/O" "$(cat /sys/block/$L/loop/dio)" 1
 is "it frees itself" "$(cat /sys/block/$L/loop/autoclear)" 1
 hasnt "blkid sees no LUKS header through it" "$(blkid -p /dev/$L 2>&1)" crypto_LUKS
-D=$(basename "$(ls -d /sys/block/dm-* | head -1)")
+D=$(basename "$(dirname "$(dirname "$(grep -l "^LORDSAFE-" /sys/block/dm-*/dm/uuid | head -1)")")")
 NAME=$(cat /sys/block/$D/dm/name)
 hasnt "the mapping's name doesn't say the safe's" "$NAME" Papers
 
 echo "== where the key is, open"
 o=$(dmsetup table --showkeys "$NAME")
+# one that grows has one more under it, and that one says nothing of a key (disk/safe_grow.c)
+IN=$(dmsetup info -c --noheadings -o name,uuid --separator ' ' | sed -n 's/ LORDSAFEIN-.*//p')
+[ -z "$IN" ] || is "under it, the file and what it doesn't have yet" "$(dmsetup table --showkeys "$IN" | cut -d' ' -f3 | tr '\n' ' ')" "linear error "
 has "one crypt table, by the key's name" "$o" "crypt aes-xts-plain64 :64:logon:lordsafe:"
 has "4096-byte sectors, and nothing else asked for" "$o" " 0 2 allow_discards sector_size:4096"
 hasnt "no key in the table" "$o" "$(echo "$KEY" | cut -c1-32)"
@@ -84,7 +87,7 @@ hasnt "nor the names of what is inside" "$o" letter.txt
 echo "== lord-server died: another session finds it, and closes it"
 o=$(e $U "wait|1500" list "open|$S|password|$P" "close|$S")
 has "listed" "$o" "list [{\"path\":\"$S\",\"mount\":\"$M\",\"readOnly\":false}]"
-has "opening it again says where it is" "$o" "done {\"mount\":\"$M\""
+has "opening it again says where it is" "$o" "done {\"path\":\"$S\",\"mount\":\"$M\""
 gone "closed"
 is "no folder is left" "$(ls -A /media/$U)" ""
 none_left "0 copies of the key in memory" "$KEY"
@@ -92,8 +95,8 @@ none_left "0 copies of the key in memory" "$KEY"
 echo "== opened with each way"
 o=$(e $U "open|$S|password|wrong one" "open|$S|recovery|$REC" "close|$S" "open|$S|password|$P" "wait|100")
 has "a wrong password" "$o" '1 error {"code":"wrong"}'
-has "the recovery key" "$o" "2 done {\"mount\":\"$M\""
-has "the password" "$o" "4 done {\"mount\":\"$M\""
+has "the recovery key" "$o" "2 done {\"path\":\"$S\",\"mount\":\"$M\""
+has "the password" "$o" "4 done {\"path\":\"$S\",\"mount\":\"$M\""
 gone "the end of a session closes it"
 e $U "open|$S|password|$P" die >/dev/null
 is "what was written is there" "$(cat $M/letter.txt)" 'the letter'
@@ -172,7 +175,13 @@ has "and closes" "$(e $W "wait|300" "close|$WS" die)" done
 e $U "wait|800" "close|$S" die >/dev/null; gone "nobody's"
 
 echo "== the screen locks in the middle"
-o=$(e $U "begin|open|$S|password|$P" "wait|5" "moment|lock" "wait|4000" list die)
+# until root has the key it is cancelled; from there it opens and the lock closes it (safe.c). A computer that stops for a moment gives
+# the second, right as well: tried again, to see the first
+for i in 1 2 3 4 5; do
+    o=$(e $U "begin|open|$S|password|$P" "wait|5" "moment|lock" "wait|4000" list die)
+    case $o in *'list []'*) ;; *) break ;; esac
+    case $o in *'"why":"lock"'*) echo "      it was open already, and the lock closed it: once more" ;; *) break ;; esac
+done
 has "while the password was tried" "$o" '"code":"cancelled"'; has "and nothing is open" "$o" 'list []'
 gone "nothing"
 
@@ -186,7 +195,7 @@ for k in 1 2 3 4 5 6 7 8 9; do
     9) is "9: open" "$(findmnt -no FSTYPE $M)" ext4 ;;
     *) gone "$k"; none_left "$k: no key" "$KEY" ;;
     esac
-    has "$k: it opens afterwards" "$(e $U "open|$S|password|$P" "close|$S")" "done {\"mount\":\"$M\""
+    has "$k: it opens afterwards" "$(e $U "open|$S|password|$P" "close|$S")" "done {\"path\":\"$S\",\"mount\":\"$M\""
     gone "$k: and closes"
 done
 SAFE_E2E_KILL=19 e $U "open|$S|password|$P" "close|$S" die >/dev/null; sleep 0.3
@@ -198,7 +207,7 @@ if [ -e $H/Half.safe ]; then fail "and its file is still there"; else pass "and 
 gone "half"
 if command -v strace >/dev/null; then
     strace -f -ttt -e trace=ioctl -o /tmp/safe-e2e.trace "$B/safe-e2e" $U "open|$S|password|$P" >/dev/null 2>&1
-    is "the removal is promised before the cipher's table" "$(awk '/DM_TABLE_LOAD/ { n++ } /DM_DEV_REMOVE/ && n == 1 { p = 1 } END { print n, p }' /tmp/safe-e2e.trace)" "2 1"
+    is "the removal is promised before the cipher's table" "$(awk '/DM_TABLE_LOAD/ { n++ } /DM_DEV_REMOVE/ && n % 2 { p = p " " n } END { print n p }' /tmp/safe-e2e.trace)" "$([ -z "$IN" ] && echo "2 1" || echo "4 1 3")"
     gone "traced"
 fi
 
@@ -211,6 +220,10 @@ B2=$(du -m $S | cut -f1)
 
 echo "== closed for certain: only lord-sessiond, once the session has ended"
 sign_out() { "$B/safe-e2e" end $U certain 2>>$ERR; }
+# how many there are once the kernel has freed the last one, which it does by itself after a sign-out with a file open: at most 70 ms in 110 times, with that program
+# still there. The I/O errors that it logs when the program lets go are ext4 closing its journal with the key gone, after everything was saved: no loss of data
+# (docs/ENCRYPTED-DISKS.md 17.8)
+loops_soon() { for i in $(seq 200); do [ "$(loops)" = "$LOOPS0" ] && break; sleep 0.01; done; loops; }
 e $U "open|$S|password|$P" die >/dev/null
 su $U -c "head -c 8M /dev/urandom > $M/random; sync"; echo 3 > /proc/sys/vm/drop_caches
 cat > /tmp/holder.py <<'EOF'
@@ -231,13 +244,13 @@ su $U -c "echo \$\$ > /tmp/e2e-holder.pid; exec python3 -I /tmp/holder.py $M" & 
 is "a program has two files open; every mapping is one with its key" "$(maps) $(live) $(copies "$KEY")" "1 1 1 1"
 T0=$(date +%s%N); o=$(sign_out); T1=$(date +%s%N)
 is "closed" "$o" "left 0"; echo "      in $(((T1 - T0) / 1000000)) ms"
-is "no key's mapping, no loop device, no folder" "$(live) $(loops) $(findmnt -rno TARGET | grep -c "^/media/$U/")" "0 $LOOPS0 0"
+is "no key's mapping, no loop device, no folder" "$(live) $(loops_soon) $(findmnt -rno TARGET | grep -c "^/media/$U/")" "0 $LOOPS0 0"
 none_left "no key in all the memory, with that program running" "$KEY"
 is "it runs" "$(runs holder && echo yes)" yes
 touch /tmp/holder.go; sleep 1.5
 is "and what it does with those files fails" "$(cat /tmp/holder.said 2>/dev/null)" "Input/output error|Input/output error"
 o=$(e $U "wait|800" list "open|$S|password|$P" die)
-has "the person comes back: it isn't listed as open" "$o" 'list []'; has "and it opens, with that program still there" "$o" "done {\"mount\":\"$M\""
+has "the person comes back: it isn't listed as open" "$o" 'list []'; has "and it opens, with that program still there" "$o" "done {\"path\":\"$S\",\"mount\":\"$M\""
 is "what was written and not synced is there" "$(cat $M/last)" "written, and never synced"
 is "two mappings, one with a key" "$(maps) $(live)" "2 1"
 has "it closes as always" "$(e $U "wait|800" "close|$S" die)" '2 done'
@@ -348,9 +361,10 @@ if [ -n "${SAFE_E2E_DISK:-}" ]; then for FS in ext4 btrfs; do
     for i in $(seq 200); do grep -q '"code":"busy"' /tmp/full.out && break; sleep 0.1; done
     has "$FS: ⏏ with a file open: said to be in use" "$(cat /tmp/full.out)" '"code":"busy"'; echo "      in $((($(date +%s%N) - T0) / 1000000)) ms"
     for i in $(seq 200); do runs lsv || break; sleep 0.1; done
-    is "$FS: sign-out, in use and with a full disk" "$(sign_out) $(live) $(loops)" "left 0 0 $LOOPS0"
+    is "$FS: sign-out, in use and with a full disk" "$(sign_out) $(live)" "left 0 0"
+    is "$FS: and its loop device goes, with the file still open" "$(loops_soon) $(runs reader && echo open)" "$LOOPS0 open"
     stop reader; sleep 1; room
-    has "$FS: whole" "$(e $U "open|$F|password|$P" "close|$F")" 'done {"mount"'
+    has "$FS: whole" "$(e $U "open|$F|password|$P" "close|$F")" 'done {"path"'
     gone "$FS"; for i in $(seq 50); do umount /media/$U/host 2>/dev/null && break; sleep 0.2; done; rmdir /media/$U/host
 done
 else echo "      skipped: SAFE_E2E_DISK=/dev/…, an empty disk of 4 GB"; fi
@@ -362,12 +376,15 @@ ln -s $S $H/Link.safe; mkdir $H/Folder.safe; mkfifo $H/Pipe.safe; chown -h $U: $
 for f in /home/bruno/Theirs.safe $H/Folder.safe $H/Pipe.safe $H/None.safe /etc/passwd /dev/sda; do o=$(try $f); has "$f" "$o" 'error {"code":'; hasnt "$f, not opened" "$o" done; done
 su $U -c "echo hello > $H/Text.safe"; has "a file that is no safe" "$(try $H/Text.safe)" '"code":"not-safe"'
 # root by itself, with an attacker's numbers and names: neither lord-vault nor safe.c is asked
-I=$(id_of $S) N=$((G - 16777216))
-for a in "old~16777216~$N~$I~$H/Link.safe" "old~0~$N~$I~$S" "old~16777217~$N~$I~$S" "old~16777216~$((N + 4096))~$I~$S" "old~16777216~$N~1.2.3~$S" "old~16777216~$N~$(id_of /home/bruno/Theirs.safe)~/home/bruno/Theirs.safe" \
-         "new~16777216~1048576~$(id_of /etc/passwd)~/etc/passwd" "old~16777216~$N~$(id_of $H/Pipe.safe)~$H/Pipe.safe" "new~0~$N~$(id_of /dev/sda)~/dev/sda" "old~16777216~$N~$I~/proc/self/fd/3" "new"; do
-    has "root refuses $(echo "$a" | cut -c1-70)" "$(e $U "root|$a")" "ERR safe."
+I=$(id_of $S) N=$(($(stat -c %s $S) - 16777216))
+# each for its own reason: an argument that isn't understood is refused as "numbers", and would hide the others
+for a in "place old~16777216~$N~0~$I~$H/Link.safe" "numbers old~0~$N~0~$I~$S" "numbers old~16777217~$N~0~$I~$S" "numbers old~16777216~$((N + 4096))~0~$I~$S" "numbers old~16777216~$N~$((N - 4096))~$I~$S" \
+         "numbers old~16777216~$N~$((N + 1))~$I~$S" "changed old~16777216~$N~0~1.2.3~$S" "place old~16777216~$N~0~$(id_of /home/bruno/Theirs.safe)~/home/bruno/Theirs.safe" \
+         "place new~16777216~1048576~0~$(id_of /etc/passwd)~/etc/passwd" "place old~16777216~$N~0~$(id_of $H/Pipe.safe)~$H/Pipe.safe" "place new~16777216~$N~0~$(id_of /dev/null)~/dev/null" \
+         "numbers old~16777216~$N~$I~$S" "numbers new" " old~16777216~$N~0~$I~/proc/self/fd/3"; do
+    has "root refuses $(echo "$a" | cut -c1-70)" "$(e $U "root|${a#* }")" "ERR safe.${a%% *}"
 done
-has "noise for a key: the disk inside isn't there, and nothing is mounted" "$(e $U "root|old~16777216~$N~$I~$S")" "ERR safe.check"
+has "noise for a key: the disk inside isn't there, and nothing is mounted" "$(e $U "root|old~16777216~$N~0~$I~$S")" "ERR safe.check"
 gone "noise"
 is "and the file is as it was" "$("$B/luks2-test" open $S password "$P" | sed 's/.* key //')" "$KEY"
 has "nothing to close" "$(e $U "rootclose|$I")" "ERR safe.missing"
@@ -378,18 +395,18 @@ is "it is still open" "$(maps)" 1
 has "a safe inside a safe" "$(e $U "wait|500" "create|$M/Inner.safe|$G|$P" die)" '"code":"place"'
 su $U -c "truncate -s 64M $M/Inner.safe && '$B/luks2-test' create $M/Inner.safe 4096 password '$P' 32768 2 1" >/dev/null 2>&1
 has "one that was put there" "$(e $U "wait|500" "open|$M/Inner.safe|password|$P" die)" '"code":"place"'
-has "and root refuses it by itself" "$(e $U "wait|500" "root|old~16777216~50331648~$(id_of $M/Inner.safe)~$M/Inner.safe" die)" "ERR safe.place"
+has "and root refuses it by itself" "$(e $U "wait|500" "root|old~16777216~50331648~0~$(id_of $M/Inner.safe)~$M/Inner.safe" die)" "ERR safe.place"
 e $U "wait|500" "close|$S" >/dev/null; gone "closed"
 mkdir -p /media/$U/tmpfs
 mount -t tmpfs tmpfs /media/$U/tmpfs && cp --sparse=always $S /media/$U/tmpfs/T.safe && chown $U: /media/$U/tmpfs /media/$U/tmpfs/T.safe
 has "in memory" "$(try /media/$U/tmpfs/T.safe)" '"code":"place"'
-has "root, by itself, too" "$(e $U "root|old~16777216~$N~$(id_of /media/$U/tmpfs/T.safe)~/media/$U/tmpfs/T.safe")" "ERR safe.place"
+has "root, by itself, too" "$(e $U "root|old~16777216~$N~0~$(id_of /media/$U/tmpfs/T.safe)~/media/$U/tmpfs/T.safe")" "ERR safe.place"
 umount /media/$U/tmpfs; rmdir /media/$U/tmpfs
 if command -v bindfs >/dev/null; then
     mkdir -p /media/$U/fuse
     if bindfs $H /media/$U/fuse; then
         has "on a FUSE mount" "$(try /media/$U/fuse/Papers.safe)" '"code":"place"'
-        has "root, by itself, too" "$(e $U "root|old~16777216~$N~$(id_of /media/$U/fuse/Papers.safe)~/media/$U/fuse/Papers.safe")" "ERR safe.place"
+        has "root, by itself, too" "$(e $U "root|old~16777216~$N~0~$(id_of /media/$U/fuse/Papers.safe)~/media/$U/fuse/Papers.safe")" "ERR safe.place"
         umount /media/$U/fuse
     fi
     rmdir /media/$U/fuse
@@ -398,7 +415,7 @@ if command -v exportfs >/dev/null; then
     exportfs -o rw,insecure,no_subtree_check,no_root_squash 127.0.0.1:$H 2>/dev/null; mkdir -p /media/$U/nfs
     if timeout 40 mount -t nfs 127.0.0.1:$H /media/$U/nfs 2>/dev/null; then
         has "on a network share" "$(try /media/$U/nfs/Papers.safe)" '"code":"place"'
-        has "root, by itself, too" "$(e $U "root|old~16777216~$N~$(id_of /media/$U/nfs/Papers.safe)~/media/$U/nfs/Papers.safe")" "ERR safe.place"
+        has "root, by itself, too" "$(e $U "root|old~16777216~$N~0~$(id_of /media/$U/nfs/Papers.safe)~/media/$U/nfs/Papers.safe")" "ERR safe.place"
         umount /media/$U/nfs
     else echo "      skipped: NFS didn't mount here"; fi
     rmdir /media/$U/nfs; exportfs -u 127.0.0.1:$H 2>/dev/null
@@ -424,7 +441,7 @@ if command -v cryptsetup >/dev/null; then
     truncate -s 1G $H/Other.safe
     printf %s "$P" | cryptsetup luksFormat --batch-mode --type luks2 --cipher aes-xts-plain64 --key-size 512 --pbkdf argon2id --pbkdf-memory 262144 --pbkdf-force-iterations 4 --sector-size 4096 $H/Other.safe --key-file -
     printf %s "$P" | cryptsetup open $H/Other.safe safe-by-hand --key-file - && mkfs.ext4 -q /dev/mapper/safe-by-hand && cryptsetup close safe-by-hand; chown $U: $H/Other.safe
-    has "and ours opens cryptsetup's" "$(try $H/Other.safe)" 'done {"mount"'; gone "theirs"
+    has "and ours opens cryptsetup's" "$(try $H/Other.safe)" 'done {"path"'; gone "theirs"
 else echo "      skipped: cryptsetup"; fi
 if [ -b "${SAFE_E2E_DISK:-/none}" ]; then
     for fs in vfat exfat btrfs xfs ntfs; do
@@ -456,9 +473,9 @@ o=$(e $U "add|$S|$Q|password|$P" "info|$S" "add|$S|third one 3|password|nope" "r
 has "a second password" "$o" '"id":"2","kind":"password"'; has "a wrong proof" "$o" '3 error {"code":"wrong"}'
 REC2=$(echo "$o" | sed -n 's/.*"recovery":"\([^"]*\)".*/\1/p')
 o=$(e $U "open|$S|recovery|$REC" "open|$S|recovery|$REC2" "close|$S" "remove|$S|0|password|$P" "remove|$S|0|password|$Q" "remove|$S|2|recovery|$REC2" "open|$S|password|$P" "open|$S|password|$Q")
-has "the old recovery key stops working" "$o" '1 error {"code":"wrong"}'; has "the new one opens it" "$o" '2 done {"mount"'
+has "the old recovery key stops working" "$o" '1 error {"code":"wrong"}'; has "the new one opens it" "$o" '2 done {"path"'
 has "the one that goes proves nothing" "$o" '4 error {"code":"wrong"}'; has "removed" "$o" '5 done {"ways"'; has "the last one stays" "$o" '6 error {"code":"last-way"}'
-has "the removed password" "$o" '7 error {"code":"wrong"}'; has "the other one" "$o" '8 done {"mount"'
+has "the removed password" "$o" '7 error {"code":"wrong"}'; has "the other one" "$o" '8 done {"path"'
 # removing a way isn't a new lock (section 7): the sheet says so
 truncate -s $G /root/before.head
 is "the password that was removed doesn't open it" "$("$B/luks2-test" open $S password "$P" 2>&1 | grep -c "$KEY")" 0
@@ -468,7 +485,7 @@ unlink /root/before.head
 gone "ways"
 o=$(e $U 'vault|{"op":"create","method":"password","password":"vault pass","targetMs":100,"replace":true}' "create|$H/Kept.safe|$G|$P|keep" "close|$H/Kept.safe" "open|$H/Kept.safe|passwords" "close|$H/Kept.safe" \
     'vault|{"op":"lock"}' "open|$H/Kept.safe|passwords" "info|$H/Kept.safe")
-has "kept in Passwords, and opened with it" "$o" '3 done {"mount"'; has "Passwords is locked" "$o" '"code":"vault-locked"'; has "it is known to be kept" "$o" '"kept":true'
+has "kept in Passwords, and opened with it" "$o" '3 done {"path"'; has "Passwords is locked" "$o" '"code":"vault-locked"'; has "it is known to be kept" "$o" '"kept":true'
 gone "kept"
 
 echo "== a security key (the software one)"
@@ -479,19 +496,19 @@ if [ -e /dev/uhid ] && [ -x "$B/softfido" ]; then
     A=$(printf '11%.0s' $(seq 32)) C=$(printf '22%.0s' $(seq 32))
     soft --seed $A
     o=$(e $U "add-key|$S||password|$Q" "open|$S|key" "wait|50")
-    has "added" "$o" '"kind":"key","label":"The blue one"'; has "it asks for a finger" "$o" ' touch '; has "it opens it" "$o" '2 done {"mount"'
+    has "added" "$o" '"kind":"key","label":"The blue one"'; has "it asks for a finger" "$o" ' touch '; has "it opens it" "$o" '2 done {"path"'
     gone "with a key"
-    has "a safe with only a key" "$(e $U "create-key|$H/Only.safe|$G" "close|$H/Only.safe" "open|$H/Only.safe|key")" '3 done {"mount"'; gone "only a key"
+    has "a safe with only a key" "$(e $U "create-key|$H/Only.safe|$G" "close|$H/Only.safe" "open|$H/Only.safe|key")" '3 done {"path"'; gone "only a key"
     unsoft
     soft --seed $C --pin 2468
     o=$(e $U "open|$S|key" "add-key|$S||password|$Q" "add-key|$S|2468|password|$Q" "open|$S|key" "open|$S|key|2468")
     has "a stranger's key" "$o" '1 error {"code":"other-key"}'; has "a key with a PIN asks for it" "$o" '2 error {"code":"pin-needed"}'
-    has "with its PIN" "$o" '3 done {"ways"'; has "opening needs it too" "$o" '4 error {"code":"pin-needed"}'; has "and then opens" "$o" '5 done {"mount"'
+    has "with its PIN" "$o" '3 done {"ways"'; has "opening needs it too" "$o" '4 error {"code":"pin-needed"}'; has "and then opens" "$o" '5 done {"path"'
     gone "with a PIN"
     unsoft
     ( sleep 4; exec "$B/softfido" --touches 2 --seed $A 2>/dev/null ) & SOFT=$!
     ( sleep 4.8; chmod 666 /dev/hidraw* ) &
-    o=$(e $U "open|$S|key"); has "it waits for one to be plugged in" "$o" ' insert '; has "and goes on" "$o" '1 done {"mount"'
+    o=$(e $U "open|$S|key"); has "it waits for one to be plugged in" "$o" ' insert '; has "and goes on" "$o" '1 done {"path"'
     unsoft
     gone "plugged in late"
 else echo "      skipped: needs /dev/uhid and build/softfido"; fi

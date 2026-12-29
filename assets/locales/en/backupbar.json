@@ -1,0 +1,80 @@
+{
+  "personal": "Personal",
+  "job": "Job {n}",
+  "disk": "Disk",
+  "line": "{disk}: {what}",
+  "upToDate": "up to date, {when}",
+  "lastWas": "last backup, {when}",
+  "never": "no backups yet",
+  "copying": "copying",
+  "copyingPct": "copying, {pct} %",
+  "restoring": "restoring files",
+  "deleting": "deleting a backup",
+  "unlocking": "checking the passphrase",
+  "paused": "paused",
+  "pausedBattery": "waiting until you plug in the computer",
+  "waiting": "waiting its turn",
+  "waitingFor": "waiting for {disk}, which isn’t answering",
+  "silent": "isn’t answering",
+  "silentHolds": "isn’t answering, and other backups are waiting for it",
+  "locked": "needs its passphrase to go on",
+  "away": "not connected",
+  "awayDays": {
+    "one": "not connected for {count} day",
+    "other": "not connected for {count} days"
+  },
+  "failed": "it failed. {error}",
+  "failedPlain": "the last backup failed",
+  "refused": "can’t be used. {error}",
+  "overdue": "late, the last backup was {when}",
+  "overdueNever": "late, no backups yet",
+  "checking": "checking the disk",
+  "unprotected": "some encrypted backups aren’t protected",
+  "someFiles": {
+    "one": "copied {when}, but {count} file couldn’t be read",
+    "other": "copied {when}, but {count} files couldn’t be read"
+  },
+  "missingOne": "copied {when}, but “{name}” wasn’t there",
+  "missingMany": "copied {when}, but {count} folders or files weren’t there",
+  "noDest": "choose where to keep it",
+  "more": {
+    "one": "and {count} more",
+    "other": "and {count} more"
+  },
+  "next": "Next: {job}, {when}",
+  "today": "today {time}",
+  "yesterday": "yesterday {time}",
+  "tomorrow": "tomorrow {time}",
+  "off": "Automatic backups are off",
+  "damaged": "The settings of your backups couldn’t be read. Only the first job was kept: open Backups and check it.",
+  "newer": "These backups were set up in a newer LordOS. Here only the first job works.",
+  "copyAll": "Copy Everything Now",
+  "pauseAll": "Pause All",
+  "resume": "Resume",
+  "stop": "Stop",
+  "notice.failed": "{job} couldn’t be copied to {disk}",
+  "notice.open": "Open Backups to see what happened.",
+  "notice.away": {
+    "one": "{disk} hasn’t been connected for {count} day",
+    "other": "{disk} hasn’t been connected for {count} days"
+  },
+  "notice.awayPlain": "{disk} isn’t connected",
+  "notice.awayBody": "{job} isn’t being copied there. Connect the disk and the backup is made by itself.",
+  "notice.late": "{job} is late on {disk}",
+  "notice.lateBody": "The last one was {when}. Open Backups to see why.",
+  "notice.lateNever": "There is none yet. Open Backups to see why.",
+  "notice.lockedTitle": "{disk} needs its passphrase",
+  "notice.lockedBody": "Enter it so that {job} keeps being copied there.",
+  "notice.unprotected": "Some encrypted backups on {disk} aren’t protected",
+  "notice.done": {
+    "one": "Backup complete",
+    "other": "{count} backups complete"
+  },
+  "notice.some": {
+    "one": "{count} of {total} backups complete",
+    "other": "{count} of {total} backups complete"
+  },
+  "notice.none": "Nothing could be copied",
+  "notice.goodLine": "{job}, on {disk}",
+  "notice.badLine": "{job}, on {disk}: {what}"
+}

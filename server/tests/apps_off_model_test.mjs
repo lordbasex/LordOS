@@ -87,6 +87,30 @@ eq('stopped and crashed ones', vmActive([{ state: 'stopped' }, { state: 'crashed
 for (const s of ['running', 'paused', 'starting', 'stopping']) eq(`a ${s} machine blocks it`, vmActive([{ state: 'stopped' }, { state: s }]), true);
 eq('nothing listed', vmActive(null), false);
 
+// ---- Backups: `off` in its settings, every schedule as it was (docs/BACKUP-JOBS.md 16.2) ----
+const { turnedOff } = await import(path.join(here, '../../sdk/backupjobsmodel.js'));
+const fixture = JSON.parse(fs.readFileSync(path.join(here, 'fixtures/backup-status-jobs.json'), 'utf8'));
+const schedules = (c) => c.jobs.map((j) => j.dests.map((d) => [d.id, d.interval, d.at]));
+for (const [name, { config }] of Object.entries(fixture)) {
+  const text = JSON.stringify(config);
+  const off = turnedOff({ ...config, off: false }, true), on = turnedOff(off, false);
+  eq(`${name}: off, and nothing else changed`, off, { ...config, off: true });
+  eq(`${name}: on again: as it was, what is being checked too`, on, { ...config, off: false });
+  eq(`${name}: the settings given aren't touched`, JSON.stringify(config), text);
+}
+const busy = fixture.busy.config;
+eq('off already: nothing to save', turnedOff({ ...busy, off: true }, true), null);
+eq('on already: nothing to save', turnedOff(busy, false), null);
+eq('the settings are not known yet', [turnedOff(null, true), turnedOff({ dest: '/x', jobs: 12 }, true)], [null, null]);
+// turned off by the version before: the first destination is "manual", and its schedule is in appsOffKept
+const before = JSON.parse(JSON.stringify(busy));
+before.jobs[0].dests[0].interval = 'manual';
+eq('turned off by the version before: its schedule goes back, and it stays off', [turnedOff(before, true, 'daily').off, schedules(turnedOff(before, true, 'daily'))[0][0]], [true, ['3f0a91c2', 'daily', null]]);
+eq('… or on', [turnedOff(before, false, 'daily').off, turnedOff(before, false, 'daily').jobs[0].dests[0].interval], [false, 'daily']);
+eq('… and only that one', schedules(turnedOff(before, false, 'hourly')), schedules(busy));
+eq('a schedule chosen since is kept', turnedOff(busy, false, 'weekly'), null);
+eq('one put away wrong is not used', turnedOff(before, false, 'never'), null);
+
 // ---- lord-maild: what it leaves alone ----
 eq('all on', mailPause([]), { mailPaused: false, davPaused: false });
 eq('Mail off: its accounts', mailPause(['mail']), { mailPaused: true, davPaused: false });

@@ -720,7 +720,7 @@ static void do_close(Op *o) {
         if (before_close && s->mount[0]) before_close(s->mount, CLOSE_WAIT_MS);
         safegrow_hold(&s->id);
         struct statvfs v;
-        o->spare = s->grows && !s->readonly && s->mount[0] && !statvfs(s->mount, &v) ? (double)v.f_bfree * (double)v.f_frsize : 0;
+        o->spare = s->grows && !s->readonly && !safelist_room(s->mount, &v) ? (double)v.f_bfree * (double)v.f_frsize : 0;
         close_arg(arg, sizeof arg, s);
         why = ask_root(o, "safe-close", arg, -1, NULL, 0);
         if (why) safegrow_go(&s->id);
@@ -1165,7 +1165,7 @@ static void adopt(const SafeId *id, const SafeId *id2, const char *path, const c
         for (int o = 0; o < OPS_MAX; o++) 
             at |= ops[o].used && (((ops[o].what == SAFE_OPEN || ops[o].what == SAFE_CREATE || ops[o].what == SAFE_CLOSE) && same(&ops[o].sid, &l[i].id)) || same(&ops[o].pair[0], &l[i].id) || same(&ops[o].pair[1], &l[i].id));
         pthread_mutex_unlock(&mu);
-        if (at || !(k = known_add(its && is_at(path, id) ? path : l[i].file, &l[i].id))) continue;
+        if (at || !(k = known_add(its && is_at(path, &l[i].id) ? path : l[i].file, &l[i].id))) continue;
         k->open = 1; k->told = k->held = 0; k->io_at = k->look_at = 0;
         if (its && uuid[0]) snprintf(k->uuid, sizeof k->uuid, "%s", uuid);
         fprintf(stderr, "safes: one was found open\n");

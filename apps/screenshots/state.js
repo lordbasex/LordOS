@@ -1,6 +1,6 @@
 // state.js — what Screenshots' windows share (index.jsx, toolbar.jsx): the recording in progress, the recent captures,
 // the toolbar's keyboard and menu state, and the options (settings.screenshots, toolbarmodel.js normalizeOptions).
-import { createStore, settings } from '@lordos/sdk';
+import { createStore, settings, capturePatch } from '@lordos/sdk';
 import { normalizeOptions } from './toolbarmodel.js';
 
 export const APP = 'screenshots';
@@ -11,8 +11,10 @@ export const recent = createStore([]);        // [{ path, time, video }]
 export const bar = createStore({ ring: null, menu: false, page: 'main', lit: -1 });
 
 export const options = () => normalizeOptions(settings.get().screenshots);
-export function setOptions(patch) {
+// (Hands) recording with the microphone, or with another one, is never an agent's change; turning it off may be
+export function setOptions(asked) {
   const cur = settings.get().screenshots || {};
+  const patch = capturePatch(cur, asked, ['mic', 'micSource', 'micName']);
   // "clipboard" was the panel's own key before Save to: it follows the choice, so an older LordOS reads it right
   const legacy = 'saveTo' in patch ? { clipboard: patch.saveTo === 'clipboard' } : null;
   settings.set({ screenshots: { ...cur, ...patch, ...legacy } });

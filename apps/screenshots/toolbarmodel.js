@@ -24,7 +24,7 @@ export const TIMERS = [0, 5, 10];
 export const PRINT_KEY = ['full', 'area', 'window', 'toolbar', 'none'];
 
 export const OPTION_DEFAULTS = Object.freeze({
-  mode: 'area', saveTo: 'pictures', otherDir: '', timer: 0, mic: false, micSource: '', thumbnail: true, remember: false, pointer: true, lastRect: null, barPos: null, printKey: 'full',
+  mode: 'area', saveTo: 'pictures', otherDir: '', timer: 0, mic: false, micSource: '', micName: '', thumbnail: true, remember: false, pointer: true, lastRect: null, barPos: null, printKey: 'full',
 });
 
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -47,7 +47,9 @@ export function normalizeOptions(raw) {
     otherDir: typeof r.otherDir === 'string' && r.otherDir.startsWith('/') && !r.otherDir.split('/').includes('..') ? r.otherDir.replace(/\/+$/, '') : '',
     timer: TIMERS.includes(r.timer) ? r.timer : 0,
     mic: r.mic === true,
+    // the microphone by its name and what it is called; '' the system's (sdk/sourcemodel.js)
     micSource: typeof r.micSource === 'string' ? r.micSource : '',
+    micName: typeof r.micName === 'string' ? r.micName : '',
     thumbnail: r.thumbnail !== false,
     remember: r.remember === true,
     pointer: r.pointer !== false,

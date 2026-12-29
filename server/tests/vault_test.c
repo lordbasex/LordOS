@@ -30,6 +30,8 @@ extern const char _binary_common_txt_start[], _binary_common_txt_end[];
 
 static int fails, total;
 static void check(int ok, const char *what) { total++; if (!ok) { fails++; printf("FAIL: %s\n", what); } }
+/* the processor's time that this program has used: what others do with the computer meanwhile doesn't count */
+static double cpu_ms(void) { struct timespec t; clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 
 static uint8_t *file_bytes(int fd, size_t *len) {
@@ -338,16 +340,16 @@ static void test_model(void) {
         vj_free(&j);
     }
     check(m.n == 10001, "10,000 entries");
-    /* each query's best of five: a computer busy with something else slows one repetition, and a slower search slows all of them */
+    /* each query's best of five, in the processor's time: the memory that a busy computer takes from it slows one repetition, and a slower search slows all of them */
     double best = 1e9, worst = 0, slowest = 0;
     const char *qs[] = { "tienda", "usuario9999", "sitio número 42", "zzz-no-existe", "correo5 banco", NULL };
     for (int q = 0; qs[q]; q++) {
         double mine = 1e9;
         for (int rep = 0; rep < 5; rep++) {
             vb_init(&b);
-            double t0 = now_ms();
+            double t0 = cpu_ms();
             vm_search_json(&b, &m, qs[q], 100000);
-            double t = now_ms() - t0;
+            double t = cpu_ms() - t0;
             vb_free(&b);
             if (t < mine) mine = t;
             if (t > worst) worst = t;
@@ -355,7 +357,7 @@ static void test_model(void) {
         if (mine < best) best = mine;
         if (mine > slowest) slowest = mine;
     }
-    printf("search across 10,001 entries: %.2f–%.2f ms; the slowest query's best of five: %.2f ms\n", best, worst, slowest);
+    printf("search across 10,001 entries: %.2f–%.2f ms of the processor; the slowest query's best of five: %.2f ms\n", best, worst, slowest);
     check(slowest < 10, "search < 10 ms");
     vb_init(&b);
     double t0 = now_ms();

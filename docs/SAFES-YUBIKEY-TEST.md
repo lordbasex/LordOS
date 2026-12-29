@@ -2,7 +2,7 @@
 
 Safes have only been tried with our software security key (`tests/fido-soft`). This is the shortest way to try a real one before a
 release: the key is plugged into this computer and handed to a throwaway virtual machine, about 15 minutes. **The machine and its command
-were started once without a key, on another computer; nothing with a real key has been tried yet.** Only the USB side of the key is used, not its NFC.
+were started once without a key, on another computer.** Tries 1, 2, 4 and 5 passed with a real key on 2026-12-28, without the machine: see "Results". Only the USB side of the key is used, not its NFC.
 
 What it does to the key: two or three credentials that aren't stored in it (nothing takes up one of its slots), and one or two of its
 eight PIN tries, which a right PIN gives back. Nothing is reset or reconfigured.
@@ -74,6 +74,23 @@ Also worth a look at the end: the same safe with `systemd-cryptenroll`'s tools o
 
 For each: what the sheet said, and whether the key blinked when it said so. If one fails: in the machine, `sudo tail -50
 /var/log/lordos/users/alex/compositor.log` (it has no PIN, key or name of a safe), and `lsusb` for the key's model.
+
+## Results
+
+**2026-12-28, a YubiKey of the 5 series, firmware 5.8, USB (`1050:0406`, FIDO+CCID), without a PIN.** On a real desktop with LordOS 0.8.10.5
+installed and a session started before it (a test build of 0.8.10.5), with a 1 GB sample safe that opens with the key only:
+
+| Try | Result |
+|---|---|
+| 1. Create | passed |
+| 2. Open, and again after closing | passed |
+| 3. PIN | not tried yet |
+| 4. No touch | passed: "wasn't touched in time", and it could be tried again |
+| 5. Unplugged while it blinked | passed: "no security key is plugged in", nothing hung |
+| 6. A second key | not tried: there is only one |
+
+A PIN set on the key afterwards doesn't protect a safe made before it: that safe goes on opening with a touch alone, because a real key
+gives one secret with the PIN and another without it, and the safe was made with the second. Set the PIN first, then add the key again.
 
 ## Undo
 

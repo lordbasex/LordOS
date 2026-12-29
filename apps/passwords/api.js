@@ -272,10 +272,11 @@ export async function withVault(no, fn) {
 // there goes from the first. → { done, left, waits }: left are in both; waits: the other has them, but not in its file yet
 // again: the same text in every try of the same sheet, so that a copy that was cut isn't made twice (vmove.c)
 // part: a copy without what the other vault's format can't hold, once the person has been told what that is
-export async function moveItems(from, to, ids, copy, again, part) {
+// refs: the person knows that a field taken from another item is lost ({REF:…}, vmove.c refs_said)
+export async function moveItems(from, to, ids, copy, again, part, refs) {
   return withVault(from, () => withVault(to, async () => {
     const n = vaultCall('pipe', from, to).no;
-    const give = reqOf(from, 'move-give', { n, ids, copy }).then(() => null, (e) => e);
+    const give = reqOf(from, 'move-give', { n, ids, copy, refs: refs || undefined }).then(() => null, (e) => e);
     const take = await reqOf(to, 'move-take', { n, copy, again: copy ? again : undefined, part: (copy && part) || undefined }).catch((e) => e);
     const bad = await give;
     if (bad || take instanceof Error) throw bad || take;

@@ -581,7 +581,9 @@ static void on_reply(Pending p, TsIn *t) {
         uint32_t ch = ts_get_u32(t);
         S.meter_pending = 0;
         if (t->err) break;
-        if (S.meter_source == PA_INVALID_INDEX || S.meter_source != p.arg) {   /* it was turned off in the meantime */
+        /* it was turned off in the meantime, or off and on again before the first answer came (that stream is the meter:
+         * a second one would stay open, listening, with nobody left to close it) */
+        if (S.meter_source == PA_INVALID_INDEX || S.meter_source != p.arg || S.meter_channel != PA_INVALID_INDEX) {
             TsOut o;
             uint32_t tag = cmd_begin(&o, PA_CMD_DELETE_RECORD_STREAM);
             ts_u32(&o, ch);
@@ -686,6 +688,8 @@ static int mic_source(uint32_t idx) {
     const Dev *d = dev_by(&S.sources, idx, "");             /* a real microphone, not an output's monitor */
     return d && d->monitor == PA_INVALID_INDEX;
 }
+int snd_index_is_input(uint32_t source) { return S.connected && mic_source(source); }
+
 void snd_own_mic_refresh(void) {
     pwguard_own_mic(S.fd >= 0 && !capgate_closed() &&
                     ((S.meter_source != PA_INVALID_INDEX && mic_source(S.meter_source)) ||
@@ -1011,6 +1015,8 @@ int snd_source_is_input(const char *name) {
         if (!strcmp(S.sources.d[i].name, name)) return S.sources.d[i].monitor == PA_INVALID_INDEX;
     return 0;
 }
+
+const char *snd_mic_source(const char *wanted) { return wanted && *wanted && snd_source_is_input(wanted) ? wanted : ""; }
 
 int snd_set_default(int kind, const char *name) {
     if (!S.connected || (kind != SND_SINK && kind != SND_SOURCE) || !dev_exists(kind, name, 0)) return -1;

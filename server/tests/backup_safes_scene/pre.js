@@ -5,5 +5,8 @@
   const wrap = (name, fn) => { const real = lord[name]; lord[name] = (...a) => { fn(...a); return real(...a); }; };
   wrap('setText', (id, s) => texts.set(id, String(s)));
   wrap('destroy', (id) => texts.delete(id));
+  // the disks of whoever runs it are neither listed nor in the pictures
+  Object.assign(lord.fs, { volumes: () => [], mounts: () => [] });
+  if (lord.disks) lord.disks = { ...lord.disks, list: () => [], watch: () => {} };
   globalThis.__appScene = { texts };
 })();
