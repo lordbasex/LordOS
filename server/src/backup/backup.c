@@ -1931,9 +1931,14 @@ static void relisted(Dest *d, char (*ids)[BK_ID_LEN], int n) {
     d->look_min = look(d);
 }
 
+/* when the last one ended, which is also how whoever waits for one knows that it has ended (`lordos-backup now --wait`): never the same second as the one before */
+static int64_t ended(const Dest *d) {
+    int64_t t = time(NULL);
+    return t <= d->last.when && d->last.when - t < 10 ? d->last.when + 1 : t;      /* (further ahead: the clock was put back) */
+}
 static void failed(Dest *d, const char *why) {
+    d->last.when = ended(d);
     d->last.ok = 0;
-    d->last.when = time(NULL);
     d->failed = 1;
     snprintf(d->last_error, sizeof d->last_error, "%s", why);
 }
@@ -2253,6 +2258,7 @@ static void do_snapshot(Dest *d, long asked) {
         d->failed = r < 0;
         if (aside) { if (!d->asked) d->asked = asked; }      /* it goes on, linking, when it is its turn again; nobody is told */
         else {
+            int64_t when = ended(d);
             memset(l, 0, sizeof *l);
             int part = !r && nbad;                           /* made, but without one of its sources: it isn't a good one */
             l->ok = part ? 0 : r == 0 ? 1 : r < 0 ? 0 : -1;  /* -1: interrupted: resumed next time */
@@ -2267,7 +2273,7 @@ static void do_snapshot(Dest *d, long asked) {
             l->bytes = run->copied_bytes;
             l->errors = run->errors;
             l->secs = secs;
-            l->when = time(NULL);
+            l->when = when;
             l->vm_busy = run->vm_busy;
             l->vm_left_out = run->vm_left_out;
             l->vm_nnames = run->vm_nnames;
@@ -3496,7 +3502,7 @@ static void ask(Dest *d) {
     if (!d->asked) d->asked = ++ask_no;
     d->pause = 0;
     if (d->state == S_NODEST) d->state = S_IDLE;
-    d->last_try = d->stopped = 0;
+    d->last_try = d->stopped = d->nosource = 0;         /* (whatever is told from now on is of this one) */
     d->failed = 0;
     if (!d->run_look) { d->run_look = look(d); d->quiet = now_s() + LOOK_QUIET; d->slow = 0; }
 }

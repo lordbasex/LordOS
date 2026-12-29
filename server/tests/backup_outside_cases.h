@@ -173,6 +173,10 @@ static void c_away(void) {
     in[5] = -1;
     put_in(1, 6);
     sh("echo code2 > '%s/d6/Code/x.c'", T);
+    for (int i = 0; i < 3; i++) {
+        long long was = IN((long long)DD(0, 0)->last.when);
+        CHECK(!run_(0, 0) && IN((long long)DD(0, 0)->last.when) > was, "each one ends after the one before, for whoever waits for it, also in the same second");
+    }
     CHECK(!run_(0, 0) && !strcmp(kept(0, rel_of(a, "x.c")), "code2\n"), "found where it is now: %s", kept(0, rel_of(a, "x.c")));
     CHECK(num_of(d, "lastOk") > ok && says(d, "\"state\":\"copied\"") && !says(d, "\"why\":\"away\""), "and it is a whole one: %s", about(d));
 }

@@ -545,6 +545,7 @@ static int home_rel(const char *arg, char *out, size_t n) {
 
 static const char *state_text(const char *s) {
     static char k[48];
+    if (s && !strcmp(s, "nosource")) return TB("state.nosource");       /* the app's words */
     snprintf(k, sizeof k, "state.%s", s ? s : "idle");
     return T(k);
 }
@@ -888,6 +889,31 @@ static void print_status_json(void) {
     if (ask(&q, &sp) == BKCLI_OK && sp) puts(sp);
 }
 
+/* folders of other disks that aren't in the one just made (e: its destination in the status): each is said by its name, on stderr. The rest of it is a good backup */
+static void places_left(const JVal *e, const char *job) {
+    const JVal *pl = e ? json_get(e, "places") : NULL;
+    BkCliReq q = { .verb = BKCLI_JOBS };
+    JDoc cf = { 0 };
+    int have = 0;
+    for (const JVal *p = pl && pl->type == J_ARR ? pl->kid : NULL; p; p = p->next) {
+        const char *why = json_str(p, "why"), *path = NULL;
+        if (!why || !why[0]) continue;
+        if (!have) have = ask_json(&q, &cf, NULL) ? -1 : 1;
+        const JVal *js = have > 0 ? json_get(cf.root, "jobs") : NULL;
+        for (const JVal *j = js && js->type == J_ARR ? js->kid : NULL; j; j = j->next) {
+            const JVal *ss = !job[0] || !strcmp(json_str(j, "id") ? json_str(j, "id") : "", job) ? json_get(j, "sources") : NULL;
+            for (const JVal *s = ss && ss->type == J_ARR ? ss->kid : NULL; s && !path; s = s->next) if (s->type == J_OBJ && json_num(s, "n", 0) == json_num(p, "n", -1)) path = json_str(s, "path");
+        }
+        const char *name = path && strrchr(path, '/') ? strrchr(path, '/') + 1 : "?", *error = json_str(p, "error");
+        char key[32];
+        snprintf(key, sizeof key, "place.%.16s", !strcmp(why, "empty") ? "emptied" : why);
+        fputs("lordos-backup: ", stderr);
+        tputs_clean(say_app(key, "name", name, "error", error && error[0] ? err_text(error) : "", NULL), stderr);
+        fputc('\n', stderr);
+    }
+    if (have > 0) json_free(&cf);
+}
+
 static int wait_backup(double when0) {
     int seen_run = 0;
     for (int i = 0;; i++) {
@@ -900,6 +926,7 @@ static int wait_backup(double when0) {
         if (busy) seen_run = 1;
         if (state && !strcmp(state, "locked")) { progress_end(); json_free(&d); return fail_line("backup.locked", BKCLI_LOCKED); }
         if (state && !strcmp(state, "nodest") && (seen_run || i > 2)) { progress_end(); json_free(&d); return fail_msg(BKCLI_FAILED, TB("destMissing")); }
+        if (state && !strcmp(state, "nosource")) { progress_end(); json_free(&d); return fail_msg(BKCLI_FAILED, TB("card.nosource")); }
         if (when != when0 && !busy) {
             progress_end();
             int ok = (int)json_num(last, "ok", 0);
@@ -911,6 +938,7 @@ static int wait_backup(double when0) {
                          "copied", num_text(json_num(last, "copied", 0), b, sizeof b), "size", bytes_text(json_num(last, "bytes", 0), c, sizeof c),
                          "errors", num_text(json_num(last, "errors", 0), e, sizeof e), NULL));
             else { fputs("lordos-backup: ", stderr); tputs_clean(err_text(json_str(last, "error")), stderr); fputc('\n', stderr); }
+            if (ok == 1) places_left(dest_now(&d, "", ""), "");
             json_free(&d);
             return rc;
         }
@@ -971,6 +999,9 @@ static int wait_many(void) {
                     snprintf(line, sizeof line, "%s: %s", a->name, phase ? phase : say("progress", "percent", pc, "files", num_text(fi, f, sizeof f), "total", num_text(tf, c, sizeof c), NULL));
                     progress_line(line);
                 }
+            } else if (s && !strcmp(s, "nosource")) {
+                text = TB("card.nosource");
+                one = BKCLI_FAILED;
             } else if (s && ++a->idle > 5 && (!strcmp(s, "nodest") || !strcmp(s, "refused") || !strcmp(s, "locked"))) {
                 text = !strcmp(s, "nodest") ? TB("destMissing") : err_text(!strcmp(s, "locked") ? "backup.locked" : why && why[0] ? why : "sys.unknown");
                 one = !strcmp(s, "locked") ? BKCLI_LOCKED : BKCLI_FAILED;
@@ -988,6 +1019,7 @@ static int wait_many(void) {
                 tputs_clean(text, to);
                 fputc('\n', to);
                 fflush(to);
+                if (!one) places_left(e, a->job);
             }
         }
         json_free(&d);
@@ -1582,7 +1614,7 @@ static int cmd_jobs(void) {
             printf("\n      %s: %s · %s: %s\n", T("label.last"), ok > 0 ? time_text(ok, a, sizeof a) : TB("never"), T("label.next"), only ? T("job.only") : next > 0 ? time_text(next, b, sizeof b) : T("next.none"));
             char key[48];
             snprintf(key, sizeof key, "job.state.%.32s", state ? state : "idle");
-            if (state && strcmp(state, "idle")) printf("      %s: %s\n", T("label.state"), T(key));
+            if (state && strcmp(state, "idle")) printf("      %s: %s\n", T("label.state"), !strcmp(state, "nosource") ? TB("state.nosource") : T(key));
         }
         if (json_out) fputs("]}", stdout);
         else if (!k) printf("  %s\n", T("none"));
