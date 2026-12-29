@@ -126,7 +126,7 @@ function HandsLevel({ g, agent, children }) {
     <Section title={tr('hands.settings.levelsTitle')}>
       <View style={{ paddingVertical: 10, gap: 8 }}>
         <View style={{ flexDirection: 'row' }}>
-          <Segmented small value={levels[agent]} onChange={(v) => { if (persist.lockable) g.setLevel(agent, v); }}
+          <Segmented small value={levels[agent]} style={{ flexWrap: 'wrap', maxWidth: '100%' }} onChange={(v) => { if (persist.lockable) g.setLevel(agent, v); }}
             options={handsLevelOptions(HANDS_LEVELS, agent, levels[agent], persist.lockable).map(([l, off]) => [l, tr(`hands.level.${l}`), off])} />
         </View>
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr(persist.lockable ? 'hands.settings.levelsHint' : 'hands.settings.levelsSession')}</Text>
@@ -311,7 +311,7 @@ function HandsGeneral({ g }) {
       ) : null}
       {/* how the agent's cursor moves (docs/HANDS.md "The agent's cursor"): like a person, or at once */}
       <Section>
-        <SettingRow label={tr('hands.settings.motionTitle')} hint={tr(motion === 'machine' ? 'hands.settings.motionMachineHint' : 'hands.settings.motionHumanHint')}>
+        <SettingRow wrap label={tr('hands.settings.motionTitle')} hint={tr(motion === 'machine' ? 'hands.settings.motionMachineHint' : 'hands.settings.motionHumanHint')}>
           <Segmented small value={motion} onChange={setHandsMotion}
             options={[['human', tr('hands.settings.motionHuman')], ['machine', tr('hands.settings.motionMachine')]]} />
         </SettingRow>

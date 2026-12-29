@@ -639,11 +639,11 @@ function VoicePage({ ctx, avail }) {
         <SettingRow label={tr('settings.ai.liveSpeech')} hint={tr('settings.ai.liveSpeechHint')} disabled={!v.enabled}>
           <Toggle small on={v.liveSpeech} onChange={(liveSpeech) => v.enabled && put({ liveSpeech })} />
         </SettingRow>
-        <SettingRow label={tr('settings.ai.backend')} hint={tr('settings.ai.backendHint')}>
+        <SettingRow wrap label={tr('settings.ai.backend')} hint={tr('settings.ai.backendHint')}>
           <Segmented small value={BACKENDS.includes(conf.backend) ? conf.backend : 'auto'} onChange={(b) => ctx.saveConf({ backend: b })}
             options={BACKENDS.map((b) => [b, tr(`settings.ai.backend.${b}`)])} />
         </SettingRow>
-        <SettingRow label={tr('settings.ai.quality')} hint={tr('settings.ai.qualityHint')}>
+        <SettingRow wrap label={tr('settings.ai.quality')} hint={tr('settings.ai.qualityHint')}>
           <Segmented small value={quality} onChange={(q) => ctx.saveConf({ quality: q })} options={QUALITIES.map((q) => [q, tr(`settings.ai.quality.${q}`)])} />
         </SettingRow>
       </Section>
