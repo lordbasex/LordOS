@@ -62,3 +62,4 @@ The same choices work without anyone at the keyboard, from a `lordos-auto.conf` 
 - Btrfs is installed without subvolumes, and there is no encryption of the installed system yet.
 - Disks' resizing is a first phase: GPT disks only (MBR is planned), only a partition's end moves, XFS can't shrink and FAT isn't resized.
 - Secure Boot has to be turned off for now.
+- Some Macs from 2013 to 2017 (`docs/MAC-DRIVERS.md` lists 15 models) have a FaceTime HD camera that Debian has no driver for. In development: an optional package with the driver. It also needs Apple's own firmware file, which LordOS doesn't have, share or download. Not tried on a real Mac by us yet.

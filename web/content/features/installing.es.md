@@ -62,3 +62,4 @@ Las mismas opciones funcionan sin nadie en el teclado, desde un archivo `lordos-
 - Btrfs se instala sin subvolúmenes, y todavía no hay cifrado del sistema instalado.
 - El cambio de tamaño de Discos es una primera fase: solo discos GPT (MBR está planeado), solo se mueve el final de una partición, XFS no se puede achicar y FAT no se cambia de tamaño.
 - Por ahora hay que desactivar Secure Boot.
+- Algunas Mac de 2013 a 2017 (`docs/MAC-DRIVERS.md` lista 15 modelos) tienen una cámara FaceTime HD para la que Debian no trae controlador. En desarrollo: un paquete opcional con el controlador. Además necesita un archivo de Apple, el firmware de la cámara, que LordOS no tiene, no comparte ni descarga. Todavía no lo probamos en una Mac real.

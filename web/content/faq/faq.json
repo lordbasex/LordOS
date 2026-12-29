@@ -1372,6 +1372,19 @@
           }
         },
         {
+          "id": "mac-camera",
+          "q": {
+            "en": "Does the camera work on Intel MacBooks?",
+            "es": "¿Funciona la cámara en las MacBook con Intel?",
+            "pt": "A câmera funciona nos MacBooks com Intel?"
+          },
+          "a": {
+            "en": "It depends on the model. A camera connected inside by USB works with the driver Linux already has. 15 models from 2013 to 2017 have a FaceTime HD camera connected by PCI Express, for which Debian has no driver. In development, not in any release yet: an optional package with the driver of the facetimehd project and our corrections. It also needs the camera's firmware, a file that belongs to Apple: LordOS doesn't have it, share it or download it, and without it the driver isn't loaded. We have no Mac to try it on, so we have only tested it with an emulated camera. The list of models, how to try it and how to undo it are in docs/MAC-DRIVERS.md.",
+            "es": "Depende del modelo. Una cámara conectada por dentro por USB funciona con el controlador que Linux ya trae. 15 modelos de 2013 a 2017 tienen una cámara FaceTime HD conectada por PCI Express, para la que Debian no tiene controlador. En desarrollo, todavía en ninguna versión: un paquete opcional con el controlador del proyecto facetimehd y nuestras correcciones. Además necesita el firmware de la cámara, un archivo que es de Apple: LordOS no lo tiene, no lo comparte ni lo descarga, y sin él el controlador no se carga. No tenemos una Mac donde probarlo, así que solo lo probamos con una cámara emulada. La lista de modelos, cómo probarlo y cómo deshacerlo están en docs/MAC-DRIVERS.md.",
+            "pt": "Depende do modelo. Uma câmera ligada por dentro por USB funciona com o driver que o Linux já traz. 15 modelos de 2013 a 2017 têm uma câmera FaceTime HD ligada por PCI Express, para a qual o Debian não tem driver. Em desenvolvimento, ainda em nenhuma versão: um pacote opcional com o driver do projeto facetimehd e as nossas correções. Ele também precisa do firmware da câmera, um arquivo que é da Apple: o LordOS não o tem, não o compartilha nem o baixa, e sem ele o driver não é carregado. Não temos um Mac para testá-lo, então só o testamos com uma câmera emulada. A lista de modelos, como testar e como desfazer estão em docs/MAC-DRIVERS.md."
+          }
+        },
+        {
           "id": "bluetooth",
           "q": {
             "en": "Does Bluetooth work?",

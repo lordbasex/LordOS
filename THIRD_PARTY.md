@@ -107,7 +107,12 @@ Tschalär, Kerem Karabay and Aditya Garg (GPL-2.0). The vendor form of its reque
 [apple-ib-drv](https://github.com/t2linux/apple-ib-drv) by Ronald Tschalär, GPL-2.0, commit
 `4afd30950a7364b06b8cef8a34d6cc6653ca3120`.
 
-Both are source only, in packages of their own, like the first. Each folder's `SOURCES` has the origins and SHA-256.
+`lordos-mac-camera` (GPL-2.0, `drivers/mac/camera/`): [facetimehd](https://github.com/patjak/facetimehd) by Patrik Jakobsson, Sven
+Schnelle and others, GPL-2.0, commit `4159eef064e4170cbd94fd6c633cbd04bf589c4d`, with LordOS's changes in `patches/`. The camera's
+firmware and calibration belong to Apple and are not in LordOS: `apple/apple-files` has only their sizes and SHA-256, which come from
+[facetimehd-firmware](https://github.com/patjak/facetimehd-firmware), commit `961774dc3bbcb77c5b1ed257b179fb37d0d9534e`.
+
+They are source only, in packages of their own, like the first. Each folder's `SOURCES` has the origins and SHA-256.
 
 ## LordOS Studio's backgrounds
 

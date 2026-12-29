@@ -62,3 +62,4 @@ As mesmas opções funcionam sem ninguém no teclado, a partir de um arquivo `lo
 - O Btrfs é instalado sem subvolumes, e ainda não há criptografia do sistema instalado.
 - O redimensionamento do Discos é uma primeira fase: só discos GPT (MBR está planejado), só o fim de uma partição se move, XFS não pode diminuir e FAT não é redimensionado.
 - Por enquanto o Secure Boot precisa estar desligado.
+- Alguns Macs de 2013 a 2017 (`docs/MAC-DRIVERS.md` lista 15 modelos) têm uma câmera FaceTime HD para a qual o Debian não traz driver. Em desenvolvimento: um pacote opcional com o driver. Ele também precisa de um arquivo da Apple, o firmware da câmera, que o LordOS não tem, não compartilha nem baixa. Ainda não o testamos em um Mac real.
