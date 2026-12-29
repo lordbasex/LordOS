@@ -1143,5 +1143,5 @@
   "fileshare.placeShared": "Esa carpeta está abierta a otros ordenadores (Ajustes → Compartir). Elige una que no esté compartida.",
   "fileshare.networkChanged": "Este ordenador ahora está en otra red, no en la que se mostraba. Mira el nombre y prueba de nuevo.",
   "termconf.shared": "El archivo de configuración de la Terminal estaba en una carpeta abierta a otros ordenadores (Ajustes → Compartir). La Terminal volvió a su propia copia, en el lugar predeterminado.",
-  "install.appleEfiNotAcknowledged": "La Touch Bar, la cámara y el sensor de luz de este ordenador necesitan la partición EFI del disco, y esta instalación la borra. Vuelve a Disco, lee y acepta el aviso para seguir. No se cambió nada"
+  "install.appleEfiNotAcknowledged": "La Touch Bar, la cámara y el sensor de luz de este ordenador arrancan con unos archivos de la partición EFI de su propio disco. Vuelve a Disco, lee y acepta el aviso para seguir. No se cambió nada"
 }

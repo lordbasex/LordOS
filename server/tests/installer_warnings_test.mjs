@@ -2,7 +2,7 @@
 // Only what install-disks sent is shown; Continue stays disabled until every warning has its own tick; a re-scan
 // with another table tag or other warnings asks again; the plan's acks are exactly the disk's warnings.
 import assert from 'node:assert/strict';
-import { WARNINGS, warningsFor, hasWarnings, ackKey, ackState, syncAcks, toggleAck, isAcked, allAcked, acksForPlan, efiErased, efiKey, efiAcked, efiField } from '../../apps/installer/warningsmodel.js';
+import { WARNINGS, warningsFor, hasWarnings, ackKey, ackState, syncAcks, toggleAck, isAcked, allAcked, acksForPlan, efiErased, efiKey, efiAcked, efiField, efiElsewhere, macRoom } from '../../apps/installer/warningsmodel.js';
 
 const disk = {
   name: 'sda', tableTag: 'tag-1', warnings: ['W1', 'W2', 'W3', 'W4'],
@@ -126,6 +126,33 @@ assert.deepEqual(WARNINGS.map((w) => w.id), ['W1', 'W2', 'W3', 'W4']);
       assert.deepEqual(efiField(pc, mode, ['nvme0n1p1'], k), {});
     }
   }
+}
+
+// ... whose files are on its own disk: what the text may say of another one (the unattended install's t1_stop alike)
+{
+  const own = { name: 'nvme0n1', transport: 'nvme', tableTag: 'a', esp: true, appleEfi: true, freeWhy: '', parts: [{ name: 'nvme0n1p1', esp: true, fs: 'vfat' }, { name: 'nvme0n1p2', fstype: 'apfs', fs: 'apfs' }] };
+  assert.equal(efiElsewhere(own), false);
+  assert.equal(efiElsewhere({ ...own, transport: 'usb' }), true);
+  assert.equal(efiElsewhere({ ...own, transport: 'usb', tableTag: '', esp: false }), true);
+  const bare = { ...own, esp: false, parts: [{ name: 'nvme0n1p1', esp: false, fs: 'ext4' }] };
+  assert.equal(efiElsewhere(bare), true);
+  assert.equal(efiElsewhere({ ...bare, tableTag: 'blank-512-1-0', parts: [] }), true);
+  // it can't be told: a table that couldn't be read, or a FAT partition that may be it
+  assert.equal(efiElsewhere({ ...bare, tableTag: '' }), false);
+  assert.equal(efiElsewhere({ ...bare, esp: undefined }), false);
+  assert.equal(efiElsewhere({ ...bare, parts: [{ name: 'nvme0n1p1', esp: false, fstype: 'vfat' }] }), false);
+  assert.equal(efiElsewhere({ name: 'sda' }), false);
+  // the tick is asked, and sent, on every disk all the same
+  for (const d of [{ ...own, transport: 'usb' }, bare]) {
+    assert.equal(efiAcked(d, 'erase', [], ''), false);
+    assert.deepEqual(efiField(d, 'erase', [], efiKey(d, 'erase', [])), { eraseAppleEfi: true });
+  }
+  // room beside its own system: only there, only for lack of room, and only when that system is on it
+  const full = { ...own, freeWhy: 'install.free.noRoom' };
+  assert.equal(macRoom(full), true);
+  assert.equal(macRoom({ ...full, parts: [{ name: 'nvme0n1p1', esp: true }, { name: 'nvme0n1p2', fstype: 'hfsplus' }] }), true);
+  for (const d of [own, { ...full, appleEfi: undefined }, { ...full, transport: 'usb' }, { ...full, freeWhy: 'install.free.espFull' }, null,
+    { ...full, parts: [{ name: 'nvme0n1p1', esp: true, fs: 'vfat' }, { name: 'nvme0n1p2', fs: 'ext4' }] }]) assert.equal(macRoom(d), false);
 }
 
 console.log('installer-warnings-test: ok');

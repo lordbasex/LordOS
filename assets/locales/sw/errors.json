@@ -1143,5 +1143,5 @@
   "fileshare.placeShared": "Folda hiyo iko wazi kwa kompyuta nyingine (Mipangilio → Kushiriki). Chagua isiyoshirikiwa.",
   "fileshare.networkChanged": "Kompyuta hii sasa iko kwenye mtandao mwingine, si ule ulioonyeshwa. Angalia jina lake kisha ujaribu tena.",
   "termconf.shared": "Faili ya usanidi wa Terminal ilikuwa kwenye folda iliyo wazi kwa kompyuta nyingine (Mipangilio → Kushiriki). Terminal imerudi kwenye nakala yake yenyewe, mahali pa chaguomsingi.",
-  "install.appleEfiNotAcknowledged": "Touch Bar, kamera na kihisi mwanga cha kompyuta hii vinahitaji kigawanyo cha EFI cha diski, na usakinishaji huu unakifuta. Rudi kwenye Diski, soma onyo na uliwekee alama ili uendelee. Hakuna kilichobadilishwa"
+  "install.appleEfiNotAcknowledged": "Touch Bar, kamera na kihisi mwanga cha kompyuta hii huanza kwa faili zilizo kwenye kigawanyo cha EFI cha diski yake yenyewe. Rudi kwenye Diski, soma onyo na uliwekee alama ili uendelee. Hakuna kilichobadilishwa"
 }

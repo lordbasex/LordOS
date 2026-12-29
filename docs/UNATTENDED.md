@@ -131,7 +131,8 @@ On MacBookPro13,2, 13,3, 14,2 and 14,3 the Touch Bar (with Escape and F1–F12),
 EFI partition, and stop working until macOS is installed again and started once if an install erases it
 ([ISO.md](ISO.md), "MacBook Pros with a T1 chip"). On those four models:
 
-- `mode = erase` stops before looking at any disk unless the file has `erase_apple_efi = yes`;
+- `mode = erase` stops unless the file has `erase_apple_efi = yes`, whichever the disk. On a USB disk, or one with no EFI partition, the message says
+  that those files are on the computer's own disk and that this one isn't expected to hold them;
 - `mode = manual` stops, before any write, when the plan deletes or formats an EFI partition and the file doesn't have it;
 - `mode = free` leaves that partition alone, so it needs nothing, and a file with `mode = free` and `erase_apple_efi = yes` is refused.
 

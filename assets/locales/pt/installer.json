@@ -249,7 +249,11 @@
   "t1.why": "Neste {mac}, a Touch Bar (com a tecla Escape e as teclas F1 a F12), a câmera e o sensor de luz só iniciam com arquivos guardados em uma pequena parte do disco, a partição EFI. O que você escolheu apaga essa partição.",
   "t1.back": "Para recuperá-los seria preciso instalar o {macos} de novo e iniciá-lo uma vez, e isso pode apagar o LordOS.",
   "t1.keepFree": "Para que continuem funcionando, escolha “{option}”: usa o espaço livre e não mexe nessa partição.",
-  "t1.noFree": "Para que continuem funcionando, primeiro abra espaço: inicie o {macos}, diminua a partição dele até deixar cerca de {size} livres e abra este instalador de novo.",
+  "t1.noFree": "Para que continuem funcionando, primeiro abra espaço como explicado acima e depois escolha “{option}”.",
+  "t1.room": "O LordOS ainda não cabe ao lado do {macos}: são necessários pelo menos 8 GB sem partições, e é melhor deixar cerca de {size}. Para abrir espaço, inicie o {macos}, diminua a partição dele e abra este instalador de novo.",
+  "t1.otherTitle": "A Touch Bar e a câmera deste {mac} dependem do próprio disco dele",
+  "t1.otherWhy": "Neste {mac}, a Touch Bar (com a tecla Escape e as teclas F1 a F12), a câmera e o sensor de luz só iniciam com arquivos guardados no disco do próprio {mac}. Não se espera que o disco escolhido os tenha, então instalar aqui não deve afetá-los.",
+  "t1.otherToggle": "Entendo que esses arquivos estão no disco do próprio {mac} e que não se espera que este disco os tenha.",
   "t1.keepManual": "Para que continuem funcionando, não apague nem formate {part}.",
   "t1.toggle": "Entendo que a Touch Bar, a câmera e o sensor de luz vão deixar de funcionar até que o {macos} seja instalado de novo."
 }

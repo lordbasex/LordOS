@@ -1,7 +1,8 @@
 // pre.js — goes before the theme bundle in tests/app_scene_headless.sh installer_t1_scene (a test tool, never shipped): a
 // made-up administration helper in place of lord.admin, so nothing real is read or written. install-disks answers one disk
 // of a MacBook Pro with a T1 chip (server/src/install/t1mac.h: `appleEfi`), with free space or, when the driver sets
-// inst.room = false, without; with inst.t1 = false the same disk on any other computer. install-run answers dry runs only
+// inst.room = false, without; with inst.t1 = false the same disk on any other computer; inst.usb: a USB disk; inst.esp =
+// false: no EFI partition; inst.mac = false: another system's partition. install-run answers dry runs only
 // and keeps every plan it got.
 (function () {
   const texts = new Map(), parent = new Map();
@@ -20,16 +21,16 @@
   lord.system.info = (...a) => ({ ...realInfo(...a), firstAccount: false });
   lord.secret = undefined;              // the account's password in an ordinary field: a secret one takes only this computer's own keys
   const MIB = 2048, GIB = 2097152;      // 512-byte sectors
-  const st = { t1: true, room: true, plans: [] };
+  const st = { t1: true, room: true, usb: false, esp: true, mac: true, plans: [] };
   function disk() {
     const total = 490234752, p2 = 301 * MIB, end2 = p2 + 180 * GIB;
     const part = (num, start, size, extra) => ({ name: `nvme0n1p${num}`, num, start, end: start + size - 1, size: size * 512, fstype: '', label: '', fs: '', esp: false, biosboot: false, ...extra });
     return {
-      name: 'nvme0n1', path: '/dev/nvme0n1', size: total * 512, model: 'AP0256J', vendor: '', transport: 'nvme', removable: false, usable: true, ptable: 'gpt', esp: true, espPart: '/dev/nvme0n1p1',
-      ...(st.room ? { freeStart: end2, freeEnd: total - 35, freeBytes: (total - 34 - end2) * 512, freeOk: true, freeWhy: '' } : { freeStart: 0, freeEnd: 0, freeBytes: 0, freeOk: false, freeWhy: 'install.free.noRoom' }),
-      lsec: 512, first: 34, last: total - 34, tableTag: st.room ? 'scene-t1' : 'scene-t1-full', manualOk: true, manualWhy: '',
+      name: 'nvme0n1', path: '/dev/nvme0n1', size: total * 512, model: 'AP0256J', vendor: '', transport: st.usb ? 'usb' : 'nvme', removable: false, usable: true, ptable: 'gpt', esp: st.esp, espPart: st.esp ? '/dev/nvme0n1p1' : '',
+      ...(st.room ? { freeStart: end2, freeEnd: total - 35, freeBytes: (total - 34 - end2) * 512, freeOk: true, freeWhy: '' } : { freeStart: 0, freeEnd: 0, freeBytes: 0, freeOk: false, freeWhy: st.esp ? 'install.free.noRoom' : 'install.free.noEsp' }),
+      lsec: 512, first: 34, last: total - 34, tableTag: `scene-${st.room}-${st.usb}-${st.esp}-${st.mac}`, manualOk: true, manualWhy: '',
       firmware: 'uefi', biosPart: 0, biosNeeded: false, fsAvail: ['ext4'], warnings: [], ...(st.t1 ? { appleEfi: true } : {}),
-      parts: [part(1, MIB, 300 * MIB, { esp: true, fstype: 'vfat', fs: 'vfat', label: 'EFI', loaders: ['APPLE'] }), part(2, p2, st.room ? 180 * GIB : total - 34 - p2, { fstype: 'apfs', fs: 'apfs' })],
+      parts: [...(st.esp ? [part(1, MIB, 300 * MIB, { esp: true, fstype: 'vfat', fs: 'vfat', label: 'EFI', loaders: ['APPLE'] })] : []), part(2, p2, st.room ? 180 * GIB : total - 34 - p2, { fstype: st.mac ? 'apfs' : 'ext4', fs: st.mac ? 'apfs' : 'ext4' })],
     };
   }
   let next = 1;

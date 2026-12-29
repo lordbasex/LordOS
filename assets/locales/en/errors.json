@@ -1143,5 +1143,5 @@
   "fileshare.placeShared": "That folder is open to other computers (Settings → Sharing). Choose one that isn’t shared.",
   "fileshare.networkChanged": "This computer is now on a different network from the one shown. Check its name and try again.",
   "termconf.shared": "The Terminal’s configuration file was in a folder that other computers can open (Settings → Sharing). The Terminal has gone back to its own copy, in the default place.",
-  "install.appleEfiNotAcknowledged": "This computer's Touch Bar, camera and light sensor need the disk's EFI partition, and this install erases it. Go back to Disk, read the warning and tick it to go on. Nothing was changed"
+  "install.appleEfiNotAcknowledged": "This computer's Touch Bar, camera and light sensor start from files on the EFI partition of its own disk. Go back to Disk, read the warning and tick it to go on. Nothing was changed"
 }

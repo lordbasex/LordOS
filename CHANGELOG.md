@@ -38,6 +38,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **In the installer:** a warning says what stops, how to get it back and how to avoid it, with a button to "Beside what is there" when the disk
     has room, and how to make room when it doesn't. Going on needs a tick of its own. In Advanced it shows only when that partition would be deleted
     or formatted. In every language.
+  - **On another disk** (a USB one, or one with no EFI partition) it asks too, but says that those files are on the computer's own disk and that this
+    one isn't expected to hold them.
   - **The root side checks it too** (`install.appleEfiNotAcknowledged`): without that acknowledgement nothing is written.
   - **Unattended installs** on those laptops need `erase_apple_efi = yes` (docs/UNATTENDED.md); without it they stop and say why.
   - Installing beside another system asks for nothing new, and any other computer installs exactly as before.

@@ -90,9 +90,37 @@
     // no free space: how to make some
     P.inst.room = false;
     await reload(); await pick();
-    step('T1, a full disk: how to make room', has((s) => s === T('noFree', { size: sdk.formatBytes(20 * 1024 ** 3) })) && has(T('title')));
-    await reveal(T('title'));
+    const old = () => has(t('installer.disk.freeNo', { why: sdk.errorText('install.free.noRoom') })) || has((s) => s === t('installer.adv.refresh'));
+    const room = () => has(T('room', { size: sdk.formatBytes(20 * 1024 ** 3) }));
+    const noFree = () => has(T('noFree', { option: t('installer.disk.modeFree') }));
+    step('T1, a full disk: one text on making room, and the warning refers to it', has(T('title')) && room() && noFree() && !old());
     await shot('erase-no-room');
+    // the same disk with another system: the installer's own text on making room, and the warning refers to it
+    P.inst.mac = false;
+    await reload(); await pick();
+    step('T1, a full disk of another system: the usual text, and the warning refers to it', has(T('title')) && !room() && noFree() && old());
+    P.inst.mac = true;
+    // a USB disk, and one with no EFI partition: the tick all the same, and no word of losing anything there
+    for (const [what, set] of [['a USB disk', { usb: true, esp: true }], ['a disk with no EFI partition', { usb: false, esp: false }]]) {
+      Object.assign(P.inst, set);
+      await reload(); await pick();
+      const lies = () => [T('title'), T('why'), T('back'), T('toggle')].some((x) => has(x)) || room() || noFree();
+      step(`T1, ${what}: it says where those files are`, has(T('otherTitle')) && has(T('otherWhy')) && !lies());
+      await reveal(T('otherTitle'));
+      if (set.usb) await shot('erase-usb');
+      await erase(); await next();
+      step(`T1, ${what}: Next stays off without the tick`, !user());
+      await toggleBefore(T('otherToggle'));
+      await next();
+      step(`T1, ${what}: with the tick it goes on`, user());
+      await next(); await sleep(1200);
+      const p4 = P.inst.plans[P.inst.plans.length - 1] || {};
+      step(`T1, ${what}: the plan carries the acknowledgement`, p4.mode === 'erase' && p4.eraseAppleEfi === true);
+      step(`T1, ${what}: the summary says the same`, has(T('otherTitle')) && !lies());
+      P.inst.plans.push({});
+      click(all(t('installer.back'))[0]); await sleep(700); click(all(t('installer.back'))[0]); await sleep(900);
+    }
+    Object.assign(P.inst, { usb: false, esp: true });
     // Advanced: only when the EFI partition is erased ("Simple" on the whole disk's other partition keeps it)
     P.inst.room = true;
     await reload(); await pick();

@@ -447,6 +447,22 @@ static const char *dmi_root;        /* NULL: this computer (the tests point t1ma
 #define T1_WHY "this computer's Touch Bar (with Escape and F1-F12), camera and light sensor start from files on the disk's EFI partition, " \
                "and this install erases it: they stop working until macOS is installed again and started once. To go on, write " \
                "erase_apple_efi = yes; mode = free leaves that partition alone (docs/UNATTENDED.md)"
+#define T1_ELSEWHERE "this computer's Touch Bar (with Escape and F1-F12), camera and light sensor start from files on the EFI partition of its " \
+               "own disk. /dev/%s %s, so it isn't expected to hold them, but on this computer an install that erases a disk or an EFI " \
+               "partition always has to say so. If it's the right disk, write erase_apple_efi = yes (docs/UNATTENDED.md)"
+
+/* Stops a T1 Mac's install that erases without saying so. The disk is only read, and only for what the text may say (as
+ * apps/installer/warningsmodel.js efiElsewhere): those files aren't expected on a USB disk, nor where the table could be
+ * read and has no EFI partition, nor a FAT one that could be it with another type. When it can't be told, T1_WHY. */
+static int t1_stop(const char *disk) {
+    char p[PATH_MAX], real[PATH_MAX];
+    snprintf(p, sizeof p, "%s/sys/block/%s", dmi_root ? dmi_root : "", disk);
+    if (realpath(p, real) && strstr(real, "/usb")) return fail(T1_ELSEWHERE, disk, "is a USB disk");
+    static MppProbe mp;
+    mpp_probe(disk, &mp);
+    if (!mp.why && mp.tag[0] && !mp.fp.esps && !mp.fp.facts.fat_not_esp) return fail(T1_ELSEWHERE, disk, "has no EFI partition");
+    return fail(T1_WHY);
+}
 
 /* Everything that can be checked before touching anything; fills the free-space region in mode free. */
 static int check(Conf *c, const char *conf_dev, PlanFrag *pf, unsigned long long *free_start, unsigned long long *free_end) {
@@ -467,7 +483,7 @@ static int check(Conf *c, const char *conf_dev, PlanFrag *pf, unsigned long long
         if (yes(c->erase_apple_efi) && !t1mac(dmi_root)) return fail("erase_apple_efi = yes is only for a MacBook Pro with a T1 chip, and this computer isn't one");
     }
     /* mode manual's plan is looked at by install-run's dry run, which knows the partitions */
-    if (!strcmp(c->mode, "erase") && !yes(c->erase_apple_efi) && t1mac(dmi_root)) return fail(T1_WHY);
+    if (!strcmp(c->mode, "erase") && !yes(c->erase_apple_efi) && t1mac(dmi_root)) return t1_stop(c->disk);
     if (c->boot[0] && strcmp(c->boot, "uefi") && strcmp(c->boot, "bios")) return fail("boot is uefi or bios");
     if (!yes_no(c->dry_run)) return fail("dry_run is yes or no");
     if (c->test_fail[0]) {
@@ -677,7 +693,7 @@ int main(int argc, char **argv) {
         free(json);
         if (strcmp(last_kind, "OK")) {
             explicit_bzero(&c.password_hash, sizeof c.password_hash);
-            if (strstr(last_line, "install.appleEfiNotAcknowledged")) return fail(T1_WHY);
+            if (strstr(last_line, "install.appleEfiNotAcknowledged")) return t1_stop(c.disk);
             return fail("install-run refused the plan: %s", last_line);
         }
         if (check_only || dry) {

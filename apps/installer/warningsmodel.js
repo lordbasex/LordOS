@@ -77,6 +77,22 @@ export function efiErased(disk, mode, erased = []) {
   return hit.length ? hit : null;
 }
 
+const fsOf = (p) => p.fs || p.fstype || '';
+
+// Those files are on the computer's own disk. Is this one not expected to hold them: a USB disk, or a table that could be
+// read (tableTag) without an EFI partition, nor a FAT one that could be it with another type? The tick is asked all the
+// same; what the text may say changes. When it can't be told, false: the disk may be that one. The unattended install
+// decides it alike (server/src/install/autoinstall.c t1_why).
+export function efiElsewhere(disk) {
+  if (disk?.transport === 'usb') return true;
+  return !!disk?.tableTag && disk.esp === false && !(disk.parts || []).some((p) => p.esp || fsOf(p) === 'vfat');
+}
+
+// Is making room beside that computer's own system what to explain: its disk, no room, and a partition of its system there,
+// which only that system can shrink?
+export const macRoom = (disk) => disk?.appleEfi === true && !efiElsewhere(disk) && disk.freeWhy === 'install.free.noRoom'
+  && (disk.parts || []).some((p) => ['apfs', 'hfsplus'].includes(fsOf(p)));
+
 // What a tick answers to: this disk as it was read, this mode and these partitions. Any other choice asks again.
 export function efiKey(disk, mode, erased) {
   const hit = efiErased(disk, mode, erased);

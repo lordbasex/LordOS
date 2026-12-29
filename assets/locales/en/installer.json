@@ -249,7 +249,11 @@
   "t1.why": "On this {mac}, the Touch Bar (with the Escape key and F1 to F12), the camera and the light sensor only start with files kept on a small part of the disk, the EFI partition. What you chose erases it.",
   "t1.back": "To bring them back you would have to install {macos} again and start it once, and that can erase LordOS.",
   "t1.keepFree": "To keep them working, choose “{option}”: it uses the free space and leaves that partition alone.",
-  "t1.noFree": "To keep them working, make room first: start {macos}, shrink its partition to leave about {size} free, and open this installer again.",
+  "t1.noFree": "To keep them working, first make room as explained above, then choose “{option}”.",
+  "t1.room": "LordOS can’t go beside {macos} yet: it needs at least 8 GB without partitions, and about {size} is better. To make room, start {macos}, shrink its partition and open this installer again.",
+  "t1.otherTitle": "The Touch Bar and the camera of this {mac} depend on its own disk",
+  "t1.otherWhy": "On this {mac}, the Touch Bar (with the Escape key and F1 to F12), the camera and the light sensor only start with files kept on the {mac}’s own disk. The disk you chose isn’t expected to hold them, so installing here shouldn’t affect them.",
+  "t1.otherToggle": "I understand that those files are on the {mac}’s own disk, and that this disk isn’t expected to hold them.",
   "t1.keepManual": "To keep them working, don't delete or format {part}.",
   "t1.toggle": "I understand that the Touch Bar, the camera and the light sensor will stop working until {macos} is installed again."
 }

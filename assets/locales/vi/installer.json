@@ -246,7 +246,11 @@
   "t1.why": "Trên máy {mac} này, Touch Bar (có phím Escape và các phím F1 đến F12), camera và cảm biến ánh sáng chỉ khởi động được nhờ các tệp nằm trên một phần nhỏ của ổ đĩa, phân vùng EFI. Lựa chọn của bạn sẽ xóa phân vùng đó.",
   "t1.back": "Để dùng lại được chúng, bạn sẽ phải cài lại {macos} và khởi động nó một lần, và việc đó có thể xóa LordOS.",
   "t1.keepFree": "Để chúng tiếp tục hoạt động, hãy chọn “{option}”: cách này dùng chỗ trống và không động đến phân vùng đó.",
-  "t1.noFree": "Để chúng tiếp tục hoạt động, trước hết hãy tạo chỗ trống: khởi động {macos}, thu nhỏ phân vùng của nó để còn trống khoảng {size}, rồi mở lại trình cài đặt này.",
+  "t1.noFree": "Để chúng tiếp tục hoạt động, trước hết hãy tạo chỗ trống như giải thích ở trên, rồi chọn “{option}”.",
+  "t1.room": "LordOS chưa thể nằm bên cạnh {macos}: cần ít nhất 8 GB chưa phân vùng, và khoảng {size} thì tốt hơn. Để tạo chỗ trống, hãy khởi động {macos}, thu nhỏ phân vùng của nó rồi mở lại trình cài đặt này.",
+  "t1.otherTitle": "Touch Bar và camera của máy {mac} này phụ thuộc vào ổ đĩa của chính nó",
+  "t1.otherWhy": "Trên máy {mac} này, Touch Bar (có phím Escape và các phím F1 đến F12), camera và cảm biến ánh sáng chỉ khởi động được nhờ các tệp nằm trên ổ đĩa của chính máy {mac}. Ổ đĩa bạn chọn được cho là không chứa chúng, nên cài đặt ở đây sẽ không ảnh hưởng đến chúng.",
+  "t1.otherToggle": "Tôi hiểu rằng các tệp đó nằm trên ổ đĩa của chính máy {mac}, và ổ đĩa này được cho là không chứa chúng.",
   "t1.keepManual": "Để chúng tiếp tục hoạt động, đừng xóa hoặc định dạng {part}.",
   "t1.toggle": "Tôi hiểu rằng Touch Bar, camera và cảm biến ánh sáng sẽ ngừng hoạt động cho đến khi {macos} được cài lại."
 }

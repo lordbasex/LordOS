@@ -249,7 +249,11 @@
   "t1.why": "Bei diesem {mac} starten die Touch Bar (mit der Escape-Taste und F1 bis F12), die Kamera und der Lichtsensor nur mit Dateien, die auf einem kleinen Teil des Datenträgers liegen, der EFI-Partition. Deine Auswahl löscht sie.",
   "t1.back": "Um sie zurückzubekommen, müsstest du {macos} neu installieren und einmal starten, und das kann LordOS löschen.",
   "t1.keepFree": "Damit sie weiter funktionieren, wähle „{option}“: Das nutzt den freien Platz und lässt diese Partition in Ruhe.",
-  "t1.noFree": "Damit sie weiter funktionieren, schaffe zuerst Platz: Starte {macos}, verkleinere dessen Partition, bis etwa {size} frei sind, und öffne dieses Installationsprogramm erneut.",
+  "t1.noFree": "Damit sie weiter funktionieren, schaffe zuerst Platz, wie oben erklärt, und wähle dann „{option}“.",
+  "t1.room": "LordOS passt noch nicht neben {macos}: Es braucht mindestens 8 GB ohne Partitionen, besser etwa {size}. Um Platz zu schaffen, starte {macos}, verkleinere dessen Partition und öffne dieses Installationsprogramm erneut.",
+  "t1.otherTitle": "Die Touch Bar und die Kamera dieses {mac} hängen von seinem eigenen Datenträger ab",
+  "t1.otherWhy": "Bei diesem {mac} starten die Touch Bar (mit der Escape-Taste und F1 bis F12), die Kamera und der Lichtsensor nur mit Dateien, die auf dem eigenen Datenträger des {mac} liegen. Auf dem gewählten Datenträger werden sie nicht erwartet, die Installation hier sollte sie also nicht beeinträchtigen.",
+  "t1.otherToggle": "Ich verstehe, dass diese Dateien auf dem eigenen Datenträger des {mac} liegen und auf diesem Datenträger nicht erwartet werden.",
   "t1.keepManual": "Damit sie weiter funktionieren, lösche und formatiere {part} nicht.",
   "t1.toggle": "Ich verstehe, dass die Touch Bar, die Kamera und der Lichtsensor nicht mehr funktionieren, bis {macos} neu installiert ist."
 }

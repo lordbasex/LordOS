@@ -249,7 +249,11 @@
   "t1.why": "På den här {mac}-datorn startar Touch Bar (med Escape-tangenten och F1 till F12), kameran och ljussensorn bara med filer som ligger på en liten del av skivan, EFI-partitionen. Ditt val raderar den.",
   "t1.back": "För att få tillbaka dem måste du installera {macos} igen och starta det en gång, och det kan radera LordOS.",
   "t1.keepFree": "För att de ska fortsätta fungera väljer du ”{option}”: då används det lediga utrymmet och den partitionen lämnas i fred.",
-  "t1.noFree": "För att de ska fortsätta fungera gör du plats först: starta {macos}, krymp dess partition så att ungefär {size} blir ledigt och öppna det här installationsprogrammet igen.",
+  "t1.noFree": "För att de ska fortsätta fungera gör du först plats enligt förklaringen ovan och väljer sedan ”{option}”.",
+  "t1.room": "LordOS får inte plats bredvid {macos} än: det behövs minst 8 GB utan partitioner, och helst ungefär {size}. För att göra plats startar du {macos}, krymper dess partition och öppnar det här installationsprogrammet igen.",
+  "t1.otherTitle": "Touch Bar och kameran på den här {mac}-datorn är beroende av dess egen skiva",
+  "t1.otherWhy": "På den här {mac}-datorn startar Touch Bar (med Escape-tangenten och F1 till F12), kameran och ljussensorn bara med filer som ligger på {mac}-datorns egen skiva. De väntas inte finnas på skivan du valde, så en installation här bör inte påverka dem.",
+  "t1.otherToggle": "Jag förstår att filerna finns på {mac}-datorns egen skiva och att de inte väntas finnas på den här skivan.",
   "t1.keepManual": "För att de ska fortsätta fungera ska du inte ta bort eller formatera {part}.",
   "t1.toggle": "Jag förstår att Touch Bar, kameran och ljussensorn slutar fungera tills {macos} har installerats igen."
 }

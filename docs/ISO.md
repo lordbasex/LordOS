@@ -635,13 +635,17 @@ until macOS is installed again **and started once**, which can erase LordOS. Cop
 | `install-disks` | each disk has `"appleEfi": true` | no such field |
 
 - **In the wizard**, those choices show a warning: what stops, how to get it back, and how to avoid it: a button to **Beside what is there**
-  when the disk has room for it, and otherwise how to make room first. Next stays off until its own tick is on, apart from "I understand the
+  when the disk has room for it, and otherwise how to make room first. When its own system is what fills the disk, one text above the choices
+  says that only that system can shrink its partition, with both numbers: at least 8 GB, better about 20 GB. Next stays off until its own tick is on, apart from "I understand the
   whole disk will be erased". The tick belongs to that disk, its table and that choice: changing any of them asks again. The Summary repeats
   the warning. As with the Windows warnings, Hands and Alma can't press the tick.
 - **In an unattended install** the key is `erase_apple_efi = yes` ([UNATTENDED.md](UNATTENDED.md)).
 - **How the model is known:** `/sys/class/dmi/id/sys_vendor` is `Apple Inc.` and `product_name` is exactly one of the four
-  (`server/src/install/t1mac.c`). A computer that doesn't say so installs as always. The model is all that is looked at, so erasing an external
-  disk, or one that is already blank, asks too.
+  (`server/src/install/t1mac.c`). A computer that doesn't say so installs as always.
+- **It asks whichever disk is chosen**, but only says that the choice erases those files when the disk may hold them. On a USB disk, or one whose
+  table was read and has no EFI partition (nor a FAT partition that could be it with another type), it says that they are on the computer's own
+  disk and that this one isn't expected to hold them. When that can't be told, it is the first text. The wizard (`warningsmodel.js`
+  `efiElsewhere`) and the unattended install (`autoinstall.c` `t1_stop`) decide it alike.
 - **The check is in `validate`** (`apple_efi_check`, `install.c`), which the dry run, the real run and the unattended install all go through
   before the first write.
 - The **Disks** app of the live system can delete that partition too, and doesn't warn about this.
@@ -652,7 +656,7 @@ Sources, read on 2026-12-28 (Apple documents none of this):
 [its driver notes](https://gist.github.com/roadrunner2/1289542a748d9a104e7baec6a92f9cd7) and
 [t1bridge](https://github.com/standardagents/t1bridge) (the four models, and that macOS has to finish its first start).
 
-Tests: `build/install-plan-test` and `build/autoinstall-test` (with a made-up `/sys`), `tests/installer_warnings_test.mjs`, and
+Tests: `build/install-plan-test` (whole plans through `validate`, and `install-disks`, on made-up computers) and `build/autoinstall-test`, `tests/installer_warnings_test.mjs`, and
 `tests/app_scene_headless.sh installer_t1_scene` (the wizard with a made-up disk). By hand, `build/install-run-cli` in a small QEMU machine
 that says it is one of these computers (`-smbios "type=1,manufacturer=Apple Inc.,product=MacBookPro14,,3"`) and a disk image: refused with
 the disk unchanged, and it goes on to erase with the acknowledgement; as MacBookPro12,1 it goes on without one, and as QEMU itself the dry run

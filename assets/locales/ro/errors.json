@@ -1144,5 +1144,5 @@
   "fileshare.placeShared": "Acel dosar este deschis altor computere (Setări → Partajare). Alegeți unul care nu este partajat.",
   "fileshare.networkChanged": "Acest computer este acum în altă rețea decât cea afișată. Verificați-i numele și încercați din nou.",
   "termconf.shared": "Fișierul de configurație al Terminalului era într-un dosar deschis altor computere (Setări → Partajare). Terminalul a revenit la propria copie, în locul implicit.",
-  "install.appleEfiNotAcknowledged": "Touch Bar, camera și senzorul de lumină ale acestui computer au nevoie de partiția EFI a discului, iar această instalare o șterge. Reveniți la Disc, citiți avertismentul și bifați-l pentru a continua. Nu s-a modificat nimic"
+  "install.appleEfiNotAcknowledged": "Touch Bar, camera și senzorul de lumină ale acestui computer pornesc cu fișiere de pe partiția EFI a propriului disc. Reveniți la Disc, citiți avertismentul și bifați-l pentru a continua. Nu s-a modificat nimic"
 }

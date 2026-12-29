@@ -1142,5 +1142,5 @@
   "fileshare.placeShared": "Folder itu terbuka untuk komputer lain (Pengaturan → Berbagi). Pilih folder yang tidak dibagikan.",
   "fileshare.networkChanged": "Komputer ini sekarang berada di jaringan lain, bukan yang ditampilkan. Periksa namanya dan coba lagi.",
   "termconf.shared": "Berkas konfigurasi Terminal berada di folder yang terbuka untuk komputer lain (Pengaturan → Berbagi). Terminal kembali ke salinannya sendiri, di tempat bawaan.",
-  "install.appleEfiNotAcknowledged": "Touch Bar, kamera, dan sensor cahaya komputer ini memerlukan partisi EFI di disk, dan pemasangan ini menghapusnya. Kembali ke Disk, baca peringatannya, dan centang untuk melanjutkan. Tidak ada yang diubah"
+  "install.appleEfiNotAcknowledged": "Touch Bar, kamera, dan sensor cahaya komputer ini menyala dengan berkas di partisi EFI pada disknya sendiri. Kembali ke Disk, baca peringatannya, dan centang untuk melanjutkan. Tidak ada yang diubah"
 }

@@ -18,8 +18,8 @@ import { TEMPLATES, spaces as tplSpaces, applyTemplate } from './templates.js';
 import { diskCollector, dryCollector, dryMessage, busyReason } from './diskmodel.js';
 // Windows / BitLocker warnings (agent C: warnings.jsx + warningsmodel.js, /var/tmp/lordos-install/winprobe.md): one
 // "I have read this" switch each, person-only; Next and Install stay off until every one is ticked.
-import { Warnings, AppleEfiWarning } from './warnings.jsx';
-import { ackState, syncAcks, allAcked, acksForPlan, efiAcked, efiField } from './warningsmodel.js';
+import { Warnings, AppleEfiWarning, MAC, ROOM } from './warnings.jsx';
+import { ackState, syncAcks, allAcked, acksForPlan, efiAcked, efiField, macRoom } from './warningsmodel.js';
 import { compareNames } from '../../sdk/collate.js';
 
 export function Icon({ size: s }) {
@@ -296,10 +296,12 @@ function DiskStep() {
       {mbr && <Text style={{ fontSize: typeScale.caption, color: '#ff9f0a', lineHeight: 1.4 }}>{tr('installer.disk.mbrHonest', { disk: s.disk.path })}</Text>}
       {/* the warnings sheet, one "I have read this" switch each (person-only), before Next */}
       {s.disk && <Warnings disk={s.disk} acks={syncAcks(s.acks, s.disk)} onChange={(acks) => set({ acks, dry: null })} />}
-      {s.disk && !mbr && !s.disk.freeOk && s.disk.freeWhy && s.disk.ptable !== 'none' && (
+      {/* a MacBook Pro with a T1 chip and no room beside its own system: one text, with what to do there */}
+      {macRoom(s.disk) && <Text style={{ fontSize: typeScale.caption, color: t.text, lineHeight: 1.4 }}>{tr('installer.t1.room', { size: formatBytes(ROOM), ...MAC })}</Text>}
+      {s.disk && !mbr && !s.disk.freeOk && s.disk.freeWhy && s.disk.ptable !== 'none' && !macRoom(s.disk) && (
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35 }}>{tr('installer.disk.freeNo', { why: whyText(s.disk, s.disk.freeWhy, tr) })}</Text>
       )}
-      {s.disk && !mbr && s.disk.freeWhy === 'install.free.noRoom' && s.disk.parts.length > 0 && <RoomHelp textKey="installer.disk.makeRoom" disk={s.disk.name} />}
+      {s.disk && !mbr && s.disk.freeWhy === 'install.free.noRoom' && s.disk.parts.length > 0 && !macRoom(s.disk) && <RoomHelp textKey="installer.disk.makeRoom" disk={s.disk.name} />}
       {s.disk && !mbr && !s.disk.manualOk && s.disk.manualWhy && (
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35 }}>{tr('installer.manual.none', { why: whyText(s.disk, s.disk.manualWhy, tr) })}</Text>
       )}

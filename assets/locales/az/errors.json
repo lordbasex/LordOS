@@ -1143,5 +1143,5 @@
   "fileshare.placeShared": "Bu qovluq başqa kompüterlərə açıqdır (Parametrlər → Paylaşma). Paylaşılmayan bir qovluq seçin.",
   "fileshare.networkChanged": "Bu kompüter indi göstəriləndən başqa şəbəkədədir. Adına baxın və yenidən cəhd edin.",
   "termconf.shared": "Terminalın konfiqurasiya faylı başqa kompüterlərə açıq olan qovluqda idi (Parametrlər → Paylaşma). Terminal standart yerdəki öz nüsxəsinə qayıtdı.",
-  "install.appleEfiNotAcknowledged": "Bu kompüterin Touch Bar paneli, kamerası və işıq sensoru üçün diskin EFI bölməsi lazımdır, bu quraşdırma isə onu silir. Disk addımına qayıdın, xəbərdarlığı oxuyun və davam etmək üçün onu işarələyin. Heç nə dəyişdirilməyib"
+  "install.appleEfiNotAcknowledged": "Bu kompüterin Touch Bar paneli, kamerası və işıq sensoru onun öz diskinin EFI bölməsindəki fayllarla işə düşür. Disk addımına qayıdın, xəbərdarlığı oxuyun və davam etmək üçün onu işarələyin. Heç nə dəyişdirilməyib"
 }
