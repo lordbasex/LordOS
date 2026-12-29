@@ -101,6 +101,7 @@ printf '127.0.0.1\tlocalhost\n127.0.1.1\tlordos\n::1\tlocalhost ip6-localhost ip
 rm -f "$T/etc/sudoers.d/lordos-live"
 in_t dpkg --purge live-boot live-boot-initramfs-tools > /dev/null
 in_t usermod -p '*' root
+rm -rf "$T/usr/lib/lordos/mac-wifi/store" "$T/usr/lib/lordos/mac-wifi/LICENSE.broadcom-sta"   # Broadcom's driver for Macs
 
 # The first boot (docs/ISO.md, "OVA image"): the session runs as lordos, the same setup account as
 # the Raspberry Pi image's. It has no password and no way in from the network, the login screen

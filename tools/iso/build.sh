@@ -189,6 +189,8 @@ cp "$HWDEB" "$CH/tmp/lordos-hwdata.deb"
 cp "$RCDEB" "$CH/tmp/lordos-rclone.deb"
 cp "$THDEB" "$CH/tmp/lordos-themes.deb"
 in_ch apt-get install -y -q --no-install-recommends /tmp/lordos-hwdata.deb /tmp/lordos-rclone.deb /tmp/lordos.deb /tmp/lordos-themes.deb >> "$WORK/apt.log" 2>&1 || { tail -30 "$WORK/apt.log"; exit 1; }
+# Broadcom's Wi-Fi driver, stored for the Macs that have no Wi-Fi without it: installed only there and only after a yes
+[ "$ARCH" != amd64 ] || sh tools/iso/mac-wifi-store.sh "$CH" >> "$WORK/apt.log" 2>&1 || { tail -30 "$WORK/apt.log"; exit 1; }
 # the browsers' defaults (their own bar with LordOS's window buttons), shared with the Pi image
 sh tools/iso/browser-defaults.sh "$CH"
 install -D -m 644 tools/iso/rootfs/etc/wireplumber/wireplumber.conf.d/lordos-bluez.conf "$CH/etc/wireplumber/wireplumber.conf.d/lordos-bluez.conf"

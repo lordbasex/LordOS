@@ -440,7 +440,7 @@ export function FormRow({ label, children, labelWidth, minHeight = 36 }) {
 // others pass handsDeny for a trust, an install or a removal, a permission, a sign-out.
 // final: its OK is the final step inside a person-only surface or a lent window by default (Hands; a destructive one is
 // the person's alone anyway); true everywhere, false never
-export function ConfirmDialog({ title, detail, okLabel, cancelLabel, onOk, onCancel, destructive, cautious, area, children, handsDeny, final }) {
+export function ConfirmDialog({ title, detail, okLabel, cancelLabel, onOk, onCancel, destructive, cautious, area, children, handsDeny, final, width = 360 }) {
   const t = useTheme();
   const { id: win, focused } = useAppWindow();
   const token = useRef({}).current;
@@ -482,7 +482,7 @@ export function ConfirmDialog({ title, detail, okLabel, cancelLabel, onOk, onCan
   return (
     <View ref={root} handsDeny={deny} handsSurface={scope?.deny ? scope.surface : undefined} onClick={onCancel} style={{ position: 'absolute', left: a.x, top: a.y, ...(a.w ? { width: a.w, height: a.h } : { right: 0, bottom: 0 }),
       backgroundColor: 'rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center' }}>
-      <View onClick={(e) => e.stopPropagation()} style={{ width: 360, padding: spacing.xl, gap: spacing.s, borderRadius: t.groupRadius + 2, backgroundColor: t.windowBg,
+      <View onClick={(e) => e.stopPropagation()} style={{ width, padding: spacing.xl, gap: spacing.s, borderRadius: t.groupRadius + 2, backgroundColor: t.windowBg,
         border: `1px solid ${t.separator}`, boxShadow: '0 14px 36px rgba(0,0,0,0.45)' }}>
         <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.text, textAlign: 'start' }}>{title}</Text>
         {detail ? <Text style={{ fontSize: typeScale.body, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{detail}</Text> : null}

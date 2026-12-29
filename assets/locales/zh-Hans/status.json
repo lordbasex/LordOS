@@ -213,5 +213,9 @@
   "users.shareLeftovers": "无法移除以前的帐户 {name} 留下的部分文件夹共享内容，因此文件夹共享已关闭",
   "fileshare.onWifi": "文件夹共享已开启：{name}",
   "fileshare.onWired": "文件夹共享已开启：有线网络",
-  "fileshare.onBoth": "文件夹共享已开启：{name}、有线网络"
+  "fileshare.onBoth": "文件夹共享已开启：{name}、有线网络",
+  "macwifi.planFailed": "无法用这些软件包安装驱动程序：{reason}",
+  "macwifi.ready": "Wi-Fi 驱动程序已安装并正在使用",
+  "macwifi.restart": "Wi-Fi 驱动程序已安装；重新启动后开始使用",
+  "install.macWifiWarning": "无法把 Broadcom 的 Wi-Fi 驱动程序放入新系统；你可以从商店安装"
 }

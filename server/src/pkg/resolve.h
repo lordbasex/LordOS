@@ -37,6 +37,9 @@ typedef struct {
     int orphans;                        /* also remove what was installed as a dependency and is no longer needed */
     const char *const *autos;           /* those installed as a dependency (/var/lib/lordos/pkg/auto) */
     int nautos;
+    const char *running;                /* the kernel in use; NULL: uname. Its packages aren't orphans (resolve.c) */
+    long boot_mb;                       /* free MB in /boot, for the kernels that are kept; 0: looked at there */
+    const char *root;                   /* tests: where /boot and /lib/modules are; NULL: the system's */
 } PlanOpts;
 
 /* install/remove: names (of real packages, or virtual ones for install). */

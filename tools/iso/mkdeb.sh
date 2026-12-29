@@ -87,6 +87,8 @@
 #   /usr/share/keyrings/lordos-archive-keyring.gpg   the key that signs that repository
 #   /usr/lib/lordos/migrate, migrations/  version-to-version system migrations, run by postinst
 #   /etc/kernel/postinst.d/zz-lordos-reboot-required  "restart required" after a kernel update
+#   /etc/kernel/{postinst.d,header_postinst.d}/aa-lordos-dkms, /etc/dkms/broadcom-sta.conf   a driver that doesn't build
+#                                         on a new kernel is left out of it (/usr/lib/lordos/dkms-try)
 #   /etc/logrotate.d/lordos              rotation of /var/log/lordos (server/src/lordlog.h); logrotate is a Recommends
 #   /etc/systemd/system/flatpak-system-helper.service, /etc/systemd/user/flatpak-portal.service,
 #   /etc/systemd/user/flatpak-session-helper.service
@@ -498,6 +500,12 @@ install -m 755 packaging/migrations/migrate "$L/migrate"
 install -d "$L/migrations"
 install -m 644 packaging/migrations/[0-9][0-9][0-9]-*.sh "$L/migrations/"
 install -D -m 755 packaging/kernel/zz-lordos-reboot-required "$PKG/etc/kernel/postinst.d/zz-lordos-reboot-required"
+# a DKMS driver that doesn't build on a new kernel is left out of it instead of stopping the update; Broadcom's conf below,
+# v4l2loopback's in lordos-studio-camera, linux-apfs-rw's in lordos-disk-formats (docs/PACKAGES.md)
+install -D -m 755 packaging/dkms/dkms-try "$L/dkms-try"
+for d in postinst.d header_postinst.d; do install -D -m 755 packaging/dkms/aa-lordos-dkms "$PKG/etc/kernel/$d/aa-lordos-dkms"; done
+# the Macs that need Broadcom's own Wi-Fi driver: what hw/macwifi.c reads, in lord-server and as root
+install -D -m 644 assets/store/mac-wifi.json "$L/mac-wifi/macs.json"
 # the logs' rotation (server/src/lordlog.h, docs/SYSTEM.md "Log files"); the folders come from migration 007
 install -D -m 644 packaging/logrotate/lordos "$PKG/etc/logrotate.d/lordos"
 install -D -m 644 tools/iso/rootfs/etc/wireplumber/wireplumber.conf.d/lordos-bluez.conf "$PKG/etc/wireplumber/wireplumber.conf.d/lordos-bluez.conf"
@@ -808,7 +816,9 @@ if [ "$1" = configure ] && command -v systemctl >/dev/null 2>&1; then
 fi
 # folder sharing, only when it runs: this version's list of folders that are never shared applies at a start, and after a
 # Samba update (DEBIAN/triggers) its smbd must be the new one (Debian's own unit is masked, so its restart does nothing)
-if { [ "$1" = configure ] || [ "$1" = triggered ]; } && [ -d /run/systemd/system ]; then
+fileshare=; [ "$1" != configure ] || fileshare=1
+if [ "$1" = triggered ]; then case "$2" in *smbd*|*samba*) fileshare=1 ;; esac; fi
+if [ -n "$fileshare" ] && [ -d /run/systemd/system ]; then
     systemctl try-restart lordos-fileshare-net.service lordos-fileshare.service >/dev/null 2>&1 || true
 fi
 # the LordOS repository: added when missing, so an administrator's edit (Enabled: no) is kept; not a
@@ -866,13 +876,32 @@ if [ "$1" = configure ] && [ -x /usr/sbin/plymouth-set-default-theme ] &&
    [ "$(/usr/sbin/plymouth-set-default-theme 2>/dev/null)" = lordos ] && command -v update-initramfs >/dev/null 2>&1; then
     dpkg-trigger --no-await update-initramfs 2>/dev/null || true
 fi
+# the drivers that DKMS builds (docs/PACKAGES.md, "Drivers that don't build on a newer kernel"), last because it can take
+# minutes: when Debian's package of one was installed, updated or removed (DEBIAN/triggers), what was noted about it is
+# forgotten, unless it still waits to be configured; then, and after each LordOS update, what is missing is built
+drivers=; [ "$1" != configure ] || drivers=1
+for d in broadcom-sta:broadcom-sta-dkms v4l2loopback:v4l2loopback-dkms linux-apfs-rw:apfs-dkms; do
+    [ "$1" = triggered ] || break
+    case " $2 " in *" /usr/share/doc/${d#*:} "*) drivers=1 ;; *) continue ;; esac
+    case "$(dpkg-query -W -f '${db:Status-Status}' "${d#*:}" 2>/dev/null || true)" in
+        unpacked|half-*) ;;
+        *) rm -f "/var/lib/lordos/dkms/${d%%:*}"--* || true ;;
+    esac
+done
+if [ -n "$drivers" ] && [ -x /usr/lib/lordos/dkms-try ]; then
+    /usr/lib/lordos/dkms-try || true
+fi
 C
 chmod 755 "$PKG/DEBIAN/postinst"
-# Samba's program or its libraries were replaced (a security update): the postinst above restarts folder sharing
+# Samba's program or its libraries were replaced (a security update): the postinst above restarts folder sharing. A driver
+# that DKMS builds was installed, updated or removed: it builds what is missing
 cat > "$PKG/DEBIAN/triggers" <<'C'
 interest-noawait /usr/sbin/smbd
 interest-noawait /usr/lib/x86_64-linux-gnu/samba
 interest-noawait /usr/lib/aarch64-linux-gnu/samba
+interest-noawait /usr/share/doc/broadcom-sta-dkms
+interest-noawait /usr/share/doc/v4l2loopback-dkms
+interest-noawait /usr/share/doc/apfs-dkms
 C
 chmod 644 "$PKG/DEBIAN/triggers"
 # removing the package gives the fans back first (ExecStopPost restores the kernel's control)
@@ -912,7 +941,7 @@ set -e
 if [ "$1" = remove ] || [ "$1" = purge ]; then rm -f /etc/apt/sources.list.d/lordos.sources; fi
 # the browsers' video settings written by Settings (video-optimize, docs/VIDEO.md)
 if [ "$1" = remove ] || [ "$1" = purge ]; then rm -f /etc/chromium/policies/managed/lordos-video.json /etc/firefox-esr/lordos-video.js /etc/chromium/policies/recommended/lordos-session.json /etc/firefox-esr/lordos-session.js; fi
-if [ "$1" = purge ]; then rm -rf /var/lib/lordos/migrations /var/log/lordos; fi
+if [ "$1" = purge ]; then rm -rf /var/lib/lordos/migrations /var/lib/lordos/dkms /var/log/lordos; fi
 # folder sharing's list and its passwords; the shared folders are never here (its mounts are under /run and are off)
 if [ "$1" = purge ]; then rm -rf /etc/lordos/fileshare /var/lib/lordos-fileshare; fi
 # the text mode choice (Settings, boot-text) and the boot menu's entry go with the package
@@ -935,5 +964,8 @@ chmod 755 "$PKG/DEBIAN/postrm"
 # files under /etc are conffiles (lintian: file-in-etc-not-marked-as-conffile)
 ( cd "$PKG" && find etc -type f | sed 's|^|/|' ) > "$PKG/DEBIAN/conffiles"
 chmod 644 "$PKG/DEBIAN/conffiles"
+# Broadcom's Wi-Fi: left out of the kernels it doesn't build on (a conffile that the preinst puts in place first)
+. tools/iso/dkms-limit.sh
+[ "${DEB_ARCH:-$(dpkg --print-architecture)}" != amd64 ] || add_dkms_limit "$PKG" lordos broadcom-sta
 dpkg-deb --root-owner-group --build "$PKG" "$OUT" >/dev/null
 echo "$OUT ($(du -h "$OUT" | cut -f1))"

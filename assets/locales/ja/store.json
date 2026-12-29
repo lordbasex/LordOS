@@ -143,6 +143,7 @@
   },
   "phase.configure": "設定中",
   "phase.download": "ダウンロード中",
+  "phase.driver": "ドライバーを準備中（数分かかることがあります）",
   "phase.index": "インデックスを作成中",
   "phase.lists": "リストをダウンロード中",
   "phase.remove": "削除中",

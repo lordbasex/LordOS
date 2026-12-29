@@ -1,0 +1,26 @@
+{
+  "comment": [
+    "The Macs for which Broadcom's own Wi-Fi driver (Debian's broadcom-sta-dkms) is the right one: docs/MAC-INTEL.md and docs/PACKAGES.md, 'Broadcom Wi-Fi on Macs'.",
+    "Offered only when the computer's maker, its exact model and its card's PCI id all agree (server/src/hw/macwifi.c, read from the root-owned copy in /usr/lib/lordos/mac-wifi/macs.json; the root action reads it again).",
+    "never: the Macs that must not get it. broadcom-sta turns off b43, bcma, brcmsmac and ssb, so it would break a card one of those drives. The matcher ignores this list; server/tests/macwifi_test.c checks every Mac in it."
+  ],
+  "vendors": ["Apple Inc.", "Apple Computer, Inc."],
+  "chips": [
+    { "chip": "BCM4360", "device": "43a0", "models": ["MacBookAir6,1", "MacBookAir6,2", "MacBookAir7,1", "MacBookAir7,2", "MacBookPro11,1", "MacBookPro11,2", "MacBookPro11,3", "iMac14,1", "iMac14,2", "iMac14,3", "iMac14,4", "iMac15,1", "MacPro6,1", "Macmini7,1"] },
+    { "chip": "BCM4331", "device": "4331", "models": ["MacBookPro8,1", "MacBookPro8,2", "MacBookPro8,3", "MacBookPro9,1", "MacBookPro9,2", "MacBookPro10,1", "MacBookPro10,2", "Macmini5,1", "Macmini5,2", "Macmini5,3", "Macmini6,1", "Macmini6,2", "iMac13,1", "iMac13,2", "iMac13,3"] },
+    { "chip": "BCM4322", "device": "432b", "models": ["MacBook5,1", "MacBook5,2", "MacBookPro5,1", "MacBookPro5,2", "MacBookPro5,3", "MacBookPro5,4", "MacBookPro5,5", "MacBookPro7,1", "MacPro3,1", "MacPro4,1", "MacPro5,1", "iMac9,1"] },
+    { "chip": "BCM4321", "device": "4328", "models": ["iMac7,1", "iMac8,1", "MacBook3,1", "MacBook4,1", "MacBookPro4,1", "Macmini3,1"] }
+  ],
+  "never": [
+    { "why": "Debian's package says this Mac's card isn't supported by broadcom-sta (its broadcom-sta.ids); b43 with a cable", "chip": "BCM4321", "device": "4328", "models": ["MacBookAir2,1"] },
+    { "why": "32-bit firmware: LordOS's image doesn't start there", "chip": "BCM4321", "device": "4328", "models": ["iMac5,1", "iMac6,1", "MacPro1,1", "MacPro2,1", "MacBookAir1,1"] },
+    { "why": "32-bit firmware: LordOS's image doesn't start there", "chip": "BCM4311", "device": "4311", "models": ["iMac5,2"] },
+    { "why": "brcmsmac, in the kernel, drives it", "chip": "BCM43224", "device": "4353", "models": ["MacBook6,1", "MacBook7,1", "MacBookAir3,1", "MacBookAir3,2", "MacBookAir4,1", "MacBookAir4,2", "MacBookAir5,1", "MacBookAir5,2", "MacBookPro6,1", "MacBookPro6,2", "Macmini4,1"] },
+    { "why": "brcmfmac, in the kernel, drives it", "chip": "BCM43602", "device": "43ba", "models": ["MacBookPro11,4", "MacBookPro11,5", "MacBookPro12,1", "MacBookPro13,2", "MacBookPro13,3", "MacBookPro14,2", "MacBookPro14,3", "iMac16,1", "iMac16,2", "iMac17,1", "iMac18,1", "iMac18,2", "iMac18,3"] },
+    { "why": "brcmfmac, in the kernel, drives it", "chip": "BCM4350", "device": "43a3", "models": ["MacBook8,1", "MacBook9,1", "MacBook10,1", "MacBookPro13,1", "MacBookPro14,1"] },
+    { "why": "brcmfmac, in the kernel, drives it", "chip": "BCM4355", "device": "43dc", "models": ["MacBookAir8,1", "MacBookAir8,2"] },
+    { "why": "brcmfmac, in the kernel, drives it", "chip": "BCM4364", "device": "4464", "models": ["MacBookPro15,1", "MacBookPro15,2", "MacBookPro15,3", "MacBookPro16,1", "MacBookPro16,2", "MacBookPro16,4", "iMac19,1", "iMac19,2", "iMac20,1", "iMac20,2", "iMacPro1,1", "MacPro7,1", "Macmini8,1"] },
+    { "why": "brcmfmac, in the kernel, drives it", "chip": "BCM4377", "device": "4488", "models": ["MacBookPro15,4", "MacBookPro16,3", "MacBookAir9,1"] },
+    { "why": "an Atheros card: ath9k or ath5k, in the kernel, drives it", "models": ["MacBook2,1", "MacBookPro2,1", "MacBookPro2,2", "MacBookPro3,1", "Macmini2,1", "iMac10,1", "iMac11,1", "iMac11,2", "iMac11,3", "iMac12,1", "iMac12,2"] }
+  ]
+}

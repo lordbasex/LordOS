@@ -145,6 +145,7 @@
   },
   "phase.configure": "inasanidi",
   "phase.download": "inapakua",
+  "phase.driver": "inaandaa kiendeshi, inaweza kuchukua dakika kadhaa",
   "phase.index": "inaunda faharasa",
   "phase.lists": "inapakua orodha",
   "phase.remove": "inaondoa",

@@ -213,5 +213,9 @@
   "users.shareLeftovers": "Sesuatu daripada perkongsian folder akaun {name} yang terdahulu tidak dapat dibuang, jadi perkongsian folder dimatikan",
   "fileshare.onWifi": "Perkongsian folder dihidupkan: {name}",
   "fileshare.onWired": "Perkongsian folder dihidupkan: rangkaian berwayar",
-  "fileshare.onBoth": "Perkongsian folder dihidupkan: {name}, rangkaian berwayar"
+  "fileshare.onBoth": "Perkongsian folder dihidupkan: {name}, rangkaian berwayar",
+  "macwifi.planFailed": "Pemacu tidak dapat dipasang dengan pakej ini: {reason}",
+  "macwifi.ready": "Pemacu Wi-Fi telah dipasang dan sedang digunakan",
+  "macwifi.restart": "Pemacu Wi-Fi telah dipasang; ia akan digunakan selepas dimulakan semula",
+  "install.macWifiWarning": "Pemacu Wi-Fi Broadcom tidak dapat dimasukkan ke dalam sistem baharu; anda boleh memasangnya dari Kedai"
 }

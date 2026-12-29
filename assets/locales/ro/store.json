@@ -147,6 +147,7 @@
   },
   "phase.configure": "se configurează",
   "phase.download": "se descarcă",
+  "phase.driver": "se pregătește un driver, poate dura câteva minute",
   "phase.index": "se construiește indexul",
   "phase.lists": "se descarcă listele",
   "phase.remove": "se elimină",

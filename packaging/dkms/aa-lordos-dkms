@@ -1,0 +1,5 @@
+#!/bin/sh
+# Before DKMS's own hook: a driver that doesn't build is left out of this kernel instead of stopping the update
+# (/usr/lib/lordos/dkms-try, docs/PACKAGES.md). Shipped by the lordos package.
+[ ! -x /usr/lib/lordos/dkms-try ] || /usr/lib/lordos/dkms-try "${1:-}" || true
+exit 0

@@ -18,6 +18,8 @@ void pkg_act_source_add(const AdminReq *r, const char *arg, size_t len);
 void pkg_act_source_remove(const AdminReq *r, const char *arg, size_t len);
 /* (0.8.8.9) i386 multiarch: dpkg --add-architecture i386, the only value, on amd64 only (pkg.c) */
 void pkg_act_foreign_arch(const AdminReq *r, const char *arg, size_t len);
+/* (0.8.10.6) Broadcom's Wi-Fi driver on a Mac of the list: "install", the only value (pkg.c, hw/macwifi.h) */
+void pkg_act_mac_wifi(const AdminReq *r, const char *arg, size_t len);
 /* (0.8.8.9) A catalog entry whose vendor package ships its own source ("files": {"list", "keyring",
  * "ownedBy"}): once that package is installed with its own files, LordOS's bootstrap source and keyring for
  * it are removed (sources_admin.c). Run after dpkg changed something and before pkg-update reads the
@@ -38,6 +40,7 @@ extern uid_t pkg_sources_owner;
     { "pkg-install-file", pkg_act_install_file, A_FORK }, \
     { "pkg-source-add", pkg_act_source_add, A_FORK }, \
     { "pkg-source-remove", pkg_act_source_remove, A_FORK }, \
-    { "pkg-foreign-arch", pkg_act_foreign_arch, A_FORK },
+    { "pkg-foreign-arch", pkg_act_foreign_arch, A_FORK }, \
+    { "mac-wifi-driver", pkg_act_mac_wifi, A_FORK },
 
 #endif

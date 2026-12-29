@@ -222,5 +222,9 @@
   "users.shareLeftovers": "Non è stato possibile rimuovere qualcosa della condivisione cartelle lasciato da un account precedente {name}, quindi la condivisione cartelle è disattivata",
   "fileshare.onWifi": "La condivisione cartelle è attiva: {name}",
   "fileshare.onWired": "La condivisione cartelle è attiva: rete cablata",
-  "fileshare.onBoth": "La condivisione cartelle è attiva: {name}, rete cablata"
+  "fileshare.onBoth": "La condivisione cartelle è attiva: {name}, rete cablata",
+  "macwifi.planFailed": "Il driver non può essere installato con questi pacchetti: {reason}",
+  "macwifi.ready": "Il driver Wi-Fi è installato e in uso",
+  "macwifi.restart": "Il driver Wi-Fi è installato; verrà usato dopo un riavvio",
+  "install.macWifiWarning": "Impossibile mettere il driver Wi-Fi di Broadcom nel nuovo sistema; puoi installarlo dallo Store"
 }

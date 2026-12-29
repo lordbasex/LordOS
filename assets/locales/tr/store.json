@@ -145,6 +145,7 @@
   },
   "phase.configure": "yapılandırılıyor",
   "phase.download": "indiriliyor",
+  "phase.driver": "bir sürücü hazırlanıyor, bu birkaç dakika sürebilir",
   "phase.index": "dizin oluşturuluyor",
   "phase.lists": "listeler indiriliyor",
   "phase.remove": "kaldırılıyor",

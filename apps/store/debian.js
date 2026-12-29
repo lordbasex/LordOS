@@ -139,7 +139,7 @@ function Progress() {
       h(View, { style: { width: `${Math.round(f * 100)}%`, height: 6, borderRadius: 3, backgroundColor: th.accent } })),
     job.phase === 'download' && job.total ? h(Text, { style: { fontSize: 11, color: th.textDim } }, `${formatBytes(job.done)} / ${formatBytes(job.total)}`) : null,
     // while dpkg works, a restart leaves packages half done; a download can be cut at no cost
-    ['unpack', 'configure', 'remove'].includes(job.phase) ? h(Text, { style: { fontSize: 12, fontWeight: 500, color: '#ff9f0a', textAlign: 'start' } }, t('store.job.keepOn')) : null,
+    ['unpack', 'configure', 'driver', 'remove'].includes(job.phase) ? h(Text, { style: { fontSize: 12, fontWeight: 500, color: '#ff9f0a', textAlign: 'start' } }, t('store.job.keepOn')) : null,
     ...job.log.map((l, i) => h(Text, { key: i, style: { fontSize: 11, color: th.textDim, whiteSpace: 'nowrap', overflow: 'hidden' } }, l)));
 }
 

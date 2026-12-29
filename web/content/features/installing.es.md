@@ -72,4 +72,5 @@ Las mismas opciones funcionan sin nadie en el teclado, desde un archivo `lordos-
 - Btrfs se instala sin subvolúmenes, y todavía no hay cifrado del sistema instalado.
 - El cambio de tamaño de Discos es una primera fase: solo discos GPT (MBR está planeado), solo se mueve el final de una partición, XFS no se puede achicar y FAT no se cambia de tamaño.
 - Por ahora hay que desactivar Secure Boot.
+- Algunas Mac de 2007 a 2015 tienen una placa Wi-Fi Broadcom que necesita el controlador cerrado de Broadcom. En desarrollo: la ISO lo va a traer y LordOS va a preguntar antes de instalarlo, solo en esas Mac; todavía no se probó en una Mac real.
 - El aviso para las MacBook Pro con Touch Bar está en desarrollo: todavía no está en ninguna versión publicada y no se probó en una real.
