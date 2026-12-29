@@ -1319,6 +1319,11 @@ int bst_list(int mfd, const BkSealed *k, BstOne *out, int max, int *others) {
     if (others) *others = o;
     return c < 0 ? -1 : n;
 }
+int bst_names(int mfd, char (*ids)[BK_ID_LEN], int max) {
+    int bdir = sub(mfd, "backups", 0), none = bdir < 0 && errno == ENOENT, n = bdir >= 0 ? use_ids(bdir, ids, max) : none ? 0 : -1;
+    if (bdir >= 0) close(bdir);
+    return n;
+}
 int bst_last_id(int mfd, char id[BK_ID_LEN]) {
     int bdir = sub(mfd, "backups", 0);
     char (*ids)[BK_ID_LEN] = malloc(BK_MAX_SNAPS * sizeof *ids), next[BK_ID_LEN];
@@ -1344,7 +1349,7 @@ int bst_delete(int mfd, const BkSealed *k, const char *id) {
     return r;
 }
 
-typedef struct { char ids[BK_MAX_SNAPS][BK_ID_LEN]; time_t t[BK_MAX_SNAPS]; int at[BK_MAX_SNAPS], keep[BK_MAX_SNAPS]; Use u; Table t2; } Thin;
+typedef struct { char ids[BK_MAX_SNAPS][BK_ID_LEN]; time_t t[BK_MAX_SNAPS]; int at[BK_MAX_SNAPS], keep[BK_MAX_SNAPS], sweep; Use u; Table t2; } Thin;       /* sweep: only the pieces, no backup goes */
 static int refs_more(void *ud, const Piece *p) { Piece *q = enter(ud, p->name); return q ? (q->refs++, 0) : -1; }
 static int refs_less(void *ud, const Piece *p) { Piece *q = find(ud, p->name); if (q && q->refs) q->refs--; return 0; }
 /* pieces that nobody names, and that this run doesn't use */
@@ -1421,6 +1426,7 @@ static int thin(int mfd, int bdir, int data, const BkSealed *k, time_t now, uint
         roots_free(&r);
         if (bad) return 0;              /* which one has it isn't known: none goes */
     }
+    for (int i = 0; i < n && v->sweep; i++) v->keep[i] = 2;
     for (int i = 0; i < n; i++) more += !v->keep[i];
     if (!more && !hold && (!need || room(mfd) >= need) && st >= 0 && faccessat(st, "sweep", F_OK, AT_SYMLINK_NOFOLLOW)) return 0;
     /* who uses each piece: everybody, whoever they are. One that can't be read may use any */
@@ -1439,11 +1445,11 @@ static int thin(int mfd, int bdir, int data, const BkSealed *k, time_t now, uint
         if (v->keep[i] >= 0 && v->keep[i] != 2 && !thin_one(bdir, data, v->ids[v->at[i]], hold, v)) gone++;
     return gone;
 }
-static int thin_with(int mfd, const BkSealed *k, time_t now, uint64_t need, const char *const *stay, int nstay, const char *keep_id, const Table *hold) {
+static int thin_with(int mfd, const BkSealed *k, time_t now, uint64_t need, const char *const *stay, int nstay, const char *keep_id, const Table *hold, int sweep) {
     int bdir = sub(mfd, "backups", 0), data = sub(mfd, "data", 0), r = -1;
     int st = k->state ? open(k->state, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) : -1;
     Thin *v = bdir >= 0 && data >= 0 ? calloc(1, sizeof *v) : NULL;
-    if (v) { r = thin(mfd, bdir, data, k, now, need, stay, nstay, keep_id, hold, st, v); table_free(&v->t2); }
+    if (v) { v->sweep = sweep; r = thin(mfd, bdir, data, k, now, need, stay, nstay, keep_id, hold, st, v); table_free(&v->t2); }
     if (r >= 0 && st >= 0 && !hold) del(st, "sweep");
     if (st >= 0) close(st);
     free(v);
@@ -1451,8 +1457,8 @@ static int thin_with(int mfd, const BkSealed *k, time_t now, uint64_t need, cons
     if (data >= 0) close(data);
     return r;
 }
-int bst_room(BkStore *s, time_t now, uint64_t need, const char *const *stay, int nstay, const char *keep_id) { return thin_with(s->mfd, s->k, now, need, stay, nstay, keep_id, &s->t); }
-int bst_thin(int mfd, const BkSealed *k, time_t now, uint64_t need, const char *const *stay, int nstay, const char *keep_id) {
+int bst_room(BkStore *s, time_t now, uint64_t need, const char *const *stay, int nstay, const char *keep_id) { return thin_with(s->mfd, s->k, now, need, stay, nstay, keep_id, &s->t, 0); }
+static int thin_all(int mfd, const BkSealed *k, time_t now, uint64_t need, const char *const *stay, int nstay, const char *keep_id, int sweep) {
     /* what an interrupted run finished stays for the next one */
     int st = k->state ? open(k->state, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) : -1;
     size_t n;
@@ -1461,10 +1467,12 @@ int bst_thin(int mfd, const BkSealed *k, time_t now, uint64_t need, const char *
     if (b) { In i = { b, b + n }; for (Piece p, *q; i.p < i.e && !piece_in(&i, &p);) if ((q = enter(&t, p.name))) q->have = 1; }
     free(b);
     if (st >= 0) close(st);
-    int r = thin_with(mfd, k, now, need, stay, nstay, keep_id, t.n ? &t : NULL);
+    int r = thin_with(mfd, k, now, need, stay, nstay, keep_id, t.n ? &t : NULL, sweep);
     table_free(&t);
     return r;
 }
+int bst_thin(int mfd, const BkSealed *k, time_t now, uint64_t need, const char *const *stay, int nstay, const char *keep_id) { return thin_all(mfd, k, now, need, stay, nstay, keep_id, 0); }
+int bst_sweep(int mfd, const BkSealed *k) { return thin_all(mfd, k, time(NULL), 0, NULL, 0, NULL, 1) < 0 ? -1 : 0; }
 static uint64_t sizes(int dir) {
     DIR *d = dir_of(dir);
     uint64_t sum = 0;
@@ -1800,23 +1808,25 @@ int bst_reindex(int mfd, const BkSealed *k, char *err, size_t en) {
         state_open(s);
         s->bdir = sub(mfd, "backups", 0);
     }
-    for (int i = n - 1; i >= 0 && s->segd >= 0; i--) {
+    /* the newest of this computer; without one, another's of the set: after a computer is lost, what was restored from it is in it already */
+    for (int j = 2 * n - 1; j >= 0 && s->segd >= 0; j--) {
+        int i = j % n, any = j < n;
         size_t len;
         char *b = use_file(s->bdir, all[i].id, k, u, &len);
         if (b) sha256(b, len, h);
         free(b);
-        if (!b || !u->trusted || memcmp(u->signer, mine, 32)) continue;
+        if (!b || !u->trusted || (!any && memcmp(u->signer, mine, 32))) continue;
         BkView *v = bst_view(mfd, k, all[i].id, err, en);
         Buf t = { 0 };
         if (!v) break;
         index_head(&t, all[i].id, h);
         r = 0;
-        for (int j = 0; j < v->segs.n && !r; j++) {
+        for (int g = 0; g < v->segs.n && !r; g++) {
             char name[65];
-            int q = seg_load(v, j);
-            hex_encode(v->segs.v[j].sha, 32, name);
+            int q = seg_load(v, g);
+            hex_encode(v->segs.v[g].sha, 32, name);
             if (q < 0 || file_put(s->segd, name, v->kept[q].text, strlen(v->kept[q].text))) r = -1;
-            addseg(&t, &v->segs.v[j]);
+            addseg(&t, &v->segs.v[g]);
         }
         if (!r && (t.bad || file_put(s->st, "index", t.p, t.n))) r = -1;
         free(t.p);

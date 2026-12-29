@@ -84,8 +84,10 @@ void bst_stop(BkStore *s);                          /* what was finished is used
 typedef struct { char id[BK_ID_LEN]; uint64_t files, bytes, fresh; } BstOne;       /* fresh: bytes written for it */
 /* The backups that a computer of the set signed, oldest first; *others: how many .use there are that none did, or that aren't whole. -1: it can't be read */
 int  bst_list(int mfd, const BkSealed *k, BstOne *out, int max, int *others);
+int  bst_names(int mfd, char (*ids)[BK_ID_LEN], int max);                   /* the names there are, oldest first, whoever made them: nothing is trusted because of it. -1 */
 int  bst_last_id(int mfd, char id[BK_ID_LEN]);      /* the newest name there is, whoever signed it: the next one is after it. 0: none */
 int  bst_delete(int mfd, const BkSealed *k, const char *id);          /* its pieces go with the next bst_thin */
+int  bst_sweep(int mfd, const BkSealed *k);         /* those pieces, now, and nothing else. 0, -1 as bst_thin */
 /* retention as bk_thin, and the pieces nobody uses. How many went; -1: a .use can't be read, and nothing was deleted */
 int  bst_thin(int mfd, const BkSealed *k, time_t now, uint64_t need, const char *const *stay, int nstay, const char *keep_id);
 /* what the folder takes: every piece, used by one backup or by a hundred, and the lists */
@@ -108,7 +110,7 @@ int  bst_under(BkView *v, const char *rel, int (*fn)(void *ud, const char *name,
 /* The file into out, an empty one; zeros come back as holes. 0, -1 I/O, -2 no room, -3 it isn't what was signed, 1 stopped. Only 0 may be given a name */
 int  bst_read(BkView *v, const char *rel, int out, BstTick tick, void *ud);
 
-/* the index of a store whose index was lost, from its newest backup of this computer (the keys have to be there). 0 */
+/* the index of a store whose index was lost, from its newest backup of this computer, or of another of the set when there is none (the keys have to be there). 0 */
 int  bst_reindex(int mfd, const BkSealed *k, char *err, size_t en);
 
 #ifdef BST_TEST

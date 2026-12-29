@@ -34,6 +34,9 @@ BkoUse *bko_use(const char *hex, const char *job, const char *state, int open);
 void    bko_done(BkoUse *u);
 /* the set's file onto a disk's folder: bkf_put, with its answers; whoever calls has its lock */
 int     bko_put(const char *hex, int dir, int *others);
+/* what a disk's folder has (bkf_list), against this computer's: 1 bko_put has something to do there. *later: the place in v of one that was changed on another
+ * computer and that this one doesn't know, or -1 */
+int     bko_look(const char *hex, const BkfSet *v, int n, int *later);
 int     bko_sha(const char *hex, uint8_t sha[32]);      /* of the file of now: what was put. 0 */
 
 /* ---- questions ---- */

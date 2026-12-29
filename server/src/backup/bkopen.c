@@ -241,6 +241,21 @@ int bko_put(const char *hex, int dir, int *others) {
     errno = e;
     return r;
 }
+int bko_look(const char *hex, const BkfSet *v, int n, int *later) {
+    int here = 0, old = 0;
+    *later = -1;
+    pthread_mutex_lock(&mu);
+    Set *s = set_of(hex);
+    int mine = s && s->mine;
+    for (int i = 0; mine && i < n; i++) {
+        if (memcmp(v[i].set, s->m.s.set, 16)) continue;
+        if (!memcmp(v[i].sha, s->m.s.sha, 32)) here++;
+        else if (bkf_had(&s->m, v[i].sha)) old = 1;
+        else if (*later < 0 && v[i].n >= s->m.s.n) *later = i;      /* (the highest is first) */
+    }
+    pthread_mutex_unlock(&mu);
+    return mine && (here != 1 || old);
+}
 int bko_sha(const char *hex, uint8_t sha[32]) {
     pthread_mutex_lock(&mu);
     Set *s = set_of(hex);
