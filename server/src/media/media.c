@@ -825,8 +825,9 @@ typedef struct Job {
 /* deadline: when the job being done must have ended (SVG icons and Android app icons, SVG_JOB_MS), 0 for none */
 typedef struct { int sock; pid_t pid; Job *cur; double idle_since, deadline; } Worker;
 static Worker workers[2] = { { -1, 0, NULL, 0, 0 }, { -1, 0, NULL, 0, 0 } };
-/* An SVG icon that takes longer than this is a hostile file (helper/lm_svg.h): the worker is killed, the icon stays
- * empty and the next job starts a new one. A real icon takes a few milliseconds. */
+/* An SVG icon that takes longer than this is a hostile file (helper/lm_svg.h) or a computer too busy to answer: the worker
+ * is killed, the next job starts a new one, and the icon is asked for again later, with limits (svgicon.c). A real icon
+ * takes a few milliseconds. */
 #define SVG_JOB_MS 3000
 static Job *queue[2], *queue_tail[2];
 static int queued[2];
@@ -860,6 +861,8 @@ static void portal_done(int ok, int tag, int64_t v, const char *dst, const char 
     if (media_portal_saved) media_portal_saved(tag, ok, ok ? dst : NULL);
 }
 
+/* status: the helper's, 0 is good; NO_ANSWER when it gave none */
+#define NO_ANSWER (-2)
 static void job_finish(Job *j, int status, int fd) {
     char esc[PATH_MAX * 2 + 8], res[MP_PAYLOAD_MAX * 2 + 8];
     int ok = status == 0;
@@ -918,6 +921,7 @@ static void job_finish(Job *j, int status, int fd) {
         droidicon_done(j->src, ok, j->tmp, j->dst);
         break;
     case JP_SVG: {
+        if (status == NO_ANSWER) { svgicon_late(j->params, now_ms()); break; }
         int w = 0, h = 0;
         sscanf(payload, "{\"width\":%d,\"height\":%d", &w, &h);
         uint8_t *map = (ok && fd >= 0 && w > 0 && h > 0 && w <= 256 && h <= 256) ? media_map_sealed(fd, (size_t)w * h * 4) : NULL;
@@ -979,7 +983,7 @@ static void worker_kick(int bg) {
         wk->sock = media_spawn(MK_WORKER, NULL, NULL, 0, &wk->pid);
         if (wk->sock < 0) {
             /* no lord-media: all jobs fail */
-            while (queue[bg]) { Job *j = queue[bg]; queue[bg] = j->next; queued[bg]--; payload[0] = 0; snprintf(payload, sizeof payload, "media.noHelper"); job_finish(j, -1, -1); job_free(j); }
+            while (queue[bg]) { Job *j = queue[bg]; queue[bg] = j->next; queued[bg]--; payload[0] = 0; snprintf(payload, sizeof payload, "media.noHelper"); job_finish(j, NO_ANSWER, -1); job_free(j); }
             queue_tail[bg] = NULL;
             return;
         }
@@ -993,7 +997,7 @@ static void worker_kick(int bg) {
     if (mp_send(wk->sock, MM_JOB, (uint32_t)j->id, v, send_params ? j->params : NULL, send_params ? strlen(j->params) : 0,
                 j->fds, j->nfds)) {
         snprintf(payload, sizeof payload, "media.helperNotResponding");
-        job_finish(j, -1, -1);
+        job_finish(j, NO_ANSWER, -1);
         job_free(j);
         return;
     }
@@ -1018,7 +1022,7 @@ static void worker_overdue(double t) {
         Job *j = wk->cur;
         wk->cur = NULL;
         snprintf(payload, sizeof payload, "media.helperNotResponding");
-        job_finish(j, -1, -1);
+        job_finish(j, NO_ANSWER, -1);
         job_free(j);
         worker_kick(bg);
     }
@@ -1030,6 +1034,7 @@ static void worker_overdue(double t) {
 void media_reap(void) {
     if (workers[0].deadline || workers[1].deadline) worker_overdue(now_ms());
     if (nzombies) reap();
+    svgicon_tick(now_ms(), workers[0].cur || queue[0]);
     mstudio_tick();                             /* LordOS Studio's loopback: its lord-studio, the camera, the readers */
     mdroidcam_tick();                           /* the camera for Android apps: its writer, the camera, the readers */
     dictate_tick();                             /* a dictation's microphone into its buffer (stt/dictate.c) */
@@ -1039,6 +1044,8 @@ double media_reap_timeout(void) {
     double st = mstudio_timeout();
     if (st >= 0 && (d < 0 || st < d)) d = st;
     st = mdroidcam_timeout();
+    if (st >= 0 && (d < 0 || st < d)) d = st;
+    st = svgicon_timeout(t, workers[0].cur || queue[0]);
     if (st >= 0 && (d < 0 || st < d)) d = st;
     double dt = dictate_timeout();
     if (dt >= 0 && (d < 0 || dt < d)) d = dt;
@@ -1093,7 +1100,7 @@ static void worker_dispatch(int bg) {
             if (wk->cur) {
                 fprintf(stderr, "media: lord-media crashed during a job (%d); moving on to the next\n", wk->cur->kind);
                 snprintf(payload, sizeof payload, "media.helperCrashed");
-                job_finish(wk->cur, -1, -1);
+                job_finish(wk->cur, NO_ANSWER, -1);
                 job_free(wk->cur);
                 wk->cur = NULL;
             }
@@ -1103,7 +1110,7 @@ static void worker_dispatch(int bg) {
             Job *j = wk->cur;
             wk->cur = NULL;
             wk->deadline = 0;
-            job_finish(j, (int)m.v[0], fds[0]);
+            job_finish(j, m.v[0] ? -1 : 0, fds[0]);
             job_free(j);
             wk->idle_since = now_ms();
         }

@@ -47,6 +47,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **Passwords: a key is never made without random bytes.** If the system couldn't give any, a recovery key, a generated password, a key file or a vault would have been made with
   what was in memory at that moment. Linux gives them from the first seconds of starting up, so nobody is known to have met this. Now nothing is made, nothing is written, and it is said; a new
   recovery key takes the place of today's only once it exists.
+- **Icons left blank until the end of the session on a busy computer:** an SVG icon that lord-media didn't draw within three seconds, because the disk or the processor was busy, was taken for a bad file and never asked for again, also after
+  closing its window and opening it. Now it is asked for again by itself, up to four times over six minutes, and only a file that lord-media refuses is given up at once. A file made to hang it can't keep it busy (docs/MEDIA.md,
+  "SVG icons"; `build/svgicon-test`).
 - **半角/全角 on a Japanese keyboard switches the input source (#675)**, as ⌃⌥Space does, over LordOS's apps and Linux ones, with two
   or more input sources. Not tried on a real Japanese keyboard yet.
 - **Passwords says why a PIN isn't taken by a security key that has none.** It said "Wrong PIN."; now it says that the key has no PIN yet.
