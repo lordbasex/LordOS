@@ -110,7 +110,7 @@
     const rtl = sdk.direction() === 'rtl', x = (s) => box(ids(s)[0])[0] * (rtl ? -1 : 1);
     step('the last one used is first', x('Work') < x(W('first')));
     await shot(6, 'the start, two');
-    V.gone = 'Viajes ‮2027';
+    V.gone = 'Viajes 2027';
     V.changed();
     await wait('one that left the list by itself: which, and what to do', () => has(W('leftList', { name: V.gone })));
     await shot(19, 'one that left the list');

@@ -65,15 +65,21 @@ int vault_other;                       /* vkdbx.h */
 
 /* One lord-vault derives a key for a save at a time (docs/PASSWORDS-VAULTS.md 10): each takes hundreds of MiB, and several could start at once. An opening doesn't wait.
  * The turn is the kernel's lock on an empty file that nobody can write, open here on its own: when a process ends, its turn does.
- * One that keeps it is waited for 15 s and no more: a vault's process can't stop another's. */
+ * One that keeps it is waited for 15 s and no more: a vault's process can't stop another's. And no more than what lord-server says
+ * next, which may be a lock: the key is derived without the turn then, never left half done, since a change may be waiting to be
+ * saved with it. The message is read by the main loop, as always, not here. */
 static int turn_fd = -1;
+static int turn_wait(void) {           /* 50 ms. 1: no longer */
+    struct pollfd p = { CTL_FD, POLLIN, 0 };
+    return poll(&p, 1, 50) > 0 || kdbx_hurry;
+}
 static void kdf_turn(int on) {
     static pthread_mutex_t tmu = PTHREAD_MUTEX_INITIALIZER;
     static int n;                      /* this process's threads at it: one turn for all of them */
     if (turn_fd < 0) return;
     pthread_mutex_lock(&tmu);
     if (!on) { if (!--n) flock(turn_fd, LOCK_UN); }
-    else if (!n++) for (int i = 0; i < 300 && flock(turn_fd, LOCK_EX | LOCK_NB) && (errno == EWOULDBLOCK || errno == EINTR); i++) nanosleep(&(struct timespec){ 0, 50000000 }, NULL);
+    else if (!n++) for (int i = 0; i < 300 && flock(turn_fd, LOCK_EX | LOCK_NB) && (errno == EWOULDBLOCK || errno == EINTR); i++) if (turn_wait()) break;
     pthread_mutex_unlock(&tmu);
 }
 static char fido_name[128];
