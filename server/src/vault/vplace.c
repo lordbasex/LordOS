@@ -1161,6 +1161,51 @@ static void op_who(const JDoc *d, char *rep, size_t rn) {
     answer(rep, rn, n >= 0 ? "copy" : bring(id) ? "io" : NULL);
 }
 
+/* is something kept under that identity in a folder that isn't this vault's: the principal's, or another's, listed or not */
+static int kept_elsewhere(const char *id) {
+    char n[36];
+    struct stat st;
+    own_name(id, n);
+    int b = base_open(), hit = b < 0 || !fstatat(b, n, &st, AT_SYMLINK_NOFOLLOW) || errno != ENOENT;
+    int o = hit ? -1 : openat(b, "others", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (!hit && o < 0) hit = errno != ENOENT;
+    if (b >= 0) close(b);
+    DIR *d = o >= 0 ? fdopendir(o) : NULL;
+    if (o >= 0 && !d) { close(o); return 1; }
+    for (struct dirent *e; d && !hit && (e = readdir(d));) {
+        char p[300];
+        if (e->d_name[0] == '.' || (unsigned)atoi(e->d_name) == V->no) continue;
+        snprintf(p, sizeof p, "%s/%s", e->d_name, n);
+        hit = !fstatat(dirfd(d), p, &st, AT_SYMLINK_NOFOLLOW);
+    }
+    if (d) closedir(d);
+    return hit;
+}
+/* the versions kept under the identity it was given here, to the one its file says (whose_ok). The rest of that folder is lord-vault's,
+ * which has moved it already (vkdbx.c carry_own). Cut anywhere, doing it again goes on */
+static int kept_follow(const char *was, const char *id) {
+    char a[36], b[36];
+    own_name(was, a);
+    own_name(id, b);
+    int up = down(vault_dir(V->no, 0), a, 0), e = errno, f = down(dup_cloexec(up), "kept", 0), bad = 0;
+    if (up < 0) return e == ENOENT ? 0 : -1;
+    if (f < 0) { bad = errno != ENOENT; close(up); return bad ? -1 : 0; }
+    int t = down(down(vault_dir(V->no, 1), b, 1), "kept", 1);
+    DIR *d = t >= 0 ? fdopendir(f) : NULL;
+    if (!d) { close(f); if (t >= 0) close(t); close(up); return -1; }
+    for (struct dirent *n; !bad && (n = readdir(d));) {
+        if (!strcmp(n->d_name, ".") || !strcmp(n->d_name, "..")) continue;
+        bad = renameat(dirfd(d), n->d_name, t, n->d_name) != 0;      /* its name says when it was: the same name is the same version */
+        STEP("kept-one");
+    }
+    bad = bad || fsync(t);
+    closedir(d);
+    close(t);
+    if (!bad) unlinkat(up, "kept", AT_REMOVEDIR);
+    close(up);
+    return bad ? -1 : 0;
+}
+
 static int says_in(const JDoc *d) { const JVal *v = json_get(d->root, "in"); return v && v->type == J_BOOL && v->num != 0; }
 static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
     const char *op = str(d, "op"), *why = NULL;
@@ -1205,8 +1250,8 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         int dfd = R.now.path[0] && !disk_state(&R.now)[0] ? open_parent(R.now.path) : -1, fd = dfd >= 0 ? open_file(dfd, base_of(R.now.path)) : -1;
         /* it opened, and it is this vault: another one may have been put in that place */
         const char *id = str(d, "vault");
-        int in = says_in(d);
-        why = !R.now.path[0] ? NULL : another(id) ? "copy" : !whose_ok(&R.now, id, in) ? "other" : NULL;
+        int in = says_in(d), moves = V->no && R.now.vault[0] && vault_ok(id) && strcmp(R.now.vault, id);
+        why = !R.now.path[0] ? NULL : another(id) ? "copy" : !whose_ok(&R.now, id, in) || (moves && kept_elsewhere(id)) ? "other" : moves && kept_follow(R.now.vault, id) ? "io" : NULL;
         if (why) { if (fd >= 0) close(fd); if (dfd >= 0) close(dfd); answer(rep, rn, why); return; }
         Where was = R.now;
         int fresh = R.now.path[0] ? vault_is(&R.now, id) : -1;

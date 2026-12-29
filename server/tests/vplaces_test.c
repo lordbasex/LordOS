@@ -423,6 +423,43 @@ static void test_whose(void) {
     ask("{\"op\":\"read\"}");
     ok(err(ask("{\"op\":\"good\",\"vault\":\"" B "\",\"in\":true}"), "other") && good(ask("{\"op\":\"good\",\"vault\":\"" C "\"}")), "at the next start too");
     vplace_test_as(0);
+    /* what was kept goes with it, none lost; and with a cut at each step the next time ends it */
+    for (int cut = 0; cut < 2; cut++) {
+        one();
+        n = add("Work/T.kdbx", B);
+        char k[PATH_MAX + 400];
+        snprintf(k, sizeof k, "cd '%s/others/1' && mkdir -p v-" B "/kept v-" C "/kept && echo one > v-" B "/kept/2026-01-01.kdbx && echo two > v-" B "/kept/2026-01-02.kdbx && echo ours > v-" C "/kept/2026-01-03.kdbx%s", P(VD),
+                 cut ? " && mv v-" B "/kept/2026-01-01.kdbx v-" C "/kept/" : "");
+        ok(!system(k), "versions of before");
+        again();
+        vplace_test_as((unsigned)n);
+        ask("{\"op\":\"read\"}");
+        ok(good(ask("{\"op\":\"good\",\"vault\":\"" C "\",\"in\":true}")), "taken");
+        ok(there(VD "/others/1/v-" C "/kept/2026-01-01.kdbx") && there(VD "/others/1/v-" C "/kept/2026-01-02.kdbx") && there(VD "/others/1/v-" C "/kept/2026-01-03.kdbx") && !there(VD "/others/1/v-" B "/kept"), "with every version, those there were too");
+        vplace_test_as(0);
+    }
+    /* an identity that is another's, listed or only kept, isn't taken */
+    static const char *const at[] = { "v-" C, "others/7/v-" C };
+    for (int i = 0; i < 2; i++) {
+        one();
+        n = add("Work/T.kdbx", B);
+        char k[PATH_MAX + 200];
+        snprintf(k, sizeof k, "cd '%s' && mkdir -p %s/kept && echo x > %s/kept/theirs.kdbx", P(VD), at[i], at[i]);
+        ok(!system(k), "kept of another");
+        vplace_test_as((unsigned)n);
+        ask("{\"op\":\"read\"}");
+        ok(err(ask("{\"op\":\"good\",\"vault\":\"" C "\",\"in\":true}"), "other") && strstr(get(VD "/vaults"), "id " B) && !there(VD "/others/1/v-" C), "kept in another's folder: refused");
+        snprintf(k, sizeof k, VD "/%s/kept/theirs.kdbx", at[i]);
+        ok(there(k), "and that one is as it was");
+        vplace_test_as(0);
+    }
+    one();
+    n = add("Work/T.kdbx", B);
+    ok(add("Work/U.kdbx", C) > 0, "a second one");
+    vplace_test_as((unsigned)n);
+    ask("{\"op\":\"read\"}");
+    ok(err(ask("{\"op\":\"good\",\"vault\":\"" C "\",\"in\":true}"), "copy") && strstr(get(VD "/vaults"), "id " B), "of the list: refused, told as a copy");
+    vplace_test_as(0);
     /* its folder can't be made: it isn't that vault's */
     one();
     n = add("Work/T.kdbx", B);

@@ -505,7 +505,8 @@ of 2026-12-28 (compatible, always) those two can't be what is offered first, and
   LordOS's own, one component at a time, and no link is followed.
 - *Whose it is.* The identity in its file is written down in the list (`in-file 1`) and never changes from then on. Until the file
   has one, the one given here can give way once: the same file, without an identity, added on two computers in step, takes the
-  one that reached the file first.
+  one that reached the file first. Never one that another vault of the list has, nor one something is kept
+  under in another's folder. The versions kept under the first go with it, and once it is written down there is no second time.
 - *What it says.* Each message is read by itself, is exactly one JSON object or is replaced by an error, and carries the number of
   the channel it came by (`ui/vaultch.c`). An answer is taken only from the vault that was asked (`sdk/vaultwire.js`).
 

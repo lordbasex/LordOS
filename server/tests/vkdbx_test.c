@@ -307,7 +307,7 @@ static void goes_on(int who) {
     ok(w == who && strstr(t, "one;") && strstr(t, "after;"), "for the same people, with everything in it");
     ok((w & OLD_PW) ? file_key_date() == KEY_DATE : file_key_date() > KEY_DATE, "and the key's date is still the one of its last change");
     if (w != who) printf("    %s-> %s\n", who_s(who), who_s(w));
-    if (V->k && (V->k->waiting || V->k->behind)) printf("    waiting %d behind %d; %s; it said %s\n", V->k->waiting, V->k->behind, last, t);
+    if (V->k && (V->k->waiting || V->k->behind)) printf("    waiting %d (%s) behind %d; %s; in the file: %s\n", V->k->waiting, V->k->why, V->k->behind, last, t);
     if (V->k) ok(!V->k->waiting && !V->k->behind, "with nothing waiting");
 }
 
