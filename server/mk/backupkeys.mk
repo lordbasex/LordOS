@@ -45,7 +45,7 @@ BKKEYS_DEF = -DBKO_TEST -DBKO_TOLD_S=4.0 -DBC_OPEN_MS=1500
 # a destination that only restores, or is removed, from the middle of a job: its folder doesn't change any more; and everything at once
 # (tests/backup_gate_test.c; tests/run_suites.sh runs it)
 BKGATE_DEPS = $(BKKEYS_SRC) tests/backup_gate_test.c ../tests/fido-soft/softfido.c src/backup/backup.c $(wildcard src/backup/*.h) build/obj/vault/monocypher.o build/lord-vault
-BKGATE_CC = $(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=gnu11 -DBK_GATE_TEST -Wl,--wrap=fsops_allowed
+BKGATE_CC = $(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=gnu11 $(BKKEYS_DEF) -DBK_GATE_TEST -Wl,--wrap=fsops_allowed
 BKGATE_IN = tests/backup_gate_test.c $(filter-out tests/backup_keys_test.c,$(BKKEYS_SRC)) build/obj/vault/monocypher.o -lpthread -lm
 build/backup-gate-test: $(BKGATE_DEPS)
 	@mkdir -p build
