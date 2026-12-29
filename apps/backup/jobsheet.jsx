@@ -64,7 +64,7 @@ export function JobSheet({ st, cfg, vols, home, area, job, draft, covered, onPic
   };
   const cols = twoColumns(area) ? 2 : 1;
   const off = (x) => <Button final={false} label={tr('backup.remove')} onClick={() => setSources((l) => l.filter((y) => relOf(y) !== relOf(x)))} />;
-  const outside = () => onPick({ title: tr('backup.sheet.pickFolder'), start: vols.find((v) => v.fixed)?.path || '/', computer: true, onPick: addSources });
+  const outside = () => onPick({ title: tr('backup.sheet.pickFolder'), start: (vols.find((v) => v.fixed) || vols[0])?.path || '', computer: true, onPick: addSources });
   const pick = (files) => onPick({ computer: true, files, title: tr(files ? 'backup.sheet.pickFiles' : 'backup.sheet.pickFolder'), start: home, onPick: addSources });
   const kinds = old ? KINDS.filter(([k]) => k !== 'code') : KINDS;
   const chosen = old && kind === 'code' ? 'pick' : kind;

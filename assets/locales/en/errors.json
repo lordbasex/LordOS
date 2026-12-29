@@ -1173,6 +1173,6 @@
   "backup.sourceSystem": "It is one of the system's folders, and it comes with LordOS",
   "backup.sourceInSafe": "It is inside a safe that is open. The safe is copied whole, closed",
   "backup.sourceIsBackup": "It is a folder of backups",
-  "backup.sourceElsewhere": "It is in your home folder, or a link leads somewhere else",
+  "backup.sourceElsewhere": "It is a link, or another name of a folder that is somewhere else. Choose the original folder",
   "backup.destNotYours": "That folder isn't yours, or other people can write in it. Choose a folder of yours on that disk"
 }

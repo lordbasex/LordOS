@@ -102,7 +102,8 @@ function DestCard({ job, c, st, vols, home, onSheet, act }) {
     for (const p of placesLeft(d, job)) add('warn', placeNote(p));
     for (const m of last.machinesStarted || []) add('warn', tr('backup.place.machine', { name: apart(m) }));
     if ((last.missing || []).length) add('warn', tr('backup.card.missing', { list: listOf(last.missing.map((m) => apart(relName(m, job.sources)))) }));
-    if (last.errors > 0 && v.key !== 'failed') add('warn', count('backup.card.errors', last.errors));
+    const unread = last.errors - (last.machinesStarted || []).length;       // (each of them is one of the errors, and has said why)
+    if (unread > 0 && v.key !== 'failed') add('warn', count('backup.card.errors', unread));
     if (last.machinesBusy > 0) add('busy', tr('backup.machinesBusy', { count: last.machinesBusy }));
     for (const s of openSafes(last)) add('warn', tr(s.key, { name: apart(s.name), when: s.copied ? when(s.copied) : '' }));
   }

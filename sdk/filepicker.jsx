@@ -89,9 +89,10 @@ function Tile({ e, on, live, th, m, onDown, onOpen }) {
 // for the portal (a Linux app is lent only what is in the home folder and the disks).
 // cloud={false}: no Cloud accounts in the sidebar, and nothing in a Cloud account's folder may be chosen, with a note saying so
 // (Backups' destination, #200 and #208: lord-server refuses one anyway).
+// places: more of them, { name, path } (Backups' disks that the system connects by itself)
 // finalPick (Hands, docs/HANDS.md "Preparing a window"): choosing applies at once (Backups' destination): its Choose is a
 // final control and an AI agent's input never picks (a double click, Enter), only the person's
-export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = '', multiple = false, start = '', mode = 'open', name = '', accept = '', modal = false, askReplace = true, computer = false, cloud = true, finalPick = false }) {
+export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = '', multiple = false, start = '', mode = 'open', name = '', accept = '', modal = false, askReplace = true, computer = false, places: more = null, cloud = true, finalPick = false }) {
   const onPick = (x) => {
     if (finalPick && typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && lord.hands.injecting()) return;
     onPickRaw(x);
@@ -99,7 +100,7 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
   const th = useTheme();
   const home = fs.home();
   const disks = useMemo(() => { try { return localDisks(fs.volumes(), home); } catch (e) { return []; } }, []);
-  const places = useMemo(() => locationPlaces(disks, { computer, mode }), [disks]);
+  const places = useMemo(() => locationPlaces(disks, { computer, mode }).concat(more || []), [disks, more]);
   const dirs = useMemo(() => userDirs().filter((d) => d.label !== 'desktop'), []);
   const [nav, setNav] = useState(() => {
     const dir = startFolder(start, home, disks, computer && mode !== 'save');

@@ -1173,6 +1173,6 @@
   "backup.sourceSystem": "Es una carpeta del sistema, que ya viene con LordOS",
   "backup.sourceInSafe": "Está dentro de una caja fuerte abierta. La caja fuerte se copia entera, cerrada",
   "backup.sourceIsBackup": "Es una carpeta de copias de seguridad",
-  "backup.sourceElsewhere": "Está en tu carpeta personal, o un enlace lleva a otro lugar",
+  "backup.sourceElsewhere": "Es un enlace, u otro nombre de una carpeta que está en otro lugar. Elegí la carpeta original",
   "backup.destNotYours": "Esa carpeta no es tuya, u otras personas pueden escribir en ella. Elegí una carpeta tuya de ese disco"
 }

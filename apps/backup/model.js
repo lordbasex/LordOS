@@ -189,7 +189,7 @@ export function destView(c, d, st, now) {
   if (wasStopped(d)) return v('stopped', 'off');
   if (!d.lastOk) return v('never', 'off');
   if (d.late) return v('late', 'warn');
-  if (d.last && d.last.when && (d.last.errors > 0 || (d.last.missing || []).length || placesLeft(d, c?.job).length)) return v('partial', 'warn');
+  if (d.last && d.last.when && (d.last.errors > 0 || (d.last.missing || []).length || (d.last.machinesStarted || []).length || placesLeft(d, c?.job).length)) return v('partial', 'warn');
   return v('ok', 'ok');
 }
 

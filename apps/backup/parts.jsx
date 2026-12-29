@@ -48,7 +48,8 @@ export function relName(rel, sources) {
   const p = placeOfRel(rel), s = p && placeIn(sources, p.n);
   return rel ? (s ? [placeName(s), ...p.rest.split('/').filter(Boolean)] : rel.split('/')).join(direction() === 'rtl' ? ' ‹ ' : ' › ') : tr('backup.home');
 }
-export const onDisk = (path, vols, home) => tr('backup.source.onDisk', { disk: apart(placeOf(path, vols, home).name), path: apart(path) });
+// (a disk that isn't there has no name to show, only where it was)
+export function onDisk(path, vols, home) { const at = placeOf(path, vols, home); return at.vol ? tr('backup.source.onDisk', { disk: apart(at.name), path: apart(path) }) : apart(path); }
 // a row of the tree: a source by its whole path, what is in it by its name
 export const baseLabel = (rel, depth, sources) => (depth ? baseName(rel) : relName(rel, sources));
 export function destName(path, vols, home) {
@@ -278,7 +279,8 @@ export function useWidth(ref, initial) {
 
 // The disks that are there: [{ path, name, free, total, fs, homeDisk, inside }] without the home, the system or a cloud
 // account (lord-server refuses those as a destination: #208), and what lord.disks says of each. home: the home folder
-export function useVolumes(isCloud) {
+// mark: what lord-server says of the disks, which changes when one that the system connects comes or goes
+export function useVolumes(isCloud, mark = '') {
   const read = () => { try { return fs.volumes(); } catch (e) { return []; } };
   const [vols, setVols] = useState(read);
   const home = useMemo(() => { try { return fs.home(); } catch (e) { return ''; } }, []);
@@ -291,13 +293,13 @@ export function useVolumes(isCloud) {
     try { all = disks.list(); mounts = lord.fs.mounts?.() || []; } catch (e) { /* not told */ }
     const parts = (d) => (d.partitions?.length ? d.partitions : [d]);
     // the ones that the system connects by itself (/etc/fstab: /mnt, /srv), which lord.fs doesn't list. What can be done with a folder of them, lord-server says
-    const own = all.filter((d) => !d.system || parts(d).length > 1).flatMap((d) => parts(d).map((p) => ({ d, p }))).filter(({ p }) => /^\/(mnt|srv|data|media\/[^/]+)(\/|$)/.test(p.mountpoint || '') && !vols.some((v) => v.path === p.mountpoint))
+    const own = all.filter((d) => !d.system || parts(d).length > 1).flatMap((d) => parts(d).map((p) => ({ d, p }))).filter(({ p }) => /^\/((mnt|srv|data)(\/|$)|media\/[^/]+$)/.test(p.mountpoint || '') && !vols.some((v) => v.path === p.mountpoint))
       .map(({ d, p }) => ({ path: p.mountpoint, name: p.label || baseName(p.mountpoint), fs: p.fstype || '', total: p.fssize || 0, free: p.avail || 0, fixed: true, homeDisk: !!d.system, external: false }));
     return [...vols.filter((v) => v.path !== home && v.path !== '/' && !isCloud(v, home)).map((v) => {
       const d = all.find((x) => parts(x).some((p) => p.mountpoint === v.path));
       return { ...v, homeDisk: onHomeDisk(all, v.path, home, mounts), external: d ? !!d.removable && !d.system : null };
     }), ...own];
-  }, [vols]);
+  }, [vols, mark]);
   return { vols: list, home };
 }
 

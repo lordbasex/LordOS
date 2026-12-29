@@ -108,7 +108,7 @@
       const st = (id, more = {}) => ({ ...b.st.jobs[0].dests[0], id, state: 'idle', why: '', available: true, checking: false, progress: null, late: false, encrypted: false, locked: false, next: now + 5400, ...more });
       const last = (when, more) => ({ ...b.st.jobs[0].dests[0].last, when, ok: 1, errors: 0, files: 48210, bytes: 8.5e7, error: '', missing: [], safesOpen: [], ...more });
       const has = (p, more) => ({ n: p.n, state: 'copied', why: '', copied: now - 1500, error: '', ...more });
-      const full = (more) => st('3f0a91c2', { free: 3.9e12, total: 8e12, lastOk: now - 1500, count: 23, oldest: now - 41 * day, last: last(now - 1500), places: [CODE, PHOTOS, BOOK].map((p) => has(p)), ...more });
+      const full = (more) => st('3f0a91c2', { next: more?.state === 'nosource' ? 0 : now + 5400, free: 3.9e12, total: 8e12, lastOk: now - 1500, count: 23, oldest: now - 41 * day, last: last(now - 1500), places: [CODE, PHOTOS, BOOK].map((p) => has(p)), ...more });
       const load = async (dests, sources = ['Documentos/Clientes', CODE, PHOTOS, BOOK]) => {
         b.load('one');
         b.edit((c) => ({ ...c, jobs: [{ ...c.jobs[0], sources: [''], exclude: [], dests: [cd('77c1b0e4', '/media/ana/Viaje')] },
@@ -122,21 +122,23 @@
       await click(t('backup.sheet.addOutside')); await shot('the file dialog on another disk');
       sdk.wm.open('backup'); await click(t('shell.dialog.cancel'), 'new');
       // refused, each in its words
-      const NO = ['sourceNotLocal', 'sourceNotYours', 'sourceHasHome', 'sourceSystem', 'sourceInSafe', 'sourceIsBackup', 'diskNoId', 'sourceElsewhere'];
+      const NO = { 'Nube del trabajo': 'sourceNotLocal', 'Carpeta de Luis': 'sourceNotYours', 'Caja abierta': 'sourceInSafe', 'Copias viejas': 'sourceIsBackup' };
+      const was_ = b.out.list['/srv/datos']; b.out.list['/srv/datos'] = Object.keys(NO).map(D);
+      for (const k of Object.keys(NO)) { await click(t('backup.sheet.addOutside')); await sleep(300); await click(k, 'new'); await click(t('shell.picker.chooseFolder'), 'new'); }
+      await click(t('backup.sheet.save')); b.answer((p) => { const k = Object.keys(NO).find((x) => p.endsWith(`/${x}`)); return k ? `backup.${NO[k]}` : ''; }); await sleep(300); await shot('sheet: refused, and why');
+      b.out.list['/srv/datos'] = was_;
       await click(t('backup.cancel'), 'new');
-      const gone = { state: 'kept', why: 'away', copied: now - 3 * day };
+      const gone = { state: 'kept', why: 'away', copied: now - 3 * day }, archive = b.disks[2];
+      b.disks.splice(2, 1);
       await load([full({ lastOk: now - 3 * day, places: [has(CODE), has(PHOTOS, gone), has(BOOK)] }), { ...second, state: 'idle' }]); await shot('page: one of its disks is not connected');
+      b.disks.splice(2, 0, archive);
       await load([full({ lastOk: now - 3 * day, places: [has(CODE, { state: 'kept', why: 'empty', copied: now - 3 * day }), has(PHOTOS), has(BOOK)] }), second]); await shot('page: a folder that is empty now');
-      await load([full({ last: last(now - 1500, { machinesStarted: ['Pruebas'] }) }), second]); await shot('page: a machine turned on while it was copied');
+      await load([full({ last: last(now - 1500, { machinesStarted: ['Pruebas'], errors: 1 }), lastOk: now - 1500 }), second]); await shot('page: a machine turned on while it was copied');
       await load([full({ state: 'nosource', lastOk: now - 3 * day, last: last(now - 3 * day) })], [CODE, PHOTOS]); await shot('page: none of its disks is there');
       await load([full()]);
       await click(t('backup.dests.add')); await click('Datos', 'new'); await shot('destination: a disk that the system connects');
       await click(t('backup.sheet.add')); b.answer((p) => (p === '/srv/datos' ? 'backup.destNotYours' : '')); await sleep(300); await shot('destination: refused');
-      await click(t('backup.sheet.some')); await sleep(900); await mark('Código'); await mark('Clientes'); await sleep(300); await shot('destination: what of it is copied there');
-      await click(t('backup.cancel'), 'new');
-      // each refusal in the sheet, as lord-server would say it
-      await click(t('backup.change'), 0);
-      for (const k of NO.slice(0, 1)) { await shot(`refusal ${k}`); }
+      await click(t('backup.sheet.some')); await sleep(900); await mark('Código'); await mark('contabilidad.ods'); await sleep(300); await shot('destination: what of it is copied there');
       await click(t('backup.cancel'), 'new');
       // restoring: at the top of the backup, what was on other disks has its own rows
       const was = (p, name, more) => ({ name: `.lordos-places/${p.n}`, dir: !p.file, size: p.file ? 812000 : 0, mtime: now - 3 * day, place: { n: p.n, name, path: p.path, state: 'copied', copied: now - 1500, away: false, ...more } });

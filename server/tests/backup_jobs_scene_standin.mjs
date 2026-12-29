@@ -74,7 +74,7 @@ export function makeBackup(cases, name, { push = () => {}, now = FIXTURE_NOW, fi
   const pad = (x) => String(x).padStart(2, '0');
   const snaps = (d) => {
     const out = [];
-    for (let i = 0; i < Math.min(d.count, 14); i++) { const t = (d.lastOk || now) - (i < 6 ? i * 3600 : (i - 5) * 86400); const x = new Date(t * 1000); out.push({ id: `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}-${pad(x.getHours())}${pad(x.getMinutes())}${pad(x.getSeconds())}`, time: Math.round(t) }); }
+    for (let i = 0; i < Math.min(d.count, 14); i++) { const t = (Math.max(d.lastOk || 0, d.last?.ok ? d.last.when : 0) || now) - (i < 6 ? i * 3600 : (i - 5) * 86400); const x = new Date(t * 1000); out.push({ id: `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}-${pad(x.getHours())}${pad(x.getMinutes())}${pad(x.getSeconds())}`, time: Math.round(t) }); }
     const r = st.restore;          // the backup it is restoring, or was restored, is one of them
     if (r?.id && r.dest === d.id && !out.some((s) => s.id === r.id)) out.unshift({ id: r.id, time: Math.round(now) });
     return out.reverse();

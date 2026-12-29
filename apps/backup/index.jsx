@@ -102,7 +102,7 @@ export default function Backup() {
   const refresh = () => setCfg((old) => { const n = read(); return JSON.stringify(n) === JSON.stringify(old) ? old : n; });
   const mark = `${st?.rev}|${st?.settings}|${st?.off}|${JSON.stringify(st?.choices || [])}|${(st?.jobs || []).map((j) => `${j.id}:${j.dests.map((d) => d.id)}`)}`;
   useEffect(() => { if (st) refresh(); }, [mark, !cfg && st]);
-  const { vols, home } = useVolumes(cloudModel.isCloudVolume);
+  const { vols, home } = useVolumes(cloudModel.isCloudVolume, (st?.jobs || []).flatMap((j) => j.dests.map((d) => `${d.available}${(d.places || []).map((p) => p.why)}`)).join());
   const [tab, setTab] = useState('jobs');
   const [chosen, setChosen] = useState('');
   const job = jobOf(cfg, chosen) || cfg?.jobs?.[0] || null;
@@ -150,6 +150,7 @@ export default function Backup() {
     const j = jobOf(cfg, all.silent.job), d = j?.dests.find((x) => x.id === all.silent.dest);
     return d ? { name: destName(d.path, vols, home), alone: all.dests < 2 } : null;
   })();
+  const fixed = useMemo(() => vols.filter((v) => v.fixed).map((v) => ({ name: v.name, path: v.path, kind: 'disk' })), [vols]);
   const shared = { st, cfg, vols, home, width, area: size, onPick: setPicker };
   return (
     <View ref={box} style={{ flex: 1 }}>
@@ -193,8 +194,8 @@ export default function Backup() {
       {/* the file dialog over whatever asked for it. Cloud accounts aren't offered (#208), and an agent never picks (Hands) */}
       {picker ? (
         <View onMouseDown={(e) => e.stopPropagation?.()} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 70, backgroundColor: 'rgba(0,0,0,0.3)' }}>
-          {picker.files ? <FilePicker mode="open" multiple cloud={false} computer={!!picker.computer} finalPick title={picker.title} start={picker.start || ''} onClose={() => setPicker(null)} onPick={picked} />
-            : <FilePicker mode="folder" cloud={false} computer={!!picker.computer} finalPick title={picker.title} start={picker.start || ''} onClose={() => setPicker(null)} onPick={picked} />}
+          {picker.files ? <FilePicker mode="open" multiple cloud={false} computer={!!picker.computer} places={picker.computer ? fixed : null} finalPick title={picker.title} start={picker.start || ''} onClose={() => setPicker(null)} onPick={picked} />
+            : <FilePicker mode="folder" cloud={false} computer={!!picker.computer} places={picker.computer ? fixed : null} finalPick title={picker.title} start={picker.start || ''} onClose={() => setPicker(null)} onPick={picked} />}
         </View>
       ) : null}
     </View>

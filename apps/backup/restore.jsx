@@ -7,7 +7,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { statusOf, restoreTarget, baseName, wrongIn, needsSetup, asksPlain, foundAt, placeOfRel, MAX_RESTORE } from './model.js';
 import * as K from './keysmodel.js';
-import { Row, Label, Note, Problem, RED, FolderGlyph, FileGlyph, when, cap, apart, errText, thrown, count, jobName, destName, destTitle, LinkButton } from './parts.jsx';
+import { Row, Label, Caption, Note, Problem, RED, FolderGlyph, FileGlyph, when, cap, apart, errText, thrown, count, jobName, destName, destTitle, LinkButton } from './parts.jsx';
 
 const join = (rel, n) => (rel ? `${rel}/${n}` : n);
 const clip = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
@@ -178,9 +178,10 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, onPick, onBeside, icon 
           <View style={{ flex: 1, minHeight: 0, borderRadius: th.groupRadius, overflow: 'hidden', border: line, marginBottom: 12 }}>
             <ScrollView resetKey={`${sel}|${rel}`} style={{ flex: 1 }}>
               <View>
-                {(shut ? [] : items).map((it) => {
+                {(shut ? [] : items).map((it, i) => {
                   const on = picked.includes(it.name), dimFg = on ? 'rgba(255,255,255,0.85)' : th.textDim;
-                  return (
+                  const first = it.place && !items[i - 1]?.place;
+                  return [first ? <View key="places" style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6 }}><Caption>{tr('backup.restore.outside')}</Caption></View> : null,
                     <View key={it.name} onClick={(e) => setPick(clickSelect(pick, keys, it.name, { shift: !!e?.shift, toggle: !!(e?.ctrl || e?.meta), multiple: true }))}
                       onDoubleClick={() => it.dir && setRel(join(rel, it.name))}
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: it.place ? 54 : 38, paddingHorizontal: 14, backgroundColor: on ? th.accent : 'transparent', borderBottomWidth: 1, borderBottomColor: th.separator }}>
@@ -193,8 +194,7 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, onPick, onBeside, icon 
                       </View>
                       <Text style={{ width: 80, fontSize: 12, color: dimFg, whiteSpace: 'nowrap', textAlign: 'end' }}>{it.dir ? '' : formatBytes(it.size)}</Text>
                       {!narrow ? <Text style={{ width: 150, fontSize: 12, color: dimFg, whiteSpace: 'nowrap', textAlign: 'end' }}>{when(it.mtime)}</Text> : null}
-                    </View>
-                  );
+                    </View>];
                 })}
                 {shut ? <EmptyState icon={<LockGlyph size={44} color={th.textDim} />} title={tr('backup.keys.restore.shutTitle')} hint={tr('backup.keys.restore.shut')} action={<Button primary final={false} label={tr('backup.keys.do.openIt')} onClick={() => onSheet({ kind: 'keys', ask: { what: 'open', set: set.id, job: job.id, dest: c.id } })} />} /> : !items.length ? <EmptyState title={null} hint={err || (got.current !== null ? tr('backup.emptyFolder') : slow ? tr('backup.checking') : '')} /> : null}
               </View>

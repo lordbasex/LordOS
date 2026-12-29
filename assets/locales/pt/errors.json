@@ -1173,6 +1173,6 @@
   "backup.sourceSystem": "É uma pasta do sistema, que já vem com o LordOS",
   "backup.sourceInSafe": "Está dentro de um cofre aberto. O cofre é copiado inteiro, fechado",
   "backup.sourceIsBackup": "É uma pasta de cópias de segurança",
-  "backup.sourceElsewhere": "Está na sua pasta pessoal, ou um link leva a outro lugar",
+  "backup.sourceElsewhere": "É um link, ou outro nome de uma pasta que está em outro lugar. Escolha a pasta original",
   "backup.destNotYours": "Essa pasta não é sua, ou outras pessoas podem escrever nela. Escolha uma pasta sua nesse disco"
 }

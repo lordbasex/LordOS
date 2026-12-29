@@ -9,7 +9,7 @@ export function installSafeStandin() {
   lord.backup = b.api;
   const home = lord.fs.home();
   const rel = (p) => (p === home ? '' : p.startsWith(`${home}/`) ? p.slice(home.length + 1) : null);
-  const list = (p) => (HOME_TREE[rel(p)] || b.out.list[p] || (p.startsWith('/media/ana') ? [{ name: 'Old backups', dir: true, size: 0, mtime: 1798300000 }] : [])).map((e) => ({ ...e }));
+  const list = (p) => (HOME_TREE[rel(p)] || b.out.list[p] || (p.startsWith('/media/ana') ? [{ name: 'Old backups', dir: true, size: 0, mtime: 1798300000 }] : [])).map((e) => ({ ...e, mtime: e.mtime * 1000 }));
   // what is outside the home, by its whole path (the driver's set `outside`)
   const out = b.out = { list: {}, size: {} };
   Object.assign(b, { tree: HOME_TREE, sizes: SIZES, disks: DISKS, volumes: VOLUMES, files });
