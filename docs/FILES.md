@@ -829,7 +829,9 @@ F3 or View → Split View shows two panes side by side in one window (`apps/file
   left; while one is being extracted elsewhere, its folder doesn't move there. Backups doesn't make a link there that leads to one. What a link in
   `~/.config` leads to, down to two folders below it, counts as `~/.config`. The name counts in upper and lower case. What can't be told is
   refused (`fs.protected`): a folder with more than five million names, one that takes more than two minutes to look at (three seconds on the
-  interface's thread, which Files doesn't use for this), one that can't be read, a link to a network folder. An ordinary folder, links included, goes as always. Limits: a
+  interface's thread, which Files doesn't use for this), one that can't be read, a link to a network folder,
+  or one that leads out of the home to where another account can write (`/tmp`, a FAT disk mounted for everybody) or to nothing yet in a
+  folder of the person's; to the system's folders, or to a folder of the person's on another disk, it goes. An ordinary folder, links included, goes as always. Limits: a
   program outside LordOS isn't stopped by this, and a folder shared with a Linux app or a machine is that app's to write in.
   Tests: `build/fsops-test` (`test_browser_parent`), `tests/doc_evil.sh`.
 - There is no general `remove`.

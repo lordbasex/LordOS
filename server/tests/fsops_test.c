@@ -1383,6 +1383,27 @@ static void test_browser_parent(void) {
     /* Backups' own links */
     path(b, "Down/evil"); CHECK(!symlink(b, a) && fsops_link_browser(a)); unlink(a); path(b, "Down/good"); CHECK(!symlink(b, a) && !fsops_link_browser(a)); unlink(a);
     path(a, "Down/link"); path(b, "Down/evil"); CHECK(!symlink(b, a) && !fsops_link_browser(a)); unlink(a);
+    /* what it leads to is below another folder of that name: the one inside counts all the same, and the one above doesn't */
+    mk("Work/NativeMessagingHosts/Evil"); path(a, ".config/nuevo"); path(b, "Work/NativeMessagingHosts/Evil"); CHECK(!symlink(b, a));
+    path(c, "Work/NativeMessagingHosts/Evil/NativeMessagingHosts/x.json"); CHECK(fsops_protected(c));
+    path(c, "Work/NativeMessagingHosts/Evil/Maker/NativeMessagingHosts"); CHECK(fsops_protected(c));
+    path(c, "Work/NativeMessagingHosts/Evil/plain"); CHECK(!fsops_protected(c)); path(c, "Work/NativeMessagingHosts/x.json"); CHECK(!fsops_protected(c));
+    WAYS("Down/evil", "Work/NativeMessagingHosts/Evil/Maker", 0, BR); unlink(a); wipe("Work");
+    /* out of the home: the system's, where anybody writes, and the person's own that nobody else writes in (another disk) */
+    path(a, "Down/link");
+    CHECK(!symlink("/usr/share", a)); WAYS("Down/link", ".config/nuevo", 1, NULL); unlink(a);
+    CHECK(!symlink("/usr/share/lordos-nothing-here", a)); WAYS("Down/link", ".config/nuevo", 1, NULL); unlink(a);
+    snprintf(b, sizeof b, "/tmp/fsops-out-%d", (int)getpid());
+    CHECK(!symlink(b, a)); WAYS("Down/link", ".config/nuevo", 0, NO);                    /* nothing there, and anybody can make it */
+    CHECK(!mkdir(b, 0700)); WAYS("Down/link", ".config/nuevo", 0, NO); rmdir(b); unlink(a);
+    const char *own = getenv("XDG_RUNTIME_DIR");
+    if (geteuid() && own && !strncmp(own, "/run/user/", 10) && snprintf(b, sizeof b, "%s/fsops-own-%d", own, (int)getpid()) < (int)sizeof b && !mkdir(b, 0700)) {
+        snprintf(c, sizeof c, "%.200s/NativeMessagingHosts", b);
+        CHECK(!symlink(b, a)); WAYS("Down/link", ".config/nuevo", 1, NULL);
+        CHECK(!mkdir(c, 0700)); WAYS("Down/link", ".config/nuevo", 0, BR); rmdir(c);
+        CHECK(!chmod(b, 0777)); WAYS("Down/link", ".config/nuevo", 0, NO);
+        rmdir(b); WAYS("Down/link", ".config/nuevo", 0, NO); unlink(a);
+    } else printf("fsops-test: a link to the person's own folder out of the home skipped: needs XDG_RUNTIME_DIR and not root\n");
     /* ~/.config itself a link elsewhere: it is where it really is */
     path(a, ".config"); path(b, "dots"); CHECK(!rename(a, b) && !symlink(b, a));
     WAYS("Down/evil", "dots/nuevo", 0, BR); WAYS("Down/good/one", "dots/nuevo", 1, NULL);
