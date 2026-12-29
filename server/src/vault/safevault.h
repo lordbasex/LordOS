@@ -42,5 +42,6 @@ int  safevault_ctl(const char *op, const Vj *j, VMsg *m);      /* safe-device, s
 int  safevault_fd(void);                                       /* readable: safevault_dispatch() (vault.c's loop) */
 void safevault_dispatch(void);
 int  safevault_uses_key(void);                                 /* a safe is talking to a security key now */
+int  vault_uses_key(void);                                     /* the vault itself is, vault.c */
 
 #endif
