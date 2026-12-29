@@ -46,7 +46,9 @@ if (typeof globalThis !== 'undefined') {
     // Passwords' own window, where the vault is opened with the password or the security key: the browser has no part in it
     const from = wm.focused();
     // …at the vault that browser uses, by the number lord-server gives it. The browser says nothing about vaults
-    if (m.browser && Number.isInteger(m.vault)) wm.open('passwords', { args: { asked: { no: m.vault, browser: oneLine(m.browser), nonce: `${Date.now()}-${++asks}` } } });
+    // (here: the person was already in Passwords, maybe about to type: then it is only said there which vault is asked for)
+    const at = windows.get().find((w) => w.id === from), here = (isolatedAppOf(at) || appOfWindow(at)) === 'passwords';
+    if (m.browser && Number.isInteger(m.vault)) wm.open('passwords', { args: { asked: { no: m.vault, browser: oneLine(m.browser), here, nonce: `${Date.now()}-${++asks}` } } });
     else launchApp('passwords');
     if (!m.browser) return;
     opening.set({ from, browser: oneLine(m.browser), host: oneLine(String(m.origin || '').replace(/^https:\/\//, '')), vaults: m.vaults });

@@ -2,7 +2,7 @@
 // linking it (sdk/webpwprompt.jsx, apps/passwords/Browsers.jsx, docs/PASSWORDS-BROWSER.md), over made-up ones:
 //   1 which vault    2 the same, a locked one chosen    3 the six digits    4 the browsers and their vaults    5 unlinking one whose vault is locked
 //   6 a browser asks and its vault is locked    7 a new password for a vault with a browser linked
-//   10 that vault isn't in the list any more
+//   10 that vault isn't in the list any more    11 asked while the person is in Passwords    12 …and while they type
 //   8 what lord-server says of the browsers can't be read    9 one stopped being linked by itself
 // And without a picture: an unlinking that fails leaves the row and says so; one that is done takes it; a new name
 (function () {
@@ -126,13 +126,47 @@
     sdk.wm.setFrame(w, { x: 40, y: 60, w: 760, h: 600 }); await sleep(500);
     // the window is at another vault: it goes to the one lord-server names, and only when nothing is half done
     const at1 = (v) => has(P('vaults.openIt', { name: v.title }));
-    const asks = (vault, vaults) => globalThis.__lordWebpw({ ev: 'open', browser: 'Chrome', vault, origin: 'https://www.example.com', vaults });
+    // from: another window in front, as the browser's is; not from: the person is in Passwords already
+    let c = 0;
+    const asks = (vault, vaults, from = true) => { if (from) { if (!c) c = sdk.wm.open('calculator'); else sdk.wm.focus(c); } globalThis.__lordWebpw({ ev: 'open', browser: 'Chrome', vault, origin: 'https://www.example.com', vaults }); };
+    const type = (text) => { for (const x of text) globalThis.__lordKey(1, 1, x, x, '', 0); };
+    const said = () => has(P('web.open.locked', { browser: 'Chrome', vault: work.title }));
     await press(main.title);
     await wait('at another vault', () => at1(main) && !at1(work));
+    // while a password or a PIN is being typed, the vault under it doesn't change: it is said which one is asked for
+    asks(1, [face(work)], false);
+    await sleep(1200);
+    step('the person is in Passwords: it stays, and says which', at1(main) && at1(work) && said());
+    globalThis.__lordWebpw({ ev: 'opened' });
+    await shot(11, 'asked while there');
+    await press(P('vaults.openIt', { name: work.title }), true);
+    await wait('its button goes there', () => at1(work) && !at1(main) && !said());
+    await press(P('vaults.all')); await press(main.title);
+    await wait('back at the other', () => at1(main) && !at1(work));
+    { const f = ids(P('unlock.password')).pop(); if (f) at(f); await sleep(200); type('half'); await sleep(300); }
+    asks(1, [face(work)]);
+    globalThis.__lordWebpw({ ev: 'opened' });
+    await sleep(1200);
+    step('half typed: it stays, and what was typed is there', at1(main) && at1(work) && said() && !has(P('unlock.password')));
+    await shot(12, 'asked while typing');
+    { const f = nodes((n) => n.id && n.id === lord.focused?.()).pop(); if (f) at(f); }
+    for (let i = 0; i < 4; i++) { globalThis.__lordKey(14, 1, 'Backspace', '', 'Backspace', 0); await sleep(60); }
+    await sleep(600);
+    step('and with it erased it doesn\'t go by itself', at1(main) && at1(work));
+    await press(P('vaults.all')); await press(work.title);
+    await wait('opened by the person: nothing more to say', () => at1(work) && !at1(main) && !said());
+    await press(P('vaults.all')); await press(main.title);
+    await wait('at another vault, once more', () => at1(main) && !at1(work));
     asks(1, [face(work)]);
     await wait('its vault is locked', () => has(P('web.open.locked', { browser: 'Chrome', vault: work.title })));
     await wait('and Passwords is at that one', () => at1(work) && !at1(main));
     await shot(6, 'locked');
+    globalThis.__lordWebpw({ ev: 'opened' });
+    V.errors.list = 'failed';
+    asks(7);
+    await sleep(1200);
+    step('the list can\'t be read: it isn\'t said that it was taken out', at1(work) && !has(P('web.ended.removed', { browser: 'Chrome' })) && has(P('vaults.failed')));
+    V.errors = {};
     globalThis.__lordWebpw({ ev: 'opened' });
     asks(7);
     await wait('one that is not in the list: said, and no other is offered', () => has(P('web.ended.removed', { browser: 'Chrome' })) && !at1(work) && !at1(main) && !has(P('vaults.choose')));
@@ -148,7 +182,7 @@
     if (!has(P('edit.save')) && !has(P('save'))) step('writing a new one', false);
     asks(1, [face(work)]);
     await sleep(1200);
-    step('what is being written stays', !at1(work) && has(P('cancel')));
+    step('what is being written stays', !at1(work) && has(P('cancel')) && said());
     globalThis.__lordWebpw({ ev: 'opened' });
     await press(P('cancel'));
     await wait('and when it is closed the window goes there', () => at1(work));

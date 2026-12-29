@@ -61,7 +61,7 @@ export function PlaceChoice({ place, error, onPlace, onOpen }) {
 
 // ---- the bars over the list ----
 
-function Bar({ tone = ORANGE, text, children }) {
+export function Bar({ tone = ORANGE, text, children }) {
   const th = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: th.separator,

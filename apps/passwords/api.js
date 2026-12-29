@@ -24,7 +24,7 @@ export const app = createStore({
   vaults: [],                // the list: { no, title, color, icon, state, open, used, file, folder, disk… }
   order: [],                 // their numbers as they were ordered when the window opened
   view: null,                // 'choose': the start, one button for each; 'gone': the one a browser asked for isn't in the list
-  asked: null,               // { no, browser, at }: the vault a browser waits for (askedFor)
+  asked: null,               // { no, browser, at, here, held, busy }: the vault a browser waits for (askedFor)
   offers: [],                // files opened from outside, waiting for the person's answer (offered)
   vsheet: null,              // { kind: 'add' | 'vaults' | 'remove'… }
   want: null,                // the sheet to open when the vault is: 'settings', 'import'
@@ -250,9 +250,9 @@ export const links = {
 export const several = (s = app.get()) => s.vaults.length > 1;
 export const vaultOf = (no, s = app.get()) => s.vaults.find((v) => v.no === no);
 export const curVault = (s = app.get()) => (several(s) ? vaultOf(s.cur, s) : null);
-export function loadVaults() {
+export function loadVaults(strict) {             // strict: that it couldn't be read is said, not the list of before
   if (!vaultsOk()) return [];
-  try { const l = vaultCall('list').vaults || []; app.set((s) => ({ ...s, vaults: l })); return l; } catch (e) { return app.get().vaults; }
+  try { const l = vaultCall('list').vaults || []; app.set((s) => ({ ...s, vaults: l })); return l; } catch (e) { if (strict) throw e; return app.get().vaults; }
 }
 // An open vault's name, color and icon are the ones in its file, which another computer or program may have changed: the list goes
 // after them, unless the person gave this one a name only for here (typed)
@@ -331,17 +331,24 @@ function offered(o) {
   app.set((s) => (s.offers.length >= 5 || s.offers.some((x) => x.key === q.key || (x.listed < 0 && x.name === q.name && x.folder === q.folder && x.why === q.why)) ? s : { ...s, offers: [...s.offers, q] }));
 }
 // A browser waits for its vault to be opened (sdk/webpwprompt.jsx): the window goes to that one, whose number lord-server gives, and to no
-// other. Not over something half done: when that is saved or closed (index.jsx), if the browser still waits
-const ASKED_MS = 170000;                       // webpw.c PERSON_S
+// other. Not over something half done: when that is saved or closed (index.jsx), if the browser still waits. And never while the person is
+// opening a vault here: what they are typing, a security key's PIN above all, would go to another one. Then the window stays as it is, for
+// good, and a line says which vault the browser asks for (AskedBar): going there is their own press
+export const forms = new Set();                // the forms that open or make a vault: each says whether it is being used
+const formInUse = () => app.get().touch || [...forms].some((used) => used());
+export const ASKED_MS = 170000;                       // webpw.c PERSON_S
 export function askedFor(a) {
   if (!a || typeof a !== 'object' || !Number.isInteger(a.no) || a.no < 0 || !a.nonce || heard.has(String(a.nonce))) return;
   heard.add(String(a.nonce));
-  app.set((s) => ({ ...s, asked: { no: a.no, browser: shown(a.browser, 60), at: Date.now() }, view: s.view === 'gone' ? null : s.view }));
+  app.set((s) => ({ ...s, asked: { no: a.no, browser: shown(a.browser, 60), at: Date.now(), here: !!a.here }, view: s.view === 'gone' ? null : s.view }));
 }
-export function goToAsked() {
-  const a = app.get().asked;
-  if (!a || Date.now() - a.at > ASKED_MS) { app.set((s) => ({ ...s, asked: null })); return; }
-  const l = loadVaults(), there = l.some((v) => v.no === a.no) || (!l.length && a.no === 0);
+export function goToAsked(pressed) {
+  const { asked: a, cur, view } = app.get();
+  if (!a || Date.now() - a.at > ASKED_MS || (a.no === cur && !view && curVault())) { app.set((s) => ({ ...s, asked: null })); return; }
+  if (!pressed && (a.here || formInUse())) { app.set((s) => ({ ...s, asked: { ...a, held: true } })); return; }
+  let l;
+  try { l = loadVaults(true); } catch (e) { app.set((s) => ({ ...s, asked: null })); toast(errorText(e.code), 'warn'); return; }      // not read: it isn't known whether it was taken out
+  const there = l.some((v) => v.no === a.no) || (!l.length && a.no === 0);
   app.set((s) => ({ ...s, asked: there ? null : a, view: there ? s.view : 'gone' }));
   if (there) goTo(a.no).catch((e) => toast(errorText(e.code)));
 }

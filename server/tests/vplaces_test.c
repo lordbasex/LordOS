@@ -158,7 +158,7 @@ static void test_look(void) {
     ok(used(1) == was && used(0) > was, "one a browser asked for doesn't count as used");
     vplace_used(1);
     ok(used(1) > used(0), "opened by the person afterwards, it does");
-    vplace_asked(0, -1); vplace_used(0);
+    vplace_asked(0, 60); vplace_asked(0, 0); vplace_used(0);
     ok(used(0) > used(1), "and so does one the browser stopped waiting for");
 }
 

@@ -7,8 +7,8 @@
 // lord-vault from the fields; this code holds a count and a handle.
 import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, Segmented, Dropdown, print, fs, useNarrow, t } from '@lordos/sdk';
 import * as React from 'react';
-import { useEffect, useState } from 'react';
-import { app, req, reqSecret, reqOf, reqSecretOf, PLAIN, refreshStatus, errorText, toast, appMode, placesOk, askPlace, attachKey, curVault, vsheet, nextOffer } from './api.js';
+import { useEffect, useRef, useState } from 'react';
+import { app, req, reqSecret, reqOf, reqSecretOf, PLAIN, refreshStatus, errorText, toast, appMode, placesOk, askPlace, attachKey, curVault, vsheet, nextOffer, forms } from './api.js';
 import { vaultNames } from './templates.js';
 import { PlaceChoice, useSuggested } from './VaultFile.jsx';
 import { StrengthBar, Hint, Warning, FilePicker, Label, Check, RED, fileReq, fileName } from './ui.jsx';
@@ -75,6 +75,13 @@ function Shell({ children, wide, picker, back }) {
   );
 }
 
+// What a browser asks for doesn't change the vault under a form that is being used (api.js goToAsked). Read when it matters, not when drawn
+function useInUse(used) {
+  const now = useRef(used);
+  now.current = used;
+  useEffect(() => { const f = () => now.current(); forms.add(f); return () => forms.delete(f); }, []);
+}
+
 // ---- unlock ----
 
 // The form that opens a vault: this one, another, its last copy, or again to show who is there. prep: what lord-vault is told
@@ -95,16 +102,18 @@ export function UnlockForm({ prep, methods, button, onDone, sheet, no = app.get(
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [ms, setMs] = useState(null);
+  const opening = useRef(false);
+  useInUse(() => !!(opening.current || pw.filled || rec.filled || pin.filled || keyfile || picking || prep));
   useEffect(() => { setMethod(first); }, [first]);
   const go = async () => {
-    setErr(''); setBusy(true);
+    setErr(''); setBusy(true); opening.current = true;
     app.set((s) => ({ ...s, touch: false }));
     try {
       const args = { method };
       const native = pw.native, fields = {};      // native: the fields' handles, for the session to read; else their text
       let files;
       if (method === 'keyfile' || method === 'passkey') {
-        if (!keyfile) { setBusy(false); setErr(t('passwords.unlock.needKeyfile')); return; }     // (nothing typed is used yet)
+        if (!keyfile) { setBusy(false); opening.current = false; setErr(t('passwords.unlock.needKeyfile')); return; }     // (nothing typed is used yet)
         files = fileReq([keyfile, 'r']);
       }
       if (prep) await reqOf(no, 'prepare', prep);
@@ -121,7 +130,7 @@ export function UnlockForm({ prep, methods, button, onDone, sheet, no = app.get(
       onDone?.();
     } catch (e) { setErr(errorText(e.code)); pw.clear(); rec.clear(); pin.clear(); if (prep) reqOf(no, 'prepare', { what: '' }).catch(() => {}); }
     if (keyfile && typeof keyfile !== 'string') setKeyfile('');     // an fd is used up: pick it again
-    setBusy(false);
+    setBusy(false); opening.current = false;
     app.set((s) => ({ ...s, touch: false }));
   };
   const opts = ['password', 'passkey', 'keyfile', 'fido', 'recovery'].filter(has).map((m) => [m, t(`passwords.method.${m}`)]);
@@ -225,6 +234,7 @@ export function CreateView() {
   const [picking, setPicking] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  useInUse(() => busy || pw.filled || pw2.filled || pin.filled || picking);
   const [recovery, setRecovery] = useState(null);
   const places = placesOk();
   const [place, setPlace, placeErr] = useSuggested(places);

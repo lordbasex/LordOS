@@ -1948,7 +1948,7 @@ void vplace_used(unsigned no) {
     }
     pthread_mutex_unlock(&lmu);
 }
-void vplace_asked(unsigned no, int secs) { pthread_mutex_lock(&lmu); Vp *v = vp_of(no); if (v) v->asked = time(NULL) + secs; pthread_mutex_unlock(&lmu); }
+void vplace_asked(unsigned no, int secs) { pthread_mutex_lock(&lmu); Vp *v = vp_of(no); if (v) v->asked = secs > 0 ? time(NULL) + secs : 0; pthread_mutex_unlock(&lmu); }
 int vplace_known(unsigned no) { pthread_mutex_lock(&lmu); Vp *v = vp_of(no); int r = v != NULL; pthread_mutex_unlock(&lmu); return r; }
 int vplace_is_fresh(unsigned no) { pthread_mutex_lock(&lmu); Vp *v = vp_of(no); int r = v && v->fresh; pthread_mutex_unlock(&lmu); return r; }
 int vplace_copy_of(unsigned no) { pthread_mutex_lock(&lmu); Vp *v = vp_of(no); int r = v ? v->same : -1; pthread_mutex_unlock(&lmu); return r; }

@@ -10,7 +10,7 @@ import {
   hasTextFocus, direction, wm, t, vaultAvailable, ContextMenu, useSidebar, useNarrow, SidebarToggle, SidebarOverlay, safesListed, useSafeRows, SafeGlyph,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { app, req, refreshStatus, wireEvents, reload, reloadLogin, keepCopy, toast, errorText, start, several, curVault, vaultsOk, vsheet, offers, askedFor, goToAsked, lockAll } from './api.js';
+import { app, req, refreshStatus, wireEvents, reload, reloadLogin, keepCopy, toast, errorText, start, several, curVault, vaultsOk, vsheet, offers, askedFor, goToAsked, vaultOf, ASKED_MS, lockAll } from './api.js';
 import { allCategories, builtinById, catName } from './templates.js';
 import { CatIcon, EntryIcon, Overlays } from './ui.jsx';
 import { VaultGlyph as Glyph } from '@lordos/sdk';
@@ -20,7 +20,7 @@ import { SecurityView, CodesView } from './Security.jsx';
 import { GeneratorSheet } from './Generator.jsx';
 import { SettingsSheet, ImportSheet, ExportSheet, CategorySheet, TagSheet } from './Settings.jsx';
 import { MailKeyImportSheet } from './MailKeys.jsx';
-import { VaultBars, OfferBar, MergeSheet, OpenSheet, WaysSheet, ConvertSheet } from './VaultFile.jsx';
+import { Bar, VaultBars, OfferBar, MergeSheet, OpenSheet, WaysSheet, ConvertSheet } from './VaultFile.jsx';
 import { SafesView } from './Safes.jsx';
 import { Chooser, Switcher, VaultSheets, titleOf } from './Vaults.jsx';
 import { canMove } from './Move.jsx';
@@ -178,7 +178,25 @@ function useWidth(ref, initial) {
 // ---- window ----
 
 // the sheets of the several vaults go apart: they stay while the window goes from one to another
-export default function App() { return <><Passwords /><VaultSheets /></>; }
+export default function App() { return <><AskedBar /><Passwords /><VaultSheets /></>; }
+
+// A browser waits for a vault, and the window stayed at the one the person is in (api.js goToAsked): which it is, and the way there
+function AskedBar() {
+  const { asked: a, view, cur } = useStore(app);
+  const v = a && vaultOf(a.no), on = !!a && (a.held || a.busy) && view !== 'gone';
+  useEffect(() => {
+    if (!on) return undefined;
+    if (cur === a.no && !view) { app.set((s) => ({ ...s, asked: null })); return undefined; }
+    const timer = setTimeout(() => app.set((s) => ({ ...s, asked: null })), Math.max(0, a.at + ASKED_MS - Date.now()));
+    return () => clearTimeout(timer);
+  }, [on, a, cur, view]);
+  if (!on) return null;
+  return (
+    <Bar tone="#0a84ff" text={v ? t('passwords.web.open.locked', { browser: a.browser, vault: titleOf(v) }) : t('passwords.web.ended.removed', { browser: a.browser || '?' })}>
+      {v && !a.busy ? <Button small label={t('passwords.vaults.openIt', { name: titleOf(v) })} onClick={() => goToAsked(true)} /> : null}
+    </Bar>
+  );
+}
 
 function Passwords() {
   const th = useTheme();
@@ -207,7 +225,11 @@ function Passwords() {
   useEffect(() => { offers(win?.args?.offers); }, [win?.args?.offers]);      // a file opened from outside: it is asked about (Vaults.jsx)
   useEffect(() => { askedFor(win?.args?.asked); }, [win?.args?.asked]);      // a browser waits for its vault
   const busy = !!(editing || sheet || st.vsheet || st.hold);
-  useEffect(() => { if (st.asked && st.view !== 'gone' && !busy) goToAsked(); }, [st.asked, busy]);
+  useEffect(() => {
+    if (!st.asked || st.view === 'gone') return;
+    if (!!st.asked.busy !== busy) app.set((s) => ({ ...s, asked: s.asked && { ...s.asked, busy } }));
+    else if (!busy && !st.asked.held) goToAsked();
+  }, [st.asked, busy]);
   useEffect(() => {
     if (st.phase !== 'unlocked') return;
     req('report', { quiet: true }).then((r) => setIssues(r.weak.length + r.reused.reduce((a, g) => a + g.length, 0) + r.old.length)).catch(() => {});
