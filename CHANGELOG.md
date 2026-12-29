@@ -35,8 +35,27 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Make It Smaller,** in the menu of a closed safe: a new one beside it with the same password and keys, as long as what it holds, and every file compared. The old one is only read, and
     only the person deletes it. Cancel, a sleep or a sign-out stops it at any moment, and nothing half made is left.
 
+### Changed
+
+- **Settings: one menu for the pages inside a section** (docs/SETTINGS-MENUS.md). Each section with pages of its own showed them in its own way: a column
+  for Hands, "‹ Artificial intelligence" over the other pages of AI, and Privacy with all its sections one under another. Now it is one menu, like the
+  Store's: named groups, an icon per row, a count or a word at the end, and a dot for what is in use.
+  - **Privacy** has a row per thing an app can reach, such as Screen, Camera, Microphone, Files and folders or Network, with how many apps each one lists; the
+    camera's and the microphone's have an orange dot while something uses them. What each app is allowed and how it is saved are the same as before.
+  - **Artificial intelligence** has Writing, Sentinela, what Alma can do, and Hands' pages, in one menu. Hands' rows stay out of an AI agent's reach, by mouse
+    and by keyboard, whatever the window's width; it reads none of them.
+  - **The main column** has its icons in one colour and a name over each of its four groups. The icons are LordOS's own (`assets/symbols`, 67).
+  - **With the keyboard:** Tab goes to the menu once, ↑ ↓ Home End move, Enter opens, and Escape in a page goes back to the menu. In a narrow window the menu
+    is the section's first page, with "‹" to go back to it. The mouse's back button goes through the rows visited.
+  - **Notices, buttons and Settings' search open the exact row:** "Blocklists…" in the menu bar opens Privacy › Blocklists, and searching for "camera" opens Privacy
+    › Camera.
+  - **Settings opens at 1000 × 700** when the display has room (it was 880 × 600). A size that the person left is kept.
+
 ### Fixed
 
+- **Settings → Privacy with an Android app that had asked for the camera** didn't open: its page failed. It shows the app's row now.
+- **"Mode" in Privacy's network access** left its text one letter wide in a small window. Its buttons go under the text now.
+- **Passwords: the link from a kept VPN password to Settings** opened no page. It opens Network › VPN.
 - **Half a second after a window opens, what moves no longer skips frames.** A video or an animation could stop for an instant then, more on a slow
   computer: a frame came 47 ms late in one of eight tries on a test computer. LordOS was noting down where the window was and what was open, and told
   some 90 parts of the desktop (the menus, the cube, the keyboard, the widgets…) that the settings had changed, though none of them shows either. Now they aren't told.
