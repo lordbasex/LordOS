@@ -823,9 +823,9 @@ build/droidicon-test: tests/droidicon_test.c src/media/droidiconchk.c src/media/
 # tests/svgicon_test.c: an SVG icon with no answer from lord-media is asked for again, within limits; a refused one isn't
 # (src/media/svgicon.c over the real image cache, a made-up media_job and a made-up clock)
 test: build/svgicon-test
-build/svgicon-test: tests/svgicon_test.c src/media/svgicon.c src/media/svgicon.h src/ui/image.c src/ui/ui.h src/ui/pngcheck.h build/obj/ui/stb.o
+build/svgicon-test: tests/svgicon_test.c src/media/svgicon.c src/media/svgicon.h src/fsops.c src/ui/image.c src/ui/ui.h src/ui/pngcheck.h build/obj/ui/stb.o
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/svgicon_test.c src/media/svgicon.c src/ui/image.c build/obj/ui/stb.o -lm -lpthread
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/svgicon_test.c src/media/svgicon.c src/fsops.c src/ui/image.c build/obj/ui/stb.o -lm -lpthread
 	./$@ || { rm -f $@; exit 1; }
 # tests/thrstack_test.c: a worker thread that overflows its stack still runs the SA_ONSTACK crash handler (src/thrstack.c)
 test: build/thrstack-test

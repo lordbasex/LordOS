@@ -29,7 +29,7 @@ build/failing/safe-vault-fail: tests/safe_vault_fail.c $(SAFE_VE_SRC) tests/vaul
 	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -Itests -o $@ tests/safe_vault_fail.c $(filter-out tests/safe_vault_e2e.c,$(SAFE_VE_SRC)) build/obj/vault/monocypher.o -lpthread -lm
 test: build/failing/safe-vault-fail
 # lord-server's side with a pretend lord-vault and root: hostile answers, and the lock, sleep and sign-out in the middle
-SAFE_SRV_SRC := tests/safe_srv_test.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safeconf.c src/sec/json.c
+SAFE_SRV_SRC := tests/safe_srv_test.c tests/fsfar_here.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safeconf.c src/sec/json.c
 build/safe-srv-test: $(SAFE_SRV_SRC) $(wildcard src/safe/*.h) src/disk/safedm.h src/vault/vclient.h src/admin.h src/disk/saferoom.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DSAFE_GROWS_TEST -DSAFE_FILE_MS=300 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ $(SAFE_SRV_SRC) -lpthread
@@ -79,8 +79,8 @@ build/safe-copy-test: tests/safe_copy_test.c src/safe/safecopy.c src/safe/safere
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-copy-test
 # every moment (a lock, a sleep, both, Cancel, eject, idle, a sign-out, lord-server killed) at every step of every request, with every ending
-build/safe-moments-test: tests/safe_moments_test.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safeconf.c src/sec/json.c $(wildcard src/safe/*.h) src/disk/safedm.h src/vault/vclient.h src/admin.h src/disk/saferoom.h
+build/safe-moments-test: tests/safe_moments_test.c tests/fsfar_here.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safeconf.c src/sec/json.c $(wildcard src/safe/*.h) src/disk/safedm.h src/vault/vclient.h src/admin.h src/disk/saferoom.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DSAFE_GROWS_TEST -DRETRY_MS=8 -o $@ tests/safe_moments_test.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safeconf.c src/sec/json.c -lpthread
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DSAFE_GROWS_TEST -DRETRY_MS=8 -o $@ tests/safe_moments_test.c tests/fsfar_here.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safeconf.c src/sec/json.c -lpthread
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-moments-test

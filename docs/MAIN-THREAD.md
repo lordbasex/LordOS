@@ -388,7 +388,7 @@ is stuck for ever. GitHub #698 was that: Files draws the last listing of a share
 path (`realpath`, to refuse Android's private icons, `media/droidicon.c`), and with the other computer asleep the whole desktop waited there. In a
 headless session with a share that sleeps for 10 s (`tests/files_deadshare.sh`) the desktop stood still 10,643 ms.
 
-So no call of the main thread touches such a path by itself. `server/src/fsops.c` has the calls that do (`fsfar_*`):
+So the main thread doesn't touch such a path by itself (what is left: "What remains"). `server/src/fsops.c` has the calls that do (`fsfar_*`):
 
 - **Which paths are far is known without asking.** The mount table (`/proc/self/mountinfo`, read again only when the kernel says that it
   changed) and the links on the way, followed by hand and stopping before the first name on a far mount (`fsfar_mount`).
@@ -461,6 +461,8 @@ above; what the Text Editor, Photos and Files' preview open is read with `fs.rea
 
 ## What remains
 
+- (0.8.10.6) On another computer that stops answering, the main thread would still wait for a machine whose library folder is there
+  (`js_vm.c` reads its files directly), and for the copy that is kept of a LordOS package installed from there, if it stops answering between the two.
 - Creating or opening a file still happens on the main thread in a few places: the portal's screenshots (`ui/portalshot.c`, in Pictures) and a
   machine's recording (`js_vm.c`), both in the home folder; what an isolated app saves through a file it picked (`brokersrv_open_picked`: Mail
   and Passwords when they run isolated); the folder an archive is extracted to; and opening a file with the Player, a thumbnail, a poster or

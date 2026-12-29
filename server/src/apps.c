@@ -673,7 +673,7 @@ static int grant_ok(const char *path) {
                                            ".pam_environment", ".gitconfig", ".ssh", ".gnupg", NULL };
     for (int i = 0; startup[i]; i++) if (!strcmp(base, startup[i])) return 0;
     struct stat st;
-    if (fsfar_lstat(path, &st)) return errno != EHOSTDOWN;          /* no answer isn't a yes */
+    if (fsfar_lstat(path, &st)) return fsfar_nothing_there();       /* no answer isn't a yes */
     return !(S_ISREG(st.st_mode) && st.st_nlink > 1);                /* maybe another name of one of those */
 }
 

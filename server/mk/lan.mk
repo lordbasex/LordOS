@@ -54,7 +54,7 @@ build/vfs-rescue-test: $(VFS_RESCUE_SRC) src/lan/rconnect_cache.h src/cloud/vfsr
 	./$@ || { rm -f $@; exit 1; }
 
 # Connect to Server's real mount for tests/rconnect_cross_e2e.py: two servers, neither gets the other's (a tool, needs rclone)
-RCONNECT_CLI_SRC := tests/rconnect_cli.c src/lan/rconnect.c src/lan/rconnect_run.c src/lan/rconnect_pure.c src/lan/rconnect_cache.c src/cloud/vfsrescue.c src/cloud/cloud_pure.c src/pkg/crypto.c src/sec/json.c src/sec/cgroup.c src/sec/sandbox.c src/doc/wire.c
+RCONNECT_CLI_SRC := tests/rconnect_cli.c tests/fsfar_here.c src/lan/rconnect.c src/lan/rconnect_run.c src/lan/rconnect_pure.c src/lan/rconnect_cache.c src/cloud/vfsrescue.c src/cloud/cloud_pure.c src/pkg/crypto.c src/sec/json.c src/sec/cgroup.c src/sec/sandbox.c src/doc/wire.c
 build/rconnect-cli: $(RCONNECT_CLI_SRC) $(wildcard src/lan/*.h) src/cloud/vfsrescue.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ $(RCONNECT_CLI_SRC) -lpthread -lm
