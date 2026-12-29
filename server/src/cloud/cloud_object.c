@@ -25,7 +25,7 @@ const char *co_why(const char *m) {
     if (strstr(m, "object not found") || strstr(m, "directory not found")) return "gone";
     if (!strcmp(m, "not running") || !strcmp(m, "no answer")) return "network";
     /* asked too often is not a full account, although some say "quota" for both */
-    if (strstr(m, "rateLimit") || strstr(m, "rate limit") || strstr(m, "429") || strstr(m, "Too Many Requests")) return "network";
+    if (strstr(m, "ateLimit") || strstr(m, "ate limit") || strstr(m, "ate Limit") || strstr(m, "429") || strstr(m, "Too Many Requests")) return "network";
     for (int i = 0; full[i]; i++) if (strstr(m, full[i])) return "full";
     for (int i = 0; again[i]; i++) if (strstr(m, again[i])) return "signin";
     const char *c = cloud_failure_code(m);
@@ -206,7 +206,8 @@ static int (*folder_fn)(unsigned, char *, size_t);
 void co_set_folder(int (*fn)(unsigned no, char *out, size_t n)) { folder_fn = fn; }
 const char *co_file(int which) { static const char *const f[] = { "out.kdbx", "in.kdbx", "back.kdbx" }; return which >= CO_OUT && which <= CO_BACK ? f[which] : NULL; }
 
-/* the vault's folder, open, and its path for rclone, which is the same one: nobody else can write in it, and no link is followed */
+/* the vault's folder, open, and its path for rclone, which is the same one, and no link is followed. That vault's lord-vault
+ * can write in it too, and all it has is that vault's: what comes is checked again by its bytes, and what goes is read back from the account */
 static int folder(unsigned no, char *dir, size_t n) {
     struct stat a, b;
     if (!folder_fn || folder_fn(no, dir, n) || dir[0] != '/') return -1;
