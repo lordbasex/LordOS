@@ -14,6 +14,7 @@ stream() { is "$1x$2: $3 pictures, right, about 30 a second" sh -c "$C stream $1
 id=$(basename "$(dirname "$(grep -lx 0x1570 /sys/bus/pci/devices/*/device)")")
 unbind() { echo "$id" > $DRV/unbind; }
 bind() { echo "$id" > $DRV/bind; }
+again() { echo 1 > /sys/bus/pci/devices/$id/remove; sleep 1; echo 1 > /sys/bus/pci/rescan; sleep 3; }
 nap() { echo 0 > /sys/class/rtc/rtc0/wakealarm; echo "+4" > /sys/class/rtc/rtc0/wakealarm; echo mem > /sys/power/state; }
 V=$(dpkg-query -W -f '${Version}' $P 2>/dev/null)
 PH=$(cat /data/phase)
@@ -147,6 +148,8 @@ fault-10 | fault-11 | fault-12 | fault-23 | fault-24 | fault-25 | fault-27 | fau
         not "taken off and on again, it doesn't start: it can't be reset" bind
         is "the log says why" said "can't be reset .*; it stays off until the computer restarts"
         not "nor the next time" bind
+        again; not "nor when it is removed and found again" test -e $DRV/$id
+        is "and the log says why" [ "$(grep -c "can't be reset (" /tmp/dmesg)" = 4 ]
         not "there is no camera" test -e /dev/video0
         not "and the driver stays" rmmod $M ;;
     *)
@@ -161,6 +164,11 @@ fault-10 | fault-11 | fault-12 | fault-23 | fault-24 | fault-25 | fault-27 | fau
         nap; sleep 4
         is "after sleep it is reset too" [ "$(grep -c 'has been reset' /tmp/dmesg)" = 2 ]
         is "and there is a camera" test -c /dev/video0
+        # removed and found again it is another device for the kernel, and the same chip
+        timeout -k 2 40 $C dqwait 90 > /tmp/s 2>&1
+        not "given up once more, the driver can't be unloaded" rmmod $M
+        again; is "removed and found again it is reset" [ "$(grep -c 'has been reset' /tmp/dmesg)" = 3 ]
+        is "and there is a camera again" test -c /dev/video0
         i=0         # the driver is taken off before, while and after it is given up
         while [ $i -lt 20 ]; do
             timeout -k 2 20 $C dqwait 60 > /tmp/s 2>&1 & s=$!

@@ -21,7 +21,8 @@ d509c9cedd94fb1586f137e4a44b5a97b41b890a1a1b80a49c1c39a82d876a19  upstream/0001-
 # 10,1, but the original has no licence, so its code can't be used, nor that of projects made from it. LordOS worked in steps:
 # one reader studied everything public, those projects too, and wrote down facts only; the writer of this driver worked from
 # that text and never opened the projects; somebody else then traced each fact to the pages below (2026-12-29). The writer
-# has not opened those links either. In 3, 13, 14 and 15:
+# has not opened those links either. On 2026-12-29 a search showed the writer of lordos-mac-camera some lines of other
+# people's sound-codec sources; of this driver that writer had only touched notices, and doesn't write it. In 3, 13, 14 and 15:
 #   P  codec dumps in public bug reports             D  the MAX98357B's datasheet
 #   R  the reader's own reasoning
 #    Only facts were taken from the pages below: ids, register values, an interval, a cause. "No licence" is said where

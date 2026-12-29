@@ -90,7 +90,7 @@ index ec43053..c953f62 100644
  extern void fthd_buffer_queued_handler(struct fthd_private *dev_priv, u32 offset);
  extern struct iommu_obj *iommu_allocate_sgtable(struct fthd_private *dev_priv, struct sg_table *);
 diff --git a/fthd_hw.c b/fthd_hw.c
-index f651bd9..6f0952d 100644
+index 4a0bde3..de395a2 100644
 --- a/fthd_hw.c
 +++ b/fthd_hw.c
 @@ -738,6 +738,8 @@ int fthd_hw_init(struct fthd_private *dev_priv)

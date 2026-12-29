@@ -14,34 +14,38 @@ that stopped when it was told starts as always, with no reset.
 The kernel's reset by power state (D3hot and back) is not used: it comes before the bus's in its list, and says that it worked
 whether the chip obeyed or not.
 
+Any camera is taken for the one that was cut off. One that is removed and found again through sysfs is another pci_dev, and
+would have got its access back without a reset. The bridge is not waited for, because the kernel takes it before the device,
+whose lock is already held here: if somebody else has it, this start is refused and the next one tries again.
+
 Signed-off-by: Federico Pereira <lord.basex@gmail.com>
 ---
- fthd_drv.c | 59 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ fthd_drv.c | 70 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
  fthd_drv.h |  4 ++++
  fthd_hw.c  |  1 +
- 3 files changed, 64 insertions(+)
+ 3 files changed, 75 insertions(+)
 
 diff --git a/fthd_drv.c b/fthd_drv.c
-index 20c0a9c..be9832c 100644
+index 20c0a9c..0c96bc1 100644
 --- a/fthd_drv.c
 +++ b/fthd_drv.c
-@@ -374,6 +374,61 @@ static void fthd_stop_firmware(struct fthd_private *dev_priv)
+@@ -374,6 +374,72 @@ static void fthd_stop_firmware(struct fthd_private *dev_priv)
  	isp_powerdown(dev_priv);
  }
  
 +/*
-+ * The camera that was given up (fthd_give_up): nobody knows that it has stopped,
-+ * only that it can't reach the memory. There is one in a Mac. The module stays in
-+ * memory while there is one, because unloading it would forget this.
++ * A camera was given up (fthd_give_up): nobody knows that it has stopped, only
++ * that it can't reach the memory. Not which one: there is one in a Mac, and one
++ * that is removed and found again (sysfs) is another pci_dev, perhaps with
++ * another address, but the same chip. The module stays in memory meanwhile,
++ * because unloading it would forget this.
 + */
-+static struct pci_dev *fthd_unclean;
++static atomic_t fthd_unclean = ATOMIC_INIT(0);
 +
-+void fthd_remember_unclean(struct pci_dev *pdev)
++void fthd_remember_unclean(void)
 +{
-+	if (cmpxchg(&fthd_unclean, NULL, pdev))
-+		return;
-+	pci_dev_get(pdev);
-+	__module_get(THIS_MODULE);
++	if (!atomic_xchg(&fthd_unclean, 1))
++		__module_get(THIS_MODULE);
 +}
 +
 +/*
@@ -54,17 +58,29 @@ index 20c0a9c..be9832c 100644
 +	struct pci_dev *bridge = pci_upstream_bridge(pdev);
 +	int ret;
 +
-+	if (READ_ONCE(fthd_unclean) != pdev)
++	if (!atomic_read(&fthd_unclean))
 +		return 0;
 +
-+	/* Not pci_reset_function(): the driver core already holds the lock of
-+	 * the device, here and after sleep. And not by putting it to sleep and
-+	 * waking it up, which the kernel would try before its bus: that is one
-+	 * more thing asked of a chip that doesn't do what it is told, and the
-+	 * kernel can't tell whether it did it. */
++	/*
++	 * Not by putting it to sleep and waking it up, which the kernel would
++	 * try before its bus: that this resets a chip is only deduced from a
++	 * bit that it doesn't set. A function level reset can't be checked from
++	 * here either, but a chip only has it if it says so, and then it has to
++	 * drop every request it had pending. This one hasn't kept its word about
++	 * stopping, but that was its firmware, and this isn't the firmware's.
++	 */
 +	pdev->dev_flags |= PCI_DEV_FLAGS_NO_PM_RESET;
-+	if (bridge)
-+		pci_cfg_access_lock(bridge);
++
++	/*
++	 * Not pci_reset_function(): the driver core already holds the lock of
++	 * the device, here and after sleep. The kernel takes the bridge first
++	 * and then the device, so the bridge can't be waited for here.
++	 */
++	if (bridge && !pci_cfg_access_trylock(bridge)) {
++		dev_err(&pdev->dev,
++			"the camera was cut off and can't be reset now, its bridge is in use; it stays off until the driver is started again\n");
++		return -EAGAIN;
++	}
 +	pci_cfg_access_lock(pdev);
 +	ret = pci_reset_function_locked(pdev);
 +	pci_cfg_access_unlock(pdev);
@@ -78,16 +94,15 @@ index 20c0a9c..be9832c 100644
 +	}
 +
 +	dev_info(&pdev->dev, "the camera was cut off; it has been reset\n");
-+	WRITE_ONCE(fthd_unclean, NULL);
-+	pci_dev_put(pdev);
-+	module_put(THIS_MODULE);
++	if (atomic_xchg(&fthd_unclean, 0))
++		module_put(THIS_MODULE);
 +	return 0;
 +}
 +
  /* The other way round from fthd_pci_init() */
  static void fthd_pci_exit(struct fthd_private *dev_priv)
  {
-@@ -444,6 +499,10 @@ static int fthd_pci_init(struct fthd_private *dev_priv)
+@@ -444,6 +510,10 @@ static int fthd_pci_init(struct fthd_private *dev_priv)
  		return ret;
  	}
  
@@ -99,7 +114,7 @@ index 20c0a9c..be9832c 100644
  	pci_disable_link_state(pdev, PCIE_LINK_STATE_L0S | PCIE_LINK_STATE_L1 |
  			       PCIE_LINK_STATE_CLKPM);
 diff --git a/fthd_drv.h b/fthd_drv.h
-index c91ffd2..e8ee3bc 100644
+index c91ffd2..92e25b9 100644
 --- a/fthd_drv.h
 +++ b/fthd_drv.h
 @@ -147,4 +147,8 @@ struct fthd_private {
@@ -108,18 +123,18 @@ index c91ffd2..e8ee3bc 100644
  
 +/* fthd_drv.c: this camera may be working still, and must be reset before it is
 + * used again */
-+void fthd_remember_unclean(struct pci_dev *pdev);
++void fthd_remember_unclean(void);
 +
  #endif
 diff --git a/fthd_hw.c b/fthd_hw.c
-index e8950d9..f651bd9 100644
+index e8950d9..4a0bde3 100644
 --- a/fthd_hw.c
 +++ b/fthd_hw.c
 @@ -660,6 +660,7 @@ void fthd_give_up(struct fthd_private *dev_priv)
  	struct fw_channel **channels;
  	int i;
  
-+	fthd_remember_unclean(dev_priv->pdev);
++	fthd_remember_unclean();
  	fthd_cut_off(dev_priv);
  
  	/* The interrupt work runs before there is a queue */

@@ -48,7 +48,7 @@ index c953f62..c3a9c33 100644
  #ifndef FTHD_BUFFER_H
  #define FTHD_BUFFER_H
 diff --git a/fthd_drv.c b/fthd_drv.c
-index 32fc138..5c08c70 100644
+index 345a1d8..194edcd 100644
 --- a/fthd_drv.c
 +++ b/fthd_drv.c
 @@ -5,6 +5,9 @@
@@ -62,7 +62,7 @@ index 32fc138..5c08c70 100644
  
  #include <linux/delay.h>
 diff --git a/fthd_drv.h b/fthd_drv.h
-index e8ee3bc..01ad3ba 100644
+index 92e25b9..1a13722 100644
 --- a/fthd_drv.h
 +++ b/fthd_drv.h
 @@ -5,6 +5,9 @@
@@ -76,7 +76,7 @@ index e8ee3bc..01ad3ba 100644
  
  #ifndef _FTHD_DRV_H
 diff --git a/fthd_hw.c b/fthd_hw.c
-index 6f0952d..49c1e5b 100644
+index de395a2..2e71d49 100644
 --- a/fthd_hw.c
 +++ b/fthd_hw.c
 @@ -5,6 +5,9 @@

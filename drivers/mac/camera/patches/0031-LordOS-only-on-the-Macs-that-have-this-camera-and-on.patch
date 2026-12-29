@@ -13,7 +13,7 @@ Signed-off-by: Federico Pereira <lord.basex@gmail.com>
  1 file changed, 39 insertions(+), 21 deletions(-)
 
 diff --git a/fthd_drv.c b/fthd_drv.c
-index be9832c..32fc138 100644
+index 0c96bc1..345a1d8 100644
 --- a/fthd_drv.c
 +++ b/fthd_drv.c
 @@ -8,6 +8,7 @@
@@ -32,7 +32,7 @@ index be9832c..32fc138 100644
  
  static void fthd_pci_release_mem(struct fthd_private *dev_priv)
  {
-@@ -473,8 +473,6 @@ static void fthd_pci_remove(struct pci_dev *pdev)
+@@ -484,8 +484,6 @@ static void fthd_pci_remove(struct pci_dev *pdev)
  		return;
  	pci_set_drvdata(pdev, NULL);
  
@@ -41,7 +41,7 @@ index be9832c..32fc138 100644
  	/*
  	 * Stops the stream, and every later call of a program that still has
  	 * the camera open gets ENODEV. Such a program keeps dev_priv until it
-@@ -583,6 +581,29 @@ static int fthd_firmware_start(struct fthd_private *dev_priv)
+@@ -594,6 +592,29 @@ static int fthd_firmware_start(struct fthd_private *dev_priv)
  
  }
  
@@ -71,7 +71,7 @@ index be9832c..32fc138 100644
  static int fthd_pci_probe(struct pci_dev *pdev,
  			  const struct pci_device_id *entry)
  {
-@@ -661,8 +682,6 @@ static int fthd_pci_probe(struct pci_dev *pdev,
+@@ -672,8 +693,6 @@ static int fthd_pci_probe(struct pci_dev *pdev,
  	release_firmware(dev_priv->fw);
  	dev_priv->fw = NULL;
  
@@ -80,7 +80,7 @@ index be9832c..32fc138 100644
  	return 0;
  
  fail_firmware:
-@@ -717,21 +736,20 @@ static struct pci_driver fthd_pci_driver = {
+@@ -728,21 +747,20 @@ static struct pci_driver fthd_pci_driver = {
  #endif
  };
  

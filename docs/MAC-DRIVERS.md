@@ -334,7 +334,8 @@ don't send a photo of yourself or Apple's file.
 - **The camera stops and the log says "it is cut off".** The driver saw that the camera didn't obey and took its access to the memory
   away. **Restart the computer** to use it again. (After sleep, or taking the driver off and on, the driver resets the camera and tries
   again. That should work on a Mac, but nobody has seen it: a restart is safer. If it can't be reset the log says "it stays off until the
-  computer restarts".) Until then the driver can't be unloaded. That is on purpose.
+  computer restarts"; if only its bridge was in use, it says so, and starting the driver again is enough.)
+  Until then the driver can't be unloaded. That is on purpose.
 - **The computer doesn't respond after sleep.** If the camera doesn't wake up the driver waits for it, up to 10 seconds three times.
   Wait a whole minute before you force it off.
 - **The computer froze.** Hold the power button until it goes off, and start it. `dmesg` only has the new start; what happened before is in

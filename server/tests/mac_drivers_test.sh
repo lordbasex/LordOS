@@ -56,7 +56,7 @@ for S in tools/iso/mkdeb-mac.sh tools/iso/mkdeb-mac-*.sh; do
 done
 
 echo "files made from somebody else's, with no copy of the original here:"
-for f in audio/cs8409-mac.h bluetooth/hci-bcm-mac.c touchbar/hid-touchbar-mac.c audio12/cs4208-mac.c audio12/desktop/lordos-macbook12.conf audio12/desktop/lordos-macbook12-speaker.conf; do
+for f in audio/cs8409-mac.h bluetooth/hci-bcm-mac.c touchbar/hid-touchbar-mac.c audio12/cs4208-mac.c audio12/cs4208-mac.h audio12/desktop/lordos-macbook12.conf audio12/desktop/lordos-macbook12-speaker.conf; do
     check "$f says that LordOS changed it, and when" 'head -40 "drivers/mac/$f" | grep -qiE "changed by the LordOS contributors, 20[0-9]{2}-[0-9]{2}-[0-9]{2}"'
 done
 check "the packages with pinned files have their patches" '[ -d "$(sh tools/iso/mkdeb-mac-camera.sh "$T" >/dev/null; rm -rf "$T/x"; dpkg-deb -R "$T"/lordos-mac-camera_*.deb "$T/x"; echo "$T"/x/usr/src/*/patches)" ] && [ -d "$(rm -rf "$T/x"; dpkg-deb -R "$T"/lordos-mac-audio_*.deb "$T/x"; echo "$T"/x/usr/src/*/patches)" ]'
