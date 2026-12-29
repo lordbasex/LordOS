@@ -85,7 +85,8 @@ more input sources (0.8.10.3, GitHub #529): the shell then adds `+kbd` at the en
 (`grabNameWithSources` in `sdk/switchermodel.js`, sent again when a source is added or removed in Settings → Keyboard),
 so the key switches the source over a Linux app too, as it did only over LordOS's own apps before. With one source
 nothing is added and the app keeps the key. An app holding the shortcuts (a machine, a remote desktop: `kbi_route` and
-`sdk/kbinhibit.js` are asked first) still gets it.
+`sdk/kbinhibit.js` are asked first) still gets it. On a Japanese keyboard 半角/全角, alone, does the same under the
+same rule (#675).
 
 A Linux app never gets a ❖ combination, so for ❖ the table matters to isolated LordOS apps: without it those
 would receive the key and the theme would act as well. `system_meta_key` in `wl.c` still lists the ❖ keys
