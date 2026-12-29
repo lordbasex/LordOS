@@ -2115,7 +2115,7 @@ int bk_restore_list(const char *machine, const char *id, const char *const *rels
         if (items[i].r == BK_ITEM_COVERED) continue;
         if (out->cancel && *out->cancel) { stopped = 1; break; }
         if (step) step(ud, i);
-        BkRestore one = { .cancel = out->cancel, .key = out->key, .list = &list };
+        BkRestore one = { .cancel = out->cancel, .key = out->key, .view = out->view, .list = &list };
         int r = bk_restore(machine, id, rels[i], base, replace, suffix, &one);
         BkItem *it = &items[i];
         it->r = r > 0 ? 1 : r < 0 || one.errors ? -1 : 0;
