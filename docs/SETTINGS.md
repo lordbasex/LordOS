@@ -500,7 +500,10 @@ it from LordOS would make dpkg ask about it on every package update (or drop the
   without a banner or sound.
 - **What rings is always shown:** while an alarm or the timer sounds (`sdk/alarms.js`, `notifyRinging`), its banner with Stop is on the
   screen whatever Clock's settings, Do Not Disturb or the firewall's "no notifications" say, and newer banners don't push it out. Denied, it
-  isn't kept in the centre. `notify()` has no option for it, and neither themes nor other apps reach it.
+  isn't kept in the centre; and when the minute of sound ends, what those settings hide goes from the screen. It is only for the alarms
+  and the timer of LordOS's own Clock: `notify()` has no option for it, the SDK doesn't export it, a Linux, Flatpak or web app's notice is
+  always filed under its own `linux:` or `lordos-web.` name, and an isolated app or a community theme has neither it nor the alarms
+  (`tests/alarms_ring_scene.mjs`, `tests/cube_community_scene.mjs`, `tests/notify_all_test.mjs`).
 - **Grouping:** several banners from the same app collapse into one with "+N".
 - **Linux apps:** `hw/notifyd.c` serves `org.freedesktop.Notifications` on the session bus
   (spec 1.2: `Notify`, `CloseNotification`, `GetCapabilities`, `GetServerInformation`,

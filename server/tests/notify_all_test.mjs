@@ -115,6 +115,18 @@ eq('nothing to change', A.plan(list(['backup']), 'style', 'banner').ids, []);
   eq('final: a package\'s allow is its permission, both ways', [A.finalFor(pkg, 'allow', 'on'), A.finalFor(pkg, 'allow', 'off'), A.finalFor(pkg, 'style', 'alert')], [true, true, false]);
 }
 
+// what is shown whatever the settings say (sdk/notify.js notifyRinging) is only for the alarms and the timer of LordOS's Clock: the module that
+// rings them is the only one that uses it, and the SDK doesn't give it to apps (tests/alarms_ring_scene.mjs has what it does)
+{
+  const uses = [];
+  const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) { if (e.name !== 'node_modules') walk(p); } else if (/\.(js|jsx|mjs)$/.test(e.name) && !e.name.endsWith('.bundle.js') && /notifyRinging|ringingOver/.test(fs.readFileSync(p, 'utf8'))) uses.push(path.relative(root, p));
+  } };
+  for (const d of ['sdk', 'apps', 'themes', 'runtime']) walk(path.join(root, d));
+  eq('only the alarms ring', uses.sort(), ['sdk/alarms.js', 'sdk/notify.js']);
+}
+
 // the texts, in every language
 for (const e of fs.readdirSync(path.join(root, 'assets/locales'), { withFileTypes: true }).filter((x) => x.isDirectory())) {
   const prefs = JSON.parse(fs.readFileSync(path.join(root, 'assets/locales', e.name, 'prefs.json'), 'utf8'));

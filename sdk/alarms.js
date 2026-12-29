@@ -21,7 +21,7 @@ import { View, Text } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { settings } from './settings.js';
 import { t, formatTime } from './i18n.js';
-import { notifyRinging, dismissNotification } from './notify.js';
+import { notifyRinging, ringingOver, dismissNotification } from './notify.js';
 import { sound } from './sound.js';
 import { registerStatusItem } from './statusitems.js';
 import { sharedTicker, idleStore } from './ticker.js';
@@ -115,7 +115,7 @@ function ring(notifyOpts) {
     onClose: () => { clearInterval(iv); ringing.set((l) => l.filter((x) => x !== id)); },
   });
   ringing.set((l) => [...l, id]);
-  iv = setInterval(() => { if (Date.now() > stopAt) { clearInterval(iv); return; } sound.play('notify'); }, 2500);
+  iv = setInterval(() => { if (Date.now() > stopAt) { clearInterval(iv); ringing.set((l) => l.filter((x) => x !== id)); ringingOver(id); return; } sound.play('notify'); }, 2500);
   return id;
 }
 

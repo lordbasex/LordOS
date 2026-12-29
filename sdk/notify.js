@@ -109,9 +109,16 @@ export const notify = (opts) => deliver(opts, false);
 
 // An alarm or the timer, which sound until they are stopped: the banner with their Stop is shown also with the app's
 // notifications denied (Settings or the firewall), its style None or Do Not Disturb, or the sound would go on with nothing to
-// stop it. The person set the alarm, so it isn't silenced either. Only for sdk/alarms.js: it isn't in the SDK's exports, nor
-// something notify() can be asked for, and a theme or another app can't reach it.
-export const notifyRinging = (opts) => deliver(opts, true);
+// stop it. The person set the alarm, so it isn't silenced either. Only for sdk/alarms.js, and always as Clock: it isn't in the
+// SDK's exports, nor something notify() can be asked for, and a theme or another app can't reach it.
+export const notifyRinging = (opts) => deliver({ ...opts, app: 'clock' }, true);
+// It stopped sounding by itself: from here it is a notification like any other, so what those settings hide goes.
+export function ringingOver(id) {
+  const n = notifications.get().find((x) => x.id === id);
+  if (!n?.ringing) return;
+  if (n.hidden) dismissNotification(id, 'expired');
+  else notifications.set((l) => l.map((x) => (x.id === id ? { ...x, ringing: false } : x)));
+}
 
 function deliver({ app = '', title = '', body = '', actions = [], defaultAction = null, sound: withSound = true, sticky = false, timeout = 6000, onClose, label = '', icon = null, progress = null, whole = false } = {}, ringing) {
   app = String(app);
@@ -119,13 +126,14 @@ function deliver({ app = '', title = '', body = '', actions = [], defaultAction 
   remember(app);
   const denied = !ap.allow || fwNotifyBlocked(app);
   if (denied && !ringing) return 0;          // not delivered at all
+  const hidden = denied || dndActive() || ap.style === 'none';
   const id = seq++;
   const n = { id, app, label: String(label), Icon: typeof icon === 'function' ? icon : null, title: String(title), body: String(body), actions: Array.isArray(actions) ? actions.slice(0, 3) : [],
     defaultAction: defaultAction && typeof defaultAction.run === 'function' ? defaultAction : null,
-    sticky: !!sticky || ap.style === 'alert', time: Date.now(), onClose, progress: progressOf(progress), timeout, whole: !!whole, ringing };
+    sticky: !!sticky || ap.style === 'alert', time: Date.now(), onClose, progress: progressOf(progress), timeout, whole: !!whole, ringing, hidden };
   if (!denied) notifyHistory.set((l) => [{ id, app: n.app, label: n.label, Icon: n.Icon, title: n.title, body: n.body, time: n.time, actions: n.actions, defaultAction: n.defaultAction, progress: n.progress }, ...l].slice(0, HISTORY));
   // Do Not Disturb or "no banner": kept in the history only, without a sound
-  if (!ringing && (dndActive() || ap.style === 'none')) return id;
+  if (hidden && !ringing) return id;
   notifications.set((l) => capped([n, ...l]));
   const tone = toneOf(ap.sound);
   if (withSound && tone) sound.play(tone);

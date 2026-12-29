@@ -361,8 +361,9 @@ with `pkg.updatedWithProblems`: the index is built without the rest and gets tod
 
 - More than seven days since `wholeAt`: one notification with that date and a button to Store → Updates, again every seven days.
 - Every check of the session counts, also one asked for by hand (`admin.onAnswer`). An index newer than `wholeAt` whose date isn't
-  `partAt` was a whole check of another account or of an earlier version. That account's own check may have had problems: then this
-  one starts to count from there.
+  `partAt` was a whole check of another account or of an earlier version. **Limit:** an index doesn't say
+  whether sources were missing, so a check with problems made by another account is taken for a whole one, and this account starts to count again
+  from there. With several accounts whose checks take turns, the notice can come late or not at all.
 - With no answer at all, the first time only tries again five minutes later: after two weeks off, the network may not be up yet.
 - `pkg.busy`, a person who isn't an administrator and a wrong clock (above) don't count, and with the daily check off nothing is said.
 

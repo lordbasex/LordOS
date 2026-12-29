@@ -51,8 +51,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - With the clock set before the last check the daily check never ran, so not even the clock was said. Now it asks, and the clock is.
   - A set of updates counts as told only if the notification was given: with the Store's denied, it is told once they are allowed again.
 - **An alarm or the timer always has its Stop on the screen while it sounds.** With Clock's notifications denied (in Settings or in the firewall), its style on
-  None, Do Not Disturb on, or four newer notifications over it, it sounded for a minute with nothing to stop it. The rest of what Clock could notify follows
-  those settings as before. Settings → Notifications says that alarms go on.
+  None, Do Not Disturb on, or four newer notifications over it, it sounded for a minute with nothing to stop it. Only
+  LordOS's own Clock can do this, and only while it sounds: the rest of its notifications, and those of any other app, follow those settings as before. Settings → Notifications says that alarms go on.
 - **A click on an app that is deactivated or not installed always gets an answer,** a short text on the screen when the Store's notifications are
   denied, without banners or under Do Not Disturb. Before, nothing happened.
   - Tests of these three: `tests/updates_test.mjs`, `tests/alarms_ring_scene.mjs`, `tests/optional_apps_scene.mjs`.
