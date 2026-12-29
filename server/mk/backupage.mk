@@ -19,6 +19,11 @@ build/backup-store-test: tests/backup_store_test.c $(BKSTORE_SRC) src/backup/eng
 		-o $@ tests/backup_store_test.c $(BKSTORE_SRC) build/obj/vault/monocypher.o -lpthread
 	./$@ || { rm -f $@; exit 1; }
 test: build/backup-store-test
+# The power goes at each moment, on real file systems: tests/backup_powerlog.sh runs it in a virtual machine of its own (minutes, so not in `test`)
+build/backup-powerlog-test: tests/backup_powerlog_test.c tests/backup_store_test.c $(BKSTORE_SRC) src/backup/bkfiles.c src/backup/bkfiles.h src/backup/engine.h src/backup/store.h src/backup/age.h build/obj/vault/monocypher.o
+	@mkdir -p build
+	$(BKAGE_CC) -g -DBST_TEST -DBST_OWN=300000 -DBST_PACK=1000000 -DBST_PART=8000000 '-DHOLE=(1<<20)' -DSEG_LEAST=4 -DSEG_EACH=8 -DUSE_EVERY_MS=0 \
+		-Wno-unused-function -o $@ tests/backup_powerlog_test.c $(BKSTORE_SRC) src/backup/bkfiles.c src/sec/json.c build/obj/vault/monocypher.o -lpthread
 # What somebody can write in its folder. 5 s here; by hand, build/backup-store-fuzz SECONDS [SEED]
 build/backup-store-fuzz: tests/backup_store_fuzz.c tests/covfuzz.h $(BKSTORE_SRC) src/backup/engine.h src/backup/store.h src/backup/age.h build/obj/vault/monocypher.o
 	@mkdir -p build
