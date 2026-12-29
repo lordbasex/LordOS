@@ -260,6 +260,18 @@ s = await popup.press(s.list[0].rows[0].button);
 eq('a login that isn\'t the one on the list any more', s.say, ['errMoved']);
 popup.close();
 reset();
+// it locks by itself, or the browser is taken off the list, with the sheet already on screen: what to do about it, and not "LordOS doesn't answer"
+for (const [what, press] of [['a login', (x) => x.list[0].rows[0].button], ['any other', (x) => x.list[0].rows.at(-1).button], ['copying', (x) => x.list[0].rows[0].tools.find((t) => t.text === 'copyPassword').button]]) {
+  for (const [state, say, button] of [['locked', 'locked', 'unlock'], ['pair', 'pairFirst', 'pairButton'], ['off', 'errOff', 'openPasswords']]) {
+    s = await popup.open();
+    const b0 = press(s);
+    lord().state = state;
+    s = await popup.press(b0);
+    eq(`${what}, and since the sheet: ${state}`, [s.say, s.buttons?.map((x) => x.text)], [[say], [button]]);
+    popup.close();
+    reset();
+  }
+}
 
 // a program that answers nonsense
 for (const [what, f] of [['nothing', () => null], ['a number', () => 7], ['a list that isn\'t', () => ({ logins: 'x' })], ['a login without a kind', () => ({ state: 'allowed', logins: [{ id: 'a'.repeat(32), title: 't', user: 'u', host: 'h', code: false }] })],

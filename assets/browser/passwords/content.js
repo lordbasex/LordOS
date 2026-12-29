@@ -67,6 +67,8 @@
     unavailable: 'errUnavailable', none: 'errNone', off: 'errOff', denied: 'errDenied', refused: 'errDenied', mismatch: 'errDenied', busy: 'errBusy', 'too-many': 'errMany', moved: 'errMoved', cancelled: 'errCancelled',
   };
   const oops = (e) => msg(why[e] || 'errUnavailable');
+  // it changed in LordOS while the menu was open (the vault locks by itself): the menu is read again, and it says so with what can be done
+  const SINCE = ['locked', 'pair', 'off'];
   const openRow = { row: { icon: 'key', title: msg('openPasswords'), run: () => { send('open'); closeMenu(); } } };
 
   function closeMenu() { const m = menu; menu = null; m?.layer.close(); }
@@ -106,7 +108,7 @@
       const r = await send('fill', { sheet: r0.sheet, button, actions });
       if (r.outside) { chosen = g; if (r.opened) closeMenu(); else show([{ head: location.host }, { text: msg('confirmOutside') }]); return; }
       const bad = r.error || put(g, r, actions);
-      if (bad) show([{ head: location.host }, { text: oops(bad) }]); else closeMenu();
+      if (SINCE.includes(bad)) load(); else if (bad) show([{ head: location.host }, { text: oops(bad) }]); else closeMenu();
     };
 
     const rows = (r, head) => {
@@ -115,6 +117,7 @@
       if (g.fresh.length) {
         out.push({ row: { icon: 'dice', title: msg('suggest'), sub: msg('suggestSub'), run: async () => {
           const s = await send('generate');
+          if (SINCE.includes(s.error)) { load(); return; }
           if (s.error) { show([head, { text: oops(s.error) }]); return; }
           show([head, { text: msg('suggested') }, { text: s.password, mono: true }, { acts: [
             { label: msg('back'), run: () => show(rows(r, head)) },

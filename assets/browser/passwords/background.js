@@ -186,7 +186,8 @@ const put = (tab, screen, acts = {}) => table.show(table.popup(tab), screen, act
 const say = (tab, ...what) => put(tab, { say: what, buttons: [{ button: 'close', text: 'close' }] });
 const WHY = { unavailable: 'errUnavailable', none: 'errNone', off: 'errOff', denied: 'errDenied', refused: 'errDenied', mismatch: 'errMoved', busy: 'errBusy', 'too-many': 'errMany', moved: 'errMoved',
   ask: 'errMoved', cancelled: 'errCancelled', 'not-found': 'errNoForm' };
-const failed = (tab, e) => say(tab, WHY[e] || 'errUnavailable');
+// locked, unlinked or turned off since the sheet was made: a new one says it, with what can be done
+const failed = (tab, e) => (['locked', 'pair', 'off'].includes(e) ? sheet(tab) : say(tab, WHY[e] || 'errUnavailable'));
 
 // chosen: the person was in a field of that page when they picked it: it goes to that form, not to the likeliest one.
 // Without a login: which one is LordOS's question
@@ -273,14 +274,13 @@ const DO = {
     going.set(nonce, { ...a, tab, at: Date.now() });
     try {
       const r = await api.tabs.sendMessage(tab, { t: 'pick', nonce, what: a.what, chosen: !!a.chosen }, { frameId: a.frame });
-      if (r && r.error === 'locked') return sheet(tab);
       return r && r.done ? { done: true } : failed(tab, (r && r.error) || 'not-found');
     } catch { return failed(tab, 'not-found'); } finally { going.delete(nonce); }
   },
   async later(tab, a) { table.settled(tab, a.entry); return { done: true }; },
   async save(tab, a) {
     const r = await keep(tab, a.entry);
-    return !r.error || r.error === 'cancelled' ? { done: true } : r.error === 'locked' ? sheet(tab) : failed(tab, r.error);
+    return !r.error || r.error === 'cancelled' ? { done: true } : failed(tab, r.error);
   },
 };
 
