@@ -56,6 +56,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Fixed: Ctrl+Alt+F1 on the desktop left the screen-sharing API refusing.** That key asks for the console the desktop itself is on, so nothing changes on screen, but `share.c` took the session for locked and answered every app that uses
+  the API (docs/SCREEN-SHARING.md) "locked" until the next sign-in. Now asking for a console ends what is being shared, as before, and new shares are refused only once the monitor really leaves the session. Test: `build/portal-away-test`.
 - **Sharing the screen from Google Chrome or Chromium asks once.** In a call (Google Meet, for example), LordOS's chooser opened twice for one share of the
   screen, and three times when Chrome's own dialog passed by its Window tab.
   - **Why.** Chrome shares once to show a preview in its dialog, closes it when Share is pressed and asks again a moment later. LordOS already remembered the choice for such a

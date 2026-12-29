@@ -1,10 +1,11 @@
-/* portal_away_test.c — the session's lock, console and monitor code (src/remote/mirror.c) with the real portal: when may a
- * program ask for the screen again? lord-sessiond is played over the session's own socket, as root's (the only part made
+/* portal_away_test.c — the session's lock, console and monitor code (src/remote/mirror.c) with the real portal and the real
+ * sharing API (src/remote/share.c): when may a program ask for the screen again? lord-sessiond is played over the session's own socket, as root's (the only part made
  * up: who is at the other end). The harness is portal_cast_test.c's. */
 #define PORTAL_REAL_ID          /* its main and its stand-ins for the identity aren't built */
 #include "portal_cast_test.c"
 #include "../src/remote/mirror.h"
 #include "../src/remote/proto.h"
+#include "../src/remote/share.h"
 #include <sys/stat.h>
 
 /* every program is an app LordOS can tell, already allowed */
@@ -49,6 +50,30 @@ static void say(int type, int fd) {             /* lord-sessiond's message, with
     CHECK(sendmsg(seat, &h, 0) == (ssize_t)v.iov_len);
     settle();
 }
+/* the sharing API, as a package's own program talks to it: what a start would be answered now (0, it wouldn't be refused),
+ * and the last word it was told */
+static int api = -1, api_end;
+static int person(void) { return 1; }
+static void api_event(const char *json) { (void)json; }
+static int api_say(int type, const void *d, size_t n) {
+    unsigned char m[32] = { (unsigned char)(1 + n), 0, 0, 0, (unsigned char)type }, in[256];
+    memcpy(m + 5, d, n);
+    if (type && write(api, m, 5 + n) != (ssize_t)(5 + n)) return -1;
+    int state = -1;
+    for (int k = 0; k < 4; k++) {
+        struct pollfd p[16];
+        int c = share_pollfds(p, 16);
+        if (poll(p, (nfds_t)c, 10) > 0) share_dispatch(p, c);
+        ssize_t r = recv(api, in, sizeof in, MSG_DONTWAIT);
+        for (ssize_t at = 0; r > 0 && at + 6 <= r; at += 4 + in[at] + (in[at + 1] << 8)) {
+            if (in[at + 4] == SHARE_STATE) state = in[at + 5];
+            if (in[at + 4] == SHARE_END || in[at + 4] == SHARE_REFUSED) api_end = in[at + 5];
+        }
+    }
+    return state;
+}
+static int api_now(void) { return api_say(SHARE_QUERY, "", 0); }
+
 static int shown, hidden;
 static void on_display(const int *fds, int n, int flags) { (void)flags; shown++; for (int i = 0; i < n; i++) close(fds[i]); }
 static void on_undisplay(void) { hidden++; }
@@ -82,6 +107,8 @@ int main(void) {
     add_match();
     MirrorInput in = { .display = on_display, .undisplay = on_undisplay };
     CHECK(mirror_start(64, 64, &in) == 0);
+    ShareHost host = { .person = person, .event = api_event };
+    CHECK(share_start(&host) == 0 && (api = share_companion("org.example.api", 0)) >= 0);
     struct sockaddr_un a = { .sun_family = AF_UNIX };
     snprintf(a.sun_path, sizeof a.sun_path, "%s/lordos/remote.sock", dir);
     seat = socket(AF_UNIX, SOCK_STREAM, 0);
@@ -91,7 +118,7 @@ int main(void) {
     CHECK(mirror_has_seat());
     int card = open("/dev/null", O_RDONLY);
     say(RP_DISPLAY, card);
-    CHECK(shown == 1 && asks("a1", NULL));
+    CHECK(shown == 1 && asks("a1", NULL) && api_now() == 0);
 
     /* Ctrl+Alt+F1 is this desktop's own console, and another one may not come: only asked for, the monitor stays */
     fake_app = "flatpak:org.example.Vt";
@@ -99,27 +126,32 @@ int main(void) {
     CHECK(strlen(t) == 32);
     session_close(s);
     ended = 0;
+    static const unsigned char start[8] = { SW_F_VIDEO, 1, 60, 0, 0xd0, 7, 0, 0 };
+    api_end = 0;
+    api_say(SHARE_START, start, sizeof start);                  /* its question is up */
+    CHECK(share_holder() && !api_end);
     mirror_session("{\"a\":\"vt\",\"n\":1}");
     settle();
     CHECK(ended == 1 && !portal_session_away() && !hidden);     /* what was shared ended, and its token with it */
     CHECK(asks("a3", t));
+    CHECK(api_now() == 0 && api_end == SW_LOCKED && !share_holder());          /* so did the API's, and it may ask again */
     /* it does come: the monitor goes, and comes back with the person */
     mirror_session("{\"a\":\"vt\",\"n\":2}");
     say(RP_UNDISPLAY, -1);
-    CHECK(hidden == 1 && portal_session_away() && !asks("a4", NULL));
+    CHECK(hidden == 1 && portal_session_away() && !asks("a4", NULL) && api_now() == SW_AWAY);
     say(RP_DISPLAY, card);
-    CHECK(!portal_session_away() && asks("a5", NULL));
+    CHECK(!portal_session_away() && asks("a5", NULL) && api_now() == 0);
 
     /* a lock and a user switch: from the very moment they are asked for */
     static const char *const words[] = { "{\"a\":\"lock\",\"dark\":true}", "{\"a\":\"switch\"}" };
     for (int i = 0; i < 2; i++) {
         fake_app = i ? "flatpak:org.example.Switch" : "flatpak:org.example.Lock";
         mirror_session(words[i]);
-        CHECK(portal_session_away() && !asks("a6", NULL));
+        CHECK(portal_session_away() && !asks("a6", NULL) && api_now() == (i ? SW_AWAY : SW_LOCKED));
         say(RP_UNDISPLAY, -1);
-        CHECK(!asks("a7", NULL));
+        CHECK(!asks("a7", NULL) && api_now() == (i ? SW_AWAY : SW_LOCKED));
         say(RP_DISPLAY, card);
-        CHECK(asks("a8", NULL));
+        CHECK(asks("a8", NULL) && api_now() == 0);
     }
     mirror_session("{\"a\":\"power\",\"p\":\"reboot\"}");       /* another request of the session's */
     CHECK(!portal_session_away());
@@ -127,7 +159,9 @@ int main(void) {
     /* lord-sessiond goes: nobody says who is at the screen */
     close(seat);
     settle();
-    CHECK(!mirror_has_seat() && portal_session_away());
+    CHECK(!mirror_has_seat() && portal_session_away() && api_now() == SW_AWAY);
+    close(api);
+    share_stop();
     mirror_stop();
     snprintf(p, sizeof p, "%s/lordos", dir);
     rmdir(p);
