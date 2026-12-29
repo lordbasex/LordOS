@@ -64,7 +64,7 @@ export function Ways({ ctx, pick, onPick, locked, onSheet, modes, leave, onLeave
       ))}
       {rows.map(({ way: w, alone }, i) => (
         <Item key={w.id} stack={narrow} icon="usbkey" title={wayName(w)} last={i === rows.length - 1}
-          sub={w.back ? tr('safes.cfg.key.back') : line(unfinished && (alone || w.kind === 'key') ? tr('safes.cfg.key.alone') : '', addedOn(alone || w), asksPin(w), usedOn({ used: Math.max(w.used || 0, alone?.used || 0) }), mine.includes(w.id) || mine.includes(alone?.id) ? tr('safes.cfg.key.now') : '')}>
+          sub={w.back ? tr('safes.cfg.key.back') : line(unfinished && (alone || w.kind === 'key') ? tr('safes.cfg.key.alone') : '', addedOn(alone || w), asksPin(w), mine.includes(w.id) || mine.includes(alone?.id) ? tr('safes.cfg.key.now') : usedOn({ used: Math.max(w.used || 0, alone?.used || 0) }))}>
           {w.hasPin && w.pin === false && w !== notice && !alone ? <Btn label={tr('safes.cfg.key.askPin')} disabled={locked} onClick={() => onSheet({ kind: 'pin', way: w })} /> : null}
           <Btn label={tr('safes.cfg.look')} onClick={() => onSheet({ kind: 'key', way: w })} />
         </Item>

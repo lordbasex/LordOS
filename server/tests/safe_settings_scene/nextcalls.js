@@ -2,13 +2,13 @@
 // guided change, a way that needs both, trying, keeping, checking, a new safe, a key's PIN — with the answers and errors the contract says. Its ways have an id of
 // their own that doesn't move, and its security keys are things: which one is plugged in, and whether it has a PIN.
 //
-// __safeStandin.next: { ways(path), set(path, ways), keys, plugged, minutes, fail(call, code), at: the change going on, deaf: a cancel comes too late }. A way here: { id, kind, label, len, dev, pin, added… }
+// __safeStandin.next: { ways(path), set(path, ways), keys, plugged, minutes, fail(call, code), at: the change going on, deaf: a cancel comes too late }. tells: a key says which ways are its own (keyState's mine). A way here: { id, kind, label, len, dev, pin, added… }
 import { canRemove, closingOf, PASSWORD_MIN, waysOf } from '../../../sdk/safemodel.js';
 
 export function withNextCalls(safe, control, inner) {
   const { need, run, key, recovery, stop, chars, send, later, open, k, half } = inner;
   let n = 0, turn = 0;
-  const next = { keys: { 'YubiKey 5C NFC': { pin: 0, tries: 8 } }, asks: 0, until: 300000, at: null, vault: false, cut: {} };
+  const next = { keys: { 'YubiKey 5C NFC': { pin: 0, tries: 8 } }, asks: 0, tells: true, until: 300000, at: null, vault: false, cut: {} };
   // which keys are plugged in: a name, a list, or null. The one that is touched is the last; and the desktop is told, as lord-server does
   let here = ['YubiKey 5C NFC'];
   Object.defineProperty(next, 'plugged', { get: () => here[here.length - 1] || '', set: (v) => { here = [].concat(v || []); globalThis.__lordSafe?.(0, 'keys', '{}'); } });

@@ -97,7 +97,7 @@
     // the key alone → both together
     set({ id: 'k', kind: 'key', label: D, dev: D, pin: false });
     await reopen();
-    step('what each opens with is said', shown(`${T('safes.cfg.added', { date: sdk.formatDate(new Date(), 'numeric') })} · ${T('safes.cfg.key.touch')}`));
+    step('what each opens with is said', says(`${T('safes.cfg.added', { date: sdk.formatDate(new Date(), 'numeric') })} · ${T('safes.cfg.key.touch')}`));
     await shot('n-ways');
     await press(ids(T('safes.cfg.mode.both'))[0]);
     step('the two together can be chosen', shown(T('safes.cfg.recovery.aloneBoth')));
@@ -332,7 +332,7 @@
     await sleep(3500);
     step('and at this computer again it goes by itself, with what was said', (await kinds()) === 'key recovery' && !shown(T('safes.cfg.unfinished')), await kinds());
     await both(); await joining(); await click('safes.cfg.next', null, 900);
-    X.fail('undo', 'failed'); X.tells = true;
+    X.fail('undo', 'failed');
     await click('files.cancel', null, 1300);
     const alone = (key) => `${key} (${sdk.inSentence(T('safes.cfg.key.alone'))})`;
     step('it couldn\'t be taken off: every way that opens it now is named, and which one needs the password too', says(`${starts('safes.cfg.halfway.now')}${alone(D)}`) && !says(T('safes.cfg.halfway.both', { key: D })) && !says(starts('safes.cfg.halfway.gone')));
@@ -379,10 +379,9 @@
     const early = new Date(2026, 11, 9, 10, 5).getTime();
     set({ id: 'k1', kind: 'key', label: D, dev: 'x', pin: false, added: early }, { id: 'k2', kind: 'key', label: D, dev: D, pin: false, added: early + 86400000 });
     await reopen();
-    const day = (ms) => `${D} (${sdk.formatDate(new Date(ms), 'numeric')})`.replace(/\u200f/g, '');
-    step('two of one name are told apart by their day, and which one is plugged in is said', shown(day(early)) && shown(day(early + 86400000)) && !shown(D) && says(T('safes.cfg.key.now')));
+    const dated = (ms) => `${D} (${sdk.formatDate(new Date(ms), 'numeric')})`.replace(/\u200f/g, '');
+    step('two of one name are told apart by their day, and which one is plugged in is said', shown(dated(early)) && shown(dated(early + 86400000)) && !shown(D) && says(T('safes.cfg.key.now')));
     await shot('n-twins');
-    X.tells = false;
 
     // a change that was cut
     set({ id: 'k', kind: 'key', label: D, dev: D, pin: false }, { id: 'b', kind: 'both', label: D, dev: D, len: 16, pin: false });
@@ -399,7 +398,7 @@
     await press(ids(T('safes.cfg.mode.either'))[0]);
     await click('safes.cfg.continue', null, 600);
     await click('safes.cfg.next', null, 1900);
-    step('its last minute is said', shown(T('safes.cfg.soon')));
+    step('its last minute is said', await until(() => shown(T('safes.cfg.soon')), 4000), JSON.stringify([...P.texts.values()].slice(-14)));
     await type(NEW(), 12); await type(T('safes.repeat'), 12);
     await click('safes.cfg.next', null, 800);
     step('it ended: said, and nothing is left on the screen', shown(T('safes.err.change-gone')) && !shown(T('safes.cfg.soon')));
