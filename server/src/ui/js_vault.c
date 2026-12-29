@@ -414,7 +414,8 @@ static JSValue fa_place(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 
 /* lord.vault.vaults('list') → { max, vaults: […] } | ('open', no) → { ok } (its requests are lord.vault.request's with { vault: no },
  * and what comes from it says vault: no) | ('left', no) | ('new', name, color, icon) → { no } | ('set', no, name, color, icon,
- * typed) | ('remove', no, versions) | ('pipe', from, to) → { no }: the number of the pipe an item goes by (vault/vmove.h) | ('lock') → { ok }; ('same', to) | ('copy-of', no) → { no }; ('bring', folder) → a place; or
+ * typed) | ('remove', no, versions) | ('pipe', from, to) → { no }: the number of the pipe an item goes by (vault/vmove.h) | ('lock') → { ok }; ('same', to) | ('copy-of', no) → { no }; ('bring', folder) → a place; ('links') → { links: […] } | ('unlink', id) |
+ * ('rename', id, name) → { ok }: the browsers and their vaults (webpw/webpw.h); or
  * { error }. The person's vaults, by lord-server (BOP_VAULTS, sec/brokervaults.c) */
 static JSValue fa_vaults(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
@@ -452,7 +453,7 @@ static JSValue fa_vaults(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     if (z) { memcpy(z, out, ol); z[ol] = 0; }
     free(out);
     if (r || st != BST_OK) JS_SetPropertyStr(c, o, "error", JS_NewString(c, st == BST_DENIED ? "denied" : z && *z ? z : "failed"));
-    else if (!strcmp(p, "list") || !strcmp(p, "bring")) { JS_FreeValue(c, o); o = z ? JS_ParseJSON(c, z, ol, "<vaults>") : JS_NULL; }
+    else if (!strcmp(p, "list") || !strcmp(p, "bring") || !strcmp(p, "links")) { JS_FreeValue(c, o); o = z ? JS_ParseJSON(c, z, ol, "<vaults>") : JS_NULL; }
     else { JS_SetPropertyStr(c, o, "ok", JS_TRUE); if (!strcmp(p, "new") || !strcmp(p, "pipe") || !strcmp(p, "same") || !strcmp(p, "copy-of")) JS_SetPropertyStr(c, o, "no", JS_NewInt32(c, z ? atoi(z) : 0)); }
     free(z);
     return o;

@@ -12,6 +12,7 @@
 #include "../sec/broker.h"
 #include "../webpw/webpw.h"
 #include "../webpw/wpext.h"
+#include "../sec/brokervaults.h"
 
 #include <string.h>
 
@@ -32,8 +33,11 @@ static JSValue f_answer(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     JSValue vi = argc > 2 ? JS_GetPropertyStr(c, argv[2], "id") : JS_UNDEFINED, vr = argc > 2 ? JS_GetPropertyStr(c, argv[2], "rev") : JS_UNDEFINED;
     JSValue va = argc > 2 ? JS_GetPropertyStr(c, argv[2], "always") : JS_UNDEFINED, vc = argc > 2 ? JS_GetPropertyStr(c, argv[2], "cat") : JS_UNDEFINED;
     const char *id = JS_IsString(vi) ? JS_ToCString(c, vi) : NULL, *rev = JS_IsString(vr) ? JS_ToCString(c, vr) : NULL, *cat = JS_IsString(vc) ? JS_ToCString(c, vc) : NULL;
-    int yes = !strcmp(what, "pick") || !strcmp(what, "save");
-    int r = yes && !js_androidstore_person_now() ? -1 : webpw_answer(n, what, id ? id : "", rev ? rev : "", JS_ToBool(c, va) == 1, cat ? cat : "");
+    JSValue vn = argc > 2 ? JS_GetPropertyStr(c, argv[2], "no") : JS_UNDEFINED;
+    int32_t no = -1;
+    if (JS_IsNumber(vn)) JS_ToInt32(c, &no, vn);
+    int yes = !strcmp(what, "pick") || !strcmp(what, "save") || !strcmp(what, "vault");
+    int r = yes && !js_androidstore_person_now() ? -1 : webpw_answer(n, what, id ? id : "", rev ? rev : "", JS_ToBool(c, va) == 1, cat ? cat : "", no);
     JS_FreeCString(c, what);
     if (id) JS_FreeCString(c, id);
     if (rev) JS_FreeCString(c, rev);
@@ -42,6 +46,7 @@ static JSValue f_answer(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     JS_FreeValue(c, vr);
     JS_FreeValue(c, va);
     JS_FreeValue(c, vc);
+    JS_FreeValue(c, vn);
     return JS_NewBool(c, r == 0);
 }
 
@@ -72,6 +77,6 @@ static int installed(const char *browser) {
 }
 
 int js_webpw_start(void) {
-    static const WebpwHooks h = { agent, lately, pressed, js_webpw_event, brokersrv_copy_secret, installed };
+    static const WebpwHooks h = { agent, lately, pressed, js_webpw_event, brokersrv_copy_secret, installed, brokervaults_links };
     return webpw_start(&h);
 }

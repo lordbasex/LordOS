@@ -58,6 +58,7 @@ int   vplace_same(unsigned token);                           /* the vault of the
 int   vplace_copy_of(unsigned no);                           /* what "copy" was about: the vault that it turned out to be, or -1 */
 int   vplace_known(unsigned no);
 int   vplace_marks(unsigned no[], char mark[][33], int max);     /* the others in the list: each one's number and its mark (vlist.h). How many */
+void  vplace_whose(char out[33]);                            /* whose the first vault is now: "lvault", its identity, or "" (not known until it is opened here) */
 int   vplace_is_fresh(unsigned no);
 int   vplace_folder(unsigned no);                            /* its folder, open: what its lord-vault gets */
 int   vplace_serve_of(unsigned no, int sock);

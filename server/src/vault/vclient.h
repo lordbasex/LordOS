@@ -49,9 +49,7 @@ int   vc_fido_attach_of(unsigned no, char *name, size_t n);      /* and the othe
 /* an item from one open vault to another (vmove.h; AGENTS.md "Several vaults", V4): a pipe, an end for each lord-vault, and nothing of it
  * here. Its number, or -1: one of them isn't open */
 int   vc_move_pipe(unsigned from, unsigned to);
-void  vc_ticks(void);                                    /* the principal, if it is open, forgets what it kept of vaults that aren't in the list */
-unsigned vc_vault_open(unsigned no);                     /* another vault: 0 locked; else which opening this is, never the same twice */
-int   vc_open_others(unsigned *no, unsigned *gen, int max);      /* those that are unlocked, in order */
+unsigned vc_vault_open(unsigned no);                     /* 0 locked; else which opening this is, never the same twice */
 char *vc_vaults_json(void);                              /* the list (vplace_list_json), with "open" for the others; malloc */
 const char *vc_vault_remove(unsigned no, int versions);  /* out of the list: NULL, or why not */
 void  vc_set_vaults_hook(void (*fn)(void));              /* the list, or something in it, changed. From any thread */

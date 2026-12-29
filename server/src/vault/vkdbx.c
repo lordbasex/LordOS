@@ -5,6 +5,7 @@
 #include "smem.h"
 #include "vcrypto.h"
 #include "vlist.h"
+#include "webfill.h"
 #include "../pkg/crypto.h"
 
 #include <dirent.h>
@@ -1510,9 +1511,11 @@ static int change_keys(Vault *v, Opens *want, int forget, const KWKeep *p, int n
     if (h) goto out;
     /* it is the vault. Nothing below can fail */
     ready_drop(k);
+    webfill_rekey(1);
     opens_free(k->o);
     k->o = want;
     want = NULL;
+    webfill_rekey(0);
     k->stale = k->lost_ways = k->older = 0;
     k->id_in = 1;                                        /* a key change confirmed in the file: our save, its id now the file's own */
     if (forget) forget_old(k, NULL, 0);

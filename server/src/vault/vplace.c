@@ -1690,6 +1690,17 @@ int vplace_marks(unsigned no[], char mark[][33], int max) {
     return n;
 }
 
+/* from its record. When its thread is busy with the disk, what it was a moment ago */
+void vplace_whose(char out[33]) {
+    static char last[33];
+    if (!pthread_mutex_trylock(&vps[0].mu)) {
+        const Where *w = &vps[0].r.now;
+        snprintf(last, sizeof last, "%s", !ready || vps[0].record_bad ? "" : !w->path[0] || !strcmp(w->kind, "lvault") ? "lvault" : vault_ok(w->vault) ? w->vault : "");
+        pthread_mutex_unlock(&vps[0].mu);
+    }
+    memcpy(out, last, sizeof last);
+}
+
 /* what it is, by its first bytes: NULL when it begins as a .kdbx */
 static const char *begins(const char *path) {
     uint8_t b[12];

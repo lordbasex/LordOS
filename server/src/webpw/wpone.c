@@ -1,47 +1,13 @@
-/* wpmany.c — see wpmany.h. */
-#include "wpmany.h"
+/* wpone.c — see wpone.h. */
+#include "wpone.h"
 #include "../sec/json.h"
 
 #include <stdio.h>
 #include <string.h>
-#include <sys/random.h>
-
-/* ---- what is remembered ---- */
 
 static int hexed(const char *s, size_t n) { return s && strlen(s) == n && strspn(s, "0123456789abcdef") == n; }
 
-const char *wv_tok(WvMem *m, unsigned no, unsigned gen, const char *eid) {
-    for (int i = 0; i < m->nid; i++) if (m->id[i].no == no && m->id[i].gen == gen && !strcmp(m->id[i].eid, eid)) return m->id[i].tok;
-    unsigned char r[16];
-    if (!hexed(eid, 32) || getrandom(r, sizeof r, 0) != sizeof r) return NULL;
-    int k = -1, own = 0, any = 0, mine = -1;
-    for (int i = 0; i < m->nid; i++) {
-        if (m->id[i].at < m->id[any].at) any = i;
-        if (m->id[i].no != no) continue;
-        own++;
-        if (mine < 0 || m->id[i].at < m->id[mine].at) mine = i;
-    }
-    k = own >= WV_OF ? mine : m->nid < WV_IDS ? m->nid++ : any;
-    m->id[k].at = ++m->given;
-    for (int i = 0; i < 16; i++) snprintf(m->id[k].tok + 2 * i, 3, "%02x", r[i]);
-    memcpy(m->id[k].eid, eid, 33);
-    m->id[k].no = no;
-    m->id[k].gen = gen;
-    return m->id[k].tok;
-}
-int wv_item(const WvMem *m, const char *tok, unsigned *no, unsigned *gen, char eid[33]) {
-    if (!hexed(tok, 32)) return -1;
-    for (int i = 0; i < m->nid; i++) if (!strcmp(m->id[i].tok, tok)) {
-        *no = m->id[i].no;
-        *gen = m->id[i].gen;
-        memcpy(eid, m->id[i].eid, 33);
-        return 0;
-    }
-    return -1;
-}
-
 int wv_said(const WvMem *m, const char *br, unsigned no, unsigned gen, const char *eid, const char *origin) {
-    if (!no) return 1;                                              /* the first: it keeps them, and it is the one that links */
     for (int i = 0; i < m->nyes && i < WV_YES; i++)
         if (m->yes[i].no == no && m->yes[i].gen == gen && !strcmp(m->yes[i].br, br) && !strcmp(m->yes[i].origin, origin) && (!eid || !strcmp(m->yes[i].eid, eid))) return 1;
     return 0;
@@ -100,41 +66,41 @@ static size_t done(const W *w) { return w->bad ? 0 : w->n; }
 /* ---- the answers ---- */
 
 typedef struct { JDoc d; const JVal *o; } A;            /* o NULL: none, or not {"ok":true,…} */
-static void opened(const WvPart *p, A *a) {
+static void opened(const WvRep *p, A *a) {
     memset(a, 0, sizeof *a);
     if (!p->rep || p->len > WV_LONG || json_parse_depth(p->rep, p->len, &a->d, NULL, 0, 6)) { memset(a, 0, sizeof *a); return; }
     if (a->d.root && a->d.root->type == J_OBJ && json_bool(a->d.root, "ok", 0)) a->o = a->d.root;
 }
 static void shut(A *a) { if (a->d.mem) json_free(&a->d); }
+static const JVal *list_of(const A *a, const char *k) { const JVal *l = json_get(a->o, k); return l && l->type == J_ARR ? l->kid : NULL; }
 
-int wv_ok(const WvPart *p) { A a; opened(p, &a); int r = a.o != NULL; shut(&a); return r; }
+int wv_ok(const WvRep *p) { A a; opened(p, &a); int r = a.o != NULL; shut(&a); return r; }
 
-int wv_hello(const WvPart *p, char id[17], int *apart) {
+int wv_hello(const WvRep *p) {
     static const char *const st[] = { "ready", "locked", "none", "off", "pair" };
     A a;
     int r = 0;
-    id[0] = 0;
-    *apart = 0;
     opened(p, &a);
-    const char *s = json_str(a.o, "state"), *b = json_str(a.o, "b");
+    const char *s = json_str(a.o, "state");
     for (int i = 0; s && i < 5; i++) if (!strcmp(s, st[i])) r = "rlnfp"[i];
-    if (hexed(b, 16)) memcpy(id, b, 17);
-    *apart = json_bool(a.o, "apart", 0);
     shut(&a);
     return r;
 }
 
-int wv_with(const WvPart *p, char mark[WV_WITH][33]) {
+int wv_has(const WvRep *p, char id[WV_HAS][17]) {
     A a;
     int n = 0;
     opened(p, &a);
-    const JVal *l = json_get(a.o, "with");
-    for (const JVal *v = l && l->type == J_ARR ? l->kid : NULL; v && n < WV_WITH; v = v->next) if (v->type == J_STR && hexed(v->str, 32)) memcpy(mark[n++], v->str, 33);
+    const JVal *l = json_get(a.o, "has");
+    if (!l || l->type != J_ARR || !json_bool(a.o, "whole", 0)) n = -1;
+    for (const JVal *v = n < 0 ? NULL : l->kid; v && n >= 0; v = v->next) {
+        if (n == WV_HAS || v->type != J_STR || !hexed(v->str, 16)) n = -1; else memcpy(id[n++], v->str, 17);
+    }
     shut(&a);
     return n;
 }
 
-const char *wv_error(const WvPart *p) {
+const char *wv_error(const WvRep *p) {
     static const char *const known[] = { "locked", "off", "pair", "ask", "mismatch", "too-many", "bad-origin", "io" };
     const char *r = "failed";
     JDoc d;
@@ -146,10 +112,16 @@ const char *wv_error(const WvPart *p) {
 }
 
 /* a login of an answer, within its bounds */
-typedef struct { const char *eid, *rev; char title[256], user[1025], host[272]; int exact, code; } Row;
+typedef struct { const char *eid, *rev, *cat; char title[256], user[1025], host[272]; int exact, code; } Row;
+static int is_cat(const char *s) {
+    static const char ok[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_";
+    size_t n = s ? strlen(s) : 0;
+    return n && n <= 64 && strspn(s, ok) == n;
+}
 static int row(const JVal *v, Row *r) {
     r->eid = json_str(v, "id");
     r->rev = json_str(v, "rev");
+    r->cat = json_str(v, "cat");
     const char *u = json_str(v, "user"), *h = json_str(v, "host"), *k = json_str(v, "kind");
     if (!v || v->type != J_OBJ || !hexed(r->eid, 32) || !u || !h || !k || (r->rev && !hexed(r->rev, 32))) return -1;
     wv_text(json_str(v, "title"), r->title, sizeof r->title);
@@ -160,8 +132,8 @@ static int row(const JVal *v, Row *r) {
     r->code = json_bool(v, "code", 0);
     return 0;
 }
-static void row_put(W *w, const Row *r, const char *tok) {
-    quoted(w, "{\"id\":", tok);
+static void row_put(W *w, const Row *r) {
+    quoted(w, "{\"id\":", r->eid);
     quoted(w, ",\"title\":", r->title);
     quoted(w, ",\"user\":", r->user);
     quoted(w, ",\"host\":", r->host);
@@ -169,65 +141,49 @@ static void row_put(W *w, const Row *r, const char *tok) {
     put(w, r->code ? ",\"code\":true" : ",\"code\":false");
 }
 
-/* the rows of every part: those of the very address first. sheet: for LordOS's question, with the vault of each; said: for the browser,
- * only what the person allowed. How many went in; what doesn't fit is left out whole */
-static int rows(WvMem *m, const WvPart *p, const A *a, int n, const char *list, int sheet, const char *br, const char *origin, W *w, int *codes, unsigned *seen) {
+/* the rows of a list: those of the very address first. who: for the browser, only what the person allowed; NULL: for LordOS's question.
+ * How many went in; what doesn't fit is left out whole */
+static int rows(const A *a, const char *list, const WvWho *who, W *w, int *codes) {
     int had = 0;
     if (w->bad) return 0;
-    for (int exact = 1; exact >= 0; exact--) for (int i = 0; i < n; i++) {
-        const JVal *l = json_get(a[i].o, list);
-        int each = json_bool(a[i].o, "each", 0), k = 0;
-        if (!l || l->type != J_ARR) continue;
-        for (const JVal *v = l->kid; v && k < WV_ROWS; v = v->next, k++) {
+    for (int exact = 1; exact >= 0; exact--) {
+        int k = 0;
+        for (const JVal *v = list_of(a, list); v && k < WV_ROWS; v = v->next, k++) {
             Row r;
-            char t[48];
-            if (row(v, &r) || r.exact != exact || (!sheet && !wv_said(m, br, p[i].no, p[i].gen, r.eid, origin))) continue;
-            const char *tok = wv_tok(m, p[i].no, p[i].gen, r.eid);
-            if (!tok) continue;
+            if (row(v, &r) || r.exact != exact || (who && !wv_said(who->m, who->br, who->no, who->gen, r.eid, who->origin))) continue;
             size_t at = w->n;
             if (had) put(w, ",");
-            row_put(w, &r, tok);
-            if (sheet) {
-                snprintf(t, sizeof t, ",\"vault\":%u%s", p[i].no, each ? ",\"each\":true" : "");
-                put(w, t);
-                if (r.rev) quoted(w, ",\"rev\":", r.rev);
-            }
+            row_put(w, &r);
+            if (!who && r.rev) quoted(w, ",\"rev\":", r.rev);
+            if (!who && is_cat(r.cat)) quoted(w, ",\"cat\":", r.cat);
             put(w, "}");
             if (w->bad || w->n + 256 > w->cap) { w->bad = 0; w->n = at; w->b[at] = 0; return had; }
             had++;
             if (codes) *codes += r.code;
-            if (seen) *seen |= 1u << i;
         }
     }
     return had;
 }
-
-static void open_all(const WvPart *p, int n, A *a) { for (int i = 0; i < n; i++) opened(&p[i], &a[i]); }
-static void shut_all(int n, A *a) { for (int i = 0; i < n; i++) shut(&a[i]); }
 static int is(const A *a, const char *k, const char *v) { const char *s = json_str(a->o, k); return s && !strcmp(s, v); }
+static int any(const WvWho *w) { return wv_said(w->m, w->br, w->no, w->gen, NULL, w->origin); }
 
-size_t wv_site(const WvMem *m, const WvPart *p, int n, const char *br, const char *origin, char *out, size_t cap) {
-    A a[WV_MAX] = { { .o = NULL } };
-    int allowed = 0, never = 0;
-    open_all(p, n, a);
-    for (int i = 0; i < n; i++) {
-        allowed |= is(&a[i], "state", "allowed") && wv_said(m, br, p[i].no, p[i].gen, NULL, origin);
-        never |= json_bool(a[i].o, "never", 0);
-    }
-    shut_all(n, a);
+size_t wv_site(const WvRep *p, const WvWho *who, char *out, size_t cap) {
+    A a;
     W w = { out, 0, cap, 0 };
-    put(&w, allowed ? "{\"state\":\"allowed\"" : "{\"state\":\"ask\"");
-    put(&w, never ? ",\"never\":true}" : ",\"never\":false}");
+    opened(p, &a);
+    put(&w, is(&a, "state", "allowed") && any(who) ? "{\"state\":\"allowed\"" : "{\"state\":\"ask\"");
+    put(&w, json_bool(a.o, "never", 0) ? ",\"never\":true}" : ",\"never\":false}");
+    shut(&a);
     return done(&w);
 }
 
-size_t wv_logins(WvMem *m, const WvPart *p, int n, const char *br, const char *origin, char *out, size_t cap) {
-    A a[WV_MAX] = { { .o = NULL } };
+size_t wv_logins(const WvRep *p, const WvWho *who, char *out, size_t cap) {
+    A a;
     W w = { out, 0, cap, 0 };
-    open_all(p, n, a);
+    opened(p, &a);
     put(&w, "{\"state\":\"allowed\",\"logins\":[");
-    int had = rows(m, p, a, n, "logins", 0, br, origin, &w, NULL, NULL);
-    shut_all(n, a);
+    int had = rows(&a, "logins", who, &w, NULL);
+    shut(&a);
     put(&w, "]}");
     if (had) return done(&w);
     w = (W){ out, 0, cap, 0 };
@@ -235,32 +191,31 @@ size_t wv_logins(WvMem *m, const WvPart *p, int n, const char *br, const char *o
     return done(&w);
 }
 
-size_t wv_check(const WvMem *m, const WvPart *p, int n, const char *br, const char *origin, char *out, size_t cap) {
-    static const char *const st[] = { "ask", "changed", "same", "never" };
-    A a[WV_MAX] = { { .o = NULL } };
-    int best = 0;
-    open_all(p, n, a);
-    for (int i = 0; i < n; i++) for (int k = 3; k > best; k--) if (is(&a[i], "status", st[k]) && (k == 3 || wv_said(m, br, p[i].no, p[i].gen, NULL, origin))) best = k;
-    shut_all(n, a);
+size_t wv_check(const WvRep *p, const WvWho *who, char *out, size_t cap) {
+    static const char *const st[] = { "never", "same", "changed" };
+    A a;
     W w = { out, 0, cap, 0 };
-    quoted(&w, "{\"status\":", st[best]);
+    const char *s = "ask";
+    opened(p, &a);
+    for (int k = 0; k < 3; k++) if (is(&a, "status", st[k]) && (!k || any(who))) s = st[k];
+    shut(&a);
+    quoted(&w, "{\"status\":", s);
     put(&w, "}");
     return done(&w);
 }
 
-size_t wv_one(WvMem *m, const WvPart *p, const char *eid, char *out, size_t cap) {
+size_t wv_one(const WvRep *p, const char *eid, char *out, size_t cap) {
     A a;
     Row r;
     W w = { out, 0, cap, 0 };
     opened(p, &a);
     const JVal *l = json_get(a.o, "login");
-    const char *tok = l && !row(l, &r) && !strcmp(r.eid, eid) ? wv_tok(m, p->no, p->gen, eid) : NULL;
-    if (tok) { put(&w, "{\"login\":"); row_put(&w, &r, tok); put(&w, "}}"); }
+    if (l && !row(l, &r) && !strcmp(r.eid, eid)) { put(&w, "{\"login\":"); row_put(&w, &r); put(&w, "}}"); }
     shut(&a);
     return done(&w);
 }
 
-int wv_id(const WvPart *p, char eid[33]) {
+int wv_id(const WvRep *p, char eid[33]) {
     A a;
     opened(p, &a);
     const char *s = json_str(a.o, "id");
@@ -270,41 +225,53 @@ int wv_id(const WvPart *p, char eid[33]) {
     return ok ? 0 : -1;
 }
 
-size_t wv_offer(WvMem *m, const WvPart *p, int n, int code, char *out, size_t cap, int *empty, unsigned *seen) {
-    A a[WV_MAX] = { { .o = NULL } };
+size_t wv_offer(const WvRep *p, int code, char *out, size_t cap, int *empty) {
+    A a;
     W w = { out, 0, cap, 0 };
     int codes = 0;
-    *seen = 0;
-    open_all(p, n, a);
-    put(&w, "\"logins\":[");
-    int had = rows(m, p, a, n, "logins", 1, NULL, NULL, &w, &codes, seen);
+    char h[272];
+    opened(p, &a);
+    put(&w, json_bool(a.o, "each", 0) ? "\"each\":true,\"logins\":[" : "\"each\":false,\"logins\":[");
+    int had = rows(&a, "logins", NULL, &w, &codes);
     put(&w, "]");
-    for (int i = 0; i < n && !had; i++) {
-        const JVal *v = json_get(a[i].o, "near");
-        char h[272];
-        if (!v || !json_str(v, "host") || !wv_text(json_str(v, "host"), h, sizeof h) || !h[0]) continue;
-        quoted(&w, ",\"near\":{\"host\":", h);
-        put(&w, "}");
-        *seen |= 1u << i;
-        break;
-    }
-    shut_all(n, a);
+    const char *near = had ? NULL : json_str(json_get(a.o, "near"), "host");
+    if (near && wv_text(near, h, sizeof h) && h[0]) { quoted(&w, ",\"near\":{\"host\":", h); put(&w, "}"); }
+    shut(&a);
     *empty = !had || (code && !codes);
     return done(&w);
 }
 
-size_t wv_look(WvMem *m, const WvPart *p, int n, char *out, size_t cap, int *empty, unsigned *seen) {
-    A a[WV_MAX] = { { .o = NULL } };
+/* the person's own categories. One that doesn't fit: neither it nor the rest */
+static void cats(const A *a, W *w) {
+    static const char *const k[] = { "name", "icon", "color" };
+    int n = 0;
+    put(w, "],\"cats\":[");
+    for (const JVal *v = list_of(a, "cats"); v && n < WV_CATS && !w->bad; v = v->next) {
+        const char *id = json_str(v, "id"), *up = json_str(v, "parent");
+        char t[200];
+        if (!is_cat(id)) continue;
+        size_t at = w->n;
+        quoted(w, n ? ",{\"id\":" : "{\"id\":", id);
+        for (int i = 0; i < 3; i++) {
+            wv_text(json_str(v, k[i]), t, i ? 72 : sizeof t);
+            quoted(w, i ? i > 1 ? ",\"color\":" : ",\"icon\":" : ",\"name\":", t);
+        }
+        if (is_cat(up)) quoted(w, ",\"parent\":", up);
+        put(w, "}");
+        if (w->bad || w->n + 64 > w->cap) { w->bad = 0; w->n = at; w->b[at] = 0; return; }
+        n++;
+    }
+}
+
+size_t wv_look(const WvRep *p, char *out, size_t cap, int *empty) {
+    A a;
     W w = { out, 0, cap, 0 };
-    int same = 0;
-    *seen = 0;
-    open_all(p, n, a);
-    for (int i = 0; i < n; i++) same |= is(&a[i], "status", "same");
+    opened(p, &a);
     put(&w, "\"matches\":[");
-    int had = rows(m, p, a, n, "matches", 1, NULL, NULL, &w, NULL, seen);
-    same = same && had;
+    int had = rows(&a, "matches", NULL, &w, NULL), same = had && is(&a, "status", "same");
+    cats(&a, &w);
     put(&w, same ? "],\"status\":\"same\"" : had ? "],\"status\":\"changed\"" : "],\"status\":\"new\"");
-    shut_all(n, a);
+    shut(&a);
     *empty = same;
     return done(&w);
 }

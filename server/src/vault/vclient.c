@@ -122,7 +122,7 @@ static void push(uint32_t id, uint32_t kind, char *json, size_t len) {
 
 /* lord-server's own C code told of lord-vault's events (Cloud: the keyring was unlocked); they still reach JS too */
 static void (*vaults_hook)(void);
-static atomic_int main_open;                          /* the principal is unlocked */
+static atomic_uint main_open;                         /* the principal: 0 locked, else which opening this is */
 static void (*event_hook)(const char *json, size_t len);
 void vc_set_event_hook(void (*fn)(const char *json, size_t len)) { event_hook = fn; }
 
@@ -154,7 +154,7 @@ static void *read_loop(void *arg) {
             continue;
         }
         int un = m.kind == VW_EVT && m.json && !strcmp(m.json, "{\"ev\":\"unlocked\",\"v\":\"main\"}"), lk = m.kind == VW_EVT && m.json && !strcmp(m.json, "{\"ev\":\"locked\",\"v\":\"main\"}");
-        if (un || lk) { main_open = un; if (un) vplace_used(0); if (vaults_hook) vaults_hook(); }
+        if (un || lk) { static unsigned times; if (un && !++times) times = 1; main_open = un ? times : 0; if (un) vplace_used(0); if (vaults_hook) vaults_hook(); }
         if (m.kind == VW_EVT && event_hook && m.json) event_hook(m.json, m.len);   /* events carry no secret */
         push(m.id, m.kind, m.json, m.len);
     }
@@ -768,25 +768,12 @@ void vc_app_left(unsigned no, unsigned tag) {
 int vc_app_request_of(unsigned no, const char *json, int *fds, int nfds) { return no ? other_ctl(no, json, fds, nfds) : vc_app_request(json, fds, nfds); }
 
 unsigned vc_vault_open(unsigned no) {
+    if (!no) return main_open;
     pthread_mutex_lock(&mu);
     Other *o = other_of(no);
     unsigned r = o ? o->open : 0;
     pthread_mutex_unlock(&mu);
     return r;
-}
-int vc_open_others(unsigned *no, unsigned *gen, int max) {
-    int n = 0;
-    pthread_mutex_lock(&mu);
-    for (int i = 0; i < VC_OPEN_MAX - 1; i++) {
-        const Other *o = &others[i];
-        if (!o->no || !o->open || n >= max) continue;
-        int k = n++;
-        for (; k > 0 && no[k - 1] > o->no; k--) { no[k] = no[k - 1]; gen[k] = gen[k - 1]; }
-        no[k] = o->no;
-        gen[k] = o->open;
-    }
-    pthread_mutex_unlock(&mu);
-    return n;
 }
 int vc_request_own_of(unsigned no, const char *json, size_t len, int *fds, int nfds) {
     vc_private_fd();
@@ -811,7 +798,7 @@ int vc_move_pipe(unsigned from, unsigned to) {
     unsigned no[2] = { from, to };
     int p[2];
     if (from == to) return -1;
-    for (int i = 0; i < 2; i++) if (!(no[i] ? vc_vault_open(no[i]) != 0 : main_open)) return -1;
+    for (int i = 0; i < 2; i++) if (!vc_vault_open(no[i])) return -1;
     if (pipe2(p, O_CLOEXEC | O_NONBLOCK)) return -1;
     int n = (int)next++, bad = 0;
     if (next > 0x7fffffff) next = 1;
@@ -823,18 +810,8 @@ int vc_move_pipe(unsigned from, unsigned to) {
     }
     return bad ? -1 : n;
 }
-static void open_too(unsigned no, char *out, size_t n) { snprintf(out, n, ",\"open\":%s", (no ? vc_vault_open(no) != 0 : main_open) ? "true" : "false"); }
+static void open_too(unsigned no, char *out, size_t n) { snprintf(out, n, ",\"open\":%s", vc_vault_open(no) ? "true" : "false"); }
 char *vc_vaults_json(void) { return vc_start() ? NULL : vplace_list_json(open_too); }
-
-void vc_ticks(void) {
-    unsigned no[VLIST_MAX];
-    char mark[VLIST_MAX][33], j[VLIST_MAX * 36 + 40];
-    if (!main_open) return;
-    int n = vplace_marks(no, mark, VLIST_MAX), o = snprintf(j, sizeof j, "{\"op\":\"web-ticks\",\"of\":[");
-    for (int i = 0; i < n; i++) o += snprintf(j + o, sizeof j - (size_t)o, "%s\"%s\"", i ? "," : "", mark[i]);
-    snprintf(j + o, sizeof j - (size_t)o, "]}");
-    ctl(j, NULL, 0);
-}
 
 const char *vc_vault_remove(unsigned no, int versions) {
     if (!no) return "main";
@@ -842,7 +819,5 @@ const char *vc_vault_remove(unsigned no, int versions) {
     Other *o = other_of(no);
     if (o) other_end(o);
     pthread_mutex_unlock(&mu);
-    const char *w = vplace_remove(no, versions);
-    if (!w) vc_ticks();
-    return w;
+    return vplace_remove(no, versions);
 }

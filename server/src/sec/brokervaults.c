@@ -17,6 +17,11 @@
  *              "copy-of\0no"                       the listed vault the one being added turned out to be a copy of, or -1
  *              "bring\0folder"                     the file they chose just now, refused for being loose in the home, moved as it is to that
  *                                                    folder of it → a place, as BOP_VAULT_PLACE's
+ *              "links"                             the browsers that are linked, each with the vault it uses (webpw/webpw.h webpw_links); an
+ *                                                    error when they can't be read
+ *              "unlink\0id"                        that one gets nothing from now on, with its vault locked too. OK once it is written
+ *              "rename\0id\0name"                 what it is called
+ *   event "links"                                  they changed
  *   event "vaults"                                 the list changed; it carries it
  *
  * The first vault (0) keeps the channel Passwords is started with. Only the system app `passwords`, and never on an AI agent's input
@@ -26,6 +31,7 @@
 #include "broker_int.h"
 #include "../vault/vclient.h"
 #include "../vault/vplace.h"
+#include "../webpw/webpw.h"
 
 #include <pthread.h>
 #include <stdatomic.h>
@@ -39,9 +45,11 @@
 
 static struct { unsigned no, tag; } held[BROKERSRV_CONNS][VC_OPEN_MAX];
 static atomic_int changed;
+static int links_new;
 
 static int served(int conn) { const char *a = brokersrv_conn_app(conn); return conn >= 0 && conn < BROKERSRV_CONNS && a && !strcmp(a, APP) && brokersrv_conn_system(conn); }
 static void hook(void) { changed = 1; }                      /* from any thread */
+void brokervaults_links(void) { links_new = 1; }
 
 static int place_of(int conn, unsigned no) { for (int i = 0; no && i < VC_OPEN_MAX; i++) if (held[conn][i].no == no) return i; return -1; }
 static void left(int conn, unsigned no) {
@@ -62,6 +70,7 @@ void brokervaults_conn_closed(int conn) { for (int i = 0; conn >= 0 && conn < BR
 void brokervaults_tick(void) {
     static int hooked;
     if (!hooked) { hooked = 1; vc_set_vaults_hook(hook); }
+    if (links_new) { links_new = 0; for (int i = 0; i < BROKERSRV_CONNS; i++) if (served(i) && brokersrv_conn_event(i, "links", "{}", 2)) links_new = 1; }
     if (!changed) return;
     int any = 0;
     for (int i = 0; i < BROKERSRV_CONNS; i++) any |= served(i);
@@ -129,6 +138,12 @@ void brokervaults_handle(int conn, int fd, uint32_t reqid, const char *payload, 
         char s[16];
         snprintf(s, sizeof s, "%d", a[0][0] == 's' ? vplace_same(no) : vplace_copy_of(no));
         say(fd, reqid, BST_OK, s);
+    } else if (n == 1 && !strcmp(a[0], "links")) {
+        char *j = webpw_links();
+        if (j) say(fd, reqid, BST_OK, j); else say(fd, reqid, BST_ERROR, "io");
+        free(j);
+    } else if ((n == 2 && !strcmp(a[0], "unlink")) || (n == 3 && !strcmp(a[0], "rename"))) {
+        if (n == 2 ? webpw_unlink(a[1]) : webpw_rename(a[1], a[2])) say(fd, reqid, BST_ERROR, "io"); else say(fd, reqid, BST_OK, "");
     } else if (n == 2 && !strcmp(a[0], "bring")) {
         char *j = malloc(JSON_MAX);
         const char *why = "io";

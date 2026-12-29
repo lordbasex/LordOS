@@ -18,19 +18,19 @@ build/webmatch-test: tests/webmatch_test.c src/vault/webmatch.c src/vault/webmat
 
 # what a browser may write, how often, and what is read of its process
 test: build/webpw-test
-build/webpw-test: tests/webpw_test.c src/webpw/wpwire.c src/webpw/wpgate.c src/webpw/wpmany.c src/webpw/wppeer.c src/wl/dndgate.c src/wl/kbinhibit.c src/wl/keygrab.c src/sec/appid.c src/fw/rules.c src/fw/fwmap.c src/sec/json.c $(WEBPW_HDR)
+build/webpw-test: tests/webpw_test.c src/webpw/wpwire.c src/webpw/wpgate.c src/webpw/wplinks.c src/webpw/wpone.c src/webpw/wppeer.c src/wl/dndgate.c src/wl/kbinhibit.c src/wl/keygrab.c src/sec/appid.c src/fw/rules.c src/fw/fwmap.c src/sec/json.c $(WEBPW_HDR)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WEBPW_SAN) $(WARN) -std=gnu11 -o $@ tests/webpw_test.c $(filter %.c,$(filter-out tests/%,$^))
 	./$@ || { rm -f $@; exit 1; }
 
 # from the socket to a real lord-vault, with a made-up vault (run by tests/run_suites.sh)
 test: build/webpw-e2e build/lord-server-test build/lordos-mcp
-build/webpw-e2e: tests/webpw_e2e.c src/webpw/webpw.c src/webpw/wpwire.c src/webpw/wpgate.c src/webpw/wpmany.c src/sec/json.c $(VC_SRC) $(WEBPW_HDR) $(VAULT_HDR) build/lord-vault
+build/webpw-e2e: tests/webpw_e2e.c src/webpw/webpw.c src/webpw/wpwire.c src/webpw/wpgate.c src/webpw/wplinks.c src/webpw/wpone.c src/sec/json.c $(VC_SRC) $(WEBPW_HDR) $(VAULT_HDR) build/lord-vault
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -Wl,--wrap=clock_gettime,--wrap=open,--wrap=fstat -o $@ $(filter %.c,$^) -lpthread
 
 # the same with several vaults, and with one whose lord-vault does harm (tests/webpw_evil.c; the first vault's is the real one)
 test: build/webpw-vaults-e2e build/webpw-evil/webpw-vaults-e2e
-build/webpw-vaults-e2e: tests/webpw_vaults_e2e.c tests/webpw_e2e.c src/webpw/webpw.c src/webpw/wpwire.c src/webpw/wpgate.c src/webpw/wpmany.c src/sec/json.c $(VC_SRC) $(WEBPW_HDR) $(VAULT_HDR) build/lord-vault
+build/webpw-vaults-e2e: tests/webpw_vaults_e2e.c tests/webpw_e2e.c src/webpw/webpw.c src/webpw/wpwire.c src/webpw/wpgate.c src/webpw/wplinks.c src/webpw/wpone.c src/sec/json.c $(VC_SRC) $(WEBPW_HDR) $(VAULT_HDR) build/lord-vault
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -Wl,--wrap=clock_gettime,--wrap=open,--wrap=fstat -o $@ $(filter-out tests/webpw_e2e.c,$(filter %.c,$^)) -lpthread
 build/webpw-evil/webpw-vaults-e2e: build/webpw-vaults-e2e build/lord-vault tests/webpw_evil.c src/vault/vwire.c src/vault/vwire.h
 	@mkdir -p build/webpw-evil
