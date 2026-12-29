@@ -88,7 +88,7 @@ export function backupMenu(st) {
   const phase = phaseOf(st);
   if (phase === 'stopping') {
     lines.push({ key: 'backup.card.stopping' });
-    if ((st.progress || {}).phase === 'save') lines.push({ key: 'backup.card.stoppingSave' });
+    if ((st.progress || {}).phase === 'save') lines.push({ key: 'backup.card.saving' });
     return { lines, action: { kind: 'stop', disabled: true } };
   }
   if (state === 'running' || state === 'paused') {

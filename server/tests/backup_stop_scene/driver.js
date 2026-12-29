@@ -100,7 +100,7 @@
           if (how === 'bar') {
             press(icon()); await sleep(450);
             if (!all(t('backup.item.stop')).length) { press(icon()); await sleep(450); }        // (that press was the end of the menu before)
-            step('save: the menu says that it is stopping', all(t('backup.card.stopping')).length > 0 && all(t('backup.item.stop')).length > 0);
+            step('save: the menu says that it is stopping', all(t('backup.card.stopping')).length > 0 && all(t('backup.card.saving')).length > 0 && all(t('backup.item.stop')).length > 0);
             await shot('save: the menu as it stops'); await esc();
           }
           if (how === 'command') step('save, command: it says so', /\d+ ms: \S+… .{20}/.test(said), said);

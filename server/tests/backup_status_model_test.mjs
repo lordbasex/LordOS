@@ -62,7 +62,7 @@ eq('copy: the percentage', backupMenu({ ...running, progress: { ...running.progr
 for (const state of ['running', 'paused']) for (const phase of ['start', 'count', 'copy', 'clean', 'save']) {
   const st = { ...running, state, progress: { ...running.progress, phase, stopping: true } };
   eq(`stopping in ${phase}: still, at once`, backupItemState(on, st), { shown: true, mode: 'busy', badge: false, motion: false, pct: null });
-  eq(`stopping in ${phase}: said, and why`, backupMenu(st), { lines: [{ key: 'backup.card.stopping' }, ...(phase === 'save' ? [{ key: 'backup.card.stoppingSave' }] : [])], action: { kind: 'stop', disabled: true } });
+  eq(`stopping in ${phase}: said, and why`, backupMenu(st), { lines: [{ key: 'backup.card.stopping' }, ...(phase === 'save' ? [{ key: 'backup.card.saving' }] : [])], action: { kind: 'stop', disabled: true } });
 }
 eq('a backup being deleted stops too', phaseOf({ state: 'deleting', stopping: true }), 'stopping');
 eq('nothing is stopping when nothing goes on', phaseOf({ state: 'idle', stopping: true }), null);
