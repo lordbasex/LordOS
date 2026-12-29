@@ -371,7 +371,15 @@ export const ERRORS = Object.freeze(['unsure', 'wrong', 'other-key', 'pin', 'pin
   'other-answer', 'always-pin', 'no-pin-set', 'bring-key', 'full', 'change-gone', 'pin-replug', 'pin-short', 'same-key', 'other-way', 'no-recovery', 'unnoted', 'not-ready', 'failed']);
 // afar: how it opens and when it closes are changed only at this computer (safe.js CHANGES), never from a remote desktop
 export const SILENT = Object.freeze(['cancelled', 'refused']);
-export const errorCode = (code) => (ERRORS.includes(code) ? code : 'failed');
+// keyErase's own, about the key and not a safe: Settings → Security Keys says them (apps/settings/keyspagemodel.js eraseEnd)
+export const ERASE_ERRORS = Object.freeze(['late', 'not-locked', 'two-keys', 'erase-unsupported', 'taken']);
+// open, shrink, renew and rescue without `anyway`: not an error to read, but the notice before anything is typed (sdk/askless.jsx)
+export const ASKS_LESS = 'asks-less';
+// info's `less`: 'both', it needed the password and the key together; 'another', this computer never saw this one, and knew one there; 'added', it has a way that was never seen here. One we don't
+// know is still something to say
+export const LESS = Object.freeze(['both', 'another', 'added']);
+export const lessOf = (x) => (x == null || x === '' ? '' : LESS.includes(x) ? x : 'another');
+export const errorCode = (code) => (ERRORS.includes(code) || ERASE_ERRORS.includes(code) || code === ASKS_LESS ? code : 'failed');
 // what a disk that fails left undone in a change that was answered as made (safenative.js `left`): 'data', 'old', 'unsure', or '' nothing.
 // Any other word is the worst one: it is never taken for a change that went well
 const LEFT = Object.freeze({ addWay: [], removeWay: ['data'], newRecovery: ['data', 'old'], finish: ['data', 'old'], undo: ['data'] });
@@ -379,4 +387,4 @@ const LEFT = Object.freeze({ addWay: [], removeWay: ['data'], newRecovery: ['dat
 // is never taken for a change that went well
 export const answered = (call, r) => (['addWay', 'removeWay', 'begin', 'step', 'finish', 'undo'].includes(call) ? waysOf(r?.ways).length > 0 && (call !== 'begin' || !!r.change) : call === 'create' || call === 'newRecovery' || call === 'renew' ? isRecoveryCode(r?.recovery) : true);
 export const leftOf = (call, left) => (left == null || left === '' ? '' : LEFT[call]?.includes(left) ? left : 'unsure');
-export const errorKey = (code) => (!code || SILENT.includes(code) ? null : code === 'last-way' ? 'safes.ways.last' : `safes.err.${errorCode(code)}`);
+export const errorKey = (code) => (!code || SILENT.includes(code) ? null : code === 'last-way' ? 'safes.ways.last' : `safes.err.${code === ASKS_LESS ? 'failed' : errorCode(code)}`);

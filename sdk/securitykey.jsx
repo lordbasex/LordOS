@@ -1,8 +1,9 @@
 // securitykey.jsx — the security key in a sheet: plug it in, its PIN only when it is needed, and what a key without one means (docs/SAFE-SETTINGS.md 9.1). Safes use it
 // today, and it is made for Passwords' too: it knows nothing of either. Every text is an argument, and so is how the key is asked about.
 //
-//   const key = useSecurityKey({ on, ask, watch, hold })    what is plugged in. It is asked when the sheet opens and when a key comes or goes, never by the clock:
-//       ask() → promise of the native's answer, or null when there is no such call; watch(fn) → stop: fn() at each key that comes or goes; hold: something else is using the key
+//   const key = useSecurityKey({ on, ask, watch, hold, error })    what is plugged in. It is asked when the sheet opens and when a key comes or goes, never by the clock:
+//       ask() → promise of the native's answer, or null when there is no such call; watch(fn) → stop: fn() at each key that comes or goes; hold: something else is using the key; error: how the last
+//       thing done with it ended ('pin-locked': it's locked from then on, without asking it again)
 //   const e = useKeyEntry({ key, use, wants, must, other })  what this part of the sheet needs of it (securitykeymodel.js keyNeeds)
 //       e.ready; e.take() → the PIN's handle or 0; e.clear()
 //   <SecurityKey e={e} texts={…} Field setPin={(fields, step) => promise} onSubmit onCancel />    setPin: null, no PIN can be given to a key from here
@@ -12,9 +13,15 @@ import { Button, Spinner } from './components.jsx';
 import { spacing, typeScale } from './controls.jsx';
 import { usePassword, samePasswords } from './passwordfield.jsx';
 import { useTheme } from './theme.js';
-import { keyAt, keyNeeds } from './securitykeymodel.js';
+import { t as tr } from './i18n.js';
+import { keyAt, keyNeeds, pinKept } from './securitykeymodel.js';
 
-export function useSecurityKey({ on = true, ask, watch, hold = false }) {
+//
+// While a way is made with a key, and after it (one text and one picture for safes, Passwords and Backups):
+//   <KeyTouch again stay />    touch it. again: the touch asked without its PIN; stay: more than one may be asked for, so it isn't to be taken out yet
+//   <KeyPinKept kept />        what was found by asking it without its PIN: 'yes' or nothing, all is well and nothing is drawn; 'no', a warning, never an error; any other, said as not known
+//   pinKeptText(kept)          the same as a line, for a notice
+export function useSecurityKey({ on = true, ask, watch, hold = false, error = '' }) {
   const can = on && !!ask;
   const [st, setSt] = useState({ at: can ? 'asking' : 'off' });
   const [turn, setTurn] = useState(0);                      // how many times one came or went
@@ -37,6 +44,8 @@ export function useSecurityKey({ on = true, ask, watch, hold = false }) {
     return () => { live = false; stop?.(); last?.cancel?.(); };
   }, [can]);
   useEffect(() => { if (can && !hold && owed.current) look.current(); }, [hold]);
+  // told: the sheet says it already, in the line of what went wrong
+  useEffect(() => { const told = error === 'pin-locked'; setSt((s) => (s.at === 'one' && s.pin && (told || s.told) ? { ...s, tries: told ? 0 : s.tries, told } : s)); }, [error]);
   return { ...st, turn, again: () => look.current(), set: (x) => setSt((s) => ({ ...s, ...x })) };
 }
 
@@ -48,9 +57,11 @@ export function useKeyEntry({ key, use, wants, must, other }) {
   // another key, or none: what was typed was for the one that was there
   useEffect(() => { for (const f of [pin, fresh, again]) f.clear(); setChosen(false); setGiven(false); }, [key.turn]);
   return {
-    key, need, pin, fresh, again, chosen, given, must: !!must, ready: need.go,
+    key, need, use, pin, fresh, again, chosen, given, must: !!must, ready: need.go,
+    // the box says that this key is locked, and what to do for a new way: the sheet's own line, which is about opening, would say something else
+    says: (code) => use === 'make' && code === 'pin-locked' && need.show === 'locked',
     choose: setChosen,
-    made: () => { setGiven(true); key.set({ pin: true, tries: 0 }); },
+    made: () => { setGiven(true); key.set({ pin: true, tries: -1 }); },
     take: () => (need.field && pin.native && pin.filled ? pin.take() : 0),
     clear: () => { pin.clear(); fresh.clear(); again.clear(); },
   };
@@ -80,18 +91,22 @@ function Box({ title, name, children, spin, tone, calm }) {
       {spin ? <Spinner size={18} color={c} /> : <KeyGlyph size={20} color={c} />}
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Text style={{ fontSize: typeScale.body, lineHeight: 1.4, fontWeight: 600, color: t.text, textAlign: 'start' }}>{title}</Text>
+          {title ? <Text style={{ fontSize: typeScale.body, lineHeight: 1.4, fontWeight: 600, color: t.text, textAlign: 'start' }}>{title}</Text> : null}
           {name ? <Text style={{ fontSize: typeScale.body, lineHeight: 1.4, color: t.textDim, textAlign: 'start' }}>{name}</Text> : null}
         </View>
-        {children ? <Text style={{ fontSize: typeScale.callout, lineHeight: 1.4, color: t.textDim, textAlign: 'start' }}>{children}</Text> : null}
+        {children ? <Text style={{ fontSize: typeScale.callout, lineHeight: 1.4, color: title ? t.textDim : t.text, textAlign: 'start' }}>{children}</Text> : null}
       </View>
     </View>
   );
 }
 
+export const pinKeptText = (kept) => { const k = pinKept(kept); return k ? tr(`safes.sk.pinKept.${k}`) : ''; };
+export const KeyPinKept = ({ kept }) => { const s = pinKeptText(kept); return s ? <Box tone="warn">{s}</Box> : null; };
+export const KeyTouch = ({ again, stay }) => <Box spin title={again ? undefined : tr('passwords.fido.touch')}>{again ? tr('safes.sk.again') : stay ? tr('safes.sk.stay') : ''}</Box>;
+
 // Field: how a secret is drawn ({ field, placeholder, autoFocus, quiet, onSubmit, onCancel }): the sheet's own, which says when nothing can be typed.
 // plain: what is shown when nothing is known of the key: as always, by the sheet. texts: { looking; insert, insertWhy; other, otherWhy; here; pin, pinWhy, pinMaybe, optional; touch;
-//   bare, bareWhy, bareMust, noPinModel; set, recommended, without, withoutOn, back; fresh, again, every, save, saving, given; error(code, tries) }
+//   locked, lockedWhy(use, go): the PIN is locked (without them, error('pin-locked')); bare, bareWhy, bareMust, noPinModel; set, recommended, without, withoutOn, back; fresh, again, every, save, saving, given; error(code, tries) }
 export function SecurityKey({ e, texts, plain, Field, setPin: give_, onSubmit, onCancel, autoFocus }) {
   const t = useTheme();
   const { key, need } = e, setPin = key.canPin === false ? null : give_;
@@ -105,6 +120,7 @@ export function SecurityKey({ e, texts, plain, Field, setPin: give_, onSubmit, o
   if (need.show === 'asking') return <Box spin calm title={texts.looking} />;
   if (need.show === 'insert') return <Box title={texts.insert}>{texts.insertWhy}</Box>;
   if (need.show === 'other') return <Box title={texts.other}>{texts.otherWhy}</Box>;
+  if (need.show === 'locked') return <Box tone="warn" title={texts.locked || texts.error('pin-locked')} name={key.name}>{key.told && e.use === 'open' && !need.go ? null : texts.lockedWhy?.(e.use, need.go)}</Box>;
   if (need.show === 'touch') return <Box tone="ok" title={texts.here} name={key.name}>{texts.touch}</Box>;
   if (need.show === 'pin') {
     const needed = need.field === 'needed';

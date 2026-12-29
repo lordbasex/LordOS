@@ -54,16 +54,21 @@ export function RecoveryDates({ rows }) {
 
 // The new key: its groups, numbered; Print and Save; and one group to type back, which is what onOk(true) says. Out of every capture, as a password is, and read left
 // to right in every language. A key of any number of groups. texts: { print, save, type(n), wrong }; onPrint and onSave: null, that button isn't there.
-// note: what is said over the field; said: how Save went
-export function RecoveryKeyView({ code, texts, note, said, onPrint, onSave, onOk, onEnter }) {
+// note: what is said over the field; said: how Save went. low: a small window: the key, its buttons and the field first and close together, so that they are seen at once,
+// and what is said after them (the sheet says that there is more: morebelow.jsx)
+export function RecoveryKeyView({ code, texts, note, said, low, onPrint, onSave, onOk, onEnter }) {
   const t = useTheme();
   const groups = recoveryGroups(code), half = Math.ceil(groups.length / 2);
   const [asked] = useState(() => askedGroup(code));
   const [typed, setTyped] = useState('');
   const ok = groupMatches(code, asked, typed), size = groups[asked]?.length || 5;
   const set = (v) => { const s = v.slice(0, 12); setTyped(s); onOk?.(groupMatches(code, asked, s)); };
+  const told = <>
+    {said ? <Text style={{ fontSize: typeScale.callout, lineHeight: 1.4, color: t.textDim, textAlign: 'center' }}>{said}</Text> : null}
+    {note || null}
+  </>;
   return <>
-    <View protected style={{ paddingVertical: 14, borderRadius: 10, gap: 6, border: `1px solid ${t.separator}`, backgroundColor: t.control, alignItems: 'center', direction: 'ltr' }}>
+    <View protected style={{ paddingVertical: low ? 7 : 14, borderRadius: 10, gap: low ? 3 : 6, border: `1px solid ${t.separator}`, backgroundColor: t.control, alignItems: 'center', direction: 'ltr' }}>
       {[groups.slice(0, half), groups.slice(half)].map((l, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 14 }}>
           {l.map((g, j) => (
@@ -79,14 +84,14 @@ export function RecoveryKeyView({ code, texts, note, said, onPrint, onSave, onOk
       {onPrint ? <Button label={texts.print} onClick={onPrint} /> : null}
       {onSave ? <Button label={texts.save} onClick={onSave} /> : null}
     </View>
-    {said ? <Text style={{ fontSize: typeScale.callout, lineHeight: 1.4, color: t.textDim, textAlign: 'center' }}>{said}</Text> : null}
-    {note || null}
-    <View style={{ gap: 6 }}>
+    {low ? null : told}
+    <View style={low ? { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.s } : { gap: 6 }}>
       <Text style={{ fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{texts.type(asked + 1)}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s }}>
         <View protected style={{ width: 130 }}><TextInput secret spellCheck={false} writing={false} value={typed} onChange={set} placeholder={'X'.repeat(size)} onSubmit={() => { if (ok) onEnter?.(); }} accessibilityLabel={texts.type(asked + 1)} style={{ direction: 'ltr' }} /></View>
         {typed.trim().length >= size ? <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: ok ? '#30a14e' : '#ff453a' }}>{ok ? '✓' : texts.wrong}</Text> : null}
       </View>
     </View>
+    {low ? told : null}
   </>;
 }

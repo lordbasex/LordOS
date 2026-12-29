@@ -1,5 +1,5 @@
 // securitykey_model_test.mjs — what a sheet asks for about the security key that is plugged in (sdk/securitykeymodel.js).
-import { keyAt, wantsPin, keyNeeds, fewTries } from '../../sdk/securitykeymodel.js';
+import { keyAt, wantsPin, keyNeeds, fewTries, pinKept, worstKept } from '../../sdk/securitykeymodel.js';
 let fails = 0, total = 0;
 const eq = (what, got, want) => { total++; if (JSON.stringify(got) !== JSON.stringify(want)) { fails++; console.log(`FAIL ${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); } };
 
@@ -7,6 +7,7 @@ const eq = (what, got, want) => { total++; if (JSON.stringify(got) !== JSON.stri
 eq('none', keyAt({ keys: 0 }), { at: 'none' });
 eq('several', keyAt({ keys: 2, pin: true }), { at: 'many' });
 eq('one', keyAt({ keys: 1, name: 'A key', pin: true, tries: 8, min: 6, always: true }), { at: 'one', name: 'A key', pin: true, tries: 8, min: 6, always: true });
+eq('how many tries are left, and none, and that it didn\'t say', [{ tries: 3 }, { tries: 0 }, {}, { tries: null }, { tries: -1 }, { tries: 'x' }].map((x) => keyAt({ keys: 1, pin: true, ...x }).tries), [3, 0, -1, -1, -1, -1]);
 eq('its model has none', keyAt({ keys: 1, pin: false, canPin: false }).canPin, false);
 eq('it wants to be taken out', keyAt({ keys: 1, pin: true, replug: true }).replug, true);
 for (const r of [null, undefined, {}, { pin: true }, { keys: 1 }, { keys: 1, pin: 'yes' }, { keys: -1, pin: true }, { keys: 'x' }]) eq(`not an answer: ${JSON.stringify(r)}`, keyAt(r), { at: 'unknown' });
@@ -32,11 +33,21 @@ eq('open, a way that doesn\'t: only the touch, though the key has one', show(pin
 eq('open, a key without one: only the touch', [true, false, undefined].map((wants) => show(bare, { wants })), [['touch', '', true], ['touch', '', true], ['touch', '', true]]);
 eq('open, some need it: it may be left out', show(pin, {}), ['pin', 'optional', true]);
 eq('while it is asked, nothing', show({ at: 'asking' }, { use: 'make' }), ['asking', '', false]);
+// locked for good: said before anything is typed. A key that didn't say how many tries are left isn't locked
+const gone = { at: 'one', pin: true, tries: 0 }, silent = { at: 'one', pin: true, tries: -1 };
+eq('make, locked: another key', [show(gone, { use: 'make' }), show(gone, { use: 'make', must: true }, { filled: true }), show(gone, { use: 'make', wants: false })], Array(3).fill(['locked', '', false]));
+eq('make, locked, but another one is wanted anyway', show(gone, { use: 'make', other: true }), ['other', '', false]);
+eq('open, locked: only a way that asks for a touch may open', [true, false, undefined].map((wants) => show(gone, { wants })), [['locked', '', false], ['touch', '', true], ['locked', '', true]]);
+eq('not known is not locked', [show(silent, { use: 'make' }), show(silent, { wants: true })], [['pin', 'needed', false], ['pin', 'needed', false]]);
+eq('a key without a PIN is never locked', show({ at: 'one', pin: false, tries: 0 }, { use: 'make' }), ['bare', '', false]);
 // a sheet never goes on without the PIN when it is known that it is needed, nor asks a key that has none
 for (const key of [pin, bare]) for (const use of ['make', 'open']) for (const wants of [true, false, undefined]) for (const must of [true, false]) for (const chosen of [true, false]) {
   const n = keyNeeds(key, { use, wants, must }, { chosen, filled: false });
   eq(`${use} ${key.pin} ${wants} ${must} ${chosen}`, [n.field === 'needed' && n.go, !key.pin && !!n.field], [false, false]);
 }
-eq('few', [0, 1, 3, 4, 8].map(fewTries), [false, true, true, false, false]);
+eq('few, and never a number that isn\'t known', [0, 1, 3, 4, 8, -1].map(fewTries), [false, true, true, false, false, false]);
+// asked once more without its PIN: only a yes, or not having been asked, says nothing; what isn't known is never taken as good news
+eq('does it demand its PIN', [undefined, null, '', 'yes', true, 'no', false, 'unknown', 'other', 1, {}].map(pinKept), ['', '', '', '', '', 'no', 'no', 'unknown', 'unknown', 'unknown', 'unknown']);
+eq('of several keys, the worst', [worstKept('', ''), worstKept('', 'unknown'), worstKept('unknown', 'no'), worstKept('no', ''), worstKept()], ['', 'unknown', 'no', 'no', '']);
 console.log(`securitykey-model-test: ${total - fails} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);
