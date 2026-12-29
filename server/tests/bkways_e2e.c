@@ -16,6 +16,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+extern const char *softfido_how;
 int softfido_pair(const char *pin, const char *seed, pid_t pid[2]);
 
 static int fails, total;
@@ -284,6 +285,26 @@ int main(void) {
     in[0] = fresh;
     IS("ok", "open", 1, "\"proof\":\"key\"");
     IS("ok", "make", 0, "\"mode\":\"both\",\"password\":\"" PW "\",\"keyName\":\"Roja\",\"signer\":\"" SIGNER "\"");
+    take();
+    /* made without a PIN; the key got one later, and it is locked now (no tries left): it goes on opening with a touch, whatever is typed as its PIN */
+    for (int both = 1; both >= 0; both--) {
+        const char *pw = both ? ",\"proofPassword\":\"" PW "\"" : "", *how = both ? "both" : "key";
+        if (!both) {
+            softfido_how = "";
+            IS("ok", "make", 0, "\"mode\":\"key\",\"keyName\":\"Roja\",\"signer\":\"" SIGNER "\"");
+            take();
+        }
+        softfido_how = "--retries 0";
+        in[0] = (Key){ PIN, K3 };
+        IS("ok", "open", 1, "\"proof\":\"%s\"%s", how, pw);
+        IS("ok", "open", 1, "\"proof\":\"%s\"%s,\"proofPin\":\"" PIN "\"", how, pw);
+        IS("ok", "open", 1, "\"proof\":\"%s\"%s,\"proofPin\":\"0000\"", how, pw);
+        IS("ok", "change", 1, "\"what\":\"recovery\",\"proof\":\"%s\"%s", how, pw);
+        fresh = in[0];
+        IS("pin-locked", "make", 0, "\"mode\":\"key\",\"pin\":\"" PIN "\",\"keyName\":\"Roja\",\"signer\":\"" SIGNER "\"");
+        fresh = (Key){ NULL, K3 };
+    }
+    softfido_how = "";
     IS("password-needed", "make", 0, "\"mode\":\"both\",\"keyName\":\"Roja\",\"signer\":\"" SIGNER "\"");
 
     /* two at once: one after the other. And what isn't a request */
