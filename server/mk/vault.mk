@@ -142,3 +142,7 @@ build/vcloud-e2e: tests/vcloud_e2e.c tests/test_home.h $(VCLOUD_SRC) src/vault/v
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -DCLOUD_TEST -DVPLACE_TEST $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=c11 -o $@ tests/vcloud_e2e.c $(VCLOUD_SRC) -lpthread -lcrypt -lm
 	ASAN_OPTIONS=detect_leaks=0 ./$@ || { rm -f $@; exit 1; }
+# two computers with the real lord-vault, and keepassxc-cli as the phone, at one file of an account at once: build/vcloud-two-e2e [seconds] [seed]
+VCLOUD2_SRC := $(sort $(VCLOUD_SRC) $(VC_SRC))
+build/vcloud-two-e2e: tests/vcloud_two_e2e.c tests/test_home.h $(VCLOUD2_SRC) $(VAULT_HDR) $(wildcard src/cloud/*.h) build/lord-vault
+	$(CC) $(CPPFLAGS) -DCLOUD_TEST -DVPLACE_TEST $(CFLAGS) $(WARN) -std=c11 -o $@ tests/vcloud_two_e2e.c $(VCLOUD2_SRC) -lpthread -lcrypt -lm
