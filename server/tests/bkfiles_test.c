@@ -32,6 +32,8 @@ static BkfMine mine(uint32_t n, int who) {
     memset(m.signer[0].pub, 9, 32);
     snprintf(m.signer[0].name, BKF_NAME, "una \"PC\" ñ");
     m.nnames = 3;
+    m.name[1].added = -1;
+    m.ngone = 2; strcpy(m.gone[0], "La \"de\" ñ"); strcpy(m.gone[1], "otra");
     snprintf(m.name[0].name, BKF_NAME, "Azul %u", n);
     m.made = 1234;
     return m;
@@ -171,7 +173,7 @@ int main(void) {
     BkfMine g;
     CHECK(bkf_mine_load(here, SET, &g), "none yet");
     CHECK(!bkf_mine_save(here, &m), "the first: %s", strerror(errno));
-    CHECK(!bkf_mine_load(here, SET, &g) && g.s.n == 3 && g.nsigners == 1 && !strcmp(g.signer[0].name, "una \"PC\" ñ") && g.nnames == 3 && !strcmp(g.name[0].name, "Azul 3") && g.made == 1234 && !memcmp(g.seed, m.seed, 32), "read");
+    CHECK(!bkf_mine_load(here, SET, &g) && g.s.n == 3 && g.nsigners == 1 && !strcmp(g.signer[0].name, "una \"PC\" ñ") && g.nnames == 3 && !strcmp(g.name[0].name, "Azul 3") && g.name[1].added == -1 && g.ngone == 2 && !strcmp(g.gone[0], "La \"de\" ñ") && !strcmp(g.gone[1], "otra") && g.made == 1234 && !memcmp(g.seed, m.seed, 32), "read");
     bkf_mine_free(&g);
     CHECK(count(sub, "*") == 4, "sign, known.json and one file: %d", count(sub, "*"));
     struct stat st;

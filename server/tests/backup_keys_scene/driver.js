@@ -156,22 +156,26 @@
       step('given up: nothing changed', b.api.keysOp().code === 'cancelled');
       await beside(x('mode.both'), t('backup.change'), x('opensWith')); await click(x('mode.password')); await type(pass, 12); await shot('from both to a password'); await click(t('backup.cancel')); await click(t('backup.protect.done'));
     },
-    // a change with more keys than the one at hand: each one is touched in its turn, or left out by its name
+    // a change with more keys than the one at hand: they go on without being asked for, and one that was lost or stolen is left out by its name
     async others() {
-      const touch = x('others.touch'), leave = x('others.out'), sheet = async () => { await beside(x('mode.password'), t('backup.change'), x('opensWith')); await sleep(300); };
+      const stays = x('others.stays'), leave = x('others.out'), said = (k) => [...P.texts].some(([, s]) => bare(s).includes(bare(x(k)))), keyOut = x('err.key-out');
+      const sheet = async () => { await beside(x('mode.password'), t('backup.change'), x('opensWith')); await sleep(300); };
+      const fill = async () => { await down(fresh, 30); await type(pass, 12); await type(t('passwords.fido.pinOptional'), 6); await type(fresh, 16); await type(again, 16); };
       b.key({ pin: true }); b.keyed('three'); await sleep(400); await click(x('change'));
-      await sheet(); await shot('a new password: which key confirms'); await down(fresh); await shot('and the other keys');
-      step('each other key is there by its name', all(touch).length === 2 && all(leave).length === 2 && shown('La de la oficina'), JSON.stringify([all(touch).length, all(leave).length]));
-      await down(fresh, 30); await type(pass, 12); await click(pin, 0, 200); P.type(6); await sleep(150); await type(fresh, 16); await type(again, 16);
-      const before = b.asked.length; await foot(x('ok.password')); step('without the PIN of one that stays it does not go on', b.asked.length === before);
-      await down(touch); await click(leave, -1); await down(touch); await shot('one of them is left out'); step('what leaving it out means is said', [...P.texts].some(([, s]) => bare(s).includes(bare(x('others.outWhy')))));
-      await click(pin, -1, 200); P.type(6); await sleep(150); await foot(x('ok.password'));
-      step('asked with a letter for each', last()?.q.change === 'password' && last().q.others === 'kkl-' && last().fields.join() === 'keep1,password,proofPassword,proofPin,repeat', JSON.stringify(last()));
-      b.op({ st: 'touch', left: 0 }); await sleep(200); b.op({ st: 'insert', way: 1 }); await shot('the turn of the other one'); b.op({ st: 'touch', left: 0, way: 1 }); await shot('its touch');
-      step('it is asked for by its name', shown(x('wait.touchKey', { name: 'La del cajón' })));
-      b.op({ st: 'error', code: 'pin', way: 1 }); await shot('whose PIN it was'); await click(t('backup.cancel'));
-      await sheet(); await click(x('useRecovery')); await down(fresh); await shot('with the recovery key, all of them');
-      step('with the recovery key all three are asked for', all(touch).length === 3, String(all(touch).length)); await click(t('backup.cancel')); await click(t('backup.protect.done'));
+      await sheet(); await shot('a new password: the keys go on'); step('every key is there by its name, and nothing is asked of it', all(stays).length === 3 && all(leave).length === 3 && all(pin).length <= 1, JSON.stringify([all(stays).length, all(pin).length]));
+      await fill(); await down(stays); await foot(x('ok.password'));
+      step('without leaving any out', last()?.q.change === 'password' && last().q.out === undefined && last().fields.join() === 'password,proofPassword,proofPin,repeat', JSON.stringify(last()));
+      b.op({ st: 'error', code: 'cancelled' }); await sleep(300);
+      await fill(); await down(stays); await click(leave, 1); await down(stays); await shot('one of them is left out'); step('what leaving it out means is said', said('others.outWhy') && said('do.removeWhy'));
+      await foot(x('ok.password')); step('asked to leave it out, by its place', last()?.q.out === '1', JSON.stringify(last()));
+      b.op({ st: 'touch', left: 0 }); await sleep(200); b.op({ st: 'error', code: 'key-out', way: 1 }); await shot('the one that is left out was plugged in');
+      step('it is refused by its name', [...P.texts].some(([, s]) => bare(s).includes('La del cajón') && bare(s).includes(bare(keyOut))));
+      await fill(); await foot(x('ok.password')); const set = b.st.keySets[0]; b.op({ st: 'work' }); await sleep(200);
+      b.patch({ keySets: [{ ...set, n: 3, ways: set.ways.filter((w) => w.name !== 'La del cajón') }] }); b.op({ st: 'done', set: b.ID }); await shot('who opens them now');
+      step('who is in it is shown, from the new set', shown(x('others.now')) && !shown('La del cajón') && all('La de la oficina').length > 0); await click(t('backup.protect.done')); await sleep(300);
+      // somebody changed a key in the disk's file, and took off another one
+      b.patch({ keySets: [{ ...set, ways: set.ways.map((w) => (w.name === 'La de la oficina' ? { ...w, added: 0, odd: true } : w)), gone: ['La vieja'] }] }); await sleep(300); await down(x('opensWith')); await shot('two that cannot be checked');
+      step('which ones is said', shown('La de la oficina · La vieja') && said('others.odd')); await click(t('backup.protect.done'));
     },
     async later() {
       b.key({ pin: true }); b.keyed('password', {}, { later: { mode: 'both', ways: [{ kind: 'both', pin: true }, { kind: 'recovery' }] } }); await sleep(400); await shot('a later set that this computer does not know');

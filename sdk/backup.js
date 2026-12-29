@@ -148,8 +148,8 @@ export const backup = {
   lock: (at) => lord.backup.lock(at),
   // How encrypted backups of the new kind are opened (docs/BACKUP-KEYS.md; apps/backup/keys.jsx): status.keySets says what there is. Everything typed goes as a
   // secret field's handle, and what opens the backups is never here. ask({ what: 'make' | 'open' | 'join' | 'change', change, mode, proof, set, job, dest, way,
-  // withKey, keyName, others }, { password, repeat, pin, proofPassword, proofPin, proofRecovery, keep0…keep9 }) → its number, or throws. others: a letter for each way of
-  // the set, 'k' a security key that stays and is touched (keep<way>: its PIN), 'l' one that is left out, '-'. op() → { id, st, left, way, code, recovery, set } |
+  // withKey, keyName, out }, { password, repeat, pin, proofPassword, proofPin, proofRecovery }) → its number, or throws. out: a digit for each way of the set that is left out, a security key that was
+  // lost or stolen; the others go on without being here. op() → { id, st, left, way, code, recovery, set } |
   // null: read it at each status. recovery is there only while a new recovery key is shown: nothing is saved until noted(id)
   keys: {
     available: () => typeof lord !== 'undefined' && !!lord.backup?.keysAsk,

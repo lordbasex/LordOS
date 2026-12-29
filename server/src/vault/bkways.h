@@ -13,16 +13,18 @@
  *       mode       mode, password, pin, keyName, key    key: with one more security key. It makes a new recovery key too
  *       recovery                                        a new recovery key
  *       signer     signer, signerName                   one more computer that may sign backups
- *     and with any of them, others and keep<way>: what is done with each security key that stays. Every change makes a new file, and a key has to be touched to go on
- *     in it: a letter for each way, in order, "k" it is touched now (keep<way>: its PIN), "l" it is left out, "-" nothing was said. The one that proves who asks
- *     is already touched. One of which nothing was said: "keys-away", and nothing is made. (KEEP_ABSENT would keep that one without it: not approved)
+ *       and with any of them, out: a digit for each way that is left out, a security key that was lost or stolen. It isn't taken as the proof either ("key-out", with
+ *       its `way`), before a PIN or a touch. (backup-keys-open takes `out` too, for the same proof)
+ *       The other ways go on in the new number without being asked for: each security key and the recovery key by its two halves, which are only inside the
+ *       set (docs/UNLOCK-METHODS.md U3, approved for Backups; bkset.h). One that doesn't match its hash there isn't kept
  *       → file, recovery when there is a new one, and what it is. Whenever something is taken off, the backups made from then on are sealed to a new pair
  * proof: password | key | both | recovery, with proofPassword, proofPin or proofRecovery. A set with a password can only be written again by whoever has it: proved
  * with the recovery key, a new `password` is asked for ("password-needed").
- * What it is: set, n, public, mode, ways [{ kind, pin, name, added, odd }], signers [{ key, name, added }], missing.
+ * What it is: set, n, public, mode, ways [{ kind, pin, name, added, odd }], signers [{ key, name, added }], missing, gone.
+ * odd: a way that isn't as it was written, or that somebody put in the file; with the name of a security key whose own way isn't there. gone: the names of the others.
  *
  * The new file is opened with what it was made for before it is answered. A new security key is asked twice more after it is made, and both answers have to be the
- * same. rid: the caller's name for the request in the events, only for lord-server: {"ev":"backup-keys","rid":N,"st":"device","want":W} asks for a security key ("way": of one that stays)
+ * same. rid: the caller's name for the request in the events, only for lord-server: {"ev":"backup-keys","rid":N,"st":"device","want":W} asks for a security key
  * (answered with the control message backup-keys-device, with its descriptor and its maker's name, or without them), "touch" (with "left", how many more after this one) and "work".
  * backup-keys-cancel stops waiting. One request at a time, on a thread of its own. */
 #ifndef LORD_VAULT_BKWAYS_H
@@ -31,7 +33,7 @@
 #include "vault_int.h"
 
 /* want: which security key */
-enum { BKW_DEV_ANY = 1, BKW_DEV_OTHER, BKW_DEV_NEW, BKW_DEV_NEXT };      /* NEXT: another one, and it is waited for */
+enum { BKW_DEV_ANY = 1, BKW_DEV_OTHER, BKW_DEV_NEW };
 
 int  bkways_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, int own);     /* 1 if it handled op */
 int  bkways_ctl(const char *op, const Vj *j, VMsg *m);         /* 1 if it was one of its control messages */

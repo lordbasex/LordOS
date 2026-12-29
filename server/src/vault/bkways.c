@@ -21,14 +21,6 @@
 #define NEW_KIB_MIN 65536u              /* what a new password costs, at least and at most: 64 and 256 MB */
 #define NEW_KIB_MAX 262144u
 
-/* Whether a security key that isn't at hand goes on in a new set by its two halves, without a touch (docs/UNLOCK-METHODS.md U3). The maintainer approved it for safes only:
- * here each one is touched, or left out after its name was said. tests/bkways_e2e.c tries both */
-#ifdef BKW_ABSENT
-#define KEEP_ABSENT 1
-#else
-#define KEEP_ABSENT 0
-#endif
-
 enum { BJ_OPEN = 1, BJ_MAKE, BJ_CHANGE };
 enum { WH_ADD = 1, WH_REMOVE, WH_PASSWORD, WH_MODE, WH_RECOVERY, WH_SIGNER };
 
@@ -39,13 +31,12 @@ typedef struct BJob {
     unsigned rid;
     int op, what, proof, mode, way, with_key;
     char *file, *text, *pin, *rec, *npass, *npin;      /* in smem. text, pin, rec: the proof's */
-    char others[BKS_WAYS + 1], *keep[BKS_WAYS];        /* of the keys that stay: 'k', 'l' or '-'; and their PINs, in smem */
-    int hand;                           /* the way of the key that proved who asks, or -1, and what it answered */
-    uint8_t *hand_hs;
+    uint32_t out_ways;                  /* the ways that are left out, by their bits: security keys that were lost or stolen */
+    int refused;                        /* "key-out": which one */
     char name[BKS_NAME * 4 + 1];
     BksSigner signer; int has_signer;
     /* with mu */
-    int want, dev, dev_answer, cancelled, busy, staying;        /* staying: the way of the key that is asked for, or -1 */
+    int want, dev, dev_answer, cancelled, busy;
     int out, nout;                      /* the pipe for what opens the backups */
     /* the answer */
     const char *err;
@@ -68,8 +59,6 @@ static void job_free(BJob *j) {
     if (!j) return;
     char *s[] = { j->file, j->text, j->pin, j->rec, j->npass, j->npin };
     for (size_t i = 0; i < sizeof s / sizeof *s; i++) sm_free(s[i]);
-    for (int i = 0; i < BKS_WAYS; i++) sm_free(j->keep[i]);
-    sm_free(j->hand_hs);
     if (j->dev >= 0) close(j->dev);
     if (j->out >= 0) close(j->out);
     bks_free(&j->set);
@@ -152,6 +141,7 @@ static int open_by_key(BJob *j, const BkSet *s, const uint8_t *pwk, uint8_t sk[3
             int its = fido_has_credential(j->dev, BOTH_RP, w->cred, w->ncred);
             if (cancelled(j)) goto out;
             if (!its) continue;
+            if (j->out_ways >> i & 1) { why = "key-out"; j->refused = i; continue; }        /* the one that is being left out confirms nothing. It is known before its PIN or a touch */
             if (!w->pin && fi.always_uv) { why = "always-pin"; break; }         /* it was set to always ask since then: its answer is another one now */
             /* asked as it was when the way was made: with its PIN and without it a key may give two answers. (One that has no PIN any more was reset) */
             int r = w->pin && has && !pin ? FIDO_ERR_PIN_REQUIRED
@@ -161,11 +151,10 @@ static int open_by_key(BJob *j, const BkSet *s, const uint8_t *pwk, uint8_t sk[3
             if (r != FIDO_OK) { why = fido_word(r); break; }
             tell('w');
             r = bks_open(s, i, pwk, hs, sk);
-            if (!r && j->hand_hs) { memcpy(j->hand_hs, hs, 32); j->hand = i; }
             sm_wipe(hs, 32);
             if (!r) ok = 1; else { why = set_word(r); break; }
         }
-        if (!ok) { j->err = why; if (strcmp(why, "other-key")) break; }
+        if (!ok) { j->err = why; if (strcmp(why, "other-key") && strcmp(why, "key-out")) break; }
     }
     if (!mine) j->err = "wrong";
 out:
@@ -201,39 +190,6 @@ static int open_set(BJob *j, BkSet *s, BksInside *in) {
 out:
     sm_free(k);
     return r ? -1 : 0;
-}
-
-/* the security key of way i, which stays: touched, and what it answers. hs: 32 bytes of smem */
-static int stays(BJob *j, const BkSet *s, int i, uint8_t *hs) {
-    const BksWay *w = &s->w[i];
-    const char *pin = j->keep[i] && j->keep[i][0] ? j->keep[i] : NULL;
-    int ok = 0;
-    if (w->ncred > FIDO_CRED_MAX) { j->err = "key-unsupported"; return -1; }
-    pthread_mutex_lock(&mu);
-    j->staying = i;
-    pthread_mutex_unlock(&mu);
-    for (int want = BKW_DEV_ANY; !ok; want = BKW_DEV_NEXT) {            /* the one of before is still there, or another one: it is told to plug this one in */
-        FidoInfo fi = { 0 };
-        Say said = { 0, '0' };
-        if (get_device(j, want)) { if (!cancelled(j) && !j->busy) j->err = "no-key"; break; }
-        int has = fido_get_info(j->dev, &fi) == FIDO_OK && fi.client_pin == 1, its = fido_has_credential(j->dev, BOTH_RP, w->cred, w->ncred);
-        if (cancelled(j)) break;
-        if (!its) continue;
-        if (!w->pin && fi.always_uv) { j->err = "always-pin"; break; }
-        int r = w->pin && has && !pin ? FIDO_ERR_PIN_REQUIRED
-              : w->pin && !has ? FIDO_ERR_NO_CREDENTIAL : fido_hmac_secret(j->dev, BOTH_RP, w->pin ? pin : NULL, w->cred, w->ncred, w->salt, hs, TOUCH_MS, on_status, &said);
-        if (cancelled(j)) break;
-        if (r == FIDO_ERR_NO_CREDENTIAL) continue;
-        if (r != FIDO_OK) { j->err = fido_word(r); break; }
-        tell('w');
-        ok = bks_answers(s, i, hs);
-        if (!ok) { j->err = "other-key"; break; }
-    }
-    if (!ok) return -1;                     /* (the answer still says which one it was) */
-    pthread_mutex_lock(&mu);
-    j->staying = -1;
-    pthread_mutex_unlock(&mu);
-    return 0;
 }
 
 /* a new credential on a security key, and its answer for a new salt, the same two times. hs: 32 bytes of smem */
@@ -285,7 +241,7 @@ static void cost(VKdf *k) {
 
 /* the set as it will be, from what there was (old, in: NULL for a new one), into j->set and j->in */
 static void make_set(BJob *j, const BkSet *old, const BksInside *in) {
-    uint8_t *sec = sm_alloc(64 + 32 * BKS_WAYS), *hs = sec, *rec = sec + 32, *said = sec + 64;       /* said: what each key that stays answers */
+    uint8_t *sec = sm_alloc(64), *hs = sec, *rec = sec + 32;
     BksNewWay *w = sm_alloc((BKS_WAYS + 1) * sizeof *w);        /* with the halves of the keys that stay */
     BksSigner s[BKS_SIGNERS + 1];
     NewKey k;
@@ -296,6 +252,7 @@ static void make_set(BJob *j, const BkSet *old, const BksInside *in) {
     if (!sec || !w) { j->err = "failed"; goto out; }
     if (!p.mode) { j->err = "failed"; goto out; }
     if (j->what == WH_ADD && p.mode == BKW_PASSWORD) { j->err = "other-way"; goto out; }       /* with a password alone there are no keys: that is another mode */
+    for (int i = 0; i < 32; i++) if (j->out_ways >> i & 1 && (!old || i >= old->nw || (old->w[i].kind != BKW_KEY && old->w[i].kind != BKW_BOTH))) { j->err = "failed"; goto out; }
     memset(s, 0, sizeof s);
     if (old) memcpy(p.id, old->id, 16); else if (vc_random(p.id, 16)) { j->err = "failed"; goto out; }
     p.n = old ? old->n + 1 : 1;
@@ -303,23 +260,17 @@ static void make_set(BJob *j, const BkSet *old, const BksInside *in) {
     for (int i = 0; old && i < old->nw; i++) {
         const BksWay *o = &old->w[i];
         int at = in->at[i];
-        if (at < 0) continue;               /* somebody else put it there */
         int key = o->kind == BKW_KEY || o->kind == BKW_BOTH;
+        if (key && j->what == WH_REMOVE && j->way == i) { removed++; continue; }
+        if (key && j->out_ways >> i & 1) { left++; continue; }     /* before anything else: whoever confirmed */
+        if (at < 0) { left++; continue; }   /* somebody else put it there, or changed it: it isn't kept */
         if ((o->kind == BKW_RECOVERY && newrec) || o->kind == BKW_PASSWORD) continue;
-        if (key && (p.mode == BKW_PASSWORD || (j->what == WH_REMOVE && j->way == i))) { removed++; continue; }
-        const uint8_t *its = NULL;
-        if (key) {
-            char say = i < (int)strlen(j->others) ? j->others[i] : '-';
-            if (i == j->hand && j->hand_hs) { memcpy(said + 32 * i, j->hand_hs, 32); its = said + 32 * i; }
-            else if (say == 'l') { left++; continue; }
-            else if (say == 'k') { if (stays(j, old, i, said + 32 * i)) goto out; its = said + 32 * i; }
-            else if (!KEEP_ABSENT) { j->err = "keys-away"; goto out; }
-        }
+        if (key && p.mode == BKW_PASSWORD) { removed++; continue; }
+        /* a security key that isn't here goes on by its two halves (docs/UNLOCK-METHODS.md U3), and so does the recovery key */
         keys += key;
         BksNewWay *n = &w[p.nw++];
         *n = (BksNewWay){ .kind = key ? p.mode : BKW_RECOVERY, .pin = o->pin, .cred = key ? o->cred : NULL, .ncred = key ? o->ncred : 0, .name = in->w[at].name, .added = in->w[at].added };
-        if (its) { n->hs = its; if (bad(j, bks_halves(its, n->half))) goto out; }
-        else memcpy(n->half, in->w[at].half, 64);       /* the recovery key's */
+        memcpy(n->half, in->w[at].half, 64);
         memcpy(n->check, o->check, 32);
         memcpy(n->salt, o->salt, 32);
     }
@@ -355,9 +306,13 @@ static void make_set(BJob *j, const BkSet *old, const BksInside *in) {
     }
     p.p = in ? in->p : NULL;
     p.np = in ? in->np : 0;
-    p.fresh = !old || left || (j->what != WH_ADD && j->what != WH_SIGNER) || (j->npass && j->npass[0]);
+    p.fresh = !old || left || in->missing || (j->what != WH_ADD && j->what != WH_SIGNER) || (j->npass && j->npass[0]);
     if (cancelled(j)) goto out;
     if (bad(j, bks_make(&p, &j->set, j->in))) goto out;
+    for (int i = 0; old && i < old->nw; i++) {          /* nobody that was left out or taken off is in what was made */
+        if (!(j->out_ways >> i & 1) && !(j->what == WH_REMOVE && j->way == i)) continue;
+        for (int q = 0; q < j->set.nw; q++) if (j->set.w[q].ncred == old->w[i].ncred && !memcmp(j->set.w[q].cred, old->w[i].cred, old->w[i].ncred)) { j->err = "failed"; goto out; }
+    }
     cancelled(j);
 out:
     sm_wipe(&k, sizeof k);
@@ -423,7 +378,11 @@ static void finish(BJob *j) {
     VjB b, f;
     memset(&f, 0, sizeof f);
     if (!j->err && j->op != BJ_OPEN && bks_write(&j->set, &f)) j->err = "failed";
-    if (j->err) reply_err(j->c, j->id, j->err);
+    if (j->err && !strcmp(j->err, "key-out")) {
+        vb_init(&b);
+        vb_open(&b, '{'); vb_ks(&b, "error", j->err); vb_ki(&b, "way", j->refused); vb_close(&b, '}');
+        reply(j->c, j->id, &b);
+    } else if (j->err) reply_err(j->c, j->id, j->err);
     else {
         const BksInside *in = j->in;
         vb_init(&b);
@@ -439,17 +398,26 @@ static void finish(BJob *j) {
         vb_ks(&b, "mode", kinds[in->mode]);
         vb_ki(&b, "made", in->made);
         if (in->missing) vb_ki(&b, "missing", in->missing);
+        /* the names of the security keys that were in it and whose way isn't there any more, or was changed: they are told by them. (Nothing else has a name) */
+        const char *lost[BKS_WAYS];
+        int nlost = 0, told = 0;
+        for (int k = 0; j->op == BJ_OPEN && k < in->nw; k++) {
+            int there = 0;
+            for (int i = 0; i < j->set.nw; i++) there |= in->at[i] == k;
+            if (!there && in->w[k].name[0]) lost[nlost++] = in->w[k].name;
+        }
         vb_key(&b, "ways"); vb_open(&b, '[');
         for (int i = 0; i < j->set.nw; i++) {
             int at = j->op == BJ_OPEN ? in->at[i] : i;
             vb_sep(&b); vb_open(&b, '{');
             vb_ks(&b, "kind", kinds[j->set.w[i].kind]);
             vb_kb(&b, "pin", j->set.w[i].pin);
-            if (at < 0) vb_kb(&b, "odd", 1);
+            if (at < 0) { vb_kb(&b, "odd", 1); if (told < nlost && (j->set.w[i].kind == BKW_KEY || j->set.w[i].kind == BKW_BOTH)) vb_ks(&b, "name", lost[told++]); }
             else { vb_ks(&b, "name", in->w[at].name); vb_ki(&b, "added", in->w[at].added); }
             vb_close(&b, '}');
         }
         vb_close(&b, ']');
+        if (told < nlost) { vb_key(&b, "gone"); vb_open(&b, '['); while (told < nlost) { vb_sep(&b); vb_str(&b, lost[told++]); } vb_close(&b, ']'); }
         vb_key(&b, "signers"); vb_open(&b, '[');
         for (int i = 0; i < in->ns; i++) { vb_sep(&b); vb_open(&b, '{'); vb_b64(&b, "key", in->s[i].pub, 32); vb_ks(&b, "name", in->s[i].name); vb_ki(&b, "added", in->s[i].added); vb_close(&b, '}'); }
         vb_close(&b, ']');
@@ -479,7 +447,7 @@ void bkways_dispatch(void) {
             pthread_mutex_unlock(&mu);
             continue;
         }
-        if (buf[i] == 'k') { on_key = 1; snprintf(ev, sizeof ev, "{\"ev\":\"backup-keys\",\"rid\":%u,\"st\":\"device\",\"want\":%d,\"way\":%d}", j->rid, j->want, j->staying); }
+        if (buf[i] == 'k') { on_key = 1; snprintf(ev, sizeof ev, "{\"ev\":\"backup-keys\",\"rid\":%u,\"st\":\"device\",\"want\":%d}", j->rid, j->want); }
         else if (buf[i] == 'w') { on_key = 0; snprintf(ev, sizeof ev, "{\"ev\":\"backup-keys\",\"rid\":%u,\"st\":\"work\"}", j->rid); }
         else snprintf(ev, sizeof ev, "{\"ev\":\"backup-keys\",\"rid\":%u,\"st\":\"touch\",\"left\":%c}", j->rid, buf[i]);
         system_event_fds(ev, NULL, 0);
@@ -505,7 +473,7 @@ int bkways_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, in
     for (BJob *q = queue; q; q = q->next) waiting++;
     BJob *s = waiting < MAX_JOBS && (note[0] >= 0 || !pipe2(note, O_CLOEXEC | O_NONBLOCK)) ? calloc(1, sizeof *s) : NULL;
     if (!s) { reply_err(c, id, "failed"); return 1; }
-    s->c = c; s->id = id; s->rid = (unsigned)vj_getn(j, 0, "rid", 0); s->op = what; s->dev = s->out = s->hand = s->staying = -1;
+    s->c = c; s->id = id; s->rid = (unsigned)vj_getn(j, 0, "rid", 0); s->op = what; s->dev = s->out = -1;
     if (what == BJ_OPEN && m->nfds > 0) { s->out = m->fds[0]; m->fds[0] = -1; }
     static const char *const whats[] = { "", "add", "remove", "password", "mode", "recovery", "signer" };
     char w[16] = "", signer[64] = "";
@@ -518,14 +486,15 @@ int bkways_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, in
     if (s->mode == BKW_RECOVERY) s->mode = 0;
     s->way = (int)vj_getn(j, 0, "way", -1);
     s->with_key = vj_getb(j, 0, "key", 0);
+    char out[BKS_WAYS + 2] = "";
+    vj_getsbuf(j, 0, "out", out, sizeof out);
+    for (const char *p = out; *p; p++) s->out_ways |= *p >= '0' && *p <= '9' ? 1u << (*p - '0') : 1u << 31;       /* (that one is nobody's: refused) */
     s->file = vj_gets(j, 0, "file");
     s->text = vj_gets(j, 0, "proofPassword");
     s->pin = vj_gets(j, 0, "proofPin");
     s->rec = vj_gets(j, 0, "proofRecovery");
     s->npass = vj_gets(j, 0, "password");
     s->npin = vj_gets(j, 0, "pin");
-    vj_getsbuf(j, 0, "others", s->others, sizeof s->others);
-    for (int i = 0; what == BJ_CHANGE && i < (int)strlen(s->others); i++) { snprintf(w, sizeof w, "keep%d", i); if (s->others[i] == 'k') s->keep[i] = vj_gets(j, 0, w); }
     vj_getsbuf(j, 0, "keyName", s->name, sizeof s->name);
     vj_getsbuf(j, 0, "signerName", s->signer.name, sizeof s->signer.name);
     if (vj_getsbuf(j, 0, "signer", signer, sizeof signer)) {
@@ -535,7 +504,6 @@ int bkways_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, in
         sm_free(k);
         if (!s->has_signer) s->op = 0;
     }
-    if (what == BJ_CHANGE && !(s->hand_hs = sm_alloc(32))) s->op = 0;
     if (!s->op || (what != BJ_MAKE && (!s->file || !s->proof)) || (what == BJ_CHANGE && !s->what) || (what == BJ_OPEN && s->out < 0) || ((what == BJ_MAKE || s->what == WH_MODE) && !s->mode) || ((what == BJ_MAKE || s->what == WH_SIGNER) && !s->has_signer)) {
         reply_err(c, id, "failed");
         job_free(s);

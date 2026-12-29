@@ -17,13 +17,7 @@ BKW_E2E_SRC := tests/bkways_e2e.c tests/softfido_pair.c src/vault/vclient.c src/
 build/bkways-e2e: $(BKW_E2E_SRC) ../tests/fido-soft/softfido.c src/vault/vclient.h build/obj/vault/monocypher.o build/lord-vault
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -o $@ $(BKW_E2E_SRC) build/obj/vault/monocypher.o -lpthread -lm
-# and with KEEP_ABSENT, which isn't in what is installed: a lord-vault of its own, beside a copy of the test
-build/absent/bkways-e2e: build/bkways-e2e $(LV_SRC) build/obj/vault/vstb.o build/obj/vault/lists.o $(VAULT_HDR)
-	@mkdir -p build/absent
-	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -DBKW_ABSENT -o build/absent/lord-vault $(LV_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
-	chmod g-w build/absent/lord-vault
-	cp build/bkways-e2e $@
-test: build/bkways-e2e build/absent/bkways-e2e
+test: build/bkways-e2e
 # the key set's files, on this computer and on the disks: every step fails
 build/bkfiles-test: tests/bkfiles_test.c src/backup/bkfiles.c src/backup/bkfiles.h src/sec/json.c src/pkg/crypto.c
 	@mkdir -p build

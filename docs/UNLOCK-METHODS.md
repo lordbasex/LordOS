@@ -21,7 +21,7 @@ Words: **Known** (in our code or tests today), **Reported** (a format's public d
 | Both needed | The two secrets are mixed **before** they open anything, once per security key. No lock is left that the password or the key opens alone, and nothing in the file says whether a password is right without the key |
 | Recovery key | Always there, always replaced and never only removed. It opens **alone**, in every mode |
 | Changing the mode | Add the new ways, read them back from the disk, prove that they open, and only then take the old ones off, all in one step (section 7) |
-| A spare key kept somewhere else | In safes it isn't needed to change the password or to take another key off (section 5.2). In Passwords and Backups it is touched, or it goes, after saying it |
+| A spare key kept somewhere else | Isn't needed to change the password or to take another key off: it goes on working (section 5.2; not in a vault with "key only" or "either"). "Leave it out", by its name, is for one that was lost or stolen |
 | Copies from before | Open with what they opened with. Nobody can change that. The sheets say it, and offer what does solve it (section 8) |
 | Other programs | A safe that needs both: other Linux systems open it with the recovery key only. A vault with "key only" or "both": KeePassXC and phones open it with the recovery key only |
 | New root actions, helpers, libraries | None |
@@ -152,14 +152,15 @@ A half is used again only if it is the one that was put there when the key was a
 | | Where they are | What says that they are that key's | A key that isn't there |
 |---|---|---|---|
 | **Safe** | `pk` in the token; `a` in it too, encrypted for who has the volume key | a check in the token made with the volume key, and the list that this computer keeps of the ways it left there | is kept (U3) |
-| **Vault** | the same, for who has the ring key. **Neither is in the encrypted part of the `.kdbx`** | a check made with the ring key, and the list this computer keeps (`known`) | is touched, or goes. The code to keep it is there and is off: U3 was approved for safes |
-| **Backups** | both sealed inside the key set, and neither in the open | a hash of each way, inside too | is touched for each new file of the set, or left out after its name was said; if nothing was said, nothing is made (`keys-away`). The code to keep it is there and is off, as in a vault |
+| **Vault** | the same, for who has the ring key. **Neither is in the encrypted part of the `.kdbx`** | a check made with the ring key, and the list this computer keeps (`known`) | is kept, if this computer knows it |
+| **Backups** | both sealed inside the key set, and neither in the open | a hash of each way, inside too | is kept. The recovery key too, without being typed, but when the way of opening or that key itself changes: then a new one is made and shown |
 
-One that doesn't match isn't wrapped for, and the sheet asks for that key. Who opened a safe or a vault once knows its halves, and can make a check that is good: only the list that this computer keeps tells that. On a
+In Passwords and Backups each one that isn't there is listed by its name, with what "Leave it out" does; in a safe, a key is taken off in its settings. One that doesn't match isn't wrapped for: the sheet says which it is, and that key is brought or left out. In Backups it is always left out: what doesn't match is that key's entry in the file, so touching it would prove nothing, and it can be added again. A key marked to be left out can't confirm the change either; afterwards the window lists the keys that open the backups now. Who opened a safe or a vault once knows its halves, and can make a check that is good: only the list that this computer keeps tells that. On a
 computer that never saw it, it isn't noticed.
 
 **Ways with "key only" in a safe have no halves**, because their token is systemd's, so that other systems go on opening them. There they aren't missed: taking a key off a safe wraps nothing again. It is only when a
 safe goes from "key only" to "both", or back, that each key has to be touched, and one that isn't at hand stops opening it, after saying which.
+**In a vault they have none either:** "key only" and "either of the two" are the block of version 1, as 0.8.10.5 writes it. There they are missed, because taking a way off a vault makes a new ring key: each key is touched for it, or left out, said by its name. Going from there to "both", or back, is the same.
 
 ### 5.2a When a file asks for less than it did
 
@@ -171,8 +172,11 @@ is for that very file: if it is changed before it opens, it is asked again.
 |---|---|---|
 | Opened anyway | only to be read, until the person says "It was me". Then it is closed, and opened again to be written | the same: then the vault is opened again |
 | One that wasn't closed well | can't be opened only to be read (its journal has to be written first). It isn't opened, and who has shown its password or key may say "It was me" there, and open it | – |
-| Remembered after only opening it | that it needs both, if it was opened with both and has no other way. Not the list of its ways | all of it |
+| Remembered after only opening it | that it needs both, if it was opened with both and has no other way. Another way is told only when a password or a key alone is enough, or once something was changed here | all of it |
 | Another file where it was | said only if this computer had made or changed the one before: two sticks with a safe of the same name aren't news | said |
+
+In Passwords, a file that says nothing of how it opens, or not in a way that can be read (also one in KeePass's 3.1 format), where a vault that needed both was, counts as another one too, and is said before anything is typed.
+It may be the person's own file, from which another program dropped the block of ways: opened anyway, with a key of the file that is the same, it is theirs again and isn't only to be read.
 
 Passwords remembers more because there is one vault, or a few that the person added by hand; a safe is any file that comes on a stick. On a computer that never saw the file nothing is said, because it can't be known.
 
@@ -311,7 +315,7 @@ Step 0 to 3 can be left at any point and nothing was lost. Step 4 is the only on
 |---|---|---|
 | Password → key only | the password | other programs; PIN on the key; one key is few |
 | Password → both | the password alone. **The new one has to be another:** a copy from before opens with the old one, so it says whether a guess is right without the key, and then only the key is left. Safes and Passwords refuse the same one (`same-password`); copies with passwords from even earlier can't be checked | other programs; both each time |
-| Key only → both | each key alone (a password is added) | each key is touched, the spare too, or it goes, after saying which (5.2) |
+| Key only → both | each key alone (a password is added) | in a safe each key is touched, the spare too, or it goes, after saying which; the same in a vault; in Backups the spare is kept (5.2) |
 | Both → password | every combined way. The keys are forgotten | weaker, said once |
 | Both → key only | every combined way, for one of the key alone | the same |
 | Either of the two → any | what the new mode doesn't have | "today either one opens it" |
@@ -377,7 +381,7 @@ has none.
 |---|---|---|
 | **U1** | *Approved, built.* "Both" in safes: a slot whose token only LordOS knows (6.1) | No "both" in safes. The recovery key still opens it anywhere |
 | **U2** | *Approved, built.* Version 2 of the block of ways in the `.kdbx` (6.2), and vaults that other programs open only with the recovery key, said before | No "both" in Passwords |
-| **U3** | *Approved for safes, built. For Passwords and Backups it isn't: the code is there and is off (`KEEP_ABSENT`). In Backups the recovery key, which is no security key, does go on in the new file by its two halves without being typed, in every change that doesn't make a new one.* Keys that stay are kept by what locks them, without a touch, when a password or another key goes (5.2). It changes what K4 was approved with | The spare has to be brought for each change, or it is dropped |
+| **U3** | *Approved: for safes on 2026-12-28, for Passwords and Backups on 2026-12-29 (`AGENTS.md`, "Keys that aren't at hand go on working after a change"). Built.* Keys that stay are kept by what locks them, without a touch, when a password or another key goes (5.2). It changes what K4 was approved with | The spare has to be brought for each change, or it is dropped |
 | **U4** | *Approved, built.* `lord-vault` does the same for Backups: new requests on the system channel, and the security key for the Backups window (section 9) | Backups stay with a passphrase |
 | **U5** | *Approved for safes, built.* "Make a new one…" for a safe (section 8): two safes open at once, everything copied and compared, and the old one destroyed by the person | Only the warning |
 

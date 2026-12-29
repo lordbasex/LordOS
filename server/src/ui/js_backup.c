@@ -26,8 +26,8 @@
  *
  * How encrypted backups open (docs/BACKUP-KEYS.md, backup.h BackupKeysAsk). What is typed is a secret field's handle, never a text, and is wiped and closed
  * whatever happens; an AI agent's input can't ask any of these (docs/HANDS.md), nor can somebody who watches from afar:
- *   keysAsk({ what, change, mode, proof, set, job, dest | path, folder, way, withKey, keyName, others },
- *           { password, repeat, pin, proofPassword, proofPin, proofRecovery, keep0…keep9 })            its number; how it goes: keysOp() at each status
+ *   keysAsk({ what, change, mode, proof, set, job, dest | path, folder, way, withKey, keyName, out },
+ *           { password, repeat, pin, proofPassword, proofPin, proofRecovery })            its number; how it goes: keysOp() at each status
  *   keysOp()                         { id, st, left, way, code, recovery, set } | null: a new recovery key is told only here, until keysNoted, and only to who is at this
  *                                    computer ('' and hidden: true for an agent and a viewer)
  *   keysNoted(id) / keysCancel(id) / keysLock()
@@ -323,15 +323,14 @@ void js_backup_set_who(int (*who)(void)) { who_asks = who; }
 static int not_here(void) { return hands_delivering() || hands_agent_owns_input() ? 2 : who_asks ? who_asks() : 0; }
 static JSValue refused(JSContext *c, int who) { return js_throw_code(c, who == 1 ? "backup.keys.afar" : "hands.refused", NULL); }
 
-enum { F_PASSWORD, F_REPEAT, F_PIN, F_PROOF_PASSWORD, F_PROOF_PIN, F_PROOF_RECOVERY, F_KEEP, NFIELDS = F_KEEP + 10 };
-static const char *const FIELD[NFIELDS] = { "password", "repeat", "pin", "proofPassword", "proofPin", "proofRecovery", "keep0", "keep1", "keep2", "keep3", "keep4", "keep5", "keep6", "keep7", "keep8", "keep9" };
+enum { F_PASSWORD, F_REPEAT, F_PIN, F_PROOF_PASSWORD, F_PROOF_PIN, F_PROOF_RECOVERY, NFIELDS };
+static const char *const FIELD[NFIELDS] = { "password", "repeat", "pin", "proofPassword", "proofPin", "proofRecovery" };
 typedef struct { BackupKeysAsk q; int which[NFIELDS], n, id; char *err; size_t errn; } KeysTake;
 
 static void keys_use(const char *const *text, const size_t *bytes, void *ctx) {
     KeysTake *k = ctx;
     struct { char s[NFIELDS][PKF_MAX + 1]; } v;
     const char **to[NFIELDS] = { &k->q.password, NULL, &k->q.pin, &k->q.proof_password, &k->q.proof_pin, &k->q.proof_recovery };
-    for (int i = F_KEEP; i < NFIELDS; i++) to[i] = &k->q.keep[i - F_KEEP];
     int rep = -1, pw = -1, bad = 0;
     for (int i = 0; i < k->n; i++) {
         int f = k->which[i];
@@ -364,8 +363,8 @@ static JSValue f_keys_ask(JSContext *c, JSValueConst t, int argc, JSValueConst *
         else if (!JS_IsUndefined(v)) bad = 1;           /* a text is never a password here */
         JS_FreeValue(c, v);
     }
-    static const char *const names[] = { "what", "change", "mode", "proof", "set", "job", "dest", "path", "folder", "keyName", "others" };
-    const char **to[] = { &k.q.what, &k.q.change, &k.q.mode, &k.q.proof, &k.q.set, &k.q.job, &k.q.dest, &k.q.path, &k.q.folder, &k.q.key_name, &k.q.others };
+    static const char *const names[] = { "what", "change", "mode", "proof", "set", "job", "dest", "path", "folder", "keyName", "out" };
+    const char **to[] = { &k.q.what, &k.q.change, &k.q.mode, &k.q.proof, &k.q.set, &k.q.job, &k.q.dest, &k.q.path, &k.q.folder, &k.q.key_name, &k.q.out };
     enum { N = sizeof names / sizeof *names };
     for (int i = 0; i < N && JS_IsObject(o); i++) {
         JSValue v = JS_GetPropertyStr(c, o, names[i]);

@@ -284,6 +284,8 @@ static int known_read(int dir, BkfMine *m, uint8_t of[32]) {
         snprintf(m->name[m->nnames].name, BKF_NAME, "%s", q ? q : "");
         m->name[m->nnames++].added = (long long)json_num(a, "added", 0);
     }
+    a = json_get(d.root, "gone");
+    for (a = a && a->type == J_ARR ? a->kid : NULL; a && m->ngone < BKF_WAYS; a = a->next) if (a->type == J_STR) snprintf(m->gone[m->ngone++], BKF_NAME, "%s", a->str);
     a = json_get(d.root, "had");
     for (a = a && a->type == J_ARR ? a->kid : NULL; a && !r; a = a->next) {
         uint8_t h[32];
@@ -293,7 +295,7 @@ static int known_read(int dir, BkfMine *m, uint8_t of[32]) {
     return r;
 }
 static int known_write(int dir, const BkfMine *m) {
-    size_t cap = 512 + (size_t)(BKF_SIGNERS + BKF_WAYS) * (BKF_NAME * 6 + 160) + (size_t)m->nhad * 70, o = 0;
+    size_t cap = 512 + (size_t)(BKF_SIGNERS + BKF_WAYS * 2) * (BKF_NAME * 6 + 160) + (size_t)m->nhad * 70, o = 0;
     char *t = malloc(cap), h[65], q[BKF_NAME * 6 + 8];
     if (!t) return -1;
 #define ADD(...) (o += (size_t)snprintf(t + o, cap - o, __VA_ARGS__))
@@ -302,6 +304,8 @@ static int known_write(int dir, const BkfMine *m) {
     for (int i = 0; i < m->nsigners; i++) { hex32(m->signer[i].pub, h); json_quote(q, sizeof q, m->signer[i].name); ADD("%s\n{\"key\":\"%s\",\"name\":%s,\"added\":%lld}", i ? "," : "", h, q, m->signer[i].added); }
     ADD("],\n\"ways\":[");
     for (int i = 0; i < m->nnames; i++) { json_quote(q, sizeof q, m->name[i].name); ADD("%s\n{\"name\":%s,\"added\":%lld}", i ? "," : "", q, m->name[i].added); }
+    if (m->ngone) ADD("],\n\"gone\":[");
+    for (int i = 0; i < m->ngone; i++) { json_quote(q, sizeof q, m->gone[i]); ADD("%s%s", i ? "," : "", q); }
     ADD("],\n\"had\":[");
     for (int i = 0; i < m->nhad; i++) { hex32(m->had[i], h); ADD("%s\n\"%s\"", i ? "," : "", h); }
     ADD("]}\n");
@@ -334,7 +338,7 @@ int bkf_mine_load(int top, const char *hex, BkfMine *m) {
         memset(&v[0], 0, sizeof v[0]);
         /* cut between the file and known.json: whose names they are isn't known until it is opened. The computers are the same ones or fewer, and every one is right */
         int other = memcmp(of, m->s.sha, 32) != 0;
-        if (other) m->nnames = 0;
+        if (other) m->nnames = m->ngone = 0;
         r = 0;
         if (other || n > 1) tidy(dir, m, v + 1, n - 1, other);          /* (if the disk doesn't let it, the next time) */
     }

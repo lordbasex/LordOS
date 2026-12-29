@@ -88,7 +88,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Making a backup asks for nothing.** They go on by themselves, every hour, without the key or a password: each one is sealed so that this computer can write it and can't read it back. Only
     looking inside and restoring need opening. The names of the files are encrypted too, and permissions, dates and links come back.
   - **What opens them is chosen once** for all the encrypted backups of the computer: a password, a security key, or both always. Several keys can be added, each with its name, and removed. All of it is changed without
-    copying anything again. A change asks for each of your keys in turn, by its name, or leaves out the one you don't have there: that one opens your backups no more, and you can add it again.
+    copying anything again. The keys you don't have there go on working after a change, and so does the recovery key; one that you lost, or that was stolen, is left out by its name.
   - **A recovery key**, 8 groups of letters to keep on paper, opens them if everything else is lost. It is shown once and has to be typed back in part before anything is saved. *Create another…* replaces it, and says what that
     doesn't undo: whoever has the old one and an old copy of the disk's key file still opens the backups made before.
   - **Backups made before stay as they are.** They open with their passphrase, and nothing encrypts them again or deletes them. The first one of the new kind copies everything once more: the sheet says before how much, and whether

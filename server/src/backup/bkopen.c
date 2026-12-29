@@ -27,7 +27,6 @@
 #define INSERT_S   60.0
 #define LOOK_NS    400000000L
 #define TEXT_MAX   1100                 /* bytes of something that is typed */
-#define PIN_MAX_   272                  /* a security key's PIN, with room for a long one that is refused by the key */
 
 /* locked memory, out of a dump and of the swap where the system lets it. The size goes in front */
 static void *locked(size_t n) {
@@ -53,19 +52,19 @@ typedef struct { int used, mine; char hex[33]; BkfMine m; Keys *keys; } Set;    
 typedef struct { BkoUse u; Keys *keys; uint8_t seed[32], signers[BKF_SIGNERS][32]; } Use;
 
 /* what was typed, in locked memory */
-typedef struct { char proof_password[TEXT_MAX], proof_pin[TEXT_MAX], proof_recovery[TEXT_MAX], password[TEXT_MAX], pin[TEXT_MAX], keep[BKF_WAYS][PIN_MAX_]; char req[BKF_MAX * 2 + TEXT_MAX * 14 + BKF_WAYS * (PIN_MAX_ * 6 + 16)]; } Typed;
+typedef struct { char proof_password[TEXT_MAX], proof_pin[TEXT_MAX], proof_recovery[TEXT_MAX], password[TEXT_MAX], pin[TEXT_MAX]; char req[BKF_MAX * 2 + TEXT_MAX * 14]; } Typed;
 typedef struct Op {
     int id, what, way, with_key, terminal;
     unsigned locks;
-    char change[12], mode[12], proof[12], set[33], folder[4096], key_name[BKF_NAME], others[BKF_WAYS + 1];
+    char change[12], mode[12], proof[12], set[33], folder[4096], key_name[BKF_NAME], out[BKF_WAYS + 1];
     Typed *t;
     /* with mu */
     int cancelled, saving, want, finding, used_n;
-    char used[8][sizeof ((FidoDev *)0)->path], last[sizeof ((FidoDev *)0)->path], ours[8][sizeof ((FidoDev *)0)->path];
+    char used[4][sizeof ((FidoDev *)0)->path], last[sizeof ((FidoDev *)0)->path], ours[8][sizeof ((FidoDev *)0)->path];
     int ours_n;                         /* the ones the set has: the new one is another */
     const char *st;
     char code[48];
-    int left, asking;                   /* asking: the way of the key that is asked for, or -1 */
+    int left, at;                       /* at: the way that code is about, or -1 */
     char recovery[48], done_set[33];
     int ready;                          /* m is what is to be saved, once the recovery key is noted */
     int opened;                         /* its keys were kept: there is nothing left to stop */
@@ -290,17 +289,6 @@ int bko_sha(const char *hex, uint8_t sha[32]) {
 
 /* ---- the security key ---- */
 
-/* of those paths, the ones that are still there */
-static int still(char (*v)[sizeof ((FidoDev *)0)->path], int n, const FidoDev *d, int nd) {
-    int k = 0;
-    for (int i = 0; i < n; i++) {
-        int there = 0;
-        for (int q = 0; q < nd; q++) there |= !strcmp(d[q].path, v[i]);
-        if (there && k++ != i) memcpy(v[k - 1], v[i], sizeof v[0]);
-    }
-    return k;
-}
-
 /* finds the one lord-vault asked for, or waits for it to be plugged in, and hands it over (as safe/safe.c does) */
 static void *finder(void *arg) {
     int id = (int)(intptr_t)arg, fd = -1, over = 0;
@@ -319,11 +307,14 @@ static void *finder(void *arg) {
             if (op->ours_n < 8) snprintf(op->ours[op->ours_n++], sizeof op->ours[0], "%s", op->last);
             op->last[0] = 0;
         }
-        if (want == 3) op->ours_n = still(op->ours, op->ours_n, d, n);
-        if (want == 4) op->used_n = still(op->used, op->used_n, d, n);          /* the name of one that was taken out may be the next one's */
+        for (int i = 0; want == 3 && i < op->ours_n; i++) {         /* (one that was taken out leaves its name to the next one) */
+            int there = 0;
+            for (int q = 0; q < n; q++) there |= !strcmp(d[q].path, op->ours[i]);
+            if (!there) { if (i < --op->ours_n) memcpy(op->ours[i], op->ours[op->ours_n], sizeof op->ours[0]); i--; }
+        }
         for (int i = 0; i < n && pick < 0; i++) {
             int was = 0;
-            for (int k = 0; (want == 2 || want == 4) && k < op->used_n; k++) was |= !strcmp(d[i].path, op->used[k]);
+            for (int k = 0; want == 2 && k < op->used_n; k++) was |= !strcmp(d[i].path, op->used[k]);
             for (int k = 0; want == 3 && k < op->ours_n; k++) was |= !strcmp(d[i].path, op->ours[k]);
             if (!was) pick = i;
         }
@@ -334,7 +325,7 @@ static void *finder(void *arg) {
             if (!op || op->id != id || op->cancelled) break;
         }
         if (fd >= 0) {
-            if (op->used_n < 8) snprintf(op->used[op->used_n++], sizeof op->used[0], "%s", d[pick].path);
+            if (op->used_n < 4) snprintf(op->used[op->used_n++], sizeof op->used[0], "%s", d[pick].path);
             snprintf(op->last, sizeof op->last, "%s", d[pick].path);
             snprintf(name, sizeof name, "%.60s", d[pick].name);
             over = 1;
@@ -368,7 +359,6 @@ static void on_vault(const char *json, size_t n) {
     int mine = op && st && op->id == (int)json_num(d.root, "rid", 0) && !op->cancelled, find = 0;
     if (mine && !strcmp(st, "device")) {
         op->want = (int)json_num(d.root, "want", 0);
-        op->asking = (int)json_num(d.root, "way", -1);
         find = op->want && !op->finding;
         op->finding |= find;
         if (find && thread_go(finder, (void *)(intptr_t)op->id)) op->finding = op->want = 0;
@@ -394,7 +384,7 @@ static void add(Typed *t, const char *k, const char *v) {
 /* An answer, parsed, or the reason. pipe: what opens the backups goes into keys, in locked memory from the beginning */
 static const char *ask(Op *o, const char *verb, const char *file, Keys *keys, JDoc *d) {
     static const char *const codes[] = { "wrong", "other-key", "other-way", "pin", "pin-needed", "pin-unset", "pin-locked", "no-key", "no-touch", "key-unsupported", "key-needed", "password-needed",
-                                         "not-set", "newer", "full", "last-way", "no-recovery", "always-pin", "keys-away", "busy", "cancelled" };
+                                         "not-set", "newer", "full", "last-way", "no-recovery", "always-pin", "key-out", "busy", "cancelled" };
     Typed *t = o->t;
     int change = !strcmp(verb, "change"), p[2] = { -1, -1 };
     char *rep = NULL;
@@ -404,13 +394,12 @@ static const char *ask(Op *o, const char *verb, const char *file, Keys *keys, JD
     snprintf(t->req, sizeof t->req, "{\"op\":\"backup-keys-%s\",\"rid\":%d", verb, o->id);
     add(t, "file", file);
     if (strcmp(verb, "make")) { add(t, "proof", o->proof); add(t, "proofPassword", t->proof_password); add(t, "proofPin", t->proof_pin); add(t, "proofRecovery", t->proof_recovery); }
+    if (!keys || o->what == BKO_JOIN) add(t, "out", o->out);        /* (joining opens it first: the one that is left out isn't asked there either) */
     if (!keys) {
         const char *what = o->what == BKO_JOIN ? "signer" : o->change;
         if (change) add(t, "what", what);
         if (strcmp(what, "signer")) { add(t, "mode", o->mode); add(t, "password", t->password); add(t, "pin", t->pin); add(t, "keyName", o->key_name); }
         else if (!strcmp(o->proof, "recovery")) add(t, "password", t->password);          /* what was forgotten: a new one goes with it */
-        if (change) add(t, "others", o->others);
-        for (int i = 0; change && i < BKF_WAYS; i++) { char k_[8]; snprintf(k_, sizeof k_, "keep%d", i); add(t, k_, t->keep[i]); }
         size_t k = strlen(t->req);
         if (change) snprintf(t->req + k, sizeof t->req - k, ",\"way\":%d%s", o->way, o->with_key ? ",\"key\":true" : "");
         uint8_t sk[64], pub[32], seed[32];
@@ -445,6 +434,7 @@ static const char *ask(Op *o, const char *verb, const char *file, Keys *keys, JD
         const char *e = json_str(d->root, "error");
         if (!e) why = !keys || (keys->n > 0 && keys->n == (int)json_num(d->root, "keys", 0)) ? NULL : "failed";
         else for (size_t i = 0; i < sizeof codes / sizeof *codes; i++) if (!strcmp(e, codes[i])) why = codes[i];
+        if (e && !strcmp(e, "key-out")) { pthread_mutex_lock(&mu); o->at = (int)json_num(d->root, "way", -1); pthread_mutex_unlock(&mu); }
     }
     if (rep) { explicit_bzero(rep, rn); free(rep); }
     if (why) { json_free(d); memset(d, 0, sizeof *d); }
@@ -488,8 +478,12 @@ static int learn(const JVal *r, const char *file, BkfMine *m) {
     for (a = a && a->type == J_ARR ? a->kid : NULL; a && m->nnames < BKF_WAYS; a = a->next) {
         const char *q = json_str(a, "name");
         snprintf(m->name[m->nnames].name, BKF_NAME, "%s", q ? q : "");
-        m->name[m->nnames++].added = (long long)json_num(a, "added", 0);
+        const JVal *odd = json_get(a, "odd");
+        m->name[m->nnames++].added = odd && odd->type == J_BOOL && odd->num ? -1 : (long long)json_num(a, "added", 0);
     }
+    m->ngone = 0;
+    a = json_get(r, "gone");
+    for (a = a && a->type == J_ARR ? a->kid : NULL; a && m->ngone < BKF_WAYS; a = a->next) if (a->type == J_STR) snprintf(m->gone[m->ngone++], BKF_NAME, "%s", a->str);
     return m->nnames == s.nw && m->nsigners ? 0 : -1;
 }
 static int remember(BkfMine *m, const uint8_t sha[32]) {
@@ -739,7 +733,7 @@ int bko_ask(const BkoAsk *a) {
     if (!o || !(o->t = locked(sizeof *o->t))) { free(o); return -1; }
     o->what = a->what;
     o->way = a->way;
-    o->asking = -1;
+    o->at = -1;
     o->with_key = a->with_key;
     o->terminal = a->terminal;
     int m = word(o->mode, a->mode, modes), p = word(o->proof, a->proof, proofs), c = word(o->change, a->change, changes);
@@ -750,9 +744,8 @@ int bko_ask(const BkoAsk *a) {
               (o->what == BKO_MAKE ? !m : !p) || (o->what == BKO_CHANGE && (!c || !o->set[0] || (!strcmp(o->change, "mode") && !m))) || o->what < BKO_MAKE || o->what > BKO_JOIN ||
               (o->what == BKO_JOIN && !a->folder) || (o->what == BKO_OPEN && !o->set[0] && !a->folder) ||
               (o->terminal && (o->what != BKO_OPEN || (strcmp(o->proof, "password") && strcmp(o->proof, "recovery"))));
-    size_t ol = a->others ? strlen(a->others) : 0;
-    if (ol > BKF_WAYS || (ol && strspn(a->others, "kl-") != ol)) bad = 1; else snprintf(o->others, sizeof o->others, "%s", ol ? a->others : "");
-    for (int i = 0; i < BKF_WAYS; i++) if (a->keep[i]) { size_t n = strlen(a->keep[i]); if (n < PIN_MAX_) memcpy(o->t->keep[i], a->keep[i], n + 1); else bad = 1; }
+    size_t ol = a->out ? strlen(a->out) : 0;
+    if (ol > BKF_WAYS || (ol && (strspn(a->out, "0123456789") != ol || (o->what != BKO_CHANGE && o->what != BKO_JOIN)))) bad = 1; else if (ol) memcpy(o->out, a->out, ol + 1);
     if (!bad && a->folder) snprintf(o->folder, sizeof o->folder, "%s", a->folder);
     o->st = "work";
     /* from here, which is a thread that stays: lord-vault ends with the thread that started it (PR_SET_PDEATHSIG), and it holds the person's passwords too */
@@ -845,14 +838,14 @@ char *bko_op_json(void) {
     if (!s) return NULL;
     pthread_mutex_lock(&mu);
     if (!op) snprintf(s, 512, "null");
-    else snprintf(s, 512, "{\"id\":%d,\"st\":\"%s\",\"left\":%d,\"way\":%d,\"code\":\"%s\",\"recovery\":\"%s\",\"set\":\"%s\"}", op->id, op->st, op->left, op->asking, op->code, op->ready ? op->recovery : "", op->done_set);
+    else snprintf(s, 512, "{\"id\":%d,\"st\":\"%s\",\"left\":%d,\"way\":%d,\"code\":\"%s\",\"recovery\":\"%s\",\"set\":\"%s\"}", op->id, op->st, op->left, op->at, op->code, op->ready ? op->recovery : "", op->done_set);
     pthread_mutex_unlock(&mu);
     return s;
 }
 
 char *bko_sets_json(void) {
     static const char *const kinds[] = { "", "password", "key", "both", "recovery" };
-    size_t cap = 64 + BKO_SETS * (400 + (size_t)(BKF_WAYS + BKF_SIGNERS) * (BKF_NAME * 6 + 120)), o = 0;
+    size_t cap = 64 + BKO_SETS * (400 + (size_t)(BKF_WAYS * 2 + BKF_SIGNERS) * (BKF_NAME * 6 + 120)), o = 0;
     char *s = malloc(cap), q[BKF_NAME * 6 + 8];
     if (!s) return NULL;
 #define ADD(...) (o += (size_t)snprintf(s + o, cap - o, __VA_ARGS__))
@@ -871,8 +864,10 @@ char *bko_sets_json(void) {
         ADD("%s{\"id\":\"%s\",\"n\":%u,\"mode\":\"%s\",\"made\":%lld,\"mine\":%s,\"open\":%.0f,\"ways\":[", k++ ? "," : "", t->hex, m->s.n, kinds[m->s.mode], m->made, t->mine ? "true" : "false", left > 0 ? left : 0);
         for (int w = 0; w < m->s.nw; w++) {
             json_quote(q, sizeof q, w < m->nnames ? m->name[w].name : "");
-            ADD("%s{\"kind\":\"%s\",\"pin\":%s,\"name\":%s,\"added\":%lld}", w ? "," : "", kinds[m->s.w[w].kind], m->s.w[w].pin ? "true" : "false", q, w < m->nnames ? m->name[w].added : 0);
+            ADD("%s{\"kind\":\"%s\",\"pin\":%s,\"name\":%s,\"added\":%lld%s}", w ? "," : "", kinds[m->s.w[w].kind], m->s.w[w].pin ? "true" : "false", q, w < m->nnames && m->name[w].added > 0 ? m->name[w].added : 0, w < m->nnames && m->name[w].added < 0 ? ",\"odd\":true" : "");
         }
+        if (m->ngone) ADD("],\"gone\":[");
+        for (int w = 0; w < m->ngone; w++) { json_quote(q, sizeof q, m->gone[w]); ADD("%s%s", w ? "," : "", q); }
         ADD("],\"computers\":[");
         for (int w = 0; w < m->nsigners; w++) {
             json_quote(q, sizeof q, m->signer[w].name);

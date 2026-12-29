@@ -49,7 +49,7 @@ int  bkf_put(int dir, const BkfSet *s, BkfKnows knows, void *ud, int *others);
 
 /* ---- this computer's copy ---- */
 typedef struct { uint8_t pub[32]; char name[BKF_NAME]; long long added; } BkfSigner;
-typedef struct { char name[BKF_NAME]; long long added; } BkfName;
+typedef struct { char name[BKF_NAME]; long long added; } BkfName;       /* added -1: a way that isn't as it was written, which somebody changed or put there */
 typedef struct {
     BkfSet s;                           /* the file of now */
     uint8_t seed[32];
@@ -57,6 +57,8 @@ typedef struct {
     long long made;                     /* when the set was made; 0: not known */
     BkfSigner signer[BKF_SIGNERS];
     BkfName name[BKF_WAYS];
+    int ngone;                          /* security keys that were in the set and somebody took off its file: their names */
+    char gone[BKF_WAYS][BKF_NAME];
     uint8_t (*had)[32];
 } BkfMine;
 void bkf_mine_free(BkfMine *m);

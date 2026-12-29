@@ -54,8 +54,7 @@ typedef struct {
     int way, with_key;                  /* REMOVE: which; MODE: with one more security key */
     int terminal;                       /* OPEN: asked for from one. Only with a password or the recovery key, and nothing is open until bko_accept */
     const char *key_name;
-    /* CHANGE and JOIN: each security key that stays is touched, or left out: a letter for each way, 'k', 'l' or '-' (vault/bkways.h). keep: their PINs, or NULL */
-    const char *others, *keep[BKF_WAYS];
+    const char *out;                    /* CHANGE and JOIN: a digit for each way that is left out, a security key that was lost or stolen (vault/bkways.h). The others go on */
     const char *proof_password, *proof_pin, *proof_recovery, *password, *pin;       /* what was typed, or NULL. Copied to locked memory at once */
 } BkoAsk;
 int   bko_ask(const BkoAsk *a);         /* its number, > 0; -1: errno EBUSY one is going on, EINVAL, ENOENT there is no such set, EIO no lord-vault. From lord-server's main thread */
@@ -67,7 +66,7 @@ int      bko_accept(int id);
 unsigned bko_from_terminal(void);
 void     bko_told(unsigned n);          /* the person was told up to that one */
 /* { "id", "st", "left", "way", "code", "recovery", "set" } or "null"; new memory, to be wiped by who frees it. st: work, insert, touch (left: how many more after this
- * one; way: of the security key that stays and is asked for, or had the error; else -1), recovery (shown, nothing written yet), confirm (bko_accept), saving, done, error (code) */
+ * one), recovery (shown, nothing written yet), confirm (bko_accept), saving, done, error (code; way: which one "key-out" speaks of, or -1) */
 char *bko_op_json(void);
 
 #endif
