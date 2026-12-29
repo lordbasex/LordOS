@@ -1366,7 +1366,7 @@ static void pieces_sweep(int data, const Table *t, const Table *hold) {
         if (strlen(e->d_name) != 2 || hex_decode(e->d_name, name, 1)) continue;
         int fd = sub(data, e->d_name, 0);
         DIR *q = dir_of(fd);
-        for (struct dirent *f; q && (f = readdir(q));) {
+        for (struct dirent *f; q && !bk_stop() && (f = readdir(q));) {
             if (strlen(f->d_name) != 32 || hex_decode(f->d_name, name, 16)) continue;
             const Piece *p = find(t, name), *h = hold ? find(hold, name) : NULL;
             if (!(p && p->refs) && !(h && h->have)) del(fd, f->d_name);
@@ -1396,7 +1396,7 @@ static int thin_one(int bdir, int data, const char *id, const Table *hold, Thin 
     if (!r) {
         use_pieces(b, n, &v->u, refs_less, &v->t2);
         In i = { b + v->u.head, b + n };
-        for (Piece p; i.p < i.e && !piece_in(&i, &p);) {
+        for (Piece p; i.p < i.e && !bk_stop() && !piece_in(&i, &p);) {
             const Piece *q = find(&v->t2, p.name), *h = hold ? find(hold, p.name) : NULL;
             if (!(q && q->refs) && !(h && h->have)) piece_del(data, p.name);
         }
@@ -1438,17 +1438,17 @@ static int thin(int mfd, int bdir, int data, const BkSealed *k, time_t now, uint
     for (int i = 0; i < all; i++) {
         size_t len;
         char *b = use_file(bdir, v->ids[i], NULL, &v->u, &len);
-        int bad = !b || use_pieces(b, len, &v->u, refs_more, &v->t2);
+        int bad = bk_stop() || !b || use_pieces(b, len, &v->u, refs_more, &v->t2);
         free(b);
         if (bad) return -1;
     }
     if (st >= 0) file_put(st, "sweep", "", 0);      /* if this is cut, there is something to look for */
-    for (int i = 0; i < n; i++) if (!v->keep[i] && !thin_one(bdir, data, v->ids[v->at[i]], hold, v)) { gone++; v->keep[i] = -1; }
+    for (int i = 0; i < n; i++) if (!v->keep[i] && !bk_stop() && !thin_one(bdir, data, v->ids[v->at[i]], hold, v)) { gone++; v->keep[i] = -1; }
     pieces_sweep(data, &v->t2, hold);
     lists_sweep(bdir);
-    for (int i = 0; need && i < n - 1 && room(mfd) < need; i++)
+    for (int i = 0; need && i < n - 1 && !bk_stop() && room(mfd) < need; i++)
         if (v->keep[i] >= 0 && v->keep[i] != 2 && !thin_one(bdir, data, v->ids[v->at[i]], hold, v)) gone++;
-    return gone;
+    return bk_stop() ? -1 : gone;           /* (the "sweep" note stays: what is left of them goes with the next) */
 }
 static int thin_with(int mfd, const BkSealed *k, time_t now, uint64_t need, const char *const *stay, int nstay, const char *keep_id, const Table *hold, int sweep) {
     int bdir = sub(mfd, "backups", 0), data = sub(mfd, "data", 0), r = -1;
@@ -1827,6 +1827,7 @@ int bst_reindex(int mfd, const BkSealed *k, char *err, size_t en) {
         index_head(&t, all[i].id, h);
         r = 0;
         for (int g = 0; g < v->segs.n && !r; g++) {
+            if (bk_stop()) { r = -1; break; }
             char name[65];
             int q = seg_load(v, g);
             hex_encode(v->segs.v[g].sha, 32, name);

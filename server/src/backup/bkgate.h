@@ -3,7 +3,10 @@
  * nothing more is written, renamed or deleted, not even what the job itself had half done.
  *
  * Included last by engine.c, store.c, crypt.c and bkfiles.c, whose calls below are these from there on, so that none is forgotten. A thread that
- * says nothing (a restore, which writes in the home folder; the tests) is asked nothing. The one call that was already being made ends. */
+ * says nothing (a restore, which writes in the home folder; the tests) is asked nothing. The one call that was already being made ends.
+ *
+ * And was this thread told to stop? bk_stop() is asked at each file of whatever may take minutes on a slow disk: a count, a deletion, a sweep. What is
+ * half deleted then has a name that the next run cleans. It may wait there, while it is paused. */
 #pragma once
 #include <errno.h>
 #include <fcntl.h>
@@ -15,7 +18,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-typedef struct { int (*may)(void *ud); void *ud; } BkGate;
+typedef struct { int (*may)(void *ud); void *ud; int (*stop)(void *sud); void *sud; } BkGate;
 __attribute__((weak)) _Thread_local BkGate bk_gate;     /* one for all of them (weak: whoever is linked first has it) */
 #ifdef BK_GATE_TEST
 extern void (*bk_gate_step)(const char *what);          /* a test changes the settings right there */
@@ -30,6 +33,8 @@ static inline int bk_shut(const char *what) {
     errno = ECANCELED;
     return 1;
 }
+
+static inline int bk_stop(void) { return bk_gate.stop && bk_gate.stop(bk_gate.sud); }
 
 static inline ssize_t bk_write(int fd, const void *p, size_t n) { return bk_shut("write") ? -1 : write(fd, p, n); }
 static inline ssize_t bk_pwrite(int fd, const void *p, size_t n, off_t at) { return bk_shut("write") ? -1 : pwrite(fd, p, n, at); }

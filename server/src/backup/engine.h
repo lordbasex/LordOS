@@ -47,6 +47,8 @@
 #define BK_SAFE_MIN (1 << 20)           /* no safe's file is smaller (safedm.h safedm_range_ok): smaller ones aren't asked for */
 
 typedef struct BkRun BkRun;
+/* getting ready; counting what there is; copying; deleting old backups and what was left of others; the disk is saving it, which nobody can cut short */
+enum { BKP_START, BKP_COUNT, BKP_COPY, BKP_CLEAN, BKP_SAVE };
 typedef struct BkSealed BkSealed;       /* store.h: the new kind of encrypted backup */
 struct BkRun {
     /* input */
@@ -62,7 +64,8 @@ struct BkRun {
      * when it is done. May be NULL. */
     int  (*in_use)(BkRun *r, dev_t dev, ino_t ino);
     volatile int *cancel;               /* != 0: stop as soon as possible (left to resume) */
-    /* Called between files and every ~8 MB: may block (pause); returns != 0 to stop. */
+    /* Called at each file, also of what is counted or deleted, every ~1 MB of a big one, and when `phase` changes: may block (pause);
+     * returns != 0 to stop. From then on it is always asked the same, and it has to answer the same */
     int  (*checkpoint)(BkRun *r);
     void (*progress)(BkRun *r, const char *rel);   /* when moving to a new file (relative to home) */
     void *ud;
@@ -94,6 +97,7 @@ struct BkRun {
     const char *keep_id;
     int thin_later;                     /* the old backups aren't thinned out at the end: bk_thin is the caller's to call */
     /* output */
+    int phase;                          /* what it is doing now: BKP_… */
     uint64_t total_files, total_bytes;  /* from the initial count */
     uint64_t files, bytes;              /* processed */
     uint64_t copied, linked, copied_bytes, errors, skipped;
@@ -119,7 +123,9 @@ int  bk_open(const char *machine, int make, char at[BK_AT]);
  * ends, however it ends. 0; -1: another one has it. Where the file system has no locks: 0, as it always was */
 int  bk_lock(int fd);
 
-/* 0: done; 1: interrupted (.inprogress left to resume); -1: error (r->error). */
+/* 0: done; 1: interrupted; -1: error (r->error). What was interrupted stays in .inprogress-…, and the next run goes on in that same folder: it
+ * leaves what is still so, puts right the rest, and takes away what isn't in the home any more. So a backup that is stopped many times is one
+ * folder, never several to delete. Whatever else was left there only gets another name (.deleting-…), and goes after the copy, never before it. */
 int  bk_snapshot(BkRun *r, time_t now);
 
 /* Complete snapshots of this machine, oldest first. Returns the count. */
