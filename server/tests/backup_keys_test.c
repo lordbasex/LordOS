@@ -979,8 +979,128 @@ static int leave(const char *home, const char *disk, const char *user) {
     _exit(fails != 0);
 }
 
+/* ---- 7 to 10: what the window is told when something is wrong, on the disk or in this computer's own copy ---- */
+static char enc_[40], at_disk[600], mine_at[600];
+static void places_of(void) {
+    char *sid = load("set");
+    snprintf(mine_at, sizeof mine_at, "%s/one/.local/share/lordos/backup/%s", T, sid);
+    free(sid);
+}
+static void begin_(void) {
+    places_of();
+    computer("one", 0);
+    snprintf(enc_, sizeof enc_, "%s", taken("Personal", 0));
+    CHECK(enc_[0], "its destination: %s", why_not);
+    snprintf(at_disk, sizeof at_disk, "%s/a/" BK_DIRNAME "/%s", D, dest_folder);
+}
+static void look_again(void) {
+    free(sh("touch '%s/backups'", at_disk));
+    pthread_mutex_lock(&mu);
+    for (int i = 0; i < ndests; i++) look(dests[i]);
+    pthread_mutex_unlock(&mu);
+    for (int i = 0; i < 6; i++) turn(50);
+    quiet_(20);
+}
+static int num_(const char *k) { return (int)json_num(dest_st(enc_), k, -1); }
+static int is_(const char *k) { return json_bool(dest_st(enc_), k, -1); }
+static const char *why_(void) { const JVal *w = json_get(dest_st(enc_), "why"); return w && w->type == J_STR ? w->str : ""; }
+static const char *bad_(void) { const JVal *a = json_get(dest_st(enc_), "damaged"); return a && a->type == J_ARR && a->kid ? a->kid->str : ""; }
+
+static void folder_wrong(void) {
+    char id[BK_ID_LEN], e[256] = "";
+    const char *no;
+    begin_();
+    CHECK(!*(no = run_at("Personal", enc_)) && !*(no = run_at("Personal", enc_)), "two more: %s", no);
+    look_again();
+    CHECK(!bad_()[0] && !num_("newer") && !num_("others") && !is_("older") && !is_("replaced"), "nothing is wrong");
+    int n = count_of(enc_);
+    char *mid = sh("ls '%s/backups' | grep '[.]use$' | tail -2 | head -1 | sed 's/[.]use$//' | tr -d '\\n'", at_disk);
+    snprintf(id, sizeof id, "%s", mid);
+    /* made by a newer LordOS */
+    free(sh("cp '%s/backups/%s.use' '%s/kept'; sed -i '1s/ 2$/ 3/' '%s/backups/%s.use'", at_disk, id, T, at_disk, id));
+    look_again();
+    CHECK(num_("newer") == 1 && !bad_()[0] && !num_("others") && count_of(enc_) == n - 1, "a newer LordOS made it: newer %d, damaged '%s', others %d, count %d of %d", num_("newer"), bad_(), num_("others"), count_of(enc_), n);
+    CHECK(!*(no = run_at("Personal", enc_)), "and backups go on: %s", no);
+    /* damaged */
+    free(sh("cp '%s/kept' '%s/backups/%s.use'; truncate -s 20 '%s/backups/%s.use'", T, at_disk, id, at_disk, id));
+    look_again();
+    CHECK(!num_("newer") && !strcmp(bad_(), id) && !num_("others"), "damaged: newer %d, damaged '%s' of '%s', others %d", num_("newer"), bad_(), id, num_("others"));
+    BkAt at = at_of("Personal", enc_);
+    CHECK(!backup_delete_at(&at, id, e, sizeof e), "it can be deleted: %s", e);
+    quiet_(30);
+    look_again();
+    CHECK(!bad_()[0], "and it isn't told any more: %s", bad_());
+    char *left = sh("ls '%s/backups' | grep -c '%s'", at_disk, id);
+    CHECK(!strcmp(left, "0"), "it is gone: %s", left);
+    free(left); free(mid);
+    free(sh("cp -a '%s' '%s/mine-kept'", mine_at, T));
+}
+/* this computer lost its copy of the set */
+static void copy_lost(void) {
+    const char *no;
+    places_of();
+    free(sh("find '%s' -delete", mine_at));
+    begin_();
+    CHECK(!strcmp(why_(), "backup.keysLost") && json_get(dest_st(enc_), "later")->type == J_OBJ && !is_("replaced"), "it is told, and with what they open: %s", why_());
+    CHECK(!strcmp(no = run_at("Personal", enc_), "") ? 0 : strstr(no, "keysLost") != NULL, "nothing is copied until then: %s", no);
+    plugged = 1;
+    ASK("done", .what = "join", .job = job_id("Personal"), .dest = enc_, .proof = "both", .proof_password = PW, .proof_pin = PIN);
+    look_again();
+    CHECK(!why_()[0], "it is right again: %s", why_());
+    char *known = sh("cat '%s/known.json'", mine_at);
+    CHECK(strstr(known, "\"partial\":true") != NULL, "what it had before isn't known: %.200s", known);
+    free(known);
+    int n = count_of(enc_);
+    CHECK(n > 2 && !*(no = run_at("Personal", enc_)), "and it goes on, with the ones there were (%d): %s", n, no);
+    ASK("done", .what = "open", .set = setid, .job = job_id("Personal"), .dest = enc_, .proof = "both", .proof_password = PW, .proof_pin = PIN);
+    CHECK(!*(no = restore_all("Personal", enc_)), "which come back: %s", no);
+    /* for the next one: the password is changed, and the disk gets the file of before again */
+    char *f = sh("cd '%s' && ls keys-*.json | tr -d '\\n'", at_disk);
+    free(sh("cp '%s/%s' '%s/old-keys'", at_disk, f, T));
+    save("old-keys-name", f);
+    free(f);
+    ASK("done", .what = "change", .change = "password", .set = setid, .proof = "both", .proof_password = PW, .proof_pin = PIN, .password = "another password 9");
+    look_again();
+}
+/* its key file is damaged, and the only one on the disk is one that it had replaced */
+static void copy_replaced(void) {
+    places_of();
+    char *name = load("old-keys-name");
+    snprintf(at_disk, sizeof at_disk, "%s/a/" BK_DIRNAME, D);
+    char *fol = sh("ls -d '%s'/*.v2 | head -1 | tr -d '\\n'", at_disk);
+    free(sh("cd '%s' && for f in keys-*.json; do truncate -s 50 $f; done; find '%s' -maxdepth 1 -name 'keys-*' -delete; cp '%s/old-keys' '%s/%s'", mine_at, fol, T, fol, name));
+    begin_();
+    CHECK(!strcmp(why_(), "backup.keysLost") && is_("replaced") == 1, "it is told before anything is asked: %s, %d", why_(), is_("replaced"));
+    plugged = 1;
+    ASK("replaced", .what = "join", .job = job_id("Personal"), .dest = enc_, .proof = "both", .proof_password = PW, .proof_pin = PIN);
+    CHECK(!strcmp(why_(), "backup.keysLost"), "nothing changed");
+    ASK("done", .what = "join", .job = job_id("Personal"), .dest = enc_, .proof = "both", .proof_password = PW, .proof_pin = PIN, .replaced = 1);
+    look_again();
+    CHECK(!why_()[0], "with a yes: %s", why_());
+    free(name); free(fol);
+}
+/* it is there and can't be read now */
+static void copy_unread(void) {
+    const char *no;
+    places_of();
+    static const char all_[] = "cd '%s' && find . -type f | LC_ALL=C sort | xargs -d '\\n' sha256sum";
+    char *before = sh(all_, mine_at);
+    free(sh("chmod 0 '%s'/sign", mine_at));
+    begin_();
+    CHECK(!strcmp(why_(), "backup.keysUnread"), "it is told: %s", why_());
+    no = run_at("Personal", enc_);
+    CHECK(strstr(no, "keysUnread") != NULL, "nothing is copied: %s", no);
+    ASK("unread", .what = "join", .job = job_id("Personal"), .dest = enc_, .proof = "both", .proof_password = PW, .proof_pin = PIN);
+    free(sh("chmod 600 '%s'/sign", mine_at));
+    char *after = sh(all_, mine_at);
+    CHECK(!strcmp(before, after), "nothing was written: %s, %s", before, after);
+    look_again();
+    CHECK(!why_()[0] && !*(no = run_at("Personal", enc_)), "and it goes on by itself: %s, %s", why_(), no);
+    free(before); free(after);
+}
+
 int main(int argc, char **argv) {
-    static void (*const parts[])(void) = { first_computer, new_computer, goes_on, first_again, terminal, orders };
+    static void (*const parts[])(void) = { first_computer, new_computer, goes_on, first_again, terminal, orders, folder_wrong, copy_lost, copy_replaced, copy_unread };
     enum { N = sizeof parts / sizeof *parts };
     if (argc == 5 && !strcmp(argv[1], "leave")) return leave(argv[2], argv[3], argv[4]);
     if (argc == 3) {
@@ -995,7 +1115,7 @@ int main(int argc, char **argv) {
         sem_init(&have_key, 0, 0);
         if (pthread_create(&t, NULL, plugger, NULL)) return 2;
         bkclisrv_set_who(who);
-        parts[argv[1][0] - '1']();
+        parts[atoi(argv[1]) - 1]();
         printf("  part %s: %d checks, %d failed\n", argv[1], total, fails);
         fflush(stdout);
         _exit(fails != 0);
