@@ -737,11 +737,13 @@ On 2026-12-28, for 0.8.10.6, other people's files (the programs, versions and se
 |---|---|
 | Ours, with three ciphers, three derivations, compressed or not, in four programs, changed there and read back here | 18 of 18 in KeePassXC and `pykeepass`; the 12 without Twofish in KeePass 2 and `kdbxweb`, which don't have it |
 | `tests/kdbxw_cli.sh`, now with Twofish | 133 of 133 |
-| `build/kdbxw-test`: a 3.1 file that stays 3.1, notes in it that lie, contents that no entry uses, an empty password with a key file | 756 of 756 |
+| `build/kdbxw-test`: a 3.1 file that stays 3.1, notes in it that lie, contents that no entry uses, an empty password with a key file | 762 of 762 |
 | `build/kdbxmap-test`: what an edit leaves alone, one-time codes in every form, those that 0.8.10.5 moved | 1,269 of 1,269 |
-| `build/vkdbx-test`, parts `v3` (opening writes nothing; saving, converting, a failure at each step) and `blank` | 64 of 64; 39 of 39 |
+| `build/vkdbx-test`, parts `v3` (opening writes nothing; what other programs leave beside the file; saving, converting, a failure at each step) and `blank` | 74 of 74; 39 of 39 |
 | `build/twofish-test`: the authors' own vectors, on x86-64 and on ARM under `qemu-aarch64` | 24 of 24 |
-| Fuzzing the 3.1 writer and reader, ASan and UBSan: 2 processes, 20 minutes each | 382,656 cases, no failure |
+| `tests/kdbxmerge_cli.sh`, again, with `keepassxc-cli` 2.7.10 and `pykeepass` | 43 of 43 |
+| Fuzzing the writer and the reader, 3.1 with them, ASan and UBSan: 3 processes, 20 minutes each | 472,832 cases, no failure |
+| Fuzzing the merge, with contents that no entry uses on each side: 20 minutes | 9,408 cases, no failure |
 
 **Not tested:** KeePass 2's window, programs for phones, a real security key, a real
 disk (the cuts are of a virtual one, which doesn't lie about what it has written). Sharing entries between people (KeeShare), Auto-Type and passkeys of our own are not in this design.
