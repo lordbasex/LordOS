@@ -82,6 +82,7 @@ typedef struct {
     const uint8_t *kraw; size_t krawn;     /* the key file itself: a .kdbx has its own way of reading it (kdbx.h) */
     const uint8_t *fido;           /* 32 bytes: hmac-secret output of the key */
     const char *recovery;          /* the recovery key as typed */
+    const struct KdFit *fit;       /* a .kdbx that also needs a YubiKey's answer: it answered, and this is the key it comes to (vkdbx.h) */
 } VFactors;
 
 /* Reads the header and table of the file (data = whole file or at least up to the trailer). */

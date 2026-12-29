@@ -47,6 +47,26 @@ void kd_probe(Vault *v);                                   /* locked: what is th
 void kd_anyway(const char *mark);              /* the next unlock: the person was told that the file asks for less than this computer knows ("asks-less"), and wants it open: that file, by the mark
                                                 * the status gave with it (lessMark), and no other. "": nobody said so. Only to look at (op ways-mine) */
 int  vp_swapped(void);                         /* a file of another kind is where the vault was: never opened as it */
+/* A file that KeePassXC, KeePassium or KeePassDX protect with a password and a YubiKey in challenge-response mode (docs/PASSWORDS-COMPAT.md 3). Nothing in it says so. When
+ * what was typed doesn't open it, kd_ask says whether a key is to be asked, and what: vault.c keeps the factors, asks the key in its thread (otpkey.h), and does the same
+ * unlock again with what it answered (VFactors.fit). It is said once for each unlock that ended in "bad-key".
+ *   It is asked for a file that is known here to need it, or that has never been opened here and has no block of keys of ours. Of any other, a wrong password is a wrong password at
+ * once: no key is looked for; but for one that another program changed since, when what was typed does open our last copy of it. */
+typedef struct {
+    int known;                                             /* it is known to need it: with no key, that is what is missing */
+    int slot, only;                                        /* the slot that answered the last time, or 0; only: the other one isn't asked */
+    uint8_t challenge[32];
+    int v3, same;                                          /* same: it is the key of the vault that is open that is looked for (VA_PROVE), and comp is that */
+    uint8_t comp[32];
+    uint8_t *head; size_t nhead;                           /* the file's header and its code (4.x), or all of it (3.1) */
+} KdAsk;
+typedef struct KdFit { uint8_t challenge[32], comp[32], tk[32], mix[32]; int v3, slot, blank; } KdFit;      /* blank: with an empty password, that isn't none */
+int  kd_ask(KdAsk *a);                                     /* 1: it is, and *a is the caller's (kd_ask_free); it isn't said again */
+void kd_ask_free(KdAsk *a);
+/* the key's answer with what was typed: 0, and it is the file's key (out). It only looks at the header's code: nothing that is inside. In vault.c's thread */
+int  kd_ask_fits(const KdAsk *a, int type, const VFactors *f, const uint8_t answer[20], int slot, KdFit *out);
+int  kd_ask_both(Vault *v);                                /* 1: "a password and a key" was chosen for a file with no such way of ours: it is this kind that is meant (kd_ask) */
+int  kd_ways_old(Vault *v);                                /* 1: locked, and the keys of ours it has are of the salt before: another program saved it, and they don't open it */
 int  kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t errn);
 void kd_lock(Vault *v);
 int  kd_save(Vault *v);
@@ -82,6 +102,7 @@ void kd_place_event(const char *op, const char *state);    /* "place-changed", "
 void kd_status(VjB *b, Vault *v);                          /* members of the status, in the vault's object */
 
 /* vault.c's */
+void vault_wrong(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, const char *err);      /* it answers with err; or, for a "bad-key" that may be a YubiKey that is missing, later (kd_ask) */
 void vault_event(const char *ev, int v);
 uint8_t *vault_att_plain(Vault *v, const VAtt *a, size_t *len);
 int  vault_load_lvault(Vault *v, int fd, int type, const VFactors *f, char *err, size_t errn);

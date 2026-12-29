@@ -37,6 +37,7 @@
 #include <linux/audit.h>
 #include <linux/filter.h>
 #include <linux/seccomp.h>
+#include <linux/hidraw.h>
 #include <sys/socket.h>
 
 #ifdef __has_include
@@ -861,7 +862,15 @@ static int build_filter(struct sock_filter *f, int cap, int net, const int *extr
     RELOAD_NR();
     /* ioctl(2): only for decoding helpers, and only by device class
      * (type byte _IOC_TYPE = (request >> 8) & 0xff). Never a generic ioctl nor TIOCSTI. */
-    if (ioctl_classes) {
+    if (ioctl_classes & SANDBOX_IOCTL_OTPKEY) {          /* two whole numbers: [0]jeq nr [1]ld request [2]jeq set [3]jeq get [4]EPERM [5]ALLOW */
+        EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, NR(SYS_ioctl), 0, 5));
+        EMIT(BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[1])));   /* (low 32 bits: the kernel takes no more) */
+        EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (unsigned)HIDIOCSFEATURE(9), 2, 0));
+        EMIT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (unsigned)HIDIOCGFEATURE(9), 1, 0));
+        EMIT(BPF_STMT(BPF_RET | BPF_K, denied));
+        EMIT(BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW));
+        RELOAD_NR();
+    } else if (ioctl_classes) {
         int types[5], nt = 0;
         if (ioctl_classes & SANDBOX_IOCTL_DRM) types[nt++] = 'd';      /* DRM / VA-API */
         if (ioctl_classes & SANDBOX_IOCTL_V4L2) types[nt++] = 'V';     /* V4L2 (Pi 5) */

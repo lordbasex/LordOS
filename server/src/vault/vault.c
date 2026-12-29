@@ -23,6 +23,7 @@
 #include "vstb.h"
 #include "qr.h"
 #include "ctap2.h"
+#include "otpkey.h"
 #include "safevault.h"
 #include "../sec/sandbox.h"
 #include "monocypher.h"
@@ -30,6 +31,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <math.h>
+#include <stdatomic.h>
 #include <poll.h>
 #include <pthread.h>
 #include <signal.h>
@@ -447,7 +449,7 @@ int vault_create(Vault *v, int type, const VFactors *f, const VKdf *kdf, const c
 
 /* ================= FIDO2 in a thread ================= */
 
-enum { FJ_UNLOCK = 1, FJ_CREATE, FJ_ADD, FJ_KEEP, FJ_INFO, FJ_PIN };
+enum { FJ_UNLOCK = 1, FJ_CREATE, FJ_ADD, FJ_KEEP, FJ_INFO, FJ_PIN, FJ_ANSWER };      /* ANSWER: a YubiKey's challenge-response (answer_start) */
 /* Somebody else may be using this computer: a remote viewer, or an AI agent. lord-server says it (vclient.c vc_person), and until it says that the person is
  * alone here, nobody is. What a vault opened with a password and a key is opened with, and a key's own PIN, aren't changed then, and a proof given before
  * is forgotten (AGENTS.md "The same for Passwords and Backups") */
@@ -479,6 +481,12 @@ typedef struct {
     int nslots;
     uint8_t out[VF_MAX_SLOTS];         /* FJ_KEEP: the ones this change leaves out (va_out) */
     char *password;                    /* VS_BOTH, in the secrets arena until the key has answered */
+    /* FJ_ANSWER: what was typed, there too, and what the key is asked */
+    uint8_t *kraw; size_t krawn;
+    KdAsk ask;
+    KdFit *fit;                        /* it answered, and it is the file's key */
+    unsigned want;                     /* the number lord-server was asked with; 0: it has said */
+    double until;
 } FidoJob;
 
 static FidoJob fj;
@@ -548,6 +556,40 @@ end:;
     return NULL;
 }
 
+/* The YubiKey's answer to the file's own challenge (docs/PASSWORDS-COMPAT.md 3). The descriptor is lord-sessiond's, lent for this once, and closed here before anything
+ * the file has inside is read; of the file, only its header's code is looked at in this thread (kd_ask_fits). */
+#define FJ_NOTKEY (-1003)                /* no slot of it answers a challenge */
+#define FJ_WRONG (-1004)                 /* it answered, and it isn't this file's with what was typed */
+static atomic_int answer_stop;
+static int answer_stopped(void *ud) { (void)ud; return answer_stop; }
+static void answer_touch(void *ud) { (void)ud; fido_status(NULL, FIDO_ST_TOUCH); }
+static void *answer_thread(void *arg) {
+    (void)arg;
+    OtpIo io;
+    OtpStatus st;
+    uint8_t a[OTPKEY_ANSWER];
+    const KdAsk *q = &fj.ask;
+    otpkey_fd_io(&io, &fj.fd);
+    io.stop = answer_stopped;
+    io.touch = answer_touch;
+    int first = q->slot ? q->slot : 2, asked = 0;
+    int r = otpkey_status(&io, &st);
+    for (int i = 0; !r && i < (q->only ? 1 : 2); i++) {
+        int slot = i ? 3 - first : first, e = otpkey_ask(&io, slot == 1 ? OTPKEY_SLOT_1 : OTPKEY_SLOT_2, q->challenge, a);
+        if (e == OTPKEY_EMPTY || e == OTPKEY_REFUSED) continue;
+        if (e) { r = e; break; }
+        asked = 1;
+        if (!kd_ask_fits(q, fj.type, &(VFactors){ .password = fj.password, .kraw = fj.kraw, .krawn = fj.krawn }, a, slot, fj.fit)) { asked = 2; break; }
+    }
+    sm_wipe(a, sizeof a);
+    close(fj.fd);
+    fj.fd = -1;
+    fj.err = asked == 2 ? FIDO_OK : r == OTPKEY_TIMEOUT ? FIDO_ERR_TIMEOUT : r == OTPKEY_STOPPED ? FIDO_ERR_CANCELLED : r ? FIDO_ERR_IO : asked ? FJ_WRONG : FJ_NOTKEY;
+    char b = 'd';
+    if (write(fpipe[1], &b, 1) < 0) { /* */ }
+    return NULL;
+}
+
 static const char *fido_code(int e) {
     const char *s = fido_strerror(e);
     return s ? s : "fido";
@@ -594,9 +636,107 @@ static void ways_drop(Vault *v, int type) {
     }
 }
 
+static void answer_done(void) {
+    char ev[64], err[64] = "cancelled";
+    Vault *v = &vaults[fj.v];
+    Chan *c = vault_chan_by_serial(fj.chan);
+    snprintf(ev, sizeof ev, "{\"ev\":\"otp-done\",\"n\":%u}", fj.want);
+    system_event_fds(ev, NULL, 0);                       /* the key is taken back */
+    fj.want = 0;
+    if (!c) return;
+    if (v->gen != fj.vgen || va_gen() != fj.agen) { reply_err(c, fj.id, err); return; }
+    /* What is missing is only said of a file that is known to need a key. Of another, it is as if no key had been looked for */
+    if (fj.err) {
+        snprintf(err, sizeof err, "bad-key");
+        if (fj.err == FJ_NOTKEY) { if (fj.ask.known) snprintf(err, sizeof err, "fido-no-credential"); }
+        else if (fj.err != FJ_WRONG) snprintf(err, sizeof err, "fido-%s", fido_code(fj.err));
+        reply_err(c, fj.id, err);
+        return;
+    }
+    VFactors f = { .password = fj.password, .kraw = fj.kraw, .krawn = fj.krawn, .fit = fj.fit };
+    if (kd_unlock_armed(c, fj.id, v, fj.type, &f)) return;
+    if (vault_unlock_with(v, fj.type, &f, err, sizeof err)) reply_err(c, fj.id, err); else reply_ok(c, fj.id);
+}
+static void answer_free(void) {
+    kd_ask_free(&fj.ask);
+    sm_free(fj.fit);
+    sm_free(fj.kraw);
+    fj.fit = NULL;
+    fj.kraw = NULL;
+}
+
+/* What was typed didn't open it. It is a wrong password at once, or a YubiKey may be what is missing (kd_ask): then lord-server is asked for one, which looks at who is
+ * asking and lends it, and the request goes on when it has answered. */
+void vault_wrong(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, const char *err) {
+    static unsigned next;
+    char ev[96];
+    KdAsk a;
+    if (strcmp(err, "bad-key") || f->fit || c->role != ROLE_APP || !kd_ask(&a)) { reply_err(c, id, err); return; }
+    const char *no = elsewhere ? "not-here" : fj.busy || safevault_uses_key() ? "busy" : NULL;
+    if (no) { reply_err(c, id, a.known ? no : err); kd_ask_free(&a); return; }
+    memset(&fj, 0, sizeof fj);
+    fj.kind = FJ_ANSWER; fj.type = type; fj.v = (int)(v - vaults); fj.chan = c->serial; fj.id = id; fj.fd = -1;
+    fj.vgen = v->gen;
+    fj.agen = va_gen();
+    fj.ask = a;
+    fj.fit = sm_alloc(sizeof *fj.fit);
+    fj.password = f->password ? sm_strdup(f->password) : NULL;
+    if (f->kraw && (fj.kraw = sm_alloc(f->krawn ? f->krawn : 1))) { memcpy(fj.kraw, f->kraw, f->krawn); fj.krawn = f->krawn; }
+    fj.want = ++next ? next : ++next;
+    fj.until = now_ms() + 90000;                         /* the permission may have to be asked for */
+    answer_stop = 0;
+    fido_touch_note = 0;
+    snprintf(ev, sizeof ev, "{\"ev\":\"otp-want\",\"n\":%u}", fj.want);
+    if (!fj.fit || (f->password && !fj.password) || (f->kraw && !fj.kraw)) no = "memory";
+    else if (system_event_fds(ev, NULL, 0)) no = "bad-key";
+    if (no) { reply_err(c, id, no); answer_free(); sm_free(fj.password); fj.password = NULL; return; }
+    fj.busy = 1;
+}
+/* lord-server's answer: the key's descriptor, or why there is none */
+static void answer_end(const char *known, const char *other) {
+    Chan *c = vault_chan_by_serial(fj.chan);
+    if (c) reply_err(c, fj.id, vaults[fj.v].gen != fj.vgen || va_gen() != fj.agen ? "cancelled" : fj.ask.known ? known : other);
+    fj.busy = 0;
+    fj.want = 0;
+    answer_free();
+    sm_free(fj.password);
+    fj.password = NULL;
+}
+static void answer_key(const Vj *j, VMsg *m) {
+    char why[16] = "";
+    if (!fj.busy || fj.kind != FJ_ANSWER || !fj.until || vj_getn(j, 0, "n", 0) != fj.want) return;      /* late: the descriptor is closed with the message */
+    vj_getsbuf(j, 0, "why", why, sizeof why);
+    pthread_t t;
+    if (m->nfds == 1 && !elsewhere) {
+        fj.fd = m->fds[0];
+        m->fds[0] = -1;
+        fj.until = 0;
+        if (!pthread_create(&t, NULL, answer_thread, NULL)) { pthread_detach(t); return; }
+        close(fj.fd);
+        fj.fd = -1;
+        answer_end("thread", "thread");
+    } else if (elsewhere || !strcmp(why, "away")) answer_end("not-here", "bad-key");
+    else if (!strcmp(why, "denied")) answer_end("fido-denied", "fido-denied");      /* they have just said no */
+    else if (!strcmp(why, "restricted")) answer_end("fido-restricted", "bad-key");
+    else if (!strcmp(why, "busy")) answer_end("busy", "bad-key");
+    else answer_end("no-device", "bad-key");
+}
+/* it is given up: the vault was locked, something else was opened, the app was closed, or nobody answered. A key that is blinking stops */
+static void answer_look(void) {
+    if (!fj.busy || fj.kind != FJ_ANSWER) return;
+    int gone = vaults[fj.v].gen != fj.vgen || va_gen() != fj.agen || !vault_chan_by_serial(fj.chan) || elsewhere;
+    if (gone) answer_stop = 1;
+    if (!fj.until || (!gone && now_ms() < fj.until)) return;
+    char ev[64];
+    snprintf(ev, sizeof ev, "{\"ev\":\"otp-done\",\"n\":%u}", fj.want);
+    system_event_fds(ev, NULL, 0);
+    answer_end(elsewhere ? "not-here" : "no-device", "bad-key");
+}
+
 /* the thread finished: complete the request in the loop */
 static void fido_done(void) {
     fj.busy = 0;
+    if (fj.kind == FJ_ANSWER) { answer_done(); answer_free(); sm_free(fj.password); fj.password = NULL; return; }
     Vault *v = &vaults[fj.v];
     Chan *c = vault_chan_by_serial(fj.chan);
     if (!c) goto out;                                       /* the app that asked was closed */
@@ -883,6 +1023,9 @@ static void op_unlock(Chan *c, uint32_t id, const Vj *j, const VMsg *m) {
     char method[16] = "";
     vj_getsbuf(j, 0, "method", method, sizeof method);
     int type = slot_type_of(method);
+    /* "a password and a key" of a file with no such way of ours: it is how KeePassXC has it, and the password alone isn't tried */
+    int other = type == VS_BOTH && vi == V_MAIN && kd_ask_both(v);
+    if (other) type = VS_PASSWORD;
     if (type == VS_FIDO2 || type == VS_BOTH) { fido_start(c, id, FJ_UNLOCK, type, vi, j, 0); return; }
     Factors F;
     int kfi = (type == VS_KEYFILE || type == VS_PASSKEY) ? 0 : -1;
@@ -891,11 +1034,12 @@ static void op_unlock(Chan *c, uint32_t id, const Vj *j, const VMsg *m) {
     VFactors f = vfactors(&F);
     char err[64];
     double t0 = now_ms();
+    if (other) { if (f.password) vault_wrong(c, id, v, type, &f, "bad-key"); else reply_err(c, id, "no-password"); factors_free(&F); return; }
     if (kd_unlock_armed(c, id, v, type, &f)) { factors_free(&F); return; }
     int r = vault_unlock_with(v, type, &f, err, sizeof err);
     double ms = now_ms() - t0;
+    if (r) { vault_wrong(c, id, v, type, &f, err); factors_free(&F); return; }
     factors_free(&F);
-    if (r) { reply_err(c, id, err); return; }
     VjB b;
     vb_init(&b);
     vb_open(&b, '{');
@@ -2138,6 +2282,9 @@ static void handle_ctl(Chan *c, VMsg *m) {
         if (fj.busy) place_due = 1;                 /* a key is being touched: afterwards */
         else kd_place_event(op, st);
         reply_ok(c, m->id);
+    } else if (!strcmp(op, "otp-key")) {
+        answer_key(&j, m);
+        reply_ok(c, m->id);
     } else if (vault_other && strcmp(op, "fido-device")) {
         reply_err(c, m->id, "denied");              /* from here on, only the security key is also for another vault's process */
     } else if (!strcmp(op, "session-password")) {
@@ -2196,7 +2343,7 @@ static void lockdown(void) {
     static const char *ro[] = { NULL };
     char name[20] = "lordos-vault";
     if (vault_other) snprintf(name, sizeof name, "lordos-vault-%d", vault_other);
-    SandboxHelperCfg cfg = { .name = name, .ro_paths = ro, .extra_syscalls = sys, .mem_max_mb = 1024, .rw_dir_fds = rw, .ro_dir_fds = NULL };
+    SandboxHelperCfg cfg = { .name = name, .ro_paths = ro, .extra_syscalls = sys, .mem_max_mb = 1024, .rw_dir_fds = rw, .ro_dir_fds = NULL, .allow_ioctl_classes = SANDBOX_IOCTL_OTPKEY };
     int mask = sandbox_apply_helper(&cfg);
     if (debug) fprintf(stderr, "lord-vault[%d]: caja=%#x\n", getpid(), (unsigned)mask);
 }
@@ -2276,6 +2423,7 @@ int main(void) {
             vault_lock(mv);
         }
         kd_tick(mv);
+        answer_look();
         if (r <= 0) { vmove_tick(); continue; }
         if (sfi >= 0 && (pf[sfi].revents & POLLIN)) safevault_dispatch();
         int k = 0;

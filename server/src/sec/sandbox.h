@@ -51,7 +51,10 @@ void sandbox_scope_name(const char *id, char *out, size_t n);
 /* SANDBOX_IOCTL_NVIDIA: only lord-nvgpu (approved 2026-11-24), the type 'F' (0x46) of NVIDIA's driver
  * (NV_IOCTL_MAGIC in the open kernel modules' nv-ioctl-numbers.h), with Landlock's IOCTL_DEV limiting it to the
  * /dev/nvidia* files it was given. */
-enum { SANDBOX_IOCTL_DRM = 1, SANDBOX_IOCTL_V4L2 = 2, SANDBOX_IOCTL_DMABUF = 4, SANDBOX_IOCTL_MEDIA = 8, SANDBOX_IOCTL_NVIDIA = 16 };
+/* SANDBOX_IOCTL_OTPKEY: only lord-vault (approved 2026-12-29), and not a class: exactly two requests, HIDIOCSFEATURE(9) and HIDIOCGFEATURE(9), a YubiKey's feature
+ * report of 8 bytes and its number (src/vault/otpkey.h). Every other ioctl is refused, the other sizes of those two and the rest of the type 'H' too. It goes with
+ * no other class. tests/otpkey_box_test.c goes through them all. */
+enum { SANDBOX_IOCTL_DRM = 1, SANDBOX_IOCTL_V4L2 = 2, SANDBOX_IOCTL_DMABUF = 4, SANDBOX_IOCTL_MEDIA = 8, SANDBOX_IOCTL_NVIDIA = 16, SANDBOX_IOCTL_OTPKEY = 32 };
 
 typedef struct {
     const char *name;               /* cgroup scope name (e.g. "lord-media") */
