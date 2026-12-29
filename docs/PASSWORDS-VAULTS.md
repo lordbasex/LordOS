@@ -350,6 +350,8 @@ box of *Stop Using the Cloud…*, which waits for that call to be approved there
     put in the Trash: what differs, and what was deleted in one and is in the other, is asked item by item. The file that waited is kept as it was, encrypted, as
     `joined.kdbx` in the vault's own folder, until another save after that one has been read back.
   - One that is still in the list with another file is looked at too, but only when a vault is added.
+  - A copy of one of the list that LordOS has never saved can't be told from a new one by what it says, only by what is in it: it is answered that it is a copy
+    (section 7) and it isn't added. What waits for that vault stays in its folder and goes on being offered in the one of the list; nothing of it is lost.
   - It isn't, and nothing waits: the versions stay where they were, and nothing is asked. They are found when that file is as it was.
 - **What waits of a vault that isn't in the list is told.** *Add a Vault* that is left halfway puts it back beside the principal's, and so does each start for the
   folders of numbers that aren't in the list, if it was lost. There the bar *Changes to … were never saved* says it (`waits_told`).
