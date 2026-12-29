@@ -29,9 +29,9 @@
  *   in        JOB DEST VERB …         one of list, ls, now, stop, pause, resume, lock, delete, restore, unlock (CREATE "0") and open, about that
  *                                     destination: their ids, 8 of 0-9a-f, never a name. DEST "": the whole job (now, stop, pause, resume,
  *                                     lock), else its first one
- *   in JOB DEST open  PROOF PIN SECRET    opens encrypted backups of the kind with keys (docs/BACKUP-KEYS.md) to look or restore. PROOF password,
- *                                     key, both or recovery; PIN "" or the security key's; SECRET the rest of the line, a password or a
- *                                     recovery key, "" only for "key". The answer: { "id" }
+ *   in JOB DEST open  PROOF SECRET    opens encrypted backups of the kind with keys (docs/BACKUP-KEYS.md) to look or restore. PROOF password or
+ *                                     recovery; SECRET the rest of the line, what was typed on a terminal. With a security key they are opened
+ *                                     in Backups' window, which says what the touch is for. The answer: { "id" }
  *   open-state ID                     how that goes: { "st", "left", "code" } (backup/bkopen.h). It is stopped when nobody asks for a while
  *   open-cancel ID
  *
@@ -58,7 +58,6 @@
 #define BKCLI_PATH_MAX    4096                  /* an absolute path, its NUL included */
 #define BKCLI_SUFFIX_MAX  79                    /* backup.c rjob.suffix */
 #define BKCLI_PASS_MAX    255                   /* backup.c ujob.pass */
-#define BKCLI_PIN_MAX     63                    /* a security key's PIN (CTAP 2.1) */
 #define BKCLI_SECRET_MAX  1023                  /* a password of a key set, or a recovery key as it is typed */
 #define BKCLI_AT_ID       9                     /* a job's or a destination's id, with its NUL (jobs.h BKJ_ID) */
 #define BKCLI_EXCL_MAX    255                   /* an exclusion (backup.c parse_config) */
@@ -92,13 +91,15 @@ typedef struct {
     int nrels;
     const char *rels[BKCLI_RELS];   /* ls, restore, exclude-*: pointers into the parsed buffer (bkcli_req_parse's) */
     const char *pass;               /* unlock, and open's SECRET: into the parsed buffer */
-    const char *pin;                /* open: the same */
     int op;                         /* open-state, open-cancel */
 } BkCliReq;
 
 /* the verb's wire name, or NULL */
 const char *bkcli_verb_name(int verb);
 
+/* 1: `its` control group is in the session of `mine` (lord-server's own: "…/lordos-session-<uid>/server"). What comes in by SSH isn't, nor are the person's
+ * services outside of it. Not known: 0 */
+int bkcli_same_session(const char *mine, const char *its);
 /* 1: a verb that `in` can say where of */
 int bkcli_verb_at(int verb);
 int bkcli_at_valid(const char *id);

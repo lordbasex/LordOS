@@ -42,37 +42,38 @@ static void test_at(void) {
     CHECK(!parse("in\t00000000\t\tnow\n", &r) && !strcmp(r.job, "00000000") && !r.dest[0], "a whole job");
     CHECK(!parse("now\n", &r) && !r.job[0] && !r.dest[0], "none");
     static const char *const yes[] = { "list", "ls\t2026-10-17-235959\tDocs", "stop", "pause", "resume", "lock", "delete\t2026-10-17-235959", "restore\t2026-10-17-235959\t0\t (r)\t\t",
-                                       "unlock\t0\ta\tb", "open\tkey\t\t", "open\tkey\t1234\t", "open\tboth\t1234\tpa\tss", "open\tboth\t\tp", "open\tpassword\t\tp\t", "open\trecovery\t\tXK4RT" };
+                                       "unlock\t0\ta\tb", "open\tpassword\tp\t", "open\trecovery\tXK4RT" };
     for (size_t i = 0; i < sizeof yes / sizeof *yes; i++) { char l[256]; snprintf(l, sizeof l, AT "%s\n", yes[i]); CHECK(!parse(l, &r) && !strcmp(r.job, "9b1d22f7"), "%s", l); }
-    CHECK(!parse(AT "open\tboth\t1234\tpa\tss\n", &r) && !strcmp(r.path, "both") && !strcmp(r.pin, "1234") && !strcmp(r.pass, "pa\tss"), "what opens it");
+    CHECK(!parse(AT "open\tpassword\tpa\tss\n", &r) && !strcmp(r.path, "password") && !strcmp(r.pass, "pa\tss"), "what opens it");
     /* nothing that changes a job, a destination or how it opens can say which one, nor can what isn't about one */
     static const char *const no[] = { "dest\t/m", "dest\t", "interval\tdaily", "exclude-add\tA", "exclude-remove\tA", "battery\ton", "unlock\t1\tlong enough", "status", "config", "jobs", "now-all",
-                                      "open-state\t4", "open-cancel\t4", AT "now", "open", "open\tkey", "open\tkey\t", "open\tkey\t1234\tx", "open\tpassword\t1234\tp", "open\trecovery\t1234\tp", "open\tpassword\t\t",
-                                      "open\tboth\t1234\t", "open\tmake\t\tp", "open\t\t\tp", "open\tkey\t12\x01\t", "open\tpassword\t\tp\x1b", "" };
+                                      "open-state\t4", "open-cancel\t4", AT "now", "open", "open\tpassword", "open\tpassword\t", "open\trecovery\t",
+                                      "open\tkey", "open\tkey\t", "open\tkey\t1234", "open\tkey\t1234\t", "open\tboth\tp", "open\tboth\t1234\tp",   /* never with a security key */
+                                      "open\tmake\tp", "open\t\tp", "open\tpassword\tp\x1b", "" };
     for (size_t i = 0; i < sizeof no / sizeof *no; i++) { char l[256]; snprintf(l, sizeof l, AT "%s\n", no[i]); bad(l); }
-    bad("open\tkey\t1234\t\n");                 /* it says whose */
+    bad("open\tpassword\tp\n");                 /* it says whose */
     bad("in\n"); bad("in\tnow\n"); bad("in\t9b1d22f7\tnow\n"); bad("in\t9b1d22f7\t\t\n"); bad("in\t\t\tnow\n"); bad("in\t\t3f0a91c2\tnow\n");
     bad("in\t9B1D22F7\t\tnow\n"); bad("in\t9b1d22f\t\tnow\n"); bad("in\t9b1d22f70\t\tnow\n"); bad("in\t9b1d22f7\t3f0a91c\tnow\n"); bad("in\t9b1d22f7\t3f0a91c20\tnow\n"); bad("in\tPersonal\t\tnow\n");
     CHECK(!parse("open-state\t7\n", &r) && r.op == 7 && !parse("open-cancel\t999999999\n", &r) && r.op == 999999999, "a question's number");
     bad("open-state\n"); bad("open-state\t\n"); bad("open-state\t0\n"); bad("open-state\t-1\n"); bad("open-state\t1000000000\n"); bad("open-state\t1x\n"); bad("open-state\t1\t2\n");
-    char pin[BKCLI_PIN_MAX + 2], sec[BKCLI_SECRET_MAX + 2], l[BKCLI_SECRET_MAX + BKCLI_PIN_MAX + 64], out[sizeof l];
-    memset(pin, '7', sizeof pin); memset(sec, 's', sizeof sec);
-    for (int over = 0; over < 3; over++) {
-        pin[BKCLI_PIN_MAX + (over == 1)] = 0; sec[BKCLI_SECRET_MAX + (over == 2)] = 0;
-        snprintf(l, sizeof l, AT "open\tboth\t%s\t%s\n", pin, sec);
+    char sec[BKCLI_SECRET_MAX + 2], l[BKCLI_SECRET_MAX + 64], out[sizeof l];
+    memset(sec, 's', sizeof sec);
+    for (int over = 0; over < 2; over++) {
+        sec[BKCLI_SECRET_MAX + over] = 0;
+        snprintf(l, sizeof l, AT "open\tpassword\t%s\n", sec);
         CHECK(!parse(l, &r) == !over, "the longest, and one more (%d)", over);
-        pin[BKCLI_PIN_MAX] = '7'; sec[BKCLI_SECRET_MAX] = 's';
+        sec[BKCLI_SECRET_MAX] = 's';
     }
     /* the formatter's are the parser's, and what it refuses leaves nothing of what was typed */
-    BkCliReq q = { .verb = BKCLI_OPEN, .job = "9b1d22f7", .dest = "3f0a91c2", .path = "both", .pin = "1234", .pass = "pa\tss" };
-    CHECK(bkcli_req_format(&q, out, sizeof out) && !strcmp(out, AT "open\tboth\t1234\tpa\tss\n"), "%s", out);
+    BkCliReq q = { .verb = BKCLI_OPEN, .job = "9b1d22f7", .dest = "3f0a91c2", .path = "password", .pass = "pa\tss" };
+    CHECK(bkcli_req_format(&q, out, sizeof out) && !strcmp(out, AT "open\tpassword\tpa\tss\n"), "%s", out);
     q.job[0] = 0;
     memset(out, 0, sizeof out);
-    CHECK(!bkcli_req_format(&q, out, sizeof out) && !strstr(out, "1234") && !memchr(out, '1', 40), "open without whose");
+    CHECK(!bkcli_req_format(&q, out, sizeof out) && !memmem(out, sizeof out, "ss", 2), "open without whose");
     q = (BkCliReq){ .verb = BKCLI_DEST, .job = "9b1d22f7", .path = "/m" };
     CHECK(!bkcli_req_format(&q, out, sizeof out), "a job's destination is never changed from here");
     for (int v = 1; bkcli_verb_name(v); v++) {
-        q = (BkCliReq){ .verb = v, .id = "2026-10-17-235959", .job = "9b1d22f7", .dest = "3f0a91c2", .suffix = " (r)", .path = "", .pin = "", .pass = "p", .rels = { "A" }, .nrels = 1, .op = 3 };
+        q = (BkCliReq){ .verb = v, .id = "2026-10-17-235959", .job = "9b1d22f7", .dest = "3f0a91c2", .suffix = " (r)", .path = "", .pass = "p", .rels = { "A" }, .nrels = 1, .op = 3 };
         if (v == BKCLI_OPEN) snprintf(q.path, sizeof q.path, "password");
         CHECK(!bkcli_req_format(&q, out, sizeof out) == !bkcli_verb_at(v), "in … %s", bkcli_verb_name(v));
     }
@@ -405,13 +406,28 @@ static void test_user_rel(void) {
     CHECK(bkcli_user_rel("abcdef", h, small, sizeof small), "too long for out");
 }
 
+/* whose terminal it is: by its control group */
+static void test_group(void) {
+    static const char S[] = "/system.slice/lordos.service/lordos-session-1000";
+    static const struct { const char *mine, *its; int in; } v[] = {
+        { "/server", "/lordos-net-terminal.scope", 1 }, { "/server", "/server", 1 }, { "/server", "/app-lordos-code.scope/x", 1 }, { "/server", "", 1 }, { "/server", "0/x", 0 }, { "", "/x", 1 },
+    };
+    char a[200], b[200];
+    for (size_t i = 0; i < sizeof v / sizeof *v; i++) { snprintf(a, sizeof a, "%s%s", S, v[i].mine); snprintf(b, sizeof b, "%s%s", S, v[i].its); CHECK(bkcli_same_session(a, b) == v[i].in, "%s, %s", a, b); }
+    snprintf(a, sizeof a, "%s/server", S);
+    static const char *const no[] = { "/user.slice/user-1000.slice/session-12.scope", "/user.slice/user-1000.slice/user@1000.service/app.slice/x.service", "/system.slice/ssh.service", "/system.slice/lordos.service",
+                                      "/system.slice/lordos.service/lordos-session-1001/x", "/", "", "/server", "/x/system.slice/lordos.service/lordos-session-1000/x" };
+    for (size_t i = 0; i < sizeof no / sizeof *no; i++) CHECK(!bkcli_same_session(a, no[i]), "%s", no[i]);
+    CHECK(!bkcli_same_session("", "/x") && !bkcli_same_session("/", "/x") && !bkcli_same_session("/server", "/x") && !bkcli_same_session("", ""), "its own isn't known: nobody's");
+}
+
 /* random lines and mutations of good ones: never a crash (ASan), and whatever parses formats back to the same line */
 static void test_fuzz(void) {
     static const char *const seeds[] = {
         "status\n", "ls\t2026-11-29-101500\tDocuments\n", "delete\t2026-11-29-101500\n",
         "restore\t2026-11-29-101500\t1\t (restored)\t/home/x\ta\tb/c\n", "dest\t/media/x\n", "interval\tdaily\n",
         "exclude-add\tVideos\n", "battery\toff\n", "unlock\t1\tsecret pass\n",
-        AT "restore\t2026-11-29-101500\t1\t (r)\t/home/x\ta\tb/c\n", AT "open\tboth\t1234\tpa\tss\n", AT "open\tkey\t\t\n", "in\t00000000\t\tnow\n", "open-state\t12\n", "now-all\n",
+        AT "restore\t2026-11-29-101500\t1\t (r)\t/home/x\ta\tb/c\n", AT "open\tpassword\tpa\tss\n", AT "open\trecovery\tXK4RT\n", "in\t00000000\t\tnow\n", "open-state\t12\n", "now-all\n",
     };
     static char buf[512], again[BKCLI_LINE_MAX];
     srand(11);
@@ -451,6 +467,7 @@ static void test_fuzz(void) {
 int main(void) {
     test_verbs();
     test_at();
+    test_group();
     test_ls_delete();
     test_restore();
     test_settings();

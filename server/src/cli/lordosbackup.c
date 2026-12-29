@@ -1355,7 +1355,7 @@ out:
 
 static int says(const JVal *o, const char *k, const char *v) { const char *s = o ? json_str(o, k) : NULL; return s && !strcmp(s, v); }
 
-/* opens them, to look and restore: what the set opens with is typed on the terminal, or its security key is touched. st: the status; e: the destination in it */
+/* opens them, to look and restore, with what is typed on the terminal: the password, or a recovery key. st: the status; e: the destination in it */
 static int open_keys(const JDoc *st, const JVal *e, int recovery) {
     const char *id = json_str(e, "keys");
     const JVal *sets = json_get(st->root, "keySets"), *set = json_get(e, "later");
@@ -1368,64 +1368,41 @@ static int open_keys(const JDoc *st, const JVal *e, int recovery) {
     if (!set) return fail_msg(BKCLI_FAILED, json_bool(e, "available", 0) ? TB("keys.err.not-set") : TB("destMissing"));
     const char *proof = recovery ? "recovery" : json_str(set, "mode");
     if (!proof || (strcmp(proof, "password") && strcmp(proof, "key") && strcmp(proof, "both") && strcmp(proof, "recovery"))) return fail_line("backup.keys.newer", BKCLI_FAILED);
-    int key = !strcmp(proof, "key") || !strcmp(proof, "both"), pin = 0;
-    const JVal *ways = json_get(set, "ways");
-    for (const JVal *w = ways && ways->type == J_ARR ? ways->kid : NULL; key && w; w = w->next) pin |= json_bool(w, "pin", 0);
-    /* the person has to be at a terminal, for the touch too */
+    /* a security key's touch is asked for by the window, which says on the screen what it is for */
+    if (!strcmp(proof, "key") || !strcmp(proof, "both")) return fail_msg(BKCLI_FAILED, T("keysWindow"));
+    /* the person has to be at a terminal */
     int tty = open("/dev/tty", O_RDWR | O_CLOEXEC | O_NOCTTY);
     if (tty < 0) return fail_msg(BKCLI_USAGE, T("keysTerminal"));
     close(tty);
-    static char secret[BKCLI_SECRET_MAX + 2], num[BKCLI_PIN_MAX + 2];
+    static char secret[BKCLI_SECRET_MAX + 2];
     mlock(secret, sizeof secret);
-    mlock(num, sizeof num);
-    int rc = BKCLI_FAILED;
-    for (int again = 0; again < 2; again++) {
-        secret[0] = num[0] = 0;
-        if (strcmp(proof, "key") && read_pass(T(recovery ? "recoveryPrompt" : "passwordPrompt"), 0, secret, sizeof secret) <= 0) { rc = fail_line("backup.keys.wrong", BKCLI_FAILED); break; }
-        if (pin && read_pass(T("pinPrompt"), 0, num, sizeof num) < 0) { rc = fail_line("backup.keys.pin", BKCLI_FAILED); break; }
-        BkCliReq q = { .verb = BKCLI_OPEN, .pin = num, .pass = secret };
-        snprintf(q.path, sizeof q.path, "%s", proof);
-        const char *pl = NULL;
-        int c = ask(&q, &pl);
-        explicit_bzero(secret, sizeof secret);
-        explicit_bzero(num, sizeof num);
-        if (c == -2) { rc = fail_line("backup.keys.wrong", BKCLI_FAILED); break; }
-        if (c < 0) { rc = no_session(); break; }
-        if (c) { rc = fail_line(pl, exit_for(pl)); break; }
-        JDoc d;
-        BkCliReq qs = { .verb = BKCLI_OPEN_STATE };
-        if (json_parse(pl, strlen(pl), &d, NULL, 0)) { rc = fail_line("sys.unknown", BKCLI_FAILED); break; }
-        qs.op = (int)json_num(d.root, "id", 0);
-        json_free(&d);
-        char was[16] = "", code[40] = "";
-        for (;;) {
-            const char *err = NULL;
-            int r = ask_json(&qs, &d, &err);
-            if (r) { rc = r < 0 ? fail_msg(BKCLI_FAILED, T("sessionGone")) : fail_line(err, r); snprintf(code, sizeof code, "-"); break; }
-            const char *s = json_str(d.root, "st");
-            int end = says(d.root, "st", "done") ? 1 : says(d.root, "st", "error") ? 2 : 0;
-            if (end == 2) snprintf(code, sizeof code, "%.38s", json_str(d.root, "code") && json_str(d.root, "code")[0] ? json_str(d.root, "code") : "failed");
-            if (!end && s && strcmp(s, was)) {          /* said once each: there may be nothing on the screen that can be written over */
-                snprintf(was, sizeof was, "%.15s", s);
-                if (!json_out && !strcmp(s, "insert")) fprintf(stderr, "%s\n", T("keyInsert"));
-                if (!json_out && !strcmp(s, "touch")) fprintf(stderr, "%s\n", T("keyTouch"));
-            }
-            json_free(&d);
-            if (end) break;
-            nap(WAIT_POLL_MS);
-        }
-        if (!code[0]) { rc = ok_done(T("keysOpen")); break; }
-        if (!strcmp(code, "-")) break;
-        /* a key that asks for its PIN although the set was told it had none: once more, with it */
-        if (!strcmp(code, "pin-needed") && !pin) { pin = 1; if (!json_out) fprintf(stderr, "%s\n", TB("keys.err.pin-needed")); continue; }
-        char line[64];
-        snprintf(line, sizeof line, "backup.keys.%s", code);
-        rc = fail_line(line, BKCLI_FAILED);
-        break;
-    }
+    if (read_pass(T(recovery ? "recoveryPrompt" : "passwordPrompt"), 0, secret, sizeof secret) <= 0) { explicit_bzero(secret, sizeof secret); return fail_line("backup.keys.wrong", BKCLI_FAILED); }
+    BkCliReq q = { .verb = BKCLI_OPEN, .pass = secret };
+    snprintf(q.path, sizeof q.path, "%s", proof);
+    const char *pl = NULL;
+    int c = ask(&q, &pl);
     explicit_bzero(secret, sizeof secret);
-    explicit_bzero(num, sizeof num);
-    return rc;
+    if (c == -2) return fail_line("backup.keys.wrong", BKCLI_FAILED);
+    if (c < 0) return no_session();
+    if (c) return fail_line(pl, exit_for(pl));
+    JDoc d;
+    BkCliReq qs = { .verb = BKCLI_OPEN_STATE };
+    if (json_parse(pl, strlen(pl), &d, NULL, 0)) return fail_line("sys.unknown", BKCLI_FAILED);
+    qs.op = (int)json_num(d.root, "id", 0);
+    json_free(&d);
+    for (;;) {
+        const char *err = NULL;
+        int r = ask_json(&qs, &d, &err);
+        if (r) return r < 0 ? fail_msg(BKCLI_FAILED, T("sessionGone")) : fail_line(err, r);
+        int done = says(d.root, "st", "done"), bad = says(d.root, "st", "error");
+        char line[64];
+        const char *code = json_str(d.root, "code");
+        snprintf(line, sizeof line, "backup.keys.%.38s", code && code[0] ? code : "failed");
+        json_free(&d);
+        if (done) return ok_done(T("keysOpen"));
+        if (bad) return fail_line(!strcmp(line, "backup.keys.agent") ? "hands.refused" : line, BKCLI_FAILED);
+        nap(WAIT_POLL_MS);
+    }
 }
 
 /* ---- jobs ---- */

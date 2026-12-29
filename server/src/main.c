@@ -859,8 +859,8 @@ static const char *secfield_paste_text(void) {
     const char *t = term_clipboard();
     return t && t[0] ? t : NULL;
 }
-/* who may be typing for `lordos-backup unlock` (backup/bkclisrv.h): what a security key or a password opens is the person's, at this computer */
-static int backup_who(void) { return mirror_viewers() || share_holder() ? 1 : hands_delivering() || hands_agent_owns_input() ? 2 : 0; }
+/* who may be typing for `lordos-backup unlock` (backup/bkclisrv.h): what a password opens is the person's, at this computer */
+static int backup_who(void) { return portal_session_away() || mirror_viewers() || share_holder() ? 1 : hands_delivering() || hands_agent_owns_input() ? 2 : 0; }
 static void safe_sleep(void) { safe_moment("sleep"); backup_away(); }
 static const SecFieldHost secfield_host_impl = { secfield_event, secfield_now, secfield_paste_text, brokersecret_event };
 /* can a secret field be typed into now (lord.secret.usable)? Only this computer's keyboards type into one: not without

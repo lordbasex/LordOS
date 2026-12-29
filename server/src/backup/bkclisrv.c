@@ -14,8 +14,10 @@
  * thread, by the same backup_* calls lord.backup makes (js_backup.c), with their checks; the answer is written as the
  * peer reads it (within BC_WRITE_MS) and the connection closed. The request's buffer is wiped (it may hold a
  * passphrase; its memory is locked). With `in`, the same is asked of one job's destination, by its id. `open` is backup_keys_ask's "open", never another
- * question of it: refused while a viewer or an agent may be who types (bkclisrv_set_who), told by its number only to who asks with it, without the recovery
- * key of a question of the app's, and cancelled BC_OPEN_MS after the command stopped asking. It runs no command and reads no file for the peer but the snapshot listings backup_ls_json makes.
+ * question of it, and only with what is typed: a security key's touch is asked for by the window, which says what it is for. It is refused while the screen is
+ * locked or a viewer or an agent may be who types (bkclisrv_set_who, asked again while it goes on), and to a program of another session (one that came in by
+ * SSH: its control group isn't in this session's); told by its number only to who asks with it, without the recovery key of a question of the app's;
+ * cancelled BC_OPEN_MS after the command stopped asking; and once they are open the person is told on the screen, with a button that shuts them. It runs no command and reads no file for the peer but the snapshot listings backup_ls_json makes.
  *
  * This is the thread that draws the desktop, so it never waits for the destination's disk: a request that only the disk
  * can answer (list, ls, a new destination, the first status) leaves its peer waiting (state 3) and is answered when
@@ -28,6 +30,7 @@
 #include "../wl/kbinhibit.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -56,6 +59,7 @@ typedef struct {
     long look;
     char id[BKCLI_ID_LEN], *rel;
     char job[BKCLI_AT_ID], dest[BKCLI_AT_ID];
+    int outside;                    /* its program isn't this session's */
 } BcPeer;
 
 static int lfd = -1;
@@ -63,6 +67,8 @@ static BcPeer peers[BKCLISRV_PEERS];
 static int (*who_asks)(void);
 static int open_op;                 /* the command's question (backup_keys_ask), 0 none */
 static long long open_seen;
+static int open_end;                /* it is over, and whoever asked for it may not know yet */
+static const char *open_why;        /* … because it could no longer be */
 
 void bkclisrv_set_who(int (*who)(void)) { who_asks = who; }
 
@@ -119,6 +125,24 @@ int bkclisrv_start(void) {
     return 0;
 }
 
+/* the control group of that process ("0::/…"), -1: this one's. "": it can't be told */
+static void group_of(int procfd, char *out, size_t n) {
+    char b[2048];
+    int fd = procfd >= 0 ? openat(procfd, "cgroup", O_RDONLY | O_CLOEXEC) : open("/proc/self/cgroup", O_RDONLY | O_CLOEXEC);
+    ssize_t k = fd >= 0 ? read(fd, b, sizeof b - 1) : 0;
+    if (fd >= 0) close(fd);
+    b[k > 0 ? k : 0] = 0;
+    char *s = strstr(b, "0::/"), *e = s ? strchr(s, '\n') : NULL;
+    if (e) *e = 0;
+    snprintf(out, n, "%s", s && e && strlen(s + 3) < n ? s + 3 : "");
+}
+static int outside(int procfd) {
+    char mine[1024], its[1024];
+    group_of(-1, mine, sizeof mine);
+    if (procfd >= 0) group_of(procfd, its, sizeof its); else its[0] = 0;
+    return !bkcli_same_session(mine, its);
+}
+
 static void take_peers(void) {
     for (;;) {
         int c = accept4(lfd, NULL, NULL, SOCK_CLOEXEC | SOCK_NONBLOCK);
@@ -130,7 +154,7 @@ static void take_peers(void) {
         if (!p || getsockopt(c, SOL_SOCKET, SO_PEERCRED, &cr, &cl) || cl != sizeof cr || cr.uid != getuid()) { close(c); continue; }
         /* not a sandboxed process of the same person (a Flatpak app that was given the runtime folder, a container) */
         int procfd = kbi_peer_proc(c, (int)cr.pid);
-        int sandboxed = dndg_proc_sandboxed(procfd);
+        int sandboxed = dndg_proc_sandboxed(procfd), away = outside(procfd);
         if (procfd >= 0) close(procfd);
         if (sandboxed) { fprintf(stderr, "backup: refused a lordos-backup peer in a sandbox (pid %d)\n", (int)cr.pid); close(c); continue; }
         char *buf = malloc(BKCLI_LINE_MAX);
@@ -139,6 +163,7 @@ static void take_peers(void) {
         memset(p, 0, sizeof *p);
         p->fd = c;
         p->state = 1;
+        p->outside = away;
         p->buf = buf;
         p->deadline = now_ms() + BC_READ_MS;
     }
@@ -267,24 +292,54 @@ static void await_disk(BcPeer *p, const BkCliReq *q, int ms) {
 
 /* ---- opening encrypted backups (docs/BACKUP-KEYS.md) ---- */
 
-static int open_ask(const BkCliReq *q, char *out, size_t n, char *err, size_t en) {
+/* why it can't be done from a terminal now, or NULL */
+static const char *open_no(void) {
     int who = who_asks ? who_asks() : 1;
-    if (who) { snprintf(err, en, who == 2 ? "hands.refused" : "backup.keys.afar"); return -1; }
+    return !who ? NULL : who == 2 ? "hands.refused" : "backup.keys.afar";
+}
+
+static int open_ask(const BcPeer *p, const BkCliReq *q, char *out, size_t n, char *err, size_t en) {
+    const char *no = p->outside ? "backup.keys.afar" : open_no();
     int rec = !strcmp(q->path, "recovery");
-    BackupKeysAsk a = { .what = "open", .proof = q->path, .job = q->job, .dest = q->dest, .proof_pin = q->pin[0] ? q->pin : NULL,
-                        .proof_password = !rec && q->pass[0] ? q->pass : NULL, .proof_recovery = rec ? q->pass : NULL };
-    if (!q->dest[0]) { snprintf(err, en, "backup.noSuchJob"); return -1; }
-    int id = backup_keys_ask(&a, err, en);
+    if (no || !q->dest[0]) { snprintf(err, en, "%s", no ? no : "backup.noSuchJob"); return -1; }
+    int id = backup_keys_ask(&(BackupKeysAsk){ .what = "open", .proof = q->path, .job = q->job, .dest = q->dest, .proof_password = rec ? NULL : q->pass, .proof_recovery = rec ? q->pass : NULL }, err, en);
     if (id < 0) return -1;
     open_op = id;
+    open_end = 0;
+    open_why = NULL;
     open_seen = now_ms();
     snprintf(out, n, "{\"id\":%d}", id);
     return 0;
 }
 
+/* While it goes on, each time round the main loop: whether it still may (what stops it also shuts what was open, and nothing is opened by one that began
+ * before: bkopen.c counts the locks), and its end, which the person is told whoever asked for it is still there or not */
+static void open_watch(void) {
+    if (!open_op || open_end) return;
+    char *j = backup_keys_op(), st[16] = "";
+    int now = 0, mine = j && sscanf(j, "{\"id\":%d,\"st\":\"%15[a-z]\"", &now, st) == 2 && now == open_op;
+    if (j) explicit_bzero(j, strlen(j));
+    free(j);
+    const char *no = open_no();
+    if (!mine) { open_op = 0; return; }
+    open_end = !strcmp(st, "done") || !strcmp(st, "error");
+    if (no) {
+        open_why = no;
+        open_end = 1;
+        backup_keys_cancel(open_op);
+        backup_away();
+        fprintf(stderr, "backup: lordos-backup open: %s\n", no);
+    } else if (!strcmp(st, "done")) backup_keys_told();
+}
+
 /* how it goes, and nothing else of what backup_keys_op says: a question of the app's may have a new recovery key in it */
 static int open_state(int id, char *out, size_t n) {
-    static const char *const words[] = { "work", "insert", "touch", "saving", "done", "error" };
+    static const char *const words[] = { "work", "saving", "done", "error" };
+    if (open_op && id == open_op && open_why) {
+        snprintf(out, n, "{\"st\":\"error\",\"left\":0,\"code\":\"%s\"}", !strcmp(open_why, "hands.refused") ? "agent" : "afar");
+        open_op = 0;
+        return 0;
+    }
     char *j = backup_keys_op();
     size_t len = j ? strlen(j) : 0;
     JDoc d;
@@ -298,7 +353,7 @@ static int open_state(int id, char *out, size_t n) {
             o += json_quote(out + o, n - o, code && strlen(code) < 32 ? code : "");
             snprintf(out + o, n - o, "}");
             r = 0;
-            if (i >= 4) open_op = 0;            /* told how it ended */
+            if (i >= 2) open_op = 0;            /* told how it ended */
         }
         json_free(&d);
     }
@@ -329,7 +384,7 @@ static void handle(BcPeer *p, BkCliReq *q) {
     case BKCLI_RESUME: if (at) r = backup_pause_at(at, 0, err, sizeof err); else backup_pause(0); break;
     case BKCLI_LOCK:   if (at) r = backup_lock_at(at, err, sizeof err); else backup_lock(); break;
     case BKCLI_DELETE: r = backup_delete_at(at, q->id, err, sizeof err); break;
-    case BKCLI_OPEN:   if (!(r = open_ask(q, small, sizeof small, err, sizeof err))) { j = strdup(small); json = 1; } break;
+    case BKCLI_OPEN:   if (!(r = open_ask(p, q, small, sizeof small, err, sizeof err))) { j = strdup(small); json = 1; } break;
     case BKCLI_OPEN_STATE: if (!(j = open_state(q->op, small, sizeof small) ? NULL : strdup(small))) snprintf(err, sizeof err, "backup.keys.failed"); json = 1; break;
     case BKCLI_OPEN_CANCEL: if (q->op == open_op) { backup_keys_cancel(open_op); open_op = 0; } break;
     case BKCLI_RESTORE:
@@ -399,7 +454,8 @@ int bkclisrv_pollfds(struct pollfd *pf, int max) {
 
 void bkclisrv_dispatch(const struct pollfd *pf, int n) {
     if (lfd < 0) return;
-    if (open_op && now_ms() - open_seen > BC_OPEN_MS) { backup_keys_cancel(open_op); open_op = 0; }     /* its command is gone: the key isn't waited for */
+    if (open_op && now_ms() - open_seen > BC_OPEN_MS) { if (!open_end) backup_keys_cancel(open_op); open_op = 0; }     /* its command is gone */
+    open_watch();
     for (int k = 0; k < n; k++) {
         if (!pf[k].revents) continue;
         if (pf[k].fd == lfd) { take_peers(); continue; }
@@ -412,6 +468,7 @@ void bkclisrv_dispatch(const struct pollfd *pf, int n) {
             break;
         }
     }
+    open_watch();
     long long now = now_ms();
     for (int i = 0; i < BKCLISRV_PEERS; i++) {
         BcPeer *p = &peers[i];

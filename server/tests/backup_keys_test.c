@@ -613,7 +613,8 @@ static void first_again(void) {
 
 /* ---- 5: the terminal ---- */
 /* (who may ask is wl/kbinhibit.c's and wl/dndgate.c's: tests/backup_cli_e2e.py) */
-int kbi_peer_proc(int s, int pid) { (void)s; (void)pid; return -1; }
+static int from_ssh;                        /* the peer is another session's: here, whoever runs in the first process's control group */
+int kbi_peer_proc(int s, int pid) { char p[40]; (void)s; snprintf(p, sizeof p, "/proc/%d", from_ssh ? 1 : pid); return open(p, O_PATH | O_DIRECTORY | O_CLOEXEC); }
 int dndg_proc_sandboxed(int fd) { (void)fd; return 0; }
 static int who_types;
 static int who(void) { return who_types; }
@@ -714,26 +715,57 @@ static void terminal(void) {
     CLI(4, NULL, "lordos-backup unlock", "ls latest --dest %s", enc);
     CLI(4, NULL, "lordos-backup unlock", "restore latest carta.txt --dest %s", enc);
     /* opened only from a terminal, only by the person here, and only with what opens it */
-    CHECK(term(0, 0, TYPE("", PW), "unlock") == 2 && strstr(said_, "terminal"), "a pipe: %s", said_);
+    CHECK(term(0, 0, TYPE("", PW), "unlock --recovery") == 2 && strstr(said_, "terminal"), "a pipe: %s", said_);
     CHECK(term(0, 0, TYPE("", PW), "unlock --passphrase-stdin") == 2 && strstr(said_, "terminal"), "nor with that word: %s", said_);
     CLI(2, NULL, "terminal", "unlock --create");
     CLI(2, NULL, "unknown", "unlock --job Personal --create");
     CLI(2, NULL, "unknown", "unlock '" PW "'");
-    who_types = 1;
-    CLI(1, TYPE("Password: ", PW, "PIN of", PIN), "remote desktop", "unlock");
-    who_types = 2;
-    CLI(1, TYPE("Password: ", PW, "PIN of", PIN), "lordos-backup: ", "unlock");
-    who_types = 0;
+    /* the key's touch is never asked for from here, whoever asks and however */
     plugged = 1;
-    CLI(1, TYPE("Password: ", "not that one", "PIN of", PIN), "Check it", "unlock");
-    CLI(1, TYPE("Password: ", PW, "PIN of", "4321"), "PIN isn't right", "unlock");
-    plugged = 2;
-    CLI(1, TYPE("Password: ", PW, "PIN of", PIN), "lordos-backup: ", "unlock");
+    CLI(1, NULL, "security key", "unlock");
+    char ask_[200];
+    const char *const with[] = { "both\t" PIN "\t" PW, "both\t" PW, "key\t", "key\t" PIN "\t" };
+    for (size_t i = 0; i < sizeof with / sizeof *with; i++) { snprintf(ask_, sizeof ask_, "in\t%s\t%s\topen\t%s\n", job_id("Personal"), enc, with[i]); CHECK(raw(ask_)[0] == '2', "%s", with[i]); }
+    /* from now on, also a password */
+    ASK("recovery", .what = "change", .change = "mode", .mode = "password", .set = load("set"), .password = PW, .proof = "both", .proof_password = PW, .proof_pin = PIN);
+    CHECK(!backup_keys_noted(op_no) && !strcmp(wait_op(), "done"), "its new recovery key is noted");
+    r = strdup(rec);
+    plugged = 0;
+    backup_away();
+    quiet_(20);
+    from_ssh = 1;
+    CLI(1, TYPE("Password: ", PW), "only at this computer", "unlock");
+    CLI(0, NULL, "/a\r\n", "jobs");         /* the rest of the command goes on there as before */
+    from_ssh = 0;
+    who_types = 1;
+    CLI(1, TYPE("Password: ", PW), "remote desktop", "unlock");
+    who_types = 2;
+    CLI(1, TYPE("Password: ", PW), "lordos-backup: ", "unlock");
+    who_types = 0;
+    CLI(1, TYPE("Password: ", "not that one"), "Check it", "unlock");
     CLI(1, TYPE("Recovery key: ", "XK4RT-9MWQ2-H7CPD-3VNYB-T8FJA-6ZRGE-W2QKM-5DHXU"), "lordos-backup: ", "unlock --recovery");
     CHECK(term(1, 0, NULL, "ls latest") == 4, "still shut: %s", said_);
-    plugged = 1;
-    CLI(0, TYPE("Password: ", PW, "PIN of", PIN), "Open.", "unlock");
-    CHECK(!strstr(said_, PW) && !strstr(said_, PIN), "what was typed isn't seen: %s", said_);
+    int told = (int)json_num(status(), "fromTerminal", -1);
+    /* a viewer or an agent comes, or the screen locks, while it is being opened: it isn't opened, whoever is there afterwards */
+    for (int i = 0; i < 3; i++) {
+        snprintf(ask_, sizeof ask_, "in\t%s\t%s\topen\tpassword\t" PW "\n", job_id("Personal"), enc);
+        char *a_ = raw(ask_);
+        for (int k = 0; k < 400 && strstr(a_, "backup.busy"); k++) { serve(20); a_ = raw(ask_); }      /* (the one that was stopped is still being counted) */
+        int no_ = 0;
+        CHECK(a_[0] == '0' && sscanf(a_, "0 {\"id\":%d}", &no_) == 1, "it is asked: %s", a_);
+        if (i < 2) who_types = i + 1; else backup_away();
+        for (int k = 0; k < 40; k++) serve(5);
+        who_types = 0;
+        snprintf(ask_, sizeof ask_, "open-state\t%d\n", no_);
+        a_ = raw(ask_);
+        for (int k = 0; k < 400 && strstr(a_, "work"); k++) { serve(20); a_ = raw(ask_); }
+        CHECK(strstr(a_, "error") && strstr(a_, i == 0 ? "afar" : i == 1 ? "agent" : "\"st\""), "%d: stopped: %s", i, a_);
+        CHECK(term(1, 0, NULL, "ls latest") == 4, "%d: and shut: %s", i, said_);
+    }
+    CHECK(json_num(status(), "fromTerminal", -1) == told, "nobody is told that they were opened");
+    CLI(0, TYPE("Password: ", PW), "Open.", "unlock");
+    CHECK(!strstr(said_, PW), "what was typed isn't seen: %s", said_);
+    CHECK(json_num(status(), "fromTerminal", -1) == told + 1, "the person is told once");
     CLI(0, NULL, "already", "unlock");
     CLI(0, NULL, "open now", "status");
     CLI(0, NULL, "carta.txt", "ls latest");
@@ -753,21 +785,11 @@ static void terminal(void) {
     CLI(0, NULL, "", "lock");
     CHECK(term(1, 0, NULL, "ls latest") == 4, "the word of before shuts them too: %s", said_);
 
-    /* the command goes away while the key is waited for: it isn't waited for any more */
-    term(1, 3, TYPE("Password: ", PW, "PIN of", PIN), "unlock");
-    CHECK(strstr(said_, "Plug in"), "it waits: %s", said_);
-    char *j = backup_keys_op();
-    CHECK(j && strstr(j, "\"st\":\"insert\""), "the question goes on: %s", j);
-    free(j);
-    for (double e = now_() + 9; now_() < e;) serve(50);
-    j = backup_keys_op();
-    CHECK(j && strstr(j, "cancelled"), "and is over: %s", j);
-    free(j);
-
+    char *j;
     /* a question of the app's: neither its recovery key nor its end is the channel's */
     char line[80], *a;
     plugged = 1;
-    ASK("recovery", .what = "change", .change = "recovery", .set = load("set"), .proof = "both", .proof_password = PW, .proof_pin = PIN);
+    ASK("recovery", .what = "change", .change = "recovery", .set = load("set"), .proof = "password", .proof_password = PW);
     plugged = 0;
     snprintf(line, sizeof line, "open-state\t%d\n", op_no);
     a = raw(line);
@@ -779,7 +801,7 @@ static void terminal(void) {
     free(j);
     backup_keys_cancel(op_no);
     CHECK(!strstr(raw("status\n"), rec) && !strstr(raw("jobs\n"), rec), "and it is in no answer");
-    CHECK(raw("in\t00000000\t3f0a91c2\topen\tpassword\t\tp\n")[0] == '1' && raw("in\t9b1d22f7\t\tnow\n")[0] == '1', "one that isn't there");
+    CHECK(raw("in\t00000000\t3f0a91c2\topen\tpassword\tp\n")[0] == '1' && raw("in\t9b1d22f7\t\tnow\n")[0] == '1', "one that isn't there");
 }
 
 int main(int argc, char **argv) {

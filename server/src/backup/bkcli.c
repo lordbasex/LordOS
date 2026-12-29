@@ -17,6 +17,12 @@ static const char *const verbs[] = {
 
 const char *bkcli_verb_name(int verb) { return verb > 0 && verb < NVERBS ? verbs[verb] : NULL; }
 
+int bkcli_same_session(const char *mine, const char *its) {
+    size_t k = strlen(mine), l = sizeof "/server" - 1;
+    if (k >= l && !strcmp(mine + k - l, "/server")) k -= l;
+    return k > 1 && !strncmp(its, mine, k) && (!its[k] || its[k] == '/');
+}
+
 int bkcli_verb_at(int v) {
     return v == BKCLI_LIST || v == BKCLI_LS || v == BKCLI_NOW || v == BKCLI_STOP || v == BKCLI_PAUSE || v == BKCLI_RESUME || v == BKCLI_LOCK ||
            v == BKCLI_DELETE || v == BKCLI_RESTORE || v == BKCLI_UNLOCK || v == BKCLI_OPEN;
@@ -92,17 +98,13 @@ static int typed(const char *s, size_t max, int tabs) {
     return 1;
 }
 
-/* open PROOF PIN SECRET, from after its first TAB */
+/* open PROOF SECRET, from after its first TAB. Never with a security key: its touch would be asked for by whoever is on the channel, without a word on the screen */
 static int parse_open(char *c, BkCliReq *r) {
-    char *pin = strchr(c, '\t'), *sec = pin ? strchr(pin + 1, '\t') : NULL;
+    char *sec = strchr(c, '\t');
     if (!sec) return -1;
-    *pin++ = 0;
     *sec++ = 0;
-    int key = !strcmp(c, "key"), both = !strcmp(c, "both");
-    if (!key && !both && strcmp(c, "password") && strcmp(c, "recovery")) return -1;
-    if (!typed(pin, BKCLI_PIN_MAX, 0) || !typed(sec, BKCLI_SECRET_MAX, 1) || (pin[0] && !key && !both) || (sec[0] == 0) != key) return -1;
+    if ((strcmp(c, "password") && strcmp(c, "recovery")) || !sec[0] || !typed(sec, BKCLI_SECRET_MAX, 1)) return -1;
     memcpy(r->path, c, strlen(c) + 1);
-    r->pin = pin;
     r->pass = sec;
     r->verb = BKCLI_OPEN;
     return 0;
@@ -264,7 +266,7 @@ size_t bkcli_req_format(const BkCliReq *r, char *out, size_t n) {
         bad = !r->pass || put(out, n, &o, r->flag ? "1" : "0", 1) || put(out, n, &o, r->pass, 1);
         break;
     case BKCLI_OPEN:
-        bad = !r->pass || !r->pin || put(out, n, &o, r->path, 1) || put(out, n, &o, r->pin, 1) || put(out, n, &o, r->pass, 1);
+        bad = !r->pass || put(out, n, &o, r->path, 1) || put(out, n, &o, r->pass, 1);
         break;
     case BKCLI_OPEN_STATE: case BKCLI_OPEN_CANCEL: {
         char num[16];
