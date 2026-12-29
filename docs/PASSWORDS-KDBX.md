@@ -354,12 +354,27 @@ lists every key with *Goes on working* or *Remove this key*:
   confirms the change either (`key-out`). It is asked whether it is the one plugged in without its PIN and without a touch.
 - **One that this computer can't check** (it doesn't know it, or what it knew is gone or damaged) has to be touched, or removed. If neither is said, nothing is made, and the answer
   names it (`keys-away`). None is dropped in silence.
+- **At least one key is tried with the password from now on**, before the new file takes the vault's place: one that was shown to prove who is there, touched, or made for
+  the change. If there is none, the change is refused before anything is written (`need-key`), and the sheet asks for one of those that stay. A forgotten password
+  is the exception: who proved it with the recovery key may have no key at hand. Then what is checked is that the new recovery key opens the new file. The sheet says that
+  none of the keys has been tried with the new password, and has a button to try one that is here. A key is tried when it is saved, not when it is touched.
 - **What was chosen is about the keys that were on the screen.** An id that isn't one of the vault's any more is refused (`changed-now`), never passed over.
 
 Where it doesn't apply, each key is touched, or goes, after it is said: when the mode begins or ends, when the password was changed by another program, and in a vault that opens
 with the key alone or with either, whose ways have nothing public that a new wrap could be made with.
 
-**The password is another** when the mode begins. A copy of before opens with the old one alone, so it would say whether a guess is right.
+**How many.** Fifteen keys, so that the list, which has the recovery key too, shows every one of them: they can all be seen, asked for and taken off. The ones that stay without being touched
+count. One more is refused (`too-many`) before it is touched, and before anything is written. The block itself can hold sixteen: a file that has them opens.
+
+**The password is another** when the mode begins (`same-password`). A copy of before opens with the old one alone, so it would say whether a guess is right. It is compared
+with today's and with no other: nothing is kept of the ones before. If the vault once opened with that password alone, an older copy says whether a guess is right. When the mode ends
+it can be the same: the copies of before ask for the key too.
+
+**What was shown is for that password.** If the file that is taken in while the vault is open has another password,
+what the person had shown to change it no longer counts, and is asked for again (`prove`).
+
+**When another program or another computer changed how it opens** while it is open here, the status says it (`otherKey`), and whether that file says that it asks for both (`otherBoth`).
+The sheet then asks for the password and a key, with the recovery key and the others as other ways. What opens it is what its own cipher takes, never what the file says.
 
 **What this computer remembers.** The check says that whoever made a token had opened the vault once. It can't say that they are its owner: it may be somebody
 it was taken away from since. So `v-<id>/known` keeps, for a vault of this mode only, the block's id, a hash of the file's own key (made from a recovery key:
@@ -386,6 +401,12 @@ is opened here, and when the person says that a change was theirs. Then:
   open, with a button to make another. The one from before no longer opens it.
 
 With nothing remembered, as on a computer that sees the vault for the first time, nothing is said: it can't be known.
+
+**What it can't notice.** `known` and `known-next` are plain files of the person's account, with no seal. LordOS's apps can't write there, but a program that runs as the
+person can change or delete them, and then nothing is said. It could do as much with the vault's file. It is so for the safes as well.
+
+**A key that has just been made isn't asked again.** Its answer of that moment is what locks its way, and the new file is opened with that one. A key that answered something else then and not later would
+say *Added* and not open: the recovery key does.
 
 **What it has to resist.** Somebody who has:
 

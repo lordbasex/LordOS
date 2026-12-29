@@ -22,7 +22,7 @@ int kdbx_parse(const uint8_t *d, size_t len, const char *password, const uint8_t
  * (with a mismatching Hash). */
 int kdbx_keyfile_key(const uint8_t *kf, size_t n, uint8_t out[32]);
 
-/* Limits against files requesting an excessive KDF (rejected with "kdf-memory" or "kdf-rounds").
+/* Limits against files requesting an excessive KDF (refused with "kdf-memory", or "too-big" when it is the work).
  * Default: 500 million AES-KDF rounds and 2 GiB of memory for Argon2. */
 extern uint64_t kdbx_max_aes_rounds;
 extern uint64_t kdbx_max_argon_kib, kdbx_max_argon_work;

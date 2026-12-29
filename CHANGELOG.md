@@ -310,10 +310,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     moving it.
   - **A password and a security key together.** A vault in a `.kdbx` can ask for both, every time: *Password and security key*, when making it or in its
     settings, with *Ask for Both…*. It is never what is offered first. Before you choose, Passwords says what it costs: other password programs, and phones, will open that
-    vault only with the recovery key, so don't lose it. Each vault has its own way, and going back asks for another password, because older copies of the
-    file open with today's.
+    vault only with the recovery key, so don't lose it. Each vault has its own way. To begin asking for both it needs another password, because
+    older copies of the file open with today's alone.
     - **Your other keys go on working when you change something.** A new password or a new recovery key doesn't ask you to touch the key you keep somewhere else. If one was
       lost or stolen, *Remove this key* leaves it out, by its name. A key that this computer can't check has to be touched or removed, and Passwords says which.
+    - **If you forgot the password**, the recovery key puts another one. When none of your keys is at hand, Passwords says that they haven't been tried with it, and *Try a Key…* tries one
+      that is.
+    - **If the vault changed in another program or computer while it was open here**, *Type It…* asks for what that file needs: the password and a key, or its recovery key.
+    - Up to 15 keys for each vault.
   - **Passwords says when a vault asks for less than it did.** If this computer knew it as asking for both and now one is enough, or somebody added a key, it says so
     before you type anything. If it wasn't you, close it; you can also open the last copy this computer keeps. Until you answer you can look, and nothing is saved in it.
   - **Passwords knows your security key.** The sheets say to plug it in, that it has a PIN, or that it has none, with a button to give it one there. They say
