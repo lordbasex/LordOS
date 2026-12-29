@@ -166,6 +166,8 @@ void sd_mon_notice(const char *json);               /* RP_NOTICE to the session 
 void sd_mon_lost(void);                             /* takes it away (revokes) */
 void sd_mon_child(void);                            /* in a child: closes the copies without revoking */
 void sd_mon_pads(int on);                           /* lends it the game controllers too, or takes them back */
+void sd_mon_otp(unsigned n, int on);                 /* one YubiKey's keyboard interface, for one opening of a vault, or it is over (sec/brokerotp.h) */
+void sd_mon_otp_tick(void);                          /* it is taken back when its time is over */
 int  sd_mon_hotplug_fd(void);                       /* inotify on /dev/input, or -1 */
 void sd_mon_hotplug(void);                          /* devices plugged in or removed */
 /* text consoles (Ctrl+Alt+F1…F12): our tty1 in VT_PROCESS mode, SIGUSR1 to leave it, SIGUSR2 when it is back */

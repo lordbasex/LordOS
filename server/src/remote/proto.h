@@ -56,6 +56,8 @@ enum {
                          * {"t":"blocked","ip":"…","min":N,"n":N} (a source blocked after failed remote logins) */
     RP_PAD_ADD = 26,    /* + fds: game controllers, after the session asked for them ({"a":"pads","on":1}, docs/
                          * ANDROID-CONTROLLERS.md), now or plugged in later. Data: u8 number of fds. Root only */
+    RP_OTP_KEY = 27,    /* + 1 fd, or none: a YubiKey's keyboard interface, after the session asked for it ({"a":"otp","n":N,"on":1}; sec/brokerotp.h), for one opening
+                         * of a vault. Data: u32 N, u8 why there is none (1 no such key, 2 not now). Root only */
     RP_SCROLL = 30,     /* u8 phase (1 begins, 2 continues, 3 ends), i32 dx, dy in 1/256 pixel: browser trackpad */
     RP_PINCH = 31,      /* u8 phase, i32 scale ×65536 (relative to the start), i32 rotation in degrees ×256 */
     RP_VIDEO = 32,      /* u8 codec (0 stop), u8 sound, u16 refresh rate, u32 kbit/s: this viewer takes the encoded video */

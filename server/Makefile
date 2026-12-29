@@ -164,7 +164,7 @@ DISK_SRC := src/disk/disk.c src/disk/diskuse.c src/disk/smart.c src/disk/smartct
             src/disk/resize.c src/disk/fstool.c src/disk/resize_admin.c src/disk/safe_admin.c src/disk/safe_end.c src/disk/safe_room.c src/disk/safe_grow.c src/install/winprobe.c
 SRC += $(DISK_SRC)
 # Safes (docs/ENCRYPTED-DISKS.md part A): lord-server's side, its natives and the Passwords app's two calls
-SRC += src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safelist.c src/safe/safeconf.c src/ui/js_safe.c src/ui/js_brokersafe.c src/sec/brokersafe.c src/sec/brokervaults.c
+SRC += src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safelist.c src/safe/safeconf.c src/ui/js_safe.c src/ui/js_brokersafe.c src/sec/brokersafe.c src/sec/brokervaults.c src/sec/brokerotp.c
 HDR += $(wildcard src/safe/*.h)
 HDR += $(wildcard src/disk/*.h)
 # LordOS Imager (docs/IMAGER.md): the imager-* actions (verified image → removable disk, downloads
@@ -1730,7 +1730,7 @@ build/winhole-test: tests/winhole_test.c tests/winhole_gpu.c tests/winhole.h src
 all: build/winhole-test
 endif
 
-SESSIOND_OBJ := build/obj/remote/sessiond.o build/obj/remote/sess.o build/obj/remote/monitor.o build/obj/remote/blackfb.o build/obj/remote/conn.o \
+SESSIOND_OBJ := build/obj/vault/otpdev.o build/obj/remote/sessiond.o build/obj/remote/sess.o build/obj/remote/monitor.o build/obj/remote/blackfb.o build/obj/remote/conn.o \
                 build/obj/remote/enc.o build/obj/remote/pages.o build/obj/sec/cgroup.o build/obj/sec/memguard.o build/obj/remote/netsup.o build/obj/remote/cgsup.o \
                 build/obj/remote/rsec.o build/obj/remote/ipnet.o build/obj/remote/lockout.o build/obj/remote/rtcwire.o build/obj/remote/rtc.o \
                 build/obj/bench/boottest.o build/obj/lordlog.o build/obj/users/admingroups.o \

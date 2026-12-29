@@ -68,7 +68,7 @@ static BrokerHandsWin hmarks[MAX_APPS][BH_WINS];
 static int comp_dying[MAX_APPS];        /* killed, not reaped yet */
 
 /* prompts waiting for the user's answer (ui id → app + fd + permission + the app's reqid) */
-typedef struct { int used; uint32_t ui, reqid; int fd; char id[48]; Perm perm; } Pending;
+typedef struct { int used; uint32_t ui, reqid; int fd; char id[48]; Perm perm; void (*fn)(int allowed); } Pending;      /* fn: it isn't a request of the app's (brokersrv_ask_perm) */
 static Pending pend[MAX_PENDING];
 
 /* Ids shown to the system UI for permission prompts and file pickers. They are generated here,
@@ -337,6 +337,8 @@ int brokersrv_add(int fd, const char *id, int pid) {
 void brokersrv_set_packaged(int fd) { for (int i = 0; i < MAX_APPS; i++) if (apps[i].used && apps[i].fd == fd) apps[i].packaged = 1; }
 void brokersrv_set_system(int fd) { for (int i = 0; i < MAX_APPS; i++) if (apps[i].used && apps[i].fd == fd) apps[i].sys = 1; }
 int brokersrv_conn_system(int conn) { return conn >= 0 && conn < MAX_APPS && apps[conn].used && apps[conn].sys; }
+int brokersrv_conn_pid(int conn) { return conn >= 0 && conn < MAX_APPS && apps[conn].used ? apps[conn].pid : 0; }
+int brokersrv_conn_vault(int conn) { return conn >= 0 && conn < MAX_APPS && apps[conn].used && apps[conn].vault; }
 int brokersrv_hands_owns(void) { return hands_agent_owns_input(); }
 void brokersrv_shell_event(const char *kind, const char *json) { queue_evt(kind, "%s", json); }
 
@@ -984,13 +986,24 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
     }
 }
 
+int brokersrv_ask_perm(int conn, Perm p, void (*fn)(int allowed)) {
+    if (conn < 0 || conn >= MAX_APPS || !apps[conn].used) return -1;
+    for (int i = 0; i < MAX_PENDING; i++) if (!pend[i].used) {
+        pend[i] = (Pending){ .used = 1, .ui = next_ui_id(), .fd = apps[conn].fd, .perm = p, .fn = fn };
+        snprintf(pend[i].id, sizeof pend[i].id, "%s", apps[conn].id);
+        queue_evt("prompt", "{\"reqid\":%u,\"app\":\"%s\",\"perm\":\"%s\"}", pend[i].ui, apps[conn].id, perm_name(p));
+        return 0;
+    }
+    return -1;
+}
+
 void brokersrv_resolve(uint32_t ui, int allow) {
     if (brokerkr_resolve(ui, allow)) return;
     for (int i = 0; i < MAX_PENDING; i++) if (pend[i].used && pend[i].ui == ui) {
         perm_set(pend[i].id, pend[i].perm, allow ? PERM_ALLOW : PERM_DENY);
         if (allow && restrict_perm_pkg(pend[i].id, pend[i].perm) != PERM_ALLOW) allow = 0;   /* restricted meanwhile */
-        send_reply(pend[i].fd, pend[i].reqid, BST_OK, allow ? "1" : "0", 1);
         pend[i].used = 0;
+        if (pend[i].fn) pend[i].fn(allow); else send_reply(pend[i].fd, pend[i].reqid, BST_OK, allow ? "1" : "0", 1);
         return;
     }
 }

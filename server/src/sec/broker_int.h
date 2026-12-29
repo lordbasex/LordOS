@@ -4,6 +4,7 @@
 #define LORD_SEC_BROKER_INT_H
 
 #include "broker.h"
+#include "perms.h"
 
 /* App id of broker connection `conn` (index), or NULL if it is not in use. */
 const char *brokersrv_conn_app(int conn);
@@ -51,6 +52,11 @@ void brokersecret_conn_closed(int conn, int pid);
 
 /* Is broker connection `conn` a system package? */
 int  brokersrv_conn_system(int conn);
+int  brokersrv_conn_pid(int conn);
+int  brokersrv_conn_vault(int conn);           /* it has the channel to the principal vault */
+/* The prompt of always for a permission that was never answered, for something lord-server itself is doing for that app; its answer is kept as always, and told to fn. -1: too many.
+ * If the app goes first, fn isn't called */
+int  brokersrv_ask_perm(int conn, Perm p, void (*fn)(int allowed));
 /* Hands: an AI agent's input owns the input now (hands_agent_owns_input; the request it set off is refused when it
  * changes a security decision) */
 int  brokersrv_hands_owns(void);

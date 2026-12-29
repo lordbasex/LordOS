@@ -132,6 +132,10 @@ void vc_set_job_hook(int (*fn)(const char *json, size_t len, int *fds, int nfds)
 static void (*safe_hook)(const char *json, size_t len);
 void vc_set_safe_hook(void (*fn)(const char *json, size_t len)) { safe_hook = fn; }
 
+static void (*otp_hook)(unsigned no, const char *json);
+void vc_set_otp_hook(void (*fn)(unsigned no, const char *json)) { otp_hook = fn; }
+static int is_otp(const VMsg *m) { return m->kind == VW_EVT && m->json && !strncmp(m->json, "{\"ev\":\"otp-", 11); }
+
 static void *read_loop(void *arg) {
     int s = (int)(intptr_t)arg;
     for (;;) {
@@ -150,6 +154,7 @@ static void *read_loop(void *arg) {
             free(m.json);
             continue;
         }
+        if (is_otp(&m)) { if (otp_hook) otp_hook(0, m.json); free(m.json); continue; }
         int un = m.kind == VW_EVT && m.json && !strcmp(m.json, "{\"ev\":\"unlocked\",\"v\":\"main\"}"), lk = m.kind == VW_EVT && m.json && !strcmp(m.json, "{\"ev\":\"locked\",\"v\":\"main\"}");
         if (un || lk) { main_open = un; if (un) vplace_used(0); if (vaults_hook) vaults_hook(); }
         if (m.kind == VW_EVT && event_hook && m.json) event_hook(m.json, m.len);   /* events carry no secret */
@@ -606,6 +611,7 @@ static void *other_loop(void *arg) {
         if (vw_recv(a.s, &m, &vw_malloc)) break;
         for (int i = 0; i < m.nfds; i++) close(m.fds[i]);
         int un = m.kind == VW_EVT && m.json && !strcmp(m.json, "{\"ev\":\"unlocked\",\"v\":\"main\"}"), lk = m.kind == VW_EVT && m.json && !strcmp(m.json, "{\"ev\":\"locked\",\"v\":\"main\"}");
+        if (is_otp(&m) && otp_hook) otp_hook(a.no, m.json);
         if (m.json) explicit_bzero(m.json, m.len);
         free(m.json);
         if (!un && !lk) { other_reads(a.no, a.s, 0); continue; }
@@ -711,6 +717,13 @@ static void others_no_key(unsigned but) {
     pthread_mutex_unlock(&mu);
     others_all("{\"op\":\"fido-device\"}", but);
     if (but && any && running) ctl("{\"op\":\"fido-device\"}", NULL, 0);
+}
+
+void vc_otp_key(unsigned no, unsigned n, int fd, const char *why) {
+    char j[96];
+    snprintf(j, sizeof j, "{\"op\":\"otp-key\",\"n\":%u,\"why\":\"%s\"}", n, why);
+    int one = fd, k = fd >= 0;
+    if (no) other_ctl(no, j, k ? &one : NULL, k); else ctl(j, k ? &one : NULL, k);
 }
 
 int vc_attach_app_of(unsigned no, unsigned *tag) {

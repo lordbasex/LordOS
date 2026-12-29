@@ -14,6 +14,7 @@
 #include "proto.h"
 #include "../drmcard.h"
 #include "blackfb.h"
+#include "../vault/otpdev.h"
 
 #include <errno.h>
 #include <pthread.h>
@@ -40,6 +41,13 @@ static char card[64] = "/dev/dri/card0";
 #define MAX_IN 32
 #define PADS_MAX 4                     /* as PAD_MAX, droid/padproto.h */
 
+#define OTP_LENDS 8                    /* and in OTP_WINDOW_S, no more */
+#define OTP_WINDOW_S 60
+#define OTP_LEND_S 75                  /* two slots waiting for a finger, 30 s each at most, and some time */
+#ifndef HIDIOCREVOKE
+#define HIDIOCREVOKE _IOW('H', 0x0D, int)
+#endif
+
 static int vt = -1, conn = -1, drm = -1;
 /* Text consoles (Ctrl+Alt+F1…F12, docs/SESSIONS.md "Text consoles"): our VT (tty1, lordos.service's TTYPath) in
  * VT_PROCESS mode, so the kernel asks before switching away (SIGUSR1) and tells us when it comes back (SIGUSR2);
@@ -50,6 +58,9 @@ static int ins[MAX_IN], nin;
 static char inname[MAX_IN][16];        /* "eventN" of each one (to know which one was unplugged) */
 static int pads_on, pads[PADS_MAX], npads;  /* game controllers, lent only while the session asks (docs/ANDROID-CONTROLLERS.md) */
 static char padname[PADS_MAX][16];
+static int otp_fd = -1;                /* a YubiKey's keyboard interface, lent for one opening of a vault (sd_mon_otp) */
+static unsigned otp_n;
+static double otp_until, otp_seen[OTP_LENDS];
 static int hp = -1;                    /* inotify on /dev/input (hotplug) */
 static unsigned char *rb;
 static size_t rlen, rcap, skip;        /* skip: bytes of a large message being discarded */
@@ -297,6 +308,13 @@ static void pads_back(void) {
     pads_on = 0;
 }
 
+static void otp_back(void) {
+    if (otp_fd < 0) return;
+    ioctl(otp_fd, HIDIOCREVOKE, NULL);                  /* the session's copy is the same open file */
+    close(otp_fd);
+    otp_fd = -1;
+}
+
 /* Takes the monitor away from the session that has it. */
 static void take_back(void) {
     double t0 = rd_now();
@@ -321,6 +339,7 @@ static void take_back(void) {
     close_later(ins, nin);
     nin = 0;
     pads_back();
+    otp_back();
     double t1 = rd_now(), t2 = t1;
     int fbs = 0, had = drm >= 0;
     if (drm >= 0) {
@@ -485,6 +504,33 @@ void sd_mon_pads(int on) {
     pads_look();
 }
 
+/* The session on the monitor, unlocked (sessiond.c from_shown), opens a vault that may need a YubiKey's challenge-response (docs/PASSWORDS-COMPAT.md 3). Its keyboard interface,
+ * and no other thing: opened only to write, so that what the key types isn't read through it, one at a time, for a limited time, and a limited number of times. It is revoked when
+ * the session says that it is over, when its time is, and when the monitor is taken from it: any copy of it stops working then. */
+void sd_mon_otp_tick(void) { if (otp_fd >= 0 && rd_now() > otp_until) { sd_log("a security key's interface: its time is over, taken back"); otp_back(); } }
+void sd_mon_otp(unsigned n, int on) {
+    unsigned char m[5] = { 0 };
+    char name[16];
+    uint32_t k = n;
+    double now = rd_now();
+    if (!on) { if (n == otp_n) otp_back(); return; }
+    if (conn < 0 || drm < 0) return;
+    memcpy(m, &k, 4);
+    int f = -1;
+    if (otp_fd >= 0 || (otp_seen[0] > 0 && now - otp_seen[0] < OTP_WINDOW_S)) m[4] = 2;
+    else {
+        memmove(otp_seen, otp_seen + 1, sizeof otp_seen - sizeof otp_seen[0]);
+        otp_seen[OTP_LENDS - 1] = now;
+        for (int i = otpdev_find(name, 0); i >= 0 && (f = otpdev_open(name)) < 0; i = otpdev_find(name, i + 1)) {}
+        if (f < 0) m[4] = 1;
+    }
+    if (send_msg(RP_OTP_KEY, m, sizeof m, &f, f >= 0) || f < 0) { if (f >= 0) close(f); return; }
+    otp_fd = f;
+    otp_n = n;
+    otp_until = now + OTP_LEND_S;
+    sd_log("a security key's interface lent to open a vault: %s", name);
+}
+
 static void plug(const char *name) {
     for (int i = 0; i < nin; i++) if (!strcmp(inname[i], name)) return;     /* already there */
     if (conn < 0 || drm < 0 || nin >= MAX_IN) return;                         /* nobody on the monitor */
@@ -546,6 +592,8 @@ void sd_mon_child(void) {
     nin = 0;
     for (int i = 0; i < npads; i++) close(pads[i]);
     npads = pads_on = 0;
+    if (otp_fd >= 0) close(otp_fd);
+    otp_fd = -1;
     if (drm >= 0) close(drm);
     if (conn >= 0) close(conn);
     if (vt >= 0) close(vt);

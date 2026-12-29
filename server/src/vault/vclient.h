@@ -77,6 +77,10 @@ int   vc_ctl_fds(const char *json, int *fds, int nfds);
  * the event (the descriptors it keeps it sets to -1; the rest are closed); such an event never reaches JS */
 void  vc_set_job_hook(int (*fn)(const char *json, size_t len, int *fds, int nfds));
 /* fn(event) on lord-vault's reader thread for {"ev":"safe",…} (safe/safe.c); such an event never reaches JS */
+/* A vault's lord-vault asks for a YubiKey's keyboard interface, or is done with it (vault.c "otp-want", "otp-done"): no is the vault's number. From its reading thread; it
+ * never reaches JS. The answer: fd (taken) or -1, and why */
+void  vc_set_otp_hook(void (*fn)(unsigned no, const char *json));
+void  vc_otp_key(unsigned no, unsigned n, int fd, const char *why);
 void  vc_set_safe_hook(void (*fn)(const char *json, size_t len));
 /* fn() first on every vc_lock_all: lord-server wipes secrets it holds itself (Machines' keys, vm/vmkeysrv.c) */
 void  vc_set_lock_hook(void (*fn)(void));

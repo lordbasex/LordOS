@@ -53,9 +53,9 @@ all: build/lord-vault
 endif
 # lord-server side: launching lord-vault, its channel and lord.vault (src/vault/vclient.c, src/ui/js_vault.c).
 # They are added to build/lord-server as prerequisites ($^ includes them in the link).
-VC_OBJ := build/obj/vault/vclient.o build/obj/vault/vplace.o build/obj/vault/vlist.o build/obj/vault/vwire.o build/obj/vault/fidodev.o build/obj/ui/js_vault.o build/obj/ui/vaultch.o
+VC_OBJ := build/obj/vault/vclient.o build/obj/vault/vplace.o build/obj/vault/vlist.o build/obj/vault/vwire.o build/obj/vault/fidodev.o build/obj/vault/otpdev.o build/obj/ui/js_vault.o build/obj/ui/vaultch.o
 build/lord-server: $(VC_OBJ)
-$(VC_OBJ): $(wildcard src/vault/vclient.h src/vault/vplace.h src/vault/vlist.h src/fsops.h src/vault/vwire.h src/vault/fidodev.h src/ui/js_vault.h src/ui/vaultch.h)
+$(VC_OBJ): $(wildcard src/vault/vclient.h src/vault/vplace.h src/vault/vlist.h src/fsops.h src/vault/vwire.h src/vault/fidodev.h src/vault/otpdev.h src/ui/js_vault.h src/ui/vaultch.h)
 # lord-server's side of lord-vault, for the programs below
 VC_SRC := src/vault/vclient.c src/vault/vplace.c src/vault/vlist.c src/vault/vwire.c src/vault/fidodev.c src/fsops.c src/sec/json.c src/pkg/crypto.c
 # lord-vault end to end with lord-server's client (needs build/lord-vault; does not run by itself)

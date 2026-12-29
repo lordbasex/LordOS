@@ -1094,6 +1094,7 @@ static void from_shown(int type, const char *j) {
         jstr(j, "a", a, sizeof a);
         if (!strcmp(a, "power")) { session_power(j); return; }
         if (!strcmp(a, "pads")) { sd_mon_pads(jint(j, "on", 1)); return; }     /* docs/ANDROID-CONTROLLERS.md */
+        if (!strcmp(a, "otp")) { sd_mon_otp((unsigned)jint(j, "n", 0x7fffffff), jint(j, "on", 1)); return; }     /* docs/PASSWORDS-COMPAT.md 3 */
         if (!strcmp(a, "display")) {
             if (strstr(j, "\"scaleOn\"")) { save_greeter_scale(j); return; }   /* #242: an administrator only */
             char m[40] = "";
@@ -1821,6 +1822,7 @@ int main(int argc, char **argv) {
         sd_netd_tick();
         sd_cgroup_tick();
         sd_safes_tick();
+        sd_mon_otp_tick();
         if (r > 0 && (p[0].revents & POLLIN)) from_worker();
         if (r > 0 && lfd >= 0 && (p[1].revents & POLLIN)) accept_remote();
         if (r > 0 && p[2].fd >= 0 && p[2].fd == sd_mon_fd() && p[2].revents) monitor_event();

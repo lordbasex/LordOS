@@ -87,6 +87,8 @@
 #include "wl/wl_warp.h"
 #include "tablet.h"
 #include "droid/pads.h"
+#include "sec/brokerotp.h"
+#include "vault/otpdev.h"
 #include "droid/droid_admin.h"
 #include "wl/xwayland.h"
 #include "wl/drmlease.h"
@@ -1658,6 +1660,16 @@ static void remote_pad_add(const int *fds, int n) {
     pads_add_fds(fds, n);
 }
 static void pads_ask(int on) { if (mirror_has_seat()) mirror_session(on ? "{\"a\":\"pads\",\"on\":1}" : "{\"a\":\"pads\",\"on\":0}"); }
+/* A YubiKey's keyboard interface, for one opening of a vault (sec/brokerotp.h). Without lord-sessiond (a developer's lord-server) there is nobody to open it */
+static int otp_front(int pid) { return pid > 0 && wl_focus_pid() == pid; }
+static int otp_present(void) { char n[16]; return otpdev_find(n, 0) >= 0; }
+static int otp_lend(unsigned seq, int on) {
+    char j[64];
+    if (!mirror_has_seat() || remote_server->headless) return -1;
+    snprintf(j, sizeof j, "{\"a\":\"otp\",\"n\":%u,\"on\":%d}", seq, on);
+    mirror_session(j);
+    return 0;
+}
 /* activity, as any input: the screen stays on and an agent waits. Never hands_person_press or cube_guard_person_press: a
  * controller's press is no proof that a person is there */
 static void pads_used(void) { display_input(now_ms()); hands_person_input(); }
@@ -1771,6 +1783,7 @@ static void display_detach(void) {
     splash_wait = 0;
     sleeplock_monitor_taken();          /* a lock before sleep: the computer may sleep now (hw/sleeplock.c) */
     display_left();
+    brokerotp_away();
     pads_gone();                                /* released and centred before anything else: locked, away, another session */
     if (s->headless) return;
     prep_undo_all(s);                           /* a prepared frame is dropped with its display */
@@ -4452,7 +4465,10 @@ int main(int argc, char **argv) {
     wl_warp_set_host(warp_move);                /* pointer-warp-v1 (wl/wl_warp.c) */
     static const MirrorInput mirror_in = { remote_pointer, remote_button, remote_wheel, remote_key, remote_clip, remote_clients,
                                            remote_refresh, remote_resize, remote_greeter, display_attach, display_detach,
-                                           remote_scroll, remote_pinch, remote_input_add, remote_pad_add, remote_notice, remote_verified };
+                                           remote_scroll, remote_pinch, remote_input_add, remote_pad_add, brokerotp_lent, remote_notice, remote_verified };
+    static const BrokerOtpHost otp_host = { otp_front, person_here, otp_present, otp_lend, vc_otp_key, now_ms };
+    brokerotp_init(&otp_host);
+    vc_set_otp_hook(brokerotp_event);
     static const PadsHost pads_host = { pads_ask, pads_used, pads_supported };
     pads_init(&pads_host);
     if (ok && mirror_start(s.W, s.H, &mirror_in)) fprintf(stderr, "lord-server: no remote desktop (socket)\n");
@@ -4860,7 +4876,7 @@ int main(int argc, char **argv) {
         wl_flush();
         mirror_clipboard(term_clipboard(), term_clipboard_gen());
         share_clipboard(term_clipboard(), term_clipboard_gen(), term_clipboard_sensitive());
-        struct pollfd pfd[216 + PADS_POLL + BKCLISRV_FDS + INPUT_MAX_DEVICES + TERM_MAX];     /* +BKCLISRV_FDS the lordos-backup command, +32 brokers of isolated apps, +40 media, +26 machines (their pictures, the state's eventfd, the library's watch, 8 lord-vm pidfds), +40 Spawn helpers, +5 test hooks (lord-server-test), +1 the Store's Android jobs */
+        struct pollfd pfd[217 + PADS_POLL + BKCLISRV_FDS + INPUT_MAX_DEVICES + TERM_MAX];     /* +BKCLISRV_FDS the lordos-backup command, +32 brokers of isolated apps, +40 media, +26 machines (their pictures, the state's eventfd, the library's watch, 8 lord-vm pidfds), +40 Spawn helpers, +5 test hooks (lord-server-test), +1 the Store's Android jobs, +1 a YubiKey for a vault */
         int term_ids[TERM_MAX];
         double padw = pads_tick(now_ms(), !s.headless && wl_droid_window(), pads_gate(&s));
         if (padw >= 0 && (wait < 0 || padw < wait)) wait = (int)padw + 1;
@@ -4930,6 +4946,7 @@ int main(int argc, char **argv) {
         n += nvm;
         int padbase = n, npad = pads_pollfds(pfd + n, PADS_POLL);
         n += npad;
+        if (brokerotp_pollfd() >= 0) pfd[n++] = (struct pollfd){ brokerotp_pollfd(), POLLIN, 0 };      /* lord-vault may need a YubiKey (sec/brokerotp.c) */
         wdog_idle();
         vplace_set_alone(person_here());        /* a file opened from outside is only added by the person, here */
         vc_person(person_here());               /* and what opens a vault that needs its password and a key is only changed by them */
@@ -5081,6 +5098,7 @@ int main(int argc, char **argv) {
         if (nsh) share_dispatch(pfd + shbase, nsh);
         if (nca) cast_dispatch(pfd + cabase, nca);
         if (nbrk) brokersrv_dispatch(pfd + brkbase, nbrk);
+        brokerotp_tick();
         if (nabr) brokersrv_audio_dispatch(pfd + abr, nabr);
         if (nmed) media_dispatch(pfd + medbase, nmed);
         if (nhw) hw_dispatch(pfd + hwbase, nhw);
