@@ -36,6 +36,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Backups remembers a failure that came before copying anything.** When everything a destination should copy was excluded, or its disk's
+  encryption couldn't be understood, the failure was shown but not saved: after signing out and in again the destination said nothing of it until
+  the next backup. And any failure is now saved before it is shown, not just after.
 - **半角/全角 on a Japanese keyboard switches the input source (#675)**, as ⌃⌥Space does, over LordOS's apps and Linux ones, with two
   or more input sources. Not tried on a real Japanese keyboard yet.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
