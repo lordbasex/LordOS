@@ -898,14 +898,18 @@ the new installer, menu and loaders in it, not with a whole `build.sh`, which is
 
 **Beside another system** (32-bit UEFI, a disk with an EFI partition that has an `EFI/APPLE` folder, a partition of another type and free space; installed
 with 3 and with 4 GB, unattended). LordOS went into the free space with the option in its boot menu, `EFI/LordOS/grubia32.efi` and the marked copy
-`EFI/BOOT/BOOTIA32.EFI`, and no firmware entry; `EFI/APPLE` stayed the same. An earlier LordOS's marked copy, on a second disk, was brought up to date. @@MACSTART@@
+`EFI/BOOT/BOOTIA32.EFI`, and no firmware entry; `EFI/APPLE` stayed the same. An earlier LordOS's marked copy, on a second disk, was brought up to date. Both disks
+started to the desktop with empty firmware variables, 4 of 4 times each. The first disks made for this had an EFI partition with a FAT32 the firmware can't read (too few
+clusters for its size, our mistake in making them) and stopped in the firmware's shell; the installer's own `mkfs.vfat` gives a valid one at every size it allows.
 
 **Another system's `EFI/BOOT`** (the same kind of disk, with another `BOOTIA32.EFI` there): the dry run and the real install were both refused with the same
 sentence, and the whole disk had the same SHA-256 afterwards.
 
-@@UPDATES@@
+**Updates** (the whole-disk install and the first two disks above, with the option taken out of the boot menu's file by hand each time, so that it can only come back from
+`/etc/default/grub`): after configuring the kernel's package again, and then GRUB's, all 4 entries had it, the recovery one too. GRUB's package wrote the loaders again and
+left `EFI/APPLE` as it was. The whole-disk one then started to the desktop, 3 of 3 times.
 
-**Restarting and turning off** from the live system with the option: @@POWER@@
+**Restarting and turning off** from the live system with the option: both work through ACPI in QEMU.
 
 - **Other computers, what was compared:** the boot step's real commands. The installer's lines of before this change and today's ran under the
   same test recorder in 13 cases of a 64-bit EFI and one of BIOS (whole disk, free space, manual keeping and formatting the EFI partition, `EFI/BOOT` there or not, a failing
