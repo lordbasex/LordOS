@@ -56,7 +56,7 @@ function PermRow({ app, name, hint, children }) {
   const th = useTheme();
   const Icon = app ? getApp(app)?.Icon : null;
   return (
-    <SettingRow wrap label={name} hint={hint} minHeight={44} icon={Icon ? <Icon size={24} /> : <View style={{ width: 24, height: 24, borderRadius: 6, backgroundColor: th.control }} />}>
+    <SettingRow wrap label={name} hint={hint} icon={Icon ? <Icon size={24} /> : <View style={{ width: 24, height: 24, borderRadius: 6, backgroundColor: th.control }} />}>
       {children}
     </SettingRow>
   );

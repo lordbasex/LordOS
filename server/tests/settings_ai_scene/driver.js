@@ -95,7 +95,7 @@
     sdk.wm.open('settings', { args: { section: 'ai', page: 'voice', nonce: Date.now() } });
     await sleep(2000);
     const vp = shownTexts();
-    step('Voice page: the breadcrumb', vp.filter((s) => s === sdk.t('settings.section.ai')).length >= 1 && vp.includes(t('cap.voice')));
+    step('Voice page: the section\'s name and the page\'s in the title', vp.includes(`${sdk.t('settings.section.ai')} · ${t('cap.voice')}`));
     step('Voice page: reading aloud and quality', vp.includes(sdk.t('settings.ai.readAloud')) && vp.includes(sdk.t('settings.ai.quality')));
     step('Voice page: the models', vp.includes(sdk.t('settings.ai.standard')) && vp.includes(sdk.t('settings.ai.hd')));
     step('Voice page: Lola', vp.includes('Lola'));
@@ -111,10 +111,14 @@
       key('Escape', 1);
       await sleep(800);
     } else step('Lola card', false);
-    // back: Esc on the page
+    // back: Esc on the page puts the keyboard on the menu; its first row is the overview
     key('Escape', 1);
+    await sleep(300);
+    key('Home', 102);
+    await sleep(300);
+    key('Enter', 28);
     await sleep(1200);
-    step('Esc goes back to the store', shownTexts().includes(t('alma.title')));
+    step('Esc, Home and Enter go back to the store', shownTexts().includes(t('alma.title')));
 
     // the Brain page and a model's sheet
     sdk.wm.open('settings', { args: { section: 'ai', page: 'brain', nonce: Date.now() } });
