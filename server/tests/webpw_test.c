@@ -221,7 +221,9 @@ static void many(void) {
     OK("another opening is another number", strcmp(t2, wv_tok(&M, 3, 6, E1)) != 0);
     OK("only an item's number", !wv_tok(&M, 1, 1, "../x") && !wv_tok(&M, 1, 1, ""));
     for (int i = 0; i < 5000; i++) { char e[33]; snprintf(e, sizeof e, "%032x", i); if (!wv_tok(&M, 2, 1, e)) OK("given", 0); }
-    OK("the oldest are forgotten, and stay so", wv_item(&M, t1, &no, &gen, eid) == -1 && wv_item(&M, t2, &no, &gen, eid) == -1);
+    OK("one that asks for thousands loses its own, not another's", !wv_item(&M, t1, &no, &gen, eid) && !wv_item(&M, t2, &no, &gen, eid) && !strcmp(eid, E1) && M.nid == WV_OF + 3);
+    for (unsigned v = 10; v < 20; v++) for (int i = 0; i < 300; i++) { char e[33]; snprintf(e, sizeof e, "%032x", i); if (!wv_tok(&M, v, 1, e)) OK("given", 0); }
+    OK("and with all of it taken, the oldest", M.nid == WV_IDS && wv_item(&M, t1, &no, &gen, eid) == -1);
     /* a yes is of a browser, a vault, an opening, an item and a site */
     wv_yes(&M, BR, 3, 5, E1, AT);
     OK("said", wv_said(&M, BR, 3, 5, E1, AT) && wv_said(&M, BR, 3, 5, NULL, AT));

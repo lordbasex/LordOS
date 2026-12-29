@@ -3,8 +3,8 @@
 // nothing is offered to be saved. Everything can be taken back here. The list is lord-vault's (web-list); looking at it
 // doesn't put off the vault's auto-lock.
 // With several vaults (docs/PASSWORDS-VAULTS.md 6): browsers are linked through the first one, whose page says which vaults each may use,
-// and only that one at first. Another's page has what was allowed in it. One that is locked can't be changed: its tick is in
-// its own file too.
+// and only that one at first. Another's page has what was allowed in it. One that is locked can only be unticked: a
+// tick is in its own file too, and the first one's list is the one that counts.
 import { View, Text, useTheme, useStore, Button, ScrollView, EmptyState, Toggle, ConfirmDialog, LetterIcon, formatDate, formatTime, t } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { app, req, reqOf, withVault, vaultOf, ordered, several, toast, errorText } from './api.js';
@@ -49,11 +49,14 @@ function Uses({ b, lists, act, tick }) {
     <>
       <Line title={t('passwords.web.use')} sub={t('passwords.web.useHint')} />
       {ordered(st).map((v) => {
-        const l = lists[v.no], on = v.no ? b.with.includes(v.no) && !!l?.browsers.some((x) => x.id === b.id) : !b.apart;
+        const l = lists[v.no], on = v.no ? b.with.includes(v.no) && (!l || l.browsers.some((x) => x.id === b.id)) : !b.apart;
         // of the vaults in the list now: one that was taken off it goes from here too
         const rest = b.with.filter((n) => n !== v.no && st.vaults.some((x) => x.no === n));
-        return <Line key={v.no} title={titleOf(v)} end={v.no && !l ? <State v={v} />
-          : <Toggle small on={on} accessibilityLabel={titleOf(v)} onChange={(yes) => (v.no ? tick(b, v.no, yes, yes ? [...rest, v.no] : rest) : act('web-set', { id: b.id, apart: !yes }))} />} />;
+        return <Line key={v.no} title={titleOf(v)} end={
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            {v.no && !l ? <State v={v} /> : null}
+            {!v.no || l || on ? <Toggle small on={on} accessibilityLabel={titleOf(v)} onChange={(yes) => (v.no ? tick(b, v.no, yes, yes ? [...rest, v.no] : rest) : act('web-set', { id: b.id, apart: !yes }))} /> : null}
+          </View>} />;
       })}
     </>
   );
@@ -100,6 +103,11 @@ export function BrowsersView() {
     const others = app.get().vaults.filter((v) => v.open && v.no !== at && (!at || !v.no)).map((v) => v.no);
     for (const no of others) { try { const l = await withVault(no, () => reqOf(no, 'web-list')); if (Array.isArray(l?.browsers)) got[no] = l; } catch (e) { /* locked meanwhile */ } }
     if (app.get().cur !== at) return;
+    // a vault that isn't in the list any more isn't ticked any more
+    if (!at && mine && app.get().vaults.length) for (const b of mine.browsers) {
+      const list = b.with.filter((n) => vaultOf(n));
+      if (list.length !== b.with.length) { b.with = list; await req('web-set', { id: b.id, with: list }).catch(() => {}); }
+    }
     // a browser taken off the first vault's list while this one was locked: it couldn't ask here either, and now it goes from here too
     if (at && got[0] && mine) {
       const gone = mine.browsers.filter((b) => !got[0].browsers.some((x) => x.id === b.id));
@@ -117,7 +125,7 @@ export function BrowsersView() {
       if (yes) await withVault(no, () => reqOf(no, 'web-link', { id: b.id, name: b.name }));
       await req('web-set', { id: b.id, with: list });
     } catch (e) { toast(errorText(e.code)); }
-    if (yes) load().catch(() => {}); else set(no, 'web-remove', { id: b.id });
+    if (yes || !lists[no]) load().catch(() => {}); else set(no, 'web-remove', { id: b.id });
   };
   const act = (op, args) => req(op, args).then(load).catch((e) => toast(errorText(e.code)));
   if (!d) return <View style={{ flex: 1 }} />;

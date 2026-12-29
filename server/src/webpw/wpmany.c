@@ -11,11 +11,18 @@
 static int hexed(const char *s, size_t n) { return s && strlen(s) == n && strspn(s, "0123456789abcdef") == n; }
 
 const char *wv_tok(WvMem *m, unsigned no, unsigned gen, const char *eid) {
-    for (int i = 0; i < m->nid && i < WV_IDS; i++) if (m->id[i].no == no && m->id[i].gen == gen && !strcmp(m->id[i].eid, eid)) return m->id[i].tok;
+    for (int i = 0; i < m->nid; i++) if (m->id[i].no == no && m->id[i].gen == gen && !strcmp(m->id[i].eid, eid)) return m->id[i].tok;
     unsigned char r[16];
     if (!hexed(eid, 32) || getrandom(r, sizeof r, 0) != sizeof r) return NULL;
-    int k = m->nid++ % WV_IDS;
-    if (m->nid >= 2 * WV_IDS) m->nid -= WV_IDS;                     /* (it stays a full ring) */
+    int k = -1, own = 0, any = 0, mine = -1;
+    for (int i = 0; i < m->nid; i++) {
+        if (m->id[i].at < m->id[any].at) any = i;
+        if (m->id[i].no != no) continue;
+        own++;
+        if (mine < 0 || m->id[i].at < m->id[mine].at) mine = i;
+    }
+    k = own >= WV_OF ? mine : m->nid < WV_IDS ? m->nid++ : any;
+    m->id[k].at = ++m->given;
     for (int i = 0; i < 16; i++) snprintf(m->id[k].tok + 2 * i, 3, "%02x", r[i]);
     memcpy(m->id[k].eid, eid, 33);
     m->id[k].no = no;
@@ -24,7 +31,7 @@ const char *wv_tok(WvMem *m, unsigned no, unsigned gen, const char *eid) {
 }
 int wv_item(const WvMem *m, const char *tok, unsigned *no, unsigned *gen, char eid[33]) {
     if (!hexed(tok, 32)) return -1;
-    for (int i = 0; i < m->nid && i < WV_IDS; i++) if (!strcmp(m->id[i].tok, tok)) {
+    for (int i = 0; i < m->nid; i++) if (!strcmp(m->id[i].tok, tok)) {
         *no = m->id[i].no;
         *gen = m->id[i].gen;
         memcpy(eid, m->id[i].eid, 33);

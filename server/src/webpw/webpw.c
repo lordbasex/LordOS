@@ -117,9 +117,14 @@ static void unpart(Peer *p) {
     p->late = 0;
 }
 
+/* it waits for another vault to give a login, and that vault isn't open any more as it was */
+static int left_alone(const Peer *p) { return p->st == VAULT && p->step == S_ASK && p->one && p->to && (p->ask == A_FILL || p->ask == A_COPY) && vc_vault_open(p->to) != p->gen; }
+
 static void drop(Peer *p) {
     if (Q.p == p) close_sheet();
     unpart(p);
+    /* another vault's lord-vault had this same connection to write one login in: from here on it can't, whatever it does with it */
+    if (p->fd >= 0 && p->ask == A_FILL && p->to) shutdown(p->fd, SHUT_RDWR);
     if (p->fd >= 0) close(p->fd);
     if (p->r) { wp_wipe(p->r); free(p->r); }
     memset(p, 0, sizeof *p);
@@ -633,6 +638,7 @@ void webpw_dispatch(const struct pollfd *pf, int n) {
     double now = now_s();
     for (int i = 0; i < WEBPW_PEERS; i++) {
         Peer *p = &peers[i];
+        if (left_alone(p)) { fail(p, "ask"); continue; }
         if (p->st == VAULT && p->late && now > p->late && !waits(p, 1)) { go_on(p); continue; }
         if (!p->st || now <= p->until) continue;
         if (p->st == UNLOCKING) ask(p, A_UNLOCK, "web-hello", "");
@@ -655,6 +661,7 @@ int webpw_timeout_ms(void) {
     if (lfd < 0) return -1;
     for (int i = 0; i < WEBPW_PEERS; i++) {
         double t = peers[i].st == VAULT && peers[i].late && !waits(&peers[i], 1) ? peers[i].late : peers[i].until;
+        if (peers[i].st == VAULT && peers[i].one && peers[i].to && t > now + 0.25) t = now + 0.25;     /* (left_alone) */
         if (peers[i].st && (!best || t < best)) best = t;
     }
     return !best ? -1 : best <= now ? 0 : (int)((best - now) * 1000) + 1;

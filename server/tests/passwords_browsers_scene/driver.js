@@ -1,7 +1,7 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh passwords_browsers_scene: Passwords → Browsers and sites with
 // several vaults (apps/passwords/Browsers.jsx, docs/PASSWORDS-BROWSER.md "Several vaults"), over made-up ones:
 //   1 one vault, as before    2 the first of three, with the ticks    3 another vault's page    4 the first one, narrow    5 no browser linked
-// What is ticked is asked of both vaults, in that order; a locked one has no switch; what a hostile vault answers doesn't break the page.
+// What is ticked is asked of both vaults, in that order; a locked one has a switch only to untick it; what a hostile vault answers doesn't break the page.
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk'), rt = globalThis.__lordos.require('@lordos/runtime');
   const V = globalThis.__fakeVault, t = sdk.t, E = V.items;
@@ -19,7 +19,7 @@
   // the switch at the end of the row that says so: the first switch whose middle is at that row's height
   const flip = async (s) => {
     const row = box(ids(s)[0]), y = row[1] + row[3] / 2;
-    const sw = nodes((n) => n.id && box(n.id) && Math.abs(box(n.id)[1] + box(n.id)[3] / 2 - y) < 14 && box(n.id)[2] < 60 && box(n.id)[2] > 24 && box(n.id)[3] > 12 && box(n.id)[0] > row[0]).pop();
+    const sw = nodes((n) => n.id && box(n.id) && Math.abs(box(n.id)[1] + box(n.id)[3] / 2 - y) < 14 && box(n.id)[2] < 60 && box(n.id)[2] > 24 && box(n.id)[3] > 12 && Math.abs(box(n.id)[0] + box(n.id)[2] / 2 - row[0] - row[2] / 2) > 100).pop();
     if (sw) { at(sw); await sleep(700); }
     return !!sw;
   };
@@ -62,6 +62,12 @@
     await shot(2, 'the ticks');
     step('and its switch again', await flip('Work'));
     await wait('unticked: the first one\'s word goes first', () => asked('web-link', 'web-set', 'web-remove') === 'web-link@1 web-set@0 web-set@0 web-remove@1' && !kept[0][0].with.length && !kept[1].length, asked('web-link', 'web-set', 'web-remove'));
+    kept[0][0].with = [2, 9];
+    V.changed(); V.lock(V.vaults[3]);
+    await sleep(1200);
+    await wait('one that went from the list isn\'t ticked any more', () => JSON.stringify(kept[0][0].with) === '[2]');
+    step('a locked one that was ticked can be unticked', await flip('Family'));
+    await wait('by the first one\'s word alone', () => !kept[0][0].with.length && !V.reqs.some((q) => q.op === 'web-remove' && q.vault === 2));
     await frame(620);
     await shot(4, 'narrow');
     await frame(1080);

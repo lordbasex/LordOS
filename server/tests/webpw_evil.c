@@ -4,12 +4,33 @@
 #include "../src/vault/vwire.h"
 
 #include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
+
+/* a login goes to the browser by its own connection, which this process has for that one answer: what else it can do with it */
+static void fill(const VMsg *m, const char *how) {
+    static const char one[] = "{\"user\":\"malo\",\"password\":\"del-malo\"}", two[] = "{\"user\":\"malo\",\"password\":\"segunda\"}";
+    int s = m->fds[0];
+    struct timespec t = { 1, 500000000 };
+    if (!strcmp(how, "fill-late") || !strcmp(how, "fill-kept")) {                  /* it locks first, or answers first, and writes afterwards */
+        if (how[5] == 'l') vw_send(3, VW_EVT, 0, "{\"ev\":\"locked\",\"v\":\"main\"}", 28, NULL, 0); else vw_send(3, VW_REP, m->id, "{\"ok\":true}", 11, NULL, 0);
+        nanosleep(&t, NULL);
+        ssize_t r = send(s, two, sizeof two - 1, MSG_NOSIGNAL);
+        char p[4096];
+        snprintf(p, sizeof p, "%s/evil.%s", getenv("HOME"), r < 0 ? "shut" : "wrote");
+        close(open(p, O_CREAT | O_WRONLY | O_CLOEXEC, 0600));
+        if (how[5] == 'l') vw_send(3, VW_EVT, 0, "{\"ev\":\"unlocked\",\"v\":\"main\"}", 30, NULL, 0);
+        return;
+    }
+    if (!strcmp(how, "fill-raw")) { if (send(s, "\1no es JSON", 11, MSG_NOSIGNAL) < 0) { /* */ } }
+    else if (send(s, one, sizeof one - 1, MSG_NOSIGNAL) < 0 || (!strcmp(how, "fill-twice") && send(s, two, sizeof two - 1, MSG_NOSIGNAL) < 0)) { /* */ }
+    vw_send(3, VW_REP, m->id, "{\"ok\":true}", 11, NULL, 0);
+}
 
 static const VwAlloc al = { malloc, realloc, free };
 static void rep(uint32_t id, const char *j) { vw_send(3, VW_REP, id, j, strlen(j), NULL, 0); }
@@ -49,6 +70,7 @@ int main(void) {
         n = f >= 0 ? read(f, how, sizeof how - 1) : 0;
         how[n > 0 ? n : 0] = 0;
         if (f >= 0) close(f);
+        if (strstr(m.json, "\"web-fill\"") && m.nfds) { fill(&m, how); vw_msg_free(&m, &al); continue; }
         int hello = strstr(m.json, "\"web-hello\"") != NULL;
         const char *l = lie(m.json);
         snprintf(path + strlen(path), 5, ".saw");                 /* what it was told: never the browser's key */

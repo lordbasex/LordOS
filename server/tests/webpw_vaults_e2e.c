@@ -121,6 +121,28 @@ static void evil(unsigned no) {
     OK("yes to it", !answer("pick", tm, "", 0) && (hear(s, 20), is("malo") && !is("vault")));
     COPY_();
     OK("its own password", !strcmp(A, "{}") && !strcmp(clip, "del-malo"));
+    /* a login: the browser's own connection is lent to it for that one answer */
+#define FILLM() FILL_(tm, "malo")
+    word("lie"); FILLM();
+    OK("it gives what it says", !strcmp(A, "{\"user\":\"malo\",\"password\":\"del-malo\"}"));
+    word("fill-twice"); FILLM();
+    OK("the browser's side reads one answer", is("del-malo") && !is("segunda"));
+    word("fill-raw"); FILLM();
+    OK("and it isn't looked at here: the extension does (host.js)", is("no es JSON"));
+    char sh[400], wr[400];
+    snprintf(sh, sizeof sh, "%s/evil.shut", getenv("HOME")); snprintf(wr, sizeof wr, "%s/evil.wrote", getenv("HOME"));
+    word("fill-kept"); FILLM(); run(2);
+    OK("it can't keep it for later", !is("segunda") && !access(sh, F_OK) && access(wr, F_OK));
+    unlink(sh);
+    word("fill-late"); FILLM();
+    OK("nor write once it was locked", !strcmp(A, "{\"error\":\"ask\"}"));
+    run(2);
+    OK("not even afterwards", !access(sh, F_OK) && access(wr, F_OK));
+    for (double t = now(); now() - t < 10 && !vc_vault_open(no);) turn();
+    word("lie");
+    s = PICK(); wait_sheet(); snprintf(tm, sizeof tm, "%s", tok(webpw_sheet(), "malo")); answer("pick", tm, "", 0); hear(s, 20);
+    COPY_();
+    OK("asked again, it goes on", !strcmp(A, "{}"));
     static const char *const after[] = { "wrong", "unasked", "locked" };
     for (int i = 0; i < 3; i++) {
         clip[0] = 0;
@@ -393,6 +415,16 @@ int main(int argc, char **argv) {
     OK("the question closes", !webpw_sheet()[0]); hear(s, 5);
     FILL_(t2, "ana.trabajo@example.com"); OK("nothing of it", !strcmp(A, "{\"error\":\"ask\"}"));
     SAY("{\"v\":2,\"op\":\"hello\",\"key\":\"%s\"}", key); OK("the browser stays linked", is("ready"));
+    lift();
+
+    /* another one in its place: a tick was for the one that went, and its number isn't given again */
+    int no2 = made(1, "Trabajo", "Work/Otro.kdbx");
+    OK("another vault is another number", no2 > 0 && no2 != no);
+    item("Otra", "ana.otra@example.com", "canario-otra", SITE, "", NULL);
+    s = PICK();
+    OK("and isn't ticked", wait_sheet() && !sheet_is("ana.otra"));
+    answer("cancel", "", "", 0); hear(s, 20);
+    OK("out", !vc_vault_remove((unsigned)no2, 1));
     lift();
 
     /* the first one's file moved by Passwords: the link stays, for it is of the vault and not of the place */

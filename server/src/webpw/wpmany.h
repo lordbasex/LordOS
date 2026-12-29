@@ -13,7 +13,8 @@
 #define WV_WITH 16                          /* vaults a browser may use, besides the first */
 #define WV_ROWS 100                         /* logins of each */
 #define WV_LONG 262144                      /* the longest answer that is read */
-#define WV_IDS 1024
+#define WV_IDS 2048
+#define WV_OF 256                           /* of one vault: with more, its own oldest is forgotten and not another's */
 #define WV_YES 256
 
 typedef struct { unsigned no, gen; char *rep; size_t len; } WvPart;      /* gen: which opening of it (0 for the first); rep NULL: no answer */
@@ -21,9 +22,10 @@ typedef struct { unsigned no, gen; char *rep; size_t len; } WvPart;      /* gen:
 /* An item's number for the browser and for the question: 32 hex digits at random, the same while this remembers it. It says neither
  * the vault nor the item's own number, and only one given out means something */
 typedef struct {
-    struct { char tok[33], eid[33]; unsigned no, gen; } id[WV_IDS];
+    struct { char tok[33], eid[33]; unsigned no, gen, at; } id[WV_IDS];
     struct { char br[17], eid[33], origin[272]; unsigned no, gen; } yes[WV_YES];
-    int nid, nyes;                          /* given in all: the oldest is the one forgotten */
+    unsigned given;
+    int nid, nyes;                          /* nyes: given in all; the oldest is the one forgotten */
 } WvMem;
 const char *wv_tok(WvMem *m, unsigned no, unsigned gen, const char *eid);                       /* NULL: none could be made */
 int  wv_item(const WvMem *m, const char *tok, unsigned *no, unsigned *gen, char eid[33]);       /* 0, or -1 */
