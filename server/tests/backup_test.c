@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -383,6 +384,8 @@ static void same_dates(const char *file, const char *text, const char *how) {
     snprintf(c, sizeof c, "cd '%s'/dates && touch -r '%s' ../../mark && %s '%s' '%s' && touch -r ../../mark '%s'", H, file, how, text, file, file);
     CHECK(!system(c), "%s", c);
 }
+static ino_t open_ino;
+static int is_open(BkRun *r, dev_t dev, ino_t ino) { (void)r; (void)dev; return ino == open_ino; }
 static void test_dates(int enc, const char *what) {
     uint8_t keys[BKC_KEY], *key = enc ? keys : NULL;
     char M3[PATH_MAX], c[3 * PATH_MAX], p[PATH_MAX], buf[64], was[BK_ID_LEN];
@@ -392,7 +395,7 @@ static void test_dates(int enc, const char *what) {
     snprintf(c, sizeof c, "mkdir -p '%s'", M3);
     CHECK(!system(c) && (!enc || !bkc_setup(M3, "a long test passphrase", keys)), "%s", c);
     static const char w1[] = "w1() { echo \"$1\" > \"$2\"; }; w1", at[] = "w2() { echo \"$1\" | dd of=\"$2\" bs=1 seek=2000000 conv=notrunc status=none; }; w2";
-#define DATED(...) do { memset(&r, 0, sizeof r); r.home = H; r.machine = M3; r.key = key; r.min_free = 1; for (const char *const *x = (const char *const[]){ "dest", "Excluded", ".cache", NULL }; *x; x++) r.excl[r.nexcl++] = *x; \
+#define DATED(...) do { memset(&r, 0, sizeof r); r.home = H; r.machine = M3; r.key = key; r.min_free = 1; r.in_use = is_open; for (const char *const *x = (const char *const[]){ "dest", "Excluded", ".cache", NULL }; *x; x++) r.excl[r.nexcl++] = *x; \
         CHECK(!bk_snapshot(&r, time(NULL)), "%s: %s", what, r.error); sleep(3); } while (0)
     BkRun r;
     DATED();
@@ -424,6 +427,47 @@ static void test_dates(int enc, const char *what) {
     CHECK(!system(c), "only the ctime");
     DATED();
     CHECK(!r.copied && r.linked > 3, "%s: only their ctime moved: %llu copied", what, (unsigned long long)r.copied);
+    /* a safe that is open and a machine that runs, changed with the size and the date of before: their last copy goes on, and the doubt goes on with it */
+    snprintf(c, sizeof c, "cd '%s/dates'; mkdir -p M.lordvm/disks; echo '{}' > M.lordvm/machine.json; : > M.lordvm/lock; echo disk1 > M.lordvm/disks/d; echo same > M.lordvm/disks/same; head -c 3000000 /dev/urandom > S.safe", H);
+    CHECK(!system(c), "%s", c);
+    DATED();
+    DATED();
+    same_dates("S.safe", "changed", at);
+    same_dates("M.lordvm/disks/d", "disk2", w1);
+    struct stat st;
+    snprintf(p, sizeof p, "%s/dates/S.safe", H);
+    CHECK(!stat(p, &st), "%s", p);
+    open_ino = st.st_ino;
+    snprintf(p, sizeof p, "%s/dates/M.lordvm/lock", H);
+    int lock = open(p, O_RDWR | O_CLOEXEC);
+    CHECK(lock >= 0 && !flock(lock, LOCK_EX | LOCK_NB), "running");
+    for (int i = 0; i < 2; i++) {
+        DATED();
+        CHECK(r.safes_open == 1 && r.safes[0].copied && r.vm_busy == 1 && !r.copied, "%s: open and running: %llu open, %llu running, %llu copied", what, (unsigned long long)r.safes_open, (unsigned long long)r.vm_busy, (unsigned long long)r.copied);
+    }
+    close(lock);
+    open_ino = 0;
+    DATED();
+    CHECK(!r.safes_open && !r.vm_busy && r.copied == 2, "%s: closed and stopped: %llu copied", what, (unsigned long long)r.copied);
+    static const char *const two[] = { "dates/S.safe", "dates/M.lordvm/disks/d" };
+    for (int i = 0; i < 2; i++) {
+        snprintf(c, sizeof c, "cp '%s/%s' '%s/kept'; rm -f '%s/%s'", H, two[i], T, H, two[i]);
+        CHECK(!system(c), "kept");
+        BkRestore b = { .key = key };
+        CHECK(!bk_restore(M3, r.id, two[i], H, 0, " (r)", &b), "%s: %s", what, b.error);
+        snprintf(c, sizeof c, "cmp '%s/%s' '%s/kept'", H, two[i], T);
+        CHECK(!system(c), "%s: what %s is now is what is restored", what, two[i]);
+    }
+    DATED();
+    /* open, and only its ctime moved: it is read, and there is nothing to say */
+    snprintf(c, sizeof c, "cd '%s/dates'; ln S.safe y; rm -f y", H);
+    CHECK(!system(c), "%s", c);
+    snprintf(p, sizeof p, "%s/dates/S.safe", H);
+    CHECK(!stat(p, &st), "%s", p);
+    open_ino = st.st_ino;
+    DATED();
+    CHECK(!r.safes_open && !r.copied, "%s: open, and the same as its copy: %llu open, %llu copied", what, (unsigned long long)r.safes_open, (unsigned long long)r.copied);
+    open_ino = 0;
     snprintf(c, sizeof c, "rm -r '%s/dates'", H);
     CHECK(!system(c), "%s", c);
 #undef DATED

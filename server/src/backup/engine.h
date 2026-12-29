@@ -137,6 +137,8 @@ time_t bk_id_time(const char *id);      /* local time encoded in the name, or -1
  * began. 1: it isn't, and the file has to be read to know. began 0: not known, its date is believed (docs/BACKUP-KEYS.md, "What counts as unchanged") */
 struct stat;
 int  bk_doubt(const struct stat *st, time_t began);
+/* another one, for the date of a copy that goes on without having been compared: it isn't the file's any more */
+long bk_other_nsec(long n);
 void bk_id_make(time_t t, char out[BK_ID_LEN]);
 int  bk_id_after(const char *last, char out[BK_ID_LEN]);       /* the name of one made right after that one; -1: there is none */
 

@@ -110,6 +110,9 @@ is **read and compared**, and it is copied only when it is another one. The next
 - **A home that was restored, with its index:** what was restored is read once. **On a new computer,** or when the index was lost and is made again from the disk, nothing says when: the dates are believed that once, as before.
   Plain backups read everything once, and copy nothing.
 - **A disk moved to another place, or a clone of it,** keeps its `ctime`: nothing. **A home copied file by file** to another disk (`cp -a`, `rsync`) has new ones: everything is read once.
+- **A safe that is open, and a running machine's disks,** go on with their last copy. The safe is read and compared too when its dates are in doubt: if it is the same there is nothing to say. When a copy goes on and what
+  is at home may be another one with the same date, the copy's date is moved by one billionth of a second. Without that the next backup, which begins later, would believe it. A safe that was open, or a machine that ran, is
+  then read once when it is closed or stopped, and in a plain backup it is copied again.
 - **Not covered:** the clock put back between the two, and a disk for the plain ones that doesn't say when a folder was made. There it is as before.
 
 ### 3.5 What this computer remembers

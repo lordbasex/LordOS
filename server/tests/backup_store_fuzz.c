@@ -143,8 +143,9 @@ static void one(const uint8_t *b, size_t n) {
             char id[BK_ID_LEN];
             uint8_t h[32];
             Segs g = { 0 };
+            uint64_t began;
             put(mfd, "index", p, n);
-            ok = !index_read(mfd, "index", id, h, &g);
+            ok = !index_read(mfd, "index", id, h, &began, &g);
             segs_free(&g);
         } else for (Seg g; i.p < i.e && !seg_in(&i, &g, first);) ok = i.p == i.e;
         free(first);
@@ -220,6 +221,7 @@ int main(int argc, char **argv) {
     seed(4, "d 0755 1.000000000 a\nd 0755 1.000000000 a/b\nf 0644 1.000000000 0 0 - - a/b/c\nd 0700 1.000000000 a b\nf 0600 1.000000000 0 0 - - a b/x\nf 0600 1.000000000 0 0 - - gone/x\n");
     seed(2, "s ab010000000000000000000000000000:0:300:" H64 " 7 " H64 " Docs/a\ns ab010000000000000000000000000000:300:300:" H64 " 9 " H64 " Docs/b\\011c\n");
     seed(3, "LordOS index 2\nid " ID "\nuse " H64 "\ns ab010000000000000000000000000000:0:300:" H64 " 7 " H64 " Docs/a\n");
+    seed(3, "LordOS index 2\nid " ID "\nuse " H64 "\nbegan 1793000000\ns ab010000000000000000000000000000:0:300:" H64 " 7 " H64 " Docs/a\n");
     for (int i = 0; i < nseeds; i++) { memcpy(cur, seeds[i].p, curn = seeds[i].n); runs_new(cur, curn); }
     NEED(took_[0] == 2 && took_[1] == 1 && took_[2] == 1 && took_[3] == 1 && took_[4] >= 5);
     static const char *const words[] = { "\n", " ", ":", ",", "0", "-", "/", "\\134", "\\000", "0:16777216,", "9223372036854775807", "18446744073709551616", "d 0755 1.000000000 ", "f 0644 1.000000000 0 0 - - ", "..", "Docs/", "\t", "a/b", "s " };

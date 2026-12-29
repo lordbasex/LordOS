@@ -128,7 +128,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **A backup is only said to be lost when that was shown.** One that another computer can restore says that, one that can't be read now is told apart, and neither can be deleted from here, nor one that a newer LordOS made,
     with `lordos-backup` either. While any of them keeps space from being freed, Backups says so.
   - **A file that changed and kept its size and its date is copied**, in every kind of backup. Until now it was taken for unchanged. When the disk says that a file was touched since the last backup began, it is read and compared,
-    and copied only if it is another one.
+    and copied only if it is another one. The same for a safe that was open and a
+    machine that ran meanwhile: they are read when they are closed.
   - If a disk asks for the password alone, or the key alone, when this computer knew that both were needed, Backups says it before you type anything.
 - **Backups: several jobs, each with several disks (#200; stage 1 of docs/BACKUP-JOBS.md).** In development for 0.8.10.6.
   - A **job** says what is copied: your whole home folder, or the folders and files of it you choose. *Personal* is the one you had: same disk,
