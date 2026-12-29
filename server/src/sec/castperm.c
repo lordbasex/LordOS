@@ -8,6 +8,7 @@
 #include <ctype.h>
 #include <limits.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -71,22 +72,24 @@ static int entry_brought(const char *id, const char *exe) {
 }
 int launchid_own(const char *app, const char *exe) { return entry_brought(app, exe); }
 
-/* The packages' lists, read by a thread before a question needs them: with none of them in memory yet that is some tenths of
- * a second of the disk, which the thread that draws must not wait for. Again only once they change. */
+/* The packages' lists, read by a thread: with none of them in memory yet that is some tenths of a second of the disk, which
+ * the thread that draws must not wait for. */
+static atomic_int reading;                  /* 1 a thread is at it, -1 it couldn't be done (no such folder, no memory) */
 static void *lists_read(void *u) {
     (void)u;
-    syscall(SYS_ioprio_set, 1 /* this thread */, 0, 3 << 13 /* only when the disk has nothing else to do */);
-    dpkg_owner_warm(DPKG_INFO);
+    syscall(SYS_ioprio_set, 1 /* this thread */, 0, 2 << 13 | 7 /* after everybody else, but it does get there */);
+    atomic_store(&reading, dpkg_owner_warm(DPKG_INFO) ? -1 : 0);
     return NULL;
 }
-void castperm_ready(void) {
-    static struct timespec seen;
-    struct stat st;
+int castperm_ready(void) {
     pthread_t t;
-    if (stat(DPKG_INFO, &st) || (seen.tv_sec == st.st_mtim.tv_sec && seen.tv_nsec == st.st_mtim.tv_nsec)) return;
-    if (pthread_create(&t, NULL, lists_read, NULL)) return;
+    if (dpkg_owner_ready(DPKG_INFO)) return 1;
+    int was = atomic_load(&reading);
+    if (was == 1) return 0;
+    atomic_store(&reading, was < 0 ? 0 : 1);
+    if (was < 0 || pthread_create(&t, NULL, lists_read, NULL)) { atomic_store(&reading, 0); return 1; }     /* the next time, again */
     pthread_detach(t);
-    seen = st.st_mtim;
+    return 0;
 }
 int castperm_any_no(void) {
     static PermEntry all[512];

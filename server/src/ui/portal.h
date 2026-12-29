@@ -11,6 +11,8 @@ int  portal_start(void);                /* after dropping privileges; 0 if it ow
 int  portal_fd(void);                   /* for poll; -1 if absent */
 int  portal_wants_write(void);          /* there are unsent messages (POLLOUT) */
 void portal_dispatch(void);
+void portal_tick(void);                 /* the main loop, after portal_dispatch: requests that wait to know who asks */
+double portal_timeout(void);            /* ms until portal_tick has work, -1 none */
 /* The answer to a file dialog: n paths, or 0 if it was cancelled. */
 void portal_file_chosen(int id, const char *const *paths, int n);
 /* The shell's answer to an OpenURI request (lord.portal.opened): 0 opened, 1 cancelled, 2 refused. */

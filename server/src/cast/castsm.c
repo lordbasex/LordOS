@@ -250,6 +250,15 @@ void csm_insist_cancel(CsInsist *c, const char *who, double now) {
     else o->at[o->n++] = now;
 }
 
+void csm_insist_closed(CsInsist *c, const char *who, double now) {
+    if (!who || !who[0]) return;
+    csm_insist_cancel(c, who, now);
+    int i = insist_find(c, who);
+    if (i < 0) return;
+    if (c->o[i].until < now + CSM_CLOSED_MS) c->o[i].until = now + CSM_CLOSED_MS;
+    c->o[i].told = 1;
+}
+
 void csm_insist_picked(CsInsist *c, const char *who) { int i = who ? insist_find(c, who) : -1; if (i >= 0) insist_drop(c, i); }
 
 int csm_insist_wait(CsInsist *c, const char *who, double now, int *tell) {

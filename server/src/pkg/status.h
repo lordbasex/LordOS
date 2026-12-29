@@ -59,8 +59,11 @@ int dpkg_owner(const char *info, const char *path, char *out, size_t n);
 /* 1 when that installed package brought that file (its list, <info>/<pkg>[:<arch>].list, read now), 0 otherwise. path: as
  * the system resolves it (/usr/bin/x also for a list that still says /bin/x). */
 int dpkg_brought(const char *info, const char *pkg, const char *path);
-/* On any thread: reads the lists now, for the dpkg_owner calls that follow (which then don't, unless they changed). */
-void dpkg_owner_warm(const char *info);
+/* On any thread: reads the lists now, for the dpkg_owner calls that follow (which then don't, unless they changed). 0, or -1
+ * they can't be read. */
+int  dpkg_owner_warm(const char *info);
+/* On the interface's thread: 1 when dpkg_owner would answer now without reading the lists. */
+int  dpkg_owner_ready(const char *info);
 
 /* dpkg's native architecture (amd64, arm64…), according to the machine. */
 const char *pkg_native_arch(void);

@@ -1050,12 +1050,14 @@ static void test_dpkg_owner(const char *dir) {
     write_list(info, "vlc.list", "/usr/share/applications/vlc.desktop\n");
     touch_dir(info, 4000);
     pthread_t th;
+    CHECK(!dpkg_owner_ready(info) && !dpkg_owner_ready(NULL) && !dpkg_owner_ready("/nonexistent-dir"), "the folder changed: an answer would have to read it");
     CHECK(!pthread_create(&th, NULL, warm_thread, info) && !pthread_join(th, NULL), "the worker");
     touch_dir(info, 5000);
+    CHECK(dpkg_owner_ready(info), "the worker's table answers at once, though dpkg goes on");
     write_list(info, "vlc.list", "/usr/bin/cvlc\n");
     CHECK(!dpkg_owner(info, "/usr/share/applications/vlc.desktop", out, sizeof out) && !strcmp(out, "vlc"), "the worker's table: [%s]", out);
-    dpkg_owner_warm(NULL);
-    dpkg_owner_warm("/nonexistent-dir");
+    CHECK(dpkg_owner_warm(NULL) == -1 && dpkg_owner_warm("/nonexistent-dir") == -1, "nothing to read: said");
+    CHECK(dpkg_owner_ready(info), "and the table there was stays");
 }
 
 /* (0.8.10.3) an update that was cut short: dpkg's journal, or packages it left between two states */

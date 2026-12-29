@@ -43,7 +43,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **"Don't allow" is kept, and said.** The program is refused from then on, also its screenshots, however it was started, and what it was sharing ends. A notice says why it can't share, with a button to change it.
     If the answer can't be written down, it holds until the session ends and that is said.
   - **Only you answer.** Someone connected from another computer sees the question and can't answer it, nor can an AI agent. With the session locked every request is refused. A program that insists after
-    three cancelled choosers in a minute waits a minute, and a notice says so.
+    three cancelled choosers in a minute waits a minute, and a notice says so. One that takes its own request away and asks again at once waits two seconds, without making the others wait.
   - **Settings → Privacy, Screen Recording,** lists those programs: Choose each time, or Don't allow.
   - **Which program it is, for sure.** LordOS keeps a handle of the very process it started from the Dock, the launcher or a link, and compares it with the one the session bus names. Chrome was
     "an unknown program" until now because it leaves the place LordOS knew it by. One started from a terminal, one with an entry in the home folder and one that is a script (Python apps, Steam)
@@ -51,7 +51,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **What it isn't.** Allowing never shows anything by itself, the chooser is always there. The limits, such as a program that changed Chrome's own files in the home folder, are in docs/LINUX-APP-PERMISSIONS.md.
   - Tried with Google Chrome 159 in a virtual machine with two monitors: opened from the Dock and from a terminal, refused while it shared, its file replaced while it ran, a second Chrome started with
     debugging options, and a monitor plugged in and out during a share. Also with Chromium 156, Firefox ESR 153 and OBS Studio 30.2, a viewer of the remote desktop that clicks Allow, three cancelled choosers, and the screen locked with the question up. Not tried on a Raspberry Pi, nor with Zoom.
-  - Tests: `build/launchid-test`, `build/castperm-test`, `build/portal-cast-test`, `build/portal-id-test` (real processes over a private bus, and a thousand requests), `build/castsm-test`, `build/viewerinput-test`,
+  - Tests: `build/launchid-test`, `build/castperm-test`, `build/portal-cast-test`, `build/portal-id-test` (real processes over a private bus, and a thousand requests), `build/portal-away-test` (around a lock, a console and a user switch), `build/castsm-test`, `build/viewerinput-test`,
     `tests/screencast_browser.py` (a real Chrome, fourteen cases), `tests/screencast_model_test.mjs`, `tests/screencast_scene.mjs`, `tests/privacy_model_test.mjs`.
 
 ### Fixed

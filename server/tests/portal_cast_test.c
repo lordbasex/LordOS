@@ -11,6 +11,7 @@
 #include "../src/fplend.h"
 #include "../src/cast/castproto.h"
 #include "../src/sec/castperm.h"
+#include "../src/cast/castsm.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -55,6 +56,15 @@ int appid_running(int (*match)(const char *app, void *u), void *u) { (void)match
 /* only to name an unknown caller in the indicator (sec/appid.h): nothing here */
 int appid_of_lineage(unsigned pid, char *out, size_t n) { (void)pid; if (n) out[0] = 0; return -1; }
 int appid_exe_name(unsigned pid, char *out, size_t n) { (void)pid; if (n) out[0] = 0; return -1; }
+/* this test closes many a session with its chooser up, all from one process: only test_closes lets the portal count it */
+static int closes_count;
+void __real_csm_insist_closed(CsInsist *c, const char *who, double now);
+void __wrap_csm_insist_closed(CsInsist *c, const char *who, double now) { if (closes_count) __real_csm_insist_closed(c, who, now); }
+int __real_csm_insist_wait(CsInsist *c, const char *who, double now, int *tell);
+int __wrap_csm_insist_wait(CsInsist *c, const char *who, double now, int *tell) {
+    if (!closes_count && who && !strncmp(who, "pid:", 4)) { *tell = 0; return 0; }
+    return __real_csm_insist_wait(c, who, now, tell);
+}
 #ifndef PORTAL_REAL_ID
 /* a Linux program's own yes or no (sec/castperm.h): told_app is who the launcher started; by_file, a refused app whose
  * program an unknown process runs */
@@ -70,7 +80,8 @@ int castperm_tell(int pid, int pidfd, const char *scope, char *out, size_t n) {
 int castperm_get(const char *who) { return who && !strncmp(who, "flatpak:", 8) ? CASTPERM_ALLOW : told_app && who && !strcmp(who, told_app) ? perm_state : 0; }
 int castperm_set(const char *who, int state) { (void)who; perm_sets++; if (perm_unsaved) return -1; perm_state = state; return 0; }
 int castperm_any_no(void) { return 0; }
-void castperm_ready(void) {}
+static int lists_slow;                      /* the packages' lists are being read */
+int castperm_ready(void) { return !lists_slow; }
 static int denied_pid;
 int castperm_denied(const char *who, int sure, int pid, char *out, size_t n) {
     denied_pid = pid;
@@ -159,7 +170,7 @@ static void pump(int ms) {
     for (int left = rounds ? 3000 : ms; left > 0; left -= 10) {
         struct pollfd p[2] = { { portal_fd(), POLLIN | (portal_wants_write() ? POLLOUT : 0), 0 }, { app.fd, POLLIN, 0 } };
         poll(p, 2, 10);
-        portal_dispatch();
+        portal_dispatch(); portal_tick();
         DMsg m;
         while (dbus_next(&app, &m) == 1) {
             if (wait && m.reply_serial == wait && (m.type == DBUS_RETURN || m.type == DBUS_ERROR)) wait = --rounds ? ping() : 0;
@@ -211,7 +222,7 @@ static void call(const char *iface, const char *member, const char *sig, DBuf *b
     for (int left = 2000; left > 0; left -= 10) {
         struct pollfd p[2] = { { portal_fd(), POLLIN | (portal_wants_write() ? POLLOUT : 0), 0 }, { app.fd, POLLIN, 0 } };
         poll(p, 2, 10);
-        portal_dispatch();
+        portal_dispatch(); portal_tick();
         DMsg m;
         while (dbus_next(&app, &m) == 1) {
             if ((m.type == DBUS_RETURN || m.type == DBUS_ERROR) && m.reply_serial == s) {
@@ -241,7 +252,7 @@ static long prop_version(const char *iface) {
     for (int left = 2000; left > 0 && v < 0; left -= 10) {
         struct pollfd p[2] = { { portal_fd(), POLLIN | (portal_wants_write() ? POLLOUT : 0), 0 }, { app.fd, POLLIN, 0 } };
         poll(p, 2, 10);
-        portal_dispatch();
+        portal_dispatch(); portal_tick();
         DMsg m;
         while (dbus_next(&app, &m) == 1) {
             if (m.type == DBUS_RETURN && m.reply_serial == s && m.sig && !strcmp(m.sig, "v")) {
@@ -460,6 +471,113 @@ static void test_insist(void) {
         if (i % 2) portal_cast_chosen(json_id(), NULL, 0); else portal_cast_chosen(json_id(), &mon, 1);
         session_close(s);
     }
+}
+
+/* A program that takes its own chooser away has to wait a moment, more each time; nobody else does. */
+static void test_closes(void) {
+    char s[400];
+    Got *g;
+    fake_app = told_app = NULL;
+    closes_count = 1;
+    for (int i = 0; i < 3; i++) {
+        emits_cast = 0;
+        cast_start("c1", NULL, s);
+        CHECK(emits_cast == 1);
+        session_close(s);
+        emits_cast = 0;
+        last_kind[0] = 0;
+        cast_start("c2", NULL, s);                              /* at once: nothing on screen, nothing said */
+        g = last_response();
+        CHECK(emits_cast == 0 && g && g->code == 1 && !last_kind[0]);
+        session_close(s);                                       /* with no chooser up: no count */
+        if (i < 2) pump((int)CSM_CLOSED_MS + 100);
+    }
+    DConn first = app;
+    CHECK(connect_as_helper(&app) == 0);
+    add_match();
+    emits_cast = 0;
+    cast_start("c3", NULL, s);                                  /* another program that can't be told apart either */
+    CHECK(emits_cast == 1);
+    portal_cast_chosen(json_id(), &(CastSource){ .kind = CAST_SRC_MONITOR, .display = 51 }, 1);
+    session_close(s);
+    emits_cast = 0;
+    cast_start("c4", NULL, s);                                  /* closed after a choice: that is how Chrome does it */
+    CHECK(emits_cast == 1);
+    portal_cast_chosen(json_id(), &(CastSource){ .kind = CAST_SRC_MONITOR, .display = 51 }, 1);
+    session_close(s);
+    shot_call("Screenshot");
+    CHECK(!strcmp(last_kind, "portal-shot"));
+    dbus_close(&app);
+    app = first;
+    kill(helper, SIGKILL);
+    waitpid(helper, NULL, 0);
+    pump((int)CSM_CLOSED_MS + 100);
+    emits_cast = 0;
+    cast_start("c5", NULL, s);                                  /* the third in a minute: a minute */
+    g = last_response();
+    CHECK(emits_cast == 0 && g && g->code == 1);
+    session_close(s);
+    closes_count = 0;
+}
+
+/* The packages' lists are still being read when it asks: it waits, the desktop doesn't, and nothing of its answer is lost. */
+static void test_lists(void) {
+    char s[400], s2[400];
+    const CastSource mon = { .kind = CAST_SRC_MONITOR, .display = 51 };
+    fake_app = "flatpak:org.example.App";
+    told_app = NULL;
+    CHECK(portal_timeout() < 0);
+    lists_slow = 1;
+    emits_cast = 0;
+    int was = begun;
+    cast_start("q1", NULL, s);
+    CHECK(emits_cast == 0 && !last_response() && portal_timeout() > 0);
+    for (int id = 0; id < 400; id++) { portal_cast_chosen(id, &mon, 1); portal_cast_allow(id, 1); }   /* no answer before the question */
+    CHECK(begun == was && !last_response() && portal_cast_thumb(json_id(), &mon) == 0);
+    lists_slow = 0;
+    pump(100);
+    CHECK(emits_cast == 1 && strstr(last_json, "\"who\":\"flatpak:org.example.App\"") && portal_timeout() < 0);
+    portal_cast_chosen(json_id(), &mon, 1);
+    CHECK(begun == was + 1);
+    session_close(s);
+    /* closed, or the session locked, meanwhile: no chooser when they are there */
+    for (int k = 0; k < 2; k++) {
+        lists_slow = 1;
+        emits_cast = 0;
+        cast_start("q2", NULL, s);
+        if (k) { portal_cast_away(1); pump(100); portal_cast_away(0); } else session_close(s);
+        CHECK(portal_timeout() < 0);
+        lists_slow = 0;
+        pump(100);
+        CHECK(emits_cast == 0);
+        Got *g = last_response();
+        if (k) CHECK(g && g->code == 2);
+    }
+    /* a screenshot; and one whose process ends while it waits is nobody any more */
+    lists_slow = 1;
+    emits_shot = 0;
+    shot_call("Screenshot");
+    CHECK(emits_shot == 0 && !last_response() && portal_timeout() > 0);
+    lists_slow = 0;
+    pump(100);
+    CHECK(emits_shot == 1 && strstr(last_json, "\"who\":\"flatpak:org.example.App\""));
+    portal_shot_chosen(json_id(), NULL, NULL, NULL);
+    DConn first = app;
+    CHECK(connect_as_helper(&app) == 0);
+    add_match();
+    lists_slow = 1;
+    cast_start("q3", NULL, s2);
+    kill(helper, SIGKILL);
+    waitpid(helper, NULL, 0);
+    emits_cast = 0;
+    lists_slow = 0;
+    pump(100);
+    CHECK(emits_cast == 1 && strstr(last_json, "\"who\":\"\""));
+    portal_cast_chosen(json_id(), &mon, 1);
+    session_close(s2);
+    dbus_close(&app);
+    app = first;
+    pump(100);
 }
 
 /* Locked, or another user's turn: refused, and what was on screen goes. */
@@ -870,7 +988,7 @@ static void test_notification(void) {
     for (int left = 1500; left > 0 && !seen; left -= 10) {
         struct pollfd p[2] = { { portal_fd(), POLLIN | (portal_wants_write() ? POLLOUT : 0), 0 }, { app.fd, POLLIN, 0 } };
         poll(p, 2, 10);
-        portal_dispatch();
+        portal_dispatch(); portal_tick();
         DMsg m;
         while (dbus_next(&app, &m) == 1) {
             if (m.type == DBUS_SIGNAL && m.member && !strcmp(m.member, "ActionInvoked") && m.sig && !strcmp(m.sig, "sssav")) {
@@ -963,7 +1081,7 @@ static int note_invoked(char *act, char *tgt, int *ntgt, int *leaked) {
     for (int left = 800; left > 0; left -= 10) {
         struct pollfd p[3] = { { portal_fd(), POLLIN | (portal_wants_write() ? POLLOUT : 0), 0 }, { app.fd, POLLIN, 0 }, { other.fd, POLLIN, 0 } };
         poll(p, 3, 10);
-        portal_dispatch();
+        portal_dispatch(); portal_tick();
         DMsg m;
         while (dbus_next(&app, &m) == 1) {
             if (m.type == DBUS_SIGNAL && m.member && !strcmp(m.member, "ActionInvoked") && m.sig && !strcmp(m.sig, "sssav")) {
@@ -1178,6 +1296,8 @@ int main(void) {
     test_permission();
     test_ended();
     test_away();
+    test_lists();
+    test_closes();
     test_insist();
 
     /* 6. Screenshot: the chooser (always interactive), the file lent to a Flatpak app, the indicator */

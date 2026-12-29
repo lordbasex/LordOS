@@ -261,6 +261,15 @@ int main(void) {
     char nm[16];
     for (int i = 0; i < 100; i++) { snprintf(nm, sizeof nm, "x%d", i); csm_insist_cancel(&in, nm, 20); }
     CHECK(in.n == CSM_INSIST_MAX && csm_insist_wait(&in, "held", 30, &tell));   /* many others don't free one that waits */
+    /* one that takes its own chooser away: a moment, a minute the third time, never said, and nobody without a name */
+    memset(&in, 0, sizeof in);
+    csm_insist_closed(&in, "pid:7", 1000);
+    CHECK(csm_insist_wait(&in, "pid:7", 1001, &tell) && !tell && csm_insist_wait(&in, "pid:7", 999 + CSM_CLOSED_MS, &tell) && !tell);
+    CHECK(!csm_insist_wait(&in, "pid:7", 1000 + CSM_CLOSED_MS, &tell) && !csm_insist_wait(&in, "pid:8", 1001, &tell));
+    csm_insist_closed(&in, "pid:7", 10000); csm_insist_closed(&in, "pid:7", 20000);
+    CHECK(csm_insist_wait(&in, "pid:7", 19999 + CSM_INSIST_MS, &tell) && !tell && !csm_insist_wait(&in, "pid:7", 20000 + CSM_INSIST_MS, &tell));
+    csm_insist_closed(&in, "", 1); csm_insist_closed(&in, NULL, 1);
+    CHECK(!csm_insist_wait(&in, "", 2, &tell));
     csm_insist_cancel(&in, NULL, 30); csm_insist_picked(&in, NULL);
     CHECK(!csm_insist_wait(&in, NULL, 30, &tell));
 

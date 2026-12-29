@@ -140,8 +140,9 @@ two). Blocking by mistake costs a click; allowing by mistake costs the screen. A
 package isn't found that way when it is started from a terminal: it gets the chooser with the warning.
 
 **What it costs.** To know what a package brought, `dpkg`'s lists are read: 16 MB in 2185 files on a PC with an NVMe disk, 0.3 s when none is in memory, 14 ms when they are, and
-nothing afterwards (kept until a package changes). So as not to hold the desktop up, a thread reads them ahead with the lowest disk priority, when a program that starts with a script is opened and when one asks for the
-screen while there is a *Don't allow*. Not measured on a Raspberry Pi.
+nothing afterwards (kept until a package changes). The desktop never waits for it: a thread reads them with a low disk priority, when a program that starts with a script is opened and when one asks for the
+screen while there is a *Don't allow*. A request that needs them and comes before they are there waits for its answer, up to 15 s, and nothing else does; if it is closed or the session is locked meanwhile, no chooser
+appears. Not measured on a Raspberry Pi.
 
 #### Ways around it that were looked at
 
@@ -328,9 +329,15 @@ work with its own review.
   refuse injected input). An agent's click never counts as the recent click of 3.3.
 - **Locked, or the login screen:** refused at once, never kept for later. Locking ends the shares, closes a question or a chooser that was up, and forgets the tokens.
 - **Remote viewers:** they see the question and the chooser and can't answer them (`server/src/sec/viewerinput.h`: whose each press is comes from where it entered). Their click leaves
-  everything as it is, with a line that says why. They can cancel, which keeps nothing. So a session used only from another computer can't share its screen through a program.
+  everything as it is, with a line that says why. They can cancel, which keeps nothing.
+- **A session used only from another computer can't share its screen through a program, nor give it a screenshot or a colour.** With nobody at the computer there is no one who may answer, so the chooser stays up until it is cancelled. After its screen locks,
+  not even the chooser appears: every request is refused until the person signs in at the computer itself.
+- **A text console** (Ctrl+Alt+F2 and the like) ends what is shared when it is asked for, and requests are refused from the moment the monitor leaves the session until it comes back. If the console doesn't come (Ctrl+Alt+F1 is the desktop
+  itself), what was shared has ended and a program can ask again.
 - **Insisting:** one question at a time; after *Don't Allow* there are no more. After three choosers cancelled in a minute (screenshots count too) LordOS answers "cancelled" alone for
-  a minute, and says so once. The count is each program's own; all the ones that can't be told apart share one. Choosing something starts it again.
+  a minute, and says so once. The count is each program's own; all the ones that can't be told apart share one: after three choosers of one of them are cancelled, another one has to wait that minute too, because LordOS can't tell that
+  it is another. Only a cancel on the chooser counts there (the person's, a remote viewer's or an agent's), and choosing something starts it again. A program that takes its own request away
+  while the chooser is up doesn't add to that count, or it could shut the others out; it alone waits, 2 seconds, and a minute after the third time in a minute, with nothing said.
 - **Names:** the name and the icon come from the system's entry of exactly the app LordOS started (a Flatpak's, from the entry it exports), never from the program, a window class, a
   similar id or an entry of the home folder.
 

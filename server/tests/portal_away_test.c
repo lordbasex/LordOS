@@ -1,0 +1,137 @@
+/* portal_away_test.c — the session's lock, console and monitor code (src/remote/mirror.c) with the real portal: when may a
+ * program ask for the screen again? lord-sessiond is played over the session's own socket, as root's (the only part made
+ * up: who is at the other end). The harness is portal_cast_test.c's. */
+#define PORTAL_REAL_ID          /* its main and its stand-ins for the identity aren't built */
+#include "portal_cast_test.c"
+#include "../src/remote/mirror.h"
+#include "../src/remote/proto.h"
+#include <sys/stat.h>
+
+/* every program is an app LordOS can tell, already allowed */
+int castperm_tell(int pid, int pidfd, const char *scope, char *out, size_t n) { (void)pid; (void)pidfd; snprintf(out, n, "%s", scope); return 1; }
+int castperm_get(const char *who) { (void)who; return CASTPERM_ALLOW; }
+int castperm_set(const char *who, int state) { (void)who; (void)state; return 0; }
+int castperm_any_no(void) { return 0; }
+int castperm_ready(void) { return 1; }
+int castperm_denied(const char *who, int sure, int pid, char *out, size_t n) { (void)who; (void)sure; (void)pid; if (n) out[0] = 0; return 0; }
+
+static int ended;
+void cast_end_all(void) { ended++; portal_cast_tokens_drop(); }     /* cast.c's says each share is lost too */
+int __real_getsockopt(int fd, int level, int name, void *v, socklen_t *n);
+int __wrap_getsockopt(int fd, int level, int name, void *v, socklen_t *n) {
+    int r = __real_getsockopt(fd, level, name, v, n);
+    if (!r && level == SOL_SOCKET && name == SO_PEERCRED) ((struct ucred *)v)->uid = 0;
+    return r;
+}
+
+static int seat = -1;
+static void settle(void) {
+    struct pollfd p[16];
+    for (int i = 0; i < 6; i++) {
+        int n = mirror_pollfds(p, 16);
+        if (poll(p, (nfds_t)n, 20) > 0) mirror_dispatch(p, n);
+    }
+}
+static void say(int type, int fd) {             /* lord-sessiond's message, with an fd (the card) or without */
+    unsigned char m[6] = { fd >= 0 ? 2 : 1, 0, 0, 0, (unsigned char)type, 1 };
+    struct iovec v = { m, fd >= 0 ? 6 : 5 };
+    union { char b[CMSG_SPACE(sizeof(int))]; struct cmsghdr a; } c = { 0 };
+    struct msghdr h = { .msg_iov = &v, .msg_iovlen = 1 };
+    if (fd >= 0) {
+        h.msg_control = c.b;
+        h.msg_controllen = sizeof c.b;
+        struct cmsghdr *k = CMSG_FIRSTHDR(&h);
+        k->cmsg_level = SOL_SOCKET;
+        k->cmsg_type = SCM_RIGHTS;
+        k->cmsg_len = CMSG_LEN(sizeof(int));
+        memcpy(CMSG_DATA(k), &fd, sizeof fd);
+    }
+    CHECK(sendmsg(seat, &h, 0) == (ssize_t)v.iov_len);
+    settle();
+}
+static int shown, hidden;
+static void on_display(const int *fds, int n, int flags) { (void)flags; shown++; for (int i = 0; i < n; i++) close(fds[i]); }
+static void on_undisplay(void) { hidden++; }
+
+/* 1 the chooser, 0 refused at once */
+static int asks(const char *tok, const char *restore) {
+    char s[400];
+    emits_cast = 0;
+    cast_start(tok, restore, s);
+    Got *g = last_response();
+    int up = emits_cast == 1 && !g;
+    CHECK(up || (emits_cast == 0 && g && g->code == 2));
+    session_close(s);
+    emits_shot = 0;
+    shot_call("Screenshot");
+    CHECK((emits_shot == 1) == up);             /* a screenshot goes the same way */
+    if (up) portal_shot_chosen(json_id(), NULL, NULL, NULL);
+    portal_cast_chosen(0, NULL, 0);
+    return up;
+}
+
+int main(void) {
+    privbus_start("portal-away-test");
+    char dir[] = "/tmp/portal-away-XXXXXX", p[128], s[400], t[64];
+    if (!mkdtemp(dir)) return 2;
+    setenv("HOME", dir, 1);
+    setenv("XDG_RUNTIME_DIR", dir, 1);
+    CHECK(portal_start() == 0);
+    int fd = dbus_connect_session();
+    CHECK(fd >= 0 && dbus_open(&app, fd, 2000) == 0);
+    add_match();
+    MirrorInput in = { .display = on_display, .undisplay = on_undisplay };
+    CHECK(mirror_start(64, 64, &in) == 0);
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    snprintf(a.sun_path, sizeof a.sun_path, "%s/lordos/remote.sock", dir);
+    seat = socket(AF_UNIX, SOCK_STREAM, 0);
+    CHECK(connect(seat, (struct sockaddr *)&a, sizeof a) == 0);
+    settle();
+    say(RP_SEAT, -1);
+    CHECK(mirror_has_seat());
+    int card = open("/dev/null", O_RDONLY);
+    say(RP_DISPLAY, card);
+    CHECK(shown == 1 && asks("a1", NULL));
+
+    /* Ctrl+Alt+F1 is this desktop's own console, and another one may not come: only asked for, the monitor stays */
+    fake_app = "flatpak:org.example.Vt";
+    shared("a2", s, t);
+    CHECK(strlen(t) == 32);
+    session_close(s);
+    ended = 0;
+    mirror_session("{\"a\":\"vt\",\"n\":1}");
+    settle();
+    CHECK(ended == 1 && !portal_session_away() && !hidden);     /* what was shared ended, and its token with it */
+    CHECK(asks("a3", t));
+    /* it does come: the monitor goes, and comes back with the person */
+    mirror_session("{\"a\":\"vt\",\"n\":2}");
+    say(RP_UNDISPLAY, -1);
+    CHECK(hidden == 1 && portal_session_away() && !asks("a4", NULL));
+    say(RP_DISPLAY, card);
+    CHECK(!portal_session_away() && asks("a5", NULL));
+
+    /* a lock and a user switch: from the very moment they are asked for */
+    static const char *const words[] = { "{\"a\":\"lock\",\"dark\":true}", "{\"a\":\"switch\"}" };
+    for (int i = 0; i < 2; i++) {
+        fake_app = i ? "flatpak:org.example.Switch" : "flatpak:org.example.Lock";
+        mirror_session(words[i]);
+        CHECK(portal_session_away() && !asks("a6", NULL));
+        say(RP_UNDISPLAY, -1);
+        CHECK(!asks("a7", NULL));
+        say(RP_DISPLAY, card);
+        CHECK(asks("a8", NULL));
+    }
+    mirror_session("{\"a\":\"power\",\"p\":\"reboot\"}");       /* another request of the session's */
+    CHECK(!portal_session_away());
+
+    /* lord-sessiond goes: nobody says who is at the screen */
+    close(seat);
+    settle();
+    CHECK(!mirror_has_seat() && portal_session_away());
+    mirror_stop();
+    snprintf(p, sizeof p, "%s/lordos", dir);
+    rmdir(p);
+    rmdir(dir);
+    printf("portal-away-test: %s (%d checks)\n", fails ? "FAILED" : "ok", passes + fails);
+    return fails != 0;
+}
