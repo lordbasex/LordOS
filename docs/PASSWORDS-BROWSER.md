@@ -289,7 +289,40 @@ An entry may have several addresses and fields of its own, as KeePass files have
 `docs/PASSWORDS-KDBX.md`'s matter, not this one's: here an entry is a user name, a password, perhaps a 2FA code, and a
 list of addresses, and "Always Here" adds one to it.
 
-### Several vaults
+### One browser, one vault (design, not built)
+
+Decided by the maintainer on 2026-12-29, instead of "Several vaults" below: a browser uses one vault, chosen while linking it, and never
+changed. The screens are drawn (`sdk/webpwprompt.jsx`, `apps/passwords/Browsers.jsx`, `tests/passwords_onevault_scene`); **nothing of the
+server is written, and the text below waits for his yes**. The screens go to no other branch before that.
+
+**The text for `AGENTS.md` (V2):**
+
+> A browser (each profile is one) is linked to one vault, chosen by the person in `lord-server`'s own question while linking, and never
+> changed: another one means unlinking and linking again with the six digits. `lord-server` asks that browser's questions only of that
+> vault's `lord-vault`, through its own channel, never of two, and never opens it by itself. The browser is told only the name LordOS gave
+> it, never that there are several vaults, nor their names. Which vault each browser uses is kept in LordOS's vault folder outside the
+> encryption: a hash of its key, its name, the vault's mark, the date. A browser is answered only if it is in that file and also in the
+> vault's own sealed list. When a vault opens, and before it answers any browser, `lord-server` gives it the numbers that are still in the
+> file, and it deletes the others from its list. Unlinking counts at once, also with the vault locked, and cuts a login being given. A new
+> password set in Passwords seals the list again; if that fails or is cut, those browsers are left out, and the new password is never held
+> up by it.
+
+**A hostile chosen vault** can learn the addresses where that browser asks and the user and password typed there to be saved, show made-up
+accounts, give a wrong password, and say that something is already kept. Nothing of another vault or of a browser linked elsewhere.
+
+**Limits:** a small file from before an unlink, put back before that vault is next opened, links the browser again; so does restoring both
+files from a backup of before. A small file that is lost or can't be read leaves every browser out. A link never travels to another
+computer, nor to the same vault added again (a new mark). A password set in another program ends its links.
+
+**To do when it is approved:**
+- the principal vault gets a mark too, renewed when another file takes its place and kept when it is moved;
+- a failure of `web-links` is an error with a retry, never the empty page; "Unlink" that fails says so, and the row goes only once
+  `lord-server` has answered;
+- the code that reads `with` and `apart` goes (never released): a list that has them gives access to nothing;
+- renaming; the card for a locked vault watches that vault and not the principal; the other languages;
+- an e2e against the real `lord-vault` for all this, besides the scene.
+
+## Several vaults
 
 With one vault nothing here is seen. With more (`PASSWORDS-VAULTS.md`):
 
