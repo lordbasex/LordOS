@@ -87,7 +87,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [UNLOCK-METHODS.md](UNLOCK-METHODS.md) | Design, not built: password only, security key only, or both, with several keys and the recovery key, in Safes, Passwords and Backups |
 | [SAFES-YUBIKEY-TEST.md](SAFES-YUBIKEY-TEST.md) | The procedure to try a real YubiKey on a safe, and the results of the first tries |
 | [LOGIN-KEY.md](LOGIN-KEY.md) | Signing in to the account with a security key, alone or with the password: approved design, not built |
-| [PASSWORDS-BROWSER.md](PASSWORDS-BROWSER.md) | Passwords in the browsers: LordOS's own extension and its connector (stage 1, in development, nothing installed), who can ask for what, and what is still to be approved |
+| [PASSWORDS-BROWSER.md](PASSWORDS-BROWSER.md) | Passwords in the browsers: LordOS's own extension, how Passwords installs it, and its connector (in development), who can ask for what, and what is still to be approved |
 | [COMPLIANCE.md](COMPLIANCE.md) | Licence compliance, the SBOM, and the standards our processes align with |
 | [SOURCE-OFFER.md](SOURCE-OFFER.md) | The written offer for the source of the GPL programs in the images, and each image's list of source packages |
 | [../SECURITY.md](../SECURITY.md) | How to report a vulnerability |

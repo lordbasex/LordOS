@@ -65,7 +65,7 @@ As chaves privadas do E-mail ficam em um cofre pequeno próprio do LordOS, entã
 
 ## No seu navegador (em desenvolvimento)
 
-Uma extensão própria do LordOS preenche, salva e atualiza suas contas no Chromium, no Google Chrome e no Firefox. Ela não foi publicada, e nada é instalado ainda nos seus navegadores. A ideia é que o navegador nunca tenha o seu cofre:
+Uma extensão própria do LordOS preenche, salva e atualiza suas contas no Chromium, no Google Chrome e no Firefox. Ela ainda não foi publicada. Você vai instalá-la em Senhas → Navegadores e sites, com um botão para cada navegador; sem esse clique nada é instalado. Funciona em páginas https. A ideia é que o navegador nunca tenha o seu cofre:
 
 - você vincula cada navegador uma vez, com seis dígitos que o LordOS mostra;
 - na primeira vez para cada conta em cada site, e de novo depois que o cofre é bloqueado, o LordOS pergunta em uma janela própria que nenhuma página consegue cobrir;

@@ -81,7 +81,7 @@ the vault key and never parses the vault. The UI gets just what it shows:
 
 **Browsers** (in development; `PASSWORDS-BROWSER.md`): a browser linked by the person asks through `lord-pwproxy` and a socket of `lord-server`,
 which draws the questions; `lord-vault` (`webfill.c`, `webmatch.c`) matches the address and gives that one login. It has no way to list the
-vault.
+vault. The page installs LordOS's extension in Chromium, Google Chrome and Firefox ESR.
 
 ### The UI runs in its own sandboxed process (app mode)
 

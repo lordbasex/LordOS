@@ -180,6 +180,21 @@ its signature cover it too. See [COMPLIANCE.md](COMPLIANCE.md).
 The whole release process (changelog, tag, build, SBOM, signing and `gh release create`) is in
 [RELEASING.md](RELEASING.md).
 
+### The browser extension
+
+(In development; `docs/PASSWORDS-BROWSER.md`, "Installing from Passwords".) LordOS's Passwords extension reaches Chromium and Google Chrome as
+a CRX3 package signed with **a key of its own** (RSA 2048), which decides its id, `jdkpbifmlakdgfakopchnlcdolcaldka`. Whoever has it can
+publish as us, so it is kept with the release keys, on the maintainer's machine only.
+
+- **It signs once for each content, not at each build:** `tools/release/sign-extension.sh KEY.pem` says what it is going to sign (id, version,
+  pages, permissions, the hash of every file), waits for "yes", signs and checks the result with the public half, the `key` of
+  `assets/browser/passwords/manifest.json`. The signature is `assets/browser/passwords.sig.json`, in the repository.
+- **A new content needs a new version** in that manifest, or it isn't signed: the browsers only replace a package for a higher one.
+- **Every build** (`npm run build`) puts the package together from the files and checks it. The same files give the same bytes. Not signed,
+  changed after or signed with another key: there is no package, and `REQUIRE_SIGNED_CODE=1 tools/iso/mkdeb.sh` stops.
+- Firefox ESR takes the folder from a system folder of root's, without a signature.
+- Tests make keys of their own (`server/tests/passwords_ext_test.mjs`).
+
 ## Verified system code (0.8.2)
 
 The `.lpk` signing above covers apps installed by the user (for now only LordOS's own). LordOS's **own** code — the desktop,
@@ -197,6 +212,7 @@ development tree), lists the size and SHA-256 of every file LordOS runs as JavaS
 | `themes/<theme>/assets/aquarium/*.glb` | (in development, the desktop cube) the Cube theme's fish models: lord-server reads them only through `codesig_load` (`server/src/cube/aquarium.c`, our glTF reader), so they are listed like code, in `lordos-themes`' manifest; only that folder and only `.glb` (docs/CUBE.md) |
 | `themes/<theme>/theme.bundle.js` | the shell, the SDK, the React runtime and **every native app** (they are bundled into each theme), for `default` (Flow) and `greeter` (the login screen); since 0.8.9.6.3 Classic, Workspaces and Luna are listed by the `lordos-themes` package's own manifest instead (below, "Package manifests") |
 | `assets/app-host.bundle.js` | React + SDK of isolated app processes (`lord-server --app <id>`) |
+| `assets/browser/passwords/**`, `assets/browser/passwords.crx`, `.json` | (in development) LordOS's own extension for the browsers, which read it themselves: listed so that a changed file shows, not because lord-server loads it (below, "The browser extension") |
 | `assets/sysapps/<id>/app.js` | system apps that run as their own sandboxed process (Passwords; Mail, Calendar, Contacts and Reminders since 0.8.2; System Information's Sandbox Probe `sysprobe` in 0.8.5) |
 
 ```json

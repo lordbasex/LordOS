@@ -2059,3 +2059,11 @@ This step records what the work after 0.8.9.6.3-beta needs (the whole map is in
   and `linux-headers-amd64` (both by the package), `python3-pil` for the test pictures, and the kernel's own `vivid` as the
   computer's camera (`/etc/modules-load.d/vivid.conf`; `options vivid n_devs=1 vid_cap_nr=0`).
 - **Build:** nothing new.
+
+## Step — Passwords' extension in real browsers, on a VM of its own (2026-12-29)
+
+- **Test VM (not one of the shared ones, deleted afterwards):** Debian 13.8 with `chromium`, `chromium-l10n`, `firefox-esr`,
+  `firefox-esr-l10n-es-ar`, `publicsuffix`, `google-chrome-stable` (Google's signed repository), and for the pictures and the keyboard
+  `xvfb`, `openbox`, `xdotool`, `imagemagick`, `x11-utils`; `nodejs`, `python3`, `openssl`, `zip`, `unzip`, `curl`, `gpg`, `locales`.
+- **LordOS itself:** `publicsuffix` is a new dependency of the package, and is in the ISO.
+- **Build:** nothing new.

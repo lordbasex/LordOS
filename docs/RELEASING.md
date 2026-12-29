@@ -78,6 +78,9 @@ The releases page is the project's public changelog: every release is documented
      (`assets/hwreport/snapshot.json.sig`, same key and format), which ships in its own package, `lordos-hwdata`
      (below); `REQUIRE_SIGNED_CODE=1 tools/iso/mkdeb-hwdata.sh` refuses an unsigned one or one whose signature
      doesn't verify with `lordos-release.pub.pem`.
+   - (In development) Before `npm run build`, if `assets/browser/passwords` changed since it was last signed: raise its `version` and run
+     `tools/release/sign-extension.sh <the extension's key>`, then commit `assets/browser/passwords.sig.json` ([SIGNING.md](SIGNING.md), "The
+     browser extension"). Without it `mkdeb.sh` stops.
    - Send the tree, with both files, to the build VMs (never the key). Build lord-server as a release:
      `sh tools/upscale/fetch-ncnn.sh && sh tools/tts/fetch-audiocpp.sh && sh tools/stt/fetch-whispercpp.sh && make -C server
      RELEASE=1` (it only runs code signed with the release key, with no development mode). The three pinned sources first,
