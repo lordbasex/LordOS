@@ -1642,8 +1642,9 @@ static void c_points(void) {
     char folder[3][PATH_MAX];
     int all = 0;
     for (size_t c = 0; c < sizeof changes / sizeof *changes; c++) {
+        enum { POINTS = 2000 };                 /* more than there are: a backup asks at each file whether it goes on */
         int k = 1, made = 0;
-        for (; k < 400; k += stride) {
+        for (; k < POINTS; k += stride) {
             set_mode(1, FINE);
             CHECK(WAIT(work == W_NONE && !chk_of && !nlooks, 20), "%s at point %d: everything ends", changes[c].name, k);
             sh("rm -rf '%s'/d[023]/LordOS-Backups; find '%s'/d1/LordOS-Backups/* -mindepth 1 -maxdepth 1 -name '2*' -exec rm -rf {} +; printf '%s %d' > '%s/Docs/a.txt'; printf '%s %d' > '%s/Pics/b.txt'", T, T, SECRET, k, H, SECRET, k, H);
@@ -1686,7 +1687,7 @@ static void c_points(void) {
             if (!hit) break;
         }
         if (!c) all = k;
-        CHECK(k > 20 && k >= all / 2 && k < 400, "%s: every point was tried (%d of %d)", changes[c].name, k, all);
+        CHECK(k > 20 && k >= all / 2 && k < POINTS, "%s: every point was tried (%d of %d)", changes[c].name, k, all);
         printf("    %-38s at %3d points, %3d encrypted ones read back\n", changes[c].name, (k + stride - 1) / stride, made);
     }
     CHECK(!set_jobs("[]") && WAIT(!slots() && no_secrets(), 10), "and no key is left");

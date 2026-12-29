@@ -53,7 +53,7 @@ static void on_point(const char *what) {
     if (open_) bk_gate.may = always;            /* (nothing is asked: how it was before) */
     if (atomic_fetch_add(&points, 1) + 1 != at_point) return;
     BkGate mine_ = bk_gate;
-    bk_gate = (BkGate){ NULL, NULL };           /* the change is the window's, not this thread's */
+    bk_gate = (BkGate){ 0 };                    /* the change is the window's, not this thread's */
     char *d = dest_json(one_id, path_now, strrchr(dir_now, '/') + 1, kind_now, 1, "manual");
     job_of_dests(one_job, to == TO_ONLY ? d : "", change_err, sizeof change_err);
     free(d);
