@@ -85,6 +85,7 @@ Um cofre em um `.kdbx` pode pedir as duas, todas as vezes: a senha e um toque em
 - **O que isso custa, dito antes de você escolher:** nenhum outro programa de senhas conhece esta forma do LordOS, então eles, e os telefones, abrem esse cofre só com a chave de recuperação. Guarde-a bem. Nunca é o que se oferece primeiro.
 - **Se um cofre deixa de pedir as duas,** ou aparece uma chave que você não adicionou, um computador que já o conhecia avisa antes de você digitar qualquer coisa. Até você dizer que foi você, dá para olhar e nada é salvo nele.
 - **As janelas conhecem sua chave:** se está conectada, se tem PIN ou não tem, com um botão para colocar um. Não leem nenhum número de série.
+- **Uma chave que você guarda em outro lugar continua servindo** depois de trocar a senha, a chave de recuperação ou suas chaves: não é preciso tocá-la. Se uma foi perdida ou roubada, *Remover esta chave* a deixa de fora.
 - **A chave de recuperação pode ser trocada** quando você quiser, e é dito o que a antiga ainda abre.
 - **O que ninguém pode evitar:** uma cópia anterior do arquivo continua abrindo com o que a abria antes.
 

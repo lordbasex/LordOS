@@ -85,6 +85,7 @@ Una bóveda en un `.kdbx` puede pedir las dos, cada vez: la contraseña y un toq
 - **Lo que cuesta, dicho antes de elegir:** ningún otro programa de contraseñas conoce esta forma de LordOS, así que ellos, y los teléfonos, abren esa bóveda solo con la clave de recuperación. Guardala bien. Nunca es lo primero que se ofrece.
 - **Si una bóveda deja de pedir las dos,** o aparece una llave que no agregaste, una computadora que ya la conocía lo dice antes de que escribas nada. Hasta que digas que fuiste vos, podés mirar y no se guarda nada en ella.
 - **Las ventanas conocen tu llave:** si está conectada, si tiene PIN o no tiene, con un botón para ponerle uno. No leen ningún número de serie.
+- **Una llave que guardás en otro lado sigue sirviendo** después de cambiar la contraseña, la clave de recuperación o tus llaves: no hace falta tocarla. Si perdiste una o te la robaron, *Quitar esta llave* la deja afuera.
 - **La clave de recuperación se puede cambiar** cuando quieras, y se dice qué abre todavía la anterior.
 - **Lo que nadie puede evitar:** una copia anterior del archivo se sigue abriendo con lo que la abría entonces.
 

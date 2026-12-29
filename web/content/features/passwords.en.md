@@ -85,6 +85,7 @@ A vault in a `.kdbx` can ask for both, every time: the password, and a touch of 
 - **What it costs, said before you choose:** no other password program knows this way of LordOS's, so they, and phones, open that vault only with the recovery key. Keep it well. It is never what is offered first.
 - **If a vault stops asking for both,** or a key you never added shows up, a computer that knew it says so before you type anything. Until you say that it was you, you can look and nothing is saved in it.
 - **The sheets know your key:** whether it is plugged in, has a PIN or has none, with a button to give it one. They read no serial number.
+- **A key you keep somewhere else goes on working** after you change the password, the recovery key or your keys: you aren't asked to touch it. If one was lost or stolen, *Remove this key* leaves it out.
 - **The recovery key can be replaced** whenever you want, and what the old one still opens is said.
 - **What nobody can prevent:** a copy of the file from before still opens with what opened it then.
 
