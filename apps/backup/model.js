@@ -187,8 +187,10 @@ export function destView(c, d, st, now) {
   if (d.state === 'failed') return FULL.includes(d.last?.error) ? v('full', 'bad') : v('failed', 'bad');
   if (d.state === 'nosource') return v('nosource', 'warn');
   if (wasStopped(d)) return v('stopped', 'off');
-  if (!d.lastOk) return v('never', 'off');
-  if (d.late) return v('late', 'warn');
+  // the first of all may lack a folder of a disk that isn't there: there is one, and it isn't a complete one
+  const less = placesLeft(d, c?.job).length > 0 && d.last?.ok === 1 && d.last.when > 0;
+  if (!d.lastOk && !less) return v('never', 'off');
+  if (d.late && d.lastOk) return v('late', 'warn');
   if (d.last && d.last.when && (d.last.errors > 0 || (d.last.missing || []).length || (d.last.machinesStarted || []).length || placesLeft(d, c?.job).length)) return v('partial', 'warn');
   return v('ok', 'ok');
 }

@@ -658,5 +658,9 @@
   "restore.awayTitle": "The disk of “{name}” isn't connected",
   "restore.awayBody": "Connect it and try again, or choose another folder to put it in.",
   "restore.awayOk": "Choose a folder…",
-  "restore.pickInto": "Choose where to put “{name}”"
+  "restore.pickInto": "Choose where to put “{name}”",
+  "notify.partialTitle": "Backup incomplete",
+  "notify.partialBody": "Not everything was copied. Open Backups to see what is missing.",
+  "notify.emptyTitle": "A folder that you back up is empty",
+  "notify.emptyBody": "It had files before. Its last copy is kept. Open Backups and say whether it has moved."
 }

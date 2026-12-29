@@ -65,7 +65,7 @@ export function lineOf(v, d) {
   if (v.key === 'copying' || ((v.key === 'paused' || v.key === 'battery') && v.pct !== null)) return tr(`backup.line.${v.key}`) + (v.pct === null ? '' : `, ${formatNumber(v.pct, 0)} %`);
   if (v.key === 'stopped' && d.next > nowSec()) return tr('backup.line.stoppedNext', { when: when(d.next) });
   if (v.key === 'away' && v.days) return tr('backup.line.awayDays', { count: formatNumber(v.days, 0), plural: v.days });
-  if (v.key === 'ok' || v.key === 'late' || v.key === 'partial') return tr(`backup.line.${v.key}`, { when: when(d.lastOk) });
+  if (v.key === 'ok' || v.key === 'late' || v.key === 'partial') return tr(`backup.line.${v.key}`, { when: when(v.key === 'partial' ? d.last.when : d.lastOk) });
   return tr(`backup.line.${v.key}`);
 }
 

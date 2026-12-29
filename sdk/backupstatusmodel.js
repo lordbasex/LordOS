@@ -40,11 +40,19 @@ export const isCopying = (x) => !PHASES[((x && x.progress) || {}).phase];
 // The person stopped the last one, and there has been no good one since
 export const wasStopped = (x) => !!x && !!x.last && x.last.ok === -1 && num(x.last.when) > num(x.lastOk);
 
+// Folders of other disks that the last backup didn't copy (docs/BACKUP-JOBS.md 17.4): [{ n, state, why: 'away'|'lost'|'refused'|'empty', copied }].
+// x: a destination, or the status, which is the one of its first destination
+export const placesLeft = (x) => { const l = (x && x.places) || (x && x.jobs && x.jobs[0] && x.jobs[0].dests && x.jobs[0].dests[0] && x.jobs[0].dests[0].places); return Array.isArray(l) ? l.filter((p) => p && p.why) : []; };
+// …or a machine that was turned on while it was copied: the last one isn't told as a whole one
+export const isShort = (x) => placesLeft(x).length > 0 || !!(x && x.last && Array.isArray(x.last.machinesStarted) && x.last.machinesStarted.length);
+export const asksPlace = (x) => placesLeft(x).some((p) => p.why === 'empty');
+
 // What the glyph shows. mode:
 //   running   a backup is copying: the arrow turns (pct: 0–100 once the size is known, else null)
 //   paused    a backup waits (the person paused it, or the computer runs on battery): still, no badge
 //   busy      Backups restores, deletes a backup, opens encrypted backups or is stopping: still, no badge
-//   error     the last backup failed, the chosen disk is not connected or encrypted backups wait for the passphrase:
+//   error     the last backup failed, the chosen disk is not connected, encrypted backups wait for the passphrase, or a
+//             folder that had files is empty and Backups asks about it:
 //             still, with the badge
 //   idle      everything else (no destination chosen yet is idle too: the menu says it)
 export function backupItemState(s, st, appThere = true) {
@@ -67,7 +75,7 @@ export function backupItemState(s, st, appThere = true) {
   if (state === 'restoring' || state === 'deleting' || state === 'unlocking') { out.mode = 'busy'; return out; }
   const failed = lastFailed(st);
   const missing = isMissing(st);
-  if (failed || missing || state === 'locked') { out.mode = 'error'; out.badge = true; }
+  if (failed || missing || state === 'locked' || asksPlace(st)) { out.mode = 'error'; out.badge = true; }
   return out;
 }
 
@@ -107,6 +115,9 @@ export function backupMenu(st) {
   else if (!st.dest) lines.push({ key: 'backup.item.noDest' });
   else if (st.checking) lines.push({ key: 'backup.checking' });
   else if (missing) lines.push({ key: 'backup.destMissing' });
+  if (state === 'nosource') lines.push({ key: 'backup.state.nosource' });
+  else if (asksPlace(st)) lines.push({ key: 'backup.state.asks' });
+  else if (isShort(st)) lines.push({ key: 'backup.state.partial' });
   if (lastFailed(st)) lines.push({ key: 'backup.item.failed' });
   else if (state === 'idle' && wasStopped(st)) lines.push({ key: 'backup.state.stopped' });
   const lastOk = num(st.lastOk);
@@ -114,7 +125,7 @@ export function backupMenu(st) {
   if (st.dest && (lastOk > 0 || !st.checking)) lines.push(lastOk > 0 ? { key: 'backup.lastOk', when: lastOk } : { key: 'backup.never' });
   const next = num(st.next);
   if (st.dest && next > 0 && state === 'idle' && !missing) lines.push({ key: 'backup.next', when: next });
-  const canStart = state === 'idle' && !!st.dest && !missing;
+  const canStart = (state === 'idle' || state === 'nosource') && !!st.dest && !missing;
   return { lines, action: { kind: 'now', disabled: !canStart } };
 }
 

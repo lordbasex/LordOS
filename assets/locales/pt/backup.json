@@ -658,5 +658,9 @@
   "restore.awayTitle": "O disco de “{name}” não está conectado",
   "restore.awayBody": "Conecte-o e tente de novo, ou escolha outra pasta para colocá-la.",
   "restore.awayOk": "Escolher uma pasta…",
-  "restore.pickInto": "Escolha onde colocar “{name}”"
+  "restore.pickInto": "Escolha onde colocar “{name}”",
+  "notify.partialTitle": "A cópia ficou incompleta",
+  "notify.partialBody": "Nem tudo foi copiado. Abra Cópias de segurança para ver o que faltou.",
+  "notify.emptyTitle": "Uma pasta das suas cópias está vazia",
+  "notify.emptyBody": "Antes ela tinha arquivos. A última cópia dela é mantida. Abra Cópias de segurança e diga se ela mudou de lugar."
 }

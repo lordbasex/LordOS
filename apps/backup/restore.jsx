@@ -188,10 +188,12 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, onPick, onBeside, icon 
                       <View style={{ width: 20, alignItems: 'center' }}>
                         {it.dir ? <FolderGlyph size={18} color={on ? '#ffffff' : undefined} /> : it.link ? <Text style={{ fontSize: 13, color: dimFg }}>↪</Text> : <FileGlyph color={dimFg} />}
                       </View>
-                      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                        <Text style={{ fontSize: 13, color: on ? '#fff' : th.text, textAlign: 'start', ...clip }}>{it.place ? apart(it.place.name) : it.name}</Text>
-                        {it.place ? <Text style={{ fontSize: 12, color: dimFg, textAlign: 'start', ...clip }}>{[tr('backup.restore.placeOf', { path: apart(it.place.path) }), it.place.state === 'kept' ? tr('backup.restore.placeKept', { when: when(it.place.copied) }) : ''].filter(Boolean).join(' · ')}</Text> : null}
-                      </View>
+                      {it.place ? (
+                        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                          <Text style={{ fontSize: 13, color: on ? '#fff' : th.text, textAlign: 'start', ...clip }}>{apart(it.place.name)}</Text>
+                          <Text style={{ fontSize: 12, color: dimFg, textAlign: 'start', ...clip }}>{[tr('backup.restore.placeOf', { path: apart(it.place.path) }), it.place.state === 'kept' ? tr('backup.restore.placeKept', { when: when(it.place.copied) }) : ''].filter(Boolean).join(' · ')}</Text>
+                        </View>
+                      ) : <Text style={{ flex: 1, minWidth: 0, fontSize: 13, color: on ? '#fff' : th.text, textAlign: 'start', ...clip }}>{it.name}</Text>}
                       <Text style={{ width: 80, fontSize: 12, color: dimFg, whiteSpace: 'nowrap', textAlign: 'end' }}>{it.dir ? '' : formatBytes(it.size)}</Text>
                       {!narrow ? <Text style={{ width: 150, fontSize: 12, color: dimFg, whiteSpace: 'nowrap', textAlign: 'end' }}>{when(it.mtime)}</Text> : null}
                     </View>];

@@ -658,5 +658,9 @@
   "restore.awayTitle": "El disco de “{name}” no está conectado",
   "restore.awayBody": "Conectalo y probá de nuevo, o elegí otra carpeta donde dejarla.",
   "restore.awayOk": "Elegir una carpeta…",
-  "restore.pickInto": "Elegí dónde dejar “{name}”"
+  "restore.pickInto": "Elegí dónde dejar “{name}”",
+  "notify.partialTitle": "La copia quedó incompleta",
+  "notify.partialBody": "No se copió todo. Abrí Copias de seguridad para ver qué faltó.",
+  "notify.emptyTitle": "Una carpeta de tus copias está vacía",
+  "notify.emptyBody": "Antes tenía archivos. Su última copia se conserva. Abrí Copias de seguridad y decí si se movió."
 }

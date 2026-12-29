@@ -14,7 +14,7 @@
 //
 // Texts are not made here: a text is { key, vars }, and a var may be a text too, { error: a code }, { at: seconds },
 // { pct } or { days }. backup.js (backupSay) puts them into words.
-import { backupItemState, backupMenu, phaseOf, wasStopped } from './backupstatusmodel.js';
+import { backupItemState, backupMenu, phaseOf, wasStopped, placesLeft, asksPlace, isShort } from './backupstatusmodel.js';
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -48,12 +48,13 @@ function namer(config) {
     for (const d of list(j.dests)) seen.set(diskLabel(d.path), (seen.get(diskLabel(d.path)) || 0) + 1);
     for (const d of list(j.dests)) {
       const disk = diskLabel(d.path), last = String(d.path || '').split('/').filter(Boolean).pop();
-      dests.set(d.id, { ...d, label: seen.get(disk) > 1 && last !== disk ? `${disk} › ${last}` : disk });     // two folders of one disk
+      dests.set(d.id, { ...d, sources: list(j.sources), label: seen.get(disk) > 1 && last !== disk ? `${disk} › ${last}` : disk });     // two folders of one disk
     }
   }
   return {
     job: (id, i = 0) => { const j = jobs.get(id); return j && j.name ? j.name : id === '00000000' ? say('personal') : say('job', { n: i + 1 }); },
     disk: (id) => { const d = dests.get(id); return d && d.label ? d.label : say('disk'); },
+    place: (id, n) => { const p = list(dests.get(id) && dests.get(id).sources).find((x) => x && x.n === n); return p ? String(p.path || '').split('/').filter(Boolean).pop() || p.path : say('disk'); },
     interval: (id) => { const d = dests.get(id); return d ? d.interval : ''; },
   };
 }
@@ -99,13 +100,17 @@ function destLine(d, st, names, now, lateSince) {
     return { tone: d.late ? 'alarm' : 'away', text: days > 0 ? say('awayDays', { count: days }) : say('away') };
   }
   if (d.state === 'failed' || failed) return { tone: 'alarm', text: last.error ? say('failed', { error: { error: last.error } }) : say('failedPlain') };
+  if (asksPlace(d)) return { tone: 'alarm', text: { key: 'backup.line.asks' } };
+  if (d.state === 'nosource') return { tone: 'warn', text: { key: 'backup.line.nosource' } };
   if (d.checking && !when) return { tone: 'none', text: say('checking') };     // it may have some: not "no backups yet"
   if (wasStopped(d)) return { tone: 'none', text: num(d.next) > now ? { key: 'backup.line.stoppedNext', vars: { when: { at: d.next } } } : { key: 'backup.line.stopped' } };
   if (isLate(d, now, lateSince)) return { tone: 'alarm', text: when ? say('overdue', { when: { at: when } }) : say('overdueNever') };
   if (d.available == null) return { tone: 'none', text: say('checking') };
   if (d.check && d.check.state === 'done' && num(d.check.clear) + num(d.check.empty) > 0) return { tone: 'warn', text: say('unprotected') };
-  if (!when) return { tone: 'none', text: say('never') };
-  const missing = list(last.missing);
+  const left = placesLeft(d);
+  if (!when && !(left.length && last.ok === 1)) return { tone: 'none', text: say('never') };
+  const missing = [...list(last.missing), ...left.map((p) => names.place(d.id, p.n))];
+  if (left.length && last.ok === 1) return { tone: 'warn', text: missing.length === 1 ? say('missingOne', { name: missing[0], when: { at: num(last.when) } }) : say('missingMany', { count: missing.length, when: { at: num(last.when) } }) };
   if (last.ok === 1 && num(last.errors) > 0) return { tone: 'warn', text: say('someFiles', { count: last.errors, when: { at: when } }) };
   if (last.ok === 1 && missing.length) return { tone: 'warn', text: missing.length === 1 ? say('missingOne', { name: missing[0], when: { at: when } }) : say('missingMany', { count: missing.length, when: { at: when } }) };
   const auto = ['hourly', 'daily', 'weekly'].includes(names.interval(d.id)) && !st.off && !d.late;
@@ -239,7 +244,7 @@ export function noticeStep(m0, prev, st, { config = null, now = Date.now() / 100
     const mine = now0.filter((d) => d.id in base);
     const result = (d) => {
       const l = d.last || {};
-      if (num(l.when) && num(l.when) !== base[d.id] && l.ok === 1) return 'ok';
+      if (num(l.when) && num(l.when) !== base[d.id] && l.ok === 1) return many && isShort(d) ? 'bad' : 'ok';
       if (num(l.when) && num(l.when) !== base[d.id] && l.ok === 0) return 'bad';
       if (many && (['locked', 'refused'].includes(d.state) || isAway(d))) return 'bad';
       return '';
@@ -253,9 +258,9 @@ export function noticeStep(m0, prev, st, { config = null, now = Date.now() / 100
       for (const d of bad) tell(d, d.state === 'locked' ? 'locked' : isAway(d) ? (d.late ? 'late' : 'away') : code(why(d)));
       if (!many) {
         const d = mine[0], l = d.last;
-        notices.push(good.length ? { kind: 'done', title: { key: 'backup.notify.doneTitle' }, body: { key: 'backup.notify.doneBody', vars: { count: l.files, size: { bytes: l.bytes } } }, sound: false } : failedNotice(d));
+        notices.push(good.length && isShort(d) ? { kind: 'failed', title: { key: 'backup.notify.partialTitle' }, body: { key: 'backup.notify.partialBody' } } : good.length ? { kind: 'done', title: { key: 'backup.notify.doneTitle' }, body: { key: 'backup.notify.doneBody', vars: { count: l.files, size: { bytes: l.bytes } } }, sound: false } : failedNotice(d));
       } else {
-        const lines = [...bad.map((d) => say('notice.badLine', { ...who(d), what: destLine(d, st, names, now, null).text })), ...(bad.length ? [] : good.map((d) => say('notice.goodLine', who(d))))];
+        const lines = [...bad.map((d) => say('notice.badLine', { ...who(d), what: isShort(d) && !asksPlace(d) ? { key: 'backup.notify.partialBody' } : destLine(d, st, names, now, null).text })), ...(bad.length ? [] : good.map((d) => say('notice.goodLine', who(d))))];
         const body = lines.slice(0, 3);
         if (lines.length > 3) body.push(say('more', { count: lines.length - 3 }));
         notices.push({ kind: bad.length ? 'failed' : 'done', body, ...(bad.length ? null : { sound: false }),
@@ -266,7 +271,7 @@ export function noticeStep(m0, prev, st, { config = null, now = Date.now() / 100
 
   for (const d of now0) {
     const l = d.last || {};
-    if (ended(d) && l.ok === 1) { const t = m.told[d.id]; m.told[d.id] = { ...(t && t.locked ? { locked: true } : null), ...(t && t.check ? { check: true } : null) }; }
+    if (ended(d) && l.ok === 1) { const t = m.told[d.id]; m.told[d.id] = { ...(t && t.locked ? { locked: true } : null), ...(t && t.check ? { check: true } : null), ...(t && t.empty && asksPlace(d) ? { empty: true } : null) }; }
     else if (!d.late && !isAway(d) && told(d, 'late')) { m.told[d.id] = { ...m.told[d.id] }; delete m.told[d.id].late; }
     if (d.state === 'locked' && !told(d, 'locked') && !quiet.has(d.id)) {
       tell(d, 'locked');
@@ -277,6 +282,11 @@ export function noticeStep(m0, prev, st, { config = null, now = Date.now() / 100
     if (d.check && d.check.state === 'done' && num(d.check.clear) + num(d.check.empty) > 0 && !told(d, 'check')) {
       tell(d, 'check');
       notices.push({ kind: 'check', title: many ? say('notice.unprotected', who(d)) : { key: 'backup.check.title' }, body: { key: 'backup.check.what' } });
+    }
+    // a folder of another disk that had files and has none: said once, for all the destinations of its job, and without its name (a notice may be read by others)
+    if (asksPlace(d) && !told(d, 'empty')) {
+      for (const x of now0) if (x.job === d.job) tell(x, 'empty');
+      notices.push({ kind: 'asks', title: { key: 'backup.notify.emptyTitle' }, body: { key: 'backup.notify.emptyBody' } });
     }
     if (quiet.has(d.id)) continue;
     const cause = code(why(d)) || 'failed';
