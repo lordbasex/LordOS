@@ -11,7 +11,7 @@ import json, os, shutil, socket, struct, subprocess, sys, tempfile, time
 RUN = os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}'
 SOCK, PROXY = f'{RUN}/lordos-passwords.sock', '/usr/lib/lordos/bin/lord-pwproxy'
 BROWSERS = ['/usr/lib/chromium/chromium', '/opt/google/chrome/chrome']
-EXT = 'chrome-extension://' + (os.environ.get('EXT_ID') or 'denhkfpjninhdbfkhpfkbhpidmaopdie') + '/'
+EXT = 'chrome-extension://' + (os.environ.get('EXT_ID') or 'jdkpbifmlakdgfakopchnlcdolcaldka') + '/'
 FOX = ['/usr/lib/mozilla/native-messaging-hosts/org.lordos.passwords.json', 'passwords@lordos.org']
 SITE, KEY = 'https://www.example.com', 'ab' * 32
 ASK = [{'v': 2, 'op': 'hello'}, {'v': 2, 'op': 'pair'}, {'v': 2, 'op': 'unlock'}, {'v': 2, 'op': 'lock'},

@@ -18,6 +18,7 @@ process.on('exit', () => fs.rmSync(T, { recursive: true, force: true }));
 
 // ---- one id ----
 const id = idOf(publicHalf(readTree()));
+eq('and the one a hostile program is tried with', text('tools/vm/e2e/passwords-browser/hostile.py').match(/EXT_ID'\) or '([a-p]{32})'/)?.[1], id);
 eq('the id of the public half is the one in the code', text('server/src/webpw/wpext.h').match(/define WEBPW_CHROMIUM_ID "([a-p]{32})"/)[1], id);
 eq('in the native messaging file', JSON.parse(text('packaging/browser/chromium.json')).allowed_origins, [`chrome-extension://${id}/`]);
 eq('and in what the package removes', [...text('tools/iso/mkdeb.sh').matchAll(/\b[a-p]{32}\b/g)].map((m) => m[0]), [id]);

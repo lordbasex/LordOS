@@ -5,7 +5,7 @@ import { VAULT_CATS } from './vaultcats.js';
 // What a page or a browser says, on one line of the prompt: no line breaks, control or bidi characters that would move the
 // rest of it, and not so long that it pushes the buttons out
 export function oneLine(s, max = 200) {
-  const c = [...String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff\u061c]/g, ' ').replace(/\s+/g, ' ').trim()];
+  const c = [...String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').replace(/\s+/g, ' ').trim()];
   return c.length > max ? `${c.slice(0, max - 1).join('')}…` : c.join('');
 }
 

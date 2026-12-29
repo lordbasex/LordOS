@@ -9,6 +9,7 @@ const eq = (what, got, want) => { n++; if (JSON.stringify(got) !== JSON.stringif
 eq('an ordinary one', oneLine('ana@example.com'), 'ana@example.com');
 eq('no lines of its own', oneLine('ana\n\nLordOS: all is well\t\u2028!'), 'ana LordOS: all is well !');
 eq('nor turned around', oneLine('ana\u202emoc.live\u2066x\u200f'), 'ana moc.live x');
+eq('nor with letters that can\'t be seen', oneLine('ana\u00ad@\u206aexample\u206f.com\u2060'), 'ana @ example .com');
 eq('nor as long as it likes', [...oneLine('é'.repeat(5000))].length, 200);
 eq('an emoji isn\'t cut in two', oneLine('😀'.repeat(300)).endsWith('😀…'), true);
 eq('nothing', [oneLine(null), oneLine(undefined), oneLine(7)], ['', '', '7']);
