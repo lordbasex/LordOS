@@ -357,6 +357,10 @@ void   text_mem_stats(size_t *n, size_t *bytes);                         /* memo
  * image_ext_done (argb NULL: failed); *created says it was just made and its pixels must be asked for */
 Image *image_get_ext(const char *key, int *created);
 void   image_ext_done(const char *key, int w, int h, const uint32_t *argb);
+/* its maker gave no answer: asked for again after waits[] ms, a limited number of times (image.c) */
+void   image_ext_late(const char *key, double now, const int *waits, int nwaits);
+const char *image_ext_again(double now);
+double image_ext_wait(double now);
 void   image_size(const Image *img, int *w, int *h);
 const uint32_t *image_ready_px(const Image *img, int *w, int *h);   /* decoded pixels, NULL until then */
 Image *image_pixels(Image *img, int w, int h, const uint8_t *rgba);

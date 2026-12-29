@@ -36,6 +36,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Icons left blank until the end of the session on a busy computer:** an SVG icon that lord-media didn't draw within three seconds, because the disk or the processor was busy, was taken for a bad file and never asked for again, also after
+  closing its window and opening it. Now it is asked for again by itself, up to four times over six minutes, and only a file that lord-media refuses is given up at once. A file made to hang it can't keep it busy (docs/MEDIA.md,
+  "SVG icons"; `build/svgicon-test`).
 - **半角/全角 on a Japanese keyboard switches the input source (#675)**, as ⌃⌥Space does, over LordOS's apps and Linux ones, with two
   or more input sources. Not tried on a real Japanese keyboard yet.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
