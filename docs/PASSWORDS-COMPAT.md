@@ -84,7 +84,7 @@ KeePass 2 didn't show that code any more. The form from before is in the item's 
 | Two programs with it open at once; power cuts at each write | PASSWORDS-KDBX.md 7 and 13 |
 | A lock file or a temporary of another program beside it is not read, changed or removed. Of these programs only kpcli was seen to leave a lock file | `build/vkdbx-test v3` |
 
-Run it again: `sh server/tests/kdbxw_cli.sh` with `keepassxc-cli` installed (133 of 133), and `make -C server test`.
+Run it again: `sh server/tests/kdbxw_cli.sh` with `keepassxc-cli` installed (140 of 140), and `make -C server test`.
 
 ## 3. The key: KeePassXC's YubiKey mode
 
@@ -205,7 +205,7 @@ No udev rule: no program of the person's can open that interface.
 | Frames: slow, no touch, empty slot, lies, pulled out | `build/otpkey-test` (771), a YubiKey in software |
 | No other command and no other ioctl | `build/otpkey-test`, `build/otpkey-box-test` (604,172 refused, 2 let through) |
 | For whom it is asked, and which interface it is | `build/brokerotp-test` (154) |
-| Everything above in a vault, with failures at every step | `build/vkdbx-test yk` |
+| Everything above in a vault, with failures at every step | `build/vkdbx-test yk` (542) |
 | The kernel's own hidraw, the lending and the revoking, and a vault opened with all of LordOS's programs | `tests/otplend_vm.sh` (25 and 29), in a virtual machine with a virtual key |
 | **A real YubiKey, KeePassXC's window, a phone** | **Not yet** |
 
