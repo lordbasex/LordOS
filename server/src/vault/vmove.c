@@ -277,6 +277,28 @@ static int ids_of(const Vj *j, const char *key, Id **out) {
     return got;
 }
 
+/* Other items take a field from one of these by its UUID, or one of these from another: that is lost with the change of file, so it is said before, and
+ * nothing is given until the person says so ("refs":true). 1: it was answered */
+static int refs_said(Chan *c, uint32_t rid, Vault *v, const Move *x) {
+    Id by[20];
+    int has = 0, n = kmap_refs(kd_doc(v), (const Id *)x->id, x->cnt, by, 20, &has);
+    if (n < 0) { reply_err(c, rid, "memory"); return 1; }
+    if (x->copy) n = 0;                                      /* the one they look for stays */
+    if (!n && !has) return 0;
+    VjB r;
+    vb_init(&r);
+    vb_open(&r, '{');
+    vb_ks(&r, "error", "refs");
+    vb_ki(&r, "count", n);
+    vb_ki(&r, "has", has);
+    vb_key(&r, "by");
+    vb_open(&r, '[');
+    for (int i = 0; i < n && i < 20; i++) { char h[33]; hexs(by[i], h); vb_sep(&r); vb_str(&r, h); }
+    vb_close(&r, ']');
+    vb_close(&r, '}');
+    reply(c, rid, &r);
+    return 1;
+}
 static void op_give(Chan *c, uint32_t rid, const Vj *j, Vault *v) {
     mv_end(0, "pipe");                                       /* one asked for before: this one is what the person wants now */
     Move x = { .n = (unsigned)vj_getn(j, 0, "n", 0), .copy = vj_getb(j, 0, "copy", 0) };
@@ -287,6 +309,7 @@ static void op_give(Chan *c, uint32_t rid, const Vj *j, Vault *v) {
     x.head = sm_alloc(40);
     x.cnt = x.fd >= 0 ? ids_of(j, "ids", &x.id) : -1;
     if (x.cnt > 0 && !x.copy && kd_fixed(v)) { why = "read-only"; x.cnt = -1; }
+    if (x.cnt > 0 && v->k && !vj_getb(j, 0, "refs", 0) && refs_said(c, rid, v, &x)) { close(x.fd); sm_free(x.head); free(x.id); return; }
     if (x.cnt > 0 && (!(x.sum = calloc((size_t)x.cnt, sizeof *x.sum)) || !x.head || vc_random(x.head, 32))) { why = "memory"; x.cnt = -1; }
     if (x.cnt > 0 && !pack(v, x.id, x.cnt, x.head, &d, x.sum, &why)) {
         why = "memory";
@@ -323,8 +346,9 @@ static void give_done(Move *x) {
 /* ---- what arrives ---- */
 
 /* the id it gets here: the same one each time the same thing is moved here, so that a move that was cut and is asked for again finds
- * it. A copy, a new one for each press, and the same one if that press is tried again. -1: no random bytes for it */
-static int new_id(const char *into, const Id from, const uint8_t what[16], int copy, const char *again, Id out) {
+ * it. A copy, a new one for each press, and the same one if that press is tried again. turn: the ones before were deleted here for good. -1: no random
+ * bytes for it */
+static int new_id(const char *into, const Id from, const uint8_t what[16], int copy, const char *again, unsigned turn, Id out) {
     if (copy && !again[0]) return vc_random(out, 16);
     const char *of = copy ? "LordOS: an item that was copied" : "LordOS: an item that was moved";
     crypto_blake2b_ctx h;
@@ -333,6 +357,7 @@ static int new_id(const char *into, const Id from, const uint8_t what[16], int c
     crypto_blake2b_update(&h, from, 16);
     crypto_blake2b_update(&h, what, 16);
     if (copy) crypto_blake2b_update(&h, (const uint8_t *)again, strlen(again));
+    if (turn) crypto_blake2b_update(&h, (const uint8_t *)&turn, sizeof turn);
     crypto_blake2b_final(&h, out);
     return 0;
 }
@@ -388,17 +413,18 @@ static int lv_bring(Vault *v, KdbxDoc *d, const VModel *m, const Id *id, const I
     return 0;
 }
 
-/* The items as they are on the disk now, each one's sum with that key. 0 only if every one of them is there */
+/* The items as they are on the disk now, each one's sum with that key. 0 only if every one of them is there, and not in the Trash (1): what the
+ * save joined may have deleted it, and the vault it comes from keeps its own */
 static int on_disk(Vault *v, const Id *as, int n, const uint8_t key[32], Id *sum) {
     VModel m;
-    int bad = 1;
+    int bad = -1;
     char h[33];
     if (v->k) {
         if (!kd_in_place(v) || kmap_load(&m, kd_doc(v))) return -1;
         bad = 0;
-        for (int i = 0; i < n && !bad; i++) { hexs(as[i], h); const VEntry *e = vm_find(&m, h); bad = !e || sum_doc(key, kd_doc(v), e, sum[i]); }
+        for (int i = 0; i < n && !bad; i++) { hexs(as[i], h); const VEntry *e = vm_find(&m, h); bad = !e || sum_doc(key, kd_doc(v), e, sum[i]) ? -1 : e->trash != 0; }
         vm_free(&m);
-        return bad ? -1 : 0;
+        return bad;
     }
     int fd = v->placed ? vp_peek() : openat(vault_dirfd, v->file, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     size_t len = 0, pn = 0;
@@ -410,7 +436,7 @@ static int on_disk(Vault *v, const Id *as, int n, const uint8_t key[32], Id *sum
     if (f && vf_parse(f, len, &d.h) == VF_OK) {
         if (vf_read_body(f, len, &d.h, v->vk, &plain, &pn) == VF_OK && !vm_load(&m, (const char *)plain, pn)) {
             bad = 0;
-            for (int i = 0; i < n && !bad; i++) { hexs(as[i], h); const VEntry *e = vm_find(&m, h); bad = !e || kmap_sum(key, e, NULL, of_vault, &d, sum[i]); }
+            for (int i = 0; i < n && !bad; i++) { hexs(as[i], h); const VEntry *e = vm_find(&m, h); bad = !e || kmap_sum(key, e, NULL, of_vault, &d, sum[i]) ? -1 : e->trash != 0; }
             vm_free(&m);
         }
         sm_free(plain);
@@ -418,7 +444,7 @@ static int on_disk(Vault *v, const Id *as, int n, const uint8_t key[32], Id *sum
     }
     sm_free(f);
     if (fd >= 0) close(fd);
-    return bad ? -1 : 0;
+    return bad;
 }
 
 /* The parcel's header is only what pack writes: its key is random, so its derivation is one round, and a header that asks for another
@@ -515,9 +541,16 @@ static void take_done(Move *x) {
         if (vault_hex(e->id, from[i], 16) || kmap_rest(&d, from[i], rest, &w)) { why = "corrupt"; break; }
         if (!v->k) { lost |= w; if (w && x->part) left = NULL; }        /* an .lvault has no place for that: nothing is saved, and it is said */
         if (kmap_sum(nokey, e, left, of_doc, &d, what) || kmap_sum(head, e, left, of_doc, &d, want[i])) { why = "corrupt"; break; }
-        if (new_id(into, from[i], what, copy, x->again, as[i])) { why = "random"; break; }
-        hexs(as[i], h);
-        const VEntry *have = vm_find(&v->m, h);
+        /* never the id of one that was deleted for good: another program, or another computer, would take this one away too */
+        const VEntry *have = NULL;
+        unsigned turn = 0;
+        do {
+            if (new_id(into, from[i], what, copy, x->again, turn, as[i])) { why = "random"; break; }
+            hexs(as[i], h);
+            have = vm_find(&v->m, h);
+        } while (!have && v->k && kmap_buried(kd_doc(v), as[i]) && ++turn < 1000);
+        if (!why && turn == 1000) why = "corrupt";
+        if (why) break;
         if (have && !have->trash && !(v->k ? sum_doc(nokey, kd_doc(v), have, here) : kmap_sum(nokey, have, NULL, of_vault, v, here)) && !memcmp(here, what, 16)) { cnt++; continue; }    /* it had arrived */
         /* it had, and was changed since: both. Never with the id of the one that is here: it would be brought over it */
         if ((have || (v->k && kdbxw_find(kd_doc(v), "Entry", as[i]))) && vc_random(as[i], 16)) { why = "random"; break; }
@@ -544,7 +577,11 @@ static void take_done(Move *x) {
         }
     } else if (!why && kd_waits(v)) vault_save(v);           /* it had arrived, and was waiting for the file */
     STEP("saved");
-    if (!why) saved = !kd_waits(v) && !on_disk(v, as, cnt, head, sum);
+    if (!why) {
+        int r = kd_waits(v) ? -1 : on_disk(v, as, cnt, head, sum);
+        saved = !r;
+        if (r > 0) why = "different";
+    }
     /* what is on the disk has all that came, or nothing is said to be here: neither goes from there, nor is a copy said to be made */
     if (saved) for (int i = 0; i < cnt; i++) if (memcmp(sum[i], want[i], 16)) why = "different";
     STEP("read-back");

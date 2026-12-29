@@ -401,7 +401,7 @@ int vault_create(Vault *v, int type, const VFactors *f, const VKdf *kdf, const c
     struct stat st;
     if ((v->exists || !fstatat(vault_dirfd, v->file, &st, AT_SYMLINK_NOFOLLOW) || errno != ENOENT)) return VF_EEXIST;
     VHeader h;
-    vf_header_new(&h);
+    if (vf_header_new(&h) != VF_OK) return VF_ERANDOM;
     uint8_t *vk = sm_alloc(32);
     if (!vk) return VF_ENOMEM;
     if (vc_random(vk, 32)) { sm_free(vk); return VF_ERANDOM; }

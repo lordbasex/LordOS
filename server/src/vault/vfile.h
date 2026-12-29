@@ -110,8 +110,8 @@ int  vf_save(int dirfd, const char *name, VHeader *h, const uint8_t vk[32], cons
 /* Same but to an already open fd (exporting a copy): no .bak and no rename. */
 int  vf_write_fd(int fd, VHeader *h, const uint8_t vk[32], const uint8_t *plain, size_t plen, const VAttOut *atts, int natts);
 
-/* New header (random id). */
-void vf_header_new(VHeader *h);
+/* New header (random id). VF_ERANDOM: the system gave no random bytes, and it has none. */
+int  vf_header_new(VHeader *h);
 /* BLAKE2b-256 of a key file. */
 void vf_keyfile_hash(const uint8_t *data, size_t len, uint8_t out[32]);
 /* New recovery key: 40 Crockford base32 characters in 8 groups ("ABCDE-FGHJK-…"). */

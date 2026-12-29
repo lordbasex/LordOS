@@ -21,6 +21,12 @@ export function asks(main) {
   return w.length ? Math.min(...w) : 0;
 }
 
+// their names, three at most
+const takers = (r, entries) => {
+  const l = (r.by || []).map((id) => entries.find((e) => e.id === id)?.title || t('passwords.untitled'));
+  return l.slice(0, 3).join(t('passwords.vaults.partSep')) + (r.count > 3 ? '…' : '');
+};
+
 const PARTS = ['passkey', 'fields', 'icon', 'expires', 'past', 'other'];
 
 export function MoveSheet({ ids, title, onClose }) {
@@ -34,11 +40,12 @@ export function MoveSheet({ ids, title, onClose }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [lost, setLost] = useState(null);                  // what an .lvault can't hold of them (vmove.c): nothing was moved
+  const [refs, setRefs] = useState(null);                  // who takes a field from them, or whether they take one ({REF:…}): nothing was moved
   const [again] = useState(() => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`);
   const dest = vaultOf(to, st), ready = !!dest && dest.open && !gone(dest);
   useEffect(() => {
     let on = true;
-    setThere(null); setLost(null);
+    setThere(null); setLost(null); setRefs(null);
     if (ready) withVault(to, () => reqOf(to, 'status')).then((s) => on && setThere(s.main), () => {});
     return () => { on = false; };
   }, [to, ready]);
@@ -46,13 +53,13 @@ export function MoveSheet({ ids, title, onClose }) {
   const go = async (part) => {
     setErr(''); setLost(null); setBusy(true);
     try {
-      const r = await moveItems(st.cur, to, ids, part || how === 'copy', again, part);
+      const r = await moveItems(st.cur, to, ids, part || how === 'copy', again, part, !!refs);
       await reload();
       loadVaults();
       if (r.waits || r.left) { setErr(V(r.waits ? 'moveWaits' : 'movedPart', { name: titleOf(r.waits ? dest : here), from: titleOf(here), count: r.left })); setBusy(false); return; }
       toast(V(part || how === 'copy' ? 'copied' : 'moved', { name: titleOf(dest) }));
       onClose();
-    } catch (e) { if (e.code === 'part') setLost((e.data?.what || []).filter((k) => PARTS.includes(k))); else setErr(['pipe', 'gone', 'different', 'bad-request', 'vaults-locked'].includes(e.code) ? V('moveCut') : errorText(e.code)); setBusy(false); }
+    } catch (e) { if (e.code === 'refs') setRefs(e.data || {}); else if (e.code === 'part') setLost((e.data?.what || []).filter((k) => PARTS.includes(k))); else setErr(['pipe', 'gone', 'different', 'bad-request', 'vaults-locked'].includes(e.code) ? V('moveCut') : errorText(e.code)); setBusy(false); }
   };
   if (opening) {
     const v = vaultOf(opening.no, st);
@@ -78,9 +85,10 @@ export function MoveSheet({ ids, title, onClose }) {
           {v.open || gone(v) ? <State v={v} /> : <Button small label={V('moveOpen')} onClick={() => open(v.no)} />}
         </View>
       ))}</Group>
-      <RadioGroup value={how} onChange={(v) => { setHow(v); setLost(null); }} options={[['move', V('moveMove')], ['copy', V('moveCopy')]]} />
+      <RadioGroup value={how} onChange={(v) => { setHow(v); setLost(null); setRefs(null); }} options={[['move', V('moveMove')], ['copy', V('moveCopy')]]} />
       {less ? <Warning tone="orange">{V('moveLess', { name: titleOf(dest), from: titleOf(here) })}</Warning> : old ? <Warning tone="orange">{V('moveOld', { name: titleOf(dest) })}</Warning> : null}
       {lost ? <Warning tone="orange">{V('movePart', { name: titleOf(dest), what: lost.map((k) => V(`part_${k}`)).join(t('passwords.vaults.partSep')) })}{'\n'}{V('movePartCopy', { name: titleOf(dest), from: titleOf(here) })}</Warning> : null}
+      {refs && !lost ? <Warning tone="orange">{[refs.count ? V('moveRefs', { from: titleOf(here), count: refs.count, names: takers(refs, st.entries) }) : '', refs.has ? V('moveRefsHas', { from: titleOf(here), name: titleOf(dest) }) : '', V('moveRefsGo')].filter(Boolean).join('\n')}</Warning> : null}
       <Hint>{V('moveHint')}</Hint>
       {err ? <Text style={{ fontSize: 12, color: RED, lineHeight: 17 }}>{err}</Text> : null}
     </Sheet>

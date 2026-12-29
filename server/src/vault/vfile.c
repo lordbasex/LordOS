@@ -239,10 +239,10 @@ static size_t header_bytes(const VHeader *h, uint8_t *out) {
 
 #define HDR_MAX (VF_HDR_FIXED + VF_MAX_SLOTS * (4 + 8 + 8 + 1 + 64 + 12 + 16 + 1 + 255 + 32 + 16 + 1 + 72))
 
-void vf_header_new(VHeader *h) {
+int vf_header_new(VHeader *h) {
     memset(h, 0, sizeof *h);
-    vc_random(h->vault_id, 16);
     h->created = (uint64_t)time(NULL);
+    return vc_random(h->vault_id, 16) ? VF_ERANDOM : VF_OK;
 }
 
 void vf_header_free(VHeader *h) { free(h->atts); h->atts = NULL; h->natts = 0; }
