@@ -238,8 +238,8 @@ account, with what the provider says of it (size, time, its hash if it has one).
   brought already has everything of ours (`copy_has` says no), its bytes become the file here and **nothing is sent**. The
   exception is one that has the same items but an older format, less work for each guess, or no block of our keys (8.2): the
   file here stays, and is sent once. If the same comes back from there a second time, it isn't sent again: *Needs you*.
-- **Before each join** the version of here and the one brought are kept, encrypted, in LordOS's folder (the four of today,
-  KDBX 6.5, and the last two of the account).
+- **Before each join** the version of here is kept, encrypted, in LordOS's folder (the four of today, KDBX 6.5). The one brought isn't kept
+  apart: what it had is in the joined file, and the account has it until ours is sent.
 
 ### 8.2 Case by case
 
@@ -251,18 +251,18 @@ account, with what the provider says of it (size, time, its hash if it has one).
 | Deleted on one, changed on the other | It stays, and it is asked |
 | **The password is another one in the account** | It is asked for, once, as *the password of the file in OneDrive*. Then it is joined. It asks which one stays for both, and proposes the one changed last (`MasterKeyChanged`: LordOS writes it today only when it makes the file, and has to write it at each change); security keys are added again as in KDBX 4.2. Nothing is sent before the answer |
 | The password was changed here | It is sent. The account's old versions still open with the old one, and the sheet of the change says so |
-| **Conflict copies** that a service left beside it | Not opened by itself. The names in that one folder are looked at, and one that starts like the vault's is told, with *Join*: that is when it is read |
+| **Conflict copies** that a service left beside it | Not opened by itself. The names in that one folder are looked at, and one that starts like the vault's is told, with *Join…*: that is when it is read. The file beside it stays there |
 | **Upload cut in half** | It doesn't count as sent until the provider's size and hash, or reading it back, say that it is ours. A file there that is cut or damaged is never joined; it waits, looks again, and then offers to send the one here |
 | **An old version put back in the account** | It is recognised (KDBX 7.2) and not joined, because joining would undo what the person wanted, or bring nothing. It stops and asks: *use that one*, or *send the one of this computer* |
 | **Gone from the account** | The file here stays, always. It isn't sent again by itself: *Send It Again*, or *Only on This Computer*. "Gone" is only when the folder was listed and it isn't in it: an account that doesn't answer isn't that |
 | Account switched off, signed out, removed, or full | "Waiting", with the reason and the button that solves it. Passwords works as always. Removing an account in Settings says which vaults use it |
 | **A phone program saves an older format** | What it holds is joined as always; the format isn't taken from there. This vault keeps its version, its work for each guess and its block of keys, and that is what is sent back: a program that could open it before can open it again. It is told once, because it may be a setting of that program. So a save made elsewhere never leaves the vault easier to guess |
-| This vault is 3.1 and the account's one comes back as 4 | Joined, and **asked before anything is sent**: *convert this one too*, or *keep both in the older version* |
+| This vault is 3.1 and the account's one comes back as 4 | **Asked before anything is joined or sent**: *Join, Same Format* joins it and leaves both in this one's version. To have both in the later one, this vault is converted first, in its settings |
 | What is there isn't a `.kdbx` (a KeePass 1 file, a page of the provider) | Not read as a vault, not replaced. *Needs you* |
 | No network | *Waiting for the Network*, with how many changes wait (21). Signing out of LordOS or turning it off with changes waiting is fine: they are in the file here |
 | First time, and there is a file with that name | It is read first. The same vault: joined. Another one: another name has to be chosen. **It is never replaced** |
 | A second computer | *Add a Vault… → Open a .kdbx* from the account: it is brought here and stays in step |
-| *Stop Using the Cloud…* | The file in the account stays, unless a box, off at first, is marked |
+| *Stop Using the Cloud…* | The file in the account stays. LordOS deletes nothing there, and the sheet says so |
 
 **"Never replace a version that wasn't read", and its limit.** Right before sending, the account is asked again; if what is
 there isn't what was last read, it is brought and joined first. Where the provider gives no hash, the file itself is read and
@@ -311,8 +311,7 @@ nothing new.
 **Written once, used by both** (whoever comes first makes it, in `server/src/cloud/`): send, bring and look at one object of
 an account through the closed table, checked by size and hash; the list of accounts with its states; waiting and trying again
 (5 minutes, 15, an hour); and the words for "signed out", "off", "full". Joining, and what was last read, are only of this.
-Pieces, encryption, and `operations/deletefile` are only of Backups: **this doesn't need to delete anything** except with the
-box of *Stop Using the Cloud…*, which waits for that call to be approved there.
+Pieces, encryption, and `operations/deletefile` are only of Backups: **this doesn't delete anything** in the account.
 
 ## 9. On disk, updating, and going back
 
@@ -666,3 +665,41 @@ that ask for another derivation; and opens another file in the middle of a trans
 **Its tests.** `build/vplaces-test` (each answer, nothing written or dated, a viewer), `tests/defaults_opener_test.mjs` (the path isn't given; an
 agent; the default changed and back), `tests/passwords_vaults_scene` (31 to 35), `tests/settings_defaults_scene`, `build/defaults-test` (the choice in the person's file), and
 `tests/passwords_offer_scene`: two files opened while Passwords isn't running, with the real isolated Passwords, broker and `lord-vault`.
+
+**In step with a file in an account** (stage 5, V5, `feat/vault-cloud-2`).
+
+| Piece | Where |
+|---|---|
+| What comes next, from what is here, what is there and what was known: pure, no file and no clock | `vcloudp.c` |
+| One thread for each vault that has an account: looks, sends, brings, waits | `vcloud.c` |
+| One object of an account: looked at, sent and brought through rclone's closed table | `cloud/cloud_object.c` |
+| What came, joined by that vault's own `lord-vault` | `cloud_in` (`vkdbx.c`), over the channel `vplace.c` already had |
+| What Passwords can ask | the verbs `cloud-accounts`, `cloud-on`, `cloud-off`, `cloud-do` and `cloud-fetch` of `BOP_VAULTS`; only the person at this computer |
+| What is on the screen | `apps/passwords/Cloud.jsx`: in *File and copies*, in the bar over the list, and in *Add a Vault…* |
+
+- **Three who don't trust each other.** `lord-server` moves encrypted bytes and never has a key. `lord-vault` has the key, and is given what came as an
+  open file: no path, account or network. Passwords says which account and which file, once, and gets states. So a file made to do harm in
+  the account is read only inside the process of the vault it says it is.
+- **What is sent is what was looked at.** Both ways the file is copied to `lord-server`'s own folder and its SHA-256 taken there; what is sent, and
+  what is written down as sent, are those bytes, whatever happens to the vault's file meanwhile.
+- **An answer is about what was told.** *Use That One* and *Send the One Here* carry the sum of the version the person was told about. If another came
+  since, nothing is done and it is looked at again. The same for what `lord-vault` says it joined.
+- **A join that is cut is made again.** Which one was being joined is written down before (`v-<identity>/joining`), so after a power cut
+  the same file isn't taken for an earlier version.
+- **Whose security keys stay.** Each change of the ways to open leaves a mark in the file (`LordOS_WaysAt`), the revision it was made on. The one
+  who knew the other's change is the later one, so a key taken off on one computer doesn't come back because the other saved. When neither
+  knew of the other's, it is asked.
+- **A password changed here while the account's file, still with the old one, changed too** is asked as well: LordOS can't know that from the file alone. It proposes the
+  one changed last.
+- **While the vault is locked** what came stays in that folder, encrypted, until the vault is opened: the person is told that there are changes to join.
+- **A file that asks for a lot of memory or time** isn't opened by itself, unless this vault asks for as much already.
+- **From an account, on a second computer,** the name of the file is typed: LordOS doesn't show the account's folders here.
+- **Something new for a new vault.** One that goes to an account from the start needs a password that the meter calls *Strong*; for one that exists the
+  sheet says it, and lets go on.
+
+**Its tests.** `build/vcloud-test` (every row of 8.1's table and the record, spoiled too), `build/vcloud-e2e` (the thread, a real vault's
+file and a pretend rclone: no network, signed out, full, cut in half, removed, another vault, an earlier version, changed between looking and sending, links put in the
+way; with `--rclone` and the path of a real one, the same over accounts that are folders of this computer), `vkdbx-test cloud`, `cloud-ways` and `cloud-fail` (what is joined, whose
+keys stay, and a failure or a disk that goes at every step), `build/broker-restrict-test`, `build/fsops-test`, `tests/passwords_cloud_scene`.
+
+**Not tried:** a real account of any provider. Their limits, the names they give to conflict copies and which hash each one tells weren't checked against a real one.

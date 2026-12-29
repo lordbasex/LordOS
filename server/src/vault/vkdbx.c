@@ -1451,7 +1451,7 @@ static int carry_own(const Kd *k, const char *from, char (*pn)[80], int np) {
         unlinkat(vault_dirfd, c[i].from, 0);
     }
     free(c);
-    static const char *const rest[] = { "forget", "mail", "last", "swap", "name", KNOWN, KNOWN_NEXT };
+    static const char *const rest[] = { "forget", "mail", "last", "swap", "name", "joining", KNOWN, KNOWN_NEXT };
     for (size_t i = 0; i < sizeof rest / sizeof *rest; i++) unlinkat(vault_dirfd, own_path(from, rest[i], p, sizeof p), 0);
     return 0;
 }

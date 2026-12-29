@@ -25,6 +25,13 @@ ok(heard.length === 1 && heard[0][0].ev === 'vaults' && heard[0][0].list.vaults.
   w.take([{ id: 0, kind: 'key', vault: 0, data: {} }]);
   ok(heard.length === was + 1 && heard[was][0].ev === 'key', 'lord-server does');
 }
+{
+  const was = heard.length;
+  w.take([{ id: 0, kind: 'evt', vault: 1, data: { ev: 'came', place: { token: 4, name: 'Forged.kdbx', folder: '~' } } }]);
+  ok(heard.length === was, 'a vault can\'t say that one came from an account');
+  w.take([{ id: 0, kind: 'came', vault: 0, data: { error: 'gone' } }]);
+  ok(heard.length === was + 1 && heard[was][0].ev === 'came' && heard[was][0].place.error === 'gone', 'lord-server does');
+}
 const c = w.wait(7, 2), d = w.wait(8, 3);
 w.take([{ id: 0, kind: 'evt', vault: 2, data: { ev: 'crash' } }]);
 ok((await state(c))[1] === 'crash' && (await state(d))[0] === 'waits', 'one that ends fails only what it was asked');
