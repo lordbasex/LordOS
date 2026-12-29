@@ -8,7 +8,7 @@
 // titles, user names and addresses, and a new password is only ever dots. Protected: not in captures, recordings or the
 // remote desktop.
 import { createElement as h, useEffect, useState } from 'react';
-import { View, Text, mainBox } from '@lordos/runtime';
+import { View, Text, mainBox, addListener } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { useLocale, direction } from './i18n.js';
 import { useTheme } from './theme.js';
@@ -61,9 +61,10 @@ function Header({ browser }) {
 
 const boxStyle = (th, width) => ({ width, maxWidth: '94%', maxHeight: '90%', borderRadius: 14, overflow: 'hidden', backgroundColor: th.windowBg, border: `1px solid ${th.separator}`, boxShadow: '0 20px 60px rgba(0,0,0,0.5)' });
 
-// over everything, and nothing under it is pressed
-function Modal({ browser, children }) {
+// over everything, and nothing under it is pressed. Escape is a no; no key is a yes
+function Modal({ q, browser, children }) {
   const th = useTheme();
+  useEffect(() => addListener('keydown', (e) => { if (e.key === 'Escape') answer(q, 'cancel'); }), [q.n]);
   return h(View, { handsDeny: 'never', style: { position: 'absolute', ...mainBox(), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)', zIndex: 100000 } },
     h(View, { protected: true, style: boxStyle(th, 480) }, h(Header, { browser }), h(View, { style: { padding: 20, gap: 12 } }, children)));
 }
@@ -151,19 +152,19 @@ function Pick({ q }) {
   const no = (label, more) => h(Btn, { label, ...more, onClick: () => answer(q, 'cancel') });
   if (!list.length && q.near) {
     const near = oneLine(q.near.host);
-    return h(Modal, { browser },
+    return h(Modal, { q, browser },
       h(Title, { sub: t('passwords.web.near.body') }, t('passwords.web.near.title')),
       h(Addresses, { rows: [[t('passwords.web.youAreAt'), host, extraOf(host, near)], [t('passwords.web.near.yours'), near]] }),
       h(Note, null, t('passwords.web.near.hint')),
       h(Row, null, no(t('passwords.close'), { primary: true })));
   }
   if (!list.length) {
-    return h(Modal, { browser },
+    return h(Modal, { q, browser },
       h(Title, { sub: t(code ? 'passwords.web.empty.code' : 'passwords.web.empty.body', { browser }) }, t('passwords.web.empty.title', { host })),
       h(Row, null, h(Btn, { label: t('passwords.web.openPasswords'), onClick: () => { answer(q, 'cancel'); launchApp('passwords'); } }), no(t('passwords.close'), { primary: true })));
   }
   if (cur) {
-    return h(Modal, { browser },
+    return h(Modal, { q, browser },
       h(Title, { sub: t('passwords.web.other.body') }, t('passwords.web.other.title')),
       h(Login, { l: { ...cur, other: false } }),
       h(Addresses, { rows: [[t('passwords.web.other.kept'), oneLine(cur.host)], [t('passwords.web.youAreAt'), host]] }),
@@ -172,7 +173,7 @@ function Pick({ q }) {
         h(Btn, { label: t('passwords.web.other.always'), final: true, onClick: () => answer(q, 'pick', { id: cur.id, always: true }) }),
         h(Btn, { primary: true, final: true, label: t('passwords.web.other.once'), onClick: () => answer(q, 'pick', { id: cur.id }) })));
   }
-  return h(Modal, { browser },
+  return h(Modal, { q, browser },
     own.length ? h(Title, { sub: own.length > 1 ? t('passwords.web.pick.which') : null }, t(code ? 'passwords.web.pick.code' : 'passwords.web.pick.title', { browser, host }))
       : h(Title, null, t('passwords.web.empty.title', { host })),
     h(ScrollView, { style: { maxHeight: 320 } }, h(View, { style: { gap: 8 } }, own.map((l) => h(Login, { key: l.id, l, on: l.id === sel, onClick: () => setSel(l.id) })),
@@ -195,17 +196,17 @@ function Save({ q }) {
   const never = h(Btn, { plain: true, label: t('passwords.web.save.never'), onClick: () => answer(q, 'never') });
   const anew = (primary, others) => h(Btn, { primary, final: true, label: t(others ? 'passwords.web.save.anew' : 'passwords.web.save.save'), onClick: () => answer(q, 'save') });
   if (q.status === 'same') {
-    return h(Modal, { browser }, h(Title, { sub: t('passwords.web.save.sameBody') }, t('passwords.web.save.same')),
+    return h(Modal, { q, browser }, h(Title, { sub: t('passwords.web.save.sameBody') }, t('passwords.web.save.same')),
       h(Row, null, h(Btn, { primary: true, label: t('passwords.close'), onClick: () => answer(q, 'cancel') })));
   }
   if (!list.length) {
-    return h(Modal, { browser },
+    return h(Modal, { q, browser },
       h(Title, { sub: t('passwords.web.save.body', { browser }) }, t('passwords.web.save.title')),
       h(Login, { l: { user, title: host } }),
       h(Row, null, never, later, anew(true)));
   }
   const which = list.length > 1 || list[0].other;
-  return h(Modal, { browser },
+  return h(Modal, { q, browser },
     h(Title, { sub: t(which ? 'passwords.web.save.whichBody' : 'passwords.web.save.changeBody', { browser, host }) }, t(cur ? 'passwords.web.save.change' : 'passwords.web.save.title')),
     h(ScrollView, { style: { maxHeight: 260 } }, h(View, { style: { gap: 8 } }, list.map((l) => h(Login, { key: l.id, l, on: which && l.id === sel, onClick: which ? () => setSel(l.id) : undefined })))),
     cur ? h(Note, null, t('passwords.web.save.past')) : null,

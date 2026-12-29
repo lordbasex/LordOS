@@ -195,7 +195,7 @@ function askFill(tab, f, l, what, chosen = false) {
   return put(tab, {
     ask: ['confirmFill', f.host], who: l ? [l.user || l.title, l.title] : null,
     notes: f.verdict.place === 'foreign' ? [['insideOther', f.host]] : [],
-    buttons: [{ button: 'cancel', text: 'cancel' }, { button: 'fill', text: l ? 'fill' : 'goOn', main: true }],
+    buttons: [{ button: 'cancel', text: 'cancel' }, { button: 'fill', text: !l ? 'goOn' : what === 'code' ? 'fillCode' : 'fill', main: true }],
   }, { cancel: { do: 'nothing' }, fill: { do: l ? 'fill' : 'pick', frame: f.frame, origin: f.origin, verdict: f.verdict, login: l, what, chosen } });
 }
 
