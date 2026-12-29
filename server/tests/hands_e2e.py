@@ -526,7 +526,7 @@ def trust_dialog():
         no_leak(t, 'Settings\' tree')
         no_leak(a.text('read_window', window_id='desktop'), 'the desktop\'s tree with Settings')
         t = a.text('find', window_id='settings', query='Appearance')
-        a.text('computer', action='left_click', ref=ref(t, r'row "◐ Appearance"'))
+        a.text('computer', action='left_click', ref=ref(t, r'row "Appearance"'))
         time.sleep(1.0)
         # (0.8.9.6.3) a card selects the style into Appearance's hero; its Apply is final: the agent's click is refused,
         # the person's own click (the test hooks) opens the trust dialog
@@ -818,7 +818,7 @@ def theme_switch_cursor():
     try:
         check('"effective":"human"' in a.text('hands_mode', mode='human'), 'hands_mode human')
         t = a.text('find', window_id='settings', query='Appearance')
-        a.text('computer', action='left_click', ref=ref(t, r'row "◐ Appearance"'), mode='machine')
+        a.text('computer', action='left_click', ref=ref(t, r'row "Appearance"'), mode='machine')
         time.sleep(1.0)
         t, r = scroll_find(a, 'Classic', r'(?:clickable|button) "Classic', 'down', mode='machine')
         check(r is not None, 'the Classic card')
@@ -915,7 +915,7 @@ def window_popup():
         a.text('computer', action='type', text='voice')
         time.sleep(0.8)
         t = a.text('read_window', window_id='settings', filter='interactive')
-        a.text('computer', action='left_click', ref=ref(t, r'row "✦ AI"'))
+        a.text('computer', action='left_click', ref=ref(t, r'row "AI"'))
         time.sleep(1.0)
         t = a.text('read_window', window_id='settings', filter='interactive')
         r = ref(t, r'clickable "Voice \d')
@@ -2965,7 +2965,8 @@ def levels():
         a.text('computer', action='left_click', ref=r)
         time.sleep(1.0)
         page = a.text('read_window', window_id='settings', filter='interactive')
-        check(page.count('\n') > nb and 'person-only' in page, f'full: the Network page (person-only) is read without a lent window, and marked ({nb} → {page.count(chr(10))} lines)')
+        whole = a.text('read_window', window_id='settings')          # the mark is on what holds the page's rows, which the short view leaves out
+        check(page.count('\n') > nb and re.search(r'list "[^"\n]*VPN[^"\n]*" \[ref_\d+\] \{[^}\n]*person-only', whole), f'full: the Network page (person-only) is read without a lent window, and marked ({nb} → {page.count(chr(10))} lines)')
         m = re.search(r'\[(ref_\d+)\][^\n]*person-only', page) or re.search(r'person-only[^\n]*\n[^\n]*\[(ref_\d+)\]', page)
         tgl = re.search(r'(?:switch|checkbox|tab|button) "[^"\n]*" \[(ref_\d+)\](?![^\n]*final)[^\n]*', page.split('person-only', 1)[-1])
         if tgl:
@@ -2987,18 +2988,29 @@ def levels():
         a.text('computer', action='type', text='voice')
         time.sleep(0.8)
         t = a.text('read_window', window_id='settings', filter='interactive')
-        r = ref(t, r'row "✦ AI"')
+        r = ref(t, r'row "AI"')
         check(r is not None, 'Settings → Artificial intelligence in the sidebar')
         a.text('computer', action='left_click', ref=r)
         time.sleep(1.2)
-        t = a.text('find', window_id='settings', query='Hands')
-        hr = ref(t, r'"[^"\n]*Hands[^"\n]*"')
-        if not hr:
-            t, hr = scroll_find(a, 'Hands', r'"[^"\n]*Hands[^"\n]*"', 'down')
-        check(hr is not None, 'the Hands card')
+        # Hands' whole group in the menu is the person's (HandsPage.jsx, since 0.8.10.6): not found, not read, black, and not
+        # pressed. The person opens it, with the test hooks' pointer, and then its page is kept too
+        t = a.text('read_window', window_id='settings')
+        last = re.search(r'row "Image" \[ref_\d+\][^\n]*@(\d+),(\d+) (\d+)x(\d+)', t)
+        check(last is not None, 'the AI menu, with the group before Hands\'')
+        check('Hands' not in t and 'No matches' in a.text('find', window_id='settings', query='Hands'), 'full: Hands\' rows in the menu are neither read nor found')
+        hr = last
         if hr:
-            a.text('computer', action='left_click', ref=hr)
+            mx, my = int(last.group(1)) + int(last.group(3)) // 2, int(last.group(2)) + int(last.group(4))
+            shots = png_rgb(a.png())
+            sc = shots[0] / 1280
+            dark = [y for y in range(my + 4, my + 230, 8) if max(shots[2][int(y * sc)][int(mx * sc) * 3:int(mx * sc) * 3 + 3]) < 8]
+            check(len(dark) >= 10, f'full: and black in the screenshot ({len(dark)} of 29 points)')
+            gy = my + 14 + 29 * 2                            # under the group's title: its second row
+            c = a.call('computer', action='left_click', coordinate=[mx, gy])
+            check(c.get('isError') and kind(c) == 'person-only', f'full: a click on one of them is refused, kind person-only ({c["content"][0]["text"][:70]})')
+            click(a, mx, gy)
             time.sleep(1.2)
+            check('{selected}' not in '\n'.join(l for l in a.text('read_window', window_id='settings').split('\n') if '"Voice"' in l), 'the person\'s click opens it')
             page = a.text('read_window', window_id='settings')
             check('Let an AI agent use this computer' not in page and 'Action log' not in page and 'What each agent may do' not in page, 'full: Hands\' own page is not read (its switch, levels and log)')
             if wm_:
