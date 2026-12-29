@@ -151,12 +151,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     review.
 
   - **Folders and files on other disks, in the engine** (stage 1b, docs/BACKUP-JOBS.md 17). In development: the settings and the window don't offer it yet.
-    A job can have folders and files that aren't in the home, in the three kinds of backup. They are only read.
+    A job can have folders and files that aren't in the home, in the three kinds of backup. They are only read: nothing is ever made or changed there.
     - When one's disk isn't there, or is taken out in the middle, the new backup has its last copy, whole, and says from which day it is. It is
       never a mix of two days. A backup never says that it copied something that it didn't.
     - A folder that is suddenly empty isn't taken for right: its last copy goes on until the person answers.
     - While a disk is away, the last backup that has it isn't thinned out, also where there are no links (exFAT, FAT).
+    - A virtual machine on another disk that is turned on while it is being copied keeps its earlier copy, and the backup says so.
     - Restoring writes where this computer's settings say, and never where the disk says.
+  - No app can read or copy Backups' own folder in the home (`~/.local/share/lordos/backup`). Only writing there was refused. It has this computer's
+    signing keys and the names of what the encrypted backups have. The folder is new in this version.
   - A folder whose listing the disk cuts short with an error is told as an error. It was taken for a shorter folder, in the home too. An error isn't
     counted twice any more (once by the count and once by the copy).
   - A running machine whose last disks can't be carried over whole into a new encrypted backup is told as an error. It was silent. And with only a folder of

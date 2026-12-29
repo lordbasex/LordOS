@@ -511,7 +511,7 @@ static int use_ids(int bdir, char (*ids)[BK_ID_LEN], int max) {
 /* ---- what there was before: an index in the home ---- */
 /* <state>/index: "LordOS index 2\nid ID\nuse SHA256\n" and the segments, whose text is in <state>/seg/<sha256>. index.next is what a run is writing, and `part`
  * what the interrupted ones did (its segments needn't be in order); `pieces` what those finished; `bad` what a check found wrong; `roots` the sources;
- * `places` what the last backup, and each earlier one that has something to tell, said of its outside sources: "ID + JSON\n", with - for one that hasn't */
+ * `places` what the last backup, and each earlier one that has something to tell, said of its outside sources: "ID JSON\n" */
 static const char IDX[] = "LordOS index 2\nid ";
 static int index_read(int st, const char *name, char id[BK_ID_LEN], uint8_t use[32], Segs *out) {
     size_t n;
@@ -615,7 +615,7 @@ struct BkStore {
     int why;                            /* what stopped a seal: 1, -1, -2, -3 */
     int broken, resumed, clean;         /* clean: nothing of an interrupted run was there when this one began */
     const char *const *rels; int nrels; uint8_t *kinds;
-    char *said; int notable;            /* bst_say */
+    BkSaid *said; int nsaid, *ns, nns;  /* bst_say */
 };
 
 static int fail(BkStore *s) { int r = no_room(errno) ? -2 : -3; if (r == -3) s->broken = 1; return r; }
@@ -1139,6 +1139,7 @@ static void store_free(BkStore *s) {
     free(s->l);
     free(s->kinds);
     free(s->said);
+    free(s->ns);
     int f[] = { s->mfd, s->data, s->bdir, s->st, s->segd };
     for (size_t i = 0; i < sizeof f / sizeof *f; i++) if (f[i] >= 0) close(f[i]);
     free(s);
@@ -1241,47 +1242,73 @@ static void roots_put(BkStore *s) {
     roots_free(&r);
     roots_free(&w);
 }
-void bst_say(BkStore *s, const char *text, int notable) {
+void bst_say(BkStore *s, const BkSaid *said, int n, const int *ns, int nns) {
     free(s->said);
-    s->said = strdup(text);
-    s->notable = notable;
+    free(s->ns);
+    s->said = malloc((size_t)(n + 1) * sizeof *said);
+    s->ns = malloc((size_t)(nns + 1) * sizeof *ns);
+    s->nsaid = s->said ? n : 0;
+    s->nns = s->ns ? nns : 0;
+    if (s->nsaid) memcpy(s->said, said, (size_t)n * sizeof *said);
+    if (s->nns) memcpy(s->ns, ns, (size_t)nns * sizeof *ns);
 }
-/* one line of `places`: its id, whether it is to be kept, its text up to the end. 0 */
-static int say_in(In *i, char id[BK_ID_LEN], int *keep, const char **p, size_t *n) {
+/* one line of `places`: its id and its text up to the end. 0 */
+static int say_in(In *i, char id[BK_ID_LEN], const char **p, size_t *n) {
     const char *e = i->p < i->e ? memchr(i->p, '\n', (size_t)(i->e - i->p)) : NULL;
-    if (!e || text(i, ' ', id, BK_ID_LEN) || !bk_id_valid(id) || i->p + 2 > e || (i->p[0] != '+' && i->p[0] != '-') || i->p[1] != ' ') return -1;
-    *keep = i->p[0] == '+';
-    *p = i->p + 2;
+    if (!e || text(i, ' ', id, BK_ID_LEN) || !bk_id_valid(id)) return -1;
+    *p = i->p;
     *n = (size_t)(e - *p);
     i->p = e + 1;
     return 0;
 }
-/* this backup's, and those of the earlier ones that are still there and have something to tell */
-static void say_put(BkStore *s) {
+static void say_line(Buf *w, const char *id, const BkSaid *v, int n) {
+    char *t = bk_places_text(v, n);
+    if (t) { adds(w, id); adds(w, " "); add(w, t, strcspn(t, "\n")); adds(w, "\n"); }
+    free(t);
+}
+/* The lines there are, but for the places that aren't of ns; the backups that aren't there any more (bdir; -1: not looked at), id's and, once there is a later one, those that
+ * have nothing to tell; then id's new one */
+static int say_put(int st, int bdir, const int *ns, int nns, const char *id, const BkSaid *said, int nsaid) {
     size_t n, k;
-    char *b = whole(s->st, "places", FILE_READ, &n), id[BK_ID_LEN], name[BK_ID_LEN + 8];
+    char *b = whole(st, "places", FILE_READ, &n), of[BK_ID_LEN], name[BK_ID_LEN + 8];
     const char *p;
-    int keep;
+    BkSaid *v = b ? malloc(BK_PLACES * sizeof *v) : NULL;
+    int r = 0;
     Buf w = { 0 };
     adds(&w, "");
-    if (b) for (In i = { b, b + n }; i.p < i.e && !say_in(&i, id, &keep, &p, &k);) {
-        snprintf(name, sizeof name, "%s.use", id);
-        if (!keep || !strcmp(id, s->id) || faccessat(s->bdir, name, F_OK, AT_SYMLINK_NOFOLLOW)) continue;
-        addf(&w, "%s + ", id);
-        add(&w, p, k);
-        adds(&w, "\n");
+    if (v) for (In i = { b, b + n }; i.p < i.e && !say_in(&i, of, &p, &k);) {
+        snprintf(name, sizeof name, "%s.use", of);
+        if ((id && !strcmp(of, id)) || (bdir >= 0 && faccessat(bdir, name, F_OK, AT_SYMLINK_NOFOLLOW))) continue;
+        int c = bk_places_parse(p, k, bk_id_time(of), v, BK_PLACES), m = 0, tell = !id;
+        for (int q = 0; q < c; q++) {
+            int in = 0;
+            for (int j = 0; j < nns; j++) in |= ns[j] == v[q].n;
+            if (!in) continue;
+            tell |= v[q].state != BKS_COPIED;
+            v[m++] = v[q];
+        }
+        if (m && tell) say_line(&w, of, v, m);
     }
-    if (s->said) { addf(&w, "%s %c ", s->id, s->notable ? '+' : '-'); add(&w, s->said, strcspn(s->said, "\n")); adds(&w, "\n"); }
-    if (!w.bad && w.n) file_put(s->st, "places", w.p, w.n); else if (b) del(s->st, "places");         /* (one that is of an older backup than the last says nothing) */
+    if (nsaid) say_line(&w, id, said, nsaid);
+    if (w.bad) r = -1;
+    else if (w.n) r = file_put(st, "places", w.p, w.n);
+    if (b && (r || !w.n)) r = del(st, "places");       /* rather nothing than what isn't so any more */
     free(b);
+    free(v);
     free(w.p);
+    return r;
+}
+int bst_places_forget(const BkSealed *k, const int *ns, int nns) {
+    int st = k->state ? open(k->state, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) : -1, r = st < 0 ? 0 : say_put(st, -1, ns, nns, NULL, NULL, 0);
+    if (st >= 0) close(st);
+    return r;
 }
 int bst_places_hint(const BkSealed *k, const char *id, BkSaid *out, int max) {
-    int st = k->state ? open(k->state, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) : -1, r = -1, keep;
+    int st = k->state ? open(k->state, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) : -1, r = -1;
     size_t n = 0, c;
     char *b = st < 0 ? NULL : whole(st, "places", FILE_READ, &n), of[BK_ID_LEN];
     const char *p;
-    if (b) for (In i = { b, b + n }; i.p < i.e && !say_in(&i, of, &keep, &p, &c);) if (!strcmp(of, id)) r = bk_places_parse(p, c, bk_id_time(id), out, max);
+    if (b) for (In i = { b, b + n }; i.p < i.e && !say_in(&i, of, &p, &c);) if (!strcmp(of, id)) r = bk_places_parse(p, c, bk_id_time(id), out, max);
     free(b);
     if (st >= 0) close(st);
     return r;
@@ -1364,7 +1391,7 @@ static int finish(BkStore *s, uint64_t files, uint64_t bytes, Use *u) {
         del(s->st, "bad");
         sweep_segs(s->segd, &s->segs);
     }
-    if (s->st >= 0) { roots_put(s); say_put(s); }
+    if (s->st >= 0) { roots_put(s); say_put(s->st, s->bdir, s->ns, s->nns, s->id, s->said, s->nsaid); }
 out:
     free(text.p); free(list.p); free(use.p); free(idx.p); free(pieces.p);
     return r;

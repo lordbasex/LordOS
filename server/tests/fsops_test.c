@@ -1018,6 +1018,10 @@ static void secret_copy(void) {
     path(a, ".local/state/lordos/hands/actions.log"); CHECK(fsops_secret(a) && !fsops_readable(a));
     path(a, ".local/share/lordos/ime/learned"); CHECK(fsops_secret(a) && !fsops_readable(a));
     path(a, ".local/share/lordos/ime/learned.tmp"); CHECK(fsops_secret(a) && !fsops_readable(a));
+    /* Backups' signing keys, and what each encrypted backup has: neither read nor copied */
+    path(a, ".local/share/lordos/backup"); CHECK(fsops_secret(a) && !fsops_readable(a));
+    path(a, ".local/share/lordos/backup/index-1a2b/places"); CHECK(fsops_secret(a) && !fsops_readable(a));
+    path(a, ".local/share/lordos/backup-notes"); CHECK(!fsops_secret(a) && fsops_readable(a));
     path(a, ".local/state/ordinary.txt"); CHECK(!fsops_secret(a) && fsops_readable(a));
     path(a, ".local/share/lordos/ime/SKK-JISYO.L"); CHECK(!fsops_secret(a) && fsops_readable(a));
     path(a, ".local/share/lordos/ime/learned-notes"); CHECK(!fsops_secret(a) && fsops_readable(a));

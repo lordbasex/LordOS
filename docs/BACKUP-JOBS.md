@@ -1070,8 +1070,10 @@ folder with nothing in it, its last copy had something, and `empty` doesn't say 
 - **Thinning.** While a place isn't being copied, the last backup that has it isn't deleted, whatever its age and however little room there is.
 - **A machine** may be the place itself (`…/Work.lordvm`): `name` tells it. `LordOS-Backups`, by whatever capitals, is never entered inside a place.
 - **A source is only read.** In the home, a machine that has no `lock` yet is given one, so that it can't be started while it is copied. On another disk none is
-  made: a lock that is there is taken, and if one appears while the machine is copied, it was started, and that copy counts as an error. The test compares the
-  whole of the other disks before and after each backup: names, dates, permissions and inodes.
+  made (the maintainer's rule, 2026-12-29: nothing is ever made or changed there). A lock that is there is taken. If one appears while the machine is copied, it
+  was started: the run goes over it again, and if it is still running its earlier copy goes on. That is an error of that backup, told in plain words
+  (`vm_started`, `vm_started_names`): "it was turned on while it was being copied; it's tried again in the next one". The test compares the whole of the other
+  disks before and after each backup: names, dates, permissions and inodes.
 - **`lost+found`** at the top of a place is left out when only root can read it: it would be an error in every backup of a whole disk.
 
 **Restoring.** `.lordos-places` is never restored as a folder, nor `places.json`. `to` says where each `n` goes: `base`, or `base/as`. One that isn't in `to`
@@ -1088,7 +1090,7 @@ restored, whatever else is in its folder: a disk may have been changed by others
 | **What the last backup had isn't known** (the index was lost) | `all_again` asks, as today. If it goes on, a place that is away can't be kept: `BKS_LEFT`, and nothing is thinned out until the index is made again, because which backup has it isn't known |
 | **Had it anything?** | `bst_had`, from the index, for all the places at once and without beginning a backup. An index made again from a backup (`bst_reindex`), perhaps another computer's, says nothing of since when, and then what it has of a place isn't taken for this computer's: `BKS_LEFT` |
 | **`places.json`** | A file of the list like the rest, encrypted. Its date is made from its text, so that an hour in which no place changed doesn't write its segment again |
-| **Since when** | `places.json` is encrypted, and a copy that runs by itself can't read the last one. So its text is also kept beside the index, in the person's home (`~/.local/share/lordos/backup/`, 0700, in no backup), for the last backup and for each earlier one that has something to say. The list tells it from there without opening them. **It is a hint:** once a backup is open, what its signed list says is what counts. It is as lasting as the index: without it nothing can be kept either |
+| **Since when** | `places.json` is encrypted, and a copy that runs by itself can't read the last one. So its text is also kept beside the index, in the person's home (`~/.local/share/lordos/backup/`, 0700, in no backup), for the last backup and for each earlier one that has something to say. The list tells it from there without opening them. **It is a hint:** once a backup is open, what its signed list says is what counts. It is as lasting as the index: without it nothing can be kept either. **So the names and paths of the places can be read in the person's home, also when the destination is encrypted.** The file is 0600, `lord.fs` neither reads nor copies that folder for any app (`fsops_secret`), and nothing of it goes to a log or a notice. A place that is taken out of the job leaves every line (`bst_places_forget`, and each backup) |
 | **To get out of an index that was lost** | One backup with every disk there: all is copied again, the index is new, and thinning goes on. Or open the backups once (`bst_reindex`) |
 | **`roots`** | Gets each place, `.lordos-places/<n>`, also when the job takes the whole home, so that thinning knows which backup has it |
 | **A disk that goes away in the middle** | What was finished gets its name (`bst_stop`), and the second time begins from it (`bst_begin`) |

@@ -367,6 +367,8 @@ typedef struct {
         size_t len;                             /* strlen(rel) */
         char rel[PATH_MAX];
     } vm;
+    char *started[BK_VM_NAMES];                 /* the loose ones that were started while they were copied: this pass is over, and the next one finds their lock */
+    int nstarted, redo;
     struct {                                    /* the file being copied */
         int on, busy;                           /* busy: it is an open safe now */
         dev_t dev;
@@ -457,7 +459,7 @@ static int check(Walk *w) {
 }
 
 /* nothing else is done in this pass */
-static int over(Walk *w) { return check(w) || w->fatal || w->lost; }
+static int over(Walk *w) { return check(w) || w->fatal || w->lost || w->redo; }
 /* where rel is read */
 static int src_path(const Walk *w, const char *rel, char *out) {
     if (!w->pl) return pathf(out, PATH_MAX, "%s%s%s", w->src, rel[0] ? "/" : "", rel);
@@ -859,16 +861,23 @@ static int vm_lock(int dfd, int make, int *fd) {
     return 1;
 }
 
+static int was_started(const Walk *w, const char *rel) {
+    for (int i = 0; i < w->nstarted; i++) if (!strcmp(w->started[i], rel)) return 1;
+    return 0;
+}
 static void vm_leave(Walk *w) {
     if (w->vm.lockfd >= 0) { flock(w->vm.lockfd, LOCK_UN); close(w->vm.lockfd); }
     w->vm.lockfd = -1;
     w->vm.on = w->vm.busy = w->vm.loose = 0;
 }
-/* A machine that was copied without its lock: was it started meanwhile (lord-vm makes it then)? Its disks may be of two moments */
-__attribute__((noinline)) static void vm_started(Walk *w, const char *src) {
+/* A machine that was copied without its lock: was it started meanwhile (lord-vm makes it then)? Its disks may be of two moments: they are gone over again,
+ * now with the lock that there is, and if it is running its earlier copy goes on */
+__attribute__((noinline)) static void vm_started(Walk *w, const char *rel, const char *src) {
     char p[PATH_MAX];
     struct stat st;
-    if (w->vm.loose && (pathf(p, sizeof p, "%s/lock", src) || !lstat(p, &st))) w->r->errors++;
+    if (!w->vm.loose || w->stop || (!pathf(p, sizeof p, "%s/lock", src) && lstat(p, &st))) return;
+    if (!was_started(w, rel) && w->nstarted < BK_VM_NAMES && (w->started[w->nstarted] = strdup(rel))) { w->nstarted++; w->redo = 1; }
+    else w->r->errors++;                /* a lock that comes and goes */
 }
 
 /* The walk reached a folder named "*.lordvm" (st: its lstat). 0: an ordinary folder (no machine.json);
@@ -914,6 +923,12 @@ static int vm_enter(Walk *w, const char *rel, const char *as, const char *src, c
         }
     } else if (lk < 0) {
         w->vm.busy = 1;
+        if (was_started(w, rel)) {
+            if (w->r->vm_started < BK_VM_NAMES) snprintf(w->r->vm_started_names[w->r->vm_started], BK_VM_NAME, "%s", name);
+            w->r->vm_started++;
+            w->r->errors++;
+            return 1;
+        }
         w->r->vm_busy++;
         if (w->r->vm_nnames < BK_VM_NAMES) snprintf(w->r->vm_busy_names[w->r->vm_nnames++], BK_VM_NAME, "%s", name);
     }
@@ -1216,7 +1231,8 @@ static void vm_prev_disks(Walk *w, const char *rel, const char *dst, int depth, 
         /* what is there of the interrupted run steps aside: it is taken from there, or it is in the way */
         if (pathf(aside, PATH_MAX, "%s.bkpart~", dst) || rm_tree(aside) || rename(dst, aside) || mkdir(dst, 0700)) { if (!w->stop) w->r->errors++; if (fd >= 0) close(fd); return; }
         w->resumed = 0;
-        if (fd < 0) fd = open(aside, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        /* (not of a machine of a place: it may have been read without its lock, and started) */
+        if (fd < 0 && !(w->pl && w->vm.on && !w->whole)) fd = open(aside, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     }
     if (fd >= 0) { vm_carry(w, fd, dst, rel, depth); close(fd); }
     if (old) { rm_tree(aside); w->resumed = 1; }
@@ -1287,7 +1303,7 @@ static void entry_at(Walk *w, const char *rel, int depth, char *buf) {
         }
         w->resumed = old;
         w->made = 1;
-        if (vm) { vm_started(w, src); vm_leave(w); }
+        if (vm) { vm_started(w, rel, src); vm_leave(w); }
         return;
     }
     mark_here(w, rel);
@@ -1479,6 +1495,34 @@ int bk_places_parse(const char *text, size_t len, time_t at, BkSaid *out, int ma
     }
     json_free(&d);
     return n < 0 ? 0 : n;
+}
+static void quoted(FILE *f, const char *s) {
+    char *clean = malloc(PATH_MAX);
+    if (clean) vm_clean_name(s, clean, PATH_MAX);
+    fputc('"', f);
+    for (const char *c = clean && clean[0] ? clean : "?"; *c; c++) { if (*c == '"' || *c == '\\') fputc('\\', f); fputc(*c, f); }
+    fputc('"', f);
+    free(clean);
+}
+char *bk_places_text(const BkSaid *v, int n) {
+    char *text = NULL;
+    size_t len = 0;
+    FILE *f = open_memstream(&text, &len);
+    if (!f) return NULL;
+    fputs("{\"v\":1,\"places\":[", f);
+    for (int i = 0; i < n; i++) {
+        fprintf(f, "%s{\"n\":%d,", i ? "," : "", v[i].n);
+        if (v[i].state != BKS_COPIED) fprintf(f, "\"state\":\"%s\",\"copied\":%lld,", SAID[v[i].state], (long long)v[i].copied);
+        fputs("\"name\":", f);
+        quoted(f, v[i].name);
+        fputs(",\"path\":", f);
+        quoted(f, v[i].path);
+        fputc('}', f);
+    }
+    fputs("]}\n", f);
+    int bad = ferror(f);
+    if (fclose(f) || bad) { free(text); return NULL; }
+    return text;
 }
 static int no_tick(void *ud, size_t n) { (void)ud; (void)n; return 0; }
 int bk_places_said(const char *machine, const char *id, const uint8_t *key, struct BkView *view, BkSaid *out, int max) {
@@ -1759,7 +1803,7 @@ static void place_walk(Walk *w, int i) {
     else entry(w, rel, 0);
     if (!w->stop && !w->fatal) still_there(w);
     place_off(w);
-    if (w->stop || w->fatal) return;
+    if (w->stop || w->fatal || (w->redo && !w->lost)) return;
     if (w->lost) {
         /* what was read of it isn't it, nor are its errors ones of the backup */
         r->errors = errors;
@@ -1774,38 +1818,26 @@ static void place_walk(Walk *w, int i) {
     p->files = r->files - files; p->bytes = r->bytes - bytes; p->errors = r->errors - errors;
 }
 
-static void quoted(FILE *f, const char *s) {
-    char *clean = malloc(PATH_MAX);
-    if (clean) vm_clean_name(s, clean, PATH_MAX);
-    fputc('"', f);
-    for (const char *c = clean && clean[0] ? clean : "?"; *c; c++) { if (*c == '"' || *c == '\\') fputc('\\', f); fputc(*c, f); }
-    fputc('"', f);
-    free(clean);
-}
 /* .lordos-places/places.json. It isn't a file of the person's: not counted */
 __attribute__((noinline)) static void places_told(Walk *w) {
     static const char rel[] = BK_PLACES_DIR "/places.json";
     BkRun *r = w->r;
     char *text = NULL, dst[PATH_MAX], tmp[PATH_MAX];
-    size_t n = 0;
-    int some = 0, notable = 0, q = -1;
-    FILE *f = open_memstream(&text, &n);
-    if (!f) { r->errors++; return; }
-    fputs("{\"v\":1,\"places\":[", f);
-    for (int i = 0; i < r->nsrcs; i++) {
+    int q = -1, nsaid = 0, nns = 0, ns[BK_PLACES], in = -1;
+    BkSaid *said = calloc(BK_PLACES, sizeof *said);
+    for (int i = 0; said && i < r->nsrcs; i++) {
         const BkPlace *p = &r->places[i];
+        ns[nns++] = r->srcs[i].n;
         if (p->state == BKS_OUT) continue;
-        fprintf(f, "%s{\"n\":%d,", some++ ? "," : "", r->srcs[i].n);
-        if (p->state != BKS_COPIED) { fprintf(f, "\"state\":\"%s\",\"copied\":%lld,", SAID[p->state], (long long)p->copied); notable = 1; }
-        fputs("\"name\":", f);
-        quoted(f, r->srcs[i].name);
-        fputs(",\"path\":", f);
-        quoted(f, r->srcs[i].path);
-        fputc('}', f);
+        BkSaid *s = &said[nsaid++];
+        s->n = r->srcs[i].n;
+        s->state = p->state;
+        s->copied = p->copied;
+        snprintf(s->name, sizeof s->name, "%s", r->srcs[i].name);
+        snprintf(s->path, sizeof s->path, "%s", r->srcs[i].path);
     }
-    fputs("]}\n", f);
-    int bad = ferror(f), in = memfd_create("places", MFD_CLOEXEC);
-    if (fclose(f) || bad || in < 0 || pwrite_all(in, text, n, 0)) { if (in >= 0) close(in); free(text); r->errors++; return; }
+    size_t n = said && (text = bk_places_text(said, nsaid)) ? strlen(text) : 0;
+    if (!n || (in = memfd_create("places", MFD_CLOEXEC)) < 0 || pwrite_all(in, text, n, 0)) { if (in >= 0) close(in); free(text); free(said); r->errors++; return; }
     if (w->bs) {
         /* the same text has the same date, and then nothing is written for it */
         uint32_t h = 2166136261u;
@@ -1814,7 +1846,7 @@ __attribute__((noinline)) static void places_told(Walk *w) {
         while ((q = bst_same(w->bs, rel, &st)) != 1 && more_room(w, q, ROOMY)) {}
         if (!q) while (more_room(w, q = bst_file(w->bs, rel, &st, in, NULL, NULL), ROOMY)) {}
         if (q == -1) r->errors++;
-        else bst_say(w->bs, text, notable);
+        else bst_say(w->bs, said, nsaid, ns, nns);
     } else if (!pathf(dst, sizeof dst, "%s/%s", w->dst, rel) && !pathf(tmp, sizeof tmp, "%s.bkpart~", dst)) {
         for (int turn = 0; turn < 2; turn++) {
             struct stat o;
@@ -1831,6 +1863,7 @@ __attribute__((noinline)) static void places_told(Walk *w) {
     }
     close(in);
     free(text);
+    free(said);
 }
 
 /* .lordos-places, where it sorts among the names of the home */
@@ -1861,10 +1894,11 @@ static void again(Walk *w) {
     r->files = r->bytes = r->linked = r->skipped = r->errors = 0;
     r->vm_busy = r->vm_left_out = r->safes_open = 0;
     r->vm_nnames = 0;
+    r->vm_started = 0;
     r->total_files = w->tot_files;
     r->total_bytes = w->tot_bytes;
     for (int i = 0; i < w->nmarks; i++) if (w->marks[i].state == MARK_HERE) w->marks[i].state = MARK_COUNTED;
-    w->lost = 0;
+    w->lost = w->redo = 0;
 }
 
 /* One pass over the home, counting or copying */
@@ -1957,6 +1991,7 @@ int bk_snapshot(BkRun *r, time_t now) {
     r->total_files = r->total_bytes = 0;
     r->vm_busy = r->vm_left_out = 0;
     r->vm_nnames = 0;
+    r->vm_started = 0;
     r->safes_open = 0;
     r->missing = 0;
     memset(r->missing_names, 0, sizeof r->missing_names);
@@ -1981,6 +2016,7 @@ int bk_snapshot(BkRun *r, time_t now) {
         free(w->marks);
         free(w->keepv);
         free(w->rels);
+        for (int i = 0; i < w->nstarted; i++) free(w->started[i]);
     } else lerr_set(r->error, sizeof r->error, "sys.outOfMemory", NULL);
     free(w);
     free(ids);
@@ -2071,9 +2107,9 @@ static int snapshot(Walk *w, time_t now, char (*ids)[BK_ID_LEN]) {
         lerr_set(r->error, sizeof r->error, "backup.destUnwritable", "errno", lerr_errno(errno), NULL);
         return -1;
     }
-    for (pass(w, 0); w->lost && !w->stop && !w->fatal; pass(w, 0)) {
-        /* a disk went away: once more, over what there is already, and that place's last copy instead */
-        if (none_left(w)) { nothing_read(w); return -1; }
+    for (pass(w, 0); (w->lost || w->redo) && !w->stop && !w->fatal; pass(w, 0)) {
+        /* a disk went away: once more, over what there is already, and that place's last copy instead. Or a machine was started: the same, with its disks */
+        if (w->lost && none_left(w)) { nothing_read(w); return -1; }
         again(w);
         w->resumed = 1;
         snprintf(w->link1, sizeof w->link1, "%s", w->dst);
@@ -2146,8 +2182,8 @@ static int snapshot_store(Walk *w, time_t now) {
     if (!known && r->all_again && r->all_again(r)) { lerr_set(r->error, sizeof r->error, "backup.openFirst", NULL); rc = -1; }
     if (!rc && !w->marks) pass(w, 1);
     if (!rc && !w->stop) pass(w, 0);
-    while (!rc && w->lost && !w->stop && !w->fatal) {           /* as in snapshot() */
-        if (none_left(w)) { nothing_read(w); rc = -1; break; }
+    while (!rc && (w->lost || w->redo) && !w->stop && !w->fatal) {           /* as in snapshot() */
+        if (w->lost && none_left(w)) { nothing_read(w); rc = -1; break; }
         again(w);
         wrote += bst_wrote(w->bs);
         bst_stop(w->bs);

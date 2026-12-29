@@ -131,6 +131,9 @@ struct BkRun {
     uint64_t copied, linked, copied_bytes, errors, skipped;
     uint64_t vm_busy, vm_left_out;      /* machines running (disks carried over) / with "backup": false */
     int vm_nnames;                      /* names kept in vm_busy_names (at most BK_VM_NAMES) */
+    uint64_t vm_started;                /* outside machines without a lock that were started while they were copied: their earlier copy goes on, as a running
+                                         * one's (not in vm_busy), and each is one of errors: the next run copies it, or finds it running */
+    char vm_started_names[BK_VM_NAMES][BK_VM_NAME];
     char vm_busy_names[BK_VM_NAMES][BK_VM_NAME];   /* UTF-8, no control characters */
     uint64_t safes_open;                /* open safes that had changed: not copied, their last copy carried over */
     struct { char name[BK_VM_NAME]; time_t copied; } safes[BK_SAFES];      /* copied: when that copy was made; 0: there is none */
@@ -165,6 +168,8 @@ struct BkView;
 typedef struct { int n, state; time_t copied; char name[256], path[PATH_MAX]; } BkSaid;
 int  bk_places_said(const char *machine, const char *id, const uint8_t *key, struct BkView *view, BkSaid *out, int max);
 int  bk_places_parse(const char *text, size_t len, time_t at, BkSaid *out, int max);     /* at: the backup's time */
+/* the same text again (new memory; NULL: no memory): what bk_places_said reads. Names and paths are cleaned of what isn't text */
+char *bk_places_text(const BkSaid *v, int n);
 /* ".lordos-places/<n>": of a mark, of what is restored */
 void bk_place_rel(int n, char out[32]);
 /* the ones whose last copy isn't in the backup just made: for bk_thin's keep, which then has to be called with them. How many of out */

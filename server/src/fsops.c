@@ -518,14 +518,16 @@ int fsops_vault_cover(const char *h, char out[2][4096]) {
 
 /* lord-server's own secrets that no lord.fs operation may reach, read or copy: the X cookie (xauth.h), the Passwords vault
  * (fsops_vault), Hands' action log and grant where it really is (hands_real) and where it lexically lives
- * (~/.local/state/lordos/hands), and the Japanese input method's learned words (imelearn.h). The vault was already refused
+ * (~/.local/state/lordos/hands), Backups' own folder (this computer's signing keys, and the names of the home's files and of the folders on
+ * other disks that each encrypted backup has: backup/bkopen.h, store.h) and the Japanese input method's learned words (imelearn.h). The vault was already refused
  * for both reading and copying; this is the one gate both paths share so the X cookie, Hands and the IME get the same parity. */
 int fsops_secret(const char *real) {
     if (family_match(real, PFILE(FSOPS_PF_XAUTH))) return 1;       /* the X cookie (xauth.h) */
     if (fsops_vault(real)) return 1;
     if (hands_real[0] && fsprotect_under(real, hands_real)) return 1;
     { char hl[PATH_MAX + 64]; pathf(hl, sizeof hl, "%s%s", home, "/.local/state/lordos/hands"); if (home[0] && fsprotect_under(real, hl)) return 1; }
-    for (int i = 0; i < 2 && home[0]; i++) { char l[PATH_MAX + 64], at[PATH_MAX]; pathf(l, sizeof l, "%s/.local/share/lordos/ime/learned%s", home, i ? ".tmp" : ""); if (fsprotect_resolve(l, at, sizeof at) || fsprotect_under(real, at)) return 1; }
+    static const char *const own[] = { "ime/learned", "ime/learned.tmp", "backup" };
+    for (int i = 0; i < 3 && home[0]; i++) { char l[PATH_MAX + 64], at[PATH_MAX]; pathf(l, sizeof l, "%s/.local/share/lordos/%s", home, own[i]); if (fsprotect_resolve(l, at, sizeof at) || fsprotect_under(real, at)) return 1; }
     return 0;
 }
 

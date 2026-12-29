@@ -78,8 +78,11 @@ int  bst_keep_under(BkStore *s, const char *rel, int (*want)(void *ud, const cha
 int  bst_keep_top(BkStore *s, const char *rel, int part);
 /* bst_keep_under from what an interrupted run had copied, which may be only a part of it */
 int  bst_keep_part(BkStore *s, const char *rel, int (*want)(void *ud, const char *rel, int dir), void (*did)(void *ud, const char *rel, int64_t size), void *ud);
-/* What this backup says of its places (places.json), to be told while it is closed: beside the index in the home. notable: also after it isn't the last */
-void bst_say(BkStore *s, const char *text, int notable);
+/* What this backup says of its places (places.json), to be told while it is closed: beside the index in the home, readable only by the person and never by
+ * lord.fs. An earlier backup's line is kept while it has something to tell. ns: the job's places; a place that isn't one of them any more leaves every line */
+void bst_say(BkStore *s, const BkSaid *said, int n, const int *ns, int nns);
+/* The same at once, when a place is taken out of the job or its settings go (nns 0: all of them). 0 */
+int  bst_places_forget(const BkSealed *k, const int *ns, int nns);
 uint64_t bst_wrote(const BkStore *s);               /* bytes on the destination so far */
 /* Room, by deleting the oldest backups (never the newest, never what this one uses). How many went */
 int  bst_room(BkStore *s, time_t now, uint64_t need, const char *const *stay, int nstay, const char *keep_id);

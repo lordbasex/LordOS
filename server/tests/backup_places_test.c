@@ -309,6 +309,7 @@ static void test_two(void) {
     unsigned long long links = kind == PASS ? 0 : 2;
     good("again");
     CHECK(!R.copied && R.linked == R.files - links, "the same again: %llu copied, %llu linked of %llu", U(R.copied), U(R.linked), U(R.files));
+    if (kind == SEALED) { away(0, 1); away(1, 1); good("away once"); away(0, 0); away(1, 0); CHECK(!sh("test $(stat -c %%a state/places) = 600"), "only the person's"); }
     src(3, 3, "C", NULL);
     good("one more");
     CHECK(R.copied == 2 && place_is(R.id, 3, at(P, "C")), "one more place: %llu copied", U(R.copied));
@@ -318,6 +319,7 @@ static void test_two(void) {
     V[3] = one;
     nv = 3;
     good("without the first one");
+    if (kind == SEALED) CHECK(sh("grep -q A/Code state/places") && !sh("grep -q B/Code state/places"), "and the home doesn't name it any more");
     CHECK(!has_place(R.id, 1) && has_place(R.id, 3) && has_place(first, 1), "taken out of the job: not in the new ones, and in the earlier ones");
 }
 
@@ -677,15 +679,17 @@ static void test_inside(void) {
 }
 
 /* ---- machines ---- */
+static int stop_started(BkRun *r);
 static const char *starts;
+static int started, stays_on;
 static void starts_now(BkRun *r, const char *rel) {
     (void)r;
     if (!starts || strcmp(rel, ".lordos-places/1/disks/d")) return;
-    int fd = open(starts, O_RDONLY | O_CREAT | O_CLOEXEC, 0600);
-    must(fd < 0, starts);
-    close(fd);
+    started = open(starts, O_RDONLY | O_CREAT | O_CLOEXEC, 0600);
+    must(started < 0 || (stays_on && flock(started, LOCK_EX | LOCK_NB)), starts);
     starts = NULL;
 }
+static int stop_started(BkRun *r) { (void)r; return !starts; }
 static void test_machine(void) {
     anew();
     sh("mkdir -p other/M/Work.lordvm/disks other/M/Off.lordvm/disks; echo '{\"name\":\"Work\"}' > other/M/Work.lordvm/machine.json; echo disk1 > other/M/Work.lordvm/disks/d; echo run > other/M/Work.lordvm/run.json; echo '{\"name\":\"Off\",\"backup\":false}' > other/M/Off.lordvm/machine.json");
@@ -694,14 +698,20 @@ static void test_machine(void) {
     CHECK(has_place(R.id, 1) && is(at(H, "R/disks/d"), "disk1\n") && !there(at(H, "R/run.json")) && !there(at(H, "R/lock")), "without its temporary files");
     CHECK(R.vm_left_out == 1 && !(has_place(R.id, 2) && there(at(H, "R/machine.json"))) && PL(1)->state == BKS_OUT, "one with \"backup\": false is left out: %llu, %d", U(R.vm_left_out), PL(1)->state);
     CHECK(!there(at(P, "M/Work.lordvm/lock")), "nothing was made on the other disk, not even its lock");
-    /* so nothing keeps it from being started while it is copied: then that copy isn't told as a good one */
-    starts = at(P, "M/Work.lordvm/lock");
-    sh("echo more > other/M/Work.lordvm/disks/d");
+    /* so nothing keeps it from being started while it is copied: then its earlier copy goes on, and it is said */
     told = starts_now;
-    backup();
+    for (stays_on = 0; stays_on < 2; stays_on++) {
+        sh("echo more%d > other/M/Work.lordvm/disks/d", stays_on);
+        starts = at(P, "M/Work.lordvm/lock");
+        backup();
+        CHECK(!starts && has_place(R.id, 1), "it was started: %s", R.error);
+        if (stays_on) CHECK(R.errors == 1 && PL(0)->errors == 1 && R.vm_started == 1 && !R.vm_busy && !strcmp(R.vm_started_names[0], "Work") && is(at(H, "R/disks/d"), "more0\n"), "started in the middle: %llu errors, %llu, %llu", U(R.errors), U(R.vm_started), U(R.vm_busy));
+        else CHECK(!R.errors && !R.vm_started && is(at(H, "R/disks/d"), "more0\n"), "started and turned off again: copied again: %llu errors", U(R.errors));
+        close(started);
+        sh("rm -f other/M/Work.lordvm/lock");
+    }
     told = NULL;
-    CHECK(!starts && R.errors == 1 && PL(0)->errors == 1, "started in the middle: %llu errors", U(R.errors));
-    sh("rm -f other/M/Work.lordvm/lock; echo disk1 > other/M/Work.lordvm/disks/d");
+    sh("echo disk1 > other/M/Work.lordvm/disks/d");
     good("off again");
     sh("echo half written > other/M/Work.lordvm/disks/d");
     int l = open(at(P, "M/Work.lordvm/lock"), O_RDONLY | O_CREAT | O_CLOEXEC, 0600);
@@ -710,6 +720,23 @@ static void test_machine(void) {
     CHECK(R.vm_busy == 1 && !strcmp(R.vm_busy_names[0], "Work"), "%llu %s", U(R.vm_busy), R.vm_busy_names[0]);
     CHECK(has_place(R.id, 1) && is(at(H, "R/disks/d"), "disk1\n"), "its last disks, not half written ones");
     close(l);
+    /* the first time ever: there is no earlier copy, and what was half read isn't one, also when that run is stopped and another goes on from it */
+    for (int stop = 0; stop < 2; stop++) {
+        anew();
+        sh("mkdir -p other/M/Work.lordvm/disks; echo '{\"name\":\"Work\"}' > other/M/Work.lordvm/machine.json; echo disk1 > other/M/Work.lordvm/disks/d; echo e > other/M/Work.lordvm/disks/e");
+        src(0, 1, "M/Work.lordvm", NULL);
+        starts = at(P, "M/Work.lordvm/lock");
+        stays_on = 1;
+        told = starts_now;
+        point = stop ? stop_started : NULL;
+        int r = backup();
+        point = NULL;
+        CHECK(r == stop && (stop || R.errors == 1), "%d, %llu errors", r, U(R.errors));
+        if (stop) { r = backup(); CHECK(!r && R.vm_busy == 1, "it is on: %d %llu", r, U(R.vm_busy)); }
+        CHECK(has_place(R.id, 1) && there(at(H, "R/machine.json")) && !there(at(H, "R/disks/d")) && !there(at(H, "R/disks/e")), "no disks of two moments (stop %d)", stop);
+        told = NULL;
+        close(started);
+    }
 }
 
 /* ---- what somebody left in an interrupted backup ---- */
