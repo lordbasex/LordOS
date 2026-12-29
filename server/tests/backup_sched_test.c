@@ -1643,7 +1643,10 @@ static void s_first(void) {                 /* from the version before */
     CHECK(!run_all(), "%s", err);
     __atomic_store_n(&broken[1], 1, __ATOMIC_SEQ_CST);
     CHECK(!API(backup_run_now_at(AT(1, 0), err, sizeof err)) && WAIT(!busy() && !DD(1, 0)->last.ok, 5), "%s", err);
-    turn(300);                              /* (what is remembered is saved after the event) */
+    /* what is remembered is saved after the event, and this process ends here: until the file has it (turn comes back with the event) */
+    int there = 0;
+    for (int i = 0; i < 500 && !(there = strstr(get(in_home(".local/state/lordos/backup-state.json")), "backup.snapshotFailed") != NULL); i++) usleep(10000);
+    CHECK(there, "the failure is remembered: %s", get(in_home(".local/state/lordos/backup-state.json")));
 }
 static void s_again(void) {                 /* the same settings; one disk isn't there */
     set_mode(0, OUT);
