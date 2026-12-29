@@ -1127,7 +1127,8 @@ def lend_window():
 
 def lend_app():
     print('11b. a person-only app opened and lent at the person\'s press (handoff app)')
-    a = Agent('notes')
+    # LORD_TEST_BACKUP: a private desktop has no session user, so no Backups; the test build starts it in the demo home
+    a = Agent('notes', qa={'LORD_TEST_BACKUP': '1'})
     try:
         r = a.text('open_app', app='backup')
         check(r.startswith('ERROR') and 'hidden-from-agent' in r and 'app:' in r, f'open_app on Backups refused, saying to use handoff app ({r[:90]})')
@@ -1162,7 +1163,23 @@ def lend_app():
             if os.environ.get('HANDS_E2E_SHOW'): print(rd)
             # (ws186 QA) inside the lent window its non-final controls are the agent's: a plain text field takes
             # set_value and a click; a {final} control stays the person's (final-action, never hidden-from-agent)
-            tf = re.search(r'textfield [^\n]*\[(ref_\d+)\](?![^\n]*\{[^}\n]*final)', rd)
+            # (0.8.10.6) the window opens on its jobs, with no field: New Job…, which is not a final control, opens a sheet that has one
+            fm = re.search(r'\[(ref_\d+)\][^\n]*\{[^}\n]*final', rd)
+            check(fm is not None, 'a {final} control in the lent Backups window')
+            if fm:
+                c = a.text('computer', action='left_click', ref=fm.group(1))
+                check(c.startswith('ERROR') and 'final-action' in c, f'a final control refused as final-action ({c[:80]})')
+            nj = re.search(r'button "\+? ?New Job[^"]*"[^\n]*\[(ref_\d+)\](?![^\n]*\{[^}\n]*final)', rd)
+            check(nj is not None, 'New Job, not a final control')
+            sheet = ''
+            if nj:
+                c = a.text('computer', action='left_click', ref=nj.group(1))
+                check(not c.startswith('ERROR'), f'a click on it works ({c[:80]})')
+                time.sleep(1)
+                sheet = a.text('read_window', window_id=m.group(1), filter='interactive')
+                no_leak(sheet, "a new job's sheet")
+                if os.environ.get('HANDS_E2E_SHOW'): print(sheet)
+            tf = re.search(r'textfield [^\n]*\[(ref_\d+)\](?![^\n]*\{[^}\n]*final)', sheet)
             check(tf is not None, 'a text field in the lent Backups window')
             if tf:
                 sv = a.text('set_value', ref=tf.group(1), value='e2e-backup')
@@ -1171,11 +1188,6 @@ def lend_app():
                 check('value="e2e-backup"' in again, 'the field holds the value now')
                 c = a.text('computer', action='left_click', ref=tf.group(1))
                 check(not c.startswith('ERROR'), f'a click on it works ({c[:80]})')
-            fm = re.search(r'\[(ref_\d+)\][^\n]*\{[^}\n]*final', rd)
-            check(fm is not None, 'a {final} control in the lent Backups window')
-            if fm:
-                c = a.text('computer', action='left_click', ref=fm.group(1))
-                check(c.startswith('ERROR') and 'final-action' in c, f'a final control refused as final-action ({c[:80]})')
     finally:
         a.close()
 
