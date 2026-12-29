@@ -363,7 +363,7 @@ static int keyed(const Dest *d) { return d->keys[0] != 0; }
 /* (with mu held; of one that is gone nothing is known but that nothing is written there) */
 static int only(const Dest *d) { return d->gone || d->cf->only; }
 static int restores(const Dest *d) { return only(d) || (keyed(d) && !d->ours); }
-static const char *restores_why(const Dest *d) { return only(d) ? "backup.restoreOnly" : "backup.notJoined"; }
+static const char *restores_why(const Dest *d) { return only(d) ? "backup.restoreOnly" : d->disk.why ? d->disk.why : "backup.notJoined"; }
 static int want_enc(const Dest *d) { return d->enc || d->cf->encrypt; }
 /* Are they encrypted, or was it only asked for? For what is shown and what can be done about it, never for what may be written or
  * restored: that is want_enc, which only the person takes back, and only where they were never seen encrypted (sealed) */
@@ -1057,7 +1057,7 @@ static void *look_main(void *arg) {
         pthread_mutex_lock(&mu);
         if (d->gone) { if (mfd >= 0) close(mfd); break; }
         const char *so_far = keyed(d) && !why && usable && d->disk.known == 2 ? d->disk.why : why;       /* what its key set says is known after it is read */
-        int writes = usable && !why && !restores(d);
+        int writes = usable && !why && !only(d);            /* (also without its keys: those are lost, and it is told so) */
         int news = !d->disk.known || d->disk.avail != avail || d->disk.freeb != freeb || d->disk.totalb != totalb || d->disk.why != so_far;
         d->disk.avail = avail;
         d->disk.usable = usable;
@@ -1109,6 +1109,7 @@ static void *look_main(void *arg) {
             d->disk.why = why ? why : k.why;
             d->disk.later = k.later;
             d->disk.replaced = k.replaced;
+            if (keys_now(d)) { news = 1; wake(); look(d); }         /* what couldn't be read before was read by this look (bko_unread): it goes on, and it is looked at with it */
             if (!k.same) {
                 news |= d->disk.used != k.used || d->disk.nothers != k.others || d->disk.newer != k.newer || d->disk.ndamaged != k.ndamaged || memcmp(d->disk.damaged, k.damaged, sizeof k.damaged);
                 d->disk.ndamaged = k.ndamaged;
