@@ -120,6 +120,12 @@
     step('root would have to install something: it is asked, not failed', shows(t('shell.macwifi.prepareTitle')) && shows(t('shell.macwifi.finishWhat')) && !shows(t('shell.macwifi.failed')) && P.sent.length === 5);
     closed('the question that root asked for', t('shell.macwifi.prepareTitle'));
     await shot('ask-first');
+    // it knows by now what is missing: only the headers
+    P.mac.headers = false; globalThis.__lordAdmin(0, 'EVENT', 'pkg changed');
+    await sleep(500);
+    step('and it says which package, when that is known', shows(t('shell.macwifi.prepareWhat', { kernel: NOW })) && !shows(t('shell.macwifi.finishWhat')));
+    P.mac.headers = true; globalThis.__lordAdmin(0, 'EVENT', 'pkg changed');
+    await sleep(500);
     click(t('shell.macwifi.rebuild'));
     await sleep(400);
     step('and its yes is the word that installs', JSON.stringify(P.sent[5]) === '["mac-wifi-driver","install"]' && P.sent.length === 6, JSON.stringify(P.sent));

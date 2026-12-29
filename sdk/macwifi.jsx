@@ -72,7 +72,7 @@ function Steps({ s, st, th }) {
     const c = cardOf(st);
     return (
       <ConfirmDialog width={440} cautious handsDeny="never" final title={t('shell.macwifi.prepareTitle')} okLabel={t('shell.macwifi.rebuild')} cancelLabel={t('shell.macwifi.no')} onOk={install} onCancel={close}>
-        <View style={{ gap: spacing.s }}>{prepareLines(s.finish ? { ...st, unfinished: true } : st).map((k) => <Line key={k} th={th}>{t(k, c.vars)}</Line>)}</View>
+        <View style={{ gap: spacing.s }}>{prepareLines(s.finish && c.act !== 'prepare' ? { ...st, unfinished: true } : st).map((k) => <Line key={k} th={th}>{t(k, c.vars)}</Line>)}</View>
       </ConfirmDialog>
     );
   }
