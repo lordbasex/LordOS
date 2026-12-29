@@ -89,6 +89,7 @@
 
   // ---- with the optional calls (nextcalls.js) ----
   const next = async () => {
+    const says = (x) => [...P.texts].some(([raw, y]) => String(y).includes(x) && box(P.parent.get(raw)));
     const X = S.next, D = 'YubiKey 5C NFC', set = (...w) => { reset({}); X.set(F, [...w, { id: 'r', kind: 'recovery', added: Date.now() - 86400e3 * 20 }]); };
     const PW = () => T('passwords.method.password'), NEW = () => T('safes.cfg.password.new'), REC = 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX';
     X.keys = { [D]: { pin: 0, tries: 8 }, 'Spare key': { pin: 6, tries: 8 } };
@@ -292,7 +293,7 @@
     await shot('n-care');
 
     // closed in the middle: what was added goes, also when the request was still on its way
-    const day = Date.now() - 86400e3 * 20, says = (x) => [...P.texts].some(([raw, y]) => String(y).includes(x) && box(P.parent.get(raw)));
+    const day = Date.now() - 86400e3 * 20;
     const starts = (k) => T(k, { ways: '\u0001' }).split('\u0001')[0];               // up to the names
     const both = async () => { set({ id: 'k', kind: 'key', label: D, dev: D, pin: false, added: day }); X.keys[D] = { pin: 0, tries: 8 }; await reopen(); };
     // (as far as the new password with the key, asked for and not answered yet)
