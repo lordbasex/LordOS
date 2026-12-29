@@ -1176,6 +1176,8 @@ EOF
     run "voice-idle-test (the microphone opens only while something records; a private PipeWire)" bash tests/voice_idle_test.sh
     # phase 2's package, built and inspected (never installed; the device itself is checked on a VM)
     if have dpkg-deb; then run "studio-package-test (lordos-studio-camera)" sh tests/studio_package_test.sh; else skip "studio-package-test" dpkg-deb; fi
+    # the drivers for Intel Macs: packages built and inspected, the module compiled when the headers are there (never loaded)
+    if have dpkg-deb && have patch; then run "mac-drivers-test (lordos-mac-*)" sh tests/mac_drivers_test.sh; else skip "mac-drivers-test" "dpkg-deb and patch"; fi
     if have node; then run "studio-model-test (sdk/studiomodel.js)" node tests/studio_model_test.mjs; else skip "studio-model-test" node; fi
     # the background catalog at 4K: every entry, license, size, hash and resolution (the publish folder with LORDOS_STUDIO_STAGE)
     if have node; then run "studio-catalog-test (assets/studio/backgrounds.json, tools/studio/bg-sources.json)" node tests/studio_catalog_test.mjs; else skip "studio-catalog-test" node; fi

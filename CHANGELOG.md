@@ -104,6 +104,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - In all 36 languages. Not in this change: a local archive, and choosing what to sync on the accounts that don't offer it yet.
     There is no "unsubscribe from everything": each press contacts one server.
 
+- **Drivers that Debian doesn't have for some Intel laptops and all-in-ones of 2016 to 2019** (docs/MAC-DRIVERS.md has the models).
+  Nobody has tested them on one of those computers yet.
+  - `lordos-mac-audio`: sound on 11 models (CS8409 chip), from the snd_hda_macbookpro project. It is built only for kernels whose
+    private sound structures are known to be the ones it was written for.
+  - `lordos-mac-bluetooth`: Bluetooth on 4 models where it is missing after many starts. It starts the chip in another order, and
+    tries again when it doesn't answer.
+  - `lordos-mac-touchbar`: the keys of the touch strip above the keyboard on 4 models: Escape, F1-F12, brightness, keyboard light,
+    player and volume. No fingerprint reader. It needs the EFI partition the computer came with.
+  - `lordos-mac` installs them all. DKMS builds them from what is in the packages; nothing is downloaded.
+  - Each driver is loaded only on the models in its list. On any other computer it isn't even tried, and none of Debian's drivers is
+    replaced. If one can't be built for a new kernel, the kernel is installed all the same.
+
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
   Android has a "Network" row with the same advice.

@@ -106,6 +106,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [DOCUMENTS.md](DOCUMENTS.md) | PDFs, archives, fonts and emoji |
 | [PRINTING.md](PRINTING.md) | Printing and scanning |
 | [MEDIA.md](MEDIA.md) | Photos, Player, Screenshots, Camera and Recorder |
+| [MAC-DRIVERS.md](MAC-DRIVERS.md) | The `lordos-mac-*` packages: drivers for Intel Macs that Debian doesn't have, how to test them, how to remove them; not tested on a real Mac yet |
 | [CAMERA-STUDIO-PLAN.md](CAMERA-STUDIO-PLAN.md) | Plan: Camera Studio, camera effects for any app (virtual camera, segmentation, backgrounds, mic modes): approved; phases 0 to 3 released in 0.8.9.5 |
 | [VIDEO.md](VIDEO.md) | Video in the browser without hardware decoding (H.264 instead of VP9/AV1) |
 | [MAIL.md](MAIL.md) | Mail, Calendar, Contacts and Reminders |
