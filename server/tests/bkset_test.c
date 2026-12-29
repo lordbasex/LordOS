@@ -58,7 +58,7 @@ static void vectors(void) {
             vj_getsbuf(&j, q, "credential", hex, sizeof hex); w[k].ncred = unhex(hex, cred[k], BOTH_CRED_MAX); w[k].cred = cred[k];
             vj_getsbuf(&j, q, "name", names[k], sizeof names[k]); w[k].name = names[k];
             w[k].kind = p.mode; w[k].pin = (int)vj_getn(&j, q, "pin", 0); w[k].added = (int64_t)vj_getn(&j, q, "added", 0); w[k].hs = hs[k];
-            bks_public(hs[k], w[k].pk);
+            bks_halves(hs[k], w[k].half);
             p.nw++;
         }
         for (int k = 0; k < j.t[es].count; k++) {
@@ -80,7 +80,7 @@ static void vectors(void) {
         ok(!bks_recovery(paper, rec), "the recovery key is read");
         vj_getsbuf(&j, o, "rec", hex, sizeof hex); unhex(hex, want, 32);
         ok(!memcmp(rec, want, 32), "and it is what it should be");
-        w[p.nw] = (BksNewWay){ .kind = BKW_RECOVERY, .added = p.now - 1, .hs = rec }; bks_public(rec, w[p.nw].pk); p.nw++;
+        w[p.nw] = (BksNewWay){ .kind = BKW_RECOVERY, .added = p.now - 1, .hs = rec }; bks_halves(rec, w[p.nw].half); p.nw++;
         /* made here with the same random bytes, it is the same file, byte by byte */
         BkSet s, r;
         BksInside *in = bks_inside_new();
@@ -117,16 +117,16 @@ static char PAPER[48] = "ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH", PAPER
 
 static BksNewWay key_way(int mode, int i, int with) {
     BksNewWay w = { .kind = mode, .pin = i & 1, .cred = CRED, .ncred = 48 + (size_t)i, .name = "Llave", .added = 5, .hs = with ? HS[i] : NULL };
-    bks_public(HS[i], w.pk); w.salt[0] = (uint8_t)i;
+    bks_halves(HS[i], w.half); w.salt[0] = (uint8_t)i;
     return w;
 }
-static BksNewWay rec_way(const uint8_t *rec, int with) { BksNewWay w = { .kind = BKW_RECOVERY, .added = 5, .hs = with ? rec : NULL }; bks_public(rec, w.pk); return w; }
+static BksNewWay rec_way(const uint8_t *rec, int with) { BksNewWay w = { .kind = BKW_RECOVERY, .added = 5, .hs = with ? rec : NULL }; bks_halves(rec, w.half); return w; }
 
 /* way i of a set that was opened, for a new number of it, without its key */
 static BksNewWay stays(const Made *m, int mode, int i) {
     const BksWay *f = &m->s.w[i];
     BksNewWay w = { .kind = f->kind == BKW_RECOVERY ? BKW_RECOVERY : mode, .pin = f->pin, .cred = f->cred, .ncred = f->ncred, .name = m->in->w[i].name, .added = m->in->w[i].added };
-    memcpy(w.pk, m->in->w[i].pk, 32); memcpy(w.check, f->check, 32); memcpy(w.salt, f->salt, 32);
+    memcpy(w.half, m->in->w[i].half, 64); memcpy(w.check, f->check, 32); memcpy(w.salt, f->salt, 32);
     return w;
 }
 static int make(Made *m, int mode, uint32_t n, const char *pw, const BksNewWay *w, int nw, const BksInside *from, int fresh) {
@@ -225,12 +225,20 @@ static void hostile(void) {
     t = a.s; t.w[0].pin ^= 1; ok(!opens(&t, "una", HS[0], in), "without asking for the PIN");
     /* a whole set made by somebody who has only the file, with all that can be taken from it: no way of the person's opens it */
     BksNewWay g[2] = { stays(&a, BKW_KEY, 0), stays(&a, BKW_KEY, 2) };
-    memcpy(g[0].pk, a.s.w[0].eph, 32); memcpy(g[1].pk, a.s.w[2].eph, 32);
+    memcpy(g[0].half, a.s.w[0].eph, 32); memcpy(g[1].half, a.s.w[2].eph, 32); memset(g[0].half + 32, 0, 32); memset(g[1].half + 32, 0, 32);
     ok(!make(&evil, BKW_KEY, 9, NULL, g, 2, NULL, 1) && !opens(&evil.s, NULL, HS[0], in) && !opens(&evil.s, NULL, REC, in), "a forged set doesn't open with the person's key, nor with the recovery key");
     drop(&evil);
     { VjB b; bks_write(&a.s, &b); int seen = 0;
-      for (int i = 0; i < 3; i++) { char *t = b64_encode(a.in->w[i].pk, 32); for (size_t q = 0; q + 44 <= b.n; q++) seen += !memcmp(b.p + q, t, 44); sm_free(t); }
-      vb_free(&b); ok(!seen, "no public half of a way is in the open"); }
+      for (int i = 0; i < 6; i++) { char *t = b64_encode(a.in->w[i / 2].half + i % 2 * 32, 32); for (size_t q = 0; q + 44 <= b.n; q++) seen += !memcmp(b.p + q, t, 44); sm_free(t); }
+      vb_free(&b); ok(!seen, "no half of a way is in the open"); }
+    /* the same by somebody who also knows the password, and never had the security key nor the recovery key: with both together it isn't enough, on a computer that has nothing to compare with either */
+    g[0].kind = BKW_BOTH;
+    for (int w = 0; w < 3; w++) {           /* the halves that they can make up: none, the right public one without the secret one, and another key's */
+        if (w == 1) { memcpy(g[0].half, a.in->w[0].half, 32); memcpy(g[1].half, a.in->w[2].half, 32); }
+        if (w == 2) { bks_halves(HS[2], g[0].half); bks_halves(HS[2], g[1].half); }
+        ok(!make(&evil, BKW_BOTH, 9, "una", g, 2, NULL, 1) && !opens(&evil.s, "una", HS[0], in) && !opens(&evil.s, NULL, REC, in), "forged with the password and without the key: it doesn't open with both");
+        drop(&evil);
+    }
     /* made by who could open it once: it opens, and it isn't ours */
     BksNewWay f[2] = { stays(&a, BKW_KEY, 0), stays(&a, BKW_KEY, 2) };
     ok(!make(&evil, BKW_KEY, 9, NULL, f, 2, NULL, 1) && opens(&evil.s, NULL, HS[0], in), "one made by who could open it once opens");

@@ -6,7 +6,8 @@
  *   pwk      = Argon2id(password as typed, salt, kib, passes, lanes), 32 bytes: once for the whole set
  *   rec      = BLAKE2b-256(key vf_recovery_secret(what was typed), "LordOS backup keys 1 recovery\0")
  *   hs       what a security key answers (hmac-secret), as in both.h; the recovery key's `rec` is used in its place
- *   locked   = both_lock(pk, E, x), 76 bytes. x: pwk when both are needed; 32 zeros for a security key alone and for the recovery key
+ *   pk, a    the two halves of hs (both_halves), a public one and a secret one. Here neither is in the open
+ *   locked   = both_lock(pk, a, E, x), 76 bytes. x: pwk when both are needed; 32 zeros for a security key alone and for the recovery key
  *   material = pwk for a password alone; else BLAKE2b-256("LordOS backup keys 1 mix\0" || locked)
  *   KEK      = BLAKE2b-256(key material, "LordOS backup keys 1 wrap\0" || set || n || kdf || way)
  *   wrap     = XChaCha20-Poly1305(KEK, nonce of zeros, SK): mac (16) || text (32). A KEK is used once: its salt or its E is new each time
@@ -18,8 +19,8 @@
  *
  * Without the security key nothing in the file says whether a password is right: locked has 256 bits nobody else has.
  *
- * Each way's public half (pk) is only inside. With it a new number of the set is made for a spare key without having it; and because it isn't in the
- * open, who has the disk and no way in can't make another set that the person's own key or recovery key would open, with other computers in it that may sign
+ * Each way's two halves are only inside. With them a new number of the set is made for a spare key without having it; and because they aren't in
+ * the open, who has the disk and no way in can't make another set that the person's own key or recovery key would open, with other computers in it that may sign
  * backups: on a new computer, where there is nothing to compare with, that would be a restore of what they wrote. Who could open the set once, can.
  * Inside there is also a hash of every way as it was written: one that doesn't match (`odd`) isn't kept, isn't counted, and is told. */
 #ifndef LORD_VAULT_BKSET_H
@@ -82,7 +83,7 @@ typedef struct { uint8_t pub[32]; char name[BKS_NAME * 4 + 1]; int64_t added; } 
 typedef struct {
     int mode;
     int64_t made;
-    struct { uint8_t hash[32], pk[32]; char name[BKS_NAME * 4 + 1]; int64_t added; } w[BKS_WAYS];     /* in the order of the file when it was written */
+    struct { uint8_t hash[32], half[64]; char name[BKS_NAME * 4 + 1]; int64_t added; } w[BKS_WAYS];     /* in the order of the file when it was written */
     int nw;
     BksPair p[BKS_PAIRS];                   /* the oldest first; the last BKP_X25519 is today's */
     int np;
@@ -113,7 +114,7 @@ int  bks_inside(const BkSet *s, const uint8_t sk[32], BksInside *in);
 /* A new number of a set (or its first). Every way of it is in `w`; nothing is taken from anywhere else. */
 typedef struct {
     int kind, pin;                          /* BKW_KEY or BKW_BOTH as the set's mode, or BKW_RECOVERY */
-    uint8_t pk[32], check[32], salt[32];    /* check: of a key that stays, from the file; not looked at when hs is given */
+    uint8_t half[64], check[32], salt[32];  /* check: of a key that stays, from the file; not looked at when hs is given */
     const uint8_t *cred; size_t ncred;
     const char *name; int64_t added;
     const uint8_t *hs;                      /* its answer, when there is one (always for one just added): then it is opened with it before anything is returned */
@@ -132,8 +133,8 @@ typedef struct {
 /* BKS_OK: *s and *in are what was made, and it opens with the password and with every hs given. Else nothing is in them */
 int  bks_make(const BksPlan *p, BkSet *s, BksInside *in);
 
-/* a key's public half (the recovery key's too, from its rec) */
-int  bks_public(const uint8_t hs[32], uint8_t pk[32]);
+/* a key's two halves, pk and a (the recovery key's too, from its rec). A secret, for a is */
+int  bks_halves(const uint8_t hs[32], uint8_t half[64]);
 /* 1 if this is a set of whoever made the backups sealed to pub: it has that private half. What
  * tells a later number of the set, written by another computer, from one made by somebody who could open an earlier one and no more */
 int  bks_ours(const BksInside *in, const uint8_t pub[32]);

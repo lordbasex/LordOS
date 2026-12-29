@@ -79,11 +79,12 @@ def recovery_secret(text):
 
 
 check = lambda hs: b2(b"LordOS backup keys 1 check\0", hs)
-half = lambda hs: b2(b"LordOS safe both 1 x25519\0", hs)
+half = lambda hs: b2(b"LordOS safe both 2 x25519\0", hs)
+auth = lambda hs: b2(b"LordOS safe both 2 auth\0", hs)
 
 
-def mix(s, eph, pk, x):
-    k = b2(b"LordOS safe both 1\0" + eph + pk, s)
+def mix(s, a, eph, pk, x):
+    k = b2(b"LordOS safe both 2\0" + eph + pk, s + a)
     return b2(b"LordOS backup keys 1 mix\0" + base64.b64encode(k) + x)
 
 
@@ -127,21 +128,21 @@ def case(i, mode, n, password, kib, passes, keys, earlier, fresh, now, signers=1
             ways.append({"kind": "password"}); insides.append(("", now)); answers.append(None)
     for a, (name, length, pin, added) in enumerate(keys):
         hs = bytes_of(f"hs {i} {a}", 32)
-        ways.append({"kind": mode, "pin": pin, "cred": bytes_of(f"cred {i} {a}", length), "salt": bytes_of(f"salt {i} {a}", 32), "pk": public(half(hs)), "check": check(hs)})
+        ways.append({"kind": mode, "pin": pin, "cred": bytes_of(f"cred {i} {a}", length), "salt": bytes_of(f"salt {i} {a}", 32), "pk": public(half(hs)), "a": auth(hs), "check": check(hs)})
         insides.append((name, added)); answers.append(hs)
     text = recovery_text(bytes_of(f"recovery {i}", 25))
     rec = recovery_secret(text)
-    ways.append({"kind": "recovery", "pk": public(half(rec)), "check": check(rec)}); insides.append(("", now - 1)); answers.append(rec)
+    ways.append({"kind": "recovery", "pk": public(half(rec)), "a": auth(rec), "check": check(rec)}); insides.append(("", now - 1)); answers.append(rec)
     for w in ways:
         if w["kind"] == "password":
             m = pwk
         else:
             e = rnd(32)
             w["eph"] = public(e)
-            m = mix(shared(e, w["pk"]), w["eph"], w["pk"], pwk if w["kind"] == "both" else bytes(32))
+            m = mix(shared(e, w["pk"]), w["a"], w["eph"], w["pk"], pwk if w["kind"] == "both" else bytes(32))
         w["wrap"] = seal(kek(m, ident, n, kdf, w), bytes(24), sk)
     inside = {"v": 1, "mode": mode, "made": now,
-              "ways": [{"hash": b64(b2(b"LordOS backup keys 1 way\0" + way_bytes(w) + w["wrap"])), "pk": b64(w.get("pk", bytes(32))), "name": name, "added": added} for w, (name, added) in zip(ways, insides)],
+              "ways": [{"hash": b64(b2(b"LordOS backup keys 1 way\0" + way_bytes(w) + w["wrap"])), "half": b64(w.get("pk", bytes(32)) + w.get("a", bytes(32))), "name": name, "added": added} for w, (name, added) in zip(ways, insides)],
               "pairs": pairs,
               "signers": [{"key": b64(bytes_of(f"signer {i} {a}", 32)), "name": f"Computadora {a}", "added": a} for a in range(signers)]}
     nonce = rnd(24)
@@ -177,7 +178,7 @@ def open_file(path, how, text):
             m = argon2id(text.encode(), kdf[2], kdf[0], kdf[1])
         else:
             rec = recovery_secret(text)
-            m = mix(shared(half(rec), w["eph"]), w["eph"], public(half(rec)), bytes(32))
+            m = mix(shared(half(rec), w["eph"]), auth(rec), w["eph"], public(half(rec)), bytes(32))
         sk = unseal(kek(m, ident, n, kdf, w), bytes(24), w["wrap"])
         s = un64(f["sealed"])
         inside = json.loads(unseal(sk, s[:24], s[24:], sealed_ad(ident, n, pub)))

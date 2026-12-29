@@ -74,14 +74,14 @@ static int both_code(int r) { return r == BOTH_OK ? BKS_OK : r == BOTH_EANSWER ?
 
 static void check_of(const uint8_t hs[32], uint8_t out[32]) { crypto_blake2b_keyed(out, 32, hs, 32, (const uint8_t *)L_CHECK, sizeof L_CHECK); }
 
-/* the way as both.c takes it: only pk and E are used */
-static Both *as_both(const BksWay *w, const uint8_t pk[32]) {
+/* the way as both.c takes it: only pk and E are used, for a set has its own checks */
+static Both *as_both(const BksWay *w, const uint8_t *pk) {
     Both *b = sm_alloc(sizeof *b);
     if (b) { memcpy(b->pk, pk, 32); memcpy(b->eph, w->eph, 32); }
     return b;
 }
 
-int bks_public(const uint8_t hs[32], uint8_t pk[32]) { return both_code(both_public(hs, pk)); }
+int bks_halves(const uint8_t hs[32], uint8_t half[64]) { return both_code(both_halves(hs, half, half + 32)); }
 
 int bks_password(const BkSet *s, const void *pw, size_t n, uint8_t pwk[32]) {
     if (!s->kdf.m_kib || !n || n > BKS_PASS_MAX) return BKS_EINVAL;
@@ -104,13 +104,14 @@ int bks_open(const BkSet *s, int i, const uint8_t *pwk, const uint8_t *hs, uint8
     uint8_t *m = sm_alloc(64), *locked = sm_alloc(BOTH_PRE + 32);
     int r = m && locked ? BKS_OK : BKS_ENOMEM;
     if (!r && needs_hs) {
-        uint8_t c[32], pk[32];
+        uint8_t c[32], half[64];
         check_of(hs, c);
         if (!vc_equal(c, w->check, 32)) r = BKS_EANSWER;
-        else r = bks_public(hs, pk);
-        Both *b = r ? NULL : as_both(w, pk);
+        else r = bks_halves(hs, half);
+        Both *b = r ? NULL : as_both(w, half);
         if (!r) r = b ? both_code(both_unlock(b, hs, x_of(w, pwk), 32, locked)) : BKS_ENOMEM;
         if (!r) material_of(locked, m);
+        sm_wipe(half, sizeof half);
         sm_free(b);
     } else if (!r) memcpy(m, pwk, 32);
     if (!r) {
@@ -123,12 +124,12 @@ int bks_open(const BkSet *s, int i, const uint8_t *pwk, const uint8_t *hs, uint8
 }
 
 /* locks SK in a way whose fields but E and the wrap are in place */
-static int lock_way(const BkSet *s, BksWay *w, const uint8_t pk[32], const uint8_t *pwk, const uint8_t sk[32]) {
+static int lock_way(const BkSet *s, BksWay *w, const uint8_t half[64], const uint8_t *pwk, const uint8_t sk[32]) {
     uint8_t *m = sm_alloc(96), *locked = sm_alloc(BOTH_PRE + 32);       /* the material, the KEK, e */
     int r = m && locked ? BKS_OK : BKS_ENOMEM;
     if (!r && w->kind != BKW_PASSWORD) {
-        Both *b = as_both(w, pk);
-        r = !b ? BKS_ENOMEM : bks_random(m + 64, 32) ? BKS_ERANDOM : both_code(both_lock_with(b, m + 64, x_of(w, pwk), 32, locked));
+        Both *b = as_both(w, half);
+        r = !b ? BKS_ENOMEM : bks_random(m + 64, 32) ? BKS_ERANDOM : both_code(both_lock_with(b, m + 64, half + 32, x_of(w, pwk), 32, locked));
         if (!r) { memcpy(w->eph, b->eph, 32); material_of(locked, m); }
         sm_free(b);
     } else if (!r) memcpy(m, pwk, 32);
@@ -308,7 +309,7 @@ static int inside_write(const BksInside *in, VjB *b) {
     vb_key(b, "ways"); vb_open(b, '[');
     for (int i = 0; i < in->nw; i++) {
         vb_sep(b); vb_open(b, '{');
-        vb_b64(b, "hash", in->w[i].hash, 32); vb_b64(b, "pk", in->w[i].pk, 32); vb_ks(b, "name", in->w[i].name); vb_ki(b, "added", in->w[i].added);
+        vb_b64(b, "hash", in->w[i].hash, 32); vb_b64(b, "half", in->w[i].half, 64); vb_ks(b, "name", in->w[i].name); vb_ki(b, "added", in->w[i].added);
         vb_close(b, '}');
     }
     vb_close(b, ']');
@@ -355,7 +356,7 @@ static int inside_read(BksInside *in, const Vj *j) {
         return BKS_EBAD;
     if (vj_type(j, g) != VJ_ARR || j->t[g].count > BKS_SIGNERS) return BKS_EBAD;
     for (int i = 0, o = a + 1; i < j->t[a].count; i++, o = j->t[o].next) {
-        if (vj_type(j, o) != VJ_OBJ || get_name(j, o, in->w[i].name) || get_bytes(j, o, "hash", in->w[i].hash, 32, 32, NULL) || get_bytes(j, o, "pk", in->w[i].pk, 32, 32, NULL)) return BKS_EBAD;
+        if (vj_type(j, o) != VJ_OBJ || get_name(j, o, in->w[i].name) || get_bytes(j, o, "hash", in->w[i].hash, 32, 32, NULL) || get_bytes(j, o, "half", in->w[i].half, 64, 64, NULL)) return BKS_EBAD;
         if ((in->w[i].added = get_num(j, o, "added", 0, WHEN_MAX)) < 0) return BKS_EBAD;
         in->nw++;
     }
@@ -488,7 +489,7 @@ int bks_make(const BksPlan *p, BkSet *s, BksInside *in) {
         const BksNewWay *f = &p->w[i];
         BksWay *w = &s->w[s->nw];
         w->kind = (uint8_t)f->kind;
-        memcpy(in->w[s->nw].pk, f->pk, 32);
+        memcpy(in->w[s->nw].half, f->half, 64);
         memcpy(w->check, f->check, 32);
         if (f->hs) check_of(f->hs, w->check);
         if (f->kind != BKW_RECOVERY) {
@@ -501,7 +502,7 @@ int bks_make(const BksPlan *p, BkSet *s, BksInside *in) {
         in->w[s->nw].added = f->added;
         s->nw++;
     }
-    for (int i = 0; i < s->nw && !r; i++) { r = lock_way(s, &s->w[i], in->w[i].pk, pwk, k); if (!r) way_hash(&s->w[i], in->w[i].hash); }
+    for (int i = 0; i < s->nw && !r; i++) { r = lock_way(s, &s->w[i], in->w[i].half, pwk, k); if (!r) way_hash(&s->w[i], in->w[i].hash); }
     in->nw = s->nw;
     if (!r && p->mode == BKW_PASSWORD) in->w[0].added = p->now;
     if (!r) r = inside_write(in, &b);

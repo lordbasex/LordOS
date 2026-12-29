@@ -234,16 +234,16 @@ static void cost(VKdf *k) {
 /* the set as it will be, from what there was (old, in: NULL for a new one), into j->set and j->in */
 static void make_set(BJob *j, const BkSet *old, const BksInside *in) {
     uint8_t *sec = sm_alloc(64), *hs = sec, *rec = sec + 32;
-    BksNewWay w[BKS_WAYS + 1];
+    BksNewWay *w = sm_alloc((BKS_WAYS + 1) * sizeof *w);        /* with the halves of the keys that stay */
     BksSigner s[BKS_SIGNERS + 1];
     NewKey k;
     BksPlan p = { .mode = j->what == WH_MODE || j->op == BJ_MAKE ? j->mode : in->mode, .w = w, .s = s, .now = time(NULL) };
     const char *pw = j->npass && j->npass[0] ? j->npass : j->proof == BKW_PASSWORD || j->proof == BKW_BOTH ? j->text : NULL;
     int keys = 0, removed = 0, newrec = j->op == BJ_MAKE || j->what == WH_MODE || j->what == WH_RECOVERY, addkey = j->op == BJ_MAKE ? j->mode != BKW_PASSWORD : j->what == WH_ADD || (j->what == WH_MODE && j->with_key);
-    if (!sec) { j->err = "failed"; return; }
+    memset(&k, 0, sizeof k);
+    if (!sec || !w) { j->err = "failed"; goto out; }
     if (!p.mode) { j->err = "failed"; goto out; }
     if (j->what == WH_ADD && p.mode == BKW_PASSWORD) { j->err = "other-way"; goto out; }       /* with a password alone there are no keys: that is another mode */
-    memset(w, 0, sizeof w);
     memset(s, 0, sizeof s);
     if (old) memcpy(p.id, old->id, 16); else if (vc_random(p.id, 16)) { j->err = "failed"; goto out; }
     p.n = old ? old->n + 1 : 1;
@@ -258,7 +258,7 @@ static void make_set(BJob *j, const BkSet *old, const BksInside *in) {
         keys += key;
         BksNewWay *n = &w[p.nw++];
         *n = (BksNewWay){ .kind = key ? p.mode : BKW_RECOVERY, .pin = o->pin, .cred = key ? o->cred : NULL, .ncred = key ? o->ncred : 0, .name = in->w[at].name, .added = in->w[at].added };
-        memcpy(n->pk, in->w[at].pk, 32);
+        memcpy(n->half, in->w[at].half, 64);
         memcpy(n->check, o->check, 32);
         memcpy(n->salt, o->salt, 32);
     }
@@ -272,13 +272,13 @@ static void make_set(BJob *j, const BkSet *old, const BksInside *in) {
         BksNewWay *n = &w[p.nw++];
         *n = (BksNewWay){ .kind = p.mode, .pin = k.pin, .cred = k.cred, .ncred = k.ncred, .name = j->name, .added = p.now, .hs = hs };
         memcpy(n->salt, k.salt, 32);
-        if (bad(j, bks_public(hs, n->pk))) goto out;
+        if (bad(j, bks_halves(hs, n->half))) goto out;
     }
     if (newrec) {
         if (luks2_recovery_new(j->newrec) || bad(j, bks_recovery(j->newrec, rec))) { j->err = "failed"; goto out; }
         BksNewWay *n = &w[p.nw++];
         *n = (BksNewWay){ .kind = BKW_RECOVERY, .name = "", .added = p.now, .hs = rec };
-        if (bad(j, bks_public(rec, n->pk))) goto out;
+        if (bad(j, bks_halves(rec, n->half))) goto out;
     } else { int r = 0; for (int i = 0; i < p.nw; i++) r += w[i].kind == BKW_RECOVERY; if (!r) { j->err = "no-recovery"; goto out; } }      /* never a set without one */
     for (int i = 0; in && i < in->ns; i++) s[p.ns++] = in->s[i];
     if (j->has_signer) {
@@ -300,6 +300,7 @@ static void make_set(BJob *j, const BkSet *old, const BksInside *in) {
     cancelled(j);
 out:
     sm_wipe(&k, sizeof k);
+    sm_free(w);
     sm_free(sec);
 }
 
