@@ -123,12 +123,12 @@ static int disk_of(const char *p) {
 #define MODE(d) __atomic_load_n(&mode[d], __ATOMIC_SEQ_CST)
 /* a disk that takes long for one kind of call: made-up busy ones */
 static const char *volatile slow_call;
-static volatile int slow_us, slow_home;
+static volatile int slow_us, slow_home, dragged;
 static void drag(const char *what, const char *p) {
     const char *s = __atomic_load_n(&slow_call, __ATOMIC_SEQ_CST);
-    if (getenv("TR") && s && mine && !strcmp(what,"unlinkat")) fprintf(stderr, "TR %d %s\n", ((Dest*)mine)->run.phase, p);
-    if (!s || !mine || !strstr(s, what)) return;
-    if (p && (slow_home ? !strncmp(p, H, strlen(H)) : disk_of(p) >= 0)) usleep((unsigned)__atomic_load_n(&slow_us, __ATOMIC_SEQ_CST));
+    const char *w = s && mine ? strstr(s, what) : NULL;
+    if (!w || (w > s && w[-1] != ' ') || (w[strlen(what)] && w[strlen(what)] != ' ')) return;
+    if (p && (slow_home ? !strncmp(p, H, strlen(H)) : disk_of(p) >= 0)) __atomic_add_fetch(&dragged, 1, __ATOMIC_SEQ_CST), usleep((unsigned)__atomic_load_n(&slow_us, __ATOMIC_SEQ_CST));
 }
 static int touch(const char *what, const char *p, int writes) {
     char real[PATH_MAX];
@@ -739,7 +739,7 @@ static void stop_as(int how) {
     else (void)API((backup_cancel(), 0));                                                       /* the command */
 }
 static double stopped_in(int how) { double t = now_s(); stop_as(how); return WAIT(!busy(), 10) ? now_s() - t : 99; }
-static void slow(const char *call, int us, int in_the_home) { slow_home = in_the_home; __atomic_store_n(&slow_us, us, __ATOMIC_SEQ_CST); __atomic_store_n(&slow_call, call, __ATOMIC_SEQ_CST); }
+static void slow(const char *call, int us, int in_the_home) { slow_home = in_the_home; SET(dragged, 0); __atomic_store_n(&slow_us, us, __ATOMIC_SEQ_CST); __atomic_store_n(&slow_call, call, __ATOMIC_SEQ_CST); }
 static void stops(int enc) {
     const struct { const char *name, *call; int us, home, phase, files; } P[] = {
         { "count", "lstat openat opendir", 4000, 1, BKP_COUNT, 0 }, { "copy", enc ? "openat lstat" : "link", 8000, 0, BKP_COPY, 20 },
@@ -762,7 +762,7 @@ static void stops(int enc) {
         slow(P[p].call, P[p].us, P[p].home);
         forget_ran();
         later(5 * 3600);                    /* overdue by hours: it begins by itself */
-        int there = WAIT(work == W_BACKUP && DD(0, 0)->run.phase == P[p].phase && (!P[p].files || DD(0, 0)->prog.files > (unsigned)P[p].files), 15);
+        int there = WAIT(work == W_BACKUP && DD(0, 0)->run.phase == P[p].phase && (!P[p].files || DD(0, 0)->prog.files > (unsigned)P[p].files) && dragged > (P[p].phase == BKP_SAVE || (enc && P[p].phase == BKP_CLEAN) ? 0 : 12), 15);
         CHECK(there, "%s: it gets there: %s, phase %d", w, ran_now(), IN(DD(0, 0)->phase));
         if (P[p].us == 60000) CHECK(WAIT(DD(0, 0)->prog.bytes > 4u << 20 && strstr(DD(0, 0)->cur_file, "zz"), 10), "in the large file");
         if (P[p].phase == BKP_SAVE) {       /* the kernel's: it can't be cut, and it is said */
@@ -796,7 +796,7 @@ static void stops(int enc) {
         slow(P[p].call, P[p].us, P[p].home);
         forget_ran();
         later(5 * 3600);
-        CHECK(WAIT(work == W_BACKUP && DD(0, 0)->run.phase == P[p].phase && (!P[p].files || DD(0, 0)->prog.files > (unsigned)P[p].files), 15), "%s", P[p].name);
+        CHECK(WAIT(work == W_BACKUP && DD(0, 0)->run.phase == P[p].phase && (!P[p].files || DD(0, 0)->prog.files > (unsigned)P[p].files) && dragged > (P[p].phase == BKP_SAVE || (enc && P[p].phase == BKP_CLEAN) ? 0 : 12), 15), "%s", P[p].name);
         double t0 = now_s();
         CHECK(!API(backup_pause_at(NULL, 1, err, sizeof err)) && WAIT(DD(0, 0)->state == S_PAUSED, 5), "%s", err);
         double t = now_s() - t0;
