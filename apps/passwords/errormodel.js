@@ -54,6 +54,7 @@ export const ERROR_TEXTS = Object.freeze({
   'too-many-fields': 'passwords.err.too-big',
   'no-place': 'passwords.err.unavailable',
   crash: 'passwords.err.unavailable',
+  gone: 'passwords.err.unavailable',                         // the process ended while a save was with it (vclient.c)
   'vault-unreadable': 'passwords.unlock.unreadable',
   helper: 'passwords.mailkeys.err.helper',
   write: 'passwords.mailkeys.err.write',
