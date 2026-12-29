@@ -855,7 +855,7 @@ connection at all, and a test fails if any file contains a way to make one, to r
 
 ```sh
 make -C server test                    # among them: webpw-test, webmatch-test (ASan, UBSan, random messages), webpw-e2e with a
-                                       # real lord-vault (.lvault and .kdbx), webpw-who, webpw-model-test, webpw-prompt-scene, wpext-test, passwords-browserext-scene, and
+                                       # real lord-vault (.lvault and .kdbx), webpw-who, vault-reach-test, webpw-model-test, webpw-prompt-scene, wpext-test, passwords-browserext-scene, and
 cd server
 node tests/pwext_match_test.mjs        # the rules, with hostile addresses
 node tests/pwext_detect_test.mjs       # detection over the fixture pages; permissions, forbidden calls, texts

@@ -811,7 +811,8 @@ F3 or View → Split View shows two panes side by side in one window (`apps/file
   finds what it installs or starts: `External Extensions` and `NativeMessagingHosts` of Chromium,
   `NativeMessagingHosts` of Google Chrome, and `extensions`, `native-messaging-hosts` and
   `pkcs11-modules` in `~/.mozilla`). Copying *from* them is allowed, except from the vaults. A folder
-  that holds one of them, such as `~/.config/chromium` or `~/.mozilla`, isn't moved, renamed or sent to the Trash either.
+  that holds one of them, such as `~/.config/chromium` or `~/.mozilla`, isn't moved, renamed or sent to the Trash either,
+  and Backups doesn't restore into them, as with the others.
 - There is no general `remove`.
 
 ## «Open with» a Linux app: `lord.apps.launchWith(id, path)`

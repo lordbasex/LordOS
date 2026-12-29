@@ -56,11 +56,35 @@ static int child(int other) {
     return bad;
 }
 
+/* before the first browser is linked there is no folder yet: it can't be there first with one of its own */
+static int early(int other) {
+    char d[PATH_MAX + 128];
+    const char *up = other ? "../../../vaults" : "../vaults";
+    vault_other = other;
+    snprintf(d, sizeof d, "%s" VAULT_DIR "%s", root, other ? "/others/1" : "");
+    vault_dirfd = open(d, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (vault_dirfd < 0 || mkdirat(vault_dirfd, up, 0700) || unlinkat(vault_dirfd, up, AT_REMOVEDIR)) { fprintf(stderr, "vault-reach-test: not set up\n"); return 1; }
+    lockdown();
+    if (!(confined_as & SB_LANDLOCK_FS)) return 77;
+    if (mkdirat(vault_dirfd, "mine", 0700)) { fprintf(stderr, "vault-reach-test: not even its own folder\n"); return 1; }
+    no("make the folder first", !mkdirat(vault_dirfd, up, 0700));
+    no("put a link there first", !symlinkat("vault/mine", vault_dirfd, up));
+    no("move one of its own there", !renameat(vault_dirfd, "mine", vault_dirfd, up));
+    no("put a file there", opens(vault_dirfd, up, O_WRONLY | O_CREAT));
+    return bad;
+}
+static int in_child(int (*f)(int), int other) {
+    int s = 0;
+    pid_t p = fork();
+    if (!p) _exit(f(other));
+    return p < 0 || waitpid(p, &s, 0) != p || !WIFEXITED(s) ? 1 : WEXITSTATUS(s);
+}
+
 int main(void) {
     static const char was[] = "lordos-browsers 1\nmain - -\nend\n";
     char d[PATH_MAX + 128], b[64] = "";
     int r = 0;
-    snprintf(root, sizeof root, "%s/build/vault-reach-XXXXXX", getcwd(d, PATH_MAX - 64) ? d : ".");
+    snprintf(root, sizeof root, "%.4000s/build/vault-reach-XXXXXX", getcwd(d, PATH_MAX - 64) ? d : ".");
     if (!mkdtemp(root)) { perror(root); return 1; }
     static const char *const dirs[] = { "/.local", "/.local/share", "/.local/share/lordos", VAULT_DIR, VAULT_DIR "/others", VAULT_DIR "/others/1", VAULTS_DIR };
     for (size_t i = 0; i < sizeof dirs / sizeof *dirs; i++) { snprintf(d, sizeof d, "%s%s", root, dirs[i]); mkdir(d, 0700); }
@@ -68,15 +92,14 @@ int main(void) {
     int f = open(file, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
     if (f < 0 || write(f, was, sizeof was - 1) != (ssize_t)sizeof was - 1) return 1;
     close(f);
-    for (int other = 0; other < 2 && !r; other++) {
-        int s = 0;
-        pid_t p = fork();
-        if (!p) _exit(child(other));
-        r = p < 0 || waitpid(p, &s, 0) != p || !WIFEXITED(s) ? 1 : WEXITSTATUS(s);
-    }
+    for (int other = 0; other < 2 && !r; other++) r = in_child(child, other);
     f = open(file, O_RDONLY | O_CLOEXEC);
     if (!r && (f < 0 || read(f, b, sizeof b - 1) != (ssize_t)sizeof was - 1 || strcmp(b, was) )) { fprintf(stderr, "vault-reach-test: it isn't as it was\n"); r = 1; }
     if (f >= 0) close(f);
+    snprintf(d, sizeof d, "%s" VAULTS_DIR, root);
+    if (!r && (unlink(file) || rmdir(d))) r = 1;
+    for (int other = 0; other < 2 && !r; other++) r = in_child(early, other);
+    if (!r && !access(d, F_OK)) { fprintf(stderr, "vault-reach-test: the folder is there\n"); r = 1; }
     snprintf(d, sizeof d, "rm -rf '%s'", root);
     if (system(d)) r = 1;
     if (r == 77) { printf("vault-reach-test: skipped: needs Landlock\n"); return 0; }
