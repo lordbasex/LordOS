@@ -15,7 +15,8 @@
 #define WIRE_ROOM (64u << 10)           /* of BKJ_TEXT, left free by configure: for the ids, and for what bkj_adopt may add */
 #define EXCL_MAX  255                   /* bytes of an exclusion: what an older LordOS takes */
 #define DAY       86400
-#define PLACE_MAX 100000000             /* an n: as the engine's */
+
+int bkj_outside;
 
 static int refuse(char *err, size_t en, const char *code) { lerr_set(err, en, code, NULL); return -1; }
 
@@ -121,13 +122,13 @@ static int list_read(const JVal *a, int max, int (*ok)(const char *), char ***ou
     return 0;
 }
 static int bool_read(const JVal *o, const char *key, int *out);
-/* a whole number from 0 to PLACE_MAX. -1: it isn't one */
-static int number_read(const JVal *v) { return v && v->type == J_NUM && v->num >= 0 && v->num <= PLACE_MAX && v->num == (int)v->num ? (int)v->num : -1; }
 /* an outside source (17.1) */
 static int place_read(const JVal *e, int wire, BkjSource *s, char *err, size_t en) {
     const JVal *p = json_get(e, "path");
     const char *id = json_str(e, "uuid"), *sub = json_str(e, "sub");
-    if ((s->n = number_read(json_get(e, "n"))) < 1) return refuse(err, en, "backup.badConfig");
+    const JVal *n = json_get(e, "n");
+    if (!n || n->type != J_NUM || n->num < (wire ? 1 : BKJ_PLACE) || n->num > BKJ_PLACE_MAX || n->num != (int)n->num) return refuse(err, en, "backup.badConfig");
+    s->n = (int)n->num;
     if ((json_get(e, "empty") && bool_read(e, "empty", &s->empty)) || (!wire && json_get(e, "file") && bool_read(e, "file", &s->file))) return refuse(err, en, "backup.badConfig");
     if (p || !wire) {
         if (!p || p->type != J_STR || !path_ok(p->str)) return refuse(err, en, "backup.badPath");
@@ -144,6 +145,7 @@ static int sources_read(const JVal *a, int wire, BkjJob *j, char *err, size_t en
     if (a->len + (size_t)j->nsrc > BKJ_SOURCES) return refuse(err, en, "backup.tooManyJobs");
     if (!j->src && !(j->src = calloc(BKJ_SOURCES, sizeof *j->src))) return refuse(err, en, "backup.badConfig");
     for (const JVal *e = a->kid; e; e = e->next) {
+        if (e->type == J_OBJ && !bkj_outside) return refuse(err, en, "backup.sourceOutside");
         if (e->type == J_OBJ) {
             BkjSource *s = &j->src[j->nsrc++];
             if (place_read(e, wire, s, err, en)) return -1;
@@ -254,10 +256,6 @@ static int job_read(const JVal *o, int wire, BkjJob *j, char *err, size_t en) {
 
     const JVal *more = wire ? json_get(o, "pending") : NULL;
     if (sources_read(json_get(o, "sources"), wire, j, err, en) || (more && sources_read(more, wire, j, err, en))) return -1;
-    /* A file that doesn't say which numbers were given is a damaged one: with the number of a folder that was taken out, another one would go on with its files */
-    const JVal *given = wire ? NULL : json_get(o, "places");
-    if (given && (j->places = number_read(given)) < 0) return refuse(err, en, "backup.badConfig");
-    for (int i = 0; i < j->nsrc && !wire; i++) if (j->src[i].n > j->places) return refuse(err, en, "backup.badConfig");
     /* one without any copies nothing (bkj_effective). It isn't saved like that, and if it is there, it isn't the others' end */
     if (wire && !j->nsrc) return refuse(err, en, "backup.badConfig");
     sources_tidy(j);
@@ -398,9 +396,7 @@ static char *text_of(const BkjSet *s, size_t *len) {
             if (q->file) put(&o, ", \"file\": true");
             put(&o, q->empty ? ", \"empty\": true }" : " }");
         }
-        put(&o, "]");
-        if (j->places) { put(&o, ",\n      \"places\": "); number(&o, j->places); }
-        put(&o, ",\n      \"exclude\": "); quoted_list(&o, j->excl, j->nexcl);
+        put(&o, "],\n      \"exclude\": "); quoted_list(&o, j->excl, j->nexcl);
         put(&o, ",\n      \"dests\": [");
         for (int k = 0; k < j->ndests; k++) {
             const BkjDest *d = &j->d[k];
@@ -491,20 +487,51 @@ int bkj_place_find(const BkjJob *j, const char *uuid, const char *sub) {
     for (int i = 0; i < j->nsrc; i++) if (j->src[i].uuid && j->src[i].sub && !strcmp(j->src[i].uuid, uuid) && !strcmp(j->src[i].sub, sub)) return i;
     return -1;
 }
+/* a number that neither has: s's new ones too, whose own are under BKJ_PLACE until then. 0: there is no randomness */
+static int place_new(const BkjSet *s, const BkjSet *old) {
+    for (int t = 0; t < 100; t++) {
+        uint32_t r;
+        int n, used = 0;
+        if (getrandom(&r, sizeof r, 0) != (ssize_t)sizeof r) continue;
+        n = BKJ_PLACE + (int)(r % (BKJ_PLACE_MAX - BKJ_PLACE + 1));
+        for (int q = 0; q < 2; q++) { const BkjSet *v = q ? old : s; for (int i = 0; v && i < v->njobs; i++) for (int k = 0; k < v->j[i].nsrc; k++) used |= v->j[i].src[k].n == n; }
+        if (!used) return n;
+    }
+    return 0;
+}
+/* the paths of v that are in the place `from` are in `to`. -1: no memory */
+static int renumber(char **v, int n, int from, int to) {
+    char a[32], b[32];
+    bk_place_rel(from, a);
+    bk_place_rel(to, b);
+    for (int i = 0; i < n; i++) {
+        if (!within(v[i], a)) continue;
+        size_t was = strlen(a), len = strlen(v[i]) - was + strlen(b) + 1;
+        char *t = malloc(len);
+        if (!t) return -1;
+        snprintf(t, len, "%s%s", b, v[i] + was);
+        free(v[i]);
+        v[i] = t;
+    }
+    return 0;
+}
 int bkj_fill(BkjSet *s, const BkjSet *old, char *err, size_t en) {
     for (int i = 0; i < s->njobs; i++) {
         BkjJob *j = &s->j[i];
         const BkjJob *was = j->id[0] ? job_by(old, j->id) : NULL;
-        int given = was ? was->places : 0;
-        j->places = given;
         for (int k = 0; k < j->nsrc; k++) {
             BkjSource *q = &j->src[k];
             const BkjSource *o = NULL;
             if (q->rel) continue;
+            if (q->n < BKJ_PLACE) {
+                int n = q->path ? place_new(s, old) : 0, bad = !n || renumber(j->excl, j->nexcl, q->n, n);
+                for (int d = 0; d < j->ndests && !bad; d++) bad = renumber(j->d[d].incl, j->d[d].nincl, q->n, n);
+                if (bad) return refuse(err, en, "backup.badConfig");
+                q->n = n;
+                continue;
+            }
             for (int m = 0; was && m < was->nsrc && !o; m++) if (!was->src[m].rel && was->src[m].n == q->n) o = &was->src[m];
-            if (o && o->uuid) { if (bkj_place_set(q, o->path, o->uuid, o->sub, o->file)) return refuse(err, en, "backup.badConfig"); }
-            else if ((!o && (q->n <= given || q->n - given > BKJ_SOURCES)) || !q->path) return refuse(err, en, "backup.badConfig");
-            if (q->n > j->places) j->places = q->n;
+            if (!o || (o->uuid ? bkj_place_set(q, o->path, o->uuid, o->sub, o->file) : !q->path)) return refuse(err, en, "backup.badConfig");
         }
         for (int k = 0; k < j->ndests; k++) {
             BkjDest *d = &j->d[k];
@@ -514,6 +541,9 @@ int bkj_fill(BkjSet *s, const BkjSet *old, char *err, size_t en) {
                 memcpy(d->sub, was->d[m].sub, sizeof d->sub);
             }
         }
+        /* (the numbers are longer than the window's) */
+        for (int k = 0; k < j->nexcl; k++) if (!excl_ok(j->excl[k])) return refuse(err, en, "backup.badExclusion");
+        for (int k = 0; k < j->ndests; k++) for (int m = 0; m < j->d[k].nincl; m++) if (!bk_rel_valid(j->d[k].incl[m])) return refuse(err, en, "backup.badPath");
     }
     return 0;
 }

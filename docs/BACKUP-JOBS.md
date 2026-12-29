@@ -669,7 +669,7 @@ engine:** `w` and `ids` of `bk_snapshot`, and the three tables of `bk_prune` (`i
 ```c
 typedef struct { char *rel; int n, empty; char *path, *uuid, *sub; } BkjSource;                     /* stage 1: rel, and n 0. The rest is 17.1 */
 typedef struct { char id[9], path[PATH_MAX], uuid[64], **incl; int nincl, interval, at, encrypt; } BkjDest;    /* incl NULL: all; interval in s, 0 by hand; at: minutes or -1 */
-typedef struct { char id[9], name[260], icon[12]; BkjSource *src; char **excl; int nsrc, nexcl, ndests, places; BkjDest d[8]; } BkjJob;
+typedef struct { char id[9], name[260], icon[12]; BkjSource *src; char **excl; int nsrc, nexcl, ndests; BkjDest d[8]; } BkjJob;
 typedef struct { int version, rev, battery, off, njobs; BkjJob *j; } BkjSet;
 
 int    bkj_parse(const char *text, size_t n, int wire, BkjSet *out, char *err, size_t en);   /* wire: ids may be missing. -2: a newer version */
@@ -845,10 +845,9 @@ a thread for each destination"). Not built. Where a name of section 16 was corre
 An item of `sources` is a rel, as in 16.2, or an object:
 
 ```json
-"places": 2,
 "sources": [ "Documents/Clients",
-  { "n": 1, "path": "/media/ana/Data/Code", "uuid": "0f3c2a1e-5b77-4c1d-9a51-2f6c1e0b7d42", "sub": "Code" },
-  { "n": 2, "path": "/srv/projects/plan.ods", "uuid": "77AC-21F0", "sub": "projects/plan.ods", "file": true } ]
+  { "n": 48210377, "path": "/media/ana/Data/Code", "uuid": "0f3c2a1e-5b77-4c1d-9a51-2f6c1e0b7d42", "sub": "Code" },
+  { "n": 7305518, "path": "/srv/projects/plan.ods", "uuid": "77AC-21F0", "sub": "projects/plan.ods", "file": true } ]
 ```
 
 | Field | |
@@ -858,15 +857,15 @@ An item of `sources` is a rel, as in 16.2, or an object:
 | `sub` | The path inside that file system. lord-server's too |
 | `file` | `true`: it is a file and not a folder. lord-server's too: a folder in the place of the file, or the other way round, isn't what was chosen |
 | `empty` | `true`: the person said that it is right for it to have nothing (17.4) |
-| `n` | 1 and up, inside the job. **Never used again**, and `places` is the last one given: a file is linked with the one before by its path, size, date and permissions, so another folder in the same `n` could keep the files of the first |
+| `n` | From 1000000 to 99999999, **drawn at random by lord-server** and never another folder's: a file is linked with the one before by its path, size, date and permissions, and a folder that is away goes on with the last copy that has its `n`, so another folder with the same `n` could be given the files of the first. At random and not 1, 2, 3 because the settings can be lost (damaged, a new installation) while the backups stay: counting would begin again. (In this document, `1` and `2` for short) |
 
 **What the window sends** of one is `{ "n", "path", "empty" }`; anything else there isn't read. One that the job has already is known by its `n`, and all the
-rest of it comes from this computer's settings (`bkj_fill`), also its path. **A new one has the next `n` after `places`,** given by the window, so that its marks
-and its exclusions can go with it in the same `configure`. An `n` that was another one's is refused, `backup.badConfig`. If it is refused, or taken
-out, its number is spent.
+rest of it comes from this computer's settings (`bkj_fill`), also its path. **A new one has a number of the window's own, under 1000000,** which only serves in
+that message: with it its marks and its exclusions can go in the same `configure`, and lord-server changes it in all of them for the one that it draws. An `n`
+that this job doesn't have is refused, `backup.badConfig`.
 
-**A file that doesn't have what it should is a damaged one** (16.2): an `n` over `places`, or `places` missing. Going on without it would give an old number to
-another folder.
+**Until `backup.c` knows what to do with them** (`bkj_outside`), an object is refused as before, `backup.sourceOutside`, in the file too: a backup without that folder
+would be told as whole.
 
 **Two sources, one inside the other,** both stay, unlike two rels: in the folder of one there may be another disk, or a Btrfs subvolume, where its own walk never
 enters. The same folder twice, by whatever path, is refused (`bkj_place_find`).
@@ -1025,7 +1024,7 @@ command. **New state:** `nosource`.
 | **G. Places** | new `backup/place.c`, `place.h`, `tests/backup_place_test.c`, `mk/backupplace.mk` | At once: it needs nobody | Each row of 17.3, with made-up `/sys`, mounts and uuids, and in a user and mount namespace with real ones (tmpfs as another file system, binds, a link put in the way between choosing and opening, a mount put over it, the disk gone and its folder left). Home by a bind mount. `fuseblk` against `fuse.sshfs`. Groups: two partitions, LUKS on LVM, RAID with two disks, Btrfs with two, a loop file |
 | **H. Engine** | `backup/engine.c`, `engine.h`, `tests/backup_test.c`; new `tests/backup_places_test.c` | After A is merged | Two sources with the same names inside; a file; an `n` that changed; carrying over, twice in a row and then back: 0 copied of what didn't change; on a destination without links; restoring to its place, to a folder, and all. A `places.json` that points somewhere else changes nothing. ThreadSanitizer with three runs at once, `bk_prune` included |
 | **I. Workers** | `backup/backup.c`, `backup.h`, `js_backup.c`; new `backup/workers.c`, `workers.h`, `tests/backup_workers_test.c` | `workers.*` at once; the rest after C | `bkw_next` with every mix of 6 destinations: never more than three, never a group twice, nobody waits for ever. The disk of `backup_disk_test` that goes silent in the middle, with two more: those end on time. Remove, stop, lock and restore at each point where `mu` is let go, with three working. Today's suites |
-| **J. Settings** | `backup/jobs.c`, `jobs.h`, `tests/backup_jobs_test.c` | After B | The objects in `sources`, `places` never going down, ids filled in by lord-server and not by the window; `backup.json` with a destination outside of `/media` |
+| **J. Settings** | `backup/jobs.c`, `jobs.h`, `tests/backup_jobs_test.c` | After B | The objects in `sources`, an `n` never given twice, ids filled in by lord-server and not by the window; `backup.json` with a destination outside of `/media` |
 | **K. The window** | `apps/backup/*`, `sdk/backupjobsmodel.js` and their tests | After D and E | The picker, each refusal in words, *Needs you* for an empty place, several running at once in the list and in the menu bar item, *Stopping…* |
 
 G and `workers.*` can start today. `Makefile`'s `BACKUP_SRC` gets `place.c` and `workers.c` from I.

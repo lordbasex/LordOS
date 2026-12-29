@@ -147,7 +147,7 @@ static void reading(void) {
     CHECK(s.version == 1 && s.rev == 12 && s.battery == 1 && !s.off && s.njobs == 2, "top");
     BkjJob *j = &s.j[0];
     CHECK(!strcmp(j->id, BKJ_FIRST) && !j->name[0] && !strcmp(j->icon, "home") && j->nsrc == 1 && !j->src[0].rel[0] && !j->src[0].n && !j->src[0].path && j->nexcl == 1 &&
-          !strcmp(j->excl[0], "Videos/Large") && j->ndests == 2 && !j->places, "the first job");
+          !strcmp(j->excl[0], "Videos/Large") && j->ndests == 2, "the first job");
     CHECK(!strcmp(j->d[0].id, "3f0a91c2") && !strcmp(j->d[0].path, "/media/ana/Backup") && !j->d[0].incl && j->d[0].interval == 3600 && j->d[0].at == -1 && !j->d[0].encrypt && !j->d[0].uuid[0], "A");
     CHECK(j->d[1].incl && j->d[1].nincl == 2 && !strcmp(j->d[1].incl[1], "Pictures") && j->d[1].interval == 86400 && j->d[1].at == 180 && j->d[1].encrypt == 1, "B");
     CHECK(s.j[1].nsrc == 2 && !strcmp(s.j[1].src[1].rel, "Documents/Clients") && !strcmp(s.j[1].name, "Work"), "work");
@@ -443,7 +443,7 @@ static void wire(void) {
     CHECK(!rd(u, 0, &s) && s.j[1].nsrc == 2, "in the file it is nothing: %s", err); bkj_free(&s);
     free(t); free(u);
     t = with(FULL, "\"icon\":\"code\"", "\"icon\":\"code\",\"pending\":true"); no(__LINE__, t, 1, -1, "backup.badConfig"); free(t);
-    t = with(FULL, "\"icon\":\"code\"", "\"icon\":\"code\",\"pending\":[{\"n\":0}]"); no(__LINE__, t, 1, -1, "backup.badConfig"); free(t);
+    t = with(FULL, "\"icon\":\"code\"", "\"icon\":\"code\",\"pending\":[{\"n\":0}]"); no(__LINE__, t, 1, -1, "backup.sourceOutside"); bkj_outside = 1; no(__LINE__, t, 1, -1, "backup.badConfig"); bkj_outside = 0; free(t);
     CHECK(!rd(SET("{\"name\":\"n\",\"icon\":\"\",\"sources\":[],\"pending\":[\"a\"],\"exclude\":[],\"dests\":[]}"), 1, &s) && s.j[0].nsrc == 1, "only pending: %s", err); bkj_free(&s);
     l = many(BKJ_SOURCES, "\"s#\"");
     t = fmt(SET("{\"name\":\"n\",\"icon\":\"\",\"sources\":[%s],\"pending\":[\"a\"],\"exclude\":[],\"dests\":[]}"), l); no(__LINE__, t, 1, -1, "backup.tooManyJobs"); free(t); free(l);
@@ -885,13 +885,13 @@ static void journeys(int rounds) {
 /* ================= what isn't in the home (17.1) ================= */
 
 #define PL(n, path, uuid, sub, more) "{\"n\":" #n ",\"path\":\"" path "\",\"uuid\":\"" uuid "\",\"sub\":\"" sub "\"" more "}"
-#define P1 PL(1, "/media/ana/Data/Code", "0f3c2a1e-5b77", "Code", "")
-#define P2 PL(2, "/srv/projects/plan.ods", "77AC-21F0", "projects/plan.ods", ",\"file\":true")
+#define P1 PL(10000001, "/media/ana/Data/Code", "0f3c2a1e-5b77", "Code", "")
+#define P2 PL(20000002, "/srv/projects/plan.ods", "77AC-21F0", "projects/plan.ods", ",\"file\":true")
 #define FAR "{\"id\":\"4b11d0aa\",\"path\":\"/srv/copies\",\"uuid\":\"77AC-21F0\",\"sub\":\"copies\"," HOURLY "}"
-#define OUTSIDE SET("{\"id\":\"9b1d22f7\",\"name\":\"Work\",\"icon\":\"code\",\"places\":3,\"sources\":[\"Projects\"," P1 "," P2 "],\"exclude\":[\".lordos-places/1/node_modules\"],\"dests\":[" \
-    FAR ",{\"id\":\"77c1b0e4\",\"path\":\"/media/ana/Travel\",\"include\":[\".lordos-places/1/website\"],\"interval\":\"daily\",\"at\":null,\"encrypt\":true}]}")
+#define OUTSIDE SET("{\"id\":\"9b1d22f7\",\"name\":\"Work\",\"icon\":\"code\",\"sources\":[\"Projects\"," P1 "," P2 "],\"exclude\":[\".lordos-places/10000001/node_modules\"],\"dests\":[" \
+    FAR ",{\"id\":\"77c1b0e4\",\"path\":\"/media/ana/Travel\",\"include\":[\".lordos-places/10000001/website\"],\"interval\":\"daily\",\"at\":null,\"encrypt\":true}]}")
 
-/* what the window sends of a set: t with the two jobs' fields that aren't its own changed or left out */
+/* what the window sends, as lord-server takes it. code: it is refused */
 static BkjSet sent(const char *t, const BkjSet *old, const char *code) {
     BkjSet s;
     int r = rd(t, 1, &s);
@@ -904,13 +904,18 @@ static BkjSet sent(const char *t, const BkjSet *old, const char *code) {
     return s;
 }
 static void outside(void) {
+    /* until backup.c knows of them they are refused, in the file too: a backup without one would be told as whole */
+    bkj_outside = 0;
+    NO(OUTSIDE, "backup.sourceOutside");
+    bkj_outside = 1;
+
     BkjSet s = get(OUTSIDE), a;
     BkjJob *j = &s.j[0];
     char *t = bkj_text(&s), b[32];
     const BkjSource *p = &j->src[1], *q = &j->src[2];
-    CHECK(j->places == 3 && j->nsrc == 3 && !p->rel && p->n == 1 && !strcmp(p->path, "/media/ana/Data/Code") && !strcmp(p->uuid, "0f3c2a1e-5b77") && !strcmp(p->sub, "Code") && !p->empty && !p->file, "the first");
-    CHECK(!q->rel && q->n == 2 && q->file && !strcmp(q->uuid, "77AC-21F0") && !strcmp(j->d[0].uuid, "77AC-21F0") && !strcmp(j->d[0].sub, "copies") && !j->d[1].uuid[0], "the second, and a destination");
-    CHECK(!strcmp(bkj_at(p, b), ".lordos-places/1") && !strcmp(bkj_at(&j->src[0], b), "Projects") && bkj_covers(p, ".lordos-places/1/a") && !bkj_covers(p, ".lordos-places/11"), "where they are");
+    CHECK(j->nsrc == 3 && !p->rel && p->n == 10000001 && !strcmp(p->path, "/media/ana/Data/Code") && !strcmp(p->uuid, "0f3c2a1e-5b77") && !strcmp(p->sub, "Code") && !p->empty && !p->file, "the first");
+    CHECK(!q->rel && q->n == 20000002 && q->file && !strcmp(q->uuid, "77AC-21F0") && !strcmp(j->d[0].uuid, "77AC-21F0") && !strcmp(j->d[0].sub, "copies") && !j->d[1].uuid[0], "the second, and a destination");
+    CHECK(!strcmp(bkj_at(p, b), ".lordos-places/10000001") && !strcmp(bkj_at(&j->src[0], b), "Projects") && bkj_covers(p, ".lordos-places/10000001/a") && !bkj_covers(p, ".lordos-places/100000011"), "where they are");
     CHECK(bkj_place_find(j, "77AC-21F0", "projects/plan.ods") == 2 && bkj_place_find(j, "77AC-21F0", "projects") == -1, "found again");
     CHECK(t && !bkj_parse(t, strlen(t), 0, &a, err, sizeof err) && same(&s, &a), "round trip: %s\n%s", err, t ? t : "none");
     bkj_free(&a);
@@ -922,8 +927,8 @@ static void outside(void) {
 
     /* the file's */
     static const struct { const char *was, *to, *code; } bad[] = {
-        { "\"places\":3,", "", "backup.badConfig" }, { "\"places\":3", "\"places\":1", "backup.badConfig" }, { "\"places\":3", "\"places\":-1", "backup.badConfig" }, { "\"places\":3", "\"places\":2.5", "backup.badConfig" }, { "\"places\":3", "\"places\":1e12", "backup.badConfig" },
-        { "\"places\":3", "\"places\":\"3\"", "backup.badConfig" }, { "\"n\":2", "\"n\":1", "backup.badConfig" }, { "\"n\":2", "\"n\":0", "backup.badConfig" }, { "\"n\":2", "\"n\":1.5", "backup.badConfig" }, { "\"n\":2,", "", "backup.badConfig" },
+        { "\"n\":20000002", "\"n\":10000001", "backup.badConfig" }, { "\"n\":20000002", "\"n\":2", "backup.badConfig" }, { "\"n\":20000002", "\"n\":999999", "backup.badConfig" }, { "\"n\":20000002", "\"n\":100000000", "backup.badConfig" },
+        { "\"n\":20000002", "\"n\":20000002.5", "backup.badConfig" }, { "\"n\":20000002", "\"n\":1e300", "backup.badConfig" }, { "\"n\":20000002", "\"n\":\"20000002\"", "backup.badConfig" }, { "\"n\":20000002,", "", "backup.badConfig" },
         { "/media/ana/Data/Code", "media", "backup.badPath" }, { "/media/ana/Data/Code", "/a/../b", "backup.badPath" }, { "\"path\":\"/media/ana/Data/Code\",", "", "backup.badPath" },
         { "\"uuid\":\"0f3c2a1e-5b77\",", "", "backup.badConfig" }, { "0f3c2a1e-5b77", "", "backup.badConfig" }, { "0f3c2a1e-5b77", "../x", "backup.badConfig" }, { "0f3c2a1e-5b77", "a b", "backup.badConfig" },
         { "\"sub\":\"Code\"", "\"sub\":\"../Code\"", "backup.badConfig" }, { ",\"sub\":\"Code\"", "", "backup.badConfig" }, { "\"file\":true", "\"file\":1", "backup.badConfig" }, { "\"file\":true", "\"empty\":\"yes\"", "backup.badConfig" },
@@ -935,81 +940,87 @@ static void outside(void) {
     bkj_free(&a);
 
     /* the window's: what lord-server knows isn't the window's to say */
-    t = with(OUTSIDE, "\"places\":3", "\"places\":0"); char *u = with(t, "0f3c2a1e-5b77", "another"), *v = with(u, "\"sub\":\"Code\"", "\"sub\":\"Other\",\"empty\":true"), *w = with(v, "/media/ana/Data/Code", "/media/ana/Else"),
+    char *u = with(OUTSIDE, "0f3c2a1e-5b77", "another"), *v = with(u, "\"sub\":\"Code\"", "\"sub\":\"Other\",\"empty\":true"), *w = with(v, "/media/ana/Data/Code", "/media/ana/Else"),
          *x = with(w, ",\"file\":true", ""), *y = with(x, "\"uuid\":\"77AC-21F0\",\"sub\":\"copies\"", "\"uuid\":\"x\",\"sub\":\"y\"");
     a = sent(y, &s, NULL);
     CHECK(a.j[0].src[1].empty == 1, "empty is the person's word");
     if (a.j) a.j[0].src[1].empty = 0;
     CHECK(same(&a, &s), "all the rest is as it was");
     bkj_free(&a);
-    free(t); free(u); free(v); free(w); free(x); free(y);
+    free(u); free(v); free(w); free(x); free(y);
     /* a destination given another path is one that nobody looked at */
     t = with(OUTSIDE, "/srv/copies", "/srv/more");
     a = sent(t, &s, NULL);
     CHECK(!a.j[0].d[0].uuid[0] && !a.j[0].d[0].sub[0], "another disk");
     bkj_free(&a); free(t);
 
-    /* A new one has a number that was never given, and its marks come with it */
+    /* A new one: the window's number is only for its message, and its marks and exclusions come with it */
 #define NEWP(n) "{\"n\":" #n ",\"path\":\"/srv/new\",\"uuid\":\"mine\"}"
-    t = with(OUTSIDE, P2, NEWP(4)); u = with(t, "[\".lordos-places/1/website\"]", "[\".lordos-places/4/a\"]");
-    a = sent(u, &s, NULL);
-    CHECK(a.j[0].places == 4 && a.j[0].nsrc == 3 && a.j[0].src[2].n == 4 && !a.j[0].src[2].uuid && !strcmp(a.j[0].src[2].path, "/srv/new") && !bkj_text(&a), "a new one, that isn't written until it was looked at");
+    t = with(OUTSIDE, P2, NEWP(1)); u = with(t, "[\".lordos-places/10000001/website\"]", "[\".lordos-places/1/a\",\".lordos-places/1\",\".lordos-places/10000001/b\"]"); w = with(u, "/node_modules\"", "/node_modules\",\".lordos-places/1/x\",\".lordos-places/11/x\"");
+    a = sent(w, &s, NULL);
+    int n = a.j[0].src[2].n;
+    char *m1 = fmt(".lordos-places/%d/a", n), *m2 = fmt(".lordos-places/%d", n), *m3 = fmt(".lordos-places/%d/x", n);
+    const BkjDest *d = &a.j[0].d[1];
+    CHECK(n >= BKJ_PLACE && n <= BKJ_PLACE_MAX && !a.j[0].src[2].uuid && !strcmp(a.j[0].src[2].path, "/srv/new") && !bkj_text(&a), "a new one, that isn't written until it was looked at: %d", n);
+    CHECK(!strcmp(d->incl[0], m1) && !strcmp(d->incl[1], m2) && !strcmp(d->incl[2], ".lordos-places/10000001/b") && !strcmp(a.j[0].excl[1], m3) && !strcmp(a.j[0].excl[2], ".lordos-places/11/x"), "%s %s %s", d->incl[0], d->incl[1], a.j[0].excl[1]);
+    free(m1); free(m2); free(m3); free(t); free(u); free(w);
     CHECK(bkj_place_set(&a.j[0].src[2], "/srv/a\nb", "u", "s", 0) == -1 && bkj_place_set(&a.j[0].src[2], "/srv/new", "", "s", 0) == -1 && !a.j[0].src[2].uuid, "a name that the file can't have");
-    CHECK(!bkj_place_set(&a.j[0].src[2], "/srv/new", "77AC-21F0", "new", 0) && (x = bkj_text(&a)) != NULL, "and now it is");
-    free(x);
-    /* It is taken out: its number isn't given again, not now nor after the next start */
-    free(t); free(u);
-    t = with(OUTSIDE, "," P2, "");
-    BkjSet c = sent(t, &a, NULL);
-    CHECK(c.j[0].places == 4 && c.j[0].nsrc == 2, "%d", c.j[0].places);
-    x = bkj_text(&c);
-    bkj_free(&c);
-    c = get(x);
-    CHECK(c.j[0].places == 4, "read again: %d", c.j[0].places);
-    free(x); free(t);
-    static const char *const again[] = { NEWP(2), NEWP(3), NEWP(4), NEWP(69), NEWP(100000000), "{\"n\":5}" };
-    for (size_t i = 0; i < sizeof again / sizeof *again; i++) { t = with(OUTSIDE, P2, again[i]); (void)sent(t, &c, "backup.badConfig"); free(t); }
-    t = with(OUTSIDE, P2, NEWP(5)); bkj_free(&a); a = sent(t, &c, NULL); CHECK(a.j[0].places == 5, "the next one"); bkj_free(&a); free(t);
     /* one that is being looked at goes back with its number, though it has no uuid yet */
-    t = with(OUTSIDE, P2, NEWP(4)); a = sent(t, &s, NULL); BkjSet d = sent(t, &a, NULL); CHECK(d.j[0].places == 4 && !d.j[0].src[2].uuid, "%d", d.j[0].places); bkj_free(&a); bkj_free(&d); free(t);
-    /* every one is taken out: the last number stays */
-    t = with(OUTSIDE, "," P1 "," P2, ""); u = with(t, "[\".lordos-places/1/website\"]", "null");
-    a = sent(u, &c, NULL); x = bkj_text(&a); CHECK(a.j[0].places == 4 && x && strstr(x, "\"places\": 4"), "none left: %s", x); free(x); bkj_free(&a); free(t); free(u);
-    /* a new job has none given, whatever it says */
-    static const char *const fresh[] = { "{\"name\":\"n\",\"icon\":\"\",\"places\":9,\"sources\":[" NEWP(1) "],\"exclude\":[],\"dests\":[]}", "{\"name\":\"n\",\"icon\":\"\",\"sources\":[],\"pending\":[" NEWP(1) "," NEWP(2) "],\"exclude\":[],\"dests\":[]}" };
-    for (int i = 0; i < 2; i++) { t = fmt(TOP "%s]}", fresh[i]); a = sent(t, &s, NULL); CHECK(a.j[0].places == i + 1, "%d", a.j[0].places); bkj_free(&a); a = sent(t, NULL, NULL); bkj_free(&a); free(t); }
+    t = with(OUTSIDE, P2, "{\"n\":%d,\"path\":\"/srv/new\"}"); u = fmt(t, n);
+    BkjSet c = sent(u, &a, NULL);
+    CHECK(c.j[0].src[2].n == n && !c.j[0].src[2].uuid, "%d", c.j[0].src[2].n);
+    bkj_free(&c);
+    CHECK(!bkj_place_set(&a.j[0].src[2], "/srv/new", "77AC-21F0", "new", 0) && (x = bkj_text(&a)) != NULL, "and now it is");
+    c = get(x);
+    CHECK(same(&a, &c), "and is read");
+    free(x); bkj_free(&c); bkj_free(&a);
+    /* one that isn't there, or that is another job's, isn't taken by its number */
+    (void)sent(u, &s, "backup.badConfig");
+    (void)sent(OUTSIDE, NULL, "backup.badConfig");
+    free(t); free(u);
+    t = with(OUTSIDE, P2, "{\"n\":5}"); (void)sent(t, &s, "backup.badConfig"); free(t);
+    /* Never one that was given before, also when nobody remembers it: the settings are lost, and the backups aren't. (A file is linked with the one before by its path) */
+    t = with(OUTSIDE, P2, NEWP(1) "," NEWP(2));
+    static int seen[2000];
+    int twice = 0;
+    for (int i = 0; i < 1000; i++) { a = sent(t, &s, NULL); for (int k = 0; k < 2; k++) seen[2 * i + k] = a.j[0].src[2 + k].n; bkj_free(&a); }
+    for (int i = 0; i < 2000; i++) for (int k = 0; k < i; k++) twice += seen[i] == seen[k];
+    CHECK(twice < 3, "drawn, and not counted: %d of 2000 twice", twice);         /* 0.02 are to be expected */
+    free(t);
+    /* longer than what the file takes, with its own number */
+    char longest[245]; memset(longest, 'e', 244); longest[244] = 0;
+    t = with(OUTSIDE, P2, NEWP(1)); u = fmt("/node_modules\",\".lordos-places/1/%.*s\"", 238, longest); w = with(t, "/node_modules\"", u); (void)sent(w, &s, "backup.badExclusion"); free(t); free(u); free(w);
     /* a mark is under a source of its own kind */
-    static const char *const marks[] = { ".lordos-places/2/x", ".lordos-places", ".lordos-places/3" };
+    static const char *const marks[] = { ".lordos-places/20000002/x", ".lordos-places", ".lordos-places/1" };
     for (size_t i = 0; i < 3; i++) {
         char *m = fmt(SET("{\"id\":\"00000000\",\"name\":\"\",\"icon\":\"\",\"sources\":[\"\"," P1 "],\"exclude\":[],\"dests\":[{\"path\":\"/m\",\"include\":[\"%s\"],\"interval\":\"manual\",\"at\":null,\"encrypt\":false}]}"), marks[i]);
         no(__LINE__, m, 1, -1, "backup.badPath");
         free(m);
     }
     /* the home, chosen as itself beside a place, stays a choice: not "everything" */
-    a = get(SET("{\"id\":\"00000000\",\"name\":\"\",\"icon\":\"\",\"places\":1,\"sources\":[\"\"," P1 "],\"exclude\":[],\"dests\":[{\"id\":\"00000001\",\"path\":\"/m\",\"include\":[\"\"],\"interval\":\"manual\",\"at\":null,\"encrypt\":false}]}"));
+    a = get(SET("{\"id\":\"00000000\",\"name\":\"\",\"icon\":\"\",\"sources\":[\"\"," P1 "],\"exclude\":[],\"dests\":[{\"id\":\"00000001\",\"path\":\"/m\",\"include\":[\"\"],\"interval\":\"manual\",\"at\":null,\"encrypt\":false}]}"));
     x = bkj_text(&a);
     o = bkj_old_text(&a);
     CHECK(a.j[0].d[0].incl && a.j[0].d[0].nincl == 1 && strstr(x, "\"include\": [\"\"]") && !strstr(o, "\"dest\""), "%s", x);
     free(x); free(o); bkj_free(&a);
     /* an older LordOS that changed what it knows leaves the places as they are */
-    a = get(SET("{\"id\":\"00000000\",\"name\":\"\",\"icon\":\"\",\"places\":6,\"sources\":[\"\"," P1 "],\"exclude\":[],\"dests\":[" A "]}"));
+    a = get(SET("{\"id\":\"00000000\",\"name\":\"\",\"icon\":\"\",\"sources\":[\"\"," P1 "],\"exclude\":[],\"dests\":[" A "]}"));
     o = bkj_old_text(&a);
     CHECK(strstr(o, "/media/ana/Backup") != NULL, "outside sources don't change what it is given: %s", o);
     static const char old[] = "{\"dest\":\"/media/ana/Backup\",\"interval\":\"daily\",\"pauseOnBattery\":true,\"encrypt\":false,\"exclude\":[\"x\"]}";
-    CHECK(bkj_adopt(&a, old, strlen(old)) == 1 && a.j[0].places == 6 && a.j[0].nsrc == 2 && a.j[0].src[1].n == 1 && a.j[0].d[0].interval == 86400, "and what it changes is only its own");
+    CHECK(bkj_adopt(&a, old, strlen(old)) == 1 && a.j[0].nsrc == 2 && a.j[0].src[1].n == 10000001 && a.j[0].d[0].interval == 86400, "and what it changes is only its own");
     free(o); bkj_free(&a);
 
     /* the same folder of a disk by two paths is one */
     BkjDest e = { .path = "/srv/a", .uuid = "u", .sub = "x" }, f = { .path = "/mnt/b", .uuid = "u", .sub = "x" }, g = { .path = "/mnt/b", .uuid = "u", .sub = "y" }, h = { .path = "/m" }, i = { .path = "/n" };
     CHECK(bkj_same(&e, &f) && !bkj_same(&e, &g) && !bkj_same(&h, &i), "two paths");
-    bkj_free(&c);
     bkj_free(&s);
 }
 
 /* ================= what the engine gets, and where ================= */
 
 static void effective_is(int line, const char *src, const char *excl, const char *incl, const char *want) {
-    char *t = fmt(TOP "{\"id\":\"00000001\",\"name\":\"n\",\"icon\":\"\",\"places\":99,\"sources\":[%s],\"exclude\":[%s],\"dests\":[{\"id\":\"00000002\",\"path\":\"/m\",\"include\":%s,\"interval\":\"manual\",\"at\":null,\"encrypt\":false}]}]}", src, excl, incl);
+    char *t = fmt(TOP "{\"id\":\"00000001\",\"name\":\"n\",\"icon\":\"\",\"sources\":[%s],\"exclude\":[%s],\"dests\":[{\"id\":\"00000002\",\"path\":\"/m\",\"include\":%s,\"interval\":\"manual\",\"at\":null,\"encrypt\":false}]}]}", src, excl, incl);
     BkjSet s = get(t);
     const char **v = (const char **)t;
     int n = 7, r = bkj_effective(&s.j[0], &s.j[0].d[0], &v, &n);
@@ -1040,20 +1051,20 @@ static void engine_gets(void) {
     EFF("\"\"", "\"a\"", "[\"a/b\"]", "nothing");
     EFF("\"\"", "\"a\"", "[\"ab\"]", "ab");
     /* what isn't in the home: a mark on the home isn't one on it, and the other way round */
-#define P(n) "{\"n\":" #n ",\"path\":\"/srv/" #n "\",\"uuid\":\"u\",\"sub\":\"" #n "\"}"
-    EFF("\"a\"," P(1), "", "null", "a .lordos-places/1");
-    EFF(P(1), "", "null", ".lordos-places/1");
+#define P(n) "{\"n\":100000" #n ",\"path\":\"/srv/" #n "\",\"uuid\":\"u\",\"sub\":\"" #n "\"}"
+    EFF("\"a\"," P(1), "", "null", "a .lordos-places/1000001");
+    EFF(P(1), "", "null", ".lordos-places/1000001");
     EFF("\"\"," P(1), "", "null", "all");
     EFF("\"\"," P(1), "", "[\"\"]", "");
-    EFF("\"\"," P(1) "," P(2), "", "[\"\",\"a\",\".lordos-places/2/x\"]", " .lordos-places/2/x");
-    EFF("\"\"," P(1), "", "[\"\",\".lordos-places/1\"]", " .lordos-places/1");
+    EFF("\"\"," P(1) "," P(2), "", "[\"\",\"a\",\".lordos-places/1000002/x\"]", " .lordos-places/1000002/x");
+    EFF("\"\"," P(1), "", "[\"\",\".lordos-places/1000001\"]", " .lordos-places/1000001");
     EFF("\"\"," P(1), "", "[\"a\"]", "a");
-    EFF("\"\"," P(1), "", "[\".lordos-places/1/x\",\".lordos-places/1/y\"]", ".lordos-places/1/x .lordos-places/1/y");
-    EFF("\"\"," P(1) "," P(11), "", "[\".lordos-places/11\"]", ".lordos-places/11");      /* 11 isn't in 1 */
+    EFF("\"\"," P(1), "", "[\".lordos-places/1000001/x\",\".lordos-places/1000001/y\"]", ".lordos-places/1000001/x .lordos-places/1000001/y");
+    EFF("\"\"," P(1) "," P(11), "", "[\".lordos-places/10000011\"]", ".lordos-places/10000011");      /* one name that begins as another */
     EFF(P(1) "," P(11), "", "[\"\"]", "nothing");
-    EFF("\"\"", "", "[\".lordos-places/1\"]", "nothing");                                   /* one that was taken out of the job */
-    EFF(P(1) "," P(2), "\".lordos-places/1\"", "null", ".lordos-places/2");
-    EFF(P(1), "\".lordos-places/1\"", "null", "nothing");
+    EFF("\"\"", "", "[\".lordos-places/1000001\"]", "nothing");                                   /* one that was taken out of the job */
+    EFF(P(1) "," P(2), "\".lordos-places/1000001\"", "null", ".lordos-places/1000002");
+    EFF(P(1), "\".lordos-places/1000001\"", "null", "nothing");
 #undef P
 
     BkjJob j = { .id = BKJ_FIRST }, k = { .id = "9b1d22f7" }, z = { .id = "" };
@@ -1334,13 +1345,15 @@ static void sources(void) {
 
 /* ================= texts broken at random ================= */
 
+#define BROUGHT TOP "{\"name\":\"n\",\"icon\":\"\",\"sources\":[\"\",{\"n\":1,\"path\":\"/srv/a\"},{\"n\":2,\"path\":\"/srv/b\",\"empty\":true}],\"exclude\":[\".lordos-places/1/x\"],\"dests\":[{\"path\":\"/m\",\"include\":[\".lordos-places/2\"]," \
+    "\"interval\":\"daily\",\"at\":null,\"encrypt\":true}]}]}"
 static int has_home(const BkjJob *j) { for (int i = 0; i < j->nsrc; i++) if (j->src[i].rel && !j->src[i].rel[0]) return 1; return 0; }
 static void fuzz(int rounds) {
     static const char *const bits[] = { "{", "}", "[", "]", ",", ":", "\"", "\\", "\\u0000", "\\ud800", "null", "true", "false", "-1", "1e999", "2", "\"id\"", "\"00000000\"", "\"include\"", "\"\"", "\"..\"", "\"/\"", "\"jobs\"", "\"dests\"", "\"path\"", "\xff", "\"version\":2,", "/", "\"at\"",
         "\"25:00\"", "\"exclude\"", "\"rev\"", "\n", "{\"n\":1}" };
     int taken = 0, damaged = 0, newer = 0, olds = 0, outsiders = 0;
     for (int r = 0; r < rounds; r++) {
-        char *t = rnd(3) ? any_text((int)rnd(2)) : strdup(rnd(2) ? FULL : OUTSIDE);
+        char *t = rnd(3) ? any_text((int)rnd(2)) : strdup(rnd(2) ? FULL : rnd(2) ? OUTSIDE : BROUGHT);
         if (!rnd(3)) { BkjSet s; if (!rd(t, 0, &s)) { char *o = bkj_old_text(&s); free(t); t = o; bkj_free(&s); } }
         size_t n = strlen(t);
         t = realloc(t, n + 256);
@@ -1366,7 +1379,7 @@ static void fuzz(int rounds) {
             if (wire && bkj_fill(&s, NULL, err, sizeof err)) { bkj_free(&s); continue; }
             for (int i = 0; i < s.njobs; i++) for (int k = 0; k < s.j[i].nsrc; k++) {
                 BkjSource *c = &s.j[i].src[k];
-                CHECK(c->rel || (c->n > 0 && c->n <= s.j[i].places && c->path && (c->uuid == NULL) == wire), "an outside one without what it needs");
+                CHECK(c->rel || (c->n >= BKJ_PLACE && c->path && (c->uuid == NULL) == wire), "an outside one without what it needs");
                 if (wire && !c->rel) { CHECK(!bkj_place_set(c, c->path, "u", "s", 0), "looked at"); outsiders++; }
             }
             if (wire && bkj_ids(&s, NULL)) { bkj_free(&s); continue; }

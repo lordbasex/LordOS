@@ -25,7 +25,7 @@
 #define BKJ_TEXT      (512u << 10)      /* bytes of the file, and of what configure is given */
 
 /* What a job copies. In the home, a text in the file: rel ("" is all of it), n 0 and the rest NULL. Outside of it, an object
- * (17.1): rel NULL, n its number in the job and in .lordos-places/<n>/, never given to another; path, uuid and sub as place.h's
+ * (17.1): rel NULL, n its number in the job and in .lordos-places/<n>/, drawn by lord-server and never another one's; path, uuid and sub as place.h's
  * BkpPlace; file: it is one, and not a folder; empty: the person said that it is right for it to have nothing. uuid NULL: just
  * chosen in the window, and nobody has looked at it yet (bkj_fill) */
 typedef struct { char *rel; int n, empty, file; char *path, *uuid, *sub; int st; } BkjSource;
@@ -50,11 +50,18 @@ typedef struct {
     char id[BKJ_ID], name[260], icon[12];
     BkjSource *src;
     char **excl;                        /* rels of the backup's tree */
-    int nsrc, nexcl, ndests, places;    /* places: the last n given to an outside source (17.1). It never goes down */
+    int nsrc, nexcl, ndests;
     int refused;                        /* only backup.c's: one of its sources being checked was refused */
     BkjDest d[BKJ_DESTS];
 } BkjJob;
 typedef struct { int version, rev, battery, off, njobs; BkjJob *j; } BkjSet;
+
+/* Does the rest of lord-server know what to do with an outside source? Until backup.c does and sets it to 1, bkj_parse refuses one, backup.sourceOutside, in the file
+ * too: a backup without it would be told as whole */
+extern int bkj_outside;
+/* An outside source's n, in the file, is from BKJ_PLACE up, and at most BKJ_PLACE_MAX (engine.h's). Below it are the window's own, for one that it brings */
+#define BKJ_PLACE     1000000
+#define BKJ_PLACE_MAX 99999999
 
 /* 0; -1: not valid (err: the code); -2: a version this LordOS doesn't know. out is empty after a failure, and bkj_free is for
  * whoever got a 0.
@@ -63,10 +70,11 @@ typedef struct { int version, rev, battery, off, njobs; BkjJob *j; } BkjSet;
  * without sources, a new destination with an empty "include" (whether another had it is backup.c's to say), a mark under no source (backup.badPath), a folder of a disk twice in a job (backup.destTwice).
  * Of an outside source, wire takes n, path and empty: the rest is for bkj_fill */
 int    bkj_parse(const char *text, size_t n, int wire, BkjSet *out, char *err, size_t en);
-/* What only lord-server knows, after a wire bkj_parse and before anything else is done with s. old: as for bkj_ids. What was there already (a source by its n, a destination by its id and its
- * path) gets path, uuid, sub and file from old, whatever the window said of them, and each job its `places`. A source with an n over
- * old's `places` is a new one, and that n is its own from now on: its marks and exclusions come with it. An n that was another
- * one's is refused (backup.badConfig), and s is only to be freed then. Also without memory */
+/* What only lord-server knows, after a wire bkj_parse and before anything else is done with s. old: as for bkj_ids. What was there already (a source by its n, a
+ * destination by its id and its path) gets path, uuid, sub and file from old, whatever the window said of them. A source with an n under BKJ_PLACE is a new one: it
+ * gets its number here, also in the marks and exclusions of its job that name it. At random, so that one that was ever used isn't given again, also when these settings
+ * were lost and the backups weren't: a file is linked with the one before by its path. Another n that old doesn't have is refused (backup.badConfig), and s is only to
+ * be freed then. Also without memory */
 int    bkj_fill(BkjSet *s, const BkjSet *old, char *err, size_t en);
 /* a new source was looked at (place.h bkp_choose). -1: no memory, or the file can't have it (a control character): backup.badPath, and it is as it was */
 int    bkj_place_set(BkjSource *s, const char *path, const char *uuid, const char *sub, int file);
