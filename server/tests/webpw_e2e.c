@@ -34,6 +34,8 @@ const char *wppeer_browser(int sock, const char **why) { (void)sock; *why = "the
 
 static int is_agent;
 static int agent(void) { return is_agent; }
+static int was_agent;
+static int lately(void) { return is_agent || was_agent; }
 static char ev[1024], clip[256];
 static int nsheet, nopen, clip_s;
 static void event(const char *j) { if (strstr(j, "\"ev\":\"sheet\"")) nsheet++; else { nopen++; snprintf(ev, sizeof ev, "%s", j); } }
@@ -188,17 +190,20 @@ static int pair(char key[70]) {
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     int kdbx = argc > 1 && !strcmp(argv[1], "kdbx");
+    /* seed DIR: a home folder with this vault, its password PW, and a browser linked to it, for tests/webpw_hands_e2e.py */
+    int seed = argc > 2 && !strcmp(argv[1], "seed");
     const char *tmp = getenv("LORD_TEST_TMP");
     char home[300], c[1200], key[70], k2[70], id1[40], id2[40], id3[40], got[40], rev[40];
     snprintf(home, sizeof home, "%s/webpw-e2e-XXXXXX", tmp ? tmp : "/var/tmp");
-    if (!mkdtemp(home)) return 1;
+    if (seed) snprintf(home, sizeof home, "%s", argv[2]);
+    else if (!mkdtemp(home)) return 1;
     snprintf(c, sizeof c, "%s/run", home);
     mkdir(c, 0700);
     setenv("HOME", home, 1);
     setenv("XDG_RUNTIME_DIR", c, 1);
     unsetenv("DBUS_SESSION_BUS_ADDRESS");
     fsops_init(home, "ana");
-    static const WebpwHooks h = { agent, event, copy };
+    static const WebpwHooks h = { agent, lately, event, copy };
     if (!vc_available()) { printf("webpw-e2e: skipped: needs build/lord-vault\n"); return 77; }
     OK("the socket", !webpw_start(&h));
     snprintf(c, sizeof c, "%s/" WP_SOCK, getenv("XDG_RUNTIME_DIR"));
@@ -231,6 +236,10 @@ int main(int argc, char **argv) {
     int r = pair(key);
     if (r) printf("  pair: %d %s\n", r, A);
     OK("paired with the six digits, which only LordOS shows", !r && nsheet == ns + 2);
+    if (seed) {
+        printf("{\"key\":\"%s\",\"id\":\"%s\",\"password\":\"" PW "\",\"user\":\"ana@example.com\",\"secret\":\"" SECRET "\"}\n", key, id1);
+        return bad != 0;
+    }
     OK("a second one", !pair(k2) && strcmp(key, k2));
     SAY("{\"v\":2,\"op\":\"hello\",\"key\":\"%s\"}", key);
     OK("ready", is("{\"state\":\"ready\"}"));
@@ -286,6 +295,12 @@ int main(int argc, char **argv) {
     SAY("{" KO ",\"op\":\"copy\",\"id\":\"%s\",\"user\":\"ana@example.com\",\"host\":\"www.example.com\"}", key, id1);
     OK("nor copies", is("\"error\":\"refused\"") && !clip[0]);
     is_agent = 0;
+    was_agent = 1;                          /* the person pressed something, and the agent's click arrives after it */
+    FILL(key, id1, "ana@example.com", "www.example.com", "login");
+    OK("an agent's click that arrives after a person's fills nothing", is("\"error\":\"refused\"") && !is(SECRET));
+    SAY("{" KO ",\"op\":\"copy\",\"id\":\"%s\",\"user\":\"ana@example.com\",\"host\":\"www.example.com\"}", key, id1);
+    OK("nor copies", is("\"error\":\"refused\"") && !clip[0]);
+    was_agent = 0;
     SAY("{" KO ",\"op\":\"copy\",\"id\":\"%s\",\"user\":\"ana@example.com\",\"host\":\"www.example.com\"}", key, id1);
     OK("copied by LordOS, and the browser gets nothing", !strcmp(A, "{}") && !strcmp(clip, SECRET) && clip_s == 30);
     own("{\"op\":\"web-list\"}");

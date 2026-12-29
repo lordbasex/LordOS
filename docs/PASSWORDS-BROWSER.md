@@ -213,7 +213,9 @@ protects the logins is behind them:
    minutes.
 5. **Everything is forgotten when the vault locks.**
 6. **An AI agent can neither answer nor cause.** The prompts are out of its reach at every level, and a pairing, a pick, a fill or a
-   save is refused while the last click or key was an agent's: it can press the extension's menu, and gets nothing.
+   save is refused while the last click or key was an agent's: it can press the extension's menu, and gets nothing. A browser takes a
+   moment between a click and its question and doesn't say whose click it was, so the same goes for three seconds after an agent's
+   input, whatever the person pressed in between. Only this computer's own mouse and keyboard say yes, never a remote desktop's.
 
 **What a hostile program of the same person can't do through this:** get a login of a site the person hasn't allowed since the vault
 was opened; list what there is; learn that a site is there; guess passwords (`check` says nothing before a yes); pair itself.
@@ -784,6 +786,11 @@ started by hand, a copy of it, a program with a browser's name, a namespace of i
 `lord-vault`'s memory the same afterwards. A stand-in in the socket's place while Chromium wanted to save: one connection, no
 message. The made-up passwords are in no log and nowhere else outside the browsers' own folders.
 
+**An AI agent,** through `lordos-mcp` on a private desktop, with a real `lord-vault` and a login already allowed
+(`webpw_hands_e2e.py`): after its click in LordOS's Notes or in a window that maps as an Android app's does, no fill, copy, code,
+save, link or lock, at the levels approve and full, 64 checks. Before that test, its click got the login if the person had pressed
+something just before.
+
 **Hostile pages in real browsers,** with a stand-in for LordOS (`pwext/browser.mjs`: covers, frames, look-alikes, forms that send
 elsewhere, clicks and keys without a pause): Chromium 64 of 64, Firefox ESR 54 of 54 (fewer because in Firefox a click in the page
 fills nothing, so what covers the menu has nothing to win). Not run in Chrome, which doesn't let a test load an extension.
@@ -800,7 +807,7 @@ suites pass as before.
 - Edge, Brave, Mozilla's own Firefox and Flatpak browsers: LordOS refuses them, since only what was tried is in the list.
 - **The browser's own manager gets in the way.** Chrome's offer to save opens on top of ours, and its list of addresses typed before
   covers part of our menu; after a fill, Chromium and Chrome offer to keep that same login. The switch for the first is A13.
-- Right after an AI agent's click, a person's own may be taken as the agent's and be refused.
+- For three seconds after an AI agent's click, a person's own is taken as the agent's and is refused.
 - What a person types on a site not allowed yet brings a card "Save this account?" even if it is already kept: before a yes the browser
   can't be told.
 - The texts in 32 languages were written without a native speaker reading them.

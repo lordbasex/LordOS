@@ -54,8 +54,12 @@ void js_webpw_register(JSContext *c, JSValue lord) {
 }
 
 static int agent(void) { return hands_agent_owns_input() || hands_delivering(); }
+static int lately(void) {
+    double age = hands_agent_age();
+    return agent() || (age >= 0 && age < WEBPW_AGENT_S);
+}
 
 int js_webpw_start(void) {
-    static const WebpwHooks h = { agent, js_webpw_event, brokersrv_copy_secret };
+    static const WebpwHooks h = { agent, lately, js_webpw_event, brokersrv_copy_secret };
     return webpw_start(&h);
 }

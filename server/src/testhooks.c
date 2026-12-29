@@ -1,5 +1,6 @@
 /* testhooks.c — the conformance tool's socket on a headless lord-server (see testhooks.h). */
 #include "testhooks.h"
+#include "ui/js_androidstore.h"
 
 #ifndef LORD_TEST_HOOKS
 #error "testhooks.c is only for build/lord-server-test (-DLORD_TEST_HOOKS)"
@@ -81,6 +82,13 @@ static void command(int fd, char *line) {
     int n = sscanf(line, "%15s %ld %ld %ld", verb, &a, &b, &c);
     if (n >= 3 && !strcmp(verb, "ptr") && a >= 0 && b >= 0 && a < 16384 && b < 16384) { host.pointer((int)a, (int)b); reply(fd, "ok", -1); return; }
     if (n >= 3 && !strcmp(verb, "btn") && a >= 0 && a < 8 && (b == 0 || b == 1)) { host.button((int)a, (int)b); reply(fd, "ok", -1); return; }
+    if (n >= 3 && !strcmp(verb, "mouse") && a >= 0 && a < 8 && (b == 0 || b == 1)) {
+        js_androidstore_person(1);
+        host.button((int)a, (int)b);
+        js_androidstore_person(0);
+        reply(fd, "ok", -1);
+        return;
+    }
     if (n >= 2 && !strcmp(verb, "wheel") && a >= -100 && a <= 100) { host.wheel((int)a); reply(fd, "ok", -1); return; }
     if (n >= 3 && !strcmp(verb, "key") && a > 0 && a < 0x300 && (b == 0 || b == 1) && host.key) {
         host.key((int)a, (int)b);

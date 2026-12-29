@@ -134,8 +134,9 @@ static void on_question(Peer *p) {
     double now = now_s();
     const WpReq *r = p->r;
     if (strcmp(r->vault, "main")) { fail(p, "no-vault"); return; }
-    /* an agent's click in the page or in the extension's menu gets nothing that is the person's to give */
-    if (r->op != WP_HELLO && r->op != WP_SITE && r->op != WP_LOGINS && agent()) { fail(p, "refused"); return; }
+    /* an agent's click in the page or in the extension's menu gets nothing that is the person's to give, nor when the
+     * person has pressed something else before the browser asked */
+    if (r->op != WP_HELLO && r->op != WP_SITE && r->op != WP_LOGINS && (agent() || !H.lately || H.lately())) { fail(p, "refused"); return; }
     if ((r->op == WP_PAIR || r->op == WP_PICK || r->op == WP_SAVE) && Q.kind) { fail(p, "busy"); return; }
     switch (r->op) {
     case WP_HELLO:  ask(p, A_PASS, "web-hello", "k", ""); break;

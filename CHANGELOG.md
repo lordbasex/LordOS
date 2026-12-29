@@ -107,7 +107,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **`lord-pwproxy`,** new: the small program a browser starts, static, with no privileges, which keeps nothing. It speaks only
     to the session's own `lord-server`, and `lord-server` only to it when a real browser started it. What this can't stop is
     written in the document ("Who is calling").
-  - Tests: `build/webpw-test`, `build/webmatch-test`, `build/webpw-e2e`, `webpw-who`, `webpw-model-test`, `webpw-prompt-scene`,
+  - Tests: `build/webpw-test`, `build/webmatch-test`, `build/webpw-e2e`, `webpw-who`, `webpw-model-test`, `webpw-prompt-scene`, `webpw-hands-e2e` (an AI agent),
     the extension's `pwext_*`, `tests/pwext/browser.mjs` in real browsers and `tools/vm/e2e/passwords-browser/hostile.py` (a
     hostile program of the same account).
 - **Each app's microphone and camera, chosen in its Settings window.** Voice Recorder had one; Camera, Screenshots and LordOS Studio

@@ -1697,13 +1697,14 @@ build/lord-server: $(OBJ) build/obj/ui/stb.o $(QJS_OBJ) $(WL_OBJ)
 	chmod g-w $@
 
 # The conformance tool's server (tools/wl-conformance.mjs, tools/wl-proof.mjs; docs/WAYLAND.md "Conformance"): the same
-# objects as lord-server, but main.c, ui/js.c, wl/wl.c, wl/drmlease.c and llm/engine.c built again with -DLORD_TEST_HOOKS, plus testhooks.c
+# objects as lord-server, but main.c, ui/js.c, wl/wl.c, wl/drmlease.c, llm/engine.c and webpw/wppeer.c built again with -DLORD_TEST_HOOKS, plus testhooks.c
 # (src/testhooks.h: --test-hooks, a socket for a synthetic pointer, a fake tablet, a fake VR headset and an Xwayland-like
 # connection). A test tool only: never installed (tools/iso/mkdeb.sh packs build/lord-server, and refuses one that
 # holds the hooks). The installed lord-server has no --test-hooks flag, no socket and none of that code.
-# (llm/engine.c: the made-up model of tests/hands_e2e.py 19, LORD_TEST_AGENT_MODEL: only in this binary.)
-TESTHOOK_SWAP := build/obj/main.o build/obj/ui/js.o build/obj/wl/wl.o build/obj/wl/drmlease.o build/obj/llm/engine.o
-TESTHOOK_OBJ := build/obj-testhooks/main.o build/obj-testhooks/ui/js.o build/obj-testhooks/wl/wl.o build/obj-testhooks/wl/drmlease.o build/obj-testhooks/llm/engine.o build/obj-testhooks/testhooks.o
+# (llm/engine.c: the made-up model of tests/hands_e2e.py 19, LORD_TEST_AGENT_MODEL; webpw/wppeer.c: a test in a browser's place,
+# tests/webpw_hands_e2e.py: only in this binary.)
+TESTHOOK_SWAP := build/obj/main.o build/obj/ui/js.o build/obj/wl/wl.o build/obj/wl/drmlease.o build/obj/llm/engine.o build/obj/webpw/wppeer.o
+TESTHOOK_OBJ := build/obj-testhooks/main.o build/obj-testhooks/ui/js.o build/obj-testhooks/wl/wl.o build/obj-testhooks/wl/drmlease.o build/obj-testhooks/llm/engine.o build/obj-testhooks/webpw/wppeer.o build/obj-testhooks/testhooks.o
 build/obj-testhooks/%.o: src/%.c $(HDR)
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) -DLORD_TEST_HOOKS $(CFLAGS) $(WARN) -std=c11 -c -o $@ $<

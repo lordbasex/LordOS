@@ -9,6 +9,8 @@
  *
  *   ptr X Y             the pointer moves to (X, Y), logical pixels: the remote desktop's injection (main.c)
  *   btn B 1|0           button B (0 left, 1 middle, 2 right) pressed or released, the same way
+ *   mouse B 1|0         the same button as this computer's own mouse: a yes that a remote desktop can't give
+ *                       (js_androidstore.h; tests/webpw_hands_e2e.py)
  *   wheel N             N wheel steps (+ up)
  *   key C 1|0           key C (an evdev code, 1 to 0x2ff) pressed or released, as the remote desktop types it (main.c's
  *                       remote_key): the window drag modifier's test (tests/moddrag_headless.sh) and the Machines harness

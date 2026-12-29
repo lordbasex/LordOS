@@ -2449,6 +2449,15 @@ for k in lvault kdbx; do
         *) bad "webpw-e2e ($k)"; tail -20 "$T/out" ;;
     esac
 done
+# an AI agent, through lordos-mcp on a private desktop, never gets a login through a browser
+if have python3; then
+    timeout -k 5 600 python3 -I tests/webpw_hands_e2e.py >"$T/out" 2>&1
+    case $? in
+        0) ok "webpw-hands-e2e (an agent's click fills nothing, in LordOS's windows and Android-like ones)" ;;
+        77) skip "webpw-hands-e2e" "npm run build, build/lordos-mcp, build/lord-server-test and dbus-daemon" ;;
+        *) bad "webpw-hands-e2e"; grep FAIL "$T/out" | head -20 ;;
+    esac
+fi
 timeout -k 5 60 build/webpw-t/webpw-who >"$T/out" 2>&1
 case $? in
     0) ok "webpw-who" ;;

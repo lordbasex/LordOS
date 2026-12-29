@@ -80,6 +80,9 @@ const char *wppeer_browser(int sock, const char **why) {
     size_t b = 0;
     *why = "another account";
     if (getsockopt(sock, SOL_SOCKET, SO_PEERCRED, &cr, &cl) || cl != sizeof cr || cr.uid != getuid()) return NULL;
+#ifdef LORD_TEST_HOOKS                      /* build/lord-server-test only: a test is the browser (tests/webpw_hands_e2e.py) */
+    if (getenv("LORD_TEST_WEBPW")) return "Firefox";
+#endif
     pd = kbi_peer_proc(sock, (int)cr.pid);
     *why = "a process that can't be looked at, or in a sandbox";
     if (pd < 0 || dndg_proc_sandboxed(pd)) goto out;

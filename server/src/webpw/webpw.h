@@ -15,10 +15,14 @@
 #include <stdint.h>
 
 #define WEBPW_PEERS 8
+#define WEBPW_AGENT_S 3.0
 #define WEBPW_FDS (WEBPW_PEERS + 2)
 
 typedef struct {
     int  (*agent)(void);                /* the last input was an AI agent's, or it is being delivered now (hands.h) */
+    /* the same, or an agent's input less than WEBPW_AGENT_S ago, whatever the person pressed since: a browser takes a moment
+     * between a click and its question, and never says whose click it was. For what a browser asks, not for an answer */
+    int  (*lately)(void);
     /* {"ev":"sheet"}: what webpw_sheet says changed; {"ev":"open","browser":…,"origin":…}: open Passwords, to unlock it for
      * that browser (origin: what it says, when it says one) or, with no browser, because it was asked for */
     void (*event)(const char *json);

@@ -4413,7 +4413,11 @@ int main(int argc, char **argv) {
     /* the lordos-backup command asks this session (backup/bkclisrv.c): $XDG_RUNTIME_DIR/lordos-backup.sock */
     if (ok && !s.greeter && backup_fd() >= 0 && bkclisrv_start()) fprintf(stderr, "lord-server: no channel for the lordos-backup command\n");
     /* a browser's Passwords extension asks this session (webpw/webpw.c): $XDG_RUNTIME_DIR/lordos-passwords.sock */
-    if (ok && !s.greeter && session_user && js_webpw_start()) fprintf(stderr, "lord-server: no channel for the browsers' Passwords\n");
+    int webpw_on = session_user != NULL;
+#ifdef LORD_TEST_HOOKS
+    webpw_on |= getenv("LORD_TEST_WEBPW") != NULL;              /* a private desktop has none (tests/webpw_hands_e2e.py) */
+#endif
+    if (ok && !s.greeter && webpw_on && js_webpw_start()) fprintf(stderr, "lord-server: no channel for the browsers' Passwords\n");
     /* Cloud: rclone rcd on a Unix socket, started when there is an account (cloud/cloud.c, docs/CLOUD.md) */
     if (ok && !s.greeter && getenv("HOME") && session_user && js_cloud_start(getenv("HOME"))) fprintf(stderr, "lord-server: no Cloud\n");
     if (ok && snd_start()) fprintf(stderr, "lord-server: no PipeWire for now (sound); it retries on its own\n");
