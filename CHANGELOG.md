@@ -48,6 +48,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **What still asks.** Each of the tabs of Chrome's dialog that is opened (Window, Entire Screen) and "Choose a different screen" ask, because there is something else to choose; and
     Share asks again when more than 30 seconds went by.
   - Tests: `build/castsm-test`, `build/portal-cast-test`; with a real browser in a headless session of its own, `tests/screencast_browser.py`.
+- **LordOS's own tests can't reach the desktop they are run on.** Started by hand without a private session bus, a test's requests (a screen share, a file dialog, notifications)
+  went to the running desktop. The tests that speak on a session bus now start one of their own whatever they are given; the tools that need the bus they are given stop at once when it is the
+  session's or a desktop already serves it; what needs a real session runs only in a virtual machine; and `make` and `tests/run_suites.sh` drop the session from the environment. Nothing turns it
+  off (`tests/privbus.h`, `tests/privbus.sh`); `tests/privbus_test.sh` checks each one against a stand-in for the desktop, and that no new test comes without it.
 - **半角/全角 on a Japanese keyboard switches the input source (#675)**, as ⌃⌥Space does, over LordOS's apps and Linux ones, with two
   or more input sources. Not tried on a real Japanese keyboard yet.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's

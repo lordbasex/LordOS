@@ -10,6 +10,8 @@
 #   2. open the search (or a keyring/permission prompt), type into it → keys = 0
 #   3. close it and type again                          → keys > 0
 # The keys can be typed by hand or sent from the host (qm sendkey / QMP). docs/PRIVACY.md.
+. "$(dirname "$0")/../privbus.sh"
+vm_only shellkeys.sh
 secs=${1:-10}
 client=${KEYLAG_CLIENT:-$(dirname "$0")/../../../tools/diag/keylag-client}
 [ -x "$client" ] || { echo "build tools/diag/keylag-client first (see its header) or set KEYLAG_CLIENT" >&2; exit 2; }

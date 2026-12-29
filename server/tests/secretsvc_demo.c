@@ -4,6 +4,7 @@
  * With --locked it starts locked: Unlock shows a "prompt" that accepts itself after one second.
  * Exits with 0 when done, 3 if org.freedesktop.secrets already had an owner. */
 #include "vault/dbus.h"
+#include "privbus.h"
 #include "vault/secretsvc.h"
 #include "ss_memback.h"
 
@@ -19,6 +20,7 @@ static void on_sig(int s) { (void)s; stop = 1; }
 static MemBack mb;
 
 int main(int argc, char **argv) {
+    privbus_only("secretsvc-demo", 1);           /* its test (secretsvc/run-pw-116.sh) needs a virtual machine's real bus */
     int locked = 0, seconds = 120;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--locked")) locked = 1;

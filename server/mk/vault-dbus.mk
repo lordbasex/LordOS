@@ -9,7 +9,7 @@ build/dbus-test: tests/dbus_test.c tests/ss_memback.c tests/ss_memback.h $(SS_SR
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) $(SS_SAN) -std=c11 -Itests -o $@ tests/dbus_test.c tests/ss_memback.c $(SS_SRC) -lpthread
 	ASAN_OPTIONS=detect_leaks=0 ./$@ || { rm -f $@; exit 1; }
 test: build/dbus-test
-build/secretsvc-demo: tests/secretsvc_demo.c tests/ss_memback.c tests/ss_memback.h $(SS_SRC) $(SS_HDR)
+build/secretsvc-demo: tests/secretsvc_demo.c tests/privbus.h tests/ss_memback.c tests/ss_memback.h $(SS_SRC) $(SS_HDR)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -Itests -o $@ tests/secretsvc_demo.c tests/ss_memback.c $(SS_SRC) -lpthread
 test: build/secretsvc-demo

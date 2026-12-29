@@ -1,11 +1,12 @@
 /* portal_cast_test.c — the ScreenCast restore token, the Screenshot portal (Screenshot and PickColor) and the
  * FileChooser's lending to Flatpak apps (src/ui/portal.c; approved by the maintainer 2026-11-22) over a private session
  * bus: a second connection plays the app, stubs stand in for the shell (hw_emit), lord-screencast (cast_begin), the
- * pictures (portalshot.c) and the lending (fplend.c). Run by tests/run_suites.sh under dbus-run-session. */
+ * pictures (portalshot.c) and the lending (fplend.c). On a private bus it starts itself (privbus.h). */
 #include "../src/ui/portal.h"
 #include "../src/ui/webask.h"
 #include "../src/ui/webalive.h"
 #include "../src/vault/dbus.h"
+#include "privbus.h"
 #include "../src/fplend.h"
 #include "../src/cast/castproto.h"
 #include <poll.h>
@@ -663,6 +664,7 @@ static void test_notification_target(void) {
 }
 
 int main(void) {
+    privbus_start("portal-cast-test");
     char home[] = "/tmp/portal-cast-XXXXXX";
     if (!mkdtemp(home)) return 2;
     setenv("HOME", home, 1);

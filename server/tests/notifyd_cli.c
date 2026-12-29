@@ -7,6 +7,7 @@
  * name on that bus and prints one line per notification it would show ("notify {...}") or close.
  * A test tool: never installed. */
 #include "hw/notifyd.h"
+#include "privbus.h"
 #include "fw/rules.h"
 #include "sec/broker.h"
 #include "sec/perms.h"
@@ -23,6 +24,7 @@ PermState perm_get(const char *app_id, Perm p) { (void)app_id; (void)p; return P
 static void on_event(const char *kind, const char *json) { printf("%s %s\n", kind, json); fflush(stdout); }
 
 int main(int argc, char **argv) {
+    privbus_only("notifyd-cli", 0);
     int secs = argc > 1 ? atoi(argv[1]) : 10;
     const char *home = getenv("HOME");
     char path[4096], err[200] = "";

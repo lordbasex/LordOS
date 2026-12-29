@@ -6,6 +6,8 @@
 # Leaves the bus as it was: no demo keeps the name org.freedesktop.secrets.
 set -u
 cd "$(dirname "$0")/../.." || exit 1
+. tests/privbus.sh
+vm_only run-pw-116.sh
 : "${XDG_RUNTIME_DIR:=/run/user/$(id -u)}"
 export XDG_RUNTIME_DIR
 : "${DBUS_SESSION_BUS_ADDRESS:=unix:path=$XDG_RUNTIME_DIR/bus}"

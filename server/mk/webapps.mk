@@ -52,15 +52,15 @@ build/webwatch-test: tests/webwatch_test.c src/web/webwatch.c src/web/webwatch.h
 	./$@ || { rm -f $@; exit 1; }
 
 # a web app that hangs is started again (ui/webalive.c, web/webmgr.c): end to end on a private session bus against a
-# stand-in lord-web that stops answering (tests/webalive_fake.c); run by tests/run_suites.sh under dbus-run-session
+# stand-in lord-web that stops answering (tests/webalive_fake.c); run by tests/run_suites.sh; it starts its own bus (tests/privbus.h)
 test: build/webalive-test build/webalive-fake
 WEBALIVE_TEST_SRC := tests/webalive_test.c src/ui/webalive.c src/web/webwatch.c src/web/webmgr.c src/web/webmem.c src/web/webreg.c \
                      src/web/webinspect.c src/web/websearch.c src/web/weburl.c src/web/webscheme.c src/vault/dbus.c src/sec/json.c src/lordlog.c
-build/webalive-test: $(WEBALIVE_TEST_SRC) $(WEBAPPS_HDR) | build/webalive-fake
+build/webalive-test: $(WEBALIVE_TEST_SRC) $(WEBAPPS_HDR) tests/privbus.h | build/webalive-fake
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
 	    -o $@ $(WEBALIVE_TEST_SRC) -lpthread
-build/webalive-fake: tests/webalive_fake.c src/vault/dbus.c src/web/webreg.c src/web/weburl.c src/sec/json.c src/vault/dbus.h src/web/webreg.h
+build/webalive-fake: tests/webalive_fake.c src/vault/dbus.c src/web/webreg.c src/web/weburl.c src/sec/json.c src/vault/dbus.h src/web/webreg.h tests/privbus.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=c11 -o $@ tests/webalive_fake.c src/vault/dbus.c src/web/webreg.c src/web/weburl.c src/sec/json.c
 	@chmod go-w $@                       # web/webmgr.c refuses a lord-web anyone else may write (umask 0002 makes it g+w)

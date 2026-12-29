@@ -10,6 +10,9 @@
 # "skipped: needs X" and doesn't fail the run. Optional data: BIDI_TEST=<BidiCharacterTest.txt>,
 # GRAPHEME_TEST=<GraphemeBreakTest.txt>.
 cd "$(dirname "$0")/.." || exit 1
+# nothing here may reach the desktop it is run on: no suite needs these, and those that need a bus or a server start their own
+# (tests/privbus.h; checked by tests/privbus_test.sh)
+unset DBUS_SESSION_BUS_ADDRESS DBUS_STARTER_ADDRESS DBUS_STARTER_BUS_TYPE WAYLAND_DISPLAY WAYLAND_SOCKET DISPLAY PIPEWIRE_REMOTE
 mode=${1:-quick}
 T=$(mktemp -d "${TMPDIR:-/tmp}/lord-suites.XXXXXX") || exit 1
 trap 'rm -rf "$T"' EXIT
@@ -293,14 +296,17 @@ EOF
     # Mail's Microsoft sign-in: lord-oauthcb's request parser (cases + fuzz) and the binary over loopback
     run "oauthcb-test (lord-oauthcb parser, fuzz, loopback end to end)" build/oauthcb-test
     run "portal-check-test" build/portal-check-test
-    if have dbus-run-session; then run "portal-gs-test (GlobalShortcuts over a private bus)" dbus-run-session -- build/portal-gs-test
-    else skip "portal-gs-test" "dbus-run-session"; fi
-    if have dbus-run-session; then run "portal-cast-test (ScreenCast restore token, Screenshot, FileChooser lending)" dbus-run-session -- build/portal-cast-test
-    else skip "portal-cast-test" "dbus-run-session"; fi
-    if have dbus-run-session; then run "portal-open-test (OpenURI.OpenFile, FileManager1 and lord-open over a private bus)" dbus-run-session -- build/portal-open-test
-    else skip "portal-open-test" "dbus-run-session"; fi
-    if have dbus-run-session; then run "webalive-test (a web app that hangs is started again, over a private bus)" dbus-run-session -- build/webalive-test
-    else skip "webalive-test" "dbus-run-session"; fi
+    # the guard of all that speaks on a session bus; first, before anything that does
+    sh tests/privbus_test.sh >"$T/out" 2>&1; case $? in
+        0) ok "privbus-test (no test reaches the running desktop)" ;; 77) skip "privbus-test" "bwrap, dbus-daemon and busctl" ;; *) bad "privbus-test" ;; esac
+    if have dbus-daemon; then run "portal-gs-test (GlobalShortcuts over a private bus)" build/portal-gs-test
+    else skip "portal-gs-test" "dbus-daemon"; fi
+    if have dbus-daemon; then run "portal-cast-test (ScreenCast restore token, Screenshot, FileChooser lending)" build/portal-cast-test
+    else skip "portal-cast-test" "dbus-daemon"; fi
+    if have dbus-daemon; then run "portal-open-test (OpenURI.OpenFile, FileManager1 and lord-open over a private bus)" build/portal-open-test
+    else skip "portal-open-test" "dbus-daemon"; fi
+    if have dbus-daemon; then run "webalive-test (a web app that hangs is started again, over a private bus)" build/webalive-test
+    else skip "webalive-test" "dbus-daemon"; fi
     run "fsasync-test" build/fsasync-test
     run "fssave-test (a save on a slow disk, ASan)" build/fssave-test
     run "speaksave-test (speech saved as a sound file)" build/speaksave-test

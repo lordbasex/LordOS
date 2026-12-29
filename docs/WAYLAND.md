@@ -1425,7 +1425,7 @@ type with no chosen or declared app falls back to its category by family only fo
 `video/`; an `application/` type (an archive, an office document) is never the PDF viewer's, so an archive browses in
 Files and anything else is shown in its folder.
 
-Tests: `build/portal-open-test` (under `dbus-run-session`, `tests/run_suites.sh`), `tests/defaults_opener_test.mjs`,
+Tests: `build/portal-open-test` (on a bus of its own, `tests/run_suites.sh`), `tests/defaults_opener_test.mjs`,
 `tests/files_model_test.mjs` (`reveal.js`).
 
 ## Notifications of Linux apps (0.8.8.8)

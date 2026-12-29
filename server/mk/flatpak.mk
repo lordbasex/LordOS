@@ -79,7 +79,7 @@ build/fplend-test: tests/fplend_test.c src/fplend.c src/fplend.h src/fpak.c src/
 
 # tests/fpportal_probe.c: a fake Flatpak app's side of the portals, run inside a real sandbox for the end-to-end checks
 # (docs/FLATPAK.md, "Lending a chosen file"); static, so it runs on any runtime. A test tool: never installed.
-build/fpportal-probe: tests/fpportal_probe.c src/vault/dbus.c src/vault/dbus.h
+build/fpportal-probe: tests/fpportal_probe.c tests/privbus.h src/vault/dbus.c src/vault/dbus.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -static -o $@ tests/fpportal_probe.c src/vault/dbus.c
 

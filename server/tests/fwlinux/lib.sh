@@ -4,6 +4,8 @@
 # launcher's root-owned scopes look (system.slice/lordos.service/lordos-session-<uid>/
 # app-lordos-<id>.scope), writes ~/.config/lordos/firewall.json and puts it back at the end.
 set -u
+. "$(dirname "${BASH_SOURCE[0]}")/../privbus.sh"
+vm_only "$(basename "$0")"
 U=$(id -u)
 G=$(id -g)
 SESS=/sys/fs/cgroup/system.slice/lordos.service/lordos-session-$U

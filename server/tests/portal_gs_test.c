@@ -1,6 +1,6 @@
 /* portal_gs_test.c — the GlobalShortcuts portal (src/ui/portal.c) over a private session bus: a second
  * connection plays the app, stubs stand in for the shell (hw_emit, where the sheet would open) and the
- * compositor. Run by tests/run_suites.sh under dbus-run-session, with a temporary home folder. */
+ * compositor. On a private bus it starts itself (privbus.h), with a temporary home folder. */
 #include "../src/ui/portal.h"
 #include "../src/ui/gtktheme.h"
 #include "../src/bgsave.h"
@@ -9,6 +9,7 @@
 #include "../src/ui/webalive.h"
 #include "../src/wl/keygrab.h"
 #include "../src/vault/dbus.h"
+#include "privbus.h"
 #include <dirent.h>
 #include <linux/input-event-codes.h>
 #include <poll.h>
@@ -315,6 +316,7 @@ static int sys_flat(const char *name) {
 }
 
 int main(void) {
+    privbus_start("portal-gs-test");
     char home[] = "/tmp/portal-gs-XXXXXX";
     if (!mkdtemp(home)) return 2;
     setenv("HOME", home, 1);
