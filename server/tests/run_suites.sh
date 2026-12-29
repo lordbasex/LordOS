@@ -2354,7 +2354,7 @@ EOF
     done
     # what is filled and saved from Passwords in the Terminal and in a sign-in (docs/PASSWORDS-VAULTS.md 6): with the real lord-vault and one
     # vault open of three, and what the person sees with several (made-up ones) and while one doesn't answer, right to left too
-    for c in "vault_fill_scene en dark" "vault_fill_pictures_scene en light" "vault_fill_pictures_scene ar dark" "vault_fill_wait_scene en light" "vault_fill_wait_scene ar dark"; do
+    for c in "vault_fill_scene en dark" "vault_fill_still_scene en dark" "vault_fill_pictures_scene en light" "vault_fill_pictures_scene ar dark" "vault_fill_wait_scene en light" "vault_fill_wait_scene ar dark"; do
         SCENE_WAIT=180 SCENE_TIMEOUT=230 sh tests/app_scene_headless.sh ${c%% *} "$T/scene" default ${c#* } >"$T/out" 2>&1; rc=$?
         if [ $rc = 77 ]; then skip "$c" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)"
         elif [ $rc = 0 ] && grep -q "^ *done$" "$T/out" && ! grep -q " missing" "$T/out"; then ok "$c (headless lord-server)"

@@ -79,7 +79,7 @@ export function SaveBar({ sid, wid, offer, said }) {
           {T('terminal.save.ask', { title: offerTitle(offer) })}
         </Text>
         {shut && btn(T('terminal.secret.open'), () => launchApp('passwords'))}
-        {btn(T('terminal.save.save'), save, true, !!busy || (severalVaults(vaults) && to === null) || !!vaults?.watched)}
+        {btn(T('terminal.save.save'), vaults?.watched ? undefined : save, true, !!busy || (severalVaults(vaults) && to === null) || !!vaults?.watched)}
         {btn(T('terminal.save.notNow'), notNow)}
       </View>
       <SaveNotes st={st} />

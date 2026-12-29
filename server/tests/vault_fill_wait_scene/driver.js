@@ -26,6 +26,8 @@
   const mine = () => { const up = new Map(); const walk = (n, p) => { for (let c = n && n.first; c; c = c.next) { up.set(c.id, p || globalThis.__protected.has(c.id)); walk(c, up.get(c.id)); } }; for (const r of rt.hostRoots()) walk(r.node, false); return up; };
   // every place that says it is black for whoever sees or captures the screen
   const hidden = (s) => { const up = mine(), a = ids(s); return a.length > 0 && a.every((id) => up.get(id)); };
+  // the button of that name is off: it takes no click and looks it
+  const off = (s) => { const seen = []; const walk = (n) => { if (!n) return; if (n.text === s) { let p = n.parent; while (p && !(p.props && p.props.style && [].concat(p.props.style).some((x) => x && x.opacity !== undefined))) p = p.parent; seen.push(!!p && !p.props.onClick && [].concat(p.props.style).some((x) => x && x.opacity === 0.4)); } for (let c = n.first; c; c = c.next) walk(c); }; for (const r of rt.hostRoots()) walk(r.node); return seen.length > 0 && seen.every(Boolean); };
   const called = (k) => F.calls.filter((c) => c[0] === k).pop();
   let sid = 0;
   const cancel = async () => { lord.term.write(sid, '\x03'); await sleep(500); lord.term.write(sid, 'clear\r'); await sleep(400); };
@@ -107,12 +109,14 @@
     await wait('somebody comes: no vault is named to choose', () => has(t('passwords.fill.watched')) && !has('Personal') && !has('Trabajo') && !has(t('terminal.save.locked')));
     await shot(20, 'somebody else sees the screen');
     const sent = F.calls.filter((c) => c[0] === 'save').length;
+    step('Save is off while they watch', off(t('terminal.save.save')));
     await press(t('terminal.save.save'));
     await sleep(500);
     step('and saving it then goes to none, the first one neither', F.calls.filter((c) => c[0] === 'save').length === sent && has(t('passwords.fill.watched')));
     F.watched = false;
     globalThis.__lordRemote('[]');
     await wait('alone again', () => has('Personal') && !has(t('passwords.fill.watched')), 30);
+    step('and on again', !off(t('terminal.save.save')));
     await press(t('terminal.save.save'));
     await sleep(300);
     step('and the one chosen before is chosen', called('save')[1] === 0 && F.calls.filter((c) => c[0] === 'save').length === sent + 1);
@@ -181,6 +185,16 @@
     const id = called('keepSave')[2];
     await press(t('passwords.saveOffer.save'));
     step('sent again it is the same item', /^[0-9a-f]{32}$/.test(id) && called('keepSave')[2] === id && F.calls.filter((c) => c[0] === 'keepSave').length === 2);
+    await wait('nor that time: it can be sent once more', () => !off(t('passwords.saveOffer.save')), 120);
+    F.watched = true;
+    globalThis.__lordRemote('[{"ip":"192.0.2.7","user":"ana"}]');
+    await wait('a sign-in: Save is off while they watch', () => has(t('passwords.fill.watched')) && off(t('passwords.saveOffer.save')));
+    await press(t('passwords.saveOffer.save'));
+    await sleep(300);
+    step('and pressing it sends nothing', F.calls.filter((c) => c[0] === 'keepSave').length === 2);
+    F.watched = false;
+    globalThis.__lordRemote('[]');
+    await wait('on again when they leave', () => !has(t('passwords.fill.watched')) && !off(t('passwords.saveOffer.save')), 30);
     F.say('ok');
     await wait('the answer that comes later ends it', () => !has(t('passwords.saveOffer.save')));
     one();

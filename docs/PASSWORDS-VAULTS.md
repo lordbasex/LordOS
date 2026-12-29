@@ -706,7 +706,7 @@ agent; the default changed and back), `tests/passwords_vaults_scene` (31 to 35),
 
 **Its tests.** `tests/vault_fill_model_test.mjs`; `build/vfill-test` (order, limits, one that doesn't answer, one that locks while it is asked, an answer made to do harm);
 `build/vfill-e2e` (two and three real `lord-vault`s, `.kdbx` and `.lvault`: each secret comes from its own vault, though the ids are the same in all);
-`tests/vault_fill_scene` (the real Terminal and natives with one vault open of three); `tests/vault_fill_pictures_scene` (every message and choice, with made-up vaults) and
+`tests/vault_fill_scene` (the real Terminal and natives with one vault open of three); `tests/vault_fill_still_scene` (a real `lord-vault` stopped and every timer of the shell held: `lord-server` wakes by itself to say it hasn't answered); `tests/vault_fill_pictures_scene` (every message and choice, with made-up vaults) and
 `tests/vault_fill_wait_scene` (one open of several, no answer, somebody who comes to look, another offer's answer). `build/vfill-e2e` also stops a vault's process to see what is said without an answer, that
 the item is there once, and that a late password isn't written; and has somebody come to look between the press and the answer.
 

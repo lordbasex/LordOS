@@ -2,6 +2,7 @@
 // (sdk/vaultfill.js, sdk/loginmodel.js, apps/terminal/secret.js; docs/PASSWORDS-VAULTS.md 6). Made-up data. Run by run_suites.sh.
 import { readFill, several, calledOf, openingOf, onlyFirst, itemKey, saveVault, lateNames, saveStep, saveNotes, SAVE_START, NONE_OPEN, WATCHED, NOT_LOOKED, ONE_VAULT } from '../../sdk/vaultfill.js';
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { exactMatches, alreadySaved, loginEntry, newItemId } from '../../sdk/loginmodel.js';
 import { rankEntries, alreadySaved as savedInTerminal, readSaved, saidOf } from '../../apps/terminal/secret.js';
 
@@ -109,6 +110,9 @@ Math.random = chance;
 globalThis.lord.vault.itemId = () => 'x"y';
 eq('anything else isn\'t one', newItemId(), '');
 eq('goes with the entry', [loginEntry({ kind: 'smb', host: 'h', password: 'p', id: 'ab' }).id, 'id' in loginEntry({ kind: 'smb', host: 'h', password: 'p' })], ['ab', false]);
+// lord-server's number is the desktop's: an isolated app's own list of calls (Passwords is the only one that has lord.vault) doesn't have it; Linux apps have no lord.*
+const calls = (table) => { const src = readFileSync(new URL('../src/ui/js_vault.c', import.meta.url), 'utf8'), at = src.indexOf(`JSCFunctionListEntry ${table}[]`); return [...src.slice(at, src.indexOf('\n};', at)).matchAll(/JS_CFUNC_DEF\("(\w+)"/g)].map((m) => m[1]); };
+eq('itemId is the desktop\'s alone', ['vault_funcs', 'vault_app_funcs', 'keyring_app_funcs'].map((x) => [calls(x).includes('request'), calls(x).includes('itemId')]), [[true, true], [true, false], [true, false]]);
 // the Terminal's: which offer an answer is about
 eq('the answers to a save', readSaved('7 2 late;8 -1 ok;x;0 -1 over;9 1 "'), [{ token: 7, no: 2, word: 'late' }, { token: 8, no: -1, word: 'ok' }, { token: 0, no: -1, word: 'over' }]);
 eq('another offer\'s isn\'t this one\'s', [saidOf({ token: 8 }, { token: 7 }), saidOf({ token: 8 }, { token: 8 }), saidOf({ token: 8 }, { token: 0 }), saidOf(null, { token: 7 })], [false, true, true, false]);
