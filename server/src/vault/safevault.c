@@ -95,7 +95,7 @@ static const char *fido_word(int r) {
     switch (r) {
     case FIDO_ERR_PIN_REQUIRED: return "pin-needed";
     case FIDO_ERR_PIN_INVALID: return "pin";
-    case FIDO_ERR_PIN_BLOCKED: return "pin-locked";
+    case FIDO_ERR_PIN_BLOCKED: case FIDO_ERR_PIN_REPLUG: return "pin-locked";
     case FIDO_ERR_NO_CREDENTIAL: return "other-key";
     case FIDO_ERR_TIMEOUT: case FIDO_ERR_DENIED: return "no-touch";
     case FIDO_ERR_NO_HMAC: return "key-unsupported";

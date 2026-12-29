@@ -34,6 +34,8 @@ enum {
     FIDO_ERR_CANCELLED = -9,
     FIDO_ERR_DENIED = -10,     /* the key refused (CTAP2_ERR_OPERATION_DENIED…) */
     FIDO_ERR_PIN_UNSET = -13,  /* a PIN was given, and the key has none: nothing is asked of it */
+    FIDO_ERR_PIN_REPLUG = -11, /* three wrong PINs in a row: it has to be unplugged before another one. It has tries left */
+    FIDO_ERR_PIN_POLICY = -12, /* (setting or changing one) the key doesn't take that PIN: too short for it, or the same one again */
 };
 
 typedef struct {
@@ -43,6 +45,8 @@ typedef struct {
     uint8_t aaguid[16];
     char versions[64];         /* "FIDO_2_0,FIDO_2_1,U2F_V2" */
     int pin_retries;           /* -1 if unknown */
+    int always_uv;             /* set to always verify the person: a request without its PIN is refused (CTAP 2.1, 6.2.2) */
+    int pin_min;               /* the shortest PIN it takes, in characters: 4 when it doesn't say */
 } FidoInfo;
 
 /* Notices while waiting: FIDO_ST_TOUCH = the key asks to be touched (KEEPALIVE UPNEEDED). */
@@ -67,11 +71,20 @@ const char *fido_strerror(int err);    /* short code in English: "timeout", "pin
  *   - cred must have room for FIDO_CRED_MAX bytes (*cred_len is output only).
  *   - hmac-secret with PIN (pin != NULL → pinAuth, UV) and without PIN (touch only) may give
  *     DIFFERENT results on CTAP 2.1 keys (CredRandomWithUV / WithoutUV): the vault must
- *     store in the slot whether a PIN was used and repeat the same when unlocking.
+ *     store in the slot whether a PIN was used and repeat the same when unlocking. Or the same one: nothing may count on either.
+ *   - A credential made without a PIN goes on answering to a touch after a PIN is set. Not on a key that is then set to always
+ *     ask for it (always_uv): it refuses, and with the PIN it gives the other answer.
  *   - With a PIN set on the key, makeCredential requires the PIN (FIDO_ERR_PIN_REQUIRED). */
 
 /* Sets a new PIN on a key that has none (clientPIN setPIN, protocol 1; 4–63 bytes). */
 int  fido_set_pin(int fd, const char *pin);
+/* Changes the PIN there is (clientPIN changePIN). A wrong old one uses up one of the key's tries: never asked twice for one that was typed */
+int  fido_change_pin(int fd, const char *old, const char *pin);
+/* fido_hmac_secret, and in *uv whether the key verified the person for this answer: which of its two secrets it is */
+int  fido_hmac_secret_uv(int fd, const char *rp, const char *pin, const uint8_t *cred, size_t cred_len,
+                         const uint8_t salt[32], uint8_t out[32], int timeout_ms, FidoStatusCb cb, void *ud, int *uv);
+/* Whether that credential is this key's, with no touch and no PIN ("up": false): 1, 0, or a FIDO_ERR_* when it doesn't say */
+int  fido_has_credential(int fd, const char *rp, const uint8_t *cred, size_t cred_len);
 /* Raw transport: CTAPHID_INIT and a command (cmd with the 0x80 bit) with its response. For
  * tests and vendor commands. Returns 0 and *resp_len, or a FIDO_ERR_*. */
 int  ctaphid_command(int fd, uint8_t cmd, const uint8_t *data, size_t len,
