@@ -4,7 +4,7 @@
 # The referee is the imitation of the chip (fakecs4208/): it keeps the registers and counts every violation.
 P=lordos-mac-audio12 M=snd_hda_codec_cs4208_mac
 K=$(uname -r)
-case $K in 6.12.*) D=snd_hda_codec_cirrus ;; *) D=snd_hda_codec_cs420x ;; esac
+case $K in 6.12.*) D=snd_hda_codec_cirrus S=6.12 ;; *) D=snd_hda_codec_cs420x S=7.3 ;; esac
 PH=$(cat /data/phase)
 F=/sys/kernel/debug/fakecs4208
 ok() { echo "ok   $*"; }
@@ -26,6 +26,18 @@ drv() { basename "$(readlink /sys/bus/hdaudio/devices/*/driver)"; }
 # as at a start: udev sees the controller, and loads what its rules say
 card_on() { udevadm trigger -c add "$PCI"; udevadm settle; i=0; while [ ! -e /sys/bus/hdaudio/devices/*/driver ] && [ $i -lt 40 ]; do sleep 0.2; i=$((i + 1)); done; sleep 1; }
 fake() { insmod /data/fakecs4208-$K.ko "$@"; }
+nosave() { echo 0 > /sys/module/snd_hda_intel/parameters/power_save; }	# the chip stays awake
+save() { echo 1 > /sys/module/snd_hda_intel/parameters/power_save; }
+jack() { amixer -c0 cget iface=CARD,name="Headphone Jack" | grep -q ": values=$1"; }
+# the driver's source changed with sed, built in /tmp/c
+source_() { rm -rf /tmp/c; cp -r /usr/src/$P-* /tmp/c; cp /tmp/c/kernel-$S/*.h /tmp/c/; }
+variant() {
+    cp /usr/src/$P-*/cs4208-mac.[ch] /tmp/c/; rm -f /tmp/c/*.ko /tmp/c/*.o
+    sed -i "$2" /tmp/c/cs4208-mac.c /tmp/c/cs4208-mac.h
+    cat /tmp/c/cs4208-mac.[ch] > /tmp/c/both
+    cat /usr/src/$P-*/cs4208-mac.[ch] | cmp -s - /tmp/c/both && bad "$1: nothing was changed"
+    make -C /lib/modules/$K/build M=/tmp/c modules > /tmp/o 2>&1 || { grep -A3 error /tmp/o | head; bad "$1: it doesn't build"; }
+}
 # the clean kernel of a computer that isn't one of these Macs
 untainted() { t=$(cat /proc/sys/kernel/tainted); if [ "$t" = 0 ]; then ok "the kernel is untouched (tainted 0) $1"; else bad "the kernel is tainted $1: $t"; fi; }
 
@@ -63,8 +75,50 @@ install)
     is "Debian's own modules are untouched" cmp /root/before /root/after
     untainted "after installing"
     ;;
-mac*)
-    case $PH in mac8) S=0x106b6400 MIR=0 ;; mac9) S=0x106b6500 MIR=1 ;; mac10) S=0x106b6600 MIR=1 ;; esac
+mac9 | mac10)
+    # as the package ships: these two Macs' speakers stay off, everything else works
+    case $PH in mac9) ID=0x106b6500 ;; mac10) ID=0x106b6600 ;; esac
+    is "udev loaded our driver at the start" loaded $M
+    card_off; rm -f /var/lib/alsa/asound.state; fake ssid=$ID; dmesg -C; card_on
+    is "our driver took the chip ($(drv))" [ "$(drv)" = $M ]
+    dmesg | grep lordos; cat /proc/asound/pcm
+    is "the log says why the speakers are off" sh -c 'dmesg | grep -q "speakers off: how this model"'
+    is "and what the firmware left in the serial port" sh -c 'dmesg | grep -q "serial port 00c4 0baa 0c04 1000 0034"'
+    off() {
+        is "$1: the amplifiers are off, GPIO0 held low" [ "$(st gpio)" = 1/1/0 -a "$(st raised)" = 0 ]
+        is "$1: nothing about the speakers' clocks was written" sh -c "! grep -qE '^0a (706 [1-9a-f]|2 [^0]|72d|70d)' $F/log && ! grep -A1 -E '^24 5 00(00|03|04|05|1f|36)' $F/log | grep -q '^24 4'"
+        clean "$1"
+    }
+    off start
+    is "there is no device for them" sh -c '[ ! -e /dev/snd/pcmC0D1p ] && [ $(grep -c playback /proc/asound/pcm) = 1 ]'
+    not "and no control" sh -c 'amixer -c0 controls | grep -qE "Internal Speaker|IEC958"'
+    do_ clear
+    is "the headphones play" hp 2
+    is "the microphone records" timeout 20 arecord -q -d 1 -D hw:0,0 -f S16_LE -r 48000 -c 2 /dev/null
+    do_ plug; sleep 1; is "headphones in: ALSA says so" jack on
+    do_ unplug; sleep 1; is "headphones out: too" jack off
+    off playing
+    save; hp 1; sleep 4; is "the chip sleeps" [ "$(st afg)" = 3 ]; is "wakes up and plays" hp 1; off "runtime sleep"
+    for s in $(cat /sys/power/state); do case $s in mem | freeze)
+        do_ clear; do_ forget; echo devices > /sys/power/pm_test; echo $s > /sys/power/state
+        is "$s: the chip forgot everything" grep -q FORGOT $F/log
+        is "$s: the headphones play again" hp 1; off "$s"
+    esac; done
+    echo none > /sys/power/pm_test
+    card_off; dmesg -C; do_ clear; do_ lose; card_on
+    is "a new start after the chip forgot everything, id $(st ssid): ours ($(drv))" [ "$(drv)" = $M ]
+    is "the headphones play" hp 1; off "the new start"
+    card_off
+    ;;
+mac8 | mac*-on)
+    # mac9-on, mac10-on: these two with their speakers switched on in the source, which nobody has. So that code stays tested
+    case $PH in mac8) ID=0x106b6400 MIR=0 ;; mac9-on) ID=0x106b6500 MIR=1 ;; mac10-on) ID=0x106b6600 MIR=1 ;; esac
+    case $PH in *-on)
+        source_; variant "$PH" 's/\.ssid = 0x106b6[56]00,/& .speakers = true,/'
+        card_off; f=$(modinfo -n $M); case $f in *.xz) xz --check=crc32 -k /tmp/c/*.ko; new=/tmp/c/snd-hda-codec-cs4208-mac.ko.xz ;; *) new=/tmp/c/snd-hda-codec-cs4208-mac.ko ;; esac
+        is "the changed driver takes the place of the package's until the computer turns off" mount --bind $new $f
+        card_on ;;
+    esac
     is "udev loaded our driver at the start" loaded $M
     is "QEMU's own sound chip in this Mac is left to its driver ($(drv))" [ "$(drv)" != $M ]
     card_off
@@ -75,7 +129,7 @@ mac*)
 
     echo "-- start"
     rm -f /var/lib/alsa/asound.state	# a volume that another phase left would come back
-    fake ssid=$S; dmesg -C; card_on
+    fake ssid=$ID; dmesg -C; card_on
     is "our driver took the chip ($(drv))" [ "$(drv)" = $M ]
     dmesg | grep -E 'lordos|autoconfig|speaker|hp_outs|inputs|Mic' ; cat /proc/asound/pcm
     is "the speakers and the headphones are two devices" sh -c '[ $(grep -c "playback" /proc/asound/pcm) = 2 ]'
@@ -91,10 +145,15 @@ mac*)
     do_ clear
     is "playing 2 s goes through" spk 2
     echo "the verbs of the speakers' stream, in order:"; grep -vE '^(02|03|04|05|06|07|10|18|19) ' $F/log
-    # The exact order: amplifiers off, serial port read back, converter, stream, channel count, read back, on, start; off, stream gone.
-    grep -E '^(0a|1d|24|01 71)|AMP|DMA' $F/log | grep -vE '^0a (f00|f05|705|f0c|707)|^1d (f05|705|707|f07)' | grep -vE '^0a (f06 00|a 0000) = 0$' | sed 's/^0a 706 [1-9a-f]0/0a 706 T0/; s/^0a f06 00 = [1-9a-f]0/0a f06 00 = T0/; s/^\(DMA[^ ]*\) .*/\1/; s/^\(AMP[^ ]*\) .*/\1/' > /tmp/got
+    # The exact order: amplifiers off and read back, serial port read back, converter, stream, channel count, read back, on,
+    # start; off and read back, stream gone. (Off again when the program closes the device.)
+    grep -E '^(0a|1d|24|01 71|01 f15)|AMP|DMA' $F/log | grep -vE '^0a (f00|f05|705|f0c|707)|^1d (f05|705|707|f07)' | grep -vE '^0a (f06 00|a 0000) = 0$' | sed 's/^0a 706 [1-9a-f]0/0a 706 T0/; s/^0a f06 00 = [1-9a-f]0/0a f06 00 = T0/; s/^\(DMA[^ ]*\) .*/\1/; s/^\(AMP[^ ]*\) .*/\1/' > /tmp/got
     cat > /tmp/want <<W
 01 715 00 = 0
+01 717 01 = 0
+01 716 01 = 0
+01 715 00 = 0
+01 f15 00 = 0
 24 5 0000 = 0
 24 c 0000 = c4
 24 5 0003 = 0
@@ -119,9 +178,17 @@ DMA-START
 DMA-STOP
 AMP-OFF
 01 715 00 = 0
+01 717 01 = 0
+01 716 01 = 0
+01 715 00 = 0
+01 f15 00 = 0
 0a 706 00 = 0
 0a 2 0000 = 0
 01 715 00 = 0
+01 717 01 = 0
+01 716 01 = 0
+01 715 00 = 0
+01 f15 00 = 0
 W
     is "the verbs come in the exact order, channel count last" cmp /tmp/got /tmp/want
     cmp -s /tmp/got /tmp/want || diff /tmp/want /tmp/got | head -60
@@ -148,19 +215,26 @@ W
 
     echo "-- the switch and the headphones"
     do_ clear
-    /data/attack 0 play 14 & sleep 2; is "playing: on" amp 1
+    /data/attack 0 play 20 & sleep 2; is "playing: on" amp 1; is "with sound in the buffer ($(st now))" [ "$(st now)" -gt 0 ]
     amixer -q -c0 cset name="Internal Speaker Playback Switch" off; is "switch off: off" amp 0
+    sleep 2; is "muted, only silence goes into the buffer, so that it comes back softly ($(st now))" [ "$(st now)" = 0 ]
     amixer -q -c0 cset name="Internal Speaker Playback Switch" on; is "switch on: on" amp 1
+    sleep 1; is "and the sound is back ($(st now))" [ "$(st now)" -gt 0 ]
     do_ plug; is "headphones in: off" wait_amp 0 10
-    is "ALSA says so" sh -c 'amixer -c0 cget iface=CARD,name="Headphone Jack" | grep -q ": values=on"'
+    is "ALSA says so" jack on
     do_ unplug; is "headphones out: on" wait_amp 1 10
-    if [ $PH = mac10 ]; then
+    if [ $PH = mac10-on ]; then
         # events that this Mac loses while playing
         do_ plug-lost; is "headphones in, no event: off within 2.4 s" wait_amp 0 12
         do_ unplug-lost; is "headphones out, no event: on within 2.4 s" wait_amp 1 12
     fi
     wait; is "it ends: off" amp 0
     n=$(st violations); [ "$n" = 0 ] || echo "with headphones in: $(st first)"
+    nosave; spk 1; do_ plug-lost; do_ clear
+    is "headphones put in while nothing plays, and the event got lost: a new stream goes through" spk 1
+    is "but the amplifiers stay off" [ "$(st raised)" = 0 ]; is "and the desktop is told" jack on
+    do_ unplug-lost; spk 1; is "out again, no event: they play" [ "$(st raised)" = 1 ]; is "and it is told" jack off
+    clean "a lost event"
 
     echo "-- errors"
     for e in count coef conv; do
@@ -171,6 +245,15 @@ W
         do_ mend
     done
     is "it plays again once the chip is well" spk 1
+    do_ clear; dmesg -C; do_ "lose-off 3"; spk 1
+    is "the \"off\" command gets lost 3 times: off all the same" [ "$(st amp)" = 0 -a "$(grep -c LOST $F/log)" = 3 ]
+    is "the log says so" sh -c 'dmesg | grep -q "took 2 tries to turn off"'
+    clean "a lost off"
+    /data/attack 0 play 3 > /dev/null 2>&1 & sleep 1.5; do_ "lose-off 9999"; wait
+    is "it can't be turned off at all: still on" amp 1; do_ clear
+    not "then nothing new plays" spk 1
+    not "and nothing of the converter or the clocks is written" grep -qE '^0a (706|2|70d|70e|72d) |^24 4 ' $F/log
+    do_ mend; is "once it obeys, it plays" spk 1; is "and goes off" amp 0; clean "after that"; save
     do_ clear; /data/attack 0 play 20 & A=$!; sleep 2; kill -9 $A; wait $A 2>/dev/null; sleep 0.5
     is "a player killed in the middle: off, no stream" [ "$(st amp)" = 0 -a "$(st spk | cut -d' ' -f1)" = 0 ]
     clean errors
@@ -206,21 +289,22 @@ W
     echo "-- a new start after the chip forgot everything with no driver there"
     dmesg -C; do_ clear; do_ lose; card_on
     is "our driver took it again, id $(st ssid) ($(drv))" [ "$(drv)" = $M ]
-    if [ $PH = mac10 ]; then
+    if [ $PH = mac10-on ]; then
         is "its speakers stay off: nobody knows this Mac's values" sh -c 'dmesg | grep -q "stay off until a restart"'
         is "there is no device for them" [ ! -e /dev/snd/pcmC0D1p ]
         is "the headphones play" hp 1; is "off" amp 0
     else
+        [ $PH = mac8 ] || is "the log says what was not as it should" sh -c 'dmesg | grep -q "coefficient 0x04 is 0x9f9f, 0x0c04 is what this Mac needs"'
         is "the serial port is set" [ "$(st port)" = "00c4 0baa 0c04 1000 0034" ]
         is "it plays" spk 1
     fi
     clean "a new start"; card_off; rmmod fakecs4208
-    fake ssid=$S firmware=0; card_on
+    fake ssid=$ID firmware=0; card_on
     is "a chip the firmware never set up: ours ($(drv)), off" [ "$(drv)" = $M -a "$(st amp)" = 0 ]
     clean "no firmware"; card_off; rmmod fakecs4208
 
     echo "-- again and again"
-    fake ssid=$S; n=0
+    fake ssid=$ID; n=0
     for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
         card_on; spk 5 > /dev/null 2>&1 & sleep 0.6; do_ plug; do_ unplug
         [ $((i % 2)) = 0 ] && echo "$(basename $PCI)" > /sys/bus/pci/drivers/snd_hda_intel/unbind
@@ -235,28 +319,34 @@ W
     ;;
 control)
     # does the referee see a bad driver? The same source with one protection taken out each time
-    cp -r /usr/src/$P-* /tmp/c && cd /tmp/c && cp kernel-${K%.*}/*.h . && cp cs4208-mac.c good.c
-    for m in cut sleep end; do
+    source_
+    for m in cut sleep end readback pause jack; do
         case $m in
         cut) x='/cs4208_spk_frame(&spec->dsp/d; /for (i = 0; i < n .* sizeof(frames/d' w="a sample of" ;;
         sleep) x='s/^\t\.suspend = cs_suspend,$//' w="stream changed" ;;	# the core takes the stream away before the chip sleeps
         end) x='/^static int cs_spk_cleanup/,/^}/s/cs_amp_stream(codec, false);//; /^static int cs_spk_close/,/^}/s/cs_amp_stream(codec, false);//' w="stream changed" ;;
+        readback) x='/AC_VERB_GET_GPIO_DATA/,/continue;/d' w="stream changed with the amplifiers on" ;;
+        pause) x='/if (spec->amp_on)$/d; /usleep_range(2000, 3000);/d' w="us after the amplifiers went off" ;;
+        jack) x='/snd_hda_jack_set_dirty_all/d; /snd_hda_jack_poll_all/d' w="with headphones in" ;;
         esac
-        sed "$x" good.c > cs4208-mac.c; rm -f *.ko *.o
-        cmp -s good.c cs4208-mac.c && bad "$m: nothing was taken out"
-        make -C /lib/modules/$K/build M=/tmp/c modules > /tmp/o 2>&1 || { grep -A3 error /tmp/o | head; bad "$m: it doesn't build"; }
-        card_off; fake ssid=0x106b6400; modprobe snd_hda_codec_generic; insmod ./snd-hda-codec-cs4208-mac.ko
+        variant $m "$x"
+        card_off; fake ssid=0x106b6400; modprobe snd_hda_codec_generic; insmod /tmp/c/snd-hda-codec-cs4208-mac.ko
         modprobe snd_hda_intel; sleep 3
-        [ $m != sleep ] || echo 1 > /sys/module/snd_hda_intel/parameters/power_save
-        /data/attack 0 play 2 > /dev/null 2>&1 &
-        sleep 1; [ $m != sleep ] || { echo devices > /sys/power/pm_test; echo freeze > /sys/power/state; }
+        case $m in sleep) save ;; *) nosave ;; esac
+        [ $m != jack ] || { spk 1; do_ plug-lost; }
+        [ $m != readback ] || do_ "lose-off 2"
+        if [ $m = sleep ]; then
+            /data/attack 0 play 10 > /dev/null 2>&1 &
+            wait_amp 1 25; echo "before it sleeps: amplifiers $(st amp)"; do_ forget; echo devices > /sys/power/pm_test; echo freeze > /sys/power/state
+            grep -q FORGOT $F/log || bad "sleep: the computer didn't sleep"
+        else /data/attack 0 play 2 > /dev/null 2>&1 & fi
         wait; sleep 1
         echo "$m: $(st violations) violations, first: $(st first)"
         is "without its \"$m\" protection the referee catches it" sh -c "[ $(st violations) -gt 0 ] && sed -n 's/^first=//p' $F/state | grep -q '$w'"
         card_off; rmmod fakecs4208
     done
     ;;
-desktop)
+desktop | desktop9)
     # PipeWire and WirePlumber on the driver itself, as a desktop has them
     if [ ! -e /usr/bin/wireplumber ]; then
         i=0; while ! apt-get -qq update 2>/tmp/o && [ $i -lt 5 ]; do sleep 3; i=$((i + 1)); done
@@ -266,13 +356,27 @@ desktop)
     # LordOS's own: a new output starts at 80 %
     echo 'wireplumber.settings = { device.routes.default-sink-volume = 0.512 }' > /etc/wireplumber/wireplumber.conf.d/lordos-volume.conf
     echo 'wireplumber.profiles = { main = { support.logind = disabled, hardware.bluetooth = disabled, hardware.video-capture = disabled } }' > /etc/wireplumber/wireplumber.conf.d/test.conf
-    card_off; rm -f /var/lib/alsa/asound.state; fake ssid=0x106b6400; card_on
+    case $PH in desktop) ID=0x106b6400 ;; *) ID=0x106b6500 ;; esac
+    card_off; rm -f /var/lib/alsa/asound.state; fake ssid=$ID; card_on
     export XDG_RUNTIME_DIR=/run/t XDG_STATE_HOME=/root/st DBUS_SESSION_BUS_ADDRESS=unix:path=/run/t/bus
     rm -rf /root/st/*; dbus-daemon --session --address=$DBUS_SESSION_BUS_ADDRESS --fork
     pipewire > /tmp/pw 2>&1 & sleep 1
     WIREPLUMBER_DEBUG=2 wireplumber > /tmp/wp 2>&1 & sleep 5
     wpctl status | sed -n '/Audio/,/Video/p'; cat /tmp/wp | tail -15
     pw-dump > /tmp/d
+    if [ $PH = desktop9 ]; then	# the speakers are off: the rest of the card must not go with them
+        has() { pw-dump | grep -q "\"device.profile.name\": \"lordos-macbook12-$1\""; }
+        is "no headphones in: the microphone is there" has mic
+        not "no speakers" has speakers
+        do_ clear; do_ plug; sleep 2
+        is "headphones in: they are there" has headphones; is "with the microphone" has mic; not "still no speakers" has speakers
+        pw-cat -p /data/s.wav & sleep 1; is "the headphones play through the desktop" sh -c "wpctl status | grep -A8 Sinks | grep -q '\*.*Headphones' && grep -q 'state: RUNNING' /proc/asound/card0/pcm0p/sub0/status"; wait $!
+        do_ unplug; sleep 2; is "headphones out: the microphone stays" has mic
+        is "the amplifiers stay off" [ "$(st raised)" = 0 ]; clean "the desktop without speakers"
+        pkill wireplumber; pkill pipewire
+        [ -z "$(trouble)" ] && ok "no oops, no warning" || bad "the kernel complained"
+        exit 0
+    fi
     is "the desktop sees our card's own outputs" grep -q '"device.profile.name": "lordos-macbook12-speakers"' /tmp/d
     is "the speakers' device is used without mmap" grep -q '"api.alsa.disable-mmap": true' /tmp/d
     is "the filter is there" grep -q '"node.name": "lordos-macbook12-protection"' /tmp/d
@@ -304,6 +408,16 @@ desktop)
     is "a volume the person chose comes back, not the first one ($v)" [ "$v" != ": values=40" -a "$v" = "$(amixer -c0 cget name="Internal Speaker Playback Volume" | grep -o ": values=.*")" ]
     echo "$v"; pkill wireplumber; pkill pipewire
     # and without our files the driver alone holds the cap
+    ;;
+recovery | recovery-both)
+    # started with what docs/MAC-DRIVERS.md tells to add in the boot menu
+    cat /proc/cmdline
+    not "our driver was not loaded at the start" loaded $M
+    card_off; fake ssid=0x106b6400; card_on
+    not "nor when the chip appears" loaded $M
+    if [ $PH = recovery ]; then is "Debian's takes it ($(drv))" [ "$(drv)" = $D ]
+    else not "nor is Debian's" loaded $D; is "the plain one takes it ($(drv))" [ "$(drv)" = snd_hda_codec_generic ]; fi
+    card_off
     ;;
 broken)
     # the kernel's private sound interface "changes": the build must refuse it, and the kernel must install all the same
@@ -342,4 +456,4 @@ remove)
     ;;
 esac
 if [ -n "$(trouble)" ]; then bad "the kernel complained"; dmesg | grep -B5 -A40 -m1 -E 'BUG:|Oops|WARNING:|general protection|UBSAN|refcount|sleeping'; else ok "no oops, no warning"; fi
-case $PH in mac*) amp 1 && ok "the amplifiers are on when the computer turns off"; echo VM-END; sync; echo 5 > /proc/sys/kernel/printk; poweroff -ff ;; esac
+case $PH in mac8 | mac*-on) amp 1 && ok "the amplifiers are on when the computer turns off"; echo VM-END; sync; echo 5 > /proc/sys/kernel/printk; poweroff -ff ;; esac

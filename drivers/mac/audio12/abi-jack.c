@@ -14,4 +14,6 @@
 EXPORT_SYMBOL_GPL(is_jack_detectable);
 EXPORT_SYMBOL_GPL(snd_hda_jack_detect_enable_callback_mst);
 EXPORT_SYMBOL_GPL(snd_hda_jack_detect_state_mst);
+EXPORT_SYMBOL_GPL(snd_hda_jack_poll_all);
+EXPORT_SYMBOL_GPL(snd_hda_jack_set_dirty_all);
 EXPORT_SYMBOL_GPL(snd_hda_jack_unsol_event);

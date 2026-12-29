@@ -18,6 +18,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - It is a driver of its own beside Debian's, which Dell laptops use, and it doesn't load on a computer that isn't in its list.
   - It is built only for kernels whose private sound structures are known to be the ones it was written for; with any other it is
     not built, a message says so, and everything else goes on as before.
+  - `lordos-mac-audio12`: sound for the 12-inch MacBooks (`MacBook8,1`, `9,1`, `10,1`; CS4208 chip). Headphones and internal microphone on
+    the three; speakers on the `8,1` only, from Shih-Yuan Lee's kernel patch, which two owners report working. The driver holds them to half
+    of full scale, cuts what is under 180 Hz, keeps the amplifiers off unless something plays and checks that they went off; the desktop adds
+    a limiter and a low first volume. The speakers of the `9,1` and `10,1` stay off until somebody knows how their amplifiers behave. Not
+    tested on a real Mac by us yet. No other computer's sound changes.
   - `lordos-mac` installs every package of this family.
 - **Game controllers for Android games** (docs/ANDROID-CONTROLLERS.md). LordOS's side is built; it does nothing until an Android
   image with its half of it, after build 27.

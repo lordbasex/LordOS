@@ -3,8 +3,8 @@
  * cs4208-mac.h: the parts of cs4208-mac.c that need no hardware: which Mac, which coefficients, and the samples'
  * arithmetic. server/tests/mac_audio12_test.c compiles this same file in user space and checks it.
  *
- * Facts and their sources: the kernel-list series by Shih-Yuan Lee (upstream/), Debian's kernel, and measurements
- * other owners published. LordOS has not tested any of it on a real Mac yet.
+ * Where each fact comes from is in SOURCES, one by one for the MacBook9,1 and 10,1. LordOS has not tested any of it on a
+ * real Mac yet.
  */
 #ifndef CS4208_MAC_H
 #define CS4208_MAC_H
@@ -24,26 +24,33 @@
 struct cs4208_coef {
 	u8 idx;
 	u16 val;
+	u16 unset;	/* what it reads when no firmware has set it up */
 };
 
 /* The speakers' serial port: clocks, slot format, slots of the 4 channels, clock edges. */
 #define CS4208_PORT_COEFS	5
-#define CS4208_PORT_LOST	0x9f9f	/* coefficient 0x04 when no firmware has set it up */
 
-/* Lee's series on the MacBook8,1; the same values were read on a 9,1 after its firmware ran. */
+/* Lee's series on the MacBook8,1; on a 9,1 its firmware leaves the same (SOURCES). */
 static const struct cs4208_coef cs4208_port_coefs[CS4208_PORT_COEFS] = {
-	{ 0x00, 0x00c4 },	/* clock master and frame */
-	{ 0x03, 0x0baa },	/* slot format */
-	{ 0x04, 0x0c04 },	/* channel 0 in slot 4, channel 1 in slot 12 */
-	{ 0x05, 0x1000 },	/* channel 2 in slot 0, channel 3 in slot 16 */
-	{ 0x36, 0x0034 },	/* clock edges */
+	{ 0x00, 0x00c4, 0x0000 },	/* clock master and frame */
+	{ 0x03, 0x0baa, 0xfbaa },	/* slot format */
+	{ 0x04, 0x0c04, 0x9f9f },	/* channel 0 in slot 4, channel 1 in slot 12 */
+	{ 0x05, 0x1000, 0x9f9f },	/* channel 2 in slot 0, channel 3 in slot 16 */
+	{ 0x36, 0x0034, 0x0014 },	/* clock edges */
 };
 
 struct cs4208_mac {
 	const char *product;	/* DMI product name */
 	u32 ssid;		/* codec subsystem id */
-	bool port_known;	/* cs4208_port_coefs is right for it when the firmware's values are gone */
-	bool port_from_firmware;/* use what the firmware left, not cs4208_port_coefs */
+	/*
+	 * THE SWITCH for a Mac's speakers. Off on the 9,1 and 10,1: their amplifiers are not the 8,1's and have registers,
+	 * which the firmware may set at start. Nobody has published what GPIO0 does to those (SOURCES, 12 and 13), and
+	 * turning it off and on could bring the amplifiers back at another gain, so that the cap below would no longer mean
+	 * half of their power. Everything else for those speakers is written, and tested on the imitation chip, for when
+	 * somebody knows.
+	 */
+	bool speakers;
+	bool port_known;	/* cs4208_port_coefs is right for it; otherwise only what its firmware left is */
 	bool clear_1f;		/* write 0 to coefficient 0x1f, as Lee's series does on the 8,1 */
 	u16 jack_33, jack_34;	/* headphone jack sensing */
 	bool mirror;		/* channels 2 and 3 repeat 0 and 1; otherwise they are silent */
@@ -51,11 +58,11 @@ struct cs4208_mac {
 };
 
 static const struct cs4208_mac cs4208_macs[] = {
-	{ .product = "MacBook8,1", .ssid = 0x106b6400, .port_known = true, .clear_1f = true,
+	{ .product = "MacBook8,1", .ssid = 0x106b6400, .speakers = true, .port_known = true, .clear_1f = true,
 	  .jack_33 = 0x0821, .jack_34 = 0x3b21 },
-	{ .product = "MacBook9,1", .ssid = 0x106b6500, .port_known = true, .port_from_firmware = true,
+	{ .product = "MacBook9,1", .ssid = 0x106b6500, .port_known = true,
 	  .jack_33 = 0x0001, .jack_34 = 0x1c01, .mirror = true },
-	{ .product = "MacBook10,1", .ssid = 0x106b6600, .port_from_firmware = true,
+	{ .product = "MacBook10,1", .ssid = 0x106b6600,
 	  .jack_33 = 0x0001, .jack_34 = 0x1c01, .mirror = true, .poll_jack = true },
 };
 
@@ -78,22 +85,35 @@ static inline const struct cs4208_mac *cs4208_mac_find(u32 vendor_id, u32 ssid, 
 	return NULL;
 }
 
+/* no firmware has set the serial port up, or not all of it, or the chip doesn't answer */
 static inline bool cs4208_port_is_lost(const u16 *coef)
 {
-	return !coef[0] || coef[0] == 0xffff || coef[2] == CS4208_PORT_LOST || coef[2] == 0xffff;
+	unsigned int i;
+
+	for (i = 0; i < CS4208_PORT_COEFS; i++)
+		if (coef[i] == cs4208_port_coefs[i].unset || coef[i] == 0xffff)
+			return true;
+	return false;
 }
 
 /*
  * Samples. The path to the speakers has no volume of its own: full scale is full power, and on the 8,1 more than the
  * amplifiers can give without distorting. So every sample passes through cs4208_spk_frame() before the sound card can
  * read it, and nothing that comes out is above CS4208_SPK_CAP, half of full scale (6 dB less), whatever goes in and
- * whatever the volume control says. A steady level (DC), which heats a speaker without a sound, is filtered out too.
+ * whatever the volume control says. Before that a high-pass takes out what these speakers can't play and would only move
+ * and heat them: 12 dB per octave under 180 Hz (50 Hz comes out 22 dB lower), and a steady level (DC) altogether. The
+ * desktop has a steeper one of its own; this one is there when that isn't.
  */
 #define CS4208_SPK_CAP		0x4000
 #define CS4208_SPK_VOL_MAX	60	/* 1 dB each; 0 is silence, 60 is the cap */
 #define CS4208_SPK_VOL_START	40	/* 20 dB under the cap */
 #define CS4208_SPK_RAMP		19	/* silence to the cap in 20 ms */
-#define CS4208_SPK_DC_K		93	/* high-pass at 20 Hz, of 32768 */
+
+/* The high-pass: 2nd order, Butterworth, 180 Hz at 44.1 kHz; b = B, -2 B, B; of 2^28. Checked by the test. */
+#define CS4208_HP_B		263611458
+#define CS4208_HP_A1		527136218
+#define CS4208_HP_A2		258874158
+#define CS4208_HP_TOP		(1 << 30)	/* of the output kept, 20.12: 8 times full scale; it can't get past 3 */
 
 static const u16 cs4208_spk_gain[CS4208_SPK_VOL_MAX + 1] = {
 	0, 18, 21, 23, 26, 29, 33, 37, 41, 46,
@@ -107,18 +127,27 @@ static const u16 cs4208_spk_gain[CS4208_SPK_VOL_MAX + 1] = {
 
 struct cs4208_spk_dsp {
 	u32 gain;		/* 0 to CS4208_SPK_CAP, moves towards the target a step per frame */
-	s32 x1[2];		/* last input */
-	s32 y1[2];		/* last output of the high-pass, 24.8 */
+	s16 x[2][2];		/* the last two inputs of left and right, */
+	s32 y[2][2];		/* and outputs of the high-pass, 20.12 */
 };
 
+/* No sum here can overflow, whatever the state holds: 2^57 and twice 2^60 at most. */
 static inline s16 cs4208_spk_sample(struct cs4208_spk_dsp *d, int ch, s16 in)
 {
-	s32 y = d->y1[ch], v;
+	s16 *x = d->x[ch];
+	s32 *y = d->y[ch];
+	s64 sum;
+	s32 v;
 
-	y += ((s32)in - d->x1[ch]) * 256 - (s32)div_s64((s64)y * CS4208_SPK_DC_K, 32768);
-	d->x1[ch] = in;
-	d->y1[ch] = y;
-	v = clamp(y / 256, -32768, 32767);
+	sum = (s64)CS4208_HP_B * ((s32)in - 2 * x[0] + x[1]) * 4096 +
+	      (s64)CS4208_HP_A1 * y[0] - (s64)CS4208_HP_A2 * y[1];
+	sum = (sum + (1 << 27)) >> 28;
+	v = clamp_t(s64, sum, -CS4208_HP_TOP, CS4208_HP_TOP);
+	x[1] = x[0];
+	x[0] = in;
+	y[1] = y[0];
+	y[0] = v;
+	v = clamp(v / 4096, -32768, 32767);
 	v = v * (s32)d->gain / 32768;
 	return clamp(v, -CS4208_SPK_CAP, CS4208_SPK_CAP);
 }

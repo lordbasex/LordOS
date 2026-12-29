@@ -16,3 +16,38 @@ d509c9cedd94fb1586f137e4a44b5a97b41b890a1a1b80a49c1c39a82d876a19  upstream/0001-
 #   6f0d3e1bd1117d3443ffbc8de31cd92c3295f0cff0a035f1691f74f937bb51be
 #
 # The kernel's private headers and COPYING are those of ../audio (its SOURCES has them).
+#
+# The facts about each Mac, and where they come from. A program that drives these speakers exists for the MacBook9,1 and
+# 10,1, but its projects have no licence, so its code can't be used. LordOS worked in two steps: one reader studied everything
+# public, those projects too, and wrote down facts only (SPEC.md, 2026-12-28, kept outside the repository, "the reader" below);
+# the writer of this driver read that text and never opened those projects. The reader's marks:
+#   L  Lee's patches (above)                         P  codec dumps in public bug reports (the reader names kernel bugs
+#   D  the MAX98357B's datasheet                        110561 and 203613; not which report has which id)
+#   W  measurements in the prose of the project Weegee/macbook91-cs4208-pub, one MacBook9,1
+#   A  issues, pull requests and commit messages of leifliddy/macbook12-audio-driver, MacBook10,1
+#   M  macOS's layout files, as told by others       R  the reader's own reasoning
+# "Only the reader": the writer has no other origin for it and has not checked it.
+#
+#   MacBook9,1 and 10,1
+#    1. The codec's ids 0x106b6500 and 0x106b6600: P W A. Only the reader.
+#    2. After deep sleep and a new probe the codec says 0x10134208 instead: L W. Only the reader (Lee's patch 1 doesn't say it).
+#    3. The pins are those of the 8,1: P W; the table itself is Lee's. That 0x1d can be made a digital output as on the 8,1: R.
+#    4. 9,1: its firmware leaves the serial port with the values that Lee writes on the 8,1: W, one machine. Only the reader.
+#    5. What the serial port reads when no firmware has set it up (0x0000 0xfbaa 0x9f9f 0x9f9f 0x0014): the reader gives no
+#       mark; its text about deep sleep points to W. Only the reader.
+#    6. 10,1: nobody has published its serial port's values: A. Only the reader.
+#    7. Coefficients 0x33 = 0x0001 and 0x34 = 0x1c01: Debian's cs420x.c, cs4208_coef_init_verbs, on every CS4208. Checked.
+#    8. The speakers' format, converter, pin and channel count are those of the 8,1: W A. Only the reader.
+#    9. Channels 3 and 4 repeat left and right: 10,1 A, by ear; 9,1 W, uncertain, and R. Only the reader.
+#   10. 10,1: headphone events get lost while it plays, reading the jack each second helps: A. Only the reader.
+#   11. 10,1: a headphone converter left on the speakers' stream number kept them silent: A. Only the reader.
+#   12. The amplifiers are four TAS5758L that the codec reaches by I2C (coefficients 0x14 to 0x17), not the 8,1's: 9,1 W from
+#       M; 10,1 M, taken to be the same. Only the reader. Texas Instruments' site has no datasheet of that part (searched
+#       2026-12-28), and what other parts of that maker do is not evidence.
+#   13. GPIO0 high turns them on: W A. That low turns them off: R. What it does to their registers: NOBODY SAYS. That is why
+#       these two Macs' speakers are switched off (cs4208-mac.h, speakers).
+#   14. A screen's sound is on this same card: the writer's reading of the controllers' ids (P: 8086:9d70, 8086:9d71).
+#   MacBook8,1, what isn't Lee's
+#   15. The amplifier wakes up in 7 ms; full scale asks it for more voltage than it has; a clock that stops can leave a steady
+#       voltage on the speaker: D, and the reader's arithmetic. Lee's patch names the part.
+#   The waits (2, 12 and 20 ms), the cap, the volumes, the 180 Hz and the limiter are LordOS's choices, not measurements.

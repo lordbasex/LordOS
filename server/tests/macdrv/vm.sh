@@ -4,6 +4,7 @@
 #   vm.sh make <folder>                                    a disk with Debian 13, its kernel and headers, and DKMS (no root)
 #   vm.sh run <folder> <data folder> <DMI product> [kernel release]
 #       boots it with a copy of <data folder> as /data, runs /data/run.sh as root, prints what it says and turns off.
+#       VM_APPEND: more for the kernel's command line.
 #       <DMI product>: PC, or a Mac's name such as MacBookPro14,3. The disk keeps its changes between runs.
 #   vm.sh fresh <folder>                                   back to the disk as "make" left it
 # Needs mmdebstrap, qemu-system-x86, e2fsprogs and /dev/kvm; about 6 GB in <folder>; 2 CPUs, 2 GB, user-mode network.
@@ -42,7 +43,7 @@ run)
     mke2fs -q -t ext4 -d "$DATA" "$F/data.img" "${VM_DATA:-1500M}"
     case "$PRODUCT" in PC) VENDOR="LordOS test" ;; *) VENDOR="Apple Inc." ;; esac
     nice -n 10 timeout "${VM_TIMEOUT:-900}" qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 2048 -nodefaults -display none -no-reboot \
-        -kernel "$F/vmlinuz-$R" -initrd "$F/initrd.img-$R" -append "root=/dev/vda rw console=ttyS0 loglevel=4 panic=1 systemd.show_status=false systemd.mask=serial-getty@ttyS0.service" \
+        -kernel "$F/vmlinuz-$R" -initrd "$F/initrd.img-$R" -append "root=/dev/vda rw console=ttyS0 loglevel=4 panic=1 systemd.show_status=false systemd.mask=serial-getty@ttyS0.service ${VM_APPEND:-}" \
         -drive "file=$F/disk.img,format=raw,if=virtio" -drive "file=$F/data.img,format=raw,if=virtio" \
         -nic user,model=virtio-net-pci -device intel-hda -device hda-duplex,audiodev=a -audiodev none,id=a \
         -smbios "type=1,manufacturer=$VENDOR,product=$(echo "$PRODUCT" | sed 's/,/,,/g')" -serial stdio ;;

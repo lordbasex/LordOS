@@ -19,15 +19,19 @@ Comment: The general shape and two functions are from Debian's linux
  LordOS's repository and in upstream/ beside the source; SOURCES has its
  SHA-256.
 
+Files: Kbuild abi-*.c stub.c
+Copyright: LordOS contributors
+License: GPL-2
+
 Files: upstream/*
 Copyright: 2026 Shih-Yuan Lee <fourdollars@debian.org>
 License: GPL-2+
 
 Files: kernel-6.12/* kernel-7.3/*
 Copyright: Takashi Iwai <tiwai@suse.de> and the Linux kernel's authors
-License: GPL-2
+License: GPL-2+
 Comment: Unmodified, from Debian's linux 6.12.122-1 and 7.3.8-1~bpo13+1. The
- terms of each file are in its first lines (GPL-2.0 or later).
+ terms of each file are in its first lines (GPL-2.0-or-later, GPL-2.0+).
 
 License: GPL-2+
  This program is free software; you can redistribute it and/or modify it under

@@ -8,7 +8,7 @@
  * are made up to fit them. It keeps the chip's registers, writes down every verb, and counts a violation when:
  *   - GPIO0 (the amplifiers) goes high, or stays high, while the converter, its pin, the serial port's coefficients,
  *     the format, the stream number or the channel count are not the right ones, or with headphones in, or asleep;
- *   - anything about the clocks is written with the amplifiers on;
+ *   - anything about the clocks is changed with the amplifiers on, or less than 2 ms after they went off;
  *   - a coefficient outside the driver's short list is written;
  *   - a sample above half of full scale is in the speakers' DMA buffer.
  * It shows the driver's order and limits. It can never show that a Mac makes sound.
@@ -17,6 +17,7 @@
  * /sys/kernel/debug/fakecs4208/log     every verb; "ctl" clears it
  * /sys/kernel/debug/fakecs4208/state   name=value lines
  * /sys/kernel/debug/fakecs4208/ctl     clear | plug | unplug | plug-lost | unplug-lost | forget | lose | break <what> | mend
+ *                                     lose-off <n>: the next n commands that would turn the amplifiers off get lost
  */
 #include <linux/debugfs.h>
 #include <linux/kprobes.h>
@@ -51,7 +52,8 @@ static u32 coef_idx, proc, gpio_mask, gpio_dir, gpio_data;
 static bool plugged, forget_next, break_count, break_coef, break_conv;
 
 /* the referee */
-static uint violations, amp_raised, copies, peak[4], seen, starts;
+static uint violations, amp_raised, copies, peak[4], now, seen, starts, lose_off;
+static u64 off_at;	/* when the amplifiers last went off, ns */
 static bool dma_running;
 static char first[160];
 
@@ -197,6 +199,15 @@ static void check_on(const char *when)
 			foul("%s: amplifiers on with coefficient 0x%x = 0x%x", when, port[i].idx, coef[port[i].idx]);
 }
 
+/* something about the clocks changes */
+static void clocks(const char *what)
+{
+	if (AMP_ON())
+		foul("%s changed with the amplifiers on", what);
+	else if (off_at && ktime_get_ns() - off_at < 2 * NSEC_PER_MSEC)
+		foul("%s changed %llu us after the amplifiers went off", what, (ktime_get_ns() - off_at) / 1000);
+}
+
 static bool coef_allowed(u32 i)
 {
 	return i == 0x00 || (i >= 0x03 && i <= 0x05) || i == 0x33 || i == 0x34 || i == 0x36 ||
@@ -212,7 +223,7 @@ static u32 answer(u32 cmd)
 		return 0;
 	switch (cmd >> 16 & 0xf) {
 	case 0x2:	/* stream format */
-		if (nid == 0x0a && was && fmt[nid] != (cmd & 0xffff)) foul("format changed with the amplifiers on");
+		if (nid == 0x0a && fmt[nid] != (cmd & 0xffff)) clocks("format");
 		fmt[nid] = cmd & 0xffff;
 		return 0;
 	case 0xa: return fmt[nid];
@@ -220,7 +231,7 @@ static u32 answer(u32 cmd)
 	case 0x5: coef_idx = cmd & 0xff; return 0;
 	case 0x4:
 		if (!coef_allowed(coef_idx)) foul("coefficient 0x%x written", coef_idx);
-		if (was) foul("coefficient 0x%x written with the amplifiers on", coef_idx);
+		if (was || coef[coef_idx] != (cmd & 0xffff)) clocks("a coefficient");
 		coef[coef_idx] = cmd & 0xffff;
 		return 0;
 	case 0xd: return coef_idx;
@@ -240,7 +251,7 @@ static u32 answer(u32 cmd)
 	case AC_VERB_GET_UNSOLICITED_RESPONSE: return unsol[nid];
 	case AC_VERB_GET_PIN_SENSE: return nid == 0x10 && plugged ? 0x80000000 : 0;
 	case AC_VERB_SET_CHANNEL_STREAMID:
-		if (nid == 0x0a && was && conv[nid] != parm) foul("stream changed with the amplifiers on");
+		if (nid == 0x0a && conv[nid] != parm) clocks("stream");
 		conv[nid] = parm;
 		return 0;
 	case AC_VERB_GET_CONV: return nid == 0x0a && break_conv ? 0 : conv[nid];
@@ -249,15 +260,23 @@ static u32 answer(u32 cmd)
 	case AC_VERB_GET_DIGI_CONVERT_1: return digi[nid];
 	case AC_VERB_SET_CVT_CHAN_COUNT: chans[nid] = parm; if (nid == 0x0a) check_on("channels"); return 0;
 	case AC_VERB_GET_CVT_CHAN_COUNT: return nid == 0x0a && break_count ? 1 : chans[nid];
-	case AC_VERB_SET_PROC_STATE: if (was) foul("coefficients' unit switched with the amplifiers on"); proc = parm; return 0;
+	case AC_VERB_SET_PROC_STATE: if (proc != parm) clocks("the coefficients' unit"); proc = parm; return 0;
 	case AC_VERB_SET_GPIO_MASK: gpio_mask = parm; break;
 	case AC_VERB_SET_GPIO_DIRECTION: gpio_dir = parm; break;
-	case AC_VERB_SET_GPIO_DATA: gpio_data = parm; break;
+	case AC_VERB_SET_GPIO_DATA:
+		if (was && !(parm & 1) && lose_off) {
+			lose_off--;
+			ev_add("LOST", 0, lose_off);
+			return 0;
+		}
+		gpio_data = parm;
+		break;
 	case AC_VERB_GET_GPIO_MASK: return gpio_mask;
 	case AC_VERB_GET_GPIO_DIRECTION: return gpio_dir;
 	case AC_VERB_GET_GPIO_DATA: return gpio_data;
 	case AC_VERB_GET_POWER_STATE: return power[nid] << 4 | power[nid];
 	case AC_VERB_SET_POWER_STATE:
+		if (parm && power[nid] != parm && (nid == 1 || nid == 0x0a || nid == 0x1d)) clocks("power");
 		power[nid] = parm;
 		if (parm) check_on("sleep");
 		if (nid == 1 && parm == 3) {	/* what D3 forgets; deep sleep forgets everything */
@@ -283,6 +302,7 @@ static u32 answer(u32 cmd)
 			ev_add("AMP-ON", 0, 0);
 			check_on("turned on");
 		} else if (was && !AMP_ON()) {
+			off_at = ktime_get_ns();
 			ev_add("AMP-OFF", 0, 0);
 			if (system_state > SYSTEM_RUNNING)
 				pr_err("fakecs4208: amplifiers off while the computer turns off\n");
@@ -358,8 +378,10 @@ static void look(struct snd_pcm_substream *s)
 	p = (s16 *)r->dma_area;
 	spin_lock_irqsave(&lock, flags);
 	copies++;
+	now = 0;
 	for (i = 0; i < r->dma_bytes / 2; i++) {
 		a = abs((int)p[i]);
+		now = max(now, a);
 		if (a > peak[i & 3])
 			peak[i & 3] = a;
 		if (a > 0x4000) {
@@ -438,7 +460,7 @@ static int state_show(struct seq_file *m, void *v)
 {
 	seq_printf(m, "violations=%u\nfirst=%s\namp=%d\nraised=%u\ngpio=%x/%x/%x\n", violations, first, !!AMP_ON(), amp_raised,
 		   gpio_mask, gpio_dir, gpio_data);
-	seq_printf(m, "copies=%u\npeak=%u %u %u %u\nstarts=%u\nrunning=%d\n", copies, peak[0], peak[1], peak[2], peak[3], starts, dma_running);
+	seq_printf(m, "copies=%u\npeak=%u %u %u %u\nnow=%u\nstarts=%u\nrunning=%d\n", copies, peak[0], peak[1], peak[2], peak[3], now, starts, dma_running);
 	seq_printf(m, "spk=%x %x %x %x\nhp=%x %x\n", conv[0x0a], fmt[0x0a], digi[0x0a], chans[0x0a], conv[2], fmt[2]);
 	seq_printf(m, "port=%04x %04x %04x %04x %04x\n", coef[0], coef[3], coef[4], coef[5], coef[0x36]);
 	seq_printf(m, "jack=%04x %04x\nc1f=%04x\nssid=%08x\nverbs=%u\nafg=%u\nunsol=%x\npin1d=%08x\n", coef[0x33], coef[0x34], coef[0x1f],
@@ -482,6 +504,10 @@ static ssize_t ctl_write(struct file *f, const char __user *u, size_t n, loff_t 
 		break_conv = true;
 	} else if (!strcmp(b, "mend")) {
 		break_count = break_coef = break_conv = false;
+		lose_off = 0;
+	} else if (!strncmp(b, "lose-off ", 9)) {
+		if (kstrtouint(b + 9, 10, &lose_off))
+			n = -EINVAL;
 	} else {
 		n = -EINVAL;
 	}

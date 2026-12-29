@@ -11,13 +11,16 @@
  * until the converter's channel count register says 3 (four channels). GPIO0 turns the amplifiers on. That, the pin
  * table and the MacBook8,1's coefficients are from Lee's patch. What LordOS changed, always towards less risk for the
  * speakers:
+ *  - Only the MacBook8,1's speakers are used. On the other two they stay off (struct cs4208_mac, speakers: why, and the
+ *    switch); headphones and the internal microphone work.
  *  - Lee keeps the amplifiers on whenever no headphones are in. Here they are on only while a stream is prepared, the
  *    converter answered with four channels and the serial port's registers read back right. They are off at probe,
  *    unload, suspend, resume, shutdown and after any error, and go off before anything about the clocks changes. Bit
- *    clock and frame clock come from the one register (coefficient 0x00), which is never written with them on.
+ *    clock and frame clock come from the one register (coefficient 0x00), which is never written with them on. "Off" is
+ *    read back, and repeated if the chip didn't take it.
  *  - No sample reaches the sound card above half of full scale (6 dB less), and programs can't get around it: the
  *    speakers' device has no mmap, and its copy function is this driver's (cs_spk_copy()).
- *  - The volume starts 20 dB under that cap.
+ *  - The volume starts 20 dB under that cap, and a high-pass takes out what is under 180 Hz.
  *  - No IEC958 (S/PDIF) controls are made for the converter: they could switch it off, change its format word or send
  *    the headphones' stream to it.
  * Never written: the amplifiers' own registers (I2C, coefficients 0x14 to 0x17), the hidden bank behind coefficient
@@ -62,8 +65,10 @@ struct cs_spec {
 
 	/* The amplifiers. amp_mutex is always taken with the codec already powered up: resume runs cs_init(). */
 	struct mutex amp_mutex;
+	bool amp_on;			/* what GPIO0 was last seen to be */
 	bool stream_ready;		/* the converter is set up and checked */
 	bool spk_muted;			/* "Internal Speaker Playback Switch" */
+	bool spk_blocked;		/* muted or headphones in: only silence goes into the buffer */
 
 	/* The samples' way to the DMA buffer. */
 	struct snd_pcm_ops spk_ops;	/* the controller's, with our copy function */
@@ -113,19 +118,42 @@ static bool cs_hp_present(struct hda_codec *codec)
 	       snd_hda_jack_detect_state(codec, hp_pin) == HDA_JACK_PRESENT;
 }
 
-/* LordOS: off, whatever the pin was. The level goes first, so that making it an output can't raise it. */
-static void cs_amp_off_setup(struct hda_codec *codec)
-{
-	snd_hda_codec_write(codec, CS4208_AFG, 0, AC_VERB_SET_GPIO_DATA, 0);
-	snd_hda_codec_write(codec, CS4208_AFG, 0, AC_VERB_SET_GPIO_DIRECTION, CS4208_SPK_GPIO);
-	snd_hda_codec_write(codec, CS4208_AFG, 0, AC_VERB_SET_GPIO_MASK, CS4208_SPK_GPIO);
-}
-
-/* The only function that can turn the amplifiers on. @ready: NULL, or whether the converter is set up from now on. */
-static void cs_amp_update(struct hda_codec *codec, const bool *ready)
+/*
+ * LordOS: off, whatever the pin was, and sure of it. The level goes first, so that making it an output can't raise it, and
+ * once more at the end. A command can get lost, so it is read back and repeated. After a real change it waits until the
+ * amplifiers have stopped: the caller changes the clocks next. False: they are still on, or the chip doesn't answer.
+ */
+static bool cs_amp_off(struct hda_codec *codec)
 {
 	struct cs_spec *spec = codec->spec;
-	bool on;
+	int i;
+
+	for (i = 0; i < 3; i++) {
+		snd_hda_codec_write(codec, CS4208_AFG, 0, AC_VERB_SET_GPIO_DATA, 0);
+		snd_hda_codec_write(codec, CS4208_AFG, 0, AC_VERB_SET_GPIO_DIRECTION, CS4208_SPK_GPIO);
+		snd_hda_codec_write(codec, CS4208_AFG, 0, AC_VERB_SET_GPIO_MASK, CS4208_SPK_GPIO);
+		snd_hda_codec_write(codec, CS4208_AFG, 0, AC_VERB_SET_GPIO_DATA, 0);
+		if (snd_hda_codec_read(codec, CS4208_AFG, 0, AC_VERB_GET_GPIO_DATA, 0) & CS4208_SPK_GPIO)
+			continue;
+		if (i)
+			codec_warn(codec, "lordos-mac-audio12: the speakers' amplifiers took %d tries to turn off\n", i + 1);
+		if (spec->amp_on)
+			usleep_range(2000, 3000);
+		spec->amp_on = false;
+		return true;
+	}
+	codec_err(codec, "lordos-mac-audio12: the speakers' amplifiers don't turn off; turn the Mac off if you hear anything\n");
+	return false;
+}
+
+/*
+ * The only function that can turn the amplifiers on. @ready: NULL, or whether the converter is set up from now on.
+ * False: they had to go off and didn't.
+ */
+static bool cs_amp_update(struct hda_codec *codec, const bool *ready)
+{
+	struct cs_spec *spec = codec->spec;
+	bool ok = true;
 
 	/*
 	 * Power first, then the mutex: a verb that wakes the codec up while the mutex is held would run cs_init(),
@@ -135,15 +163,21 @@ static void cs_amp_update(struct hda_codec *codec, const bool *ready)
 	mutex_lock(&spec->amp_mutex);
 	if (ready)
 		spec->stream_ready = *ready;
-	on = spec->stream_ready && !spec->spk_muted && !cs_hp_present(codec);
-	snd_hda_codec_write(codec, CS4208_AFG, 0, AC_VERB_SET_GPIO_DATA, on ? CS4208_SPK_GPIO : 0);
+	WRITE_ONCE(spec->spk_blocked, spec->spk_muted || cs_hp_present(codec));
+	if (spec->stream_ready && !spec->spk_blocked) {
+		snd_hda_codec_write(codec, CS4208_AFG, 0, AC_VERB_SET_GPIO_DATA, CS4208_SPK_GPIO);
+		spec->amp_on = true;
+	} else {
+		ok = cs_amp_off(codec);
+	}
 	mutex_unlock(&spec->amp_mutex);
 	snd_hda_power_down_pm(codec);
+	return ok;
 }
 
-static void cs_amp_stream(struct hda_codec *codec, bool ready)
+static bool cs_amp_stream(struct hda_codec *codec, bool ready)
 {
-	cs_amp_update(codec, &ready);
+	return cs_amp_update(codec, &ready);
 }
 
 static void cs_automute(struct hda_codec *codec)
@@ -158,7 +192,7 @@ static void cs_hp_cb(struct hda_codec *codec, struct hda_jack_callback *cb)
 }
 
 /*
- * The MacBook10,1 loses headphone events while it plays (measured by an owner), and that would leave the speakers on
+ * The MacBook10,1 loses headphone events while it plays (SOURCES, 10), and that would leave the speakers on
  * with headphones in, or the other way round. So the jack is also read once a second, only while something plays.
  * Every caller holds the bus's prepare_mutex.
  */
@@ -197,6 +231,8 @@ static void cs_port_write(struct hda_codec *codec)
 
 	for (i = 0; i < CS4208_PORT_COEFS; i++)
 		cs_coef_set(codec, cs4208_port_coefs[i].idx, spec->port[i]);
+	if (spec->mac->clear_1f)
+		cs_coef_set(codec, 0x1f, 0x0000);
 }
 
 static bool cs_port_ok(struct hda_codec *codec)
@@ -216,32 +252,33 @@ static bool cs_port_ok(struct hda_codec *codec)
 }
 
 /*
- * LordOS: what the serial port must hold from now on. On the 9,1 and 10,1 that is what the firmware left, read once,
- * before anything is written. If the firmware's values are gone (a new probe after deep sleep) the 9,1 has known ones.
- * Nobody has published the 10,1's: without them its speakers stay off instead of running on a guess.
+ * LordOS: what the serial port must hold from now on. What the firmware left is read once, before anything is written,
+ * and logged: nobody has published a 10,1's. Without known values, and with the firmware's gone or half there (a new
+ * probe after deep sleep), the speakers stay off instead of running on a guess.
  */
 static bool cs_port_load(struct hda_codec *codec)
 {
 	struct cs_spec *spec = codec->spec;
-	const struct cs4208_mac *mac = spec->mac;
 	int i;
 
 	for (i = 0; i < CS4208_PORT_COEFS; i++)
-		spec->port[i] = mac->port_from_firmware ?
-			cs_coef_get(codec, cs4208_port_coefs[i].idx) : cs4208_port_coefs[i].val;
-	if (!mac->port_from_firmware)
-		return true;
+		spec->port[i] = cs_coef_get(codec, cs4208_port_coefs[i].idx);
 	codec_info(codec, "lordos-mac-audio12: firmware's serial port %04x %04x %04x %04x %04x, status %04x\n",
 		   spec->port[0], spec->port[1], spec->port[2], spec->port[3], spec->port[4],
 		   cs_coef_get(codec, 0x1f));
-	if (!cs4208_port_is_lost(spec->port))
-		return true;
-	if (!mac->port_known) {
-		codec_warn(codec, "lordos-mac-audio12: the firmware's setup of the speakers is gone, they stay off until a restart\n");
+	if (!spec->mac->port_known) {
+		if (!cs4208_port_is_lost(spec->port))
+			return true;
+		if (spec->mac->speakers)
+			codec_warn(codec, "lordos-mac-audio12: the firmware's setup of the speakers is gone, they stay off until a restart\n");
 		return false;
 	}
-	for (i = 0; i < CS4208_PORT_COEFS; i++)
+	for (i = 0; i < CS4208_PORT_COEFS; i++) {
+		if (spec->port[i] != cs4208_port_coefs[i].val)
+			codec_info(codec, "lordos-mac-audio12: coefficient 0x%02x is 0x%04x, 0x%04x is what this Mac needs\n",
+				   cs4208_port_coefs[i].idx, spec->port[i], cs4208_port_coefs[i].val);
 		spec->port[i] = cs4208_port_coefs[i].val;
+	}
 	return true;
 }
 
@@ -249,6 +286,7 @@ static bool cs_port_load(struct hda_codec *codec)
 static int cs_init(struct hda_codec *codec)
 {
 	struct cs_spec *spec = codec->spec;
+	bool off;
 
 	if (!spec)	/* a late wake-up while the driver is being removed, see cs_remove() */
 		return 0;
@@ -256,15 +294,12 @@ static int cs_init(struct hda_codec *codec)
 	snd_hda_codec_write(codec, CS4208_AFG, 0, AC_VERB_SET_POWER_STATE, AC_PWRST_D0);
 	mutex_lock(&spec->amp_mutex);
 	spec->stream_ready = false;
-	cs_amp_off_setup(codec);
+	off = cs_amp_off(codec);
 	mutex_unlock(&spec->amp_mutex);
 
 	snd_hda_codec_write(codec, CS4208_VENDOR_NID, 0, AC_VERB_SET_PROC_STATE, 0x01);
-	if (spec->have_speakers) {
+	if (spec->have_speakers && off)		/* if they aren't off, the next start of a stream tries again */
 		cs_port_write(codec);
-		if (spec->mac->clear_1f)
-			cs_coef_set(codec, 0x1f, 0x0000);
-	}
 	cs_coef_set(codec, 0x33, spec->mac->jack_33);
 	cs_coef_set(codec, 0x34, spec->mac->jack_34);
 
@@ -308,6 +343,9 @@ static int cs_spk_copy(struct snd_pcm_substream *substream, int channel, unsigne
 	unsigned long n;
 	unsigned int i;
 
+	/* so that what waits in the buffer when the sound comes back is silence, and then it rises in 20 ms */
+	if (READ_ONCE(spec->spk_blocked))
+		target = 0;
 	if (bytes % sizeof(frames[0]) || pos % sizeof(frames[0]) ||
 	    pos > runtime->dma_bytes || bytes > runtime->dma_bytes - pos)
 		return -EINVAL;
@@ -360,7 +398,8 @@ static int cs_spk_prepare(struct hda_pcm_stream *hinfo, struct hda_codec *codec,
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	unsigned int conv, fmt, count;
 
-	cs_amp_stream(codec, false);
+	if (!cs_amp_stream(codec, false))
+		return -EIO;		/* nothing about the clocks is touched with them on */
 
 	if (hinfo->nid != CS4208_SPK_CVT || substream->ops != &spec->spk_ops || format != CS4208_SPK_FORMAT ||
 	    runtime->channels != CS4208_SPK_CHANNELS || runtime->rate != CS4208_SPK_RATE ||
@@ -395,6 +434,9 @@ static int cs_spk_prepare(struct hda_pcm_stream *hinfo, struct hda_codec *codec,
 
 	cs_set_playing(codec, PLAY_SPEAKERS, true);
 	msleep(20);			/* the clocks run before the amplifiers wake up */
+	/* an event of the headphones that got lost must not leave them on: look again, and tell the desktop */
+	snd_hda_jack_set_dirty_all(codec);
+	snd_hda_jack_poll_all(codec);
 	cs_amp_stream(codec, true);
 	msleep(12);			/* and they are awake (7 ms) before the first sample */
 	return 0;
@@ -653,7 +695,7 @@ static int cs_suspend(struct hda_codec *codec)
 		return 0;
 	mutex_lock(&spec->amp_mutex);
 	spec->stream_ready = false;
-	snd_hda_codec_write(codec, CS4208_AFG, 0, AC_VERB_SET_GPIO_DATA, 0);
+	cs_amp_off(codec);
 	mutex_unlock(&spec->amp_mutex);
 	return 0;
 }
@@ -673,7 +715,7 @@ static void cs_remove(struct hda_codec *codec)
 	snd_hda_power_up(codec);
 	mutex_lock(&spec->amp_mutex);
 	spec->stream_ready = false;
-	cs_amp_off_setup(codec);
+	cs_amp_off(codec);
 	mutex_unlock(&spec->amp_mutex);
 
 	/* no more headphone events (7.3's core has already seen to it, 6.12's has not) */
@@ -706,6 +748,7 @@ static int cs_probe(struct hda_codec *codec)
 	struct hda_jack_callback *cb;
 	struct cs_spec *spec;
 	hda_nid_t hp_pin;
+	bool off;
 	int err;
 
 	mac = cs4208_mac_find(codec->core.vendor_id, codec->core.subsystem_id, product);
@@ -727,7 +770,7 @@ static int cs_probe(struct hda_codec *codec)
 	codec->power_save_node = 1;
 	/*
 	 * LordOS: let go of a stream when it ends. The core would leave the headphones' converter on its old number until
-	 * after the speakers have started with the same one, and on a MacBook10,1 that kept them silent (an owner).
+	 * after the speakers have started with the same one, and on a MacBook10,1 that kept them silent (SOURCES, 11).
 	 */
 	codec->no_sticky_stream = 1;
 	snd_hda_gen_spec_init(&spec->gen);
@@ -736,9 +779,10 @@ static int cs_probe(struct hda_codec *codec)
 #endif
 
 	/* the firmware may have left the amplifiers on after its chime */
-	cs_amp_off_setup(codec);
+	spec->amp_on = true;
+	off = cs_amp_off(codec);
 	snd_hda_codec_write(codec, CS4208_VENDOR_NID, 0, AC_VERB_SET_PROC_STATE, 0x01);
-	spec->have_speakers = cs_port_load(codec);
+	spec->have_speakers = cs_port_load(codec) && off && mac->speakers;
 
 	spec->gen.automute_hook = cs_automute;
 	spec->gen.pcm_playback_hook = cs_analog_hook;
@@ -767,7 +811,8 @@ static int cs_probe(struct hda_codec *codec)
 			codec_warn(codec, "Failed to register HP jack callback: %pe\n", cb);
 	}
 	codec_info(codec, "lordos-mac-audio12: %s, speakers %s; not tested on a real Mac by LordOS yet\n", mac->product,
-		   spec->have_speakers ? "at most at half of full scale" : "off");
+		   spec->have_speakers ? "at most at half of full scale" :
+		   mac->speakers ? "off" : "off: how this model's amplifiers behave isn't known (docs/MAC-DRIVERS.md)");
 	return 0;
 }
 

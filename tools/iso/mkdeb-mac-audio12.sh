@@ -1,6 +1,6 @@
 #!/bin/sh
 # mkdeb-mac-audio12.sh — builds lordos-mac-audio12_<version>_amd64.deb: sound for the 12-inch MacBooks (MacBook8,1, 9,1
-# and 10,1, Cirrus Logic CS4208), docs/MAC-DRIVERS.md. Source only: DKMS builds the module on the person's machine, from
+# and 10,1, Cirrus Logic CS4208; speakers on the 8,1 only), docs/MAC-DRIVERS.md. Source only: DKMS builds the module on the person's machine, from
 # what is in the package (nothing is downloaded, there or here). The module is one of its own: Debian's driver for that
 # chip, which other Macs use, stays as it is. With it goes the desktop's part: outputs, first volume, high-pass and limiter.
 #   tools/iso/mkdeb-mac-audio12.sh <output folder>     (from the repository root; needs dpkg-deb, sha256sum)
@@ -43,14 +43,16 @@ Priority: optional
 Depends: dkms, linux-headers-amd64, kmod, udev
 Recommends: wireplumber (>= 0.5.8), pipewire (>= 1.4), libspa-0.2-modules (>= 1.4)
 Description: sound for the 12-inch MacBooks (not tested on a real Mac yet)
- Speakers, headphones and internal microphone of MacBook8,1, MacBook9,1 and
- MacBook10,1 (Cirrus Logic CS4208), built by DKMS for each installed kernel.
- The speakers never get more than half of full scale, and start low.
- On any other computer it does nothing. Debian's own driver is not replaced.
+ Speakers, headphones and internal microphone of MacBook8,1; headphones and
+ internal microphone of MacBook9,1 and MacBook10,1, whose speakers stay off in
+ this version (Cirrus Logic CS4208). DKMS builds it for each installed kernel.
+ The MacBook8,1's speakers never get more than half of full scale, and start
+ low. No other computer's sound changes. Debian's own driver is not replaced.
  .
  Nobody at LordOS has tried it on one of these Macs yet. For the MacBook8,1 it
- builds on Shih-Yuan Lee's kernel patch, which two owners report working. A
- headset's microphone doesn't work.
+ builds on Shih-Yuan Lee's kernel patch, which two owners report working. The
+ other two have different amplifiers, and nobody has published how they behave.
+ A headset's microphone doesn't work.
 C
 dpkg-deb --root-owner-group --build "$T" "$OUTDIR/${P}_${V}_amd64.deb" >/dev/null
 echo "$OUTDIR/${P}_${V}_amd64.deb"
