@@ -13,7 +13,9 @@
 #include "vault/fidodev.h"
 #include "vault/vclient.h"
 
+#include <sys/file.h>
 #include <sys/wait.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -54,6 +56,8 @@ static pthread_t main_thread;
 static int started;
 int vc_start(void) { started++; check(pthread_equal(pthread_self(), main_thread), "lord-vault is started by the main thread"); return 0; }
 void vc_set_safe_hook(void (*fn)(const char *, size_t)) { hook = fn; }
+static char file[256], home[128];
+static int locked;                              /* the safe's file was locked when lord-vault was asked */
 static int vault_r;                             /* what it returns: 0 answered, -1 not sent, VC_TIMEOUT */
 int vc_request_wait_fds(const char *j, size_t n, int *fds, int nfds, char **rep, size_t *rn, int ms) {
     (void)ms;
@@ -61,6 +65,7 @@ int vc_request_wait_fds(const char *j, size_t n, int *fds, int nfds, char **rep,
     pthread_mutex_lock(&mu);
     snprintf(vault_req, sizeof vault_req, "%.*s", (int)n, j);
     pthread_mutex_unlock(&mu);
+    if (nfds) { int o = open(file, O_RDONLY | O_CLOEXEC); locked = o >= 0 && flock(o, LOCK_EX | LOCK_NB) && errno == EWOULDBLOCK; if (o >= 0) close(o); }
     in_vault = 1;
     while (gate) usleep(1000);
     for (int i = 0; i < nfds; i++) close(fds[i]);
@@ -97,7 +102,6 @@ int admin_send(const char *a, const char *arg, size_t n) {
     return last_admin = next_admin++;
 }
 int admin_send_fd(const char *a, const char *arg, size_t n, int fd) { close(fd); return admin_send(a, arg, n); }
-static char file[256], home[128];
 static void now_open(void) {
     struct stat st;
     if (stat(file, &st)) abort();
@@ -1052,6 +1056,28 @@ int main(void) {
     waitpid(kid, &kst, 0);
     check(WIFEXITED(kst) && !WEXITSTATUS(kst), "the sign-out in the middle of a smaller copy");
 
+    {   /* one change at a time in a file: this one's lock is held while lord-vault is at it and gone after, and another program's is waited for */
+        static const int whats[] = { SAFE_ADD, SAFE_REMOVE, SAFE_NEWRECOVERY, SAFE_INFO, SAFE_OPEN };
+        close_all();
+        for (int i = 0; i < 5; i++) for (int other = 0; other < 3; other++) {        /* other: 1 lets go of it in time, 2 doesn't */
+            fresh();
+            if (whats[i] == SAFE_NEWRECOVERY) snprintf(vault_rep, sizeof vault_rep, "%s", OKREP(REC));
+            if (whats[i] == SAFE_OPEN) snprintf(vault_rep, sizeof vault_rep, "{\"error\":\"wrong\"}");       /* (what comes after lord-vault isn't tried here) */
+            int o = open(file, O_RDONLY | O_CLOEXEC);
+            check(o >= 0 && (!other || !flock(o, LOCK_EX | LOCK_NB)), "locked");
+            locked = 0; vault_req[0] = 0;
+            SafeSecret pw = { "password", "correct horse", 13 };
+            SafeReq r = { .what = whats[i], .path = file, .proof = whats[i] == SAFE_OPEN ? NULL : "password", .way = whats[i] == SAFE_ADD || whats[i] == SAFE_OPEN ? "password" : NULL, .id = whats[i] == SAFE_REMOVE ? "0" : NULL,
+                          .secret = whats[i] == SAFE_OPEN ? &pw : NULL, .nsecret = whats[i] == SAFE_OPEN };
+            int id = safe_request(&r);
+            if (other == 1) { pump(60); close(o); }
+            UNTIL(ended(id));
+            if (i < 3 && other == 2) check(strstr(last_json, "\"in-use\"") && !vault_req[0], "%d: %s", whats[i], last_json);
+            else check(!strstr(last_json, "\"code\"") == (i != 4) && vault_req[0] && (i == 3 || locked), "%d, %d: %s", whats[i], other, last_json);     /* (reading and opening never wait for good) */
+            if (other != 1) { check(!flock(o, LOCK_UN) && !flock(o, LOCK_EX | LOCK_NB), "nothing is left locked"); close(o); }
+            safe_cancel(id); safe_noted(id);
+        }
+    }
     /* sign-out while root is opening one: waited for, and closed */
     fresh();
     id = ask(SAFE_OPEN);

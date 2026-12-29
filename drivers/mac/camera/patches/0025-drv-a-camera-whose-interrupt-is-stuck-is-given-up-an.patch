@@ -1,0 +1,263 @@
+From: LordOS
+Subject: drv: a camera whose interrupt is stuck is given up, and nobody waits
+ for it
+
+When the interrupt can't be cleared the driver masked it and went on. From then on nothing woke whoever waited for the
+camera: each command took its two seconds, though the camera had answered at once. Stopping a stream took 14 seconds and
+starting another would have taken a minute, in a wait that can't be interrupted and with the queue locked; a program
+waiting for a picture waited for ever.
+
+It is now cut off like one that doesn't stop. The queue is marked as failed, so the program gets an error, and commands
+that are waiting for an answer end at once with EIO.
+
+The limit of the interrupt work is a thousand steps and one second, no longer ten thousand: on a slow computer those took many
+seconds, and all that time nobody was told anything.
+
+"dead" is now set after the access is gone and not before. The interrupt work and the end of the stream can both find that
+the camera doesn't work: the one that sees it already "dead" gives the buffers back without cutting it off, so by then it
+has to be true.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_buffer.c  |  2 +-
+ fthd_drv.c     | 12 ++++++++----
+ fthd_drv.h     |  2 ++
+ fthd_hw.c      | 25 ++++++++++++++++++++++++-
+ fthd_hw.h      |  7 +++++++
+ fthd_isp.c     |  2 +-
+ fthd_ringbuf.c | 12 +++++++++---
+ fthd_v4l2.c    | 21 ++++++++++++---------
+ 8 files changed, 64 insertions(+), 19 deletions(-)
+
+diff --git a/fthd_buffer.c b/fthd_buffer.c
+index e28e586..98492c4 100644
+--- a/fthd_buffer.c
++++ b/fthd_buffer.c
+@@ -161,7 +161,7 @@ int fthd_buffer_init(struct fthd_private *dev_priv)
+  */
+ void fthd_buffer_exit(struct fthd_private *dev_priv)
+ {
+-	if (WARN_ON(!dev_priv->dead))
++	if (WARN_ON(!fthd_is_dead(dev_priv)))
+ 		fthd_cut_off(dev_priv);
+ 
+ 	dma_free_coherent(&dev_priv->pdev->dev, 4096, dev_priv->iommu_scratch,
+diff --git a/fthd_drv.c b/fthd_drv.c
+index 7ff26ac..20c0a9c 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -191,7 +191,8 @@ static int buf_t2h_handler(struct fthd_private *dev_priv,
+ /*
+  * How long the interrupt work goes on without a pause. Both limits have to be
+  * passed: on a busy computer a second may go by with hardly any work done, and
+- * that is not the camera's fault.
++ * that is not the camera's fault. But all of its rings together have fewer than a
++ * thousand entries, so more than that without an end is no backlog.
+  */
+ struct fthd_irq_budget {
+ 	unsigned int steps;
+@@ -201,7 +202,7 @@ struct fthd_irq_budget {
+ static bool fthd_irq_spent(struct fthd_irq_budget *budget)
+ {
+ 	cond_resched();
+-	return ++budget->steps > 10000 && time_after(jiffies, budget->end);
++	return ++budget->steps > 1000 && time_after(jiffies, budget->end);
+ }
+ 
+ static void fthd_handle_irq(struct fthd_private *dev_priv, struct fw_channel *chan,
+@@ -296,10 +297,13 @@ static void fthd_irq_work(struct work_struct *work)
+ 		}
+ 
+ 		/* The interrupt is asked for again as soon as it is cleared.
+-		 * Mask it in the chip; removing the driver frees it. */
++		 * Without it no answer and no picture would be seen, so the
++		 * camera is of no use. Mask it in the chip too; removing the
++		 * driver frees it. */
+ 		if (fthd_irq_spent(&budget)) {
+ 			dev_err(&dev_priv->pdev->dev,
+-				"the camera's interrupt is stuck, disabling it\n");
++				"the camera's interrupt is stuck; it is cut off. Restart the computer to use it again\n");
++			fthd_give_up(dev_priv);
+ 			FTHD_ISP_REG_WRITE(0, ISP_IRQ_ENABLE);
+ 			pci_write_config_dword(dev_priv->pdev, 0x94, 0);
+ 			return;
+diff --git a/fthd_drv.h b/fthd_drv.h
+index b14e859..c91ffd2 100644
+--- a/fthd_drv.h
++++ b/fthd_drv.h
+@@ -123,6 +123,8 @@ struct fthd_private {
+ 	struct fthd_fmt fmt;
+ 
+ 	struct vb2_queue vb2_queue;
++	/* vb2_queue can be told about errors */
++	bool queue_ready;
+ 	struct mutex vb2_queue_lock;
+ 	struct list_head buffer_queue;
+ #if LINUX_VERSION_CODE < KERNEL_VERSION(4,8,0)
+diff --git a/fthd_hw.c b/fthd_hw.c
+index de020b5..e8950d9 100644
+--- a/fthd_hw.c
++++ b/fthd_hw.c
+@@ -641,11 +641,34 @@ void fthd_cut_off(struct fthd_private *dev_priv)
+ {
+ 	u16 cmd;
+ 
+-	dev_priv->dead = true;
+ 	pci_clear_master(dev_priv->pdev);
+ 	/* What it had already sent arrives before the answer to a read. One of
+ 	 * its configuration space, which answers even if the ISP has no clock. */
+ 	pci_read_config_word(dev_priv->pdev, PCI_COMMAND, &cmd);
++	/* Last: who sees it may free what the chip was writing in */
++	smp_store_release(&dev_priv->dead, true);
++}
++
++/*
++ * The camera doesn't do what it is told, so it is not used any more: it is cut
++ * off, a program that waits for a picture gets an error, and a command that
++ * waits for an answer stops waiting. Called while the channels can't go away:
++ * by the interrupt work, or with a stream that is starting, on, or stopping.
++ */
++void fthd_give_up(struct fthd_private *dev_priv)
++{
++	struct fw_channel **channels;
++	int i;
++
++	fthd_cut_off(dev_priv);
++
++	/* The interrupt work runs before there is a queue */
++	if (smp_load_acquire(&dev_priv->queue_ready))
++		vb2_queue_error(&dev_priv->vb2_queue);
++
++	channels = smp_load_acquire(&dev_priv->channels);
++	for (i = 0; channels && i < dev_priv->num_channels; i++)
++		wake_up(&channels[i]->wq);
+ }
+ 
+ int fthd_irq_enable(struct fthd_private *dev_priv)
+diff --git a/fthd_hw.h b/fthd_hw.h
+index 56548c0..5b8a318 100644
+--- a/fthd_hw.h
++++ b/fthd_hw.h
+@@ -30,6 +30,13 @@ static inline void fthd_hw_pci_post(struct fthd_private *dev_priv)
+ #define FTHD_ISP_REG_WRITE(val, offset) _FTHD_ISP_REG_WRITE(dev_priv, (val), (offset))
+ 
+ extern void fthd_cut_off(struct fthd_private *dev_priv);
++extern void fthd_give_up(struct fthd_private *dev_priv);
++
++/* Pairs with fthd_cut_off(), which another thread may be in the middle of */
++static inline bool fthd_is_dead(struct fthd_private *dev_priv)
++{
++	return smp_load_acquire(&dev_priv->dead);
++}
+ 
+ /* Offsets and sizes the firmware writes are not to be trusted: is this inside the chip's memory? */
+ static inline bool fthd_s2_mem_ok(struct fthd_private *dev_priv, u32 offset, u32 len)
+diff --git a/fthd_isp.c b/fthd_isp.c
+index 102a33c..3c33f48 100644
+--- a/fthd_isp.c
++++ b/fthd_isp.c
+@@ -345,7 +345,7 @@ static int fthd_isp_cmd(struct fthd_private *dev_priv, enum fthd_isp_cmds comman
+ 	u32 entry;
+ 	int len, ret;
+ 
+-	if (dev_priv->dead && command != CISP_CMD_POWER_DOWN)
++	if (fthd_is_dead(dev_priv) && command != CISP_CMD_POWER_DOWN)
+ 		return -EIO;
+ 
+ 	memset(&cmd, 0, sizeof(cmd));
+diff --git a/fthd_ringbuf.c b/fthd_ringbuf.c
+index 4d3fb31..f69fbea 100644
+--- a/fthd_ringbuf.c
++++ b/fthd_ringbuf.c
+@@ -123,6 +123,11 @@ out:
+ 	return ret;
+ }
+ 
++static bool fthd_channel_answered(struct fthd_private *dev_priv, struct fw_channel *chan, u32 entry)
++{
++	return (FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS) & 1) ^ (chan->type != 0);
++}
++
+ int fthd_channel_wait_ready(struct fthd_private *dev_priv, struct fw_channel *chan, u32 entry, int timeout)
+ {
+ 	/*
+@@ -131,11 +136,12 @@ int fthd_channel_wait_ready(struct fthd_private *dev_priv, struct fw_channel *ch
+ 	 * was given up and the buffers freed while the chip still wrote in them.
+ 	 */
+ 	if (wait_event_timeout(chan->wq,
+-					     (FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS) & 1) ^ (chan->type != 0),
+-		msecs_to_jiffies(timeout)) <= 0) {
++			       fthd_channel_answered(dev_priv, chan, entry) || fthd_is_dead(dev_priv),
++			       msecs_to_jiffies(timeout)) <= 0) {
+ 		dev_err(&dev_priv->pdev->dev, "%s: timeout\n", chan->name);
+ 		fthd_channel_ringbuf_dump(dev_priv, chan);
+ 		return -ETIMEDOUT;
+ 	}
+-	return 0;
++	/* Cut off meanwhile: there will be no answer */
++	return fthd_channel_answered(dev_priv, chan, entry) ? 0 : -EIO;
+ }
+diff --git a/fthd_v4l2.c b/fthd_v4l2.c
+index 02e63e3..e654071 100644
+--- a/fthd_v4l2.c
++++ b/fthd_v4l2.c
+@@ -210,7 +210,7 @@ static int fthd_send_h2t_buffer(struct fthd_private *dev_priv, struct h2t_buf_ct
+ 	u32 entry;
+ 	int ret;
+ 
+-	if (dev_priv->dead)
++	if (fthd_is_dead(dev_priv))
+ 		return -EIO;
+ 
+ 	pr_debug("sending buffer %p size %ld, ctx %p\n", ctx->vb, sizeof(ctx->dma_desc_list), ctx);
+@@ -224,6 +224,9 @@ static int fthd_send_h2t_buffer(struct fthd_private *dev_priv, struct h2t_buf_ct
+ 	}
+ 	if (!fthd_channel_wait_ready(dev_priv, dev_priv->channel_buf_h2t, entry, 2000))
+ 		return 0;
++	/* The interrupt work has given up on the camera, and has said so */
++	if (fthd_is_dead(dev_priv))
++		return -EIO;
+ 
+ 	/*
+ 	 * It hasn't taken the message, but the message is still there: it may
+@@ -232,9 +235,8 @@ static int fthd_send_h2t_buffer(struct fthd_private *dev_priv, struct h2t_buf_ct
+ 	 * wait for pictures that won't come.
+ 	 */
+ 	dev_err(&dev_priv->pdev->dev,
+-		"the camera doesn't take buffers; it is cut off until the next start\n");
+-	fthd_cut_off(dev_priv);
+-	vb2_queue_error(&dev_priv->vb2_queue);
++		"the camera doesn't take buffers; it is cut off. Restart the computer to use it again\n");
++	fthd_give_up(dev_priv);
+ 	return -EIO;
+ }
+ 
+@@ -444,15 +446,14 @@ static void fthd_stop_streaming(struct vb2_queue *vq)
+ 	 * for them for ever, in a process that can't be killed.)
+ 	 *
+ 	 * The buffers are about to be freed, so before that the chip loses its
+-	 * access to the computer's memory. The camera comes back when the driver
+-	 * starts again, which also happens after sleep.
++	 * access to the computer's memory.
+ 	 */
+ 	if (!ret && !wait_event_timeout(vq->done_wq, !atomic_read(&vq->owned_by_drv_count), HZ))
+ 		ret = -EBUSY;
+-	if (ret && !dev_priv->dead) {
++	if (ret && !fthd_is_dead(dev_priv)) {
+ 		dev_err(&dev_priv->pdev->dev,
+-			"the camera doesn't stop (%d); it is cut off until the next start\n", ret);
+-		fthd_cut_off(dev_priv);
++			"the camera doesn't stop (%d); it is cut off. Restart the computer to use it again\n", ret);
++		fthd_give_up(dev_priv);
+ 	}
+ 
+ 	for (i = 0; i < FTHD_BUFFERS; i++)
+@@ -967,6 +968,8 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
+ 		video_device_release(vdev);
+ 		goto fail;
+ 	}
++	/* Pairs with fthd_give_up(), in the interrupt work */
++	smp_store_release(&dev_priv->queue_ready, true);
+ 
+ 	v4l2_ctrl_handler_init(&dev_priv->v4l2_ctrl_handler, 7);
+ 	v4l2_ctrl_new_std(&dev_priv->v4l2_ctrl_handler, &fthd_ctrl_ops,

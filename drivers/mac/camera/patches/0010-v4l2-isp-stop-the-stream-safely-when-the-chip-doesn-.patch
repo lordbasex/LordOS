@@ -1,0 +1,188 @@
+From: LordOS
+Subject: v4l2, isp: stop the stream safely when the chip doesn't answer, or
+ when a signal arrives
+
+- Commands waited with an interruptible wait and took a signal for a timeout. In stop_streaming() that meant 'the firmware
+  doesn't respond': the buffers were given back and freed while the chip was still writing in them.
+- When it really doesn't answer, the same happened. Now its bus mastering is switched off first.
+- vb2_wait_for_all_buffers() has no limit: one buffer that didn't come back left a process that can't be killed.
+- The memory of a command that timed out could be used for something else while the chip still had to answer in it.
+- An error in the last, unimportant commands counted as a stream that didn't stop.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_drv.c     |  6 +++---
+ fthd_drv.h     |  2 ++
+ fthd_isp.c     | 39 ++++++++++++++++++---------------------
+ fthd_ringbuf.c |  7 ++++++-
+ fthd_v4l2.c    | 26 ++++++++++++++++++--------
+ 5 files changed, 47 insertions(+), 33 deletions(-)
+
+diff --git a/fthd_drv.c b/fthd_drv.c
+index dd0a268..3f61a62 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -173,19 +173,19 @@ static void fthd_handle_irq(struct fthd_private *dev_priv, struct fw_channel *ch
+ 
+ 	if (chan == dev_priv->channel_io) {
+ 		pr_debug("IO channel ready\n");
+-		wake_up_interruptible(&chan->wq);
++		wake_up(&chan->wq);
+ 		return;
+ 	}
+ 
+ 	if (chan == dev_priv->channel_buf_h2t) {
+ 		pr_debug("H2T channel ready\n");
+-		wake_up_interruptible(&chan->wq);
++		wake_up(&chan->wq);
+ 		return;
+ 	}
+ 
+ 	if (chan == dev_priv->channel_debug) {
+ 		pr_debug("DEBUG channel ready\n");
+-		wake_up_interruptible(&chan->wq);
++		wake_up(&chan->wq);
+ 		return;
+ 	}
+ 
+diff --git a/fthd_drv.h b/fthd_drv.h
+index 223bbb4..65f9bb5 100644
+--- a/fthd_drv.h
++++ b/fthd_drv.h
+@@ -132,6 +132,8 @@ struct fthd_private {
+ 	u32 frame_rate; /* 1/256 fps */
+ 	int exposure_auto_priority;
+ 	unsigned int sequence;
++	/* It didn't stop when it was asked to: nothing more is asked of it */
++	bool dead;
+ 	struct dentry *debugfs;
+ };
+ 
+diff --git a/fthd_isp.c b/fthd_isp.c
+index 1299f8e..c4ffc73 100644
+--- a/fthd_isp.c
++++ b/fthd_isp.c
+@@ -313,6 +313,9 @@ static int fthd_isp_cmd(struct fthd_private *dev_priv, enum fthd_isp_cmds comman
+ 	u32 entry;
+ 	int len, ret;
+ 
++	if (dev_priv->dead && command != CISP_CMD_POWER_DOWN)
++		return -EIO;
++
+ 	memset(&cmd, 0, sizeof(cmd));
+ 
+ 	if (response_len) {
+@@ -356,7 +359,9 @@ static int fthd_isp_cmd(struct fthd_private *dev_priv, enum fthd_isp_cmds comman
+ 	if (ret) {
+ 		if (response_len)
+ 			*response_len = 0;
+-		goto out;
++		/* It may still answer: this memory is not used for anything
++		 * else, isp_uninit() frees it. */
++		return ret;
+ 	}
+ 
+ 	FTHD_S2_MEMCPY_FROMIO(&cmd, request->offset, sizeof(struct isp_cmd_hdr));
+@@ -1365,6 +1370,7 @@ int fthd_start_channel(struct fthd_private *dev_priv, int channel)
+ 	return 0;
+ }
+ 
++/* -ETIMEDOUT means that the chip may still be writing pictures. */
+ int fthd_stop_channel(struct fthd_private *dev_priv, int channel)
+ {
+ 	int ret;
+@@ -1373,27 +1379,18 @@ int fthd_stop_channel(struct fthd_private *dev_priv, int channel)
+ 	if (ret)
+ 		return ret;
+ 
+-	ret = fthd_isp_cmd_channel_buffer_return(dev_priv, 0);
+-	if (ret)
+-		return ret;
+-
+-	ret = fthd_isp_cmd_channel_face_detection_stop(dev_priv, 0);
+-	if (ret)
+-		return ret;
+-
+-	ret = fthd_isp_cmd_channel_face_detection_disable(dev_priv, 0);
+-	if (ret)
+-		return ret;
+-
+-	ret = fthd_isp_cmd_channel_temporal_filter_disable(dev_priv, 0);
+-	if (ret)
+-		return ret;
+-
+-	ret = fthd_isp_cmd_channel_motion_history_stop(dev_priv, 0);
+-	if (ret)
+-		return ret;
++	/* It has stopped. The rest is tidying up: an error there is reported by
++	 * the command, and is not a reason to think that it hasn't. */
++	if (!fthd_isp_cmd_channel_buffer_return(dev_priv, 0) &&
++	    !fthd_isp_cmd_channel_face_detection_stop(dev_priv, 0) &&
++	    !fthd_isp_cmd_channel_face_detection_disable(dev_priv, 0) &&
++	    !fthd_isp_cmd_channel_temporal_filter_disable(dev_priv, 0) &&
++	    !fthd_isp_cmd_channel_motion_history_stop(dev_priv, 0) &&
++	    !fthd_isp_cmd_channel_temporal_filter_stop(dev_priv, 0))
++		return 0;
+ 
+-	return fthd_isp_cmd_channel_temporal_filter_stop(dev_priv, 0);
++	dev_dbg(&dev_priv->pdev->dev, "the channel stopped, but not everything in it\n");
++	return 0;
+ }
+ 
+ int isp_init(struct fthd_private *dev_priv)
+diff --git a/fthd_ringbuf.c b/fthd_ringbuf.c
+index 39f29db..4d3fb31 100644
+--- a/fthd_ringbuf.c
++++ b/fthd_ringbuf.c
+@@ -125,7 +125,12 @@ out:
+ 
+ int fthd_channel_wait_ready(struct fthd_private *dev_priv, struct fw_channel *chan, u32 entry, int timeout)
+ {
+-	if (wait_event_interruptible_timeout(chan->wq,
++	/*
++	 * Not interruptible: a signal is not a chip that doesn't answer. With
++	 * one pending (a timer, a program being closed) the stop of the stream
++	 * was given up and the buffers freed while the chip still wrote in them.
++	 */
++	if (wait_event_timeout(chan->wq,
+ 					     (FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS) & 1) ^ (chan->type != 0),
+ 		msecs_to_jiffies(timeout)) <= 0) {
+ 		dev_err(&dev_priv->pdev->dev, "%s: timeout\n", chan->name);
+diff --git a/fthd_v4l2.c b/fthd_v4l2.c
+index 16e3e32..e851c22 100644
+--- a/fthd_v4l2.c
++++ b/fthd_v4l2.c
+@@ -415,15 +415,25 @@ static void fthd_stop_streaming(struct vb2_queue *vq)
+ 			fthd_buffer_done(dev_priv, ctx, VB2_BUF_STATE_ERROR);
+ 	}
+ 
+-	if (!ret) {
+-		pr_debug("waiting for buffers...\n");
+-		vb2_wait_for_all_buffers(vq);
+-		pr_debug("done\n");
+-	} else {
+-	    /* Firmware doesn't respond. */
+-	    for (i = 0; i < FTHD_BUFFERS; i++)
+-		    fthd_buffer_done(dev_priv, dev_priv->h2t_bufs + i, VB2_BUF_STATE_ERROR);
++	if (ret == -ETIMEDOUT) {
++		/*
++		 * No answer: it may still be writing. Its buffers are about to
++		 * be freed, so its access to the computer's memory goes first.
++		 * Interrupts are writes too and end with it. The camera comes
++		 * back when the driver starts again (also after sleep).
++		 */
++		dev_err(&dev_priv->pdev->dev,
++			"the camera doesn't stop (%d); it is cut off until the next start\n", ret);
++		dev_priv->dead = true;
++		pci_clear_master(dev_priv->pdev);
++	} else if (!wait_event_timeout(vq->done_wq, !atomic_read(&vq->owned_by_drv_count), HZ)) {
++		/* Stopped, so nothing is written any more. Without a limit the
++		 * program could not be closed, not even killed. */
++		dev_warn(&dev_priv->pdev->dev, "the camera didn't return every buffer\n");
+ 	}
++
++	for (i = 0; i < FTHD_BUFFERS; i++)
++		fthd_buffer_done(dev_priv, dev_priv->h2t_bufs + i, VB2_BUF_STATE_ERROR);
+ }
+ 
+ static struct vb2_ops vb2_queue_ops = {

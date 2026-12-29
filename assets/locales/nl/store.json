@@ -121,9 +121,14 @@
   "manage.restore": "Herstel origineel",
   "manage.share": "Deel mijn versie",
   "notify.body": "Open de Store om ze te zien en te installeren wanneer je wilt.",
+  "notify.clockTitle": "Controleer de klok van deze computer",
+  "notify.dailyOff": "Je kunt dit uitzetten in {path}.",
+  "notify.dailyTitle": "LordOS zoekt elke dag naar updates",
   "notify.lordosBody": "Bekijk wat er nieuw is en werk bij vanuit de Store, zonder opnieuw te installeren.",
   "notify.lordosTitle": "LordOS {version} is beschikbaar",
   "notify.open": "Open Updates",
+  "notify.staleBody": "Geen volledige controle sinds: {date}. Sommige pakketbronnen antwoorden niet, dus er kunnen updates ontbreken, ook voor beveiliging. Controleer opnieuw in de Store om te zien wat er misgaat.",
+  "notify.staleTitle": "LordOS kan niet naar alle updates zoeken",
   "notify.title": {
     "one": "{count} update is beschikbaar",
     "other": "{count} updates zijn beschikbaar"
@@ -145,6 +150,7 @@
   },
   "phase.configure": "configureren",
   "phase.download": "downloaden",
+  "phase.driver": "een stuurprogramma voorbereiden, dit kan enkele minuten duren",
   "phase.index": "index opbouwen",
   "phase.lists": "lijsten downloaden",
   "phase.remove": "verwijderen",

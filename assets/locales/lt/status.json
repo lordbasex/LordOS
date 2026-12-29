@@ -231,5 +231,9 @@
   "users.shareLeftovers": "Nepavyko pašalinti ankstesnės paskyros {name} aplankų bendrinimo likučių, todėl aplankų bendrinimas išjungtas",
   "fileshare.onWifi": "Aplankų bendrinimas įjungtas: {name}",
   "fileshare.onWired": "Aplankų bendrinimas įjungtas: laidinis tinklas",
-  "fileshare.onBoth": "Aplankų bendrinimas įjungtas: {name}, laidinis tinklas"
+  "fileshare.onBoth": "Aplankų bendrinimas įjungtas: {name}, laidinis tinklas",
+  "macwifi.planFailed": "Tvarkyklės negalima įdiegti su šiais paketais: {reason}",
+  "macwifi.ready": "„Wi-Fi“ tvarkyklė įdiegta ir naudojama",
+  "macwifi.restart": "„Wi-Fi“ tvarkyklė įdiegta; ji bus naudojama paleidus iš naujo",
+  "install.macWifiWarning": "Nepavyko „Broadcom“ „Wi-Fi“ tvarkyklės įdėti į naują sistemą; gali ją įdiegti iš Parduotuvės"
 }

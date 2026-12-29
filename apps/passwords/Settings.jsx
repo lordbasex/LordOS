@@ -1,14 +1,15 @@
 // Settings.jsx — vault settings (ways to unlock, recovery key, auto-lock, clipboard, Argon2id),
 // import and export, and editing categories and tags. Each sheet is built from inset groups
 // (Group) with the one primary action in the footer (docs/DESIGN.md).
-import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, usePassword, samePasswords, Segmented, requestPermission, t, formatDate } from '@lordos/sdk';
+import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, ScrollView, usePassword, samePasswords, Segmented, t, formatDate } from '@lordos/sdk';
 import { useState } from 'react';
-import { app, req, reqSecret, PLAIN, refreshStatus, reload, errorText, toast, isKdbx, placesOk, setMeta, setCats, setTags, APP_ID } from './api.js';
+import { app, req, reqSecret, PLAIN, refreshStatus, reload, errorText, toast, isKdbx, placesOk, setMeta, setCats, setTags, attachKey, curVault, shown } from './api.js';
 import { allCategories, BUILTIN, ICONS, COLORS, FIELD_TYPES, catName, builtinById } from './templates.js';
 import { Sheet, Label, Hint, Warning, FilePicker, Choice, CatIcon, StrengthBar, Group, Check, RED, GREEN, fileReq, fileName } from './ui.jsx';
 import { Glyph, iconKind } from './glyphs.jsx';
 import { RecoveryView } from './Lock.jsx';
-import { FileTab } from './VaultFile.jsx';
+import { FileTab, OldVersion } from './VaultFile.jsx';
+import { titleOf } from './Vaults.jsx';
 
 // The glyph of each way to unlock (drawn: glyphs.jsx).
 const slotIcon = { password: 'lock', keyfile: 'drive', passkey: 'drive', fido: 'key', recovery: 'note', session: 'person' };
@@ -19,6 +20,7 @@ export function SettingsSheet({ onClose, onSheet }) {
   const th = useTheme();
   const st = useStore(app);
   const [tab, setTab] = useState('unlock');
+  const [convert, setConvert] = useState(false);     // to the file's page, with that question
   const [add, setAdd] = useState(null);         // password | keyfile | passkey | fido | change
   // typed into secret fields in the app's own process (PasswordField, docs/TEXT-INPUT-SECRET.md "Isolated apps")
   const pw = usePassword(PLAIN), pw2 = usePassword(PLAIN), old = usePassword(PLAIN), pin = usePassword(PLAIN);
@@ -29,7 +31,7 @@ export function SettingsSheet({ onClose, onSheet }) {
   const [err, setErr] = useState('');
   const slots = st.status?.main?.slots || [];
   const meta = st.meta || {};
-  const kdbx = isKdbx(st);
+  const kdbx = isKdbx(st), v3 = kdbx && !!st.status?.main?.v3, v = curVault(st);      // v: with several vaults, the one these settings are of
   const wipe = () => { pw.clear(); pw2.clear(); old.clear(); pin.clear(); };
   const reset = () => { setAdd(null); wipe(); setPath(''); setErr(''); };
   const done = async (msg) => { await refreshStatus(); toast(msg); reset(); };
@@ -50,9 +52,7 @@ export function SettingsSheet({ onClose, onSheet }) {
     if (add === 'keyfile' || add === 'passkey') { if (!path) { setErr(t('passwords.create.needKeyPath')); return; } args.newkey = true; files = fileReq([path, 'w']); }
     if (add === 'password' || add === 'passkey') { if (native) { fields.password = pw.take(); fields.repeat = pw2.take(); } else args.password = pw.text; }
     if (add === 'fido') {
-      if (!(await requestPermission(APP_ID, 'usb'))) throw Object.assign(new Error(''), { code: 'fido-denied' });
-      const a = lord.vault.fidoAttach(APP_ID);
-      if (!a.ok) throw Object.assign(new Error(''), { code: a.error });
+      await attachKey();
       if (pin.filled) { if (native) fields.pin = pin.take(); else args.pin = pin.text; }
     }
     if (Object.values(fields).some((h) => h > 0)) await reqSecret('vault.slot-add', fields, args, files); else await req('slot-add', args, files);
@@ -60,26 +60,27 @@ export function SettingsSheet({ onClose, onSheet }) {
   });
   if (rec) return <Sheet title={t('passwords.recovery.title')} onClose={() => setRec(null)} width={600}><RecoveryView code={rec} onDone={() => setRec(null)} /></Sheet>;
   return (
-    <Sheet title={t('passwords.set.title')} onClose={onClose} width={560}>
-      <Segmented appearance="neutral" fill value={tab} onChange={setTab} options={[['unlock', t('passwords.set.tabUnlock')], ...(placesOk() ? [['file', t('passwords.file.tab')]] : []), ['prefs', t('passwords.set.tabPrefs')]]} />
-      {tab === 'file' ? <FileTab onSheet={onSheet} /> : tab === 'unlock' ? (
+    <Sheet title={v ? t('passwords.vaults.settingsOf', { name: titleOf(v) }) : t('passwords.set.title')} onClose={onClose} width={560}>
+      <Segmented appearance="neutral" fill value={tab} onChange={(x) => { setConvert(false); setTab(x); }} options={[['unlock', t('passwords.set.tabUnlock')], ...(placesOk() ? [['file', t('passwords.file.tab')]] : []), ['prefs', t('passwords.set.tabPrefs')]]} />
+      {tab === 'file' ? <FileTab onSheet={onSheet} first={convert ? 'to4' : null} /> : tab === 'unlock' ? (
         <View style={{ gap: 10 }}>
-          {kdbx ? null : <Hint>{t('passwords.set.unlockHint')}</Hint>}
+          {v ? <Hint>{t('passwords.vaults.onlyThis', { name: titleOf(v) })}</Hint> : kdbx ? null : <Hint>{t('passwords.set.unlockHint')}</Hint>}
           <Group>{slots.map((s) => (
             <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}>
               <Glyph kind={slotIcon[s.type] || 'key'} size={16} color={th.accent} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: 13, color: th.text, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{t(`passwords.method.${s.type}`)}{s.label ? ` · ${s.label}` : ''}</Text>
-                <Text style={{ fontSize: 11, color: th.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
-                  {s.m ? t('passwords.set.kdf', { m: Math.round(s.m / 1024), t: s.t }).replace(/\s*·\s*$/, s.created ? ' ·' : '') : ''}{s.created ? ` ${formatDate(new Date(s.created * 1000))}` : ''}
-                </Text>
+                {s.m || s.created ? <Text style={{ fontSize: 11, color: th.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+                  {`${s.m ? t('passwords.set.kdf', { m: Math.round(s.m / 1024), t: s.t }).replace(/\s*·\s*$/, s.created ? ' ·' : '') : ''}${s.created ? ` ${formatDate(new Date(s.created * 1000))}` : ''}`.trim()}
+                </Text> : null}
               </View>
               {s.main && kdbx ? null : s.type === 'recovery'
                 ? <Button small label={t('passwords.set.newRecovery')} onClick={() => kdbx ? onSheet('ways', { what: 'recovery' }) : run(async () => { const r = await req('recovery-new'); await refreshStatus(); setRec(r.recovery); })} />
                 : <Button small destructive label={t('passwords.set.remove')} onClick={() => kdbx ? onSheet('ways', { what: 'del', slot: s }) : run(async () => { await req('slot-del', { slot: s.id }); await done(t('passwords.set.removed')); })} />}
             </View>
-          ))}</Group>
-          {!add && (
+          ))}{v3 ? <OldVersion onConvert={() => { setConvert(true); setTab('file'); }} /> : null}</Group>
+          {v && !v3 ? <Hint>{t('passwords.vaults.oneKeyMany')}</Hint> : null}
+          {!add && !v3 && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {slots.some((s) => s.type === 'password') && <Button small label={t('passwords.set.change')} onClick={() => (kdbx ? onSheet('ways', { what: 'password' }) : setAdd('change'))} />}
               {!slots.some((s) => s.type === 'password') && <Button small label={t('passwords.set.addPassword')} onClick={() => (kdbx ? onSheet('ways', { what: 'password' }) : setAdd('password'))} />}
@@ -160,6 +161,31 @@ function Row({ label, hint, children }) {
 
 // ---- import ----
 
+// what didn't come in, by the item's name: how many and why (vault.c left_add). The names come from the file: shown as text, without marks that reorder it
+const LEFT_KINDS = { item: 'leftItems', fields: 'leftFields', files: 'leftFiles' };
+function LeftOut({ res }) {
+  const th = useTheme();
+  const total = Object.values(LEFT_KINDS).filter((k) => res[k] > 0).map((k) => t(`passwords.imp.${k}`, { count: res[k] })).join(' · ');
+  return (
+    <View accessibilityRole="alert" style={{ gap: 6, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: 'rgba(255,159,10,0.12)', border: '1px solid rgba(255,159,10,0.4)' }}>
+      <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, lineHeight: 18, textAlign: 'start' }}>{t('passwords.imp.left')}</Text>
+      <Text style={{ fontSize: 12, color: th.text, lineHeight: 17, textAlign: 'start' }}>{total}</Text>
+      <ScrollView style={{ maxHeight: 150 }}>
+        <View style={{ gap: 6, paddingInlineEnd: 10 }}>
+          {res.left.map((x, i) => (
+            <View key={i} style={{ gap: 1 }}>
+              <Text style={{ fontSize: 12, fontWeight: 600, color: th.text, whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{shown(x.name) || '—'}</Text>
+              <Text style={{ fontSize: 12, color: th.textDim, lineHeight: 16, textAlign: 'start' }}>{x.what === 'item' ? t(`passwords.imp.why.${x.why}`) : `${t(`passwords.imp.${LEFT_KINDS[x.what]}`, { count: x.n })} · ${t(`passwords.imp.why.${x.why}`)}`}</Text>
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+      {res.leftMore ? <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('passwords.imp.leftMore', { count: res.leftMore })}</Text> : null}
+      <Text style={{ fontSize: 12, color: th.textDim, lineHeight: 17, textAlign: 'start' }}>{t('passwords.imp.leftStay')}</Text>
+    </View>
+  );
+}
+
 export function ImportSheet({ onClose }) {
   const th = useTheme();
   const [file, setFile] = useState('');
@@ -208,6 +234,7 @@ export function ImportSheet({ onClose }) {
         </View>
       )}
       {isKdbx && <Hint>{t('passwords.imp.kdbxHint')}</Hint>}
+      {res ? null : <Hint>{t('passwords.imp.notBrought')}</Hint>}
       {err ? <Text style={{ fontSize: 12, color: RED }}>{err}</Text> : null}
       {res && (
         <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: 'rgba(48,209,88,0.12)',
@@ -217,9 +244,11 @@ export function ImportSheet({ onClose }) {
           <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, lineHeight: 18 }}>{t('passwords.imp.done', { count: res.count })}</Text>
           {res.format && <Text style={{ fontSize: 12, color: th.textDim }}>{t('passwords.imp.detected', { format: t(`passwords.fmt.${res.format}`) })}</Text>}
           {res.cats ? <Text style={{ fontSize: 12, color: th.textDim }}>{t('passwords.imp.cats', { count: res.cats })}</Text> : null}
+          {res.same ? <Text style={{ fontSize: 12, color: th.textDim }}>{t('passwords.imp.same', { count: res.same })}</Text> : null}
           </View>
         </View>
       )}
+      {res?.left?.length ? <LeftOut res={res} /> : null}
       {picking && <FilePicker title={picking === 'file' ? t('passwords.imp.choose') : t('passwords.imp.chooseKey')} onClose={() => setPicking(null)}
         filter={picking === 'file' ? (n) => /\.(csv|json|kdbx|lvault)$/i.test(n) : null}
         onPick={(p) => { if (picking === 'file') setFile(p); else setKey(p); setPicking(null); }} />}

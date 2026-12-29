@@ -85,6 +85,14 @@ materials (SBOM) published with each release. The website summary is at
   `THIRD_PARTY.md`): `xfsprogs` (GPL-2.0, its libhandle LGPL-2.1) and `btrfs-progs` (GPL-2.0, its libbtrfsutil LGPL-2.1-or-later) on both ISOs, from
   Debian's `main`, for the disk installer's XFS and Btrfs filesystems. Installed from Debian, unmodified and not
   linked by LordOS; their sources are in the image's source list (`lordos-live-<version>-<arch>.sources.tsv`).
+- **Broadcom's Wi-Fi driver on the amd64 ISO (in development)** (`tools/iso/mac-wifi-store.sh`; listed in `THIRD_PARTY.md`;
+  [PACKAGES.md](PACKAGES.md), "Broadcom Wi-Fi on Macs"): `broadcom-sta-dkms`, from Debian's `non-free` component, stored as Debian's own
+  `.deb` and not installed. Broadcom's agreement allows it "complete, unmodified and only for use with a Broadcom Product" (2.1), with a
+  copy of the agreement (2.3, kept beside it as `LICENSE.broadcom-sta`), and whoever distributes it "agrees to defend and
+  indemnify Broadcom" against third parties' claims from that distribution (2.3). So LordOS never ships a built `wl.ko`, never
+  changes the package, and offers it only on computers with one of those cards. The part that isn't Broadcom's object file is in the
+  source package. Stored with it, unmodified, from `main`: `dkms`, GCC, make, Perl and the kernel's headers. `image-sources.sh` lists the
+  sources of all of them with the image's.
 - **The app catalog (0.8.5, Store → Artificial Intelligence, Commercial, Remote access and Third-party apps;**
   `apt/catalog.json`, `apt/README.md`, [UPDATES.md](UPDATES.md), "Mirrored apps (catalog)") records each app's licence.
   Apps delivered `direct` (Claude Code, Claude Desktop, Visual Studio Code, Cursor, Google Chrome,

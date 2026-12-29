@@ -34,6 +34,8 @@ export const DEFAULT_CATEGORIES = [
   // the app the clock's calendar opens (issue #58): LordOS Calendar, or one such as Thunderbird. Only apps that declare
   // text/calendar itself: an editor that takes text/* is no calendar (family: false).
   { id: 'calendar', mimes: ['text/calendar'], natives: ['calendar'], family: false },
+  // a file of passwords (.kdbx): Passwords asks before adding it (vaultopen.js), or KeePassXC and the like when one is chosen
+  { id: 'vault', mimes: ['application/x-keepass2'], natives: ['passwords'], family: false },
 ];
 
 const cat = (id) => DEFAULT_CATEGORIES.find((c) => c.id === id);

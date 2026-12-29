@@ -41,6 +41,18 @@ export function Glyph({ kind, size = 16, color }) {
           borderTopWidth: w, borderLeftWidth: w, borderRightWidth: w, borderColor: c }} />
         <View style={{ width: s * 0.74, height: s * 0.48, borderRadius: s * 0.1, backgroundColor: c }} />
       </>);
+    case 'cloud':
+      return box(<View style={{ width: s * 0.96, height: s * 0.62 }}>
+        {line({ left: 0, top: s * 0.24, width: s * 0.96, height: s * 0.38, borderRadius: s * 0.19 })}
+        {line({ left: s * 0.3, top: 0, width: s * 0.46, height: s * 0.46, borderRadius: s * 0.23 })}
+        {line({ left: s * 0.12, top: s * 0.12, width: s * 0.32, height: s * 0.32, borderRadius: s * 0.16 })}
+      </View>);
+    case 'computer':
+      return box(<>
+        <View style={{ width: s * 0.94, height: s * 0.62, borderRadius: s * 0.1, border: `${w}px solid ${c}` }} />
+        <View style={{ width: s * 0.2, height: s * 0.12, backgroundColor: c }} />
+        <View style={{ width: s * 0.5, height: w, backgroundColor: c }} />
+      </>);
     case 'star':
       return box(<Text style={{ fontSize: s * 0.92, lineHeight: s, color: c }}>★</Text>);
     case 'archive':
@@ -93,10 +105,17 @@ export function Glyph({ kind, size = 16, color }) {
         <View style={{ width: s * 0.7, height: s * 0.84, borderTopLeftRadius: s * 0.08, borderTopRightRadius: s * 0.08,
           borderBottomLeftRadius: s * 0.35, borderBottomRightRadius: s * 0.35, border: `${w}px solid ${c}` }} />,
       );
+    case 'home':
+      return box(<>
+        <View style={{ width: s * 0.86, height: s * 0.44, overflow: 'hidden', alignItems: 'center' }}>
+          <View style={{ marginTop: s * 0.12, width: s * 0.58, height: s * 0.58, borderRadius: s * 0.06, backgroundColor: c, transform: 'rotate(45deg)' }} />
+        </View>
+        <View style={{ width: s * 0.58, height: s * 0.36, borderBottomLeftRadius: s * 0.08, borderBottomRightRadius: s * 0.08, backgroundColor: c }} />
+      </>);
     case 'person':
       return box(<>
         <View style={{ width: s * 0.4, height: s * 0.4, borderRadius: s * 0.2, backgroundColor: c, marginBottom: s * 0.06 }} />
-        <View style={{ width: s * 0.76, height: s * 0.34, borderTopLeftRadius: s * 0.38, borderTopRightRadius: s * 0.38, backgroundColor: c }} />
+        <View style={{ width: s * 0.76, height: s * 0.34, borderTopLeftRadius: s * (s > 30 ? 0.33 : 0.38), borderTopRightRadius: s * (s > 30 ? 0.33 : 0.38), backgroundColor: c }} />
       </>);
     case 'globe':
       return box(

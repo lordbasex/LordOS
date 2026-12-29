@@ -42,6 +42,10 @@ En cuatro modelos (MacBookPro13,2, 13,3, 14,2 y 14,3, de 2016 y 2017), la Touch 
 
 En la próxima versión, el instalador lo dice antes de borrar nada en esas computadoras, ofrece primero **Junto a lo que hay**, que no toca esa partición, y sigue solo después de un tilde aparte. Todavía no se probó en una de estas computadoras real, así que hacé antes una copia de seguridad.
 
+## Sonido, Bluetooth, Touch Bar y cámara en Mac con Intel (en desarrollo)
+
+Debian no tiene un controlador para el sonido de varias Mac con Intel de 2015 a 2019, ni para las teclas de la Touch Bar de cuatro de ellas, ni uno que inicie siempre el Bluetooth en otras cuatro, ni para la cámara FaceTime HD de 15 modelos de 2013 a 2017. Estamos haciendo paquetes opcionales para eso. Todavía no están en ninguna versión publicada y **no los probamos en una Mac real**, solo en una máquina virtual con hardware simulado: quien instale uno lo va a estar probando, así que hacé antes una copia de seguridad y contanos cómo te fue. En cualquier otra computadora no hacen nada. La cámara necesita además su firmware, un archivo de Apple que LordOS no tiene, no comparte ni descarga. Los modelos están en [docs/MAC-DRIVERS.md](https://github.com/lordbasex/LordOS/blob/main/docs/MAC-DRIVERS.md).
+
 ## Windows en el mismo disco
 
 Antes de que elijas, el instalador lee el disco, sin escribir en él, y te avisa de lo que podría costarte datos o impedir que Windows arranque:
@@ -76,5 +80,6 @@ Las mismas opciones funcionan sin nadie en el teclado, desde un archivo `lordos-
 - Btrfs se instala sin subvolúmenes, y todavía no hay cifrado del sistema instalado.
 - El cambio de tamaño de Discos es una primera fase: solo discos GPT (MBR está planeado), solo se mueve el final de una partición, XFS no se puede achicar y FAT no se cambia de tamaño.
 - Por ahora hay que desactivar Secure Boot.
+- Algunas Mac de 2007 a 2015 tienen una placa Wi-Fi Broadcom que necesita el controlador cerrado de Broadcom. En desarrollo: la ISO lo va a traer y LordOS va a preguntar antes de instalarlo, solo en esas Mac; todavía no se probó en una Mac real.
 - El aviso para las MacBook Pro con Touch Bar está en desarrollo: todavía no está en ninguna versión publicada y no se probó en una real.
 - El arranque en computadoras de 64 bits con un EFI de 32 bits está en desarrollo: todavía no está en ninguna versión publicada y no se probó en una real.

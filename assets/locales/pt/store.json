@@ -121,9 +121,14 @@
   "manage.restore": "Restaurar original",
   "manage.share": "Compartilhar minha versão",
   "notify.body": "Abra a Loja para vê-las e instalá-las quando quiser.",
+  "notify.clockTitle": "Confira o relógio deste computador",
+  "notify.dailyOff": "Você pode desligar isso em {path}.",
+  "notify.dailyTitle": "O LordOS procura atualizações todos os dias",
   "notify.lordosBody": "Veja as novidades e atualize pela Loja, sem reinstalar.",
   "notify.lordosTitle": "LordOS {version} está disponível",
   "notify.open": "Abrir Atualizações",
+  "notify.staleBody": "Sem uma busca completa desde: {date}. Algumas fontes de pacotes não respondem, então podem faltar atualizações, inclusive de segurança. Busque de novo na Loja para ver o que falha.",
+  "notify.staleTitle": "O LordOS não consegue buscar todas as atualizações",
   "notify.title": {
     "one": "Há {count} atualização disponível",
     "other": "Há {count} atualizações disponíveis"
@@ -145,6 +150,7 @@
   },
   "phase.configure": "configurando",
   "phase.download": "baixando",
+  "phase.driver": "preparando um driver, o que pode levar vários minutos",
   "phase.index": "preparando o índice",
   "phase.lists": "baixando as listas",
   "phase.remove": "removendo",

@@ -332,6 +332,7 @@ int   text_ellipsis_join(char *out, int out_size, const char *s, int len);   /* 
 void  text_set_language(const char *lang);                 /* picks the CJK font (ja/ko/zh) */
 const char *text_language(void);                         /* the UI language the SDK set ("" before) */
 int   text_script_fallback(uint32_t cp, int bold);         /* terminal: font per script */
+int   text_last_fallback(uint32_t cp);                     /* what no other font has, the emoji one included: the second part of Noto's symbols, or -1 */
 int   text_covered(const char *s);                         /* does an installed font draw every character? */
 int   text_direction(const char *s);                       /* 1 if the first strong character is RTL */
 
@@ -357,6 +358,10 @@ void   text_mem_stats(size_t *n, size_t *bytes);                         /* memo
  * image_ext_done (argb NULL: failed); *created says it was just made and its pixels must be asked for */
 Image *image_get_ext(const char *key, int *created);
 void   image_ext_done(const char *key, int w, int h, const uint32_t *argb);
+/* its maker gave no answer: asked for again after waits[] ms, a limited number of times (image.c) */
+void   image_ext_late(const char *key, double now, const int *waits, int nwaits);
+const char *image_ext_again(double now);
+double image_ext_wait(double now);
 void   image_size(const Image *img, int *w, int *h);
 const uint32_t *image_ready_px(const Image *img, int *w, int *h);   /* decoded pixels, NULL until then */
 Image *image_pixels(Image *img, int w, int h, const uint8_t *rgba);

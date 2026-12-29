@@ -585,9 +585,20 @@ Settings → Keyboard says when a dictionary isn't used (over 64 MB, not readabl
 used instead) or is used only in part (entries out of order or repeated, as when files are put together with `cat`): `lord.ime.info()`,
 `problem` and `file`. Checked by `build/ime-dict-test`.
 
+**Loanwords and endings (Japanese).** SKK's dictionary has few loanwords. A reading that it doesn't have, with ー, ゔ or a small
+ぁぃぅぇぉ, is taken as one word and offered in katakana first, without the particles and endings around it (`めーるの` → メール|の,
+`このめーる` → この|メール); so is a whole reading nothing is known of (`あぷり` → アプリ). It costs more than words of the dictionary of three kana or
+more, so those win. Auxiliaries and endings (ていく, なければ, ながら, たり, なら, ても…) stay in hiragana; なら, たり, ても and the like only after another
+word, so 奈良, 足りない and 手も足も are still offered. What it can't know without word frequencies: whether と belongs to the loanword before
+it when another loanword follows (すまーと|ふぉん, けーき|と|めーる); a drawn-out Japanese word (ながーい) is taken as a loanword; a loanword without
+any of those marks inside a phrase (ぱそこんを) is still cut. Shift+arrows change where it is split. Checked by `build/ime-phrase-test`: a small
+dictionary of its own, and the 279 phrases of `server/tests/ime-ja.txt` with Debian's (two of them known to come out wrong), and how many whole phrases come
+out right at the first try: 261 of the 481 written for this (109 before) and 101 of 304 written afterwards and never used to tune it (78 before),
+in `server/tests/ime-ja-sets.txt`. Whole sentences still often need a candidate picked by hand.
+
 **Words you chose (Japanese).** The word chosen last for a reading is offered first the next time (`server/src/imelearn.c`). A word
 with okurigana goes by its stem: after choosing 描く, 描き comes first too. Endings and particles (です, は) stay first in hiragana, and
-the word chosen goes right after. Choosing the dictionary's own first word again ends it. Shift+arrows (where words split) aren't
+the word chosen goes right after; なら, たり, ても, なければ… (the ones above) give way to it. Choosing the dictionary's own first word again ends it. Shift+arrows (where words split) aren't
 remembered.
 
 - **What is kept:** only choices that differ from the dictionary's first one, as lines `reading<TAB>word`, in

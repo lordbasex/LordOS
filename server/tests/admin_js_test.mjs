@@ -35,6 +35,22 @@ const say = (id, kind, text) => globalThis.__lordAdmin(id, kind, text);
   await assert.rejects(p, (e) => e.code === 'wallpaper.downloadFailed', 'ERR rejects with its code');
 }
 
+// onAnswer: how every request ended, before whoever asked hears it, and never its argument (sdk/updates.js)
+{
+  const heard = [], order = [];
+  const off = admin.onAnswer((...a) => { heard.push(a); order.push('listener'); });
+  const p = admin.run('pkg-update', 'secret', null, { quiet: true }).then(() => order.push('caller'));
+  say(next, 'LOG', 'a line');
+  say(next, 'OK', 'pkg.updated count=2 sources=1');
+  await p;
+  const q = admin.run('pkg-update');
+  say(next, 'ERR', 'pkg.busy');
+  await assert.rejects(q);
+  assert.deepEqual(heard, [['pkg-update', true, 'pkg.updated count=2 sources=1'], ['pkg-update', false, 'pkg.busy']]);
+  assert.deepEqual(order.slice(0, 2), ['listener', 'caller']);
+  off();
+}
+
 // a reply for a request nobody waits for is ignored
 say(9999, 'OK', 'x');
 console.log('admin-js-test: ok');

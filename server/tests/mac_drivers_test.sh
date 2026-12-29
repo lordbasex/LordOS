@@ -10,6 +10,20 @@ for t in dpkg-deb patch; do command -v $t >/dev/null || { echo "skipped: needs $
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 fails=0
+# notices <source in a package>: the license's part about changed files (GPL-2.0, 2a). A third-party file that is not the
+# pinned one says that LordOS changed it and when, one that is says nothing, and undoing patches/ gives the originals.
+notices() {
+    grep -E '^[0-9a-f]{64}  upstream/' "$1/SOURCES" | sed 's#  upstream/#  #' > "$T/sums"
+    [ -s "$T/sums" ] || return 1
+    while read -r sum f; do
+        [ -f "$1/$f" ] || { echo "$f is not there"; return 1; }
+        if [ "$(sha256sum < "$1/$f" | cut -d' ' -f1)" = "$sum" ]; then want=0; else want=1; fi
+        [ "$(grep -cE 'Modified by the LordOS contributors, 20[0-9]{2}-[0-9]{2}-[0-9]{2}' "$1/$f")" = $want ] || { echo "$f"; return 1; }
+    done < "$T/sums"
+    rm -rf "$T/orig"; cp -r "$1" "$T/orig"
+    for p in $(ls -r "$T/orig/patches"); do patch -s -R --fuzz=0 -d "$T/orig" -p1 < "$T/orig/patches/$p" || return 1; done
+    (cd "$T/orig" && sha256sum -c --quiet --strict "$T/sums")
+}
 check() { if eval "$2"; then echo "  ok   $1"; else echo "  FAIL $1"; fails=$((fails + 1)); fi; }
 
 # every package: pinned sources, no compiled module, honest text, scripts that never fail
@@ -27,7 +41,7 @@ for S in tools/iso/mkdeb-mac.sh tools/iso/mkdeb-mac-*.sh; do
     [ -d "$X/usr/src" ] || continue
     V=$(dpkg-deb -f "$D" Version)
     check "nothing is downloaded" '! grep -rlE "(curl|wget|git clone|https?_proxy)" "$X/DEBIAN" "$X"/usr/src/*/build.sh "$X"/usr/src/*/dkms.conf 2>/dev/null | grep -q .'
-    check "the module has no alias of its own" '! grep -rqE "MODULE_DEVICE_TABLE|MODULE_ALIAS" "$X/usr/src/$N-$V"'
+    check "the module has no alias of its own" '! grep -rqE --include="*.[ch]" "MODULE_DEVICE_TABLE|MODULE_ALIAS" "$X/usr/src/$N-$V"'
     check "the module asks for the Mac's name" 'grep -rq "dmi_check_system" "$X/usr/src/$N-$V"'
     # a DKMS that always fails: neither installing nor removing may
     mkdir -p "$T/bin"; printf '#!/bin/sh\necho "$*" >> "%s/dkms-calls"\nexit 10\n' "$T" > "$T/bin/dkms"; chmod 755 "$T/bin/dkms"
@@ -35,8 +49,17 @@ for S in tools/iso/mkdeb-mac.sh tools/iso/mkdeb-mac-*.sh; do
     sed "s#/lib/modules/#$T/mods/#g" "$X/DEBIAN/postinst" > "$T/postinst"
     : > "$T/dkms-calls"
     check "postinst with a build that fails" 'PATH="$T/bin:$PATH" sh "$T/postinst" configure "" 2>/dev/null && grep -q "install -m $N -v $V -k 1.0" "$T/dkms-calls"'
+    : > "$T/dkms-calls"
+    check "an upgrade that dpkg gives up puts the driver back" 'PATH="$T/bin:$PATH" sh "$T/postinst" abort-upgrade 9.9 2>/dev/null && grep -q "install -m $N -v $V -k 1.0" "$T/dkms-calls"'
+    [ ! -d "$X/usr/src/$N-$V/patches" ] || check "every changed file says so with its date, and the patches undo it" 'notices "$X/usr/src/$N-$V"'
     check "prerm with a DKMS that fails" 'PATH="$T/bin:$PATH" sh "$X/DEBIAN/prerm" remove'
 done
+
+echo "files made from somebody else's, with no copy of the original here:"
+for f in audio/cs8409-mac.h bluetooth/hci-bcm-mac.c touchbar/hid-touchbar-mac.c audio12/cs4208-mac.c audio12/cs4208-mac.h audio12/desktop/lordos-macbook12.conf audio12/desktop/lordos-macbook12-speaker.conf; do
+    check "$f says that LordOS changed it, and when" 'head -40 "drivers/mac/$f" | grep -qiE "changed by the LordOS contributors, 20[0-9]{2}-[0-9]{2}-[0-9]{2}"'
+done
+check "the packages with pinned files have their patches" '[ -d "$(sh tools/iso/mkdeb-mac-camera.sh "$T" >/dev/null; rm -rf "$T/x"; dpkg-deb -R "$T"/lordos-mac-camera_*.deb "$T/x"; echo "$T"/x/usr/src/*/patches)" ] && [ -d "$(rm -rf "$T/x"; dpkg-deb -R "$T"/lordos-mac-audio_*.deb "$T/x"; echo "$T"/x/usr/src/*/patches)" ]'
 
 echo "lordos-mac-audio, the module:"
 D=$(sh tools/iso/mkdeb-mac-audio.sh "$T"); rm -rf "$T/x"; dpkg-deb -R "$D" "$T/x"; A=$(echo "$T"/x/usr/src/lordos-mac-audio-*)
@@ -106,5 +129,51 @@ else
     check "without warnings" '! grep -q "warning:" "$T/log"'
     check "it needs nothing of hci_uart, which would load first" '! strings "$A/hci-bcm-mac.ko" | grep "^depends=" | grep -q hci_uart'
     check "a build that fails leaves an empty module and no error" '(cd "$A" && nice ./dkms-build.sh hci-bcm-mac 6.18.5+deb13-amd64 "$K") > "$T/log" 2>&1 && grep -q "lordos_stub=Y" "$A/hci-bcm-mac.ko"'
+fi
+
+echo "lordos-mac-audio12, the module and the desktop's part:"
+D=$(sh tools/iso/mkdeb-mac-audio12.sh "$T"); rm -rf "$T/x"; dpkg-deb -R "$D" "$T/x"; A=$(echo "$T"/x/usr/src/lordos-mac-audio12-*); X=$T/x
+for m in MacBook8,1 MacBook9,1 MacBook10,1; do
+    check "$m is in the module's list and in udev's" "grep -q 'MAC(\"$m\")' \"$A/cs4208-mac.c\" && grep -qE '==\"([^\"]*\|)?$m(\||\")' \"$X/usr/lib/udev/rules.d/70-lordos-mac-audio12.rules\""
+done
+check "no modprobe file: another computer never tries the module" '[ ! -e "$X/usr/lib/modprobe.d" ] && [ ! -e "$X/etc" ]'
+check "the only udev rule that loads anything asks for Apple and the model first" '[ "$(grep -v "^#" "$X"/usr/lib/udev/rules.d/* | grep -cE "RUN|PROGRAM|IMPORT")" = 1 ] && grep -q "sys_vendor}==\"Apple Inc.\".*product_name}==.*RUN" "$X"/usr/lib/udev/rules.d/* && ! grep -vE "^#|^\$" "$X"/usr/lib/udev/rules.d/* | grep -qv "Apple Inc."'
+check "the driver writes no register that isn't known" '! grep -nE "cs_coef_set\(codec, 0x(1[0-9a-e]|2|4|5|6|7)" "$A/cs4208-mac.c"'
+check "an unknown kernel series is refused" '! (cd "$A" && ./build.sh 6.18.5+deb13-amd64 /nonexistent) 2>/dev/null'
+if command -v cc >/dev/null; then
+    check "samples, volumes and models (mac_audio12_test.c)" 'cc -O2 -Wall -Wextra -Werror -o "$T/a12" server/tests/mac_audio12_test.c -lm && "$T/a12" > "$T/log" || { cat "$T/log"; false; }'
+fi
+if [ -z "$K" ] || ! command -v make >/dev/null; then
+    echo "  skipped: compiling needs make and Debian's linux-headers-amd64"
+else
+    check "it compiles for $R" '(cd "$A" && nice ./build.sh "$R" "$K") > "$T/log" 2>&1 || { tail -20 "$T/log"; false; }'
+    check "without warnings" '! grep -q "warning:" "$T/log"'
+    if command -v pahole >/dev/null && [ -s "$T/g.ko" ]; then
+        for s in hda_gen_spec hda_jack_tbl hda_codec auto_pin_cfg; do
+            pahole --btf_base "$K/vmlinux" -C $s "$T/g.ko" > "$T/a" 2>/dev/null || true
+            pahole --btf_base "$K/vmlinux" -C $s "$A/snd-hda-codec-cs4208-mac.ko" > "$T/b" 2>/dev/null || true
+            check "layout: struct $s is Debian's" '[ -s "$T/a" ] && cmp -s "$T/a" "$T/b"'
+        done
+    fi
+    rm -f "$A"/*.ko
+    check "a kernel with another private interface is refused" '! (cd "$A" && nice ./build.sh "$R" "$T/k") > "$T/log" 2>&1 && grep -q "private sound interface changed" "$T/log" && [ ! -e "$A/snd-hda-codec-cs4208-mac.ko" ]'
+    check "and leaves an empty module and no error" '(cd "$A" && nice ./dkms-build.sh snd-hda-codec-cs4208-mac "$R" "$T/k") > "$T/log" 2>&1 && grep -q "lordos_stub=Y" "$A/snd-hda-codec-cs4208-mac.ko"'
+fi
+echo "lordos-mac-camera, the module:"
+D=$(sh tools/iso/mkdeb-mac-camera.sh "$T"); rm -rf "$T/x"; dpkg-deb -R "$D" "$T/x"; A=$(echo "$T"/x/usr/src/lordos-mac-camera-*)
+U=$T/x/usr/lib/udev/rules.d/79-lordos-mac-camera.rules
+check "the list is the fifteen Macs with this camera" '[ "$(grep -oE "MAC\(\"[^\"]*\"" "$A/fthd_drv.c" | cut -d\" -f2 | tr "\n" " ")" = "MacBookAir6,1 MacBookAir6,2 MacBookAir7,1 MacBookAir7,2 MacBookPro11,1 MacBookPro11,2 MacBookPro11,3 MacBookPro11,4 MacBookPro11,5 MacBookPro12,1 MacBookPro13,1 MacBookPro14,1 MacBook8,1 MacBook9,1 MacBook10,1 " ]'
+check "the udev rule has the same list" '[ "$(grep -o "product_name}==\"[^\"]*" "$U")" = "product_name}==\"MacBookAir6,[12]|MacBookAir7,[12]|MacBookPro11,[1-5]|MacBookPro12,1|MacBookPro13,1|MacBookPro14,1|MacBook8,1|MacBook9,1|MacBook10,1" ]'
+check "and only with the camera's chip, on Apple's computers, with the file there" 'for w in "ATTR{vendor}!=\"0x14e4\"" "ATTR{device}!=\"0x1570\"" "ATTR{\[dmi/id\]sys_vendor}!=\"Apple Inc.\"" "TEST!=\"/lib/firmware/facetimehd/firmware.bin\""; do grep -q "^$w, GOTO=" "$U" || exit 1; done'
+if command -v udevadm >/dev/null; then check "udev accepts the rule" 'udevadm verify --resolve-names=never "$U" >/dev/null 2>&1'; fi
+check "nothing but that rule loads the module" '[ ! -e "$T/x/usr/lib/modprobe.d" ] && [ ! -e "$T/x/usr/lib/modules-load.d" ] && [ ! -e "$T/x/etc" ]'
+check "nothing of Apple's: no file but text, and none in the folder for firmware" '[ ! -e "$T/x/usr/lib/firmware" ] && [ ! -e "$T/x/lib" ] && [ -z "$(find "$T/x" -type f -size +0 -exec grep -LI . {} +)" ]'
+check "every patch says why" 'for p in drivers/mac/camera/patches/*.patch; do [ "$(sed -n "/^Subject:/,/^---$/p" "$p" | grep -vcE "^(Subject:|---|Signed-off-by:|)$|^ ")" -ge 2 ] || { echo "$p"; exit 1; }; done'
+if [ -n "$K" ] && command -v make >/dev/null; then
+    check "it compiles for $R" '(cd "$A" && nice ./build.sh "$R" "$K") > "$T/log" 2>&1 || { tail -20 "$T/log"; false; }'
+    check "without warnings" '! grep -q "warning:" "$T/log"'
+    check "it asks for no file by itself: initramfs would warn on every kernel" '! strings "$A/facetimehd-mac.ko" | grep -q "^firmware="'
+    mv "$A/fthd_hw.c" "$T/c"; echo "#error" > "$A/fthd_hw.c"
+    check "a build that fails leaves an empty module and no error" '(cd "$A" && nice ./dkms-build.sh facetimehd-mac "$R" "$K") > "$T/log" 2>&1 && grep -q "lordos_stub=Y" "$A/facetimehd-mac.ko"'
 fi
 [ "$fails" = 0 ] && echo "mac-drivers-test: all passed" || { echo "mac-drivers-test: $fails failed"; exit 1; }

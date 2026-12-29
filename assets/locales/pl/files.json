@@ -474,5 +474,7 @@
   "undo.why.notInTrash": "„{name}” nie ma już w Koszu.",
   "undo.partial": "Część kroków została już wykonana; nic nie zostało nadpisane.",
   "kind.safe": "Sejf",
-  "group.kind.safe": "Sejfy"
+  "group.kind.safe": "Sejfy",
+  "kind.vault": "Sejf z hasłami",
+  "group.kind.vault": "Sejfy z hasłami"
 }

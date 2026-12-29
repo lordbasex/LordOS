@@ -17,6 +17,7 @@
  *   Copyright (c) 2017-2018 Ronald Tschalär
  *   Copyright (c) 2022-2023 Kerem Karabay <kekrby@gmail.com>
  *   Copyright (c) 2024-2025 Aditya Garg <gargaditya08@live.com>
+ * Taken from there and changed by the LordOS contributors, 2026-12-28.
  * The vendor form of the mode request and the T1's ACPI method are from apple-ib-drv (GPL-2.0):
  *   Copyright (c) 2017-2018 Ronald Tschalär
  */

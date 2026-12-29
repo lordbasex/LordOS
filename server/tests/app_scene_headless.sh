@@ -5,6 +5,9 @@
 # and the sticky notes on the desktop, GitHub #238), files_marquee_scene (Files' rubber-band selection, GitHub #233),
 # screenshots_menu_scene (Screenshots' Options menu above the bar on its first open, #237) and settings_region_scene
 # (Settings → Region names each region's language, #239), files_renamelayout_scene (Files' rename field keeps the layout)
+# passwords_vaults_scene (several vaults: the start, the switcher, adding, settings, narrow windows; made-up vaults, no lord-vault; ar too),
+# passwords_offer_scene (two .kdbx opened from outside with the real isolated Passwords; TMPDIR on a disk, not in memory) and
+# settings_defaults_scene (Settings → Default Apps' row for .kdbx, changed and back),
 # notes_pick_scene (Notes: a note written elsewhere shows by itself, the catalog's pick, round checklists; 0.8.9.6.2),
 # ws_topbar_scene (Workspaces' top band in any language and size; run it with the workspaces theme),
 # settings_wallpaper_scene (Settings → Wallpaper's gallery: the cards, a collection, a sheet, a search; run it in ar too),
@@ -38,6 +41,8 @@
 # Trash's right-click menus, Settings → Sidebar; run it with every official theme, dark and light, and in ar).
 # backup_multirestore_scene (QA ws188: Backups restores a folder and two files picked together in a subfolder, with the
 # real backup thread; a one-letter folder name is listed; run it with SUDO_USER=scene, as Backups need a session user).
+# mac_wifi_scene (Broadcom's Wi-Fi driver on a made-up Mac: the question, the Store's card, installing, removing, a failure;
+# every official theme and ar).
 # launcher_terminal_scene (0.8.10: Flow's launcher without terminal programs, then with Settings → Desktop & Dock →
 # App launcher's switch on; the System chip and a search for "term" both ways, and the switch; SCENE_SIZE=1920x1080).
 # menus_scene (0.8.10: the Terminal's six menus and the Text Editor's, one at a time, with 70 profiles in 16 tags and a
@@ -86,13 +91,15 @@
 # fullscreen_desktops_headless_scene (0.8.10: full screen in its own desktop: the Text Editor's own desktop, the bars away and
 # back at the edges, a made-up capture and a made-up agent above it, the Overview's card, ❖⌃← and ❖⌃→, ❖⌃F out; run it with
 # default, classic and luna, and with workspaces, which keeps full screen in place).
+# dock_other_display_scene (0.8.10.6: two monitors, Flow's Dock on the edge between them, full screen and sliding: nothing of it on
+# the other one, by its pixels; needs SCENE_SERVER=build/lord-server-test SCENE_ARGS=--test-hooks SCENE_SIZE=2560x800, and python3).
 # disks_resize_scene (0.8.10: Disks' resize over a made-up helper answering disk-resize-probe and disk-resize: free space
 # where it is, the Resize dialog, the pending list with Undo, the dry run, the confirmation, the run's log, the report and
 # the table backup in the home folder, the refusals with what to do; SCENE_SIZE=1440x1000, run it in es and ar too).
 # cube_flat_scene (the desktop cube on the CPU path, sdk/cubeflat.js: a switch held at a quarter, half and three quarters
 # of the turn, both faces drawn, then at rest; a device too slow for it gets the slide; run it in en, es and ar).
 # cube_shell_scene (the desktop cube: the Cube theme's own shell, its pills with four desktops in the pager, the reef, glass
-# windows, a switch with Cube chosen but no lord.cube, and Settings → Desktop & Dock's Desktop cube rows; needs
+# windows, a switch with Cube chosen but no GPU, and Settings → Desktop & Dock's Desktop cube rows; needs
 # LordOS-themes-official's cube/ in themes/cube; run it in en dark and light, es and ar).
 # android_ux_scene (Android apps on LordOS, LordOS-bridge docs/ANDROID.md §3.1/§3.2: made-up apps in the launcher's
 # "Android apps" section and chip, their squircle icons with the "A" badge in the Dock, the Store's section over a made-up
@@ -136,6 +143,8 @@
 # settings_fileshare_scene (GitHub #528: Settings → Sharing → Folder sharing over a made-up root side: what is asked in
 # order when it is turned on, the page with it on, a folder changed, paused on another network, removing it;
 # SCENE_SIZE=1440x2400, run it in es, de and ar too).
+# settings_notify_all_scene (GitHub #690: Settings → Notifications → All apps at once: chosen, said, cancelled, changed, undone;
+# every official theme, dark and light, es and ar; SCENE_SIZE=1280x1000).
 # settings_session_scene (GitHub #500: Settings → Log Out & Session lists what starts at login: the Dock's Open at Login
 # apps with Remove, the machines that start with the session, and how long the session's desktop took to come).
 # safes_scene (docs/ENCRYPTED-DISKS.md part A, in development: New safe, its recovery key, opening with a password and a
@@ -149,6 +158,8 @@
 # fs_unsaved_scene (a log out while a disk never finishes; with SLOW_DISK_MS=300000 SCENE_END=75, otherwise as fs_slowsave_scene).
 # fs_slowdisk_scene (how long the desktop stands still on a slow stick; tests/fs_slowdisk_vm.sh runs it, in a virtual machine).
 # fs_export_scene (what apps export and record to a disk that takes its time to make a file, too; its driver.js says how).
+# updates_notices_scene (GitHub #637: the first start says LordOS looks for updates every day and where to turn it off, and a
+# wrong clock is said, with its button to Date & Time, and by the Store; over a made-up helper; run it in es and ar too).
 #   SCENE_SERVER (default build/lord-server): build/lord-server-test has the hooks some scenes ask for.
 #   SCENE_PRELOAD (a library): LD_PRELOAD for the server. SCENE_END (seconds): the first session ends by itself, waited for so long.
 cd "$(dirname "$0")/.." || exit 1

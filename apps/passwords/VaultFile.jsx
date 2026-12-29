@@ -3,7 +3,7 @@
 // asks who is there, for a touch of each key to keep, and gives a new recovery key.
 import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, RadioGroup, t, formatDate, formatTime } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
-import { app, req, reqSecret, PLAIN, refreshStatus, errorText, toast, askPlace, attachKey, isKdbx, placesOk } from './api.js';
+import { app, req, reqSecret, PLAIN, refreshStatus, errorText, toast, askPlace, attachKey, isKdbx, placesOk, several } from './api.js';
 import { vaultNames } from './templates.js';
 import { Sheet, Hint, Warning, FilePicker, Group, RED, ORANGE, GREEN, Check, fileReq, fileName } from './ui.jsx';
 import { Glyph } from './glyphs.jsx';
@@ -101,7 +101,11 @@ export function VaultBars({ onSheet }) {
   if (m.waysStale) out.push(<Bar key="ws" text={t('passwords.file.waysStale')}><Button small label={t('passwords.file.renew')} onClick={() => onSheet('ways', { what: 'renew' })} /></Bar>);
   else if (m.recoveryNew) out.push(<Bar key="rn" text={t('passwords.file.recoveryNew')}><Button small label={t('passwords.set.newRecovery')} onClick={() => onSheet('ways', { what: 'recovery' })} /></Bar>);
   if (m.waysLost) out.push(<Bar key="wl" text={t('passwords.file.waysLost')} />);
-  if (m.unmerged || m.strays) out.push(<Bar key="um" text={m.strays ? t('passwords.file.strays', { name: m.strays[0].name, date: formatDate(new Date(m.strays[0].date * 1000)) }) : t('passwords.file.unmerged')} />);
+  // changes kept of a file that never said who it is, with this one's origin: this vault or a copy of it, and only the person knows
+  const kin = m.strays?.find((x) => x.kin);
+  const stray = m.strays?.find((x) => !x.kin);
+  if (kin) out.push(<Bar key="kn" text={t('passwords.file.kin', { name: kin.name, date: formatDate(new Date(kin.date * 1000)) })}><Button small label={t('passwords.file.join')} onClick={() => joinCopy({ kin: kin.kin })} /></Bar>);
+  if (m.unmerged || stray) out.push(<Bar key="um" text={stray ? t('passwords.file.strays', { name: stray.name, date: formatDate(new Date(stray.date * 1000)) }) : t('passwords.file.unmerged')} />);
   if (m.leftover) out.push(<Bar key="lf" text={m.leftover < 0 ? t('passwords.file.leftUnknown') : t('passwords.file.leftover', { count: m.leftover })} />);
   if (m.mailkeysBad) out.push(<Bar key="mk" text={t('passwords.file.mailkeysBad')} />);
   if (m.mailkeysLost) out.push(<Bar key="ml" text={t('passwords.file.mailkeysLost')} />);
@@ -111,10 +115,10 @@ export function VaultBars({ onSheet }) {
 // another copy of the vault, that the person picks: what it has goes in this one, and the copy stays as it is
 export async function joinCopy(what) {
   try {
-    const p = what?.later ? null : askPlace('open');
-    if (!what?.later && !p) return;
-    const r = await req('place-join', p ? { to: p.token } : { later: true });
-    toast(t(r.nothing ? 'passwords.file.joinNothing' : 'passwords.file.joined'));
+    const p = what ? null : askPlace('open');
+    if (!what && !p) return;
+    const r = await req('place-join', p ? { to: p.token } : what);
+    toast(t(what?.kin ? 'passwords.file.kinJoined' : r.nothing ? 'passwords.file.joinNothing' : 'passwords.file.joined'));
     await refreshStatus();
   } catch (e) { toast(errorText(e.code), 'warn'); }
 }
@@ -188,7 +192,21 @@ export function OpenSheet({ kind, onClose, onSheet }) {
 
 // ---- Settings → File ----
 
-export function FileTab({ onSheet }) {
+// a 3.1 file: what it can't have, and the way to today's version
+export function OldVersion({ onConvert }) {
+  const th = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingVertical: 7 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: 13, color: th.text }}>{t('passwords.file.v31')}</Text>
+        <Text style={{ fontSize: 11, color: th.textDim, lineHeight: 15 }}>{t('passwords.file.v31Hint')}</Text>
+      </View>
+      <Button small label={t('passwords.file.convertDots')} onClick={onConvert} />
+    </View>
+  );
+}
+
+export function FileTab({ onSheet, first = null }) {
   const th = useTheme();
   const st = useStore(app);
   const m = st.status?.main || {};
@@ -198,7 +216,7 @@ export function FileTab({ onSheet }) {
   const [leave, setLeave] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [sure, setSure] = useState(null);         // 'back' | 'delete' | 'to4'
+  const [sure, setSure] = useState(first);        // 'back' | 'delete' | 'to4'
   const run = async (fn) => { setBusy(true); setErr(''); try { await fn(); } catch (e) { setErr(errorText(e.code)); } setBusy(false); };
   const pick = (kind, then) => { setErr(''); try { const p = kind === 'save' ? askPlace('save', place.name || (kdbx ? suggestedName() : 'contrasenas.lvault')) : askPlace('open'); if (p) then(p); } catch (e) { setErr(errorText(e.code)); } };
   return (
@@ -211,18 +229,10 @@ export function FileTab({ onSheet }) {
             <Text style={{ fontSize: 11, color: th.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{place.folder || t('passwords.file.ownHint')}</Text>
           </View>
           <Button small label={t('passwords.file.move')} onClick={() => pick('save', setMove)} />
-          <Button small label={t('passwords.file.other')} onClick={() => { setErr(''); try { openAnother(kdbx, onSheet); } catch (e) { setErr(errorText(e.code)); } }} />
+          {several(st) ? null : <Button small label={t('passwords.file.other')} onClick={() => { setErr(''); try { openAnother(kdbx, onSheet); } catch (e) { setErr(errorText(e.code)); } }} />}
           {kdbx ? <Button small label={t('passwords.file.joinDots')} onClick={() => joinCopy()} /> : null}
         </View>
-        {kdbx && m.v3 ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingVertical: 7 }}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ fontSize: 13, color: th.text }}>{t('passwords.file.v31')}</Text>
-              <Text style={{ fontSize: 11, color: th.textDim, lineHeight: 15 }}>{t('passwords.file.v31Hint')}</Text>
-            </View>
-            <Button small label={t('passwords.file.convertDots')} onClick={() => setSure('to4')} />
-          </View>
-        ) : null}
+        {kdbx && m.v3 ? <OldVersion onConvert={() => setSure('to4')} /> : null}
         {kdbx && !m.v3 ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingVertical: 7 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -261,20 +271,20 @@ export function FileTab({ onSheet }) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 7 }}>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <Text style={{ fontSize: 13, color: th.text }}>{t('passwords.file.before', { date: formatDate(new Date(old.date * 1000)) })}</Text>
-              <Text style={{ fontSize: 11, color: th.textDim, lineHeight: 15 }}>{t('passwords.file.beforeHint')}</Text>
+              <Text style={{ fontSize: 11, color: th.textDim, lineHeight: 15 }}>{t(old.made ? 'passwords.file.beforeHint' : 'passwords.file.beforeUnsure')}</Text>
             </View>
             <Button small label={t('passwords.file.goBack')} onClick={() => setSure('back')} />
-            <Button small destructive label={t('passwords.file.delete')} onClick={() => setSure('delete')} />
+            {old.made ? <Button small destructive label={t('passwords.file.delete')} onClick={() => setSure('delete')} /> : null}
           </View>
         </Group>
       ) : null}
       {sure ? (
         <View style={{ gap: 10, padding: 14, borderRadius: 10, border: `1px solid ${th.separator}` }}>
-          <Hint>{t(`passwords.file.sure.${sure}`)}</Hint>
+          <Hint>{t(sure === 'back' && !old?.made ? 'passwords.file.sure.backOther' : `passwords.file.sure.${sure}`)}</Hint>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' }}>
             <Button label={t('passwords.cancel')} onClick={() => setSure(null)} />
-            {sure === 'back' ? <Button label={t('passwords.file.backAsWas')} onClick={() => run(async () => { await req('place-back'); await refreshStatus(); })} /> : null}
-            {sure === 'back' ? <Button primary label={t('passwords.file.backWith')} onClick={() => onSheet('back')} />
+            {sure === 'back' ? <Button primary={!old?.made} label={t('passwords.file.backAsWas')} onClick={() => run(async () => { await req('place-back'); await refreshStatus(); })} /> : null}
+            {sure === 'back' ? (old?.made ? <Button primary label={t('passwords.file.backWith')} onClick={() => onSheet('back')} /> : null)
               : sure === 'to4' ? <Button primary label={busy ? t('passwords.saving') : t('passwords.file.convertDots')} onClick={() => run(async () => { await req('vault-to4'); setSure(null); await refreshStatus(); })} />
               : <Button destructive label={t('passwords.file.delete')} onClick={() => run(async () => { await req('old-delete'); setSure(null); await refreshStatus(); })} />}
           </View>

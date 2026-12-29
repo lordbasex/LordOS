@@ -121,9 +121,14 @@
   "manage.restore": "Återställ originalet",
   "manage.share": "Dela min version",
   "notify.body": "Öppna Butik för att se dem och installera dem när du vill.",
+  "notify.clockTitle": "Kontrollera datorns klocka",
+  "notify.dailyOff": "Du kan stänga av det i {path}.",
+  "notify.dailyTitle": "LordOS söker efter uppdateringar varje dag",
   "notify.lordosBody": "Se vad som är nytt och uppdatera från Butik, utan att installera om.",
   "notify.lordosTitle": "LordOS {version} är tillgängligt",
   "notify.open": "Öppna Uppdateringar",
+  "notify.staleBody": "Ingen fullständig kontroll sedan: {date}. Vissa paketkällor svarar inte, så uppdateringar kan saknas, även säkerhetsuppdateringar. Sök igen i Butik för att se vad som misslyckas.",
+  "notify.staleTitle": "LordOS kan inte söka efter alla uppdateringar",
   "notify.title": {
     "one": "{count} uppdatering är tillgänglig",
     "other": "{count} uppdateringar är tillgängliga"
@@ -145,6 +150,7 @@
   },
   "phase.configure": "konfigurerar",
   "phase.download": "hämtar",
+  "phase.driver": "förbereder en drivrutin, vilket kan ta flera minuter",
   "phase.index": "bygger indexet",
   "phase.lists": "hämtar listor",
   "phase.remove": "tar bort",

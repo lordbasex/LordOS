@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "« {name} » n’est plus dans la Corbeille.",
   "undo.partial": "Certaines étapes avaient déjà été faites ; rien n’a été écrasé.",
   "kind.safe": "Coffre",
-  "group.kind.safe": "Coffres"
+  "group.kind.safe": "Coffres",
+  "kind.vault": "Coffre de mots de passe",
+  "group.kind.vault": "Coffres de mots de passe"
 }

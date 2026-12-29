@@ -241,6 +241,9 @@ export { help } from './help.js';
 import { NotificationBanner } from './notify.js';
 import { startAlarms } from './alarms.js';
 import { startDiskWatch } from './diskwatch.js';
+import { startDriverKernels } from './driverkernels.js';
+import { startMacWifi, MacWifiPrompt } from './macwifi.jsx';
+export { MacWifiCard, macWifi, macWifiAsked } from './macwifi.jsx';   // Broadcom's driver on the Macs that need it (docs/PACKAGES.md)
 import { startFileshareNotice } from './fileshare.js';
 import { startSoundCards } from './soundcards.js';
 import { startSentinela } from './sentinela.js';
@@ -369,6 +372,7 @@ import { PortalFilePrompt } from './filepicker.jsx';
 import { ScreenCastPrompt, ShotOverlay } from './screencast.jsx';
 import { VoicePlayer, VoiceSavePrompt } from './voiceplayer.jsx';
 import { LiveSpeechPanel } from './livespeech.jsx';
+export { openVaultFile, isVaultFile } from './vaultopen.js';
 export { openFileWithApps, openUrl, revealPath, openFolder, openCalendarApp, openGuidePage } from './sysopen.js';   // opening files/apps for the isolated system apps
 export { books as addressBooks, contacts, displayName as contactName, initials as contactInitials, ContactPhoto } from './contacts.js';
 import { startMail } from './mail.js';
@@ -413,7 +417,7 @@ export { guestAppsMode } from './guestwin.js';
 export { vmState, vmAnyActive, vmLibraryChanged } from './vmlibrary.js';
 export { guestLauncherItems, cleanGuestApps, sameGuestApps, launchAskStep, isGuestAppId, keptGuestItems, shownGuestItems } from './guestappsmodel.js';
 import { startGuestWin } from './guestwin.js';
-export { notifyPrefs, appNotifyPrefs, setAppNotifyPrefs, dndActive, NOTIFY_DEFAULTS } from './notify.js';
+export { notifyPrefs, appNotifyPrefs, setAppNotifyPrefs, setNotifyApps, dndActive, NOTIFY_DEFAULTS } from './notify.js';
 
 // ---- installed themes ----
 
@@ -700,6 +704,8 @@ export function startShell(element) {
   startTray();                          // the tray icons of Linux apps next to the status items (trayitems.jsx)
   startFirewallNotice();                // once per session: saved firewall rules that aren't in force (firewallnotice.js, #636)
   startFileshareNotice();               // folder sharing paused on another network (fileshare.js, docs/FOLDER-SHARING.md)
+  startMacWifi();                       // asks once, on a Mac whose Wi-Fi needs Broadcom's own driver (macwifi.jsx)
+  startDriverKernels();                 // a DKMS driver that isn't there for a newer kernel (driverkernels.js)
   startDiskWatch();                     // notices when a disk gets too hot or its health gets worse
   startSoundCards();                    // (#332) a sound card found on "pro-audio" or "off", a default output with nothing connected
   startSentinela();                     // the process guard, once the person turns it on (docs/SENTINELA.md)
@@ -789,7 +795,7 @@ export function LocaleRoot({ children }) {
     at('floating', FloatingWindows),
     at('overlay', SpotlightPanel, LiveSpeechPanel),
     at('popover', ClipboardPanel, EmojiPanel, WindowMenuFallback, KeyMoveOverlay, MaximizeMenu),
-    at('modal', SafePrompt, PrintDialog, RestorePrompt, FirstStart),
+    at('modal', SafePrompt, PrintDialog, RestorePrompt, MacWifiPrompt, FirstStart),
     at('notification', NotificationBanner, ClipboardToast, RemoteBadge, CaptureCorner, DisplayIdentify, VoicePlayer),
     at('system', HandsPrompt, HandsApprove, HandsConfirm, PermissionPrompt, SharePrompt, Powerbox, MailPickPrompt, KeyringPrompt, BluetoothPrompt, PolkitPrompt, PortalFilePrompt, PortalOpenPrompt, GlobalShortcutsPrompt, ScreenCastPrompt, ShotOverlay, WebAppAskPrompt, WebAppInspectPrompt, WebAppRestartPrompt, VoiceSavePrompt, DisplayConfirm, WebAppMenu),
     at('agent', HandsBanner, HandsCursor, AlmaPanel),

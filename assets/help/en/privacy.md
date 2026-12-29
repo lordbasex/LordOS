@@ -25,3 +25,5 @@ Passwords keeps your vault in LordOS's own folder. If you want other password ma
 Convert…** in Passwords: it makes a standard `.kdbx` file in the folder you choose and compares every item. The vault from before
 stays until you delete it. If another program or another computer changes the file, Passwords joins the changes, and asks you when
 both sides changed the same item.
+A double click on a `.kdbx` opens it in Passwords, or asks whether to add it to the list; that changes nothing
+in the file. **Settings → Default Apps** chooses another program for them.

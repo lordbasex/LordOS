@@ -6,7 +6,7 @@ import {
   safesListed, askSafe, View, Text, Image, useTheme, useStore, Button, TextInput, Toggle, ScrollView, Markdown, EmptyState, textDirection, direction, wm, formatDate, formatTime, formatBytes, t,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
-import { app, req, copySecret, copyText, revealField, upsertItem, dropItem, reload, toast, errorText, appMode } from './api.js';
+import { app, req, copySecret, copyText, revealField, upsertItem, dropItem, reload, toast, errorText, appMode, vsheet } from './api.js';
 import { builtinById, fieldLabel, templateFields, allCategories, catName, FIELD_TYPES } from './templates.js';
 import {
   EntryIcon, Sheet, b64ToBytes, fileReq, fileName, Label, Hint, Warning, QrImage, TextArea, FilePicker, Choice, IconButton, Chip, StrengthBar, Group, RED,
@@ -15,6 +15,7 @@ import { Glyph } from './glyphs.jsx';
 import { GeneratorSheet } from './Generator.jsx';
 import { MailKeyPanel, isMailKey } from './MailKeys.jsx';
 import { isSafeItem } from './Safes.jsx';
+import { canMove } from './Move.jsx';
 
 const HIDDEN = new Set(['hidden', 'totp', 'pin']);
 const DAY = 86400;
@@ -343,6 +344,7 @@ export function EntryView({ v, id, onEdit, onDeleted }) {
         </Text>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', paddingTop: 12, borderTopWidth: 1, borderTopColor: th.separator }}>
           {v === 'main' && !e.trash && !mailKey && <Button small label={e.arch ? t('passwords.unarchive') : t('passwords.archive')} onClick={() => act('archive', { on: !e.arch })} />}
+          {!e.trash && v === 'main' && canMove(e) && <Button small label={t('passwords.vaults.moveDots')} onClick={() => vsheet('move', { ids: [e.id], title: e.title })} />}
           {!e.trash && v === 'main' && <Button small destructive label={t('passwords.trash.move')} onClick={() => act('trash')} />}
           {e.trash ? <Button small label={t('passwords.trash.restore')} onClick={() => act('restore')} /> : null}
           {(e.trash || v === 'login') ? <Button small destructive label={t('passwords.trash.purge')} onClick={() => act('purge')} /> : null}

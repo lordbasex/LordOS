@@ -481,8 +481,29 @@ it from LordOS would make dpkg ask about it on every package update (or drop the
   Notification sound (Automatic / The app's / LordOS's / None) is the registry's `notifySound`, the same
   choice as in Settings → Web apps, and when LordOS's sound plays the row also picks which one
   (`docs/WEBAPPS.md`).
+- **All apps at once (GitHub #690, in development):** `AllApps` in `Notifications.jsx`, over the pure
+  `apps/settings/notifyallmodel.js`. One setting at a time (allow, style or sound) for every app in the list. A choice is
+  first said (the apps that change, by name and number) and applied only with **Change**; then **Undo** puts each app's own
+  entry back, "no entry" included, unless the app was changed again since. The last change can be undone until the next one
+  or the end of the session.
+  - An app that has the value already isn't touched, and no other setting of any app is. The defaults don't change, so an app
+    that notifies later starts with them.
+  - Deny and the style None say, before they are applied, that LordOS's own warnings won't show up either (`WARNERS` in the model: `settings`,
+    `store`, `backup`, `files`, `about`), and that Clock's alarms go on.
+  - Change and Undo of those two are the person's to press (`final`, `docs/HANDS.md`): with one press an AI agent could silence every
+    warning. So are the switch and the style (its three options) in the row of each of those apps, and "allow" when the list has a package,
+    whose "allow" is its permission.
+  - Sound: a web app set to "The app's" keeps it and is said apart; None sets it to None in the registry, and a sound chosen
+    for all sets one that was None back to Automatic.
+  - "Default" is always LordOS's usual sound (`notifytones.js` `DEFAULT_TONE`); there is no setting for which sound that is.
 - **Do Not Disturb:** manual, and every day on a schedule. Notifications are kept in the history
   without a banner or sound.
+- **What rings is always shown:** while an alarm or the timer sounds (`sdk/alarms.js`, `notifyRinging`), its banner with Stop is on the
+  screen whatever Clock's settings, Do Not Disturb or the firewall's "no notifications" say, and newer banners don't push it out. Denied, it
+  isn't kept in the centre; and when the minute of sound ends, what those settings hide goes from the screen. It is only for the alarms
+  and the timer of LordOS's own Clock: `notify()` has no option for it, the SDK doesn't export it, a Linux, Flatpak or web app's notice is
+  always filed under its own `linux:` or `lordos-web.` name, and an isolated app or a community theme has neither it nor the alarms
+  (`tests/alarms_ring_scene.mjs`, `tests/cube_community_scene.mjs`, `tests/notify_all_test.mjs`).
 - **Grouping:** several banners from the same app collapse into one with "+N".
 - **Linux apps:** `hw/notifyd.c` serves `org.freedesktop.Notifications` on the session bus
   (spec 1.2: `Notify`, `CloseNotification`, `GetCapabilities`, `GetServerInformation`,
@@ -518,7 +539,8 @@ it from LordOS would make dpkg ask about it on every package update (or drop the
 
 ![Default Apps](settings-default-apps-dark.png)
 
-Browser, mail, music, video, images, PDF, text editor, terminal and calendar. Candidates are LordOS's own apps
+Browser, mail, music, video, images, PDF, text editor, terminal, calendar and Passwords (`.kdbx`, 0.8.10.6: opening one only asks
+whether to add it, docs/PASSWORDS-VAULTS.md V7). Candidates are LordOS's own apps
 and the Linux apps whose `.desktop` `MimeType` covers the category (terminals: `Categories` with
 `TerminalEmulator`; calendar (0.8.8.6, issue #58): `text/calendar` itself, not `text/*`). The calendar is the
 app a day in the clock's panel opens, in both themes (`sdk/sysopen.js` `openCalendarApp`): LordOS Calendar on

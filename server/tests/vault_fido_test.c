@@ -4,6 +4,10 @@
 #include "../src/vault/vault.c"
 #undef main
 #include <limits.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <sys/mman.h>
+#include <sys/resource.h>
 #include <sys/wait.h>
 
 static int fails, total;
@@ -13,13 +17,22 @@ static pthread_mutex_t tmu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t tcv = PTHREAD_COND_INITIALIZER;
 static int finger;                      /* it was touched */
 static uint8_t made[32];
+/* the key: a PIN of its own (or none), its tries, and whether it wants the PIN even to say whose a credential is */
+static const char *key_pin;
+static int tries = 8, always, asked;
 static void wait_finger(void) { pthread_mutex_lock(&tmu); while (!finger) pthread_cond_wait(&tcv, &tmu); pthread_mutex_unlock(&tmu); }
 int fido_hmac_secret(int fd, const char *rp, const char *pin, const uint8_t *cred, size_t cl, const uint8_t salt[32], uint8_t out[32], int ms, FidoStatusCb cb, void *ud) {
-    (void)fd; (void)pin; (void)ms; (void)cb; (void)ud;
+    (void)fd; (void)ms; (void)cb; (void)ud;
+    if (pin && (!key_pin || strcmp(pin, key_pin))) { tries--; return FIDO_ERR_PIN_INVALID; }      /* before it looks whose the credential is, as a key does */
     if (strcmp(rp, FIDO_RP_ID) || cl != sizeof made || memcmp(cred, made, cl)) return FIDO_ERR_NO_CREDENTIAL;      /* Passwords' own, never a safe's */
     wait_finger();
     crypto_blake2b_keyed(out, 32, made, 32, salt, 32);
     return FIDO_OK;
+}
+int fido_has_credential(int fd, const char *rp, const uint8_t *cred, size_t cl) {
+    (void)fd;
+    asked++;
+    return always ? FIDO_ERR_PIN_REQUIRED : !strcmp(rp, FIDO_RP_ID) && cl == sizeof made && !memcmp(cred, made, cl);
 }
 int fido_make_credential(int fd, const char *rp, const char *pin, uint8_t *cred, size_t *cl, int ms, FidoStatusCb cb, void *ud) {
     (void)fd; (void)pin; (void)ms; (void)cb; (void)ud;
@@ -32,7 +45,7 @@ int fido_make_credential(int fd, const char *rp, const char *pin, uint8_t *cred,
 }
 int fido_get_info(int fd, FidoInfo *info) { (void)fd; (void)info; return FIDO_ERR_IO; }      /* (these two: only safevault.c) */
 void fido_cancel(int fd) { (void)fd; }
-const char *fido_strerror(int e) { return e == FIDO_ERR_NO_CREDENTIAL ? "no-credential" : "error"; }
+const char *fido_strerror(int e) { return e == FIDO_ERR_NO_CREDENTIAL ? "no-credential" : e == FIDO_ERR_PIN_INVALID ? "pin-invalid" : "error"; }
 
 static int peer;
 static char last[8192];
@@ -52,6 +65,65 @@ static const char *touch(void) {
 }
 static int good(const char *r) { return strstr(r, "\"ok\":true") != NULL; }
 
+/* ---- a change of the ways in that can't be saved is as if it hadn't been asked for ---- */
+static Vault *const V = &vaults[V_MAIN];
+static const char *askf(const char *f, ...) { char j[512]; va_list a; va_start(a, f); vsnprintf(j, sizeof j, f, a); va_end(a); return ask(j); }
+static const char *ask_file(const char *json) {
+    VMsg m = { .kind = VW_REQ, .id = 1, .json = (char *)json, .len = strlen(json), .nfds = 1 };
+    m.fds[0] = memfd_create("key", 0);
+    handle_request(&chans[0], &m, 0);
+    if (m.fds[0] >= 0) close(m.fds[0]);
+    return answer();
+}
+static void sid(int i, char out[17]) { for (int k = 0; k < 8; k++) snprintf(out + 2 * k, 3, "%02x", V->h.slots[i].id[k]); }
+static int way(int type) { for (int i = 0; i < V->h.nslots; i++) if (V->h.slots[i].type == type) return i; return -1; }
+static int opens(const char *how, const char *with) { vault_lock(V); return good(askf("{\"op\":\"unlock\",\"method\":\"%s\",\"%s\":\"%s\"}", how, how, with)); }
+static void recovery_of(char rec[48]) { const char *r = strstr(last, "\"recovery\":\""); rec[0] = 0; if (r) snprintf(rec, 48, "%.47s", r + 12); }
+static void test_not_saved(const char *d) {
+    char rec[48], now[48], id[17], w[160];
+    ok(good(ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"one\",\"targetMs\":100}")), "a vault");
+    recovery_of(rec);
+    start("{\"op\":\"slot-add\",\"method\":\"fido\"}");
+    ok(good(touch()) && V->h.nslots == 3, "with a password, a recovery key and a security key");
+    ok(good(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"one\",\"f\":[]}}")), "and an item");
+    static const char *const change[] = { "a new recovery key", "another password", "a security key added", "one taken off", "a key file added" };
+    signal(SIGXFSZ, SIG_IGN);
+    for (int full = 0; full < 2; full++) for (int c = 0; c < 5; c++) {
+        if (!full && !geteuid()) continue;                       /* root writes in a read-only folder */
+        struct rlimit was, none = { 100, RLIM_INFINITY };
+        getrlimit(RLIMIT_FSIZE, &was);
+        none.rlim_max = was.rlim_max;
+        if (full) setrlimit(RLIMIT_FSIZE, &none); else chmod(d, 0500);
+        sid(way(VS_FIDO2), id);
+        const char *r = c == 0 ? ask("{\"op\":\"recovery-new\"}") : c == 1 ? ask("{\"op\":\"password-change\",\"old\":\"one\",\"password\":\"two\",\"targetMs\":100}")
+            : c == 2 ? (start("{\"op\":\"slot-add\",\"method\":\"fido\"}"), touch()) : c == 3 ? askf("{\"op\":\"slot-del\",\"slot\":\"%s\"}", id)
+            : ask_file("{\"op\":\"slot-add\",\"method\":\"keyfile\",\"newkey\":true}");
+        int said = !good(r) && strstr(r, "\"error\"") && !strstr(r, "recovery");
+        if (full) setrlimit(RLIMIT_FSIZE, &was); else chmod(d, 0700);
+        snprintf(w, sizeof w, "%s, %s: it is said", change[c], full ? "a full disk" : "a folder that is read only");
+        ok(said, w);
+        ok(good(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"later\",\"f\":[]}}")), "what comes later is saved");
+        snprintf(w, sizeof w, "%s, %s: and the later save doesn't write it", change[c], full ? "a full disk" : "a folder that is read only");
+        ok(V->h.nslots == 3 && way(VS_RECOVERY) >= 0 && way(VS_PASSWORD) >= 0 && way(VS_FIDO2) >= 0, w);
+        ok(!opens("password", "two"), "the password that couldn't be put doesn't open it");
+        ok(opens("recovery", rec), "today's recovery key opens it");
+        ok(opens("password", "one") && V->h.nslots == 3, "and today's password");
+    }
+    /* full: sixteen ways. A new recovery key takes the place of today's; with none there is no room, and nothing is written past the end */
+    while (V->h.nslots < VF_MAX_SLOTS && good(ask_file("{\"op\":\"slot-add\",\"method\":\"keyfile\",\"newkey\":true}"))) { }
+    ok(V->h.nslots == VF_MAX_SLOTS && !good(ask_file("{\"op\":\"slot-add\",\"method\":\"keyfile\",\"newkey\":true}")), "sixteen ways, and not one more");
+    ok(good(ask("{\"op\":\"recovery-new\"}")) && V->h.nslots == VF_MAX_SLOTS, "a new recovery key in the place of today's");
+    recovery_of(now);
+    ok(!opens("recovery", rec) && opens("recovery", now), "the new one opens it, and the one of before doesn't");
+    sid(way(VS_RECOVERY), id);
+    ok(good(askf("{\"op\":\"slot-del\",\"slot\":\"%s\"}", id)) && good(ask_file("{\"op\":\"slot-add\",\"method\":\"keyfile\",\"newkey\":true}")) && V->h.nslots == VF_MAX_SLOTS && way(VS_RECOVERY) < 0, "sixteen, and none is a recovery key");
+    ok(strstr(ask("{\"op\":\"recovery-new\"}"), "too-many") && V->h.nslots == VF_MAX_SLOTS && way(VS_RECOVERY) < 0, "there is no room for one: said, and nothing changes");
+    ok(opens("password", "one") && V->h.nslots == VF_MAX_SLOTS, "and it opens as before");
+    vault_lock(V);
+    unlinkat(vault_dirfd, "contrasenas.lvault", 0);
+    unlinkat(vault_dirfd, "contrasenas.lvault.bak", 0);
+}
+
 int main(void) {
     char d[] = "build/vault-fido-XXXXXX";
     int s[2];
@@ -68,6 +140,31 @@ int main(void) {
     vault_lock(&vaults[V_MAIN]);
     unlinkat(vault_dirfd, "contrasenas.lvault", 0);
     unlinkat(vault_dirfd, "contrasenas.lvault.bak", 0);
+    /* a vault whose key has a PIN: another key that is plugged in isn't given it, and keeps its tries */
+    key_pin = "4821";
+    start("{\"op\":\"create\",\"method\":\"fido\",\"pin\":\"4821\"}");
+    ok(good(touch()), "a vault made with a key and its PIN");
+    vault_lock(&vaults[V_MAIN]);
+    uint8_t mine[32];
+    memcpy(mine, made, 32);
+    for (int i = 0; i < 9; i++) {
+        vc_random(made, 32); key_pin = "7777";
+        start("{\"op\":\"unlock\",\"method\":\"fido\",\"pin\":\"4821\"}");
+        ok(strstr(touch(), "no-credential") && tries == 8, "another key: it isn't this vault's, and it loses no try");
+    }
+    memcpy(made, mine, 32); key_pin = "4821"; asked = 0;
+    start("{\"op\":\"unlock\",\"method\":\"fido\",\"pin\":\"1111\"}");
+    ok(strstr(touch(), "pin-invalid") && tries == 7 && asked == 1, "this one, with a wrong PIN: said, and one try");
+    start("{\"op\":\"unlock\",\"method\":\"fido\",\"pin\":\"4821\"}");
+    ok(good(touch()) && tries == 7, "with its PIN it opens");
+    vault_lock(&vaults[V_MAIN]);
+    always = 1;
+    start("{\"op\":\"unlock\",\"method\":\"fido\",\"pin\":\"4821\"}");
+    ok(good(touch()), "one that always wants its PIN opens too");
+    always = 0; key_pin = NULL;
+    vault_lock(&vaults[V_MAIN]);
+    unlinkat(vault_dirfd, "contrasenas.lvault", 0);
+    unlinkat(vault_dirfd, "contrasenas.lvault.bak", 0);
     /* started with a key, given up, made with a password; and then the key is touched */
     start("{\"op\":\"create\",\"method\":\"fido\"}");
     ok(good(ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"mine\",\"targetMs\":100}")), "made with a password meanwhile");
@@ -78,6 +175,7 @@ int main(void) {
     vault_lock(&vaults[V_MAIN]);
     unlinkat(vault_dirfd, "contrasenas.lvault", 0);
     unlinkat(vault_dirfd, "contrasenas.lvault.bak", 0);
+    test_not_saved(d);
     rmdir(d);
     printf("vault-fido-test: %d/%d\n", total - fails, total);
     return fails ? 1 : 0;

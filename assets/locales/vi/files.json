@@ -458,5 +458,7 @@
   "undo.why.notInTrash": "“{name}” không còn trong Thùng rác.",
   "undo.partial": "Một số bước đã được thực hiện; không có gì bị ghi đè.",
   "kind.safe": "Két an toàn",
-  "group.kind.safe": "Két an toàn"
+  "group.kind.safe": "Két an toàn",
+  "kind.vault": "Kho mật khẩu",
+  "group.kind.vault": "Kho mật khẩu"
 }

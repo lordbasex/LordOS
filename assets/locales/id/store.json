@@ -121,9 +121,14 @@
   "manage.restore": "Pulihkan versi asli",
   "manage.share": "Bagikan versi saya",
   "notify.body": "Buka Toko untuk melihatnya dan menginstalnya kapan pun Anda mau.",
+  "notify.clockTitle": "Periksa jam komputer ini",
+  "notify.dailyOff": "Anda bisa mematikannya di {path}.",
+  "notify.dailyTitle": "LordOS mencari pembaruan setiap hari",
   "notify.lordosBody": "Lihat apa yang baru dan perbarui dari Toko, tanpa menginstal ulang.",
   "notify.lordosTitle": "LordOS {version} tersedia",
   "notify.open": "Buka Pembaruan",
+  "notify.staleBody": "Tidak ada pemeriksaan lengkap sejak: {date}. Beberapa sumber paket tidak menjawab, jadi mungkin ada pembaruan yang kurang, termasuk keamanan. Periksa lagi di Toko untuk melihat apa yang gagal.",
+  "notify.staleTitle": "LordOS tidak dapat memeriksa semua pembaruan",
   "notify.title": {
     "other": "{count} pembaruan tersedia"
   },
@@ -143,6 +148,7 @@
   },
   "phase.configure": "mengonfigurasi",
   "phase.download": "mengunduh",
+  "phase.driver": "menyiapkan driver, yang bisa memakan waktu beberapa menit",
   "phase.index": "membangun indeks",
   "phase.lists": "mengunduh daftar",
   "phase.remove": "menghapus",

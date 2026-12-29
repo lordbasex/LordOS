@@ -1,0 +1,77 @@
+From: LordOS
+Subject: drv: the firmware's text and every change of a control are for
+ debugging
+
+The firmware's messages went to the kernel's log, which people attach to reports, and can have serial numbers of the camera
+in them. What is worth seeing there is which sensor it is.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_drv.c  | 6 +++---
+ fthd_isp.c  | 5 ++++-
+ fthd_v4l2.c | 2 +-
+ 3 files changed, 8 insertions(+), 5 deletions(-)
+
+diff --git a/fthd_drv.c b/fthd_drv.c
+index 0f7115b..7dae6bc 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -154,11 +154,10 @@ static void terminal_handler(struct fthd_private *dev_priv,
+ 				 struct fw_channel *chan,
+ 				 u32 entry)
+ {
+-	u32 request_size, response_size, address;
++	u32 request_size, address;
+ 	char buf[512];
+ 
+ 	request_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_REQUEST_SIZE);
+-	response_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_RESPONSE_SIZE);
+ 	address = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS) & ~ 3;
+ 
+ 	if (!address || !request_size)
+@@ -167,7 +166,8 @@ static void terminal_handler(struct fthd_private *dev_priv,
+ 	if (request_size > 512)
+ 		request_size = 512;
+ 	FTHD_S2_MEMCPY_FROMIO(buf, address, request_size);
+-	pr_info("FWMSG: %.*s", request_size, buf);
++	/* What it says may have serial numbers of the camera in it */
++	pr_debug("FWMSG: %.*s", (int)request_size, buf);
+ }
+ 
+ static int buf_t2h_handler(struct fthd_private *dev_priv,
+diff --git a/fthd_isp.c b/fthd_isp.c
+index 9dcf739..102a33c 100644
+--- a/fthd_isp.c
++++ b/fthd_isp.c
+@@ -717,7 +717,8 @@ int fthd_isp_cmd_channel_info(struct fthd_private *dev_priv)
+ 	print_hex_dump_bytes("CHINFO ", DUMP_PREFIX_OFFSET, &cmd, sizeof(cmd));
+ 	pr_debug("sensor id: %04x %04x\n", cmd.sensorid0, cmd.sensorid1);
+ 	pr_debug("sensor count: %d\n", cmd.sensor_count);
+-	pr_debug("camera module serial number string: %s\n", cmd.camera_module_serial_number);
++	pr_debug("camera module serial number string: %.*s\n",
++		 (int)sizeof(cmd.camera_module_serial_number), cmd.camera_module_serial_number);
+ 	pr_debug("sensor serial number: %02X%02X%02X%02X%02X%02X%02X%02X\n",
+ 		 cmd.sensor_serial_number[0], cmd.sensor_serial_number[1],
+ 		 cmd.sensor_serial_number[2], cmd.sensor_serial_number[3],
+@@ -726,6 +727,8 @@ int fthd_isp_cmd_channel_info(struct fthd_private *dev_priv)
+ 	dev_priv->sensor_id0 = cmd.sensorid0;
+ 	dev_priv->sensor_id1 = cmd.sensorid1;
+ 	dev_priv->sensor_count = cmd.sensor_count;
++	if (!ret)
++		dev_info(&dev_priv->pdev->dev, "sensor %04x %04x\n", cmd.sensorid0, cmd.sensorid1);
+ 	return ret;
+ }
+ 
+diff --git a/fthd_v4l2.c b/fthd_v4l2.c
+index 5843d42..247cddc 100644
+--- a/fthd_v4l2.c
++++ b/fthd_v4l2.c
+@@ -855,7 +855,7 @@ static int fthd_s_ctrl(struct v4l2_ctrl *ctrl)
+ 	struct fthd_private *dev_priv = container_of(ctrl->handler, struct fthd_private, v4l2_ctrl_handler);
+ 	int ret = -EINVAL;
+ 
+-	pr_info("id = %x, val = %d\n", ctrl->id, ctrl->val);
++	pr_debug("id = %x, val = %d\n", ctrl->id, ctrl->val);
+ 
+ 	switch(ctrl->id) {
+ 	case V4L2_CID_CONTRAST:

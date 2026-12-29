@@ -42,6 +42,10 @@ Em quatro modelos (MacBookPro13,2, 13,3, 14,2 e 14,3, de 2016 e 2017), a Touch B
 
 Na próxima versão, o instalador avisa isso antes de apagar qualquer coisa nesses computadores, oferece primeiro **Ao lado do que existe**, que não mexe nessa partição, e só continua depois de uma confirmação própria. Ainda não foi testado num desses computadores de verdade, então faça um backup antes.
 
+## Som, Bluetooth, Touch Bar e câmera em Macs com Intel (em desenvolvimento)
+
+O Debian não tem um driver para o som de vários Macs com Intel de 2015 a 2019, nem para as teclas da Touch Bar de quatro deles, nem um que sempre inicie o Bluetooth em outros quatro, nem para a câmera FaceTime HD de 15 modelos de 2013 a 2017. Estamos fazendo pacotes opcionais para isso. Eles ainda não estão em nenhuma versão publicada e **não os testamos num Mac de verdade**, só numa máquina virtual com hardware simulado: quem instalar um estará testando, então faça um backup antes e conte para nós como foi. Em qualquer outro computador eles não fazem nada. A câmera também precisa do seu firmware, um arquivo da Apple que o LordOS não tem, não compartilha nem baixa. Os modelos estão em [docs/MAC-DRIVERS.md](https://github.com/lordbasex/LordOS/blob/main/docs/MAC-DRIVERS.md).
+
 ## Windows no mesmo disco
 
 Antes de você escolher, o instalador lê o disco, sem escrever nele, e avisa sobre o que poderia custar dados ou impedir o Windows de iniciar:
@@ -76,5 +80,6 @@ As mesmas opções funcionam sem ninguém no teclado, a partir de um arquivo `lo
 - O Btrfs é instalado sem subvolumes, e ainda não há criptografia do sistema instalado.
 - O redimensionamento do Discos é uma primeira fase: só discos GPT (MBR está planejado), só o fim de uma partição se move, XFS não pode diminuir e FAT não é redimensionado.
 - Por enquanto o Secure Boot precisa estar desligado.
+- Alguns Macs de 2007 a 2015 têm uma placa Wi-Fi Broadcom que precisa do driver fechado da Broadcom. Em desenvolvimento: a ISO vai trazê-lo e o LordOS vai perguntar antes de instalá-lo, só nesses Macs; ainda não foi testado em um Mac real.
 - O aviso para os MacBook Pro com Touch Bar está em desenvolvimento: ainda não está em nenhuma versão lançada e não foi testado num de verdade.
 - A inicialização em computadores de 64 bits com EFI de 32 bits está em desenvolvimento: ainda não está em nenhuma versão lançada e não foi testada num de verdade.

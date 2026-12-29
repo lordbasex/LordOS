@@ -121,9 +121,14 @@
   "manage.restore": "Palauta alkuperäinen",
   "manage.share": "Jaa oma versioni",
   "notify.body": "Avaa Kauppa nähdäksesi ne ja asenna ne, kun haluat.",
+  "notify.clockTitle": "Tarkista tämän tietokoneen kello",
+  "notify.dailyOff": "Voit poistaa tämän käytöstä kohdassa {path}.",
+  "notify.dailyTitle": "LordOS etsii päivityksiä joka päivä",
   "notify.lordosBody": "Katso uudet ominaisuudet ja päivitä Kaupasta ilman uudelleenasennusta.",
   "notify.lordosTitle": "LordOS {version} on saatavilla",
   "notify.open": "Avaa Päivitykset",
+  "notify.staleBody": "Ei täydellistä tarkistusta tämän jälkeen: {date}. Jotkin pakettilähteet eivät vastaa, joten päivityksiä voi puuttua, myös tietoturvapäivityksiä. Tarkista uudelleen Kaupassa, niin näet, mikä epäonnistuu.",
+  "notify.staleTitle": "LordOS ei voi tarkistaa kaikkia päivityksiä",
   "notify.title": {
     "one": "{count} päivitys on saatavilla",
     "other": "{count} päivitystä on saatavilla"
@@ -145,6 +150,7 @@
   },
   "phase.configure": "määritetään",
   "phase.download": "ladataan",
+  "phase.driver": "valmistellaan ajuria, mikä voi kestää useita minuutteja",
   "phase.index": "rakennetaan hakemistoa",
   "phase.lists": "ladataan luetteloita",
   "phase.remove": "poistetaan",

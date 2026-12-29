@@ -121,9 +121,14 @@
   "manage.restore": "Khôi phục bản gốc",
   "manage.share": "Chia sẻ phiên bản của tôi",
   "notify.body": "Mở Cửa hàng để xem và cài khi bạn muốn.",
+  "notify.clockTitle": "Kiểm tra đồng hồ của máy tính này",
+  "notify.dailyOff": "Bạn có thể tắt việc này trong {path}.",
+  "notify.dailyTitle": "LordOS tìm bản cập nhật mỗi ngày",
   "notify.lordosBody": "Xem có gì mới và cập nhật từ Cửa hàng, không cần cài lại.",
   "notify.lordosTitle": "Đã có LordOS {version}",
   "notify.open": "Mở Cập nhật",
+  "notify.staleBody": "Chưa có lần kiểm tra đầy đủ nào kể từ: {date}. Một số nguồn gói không phản hồi, nên có thể thiếu bản cập nhật, kể cả bảo mật. Hãy kiểm tra lại trong Cửa hàng để xem điều gì không thành công.",
+  "notify.staleTitle": "LordOS không thể kiểm tra tất cả bản cập nhật",
   "notify.title": {
     "other": "Có {count} bản cập nhật"
   },
@@ -143,6 +148,7 @@
   },
   "phase.configure": "đang cấu hình",
   "phase.download": "đang tải về",
+  "phase.driver": "đang chuẩn bị một trình điều khiển, có thể mất vài phút",
   "phase.index": "đang tạo chỉ mục",
   "phase.lists": "đang tải danh sách",
   "phase.remove": "đang gỡ",

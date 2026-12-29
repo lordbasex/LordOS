@@ -16,6 +16,7 @@
  * Everything is validated here; none of this runs programs or opens caller paths without validating them. */
 #include "js_hands.h"
 #include "js_vault.h"
+#include "vaultch.h"
 #include "js_brokersecret.h"
 #include "../sec/broker.h"
 #include "js_sys.h"
@@ -138,13 +139,17 @@ static JSValue f_unlock_login(JSContext *c, JSValueConst t, int argc, JSValueCon
     return JS_NewInt32(c, id > 0 ? id : 0);
 }
 
+typedef struct { JSContext *c; JSValue list; } Polled;
+static void polled(uint32_t id, int evt, const char *json, size_t n, void *x) {
+    Polled *p = x;
+    if (!JS_IsObject(p->list)) p->list = JS_NewArray(p->c);
+    vaultch_msg(p->c, p->list, id, evt ? "evt" : "rep", 0, json, n);
+}
 static JSValue f_poll(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
-    char *s = vc_poll();
-    if (!s) return JS_NULL;
-    JSValue r = JS_NewString(c, s);
-    vc_poll_free(s);
-    return r;
+    Polled p = { c, JS_NULL };
+    vc_poll_each(polled, &p);
+    return p.list;
 }
 
 static JSValue f_pending(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -199,7 +204,25 @@ static JSValue f_prompt_done(JSContext *c, JSValueConst t, int argc, JSValueCons
     return JS_UNDEFINED;
 }
 
+/* offer(path) → what the file is, to ask the person about it in Passwords (vplace.h vplace_offer). The shell's only: an isolated or a
+ * Linux app can ask for a file to be opened, as with any other. Never on an agent's input, nor with a remote viewer here */
+static int (*alone_fn)(void);
+void js_vault_set_alone(int (*fn)(void)) { alone_fn = fn; }
+static JSValue f_offer(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    HANDS_GUARD(c);
+    (void)t;
+    if (alone_fn && !alone_fn()) return JS_ParseJSON(c, "{\"why\":\"remote\"}", 16, "<offer>");
+    size_t n = 0;
+    const char *p = argc > 0 && JS_IsString(argv[0]) ? JS_ToCStringLen(c, &n, argv[0]) : NULL;
+    if (!p || strlen(p) != n) { JS_FreeCString(c, p); return js_throw_code(c, "sys.badArgument", NULL); }
+    static char j[3 * PATH_MAX];
+    vplace_offer(p, j, sizeof j);
+    JS_FreeCString(c, p);
+    return JS_ParseJSON(c, j, strlen(j), "<offer>");
+}
+
 static const JSCFunctionListEntry vault_funcs[] = {
+    JS_CFUNC_DEF("offer", 1, f_offer),
     JS_CFUNC_DEF("available", 0, f_available),
     JS_CFUNC_DEF("request", 2, f_request),
     JS_CFUNC_DEF("poll", 0, f_poll),
@@ -229,19 +252,35 @@ void js_vault_register(JSContext *c, JSValue lord) {
  * never sees them. Same lord.vault API as in the shell, except that files are fds the user picked
  * in the system dialog (powerbox): request(json, { fds: [fd…] }). */
 
-static int app_fd = -1;
 static uint32_t app_next = 1;
 static int app_inflight;
-static VwRx app_rx;
+static char *app_list;                       /* the list changed: the event's JSON, handed on by the next poll */
+
+/* { vault: no } of a request's options: the first when it isn't there */
+static unsigned no_arg(JSContext *c, JSValueConst o) {
+    uint32_t no = 0;
+    if (JS_IsObject(o)) { JSValue v = JS_GetPropertyStr(c, o, "vault"); if (JS_IsNumber(v)) JS_ToUint32(c, &no, v); JS_FreeValue(c, v); }
+    return no;
+}
+
+void js_vault_list(const char *json, size_t n) {
+    char *t = malloc(n + 1);
+    if (!t) return;
+    memcpy(t, json, n);
+    t[n] = 0;
+    free(app_list);
+    app_list = t;
+}
 
 static JSValue fa_available(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
-    return JS_NewBool(c, app_fd >= 0);
+    return JS_NewBool(c, vaultch_fd(0) >= 0);
 }
 
 static JSValue fa_request(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
-    if (app_fd < 0) return js_throw_code(c, "vault.unavailable", NULL);
+    int kfd = vaultch_fd(argc > 1 ? no_arg(c, argv[1]) : 0);
+    if (kfd < 0) return js_throw_code(c, "vault.unavailable", NULL);
     if (argc < 1 || !JS_IsString(argv[0])) return js_throw_code(c, "sys.badArgument", NULL);
     size_t len;
     const char *j = JS_ToCStringLen(c, &len, argv[0]);
@@ -266,7 +305,7 @@ static JSValue fa_request(JSContext *c, JSValueConst t, int argc, JSValueConst *
     }
     uint32_t id = app_next++;
     if (app_next > 0x7fffffff) app_next = 1;
-    int r = vw_send(app_fd, VW_REQ, id, j, len, fds, nf);
+    int r = vw_send(kfd, VW_REQ, id, j, len, fds, nf);
     JS_FreeCString(c, j);
     for (int i = 0; i < nf; i++) close(fds[i]);        /* the powerbox fds are spent */
     if (r) return js_throw_code(c, "vault.unavailable", NULL);
@@ -282,7 +321,8 @@ static JSValue fa_request(JSContext *c, JSValueConst t, int argc, JSValueConst *
  * differs, and nothing was sent. */
 static JSValue fa_request_secret(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
-    if (app_fd < 0) return js_throw_code(c, "vault.unavailable", NULL);
+    unsigned vno = argc > 3 ? no_arg(c, argv[3]) : 0;
+    if (vaultch_fd(vno) < 0) return js_throw_code(c, "vault.unavailable", NULL);
     if (argc < 3 || !JS_IsString(argv[0]) || !JS_IsString(argv[1]) || !JS_IsString(argv[2])) return js_throw_code(c, "sys.badArgument", NULL);
     int fds[VW_MAX_FDS], nf = 0;
     if (argc > 3 && JS_IsObject(argv[3])) {
@@ -306,7 +346,7 @@ static JSValue fa_request_secret(JSContext *c, JSValueConst t, int argc, JSValue
     uint32_t id = app_next++;
     if (app_next > 0x7fffffff) app_next = 1;
     char out[128];
-    int st = verb && fields && json ? js_brokersecret_use(verb, fields, id, json, fds, nf, out, sizeof out) : -1;
+    int st = verb && fields && json ? js_brokersecret_use(verb, fields, id, vno, json, fds, nf, out, sizeof out) : -1;
     if (verb) JS_FreeCString(c, verb);
     if (fields) JS_FreeCString(c, fields);
     if (json) JS_FreeCString(c, json);
@@ -319,44 +359,15 @@ static JSValue fa_request_secret(JSContext *c, JSValueConst t, int argc, JSValue
 
 static JSValue fa_poll(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
-    if (app_fd < 0) return JS_NULL;
-    size_t cap = 0, o = 0;
-    char *out = NULL;
-    for (;;) {
-        VMsg m;
-        int r = vw_feed(app_fd, &app_rx, &m, &vw_malloc);
-        if (r == 0) break;
-        if (r < 0) {                                     /* lord-vault went away */
-            close(app_fd);
-            app_fd = -1;
-            static const char crash[] = "{\"id\":0,\"kind\":\"evt\",\"data\":{\"ev\":\"crash\"}}";
-            size_t need = o + sizeof crash + 4;
-            char *nb = realloc(out, need);
-            if (nb) { out = nb; cap = need; o += (size_t)snprintf(out + o, cap - o, "%s%s", o ? "," : "[", crash); }
-            break;
-        }
-        for (int i = 0; i < m.nfds; i++) close(m.fds[i]);
-        if (m.kind == VW_REP && app_inflight > 0) app_inflight--;
-        size_t need = o + m.len + 80;
-        if (need > cap) {
-            size_t nc = cap ? cap * 2 : 4096;
-            while (nc < need) nc *= 2;
-            char *nb = malloc(nc);
-            if (!nb) { vw_msg_free(&m, &vw_malloc); break; }
-            if (out) { memcpy(nb, out, o); explicit_bzero(out, cap); free(out); }
-            out = nb;
-            cap = nc;
-        }
-        o += (size_t)snprintf(out + o, cap - o, "%s{\"id\":%u,\"kind\":\"%s\",\"data\":", o ? "," : "[", m.id, m.kind == VW_EVT ? "evt" : "rep");
-        if (m.len) { memcpy(out + o, m.json, m.len); o += m.len; } else { memcpy(out + o, "{}", 2); o += 2; }
-        out[o++] = '}';
-        vw_msg_free(&m, &vw_malloc);                     /* wipes the text */
+    int reps = 0;
+    JSValue v = vaultch_poll(c, &reps);
+    app_inflight = reps < app_inflight ? app_inflight - reps : 0;
+    if (app_list) {
+        if (!JS_IsObject(v)) v = JS_NewArray(c);
+        vaultch_msg(c, v, 0, "vaults", 0, app_list, strlen(app_list));
+        free(app_list);
+        app_list = NULL;
     }
-    if (!out) return JS_NULL;
-    out[o++] = ']';
-    JSValue v = JS_NewStringLen(c, out, o);
-    explicit_bzero(out, cap);
-    free(out);
     return v;
 }
 
@@ -365,16 +376,19 @@ static JSValue fa_pending(JSContext *c, JSValueConst t, int argc, JSValueConst *
     return JS_NewInt32(c, app_inflight);
 }
 
+static void lock_one(int fd) { if (!vw_send(fd, VW_REQ, app_next++, "{\"op\":\"lock\"}", 13, NULL, 0)) app_inflight++; }
 static JSValue fa_lock(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)c; (void)t; (void)argc; (void)argv;
-    if (app_fd >= 0 && !vw_send(app_fd, VW_REQ, app_next++, "{\"op\":\"lock\"}", 13, NULL, 0)) app_inflight++;
+    vaultch_each(lock_one);
     return JS_UNDEFINED;
 }
 
 static JSValue fa_fido_attach(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
-    (void)t; (void)argc; (void)argv;
+    (void)t;
+    uint32_t no = 0;
     char name[128] = "", err[64] = "";
-    int r = js_broker_vault_fido(name, sizeof name, err, sizeof err);
+    if (argc > 0 && JS_IsNumber(argv[0])) JS_ToUint32(c, &no, argv[0]);
+    int r = js_broker_vault_fido(no, name, sizeof name, err, sizeof err);
     JSValue o = JS_NewObject(c);
     JS_SetPropertyStr(c, o, "ok", JS_NewBool(c, r == 0));
     if (r) JS_SetPropertyStr(c, o, "error", JS_NewString(c, err));
@@ -398,6 +412,52 @@ static JSValue fa_place(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     return v;
 }
 
+/* lord.vault.vaults('list') → { max, vaults: […] } | ('open', no) → { ok } (its requests are lord.vault.request's with { vault: no },
+ * and what comes from it says vault: no) | ('left', no) | ('new', name, color, icon) → { no } | ('set', no, name, color, icon,
+ * typed) | ('remove', no, versions) | ('pipe', from, to) → { no }: the number of the pipe an item goes by (vault/vmove.h) | ('lock') | ('told') → { ok }; ('same', to) | ('copy-of', no) → { no }; ('bring', folder) → a place; or
+ * { error }. The person's vaults, by lord-server (BOP_VAULTS, sec/brokervaults.c) */
+static JSValue fa_vaults(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    char p[1024], err[64] = "";
+    size_t n = 0;
+    for (int i = 0; i < argc && i < 6; i++) {
+        size_t l;
+        const char *s = JS_IsBool(argv[i]) ? NULL : JS_ToCStringLen(c, &l, argv[i]);
+        if (JS_IsBool(argv[i])) { if (n + 2 < sizeof p) { p[n++] = JS_ToBool(c, argv[i]) ? '1' : '0'; p[n++] = 0; } continue; }
+        if (!s) return JS_EXCEPTION;
+        int bad = n + l + 1 > sizeof p || memchr(s, 0, l) != NULL;
+        if (!bad) { memcpy(p + n, s, l + 1); n += l + 1; }
+        JS_FreeCString(c, s);
+        if (bad) return js_throw_code(c, "sys.badArgument", NULL);
+    }
+    if (!n) return js_throw_code(c, "sys.badArgument", NULL);
+    n--;
+    JSValue o = JS_NewObject(c);
+    uint32_t no = 0;
+    int opening = !strcmp(p, "open");
+    if (argc > 1 && (opening || !strcmp(p, "left") || !strcmp(p, "remove"))) JS_ToUint32(c, &no, argv[1]);
+    if (no) vaultch_close(no);                           /* a new one, or none */
+    if (opening) {
+        int k = vaultch_free(), fd = k ? js_broker_rpc_fd(BOP_VAULTS, p, (uint32_t)n, err, sizeof err) : -1;
+        if (fd < 0) { const char *dot = strchr(err, '.'); JS_SetPropertyStr(c, o, "error", JS_NewString(c, !k ? "many" : dot ? dot + 1 : "failed")); return o; }
+        if (vaultch_add(no, fd)) { close(fd); JS_SetPropertyStr(c, o, "error", JS_NewString(c, "failed")); return o; }
+        JS_SetPropertyStr(c, o, "ok", JS_TRUE);
+        return o;
+    }
+    int st = BST_ERROR;
+    char *out = NULL;
+    uint32_t ol = 0;
+    int r = js_broker_rpc(BOP_VAULTS, p, (uint32_t)n, &st, &out, &ol);
+    char *z = r || !out ? NULL : malloc(ol + 1);
+    if (z) { memcpy(z, out, ol); z[ol] = 0; }
+    free(out);
+    if (r || st != BST_OK) JS_SetPropertyStr(c, o, "error", JS_NewString(c, st == BST_DENIED ? "denied" : z && *z ? z : "failed"));
+    else if (!strcmp(p, "list") || !strcmp(p, "bring")) { JS_FreeValue(c, o); o = z ? JS_ParseJSON(c, z, ol, "<vaults>") : JS_NULL; }
+    else { JS_SetPropertyStr(c, o, "ok", JS_TRUE); if (!strcmp(p, "new") || !strcmp(p, "pipe") || !strcmp(p, "same") || !strcmp(p, "copy-of")) JS_SetPropertyStr(c, o, "no", JS_NewInt32(c, z ? atoi(z) : 0)); }
+    free(z);
+    return o;
+}
+
 static JSValue fa_noop(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)c; (void)t; (void)argc; (void)argv; return JS_UNDEFINED; }
 
 static const JSCFunctionListEntry vault_app_funcs[] = {
@@ -409,6 +469,7 @@ static const JSCFunctionListEntry vault_app_funcs[] = {
     JS_CFUNC_DEF("lock", 1, fa_lock),
     JS_CFUNC_DEF("fidoAttach", 1, fa_fido_attach),
     JS_CFUNC_DEF("place", 3, fa_place),
+    JS_CFUNC_DEF("vaults", 6, fa_vaults),
     JS_CFUNC_DEF("promptDone", 2, fa_noop),
 };
 
@@ -468,9 +529,9 @@ void js_vault_register_app(JSContext *c, JSValue lord) {
         JS_SetPropertyStr(c, lord, "keyring", k);
         return;
     }
-    app_fd = atoi(s);
-    if (app_fd <= 2) { app_fd = -1; return; }
-    fcntl(app_fd, F_SETFD, FD_CLOEXEC);
+    int fd = atoi(s);
+    if (fd <= 2 || vaultch_add(0, fd)) return;
+    fcntl(fd, F_SETFD, FD_CLOEXEC);
     unsetenv("LORD_VAULT_FD");
     JSValue o = JS_NewObject(c);
     JS_SetPropertyFunctionList(c, o, vault_app_funcs, sizeof vault_app_funcs / sizeof vault_app_funcs[0]);

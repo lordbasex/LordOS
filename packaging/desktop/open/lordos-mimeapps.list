@@ -64,3 +64,4 @@ text/x-script.python=lordos-editor.desktop;
 text/calendar=lordos-calendar.desktop;
 text/vcard=lordos-contacts.desktop;
 text/x-vcard=lordos-contacts.desktop;
+application/x-keepass2=lordos-passwords.desktop;

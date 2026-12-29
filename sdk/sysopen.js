@@ -25,6 +25,7 @@ import { runsCode } from './runscode.js';
 import { guidePageUrl } from './mailguidemodel.js';
 import { isArchive } from './archive.js';
 import { safesAvailable } from './safenative.js';
+import { openVaultFile, isVaultFile } from './vaultopen.js';
 
 export const revealPath = (path) => wm.open('files', { new: true, args: { path: fs.parent(path), select: fs.basename(path), nonce: Date.now() } });
 export const openFolder = (path) => wm.open('files', { new: true, args: { path, nonce: Date.now() } });
@@ -73,7 +74,9 @@ export function openFileWithApps(path, name, opts = {}) {
   try {
     const def = defaultOpenerId(typeof lord !== 'undefined' && lord.mime ? lord.mime.guess(n) : '');
     const native = nativeOf(def);
+    if (native === 'passwords' && getApp(native)) return openVaultFile(path);      // it asks; it is never given the path
     if (native && getApp(native)) return wm.open(native, { new: true, args: { path } });
+    if (!def && isVaultFile(n) && getApp('passwords')) return openVaultFile(path);      // the older .kdb: Passwords says why it can't
     if (def && lord.apps.launchWith(def.replace(/\.desktop$/, ''), path)) return true;
     // an archive no app is chosen for: Files browses it, as a double click there does (a Linux app's "open the
     // download" comes here through lord-open and the portal)

@@ -21,6 +21,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     copied, or uploaded, all of it. A new one is a few hundred MB long and gets longer while it is filled, up to the maximum chosen, on any disk, also on exFAT and FAT32. Nothing asks for the password
     again, and it is still LUKS2 with ext4, which any Linux opens. A program that writes faster than it grows waits a moment and gets no error; Files asks for the room before it copies (on a stick, for a first piece of it). What it had
     ahead when it closes stays in it, a few hundred MB, and never more than an eighth of what it holds once that is more. The safes there are go on opening as they are.
+    While the disk was still writing the longer file, LordOS's root side was asked for it over and over, also once it had taken all of it; now it isn't (`safe-grow-test`).
     When closing leaves a large free end (a gigabyte, and a fifth of its file) that is said once for that safe, with how much it is and a button for Make It Smaller. When programs wait because its file is being
     made longer, which on a slow stick takes seconds, the desktop goes on and says so ("Making room in …"). On exFAT, FAT32 and NTFS every byte is written twice as it grows, so filling it takes about twice as long as filling the stick.
     If the disk it is on has errors, or a stick is pulled out while it grows, that is said as errors of the disk and not as a lack of space, and a copy or Make It Smaller that was waiting for room ends
@@ -36,8 +37,100 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **The Dock no longer shows up on the other monitor.** With two monitors side by side, the Dock on the edge between them and a window full screen, the whole Dock
+  was drawn on the other monitor, beside its own edge, when it was set never to hide. Now it is just hidden, and comes back when the pointer rests on its own edge.
+  - The same with every way of hiding it, also while it slides: before, part of it crossed to the other monitor for an instant each time it went or came back.
+  - The pointer on the other monitor doesn't bring it any more. Being anywhere past that edge counted as touching it, so the Dock came out over the full-screen window.
+  - In the Flow and Cube styles (Cube's row of apps did it with a monitor below). Classic, Luna and Workspaces, and the menu bars, were right already.
+    Tested on two virtual monitors, not yet on real ones.
+- **LordOS says when updates stop arriving.** On a network that blocks or intercepts HTTPS, or with some of the package servers not answering, the daily check
+  failed every time and said nothing, or ended well with part of the updates missing (GitHub #637).
+  - When more than seven days go by without a check in which every source answered, a notification says so, with the date it is since and a button to the
+    Store, and again each week while it lasts. Checks made by hand or by another account count.
+  - A computer that was off for weeks tries again five minutes later before it says anything, and with the daily check turned off nothing is said.
+  - With the clock set before the last check the daily check never ran, so not even the clock was said. Now it asks, and the clock is.
+  - A set of updates counts as told only if the notification was given: with the Store's denied, it is told once they are allowed again.
+- **An alarm or the timer always has its Stop on the screen while it sounds.** With Clock's notifications denied (in Settings or in the firewall), its style on
+  None, Do Not Disturb on, or four newer notifications over it, it sounded for a minute with nothing to stop it. Only
+  LordOS's own Clock can do this, and only while it sounds: the rest of its notifications, and those of any other app, follow those settings as before. Settings → Notifications says that alarms go on.
+- **A click on an app that is deactivated or not installed always gets an answer,** a short text on the screen when the Store's notifications are
+  denied, without banners or under Do Not Disturb. Before, nothing happened.
+  - Tests of these three: `tests/updates_test.mjs`, `tests/alarms_ring_scene.mjs`, `tests/optional_apps_scene.mjs`.
+- **A newer kernel no longer stops updates on a computer with LordOS Studio's camera.** The camera that Linux apps see uses Debian's
+  `v4l2loopback-dkms`, which is built again for each kernel. Debian 13's version builds up to Linux 6.15 but not on 6.16 or later. Installing
+  Debian's backports kernel (7.3 now) ended half done, and then no update could be installed. This affected every version of
+  `lordos-studio-camera` until 0.8.10.5, only with a kernel from backports.
+  - Now LordOS builds the driver just before Debian's own step, and one that fails is left out of that kernel, so the update goes on.
+    Debian's package isn't changed, and no kernel is ruled out beforehand: what builds today still does.
+  - A computer already stopped halfway finishes the kernel's installation with this update.
+  - The same for `apfs-dkms` (disks in APFS). While one is built, a terminal and the Store say so, and each step of an update that builds
+    them spends an hour on it at most.
+  - One that couldn't be built for another reason (a full disk, no memory, a power cut) isn't given up: it is tried again with the next
+    LordOS update and when its package is installed again, up to three times with the same versions. LordOS says which of the two it was.
+  - It uses only kernel and driver files that belong to the system, never those of a kernel installed from somebody's own folder; when it
+    doesn't prepare a driver for that reason, it says so.
+  - LordOS says what stops working and which kernel to choose in the boot menu to keep it, before the restart. The same notice covers
+    Wi-Fi with Broadcom's driver and disks in APFS, whose drivers are built the same way.
+  - Tested in a Debian 13 system with dkms 3.2.2 and the kernels 6.12.122 and 7.3.8: installing, updating from 0.8.10.5, the driver's
+    newer version, removing. With the headers of 6.13, 6.14 and 6.15 it was only built: the camera's builds on the three, the others up to 6.14. Tests: `tests/dkms_try_test.sh`, `tests/studio_package_test.sh`, `build/dkmsinfo-test`,
+    `tests/driver_kernels_test.mjs`.
+
+- **Cleaning up packages no longer removes the previous kernel, or the one in use.** After an update brought a new kernel, removing any
+  program in the Store, or "remove what is no longer needed", could also take away the kernel in use and the one before it: they came as
+  parts of another package and nothing asked for them any more. Now the one in use and the two newest versions always stay, as in Debian's
+  own tools, each with the flavours it has (real time, cloud); older ones still go, and a kernel removed by its name goes too. When the one
+  in use lacks a driver that LordOS builds, the newest kernel that has it stays as well. In a small `/boot` of its own that wouldn't have
+  room for the next version even without the older ones, the previous one goes too. Removing `linux-headers-amd64` takes the kernels'
+  headers with it. Test: `build/pkg-test`.
+- **Half a second after a window opens, what moves no longer skips frames.** A video or an animation could stop for an instant then, more on a slow
+  computer: a frame came 47 ms late in one of eight tries on a test computer. LordOS was noting down where the window was and what was open, and told
+  some 90 parts of the desktop (the menus, the cube, the keyboard, the widgets…) that the settings had changed, though none of them shows either. Now they aren't told.
+  - Saving the settings is lighter too: they were searched for paths of a safe each time, even with no safe opened since signing in. With 100 KB of settings that took
+    11 to 19 ms on a fast computer. Now it is done only once a safe has been opened, and takes about half as long.
+  - In every theme. Not measured on a Raspberry Pi or on an old laptop.
+- **Passwords: a change of how a vault opens that can't be saved is undone.** With the disk full or read only, a new recovery key, a new password or a way added or taken off was told as
+  failed and stayed in memory, so a later save could write it. It is now put back as it was. And a vault with every place taken says so when there is none for a recovery key.
+- **Passwords: a key is never made without random bytes.** If the system couldn't give any, a recovery key, a generated password, a key file or a vault would have been made with
+  what was in memory at that moment. Linux gives them from the first seconds of starting up, so nobody is known to have met this. Now nothing is made, nothing is written, and it is said; a new
+  recovery key takes the place of today's only once it exists.
+- **Icons left blank until the end of the session on a busy computer:** an SVG icon that lord-media didn't draw within three seconds, because the disk or the processor was busy, was taken for a bad file and never asked for again, also after
+  closing its window and opening it. Now it is asked for again by itself, up to four times over six minutes, and only a file that lord-media refuses is given up at once. A file made to hang it can't keep it busy (docs/MEDIA.md,
+  "SVG icons"; `build/svgicon-test`).
+- **Backups remembers a failure that came before copying anything.** When everything a destination should copy was excluded, or its disk's
+  encryption couldn't be understood, the failure was shown but not saved: after signing out and in again the destination said nothing of it until
+  the next backup. And any failure is now saved before it is shown, not just after.
+- **Some 1,350 symbols that were an empty box are drawn**, in LordOS's apps and in the Terminal: LordOS asked for the second part of Noto's symbols as "Noto Sans Symbols 2" and Debian 13 calls it "Noto Sans Symbols2", so
+  that font was installed and never used. Without the DejaVu fonts it was some 2,200, some of LordOS's own icons among them. It is asked last, so what was drawn before is drawn as it was, in colour too. And up to 256 fonts
+  are used at a time, not 64: with text in more than some sixty scripts on screen, those that came last were boxes (`build/symbols-font-test`).
+- **LordOS always has the DejaVu fonts** (`fonts-dejavu-core`, 2.3 MB): some of its own icons are drawn with them, and were empty boxes on a computer without them. They were only recommended; now the update installs them if they are missing.
 - **半角/全角 on a Japanese keyboard switches the input source (#675)**, as ⌃⌥Space does, over LordOS's apps and Linux ones, with two
   or more input sources. Not tried on a real Japanese keyboard yet.
+- **Passwords says why a PIN isn't taken by a security key that has none.** It said "Wrong PIN."; now it says that the key has no PIN yet.
+- **A PIN typed for a security key that has none is no longer ignored when a safe is made or a key is added.** The safe was made, and the key opened it with a touch alone, without a word: whoever had typed a PIN could think
+  that it was asked for. Now nothing is made, and LordOS says that the key has no PIN yet: leave it empty, or set a PIN on the key first. A key that can't say what it is gives an error instead of
+  being taken for one without a PIN. Safes that are there open as before; to have the PIN asked for, set one on the key, add the key again and remove the old one.
+- **Two programs that change how a safe opens at the same time no longer undo each other's work.** Adding a way takes a second or more, and a way that another program (another session, or
+  `cryptsetup`) added to the same safe meanwhile could be lost, or the new one could, while both had said that all went well; the recovery key still opened it. Now the file is locked while it is changed, the header is
+  looked at again right before each write, and a new way is read once more before anything is removed. If another program has it, nothing is changed and LordOS says "Another program is using the file."
+  Tests: `luks2-test` (each step of a change with another program in it), `safe-srv-test`.
+- **Camera says so when the camera goes away.** With a camera that was taken off, or whose driver gave it up, Camera could stay on the last
+  picture and keep a processor busy. It now says that the camera stopped working. LordOS Studio and the camera for Android go back to their
+  card, as they did with one that was unplugged. Found with a made-up camera in a virtual machine.
+- **Passwords opened twice while it was starting is one window.** Opening it again before its window was there, as two files at once do, started
+  a second one. And in its first screen, in a window narrower than 720 points, the ways to open a file no longer go beyond the edges.
+- **Passwords: importing says what it left out.** An item takes up to 256 fields, 64 attachments of up to 64 MB each, and texts of up to 1 MB. Until now an
+  item with more fields than that, and any attachment over the limits, didn't come in and nothing said so. Now the item comes in with what fits,
+  its one-time code always among it, and the sheet lists what stayed out: each item's name, how many fields or attachments, and why. The same when joining a
+  copy of a vault (`.lvault`), which also says how many items were already there. Items that were in that copy's trash no longer come back as if
+  they hadn't been deleted. And the sheet says before starting that deleted items and earlier versions of an item aren't imported.
+- **Passwords: a vault with too many attachments no longer stops opening.** In LordOS's earlier format (`.lvault`), each attachment has a limit but
+  all of them together had none when saving. With more than about 768 MB of them the vault was saved, and after it was locked it didn't open
+  again. Now the attachments of one vault can add up to 512 MB. One more says it is too big and isn't added, and everything else goes on being saved.
+  A vault this happened to opens with this version: take attachments out until they are under 512 MB. Nothing in it is lost. And
+  LordOS reads the list of items back before writing it, so what couldn't be opened again is never saved. A `.kdbx` never had this fault.
+- **Passwords: the wrong security key no longer loses a try of its PIN.** In a vault that opens with a key and its PIN, plugging in another
+  key sent it that PIN. The key took it for a wrong one of its own and used up one of its eight tries. Now the key is asked first
+  whether it is this vault's, which needs no touch and no PIN, and if it isn't it is never given the PIN.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
   open files 0.3 s after any program opens or closes one, and every 3 s while it is in use, a video call for example. It did so on the thread that
   draws: 26 ms each time on a fast desktop with some 800 processes. It has a thread of its own now; what the indicator shows is the
@@ -77,6 +170,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **Passwords: a `.kdbx` keeps attachments that no item uses,** and says when its key last changed: 0.8.10.5 wrote that date only when it
   made the file, so a program set to ask for a new password every so often counted from then. Tests: `build/kdbxw-test`, `build/kdbxmerge-test`,
   `build/vkdbx-test`.
+- **Japanese: loanwords, and the words around them** (#537, #697, started by yokotato). SKK's dictionary has few loanwords, and a phrase with one was cut into pieces: めーるです gave
+  目〜縷です. Now it gives メールです.
+  - A reading with ー, ゔ or a small ぁぃぅぇぉ that the dictionary doesn't have is one word, in katakana. The particles and endings around it stay out of it: メールの名前, このメール, コピーして.
+    A whole reading nothing is known of is offered in katakana too (アプリ).
+  - Auxiliaries and endings stay in hiragana: ていく, てしまう, てほしい, なければ, ながら, たり, たら, なら, ても… Where a noun or a verb is meant they still are one: 奈良に, 鱈を, 足りない, 手も足も.
+  - A verb before て, た, ない and たい is read as a verb: 教えてください (it was 押絵てください), 食べない, 起きて (it was 起き手).
+  - A word in the dictionary, or chosen before, still comes first: 珈琲です, and 奈良 after a noun once it was chosen there.
+  - Of 481 everyday phrases written for this, 109 came out right before and 261 now, with none of the 109 lost. On another 304 phrases, written afterwards and never used to tune it, 78 came out
+    right before and 101 now: whole sentences still often need a candidate picked by hand. 1,452 of 1,574 loanwords with a particle or an ending, taken from Debian's own Japanese translations, and none
+    before. Word frequencies are still missing, so 昨日 is still 機能 first. Tests: `build/ime-phrase-test` (new), `server/tests/ime-ja.txt`, and both sets of phrases in
+    `server/tests/ime-ja-sets.txt`.
+- **Japanese: a long phrase no longer loses its end.** With more than 24 words in a phrase, what followed was one piece, cut at 31 kana when it was longer; so was a piece made longer than that with Shift+→, with half a character at the
+  end. What follows the 24th word now stays in hiragana, whole.
 
 ### Added
 
@@ -88,6 +194,29 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### In development
 
+- **Wi-Fi with Broadcom's own driver, on the computers that need it.** Forty-seven models from 2007 to 2015 with a BCM4321, BCM4322,
+  BCM4331 or BCM4360 card have no Wi-Fi in LordOS as it is installed. LordOS recognises them and asks, once: the driver is closed, its last
+  version is from 2015, and it has two security flaws from 2019 (CVE-2019-9501 and CVE-2019-9502) with no fix that we found. "Not Now"
+  is the default. The Store keeps the card to install it later or remove it.
+  - **Without Internet:** the PC ISO carries the driver and what builds it, about 78 MB, stored and not installed. No other computer
+    gets it, not even stored: the installer deletes it there.
+  - **It never replaces a driver that works:** the exact model and its card must both be in the list.
+  - If it can't be installed, LordOS says why (no Internet, no room, another program installing, no driver for this version of Linux) and
+    what was undone: what it brought is removed again, and a package that had to be updated stays updated.
+  - The Store's card says what is so for the version of Linux in use: a restart is missing, which version to start instead, or that it
+    can be prepared again. When Debian no longer has what that version needs, it says to update and restart first.
+  - Only the person can answer, with this computer's own keyboard or mouse: neither an AI agent nor somebody connected from another
+    computer. While somebody is connected, or the screen is shared, it waits.
+  - "Prepare Driver", for a version of Linux it wasn't built for, never touches the driver of the other versions. If a package has to be
+    installed for that, or the driver's own installation was cut short and has to be finished, it asks first and says what is installed. Without that
+    question root installs nothing: the button then sends another word, which only builds.
+  - After a power cut in the middle of the installation, the next try goes on from what is there, without Internet when nothing is missing. If
+    it can't be built in the end, the driver is taken out, with what that try brought: the packages of the one that was cut may be in use for
+    something else by then, so they stay and that is said. A package that was there before, or that somebody installs meanwhile, is never
+    taken out.
+  - Installing LordOS on the disk takes the driver along.
+  - *Not tried on a real computer of the list yet.* Tests: `build/macwifi-test` (112 models), `build/macwifi-act-test`,
+    `build/macwifi-carry-test`, `tests/macwifi_model_test.mjs`, `tests/mac_wifi_scene`. See docs/PACKAGES.md.
 - **Each app's microphone and camera, chosen in its Settings window.** Voice Recorder had one; Camera, Screenshots and LordOS Studio
   have one too now, all with the same piece (`sdk/sourcepicker.jsx`, its rules in `sdk/sourcemodel.js`), and Personal Voice shows it in
   its sheet. The first entry is the automatic one and says what it is now: "The system's (now: …)", "Automatic (now: …)".
@@ -199,18 +328,98 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - In all 36 languages. Not in this change: a local archive, and choosing what to sync on the accounts that don't offer it yet.
     There is no "unsubscribe from everything": each press contacts one server.
 
-- **Drivers that Debian doesn't have for some Intel laptops and all-in-ones of 2016 to 2019** (docs/MAC-DRIVERS.md has the models).
+- **Drivers that Debian doesn't have for some Intel laptops and all-in-ones of 2013 to 2019** (docs/MAC-DRIVERS.md has the models).
   Nobody has tested them on one of those computers yet.
   - `lordos-mac-audio`: sound on 11 models (CS8409 chip), from the snd_hda_macbookpro project. It is built only for kernels whose
     private sound structures are known to be the ones it was written for.
+  - `lordos-mac-audio12`: sound on the three 12-inch laptops of 2015 to 2017 (CS4208 chip). Headphones and internal microphone on the
+    three; speakers only on the one of 2015, from Shih-Yuan Lee's kernel patch, which two owners report working. The driver holds them to half
+    of full scale, cuts what is under 180 Hz, keeps the amplifiers off unless something plays and checks that they went off; the desktop adds
+    a limiter and a low first volume. The speakers of the other two stay off until somebody knows how their amplifiers behave. No other
+    computer's sound changes.
   - `lordos-mac-bluetooth`: Bluetooth on 4 models where it is missing after many starts. It starts the chip in another order, and
     tries again when it doesn't answer.
   - `lordos-mac-touchbar`: the keys of the touch strip above the keyboard on 4 models: Escape, F1-F12, brightness, keyboard light,
     player and volume. No fingerprint reader. It needs the EFI partition the computer came with.
+  - `lordos-mac-camera`: the camera of 15 laptops of 2013 to 2017, from the facetimehd project, with 30 corrections. In our
+    tests with a made-up camera it no longer writes in memory that was given back to the computer, one that doesn't obey is
+    switched off and has to be reset before it is used again, what it sends is checked, and it may go away or fail after sleep
+    without taking the computer along. Nobody knows yet how a real one takes it: `docs/MAC-DRIVERS.md` lists what only an owner
+    can tell, and what to do if the computer freezes. It works only with the maker's own firmware, which LordOS doesn't have and
+    doesn't download: without that file nothing is loaded. `apple-file.sh` checks and unpacks one that you already have. Tested
+    with a made-up camera in a virtual machine: `tests/macdrv/camera.sh`, `tests/mac_camera_file_test.sh`.
   - `lordos-mac` installs them all. DKMS builds them from what is in the packages; nothing is downloaded.
   - Each driver is loaded only on the models in its list. On any other computer it isn't even tried, and none of Debian's drivers is
-    replaced. If one can't be built for a new kernel, the kernel is installed all the same.
+    replaced. If one can't be built for a new kernel, the kernel is installed all the same. An upgrade that is interrupted leaves the
+    driver that there was.
+  - The files of other projects that LordOS changes say so, with the date, and the packages have the patches.
 
+- **Several vaults in Passwords** (docs/PASSWORDS-VAULTS.md). *File → Add a Vault…* makes a new one, opens a `.kdbx` there is
+  already, or imports into a new one. Each is a file of its own, with its own password, keys and auto-lock clock.
+  - **At the start** there is a button for each, with its name, colour and icon, and whether it is open, locked, or its disk or
+    file isn't there. Arrows, Return, a digit or typing its name open one. In the window, a pop-up over the search goes from one to
+    another, and *Lock All* (❖⇧L) locks them together. Up to 16 in the list and 8 open at once.
+  - **With one vault nothing changes**: the menu item is all there is to see, nothing new is written, and its file isn't touched.
+    Going back to 0.8.10.5 and coming again was tried with that version's own programs, with `.kdbx` and `.lvault` vaults.
+  - **Adding a file changes nothing in it.** One loose in the home folder can be moved, as it is, to the vaults' folder. The same file
+    twice opens the one listed. *Remove from the List…* never deletes the file. The earlier versions that LordOS keeps can be removed too, but only with the
+    file within reach: without it they may be the last copies. A vault that is added again finds the changes and versions that were kept of it. If its
+    file never said which vault it is and has changed since, Passwords asks before joining those changes: it may be a copy. Joining them deletes nothing: what
+    differs, or was deleted in one of the two, is asked.
+  - ***Vault from before*, in Settings,** can be deleted when LordOS knows which file was made from it. If it doesn't, it stays, with *Go Back…*, and Settings
+    says why. If one leaves the list because another vault is where its file was, the start says which and how to have it back.
+  - **Inside**, each open vault is a `lord-vault` process of its own that can't reach another's folder, the session keyring or the bus.
+    Hands, Alma and other apps get nothing, not even a name.
+  - **Each vault's settings.** *Settings of the Vaults…*, in the pop-up over the search, has the name, colour and icon of each, and a button for its own settings
+    (keys, file, preferences). With the vault open, name, colour and icon go in its file, where the other programs show the name, and other computers with the
+    same file follow. With it locked, the row says to open it first. Only that writes them: seeing or adding a vault never does.
+  - **A 3.1 file says why** it can't have a security key or a recovery key, with *Convert…* beside it.
+  - A security key for several vaults is added in each, with its own touch; taking it out of one does nothing in another.
+  - Fixed on the way: in a narrow window, the row with the ways to unlock was wider than the window.
+  - **Files knows a `.kdbx`:** its own icon and kind (*Password vault*), and a double click no longer opens it in TextEdit but in
+    Passwords (below).
+  - **Move an item to another vault.** *Move to Another Vault…*, in the item and in the right-click menu of the list; Ctrl or Shift picks
+    several. It can be moved or copied, and a locked vault is opened right there with its own password. Its attachments, history,
+    one-time codes and passkeys go with it. It is deleted from the first only after the other has saved it and read it back. If
+    something cuts it halfway it may be in both, never in none, and Passwords says so. It also says when the other vault asks for less.
+    A vault in LordOS's earlier format can't hold a passkey, an icon or another program's data: Passwords says which before moving
+    anything, and offers a copy without them. If other items take a field from the one that goes (`{REF:…}`, which other programs write), it says which before
+    moving it.
+  - **A file that is a copy of a vault in the list** is recognised when adding it, and Passwords offers to join it instead.
+  - A real security key in two vaults hasn't been tried.
+- **A `.kdbx` with two entries that share an identifier** (another program's mistake) shows both in Passwords, and each one is changed, moved or deleted by itself.
+- **A double click on a `.kdbx` opens it in Passwords.** From Files, the desktop, a search, *Open With* or a Linux program. If that vault is
+  in the list, it comes to the front. If not, Passwords asks whether to add it, with a name (the file's, to begin with), where it is,
+  and that adding it changes nothing in it. It is added only when its own password or key opens it. An empty or damaged file, one in the older
+  `.kdb` format or one in a place a vault can't be in says why.
+  - **Settings → Default Apps → Passwords** chooses what opens these files: Passwords, also with another password manager installed, or that one.
+  - Opening a file only asks. A program, an AI agent or someone who sees the screen from another computer can't answer, and
+    Passwords never gets the file's path.
+- **Notification settings for all the apps at once** (#690). Settings → Notifications has a new section, "All apps at once": allow,
+  alert style or sound, chosen once for every app in the list. Until now it was one app at a time.
+  - **Before it changes anything** it says which apps change and how many, with Cancel and Change. After it, Undo gives every app
+    back what it had, except an app changed again since.
+  - Only the setting chosen changes; the others of each app stay. A web app told to use its own sound keeps it, and the page
+    says so; None silences it too. An app that notifies for the first time later starts with the default settings, as before.
+  - Deny, or the style None, for all says that LordOS's own warnings won't show up either (security, updates, failed backups, a low battery), and that Clock's
+    alarms go on.
+  - An AI agent can't press Change or Undo for those two, nor the switch and the style in the rows of the apps those warnings come from: only the person can.
+  - The page now says what "Default" is: LordOS's usual sound, the same in every app. Another one is chosen for all or per app.
+  - "Show on lock screen" is shown but can't be changed, as in each app: the lock screen doesn't show notifications yet.
+  - Tests: `tests/notify_all_test.mjs`, `tests/notify_final_scene.mjs`, and `tests/settings_notify_all_scene` in every official theme, in Spanish, German and Arabic.
+- **Debian's packages come over HTTPS** (GitHub #637, reported by a user). The signatures already decided what is installed; HTTPS keeps
+  anyone on the network from reading which packages a computer downloads.
+  - **New systems:** the PC ISO, the systems installed from it and the Raspberry Pi image have Debian's sources as `https://`, and
+    Raspberry Pi's own too.
+  - **Systems already installed:** the update changes only the files that are, whole, what LordOS wrote, only if every list answers over HTTPS at
+    that moment, and keeps the old ones in `/var/lib/lordos/sources-http/`. A mirror, a cache, a line of yours, or a proxy or
+    certificates of its own set up in apt: nothing changes. The new file is on the disk before it takes the old one's place, so a power cut leaves one of the two whole. If HTTPS doesn't answer during the update, the sources stay on HTTP and go on working; it isn't tried again later
+    (docs/UPDATES.md, "Debian's sources over HTTPS", says how to do it by hand).
+  - **A wrong clock is said.** With the wrong date no certificate can be checked (a Raspberry Pi has no clock battery). The Store now says what
+    time the clock shows and where to set it, instead of only "No package source could be verified". The daily check tries again five
+    minutes later, then says so once, and goes on trying every hour.
+- **The first start says that LordOS looks for updates every day,** that it only tells you, and where to turn it off: a notification with
+  a button to Store → Updates (GitHub #637).
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
   Android has a "Network" row with the same advice.

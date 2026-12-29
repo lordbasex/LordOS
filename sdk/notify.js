@@ -5,6 +5,7 @@
 //                       sound: true, sticky: false, timeout: 6000, whole: false })      whole: the banner shows a long body from the start
 //   dismissNotification(id)
 //   updateNotification(id, { title, body, actions, defaultAction, progress, sticky }, { reshow })   a running job's notification
+//   notifyRinging({ … as notify })   what rings until it is stopped (sdk/alarms.js), always on the screen; below
 //   useNotifications() → the banners on screen; notifyHistory (store) → this session's notifications
 //
 // <NotificationBanner /> is mounted by startShell, so it shows with any theme: at the top, on the
@@ -60,6 +61,11 @@ export function setAppNotifyPrefs(app, patch) {
     return { ...s, notifications: { ...p, apps: { ...p.apps, [app]: { ...(p.apps[app] || {}), ...patch } } } };
   });
 }
+// Settings → Notifications → All apps at once: f(apps) gives the new per-app settings, in one write. Packages' "allow"
+// isn't here: it is their permission (setAppNotifyPrefs).
+export function setNotifyApps(f) {
+  settings.set((s) => { const p = notifyPrefs(s); return { ...s, notifications: { ...p, apps: f(p.apps) } }; });
+}
 export function dndActive(now = new Date(), s = settings.get()) {
   const p = notifyPrefs(s);
   if (p.dnd === true || (typeof p.dnd === 'number' && now.getTime() < p.dnd)) return true;
@@ -87,21 +93,48 @@ function fwNotifyBlocked(app) {
   } catch (e) { return false; }
 }
 
+// Is it on the screen? notify() gives an id also when it only went to the centre (Do Not Disturb, style None), and 0 when
+// it was denied: what answers a click (sdk/optionalapps.js) says it another way then.
+export const onScreen = (id) => notifications.get().some((n) => n.id === id);
+
 const progressOf = (p) => (typeof p === 'number' && Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : null);
 
-export function notify({ app = '', title = '', body = '', actions = [], defaultAction = null, sound: withSound = true, sticky = false, timeout = 6000, onClose, label = '', icon = null, progress = null, whole = false } = {}) {
+// The banners on screen, newest first: the oldest ones go when there are too many, never one that rings.
+function capped(list) {
+  let room = MAX_SHOWN - list.filter((n) => n.ringing).length;
+  return list.filter((n) => n.ringing || room-- > 0);
+}
+
+export const notify = (opts) => deliver(opts, false);
+
+// An alarm or the timer, which sound until they are stopped: the banner with their Stop is shown also with the app's
+// notifications denied (Settings or the firewall), its style None or Do Not Disturb, or the sound would go on with nothing to
+// stop it. The person set the alarm, so it isn't silenced either. Only for sdk/alarms.js, and always as Clock: it isn't in the
+// SDK's exports, nor something notify() can be asked for, and a theme or another app can't reach it.
+export const notifyRinging = (opts) => deliver({ ...opts, app: 'clock' }, true);
+// It stopped sounding by itself: from here it is a notification like any other, so what those settings hide goes.
+export function ringingOver(id) {
+  const n = notifications.get().find((x) => x.id === id);
+  if (!n?.ringing) return;
+  if (n.hidden) dismissNotification(id, 'expired');
+  else notifications.set((l) => l.map((x) => (x.id === id ? { ...x, ringing: false } : x)));
+}
+
+function deliver({ app = '', title = '', body = '', actions = [], defaultAction = null, sound: withSound = true, sticky = false, timeout = 6000, onClose, label = '', icon = null, progress = null, whole = false } = {}, ringing) {
   app = String(app);
   const ap = appNotifyPrefs(app);
   remember(app);
-  if (!ap.allow || fwNotifyBlocked(app)) return 0;          // not delivered at all
+  const denied = !ap.allow || fwNotifyBlocked(app);
+  if (denied && !ringing) return 0;          // not delivered at all
+  const hidden = denied || dndActive() || ap.style === 'none';
   const id = seq++;
   const n = { id, app, label: String(label), Icon: typeof icon === 'function' ? icon : null, title: String(title), body: String(body), actions: Array.isArray(actions) ? actions.slice(0, 3) : [],
     defaultAction: defaultAction && typeof defaultAction.run === 'function' ? defaultAction : null,
-    sticky: !!sticky || ap.style === 'alert', time: Date.now(), onClose, progress: progressOf(progress), timeout, whole: !!whole };
-  notifyHistory.set((l) => [{ id, app: n.app, label: n.label, Icon: n.Icon, title: n.title, body: n.body, time: n.time, actions: n.actions, defaultAction: n.defaultAction, progress: n.progress }, ...l].slice(0, HISTORY));
+    sticky: !!sticky || ap.style === 'alert', time: Date.now(), onClose, progress: progressOf(progress), timeout, whole: !!whole, ringing, hidden };
+  if (!denied) notifyHistory.set((l) => [{ id, app: n.app, label: n.label, Icon: n.Icon, title: n.title, body: n.body, time: n.time, actions: n.actions, defaultAction: n.defaultAction, progress: n.progress }, ...l].slice(0, HISTORY));
   // Do Not Disturb or "no banner": kept in the history only, without a sound
-  if (dndActive() || ap.style === 'none') return id;
-  notifications.set((l) => [n, ...l].slice(0, MAX_SHOWN));
+  if (hidden && !ringing) return id;
+  notifications.set((l) => capped([n, ...l]));
   const tone = toneOf(ap.sound);
   if (withSound && tone) sound.play(tone);
   // its time is up: the banner goes, the notification stays in the centre with its buttons ('expired', not 'closed')
@@ -136,7 +169,7 @@ export function updateNotification(id, patch = {}, { reshow = false } = {}) {
     const ap = appNotifyPrefs(inHistory.app);
     if (dndActive() || ap.style === 'none') return false;
     shown = { ...fix(inHistory), sticky: !!patch.sticky || ap.style === 'alert', time: Date.now(), timeout: 6000 };
-    notifications.set((l) => [shown, ...l].slice(0, MAX_SHOWN));
+    notifications.set((l) => capped([shown, ...l]));
   } else return false;
   clearTimeout(timers.get(id));
   timers.delete(id);

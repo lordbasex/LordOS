@@ -153,6 +153,7 @@
   "err.other-key": "Kunci keselamatan ini tidak membuka peti besi ini.",
   "err.pin": "PIN kunci keselamatan salah.",
   "err.pin-needed": "Kunci keselamatan ini mempunyai PIN. Taipkannya dan cuba lagi.",
+  "err.pin-unset": "Kunci keselamatan ini belum mempunyai PIN. Biarkan PIN kosong, atau tetapkan PIN pada kunci dahulu.",
   "err.pin-locked": "Kunci keselamatan telah berkunci selepas terlalu banyak PIN salah. Buka peti besi dengan cara lain.",
   "err.no-key": "Tiada kunci keselamatan dipasangkan.",
   "err.no-touch": "Kunci keselamatan tidak disentuh tepat pada masanya. Cuba lagi.",

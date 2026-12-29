@@ -153,6 +153,7 @@
   "err.other-key": "Esta llave de seguridad no abre esta caja fuerte.",
   "err.pin": "El PIN de la llave de seguridad no es correcto.",
   "err.pin-needed": "Esta llave de seguridad tiene un PIN. Escríbelo y prueba de nuevo.",
+  "err.pin-unset": "Esta llave de seguridad todavía no tiene PIN. Deja el PIN vacío o ponle primero un PIN a la llave.",
   "err.pin-locked": "La llave de seguridad se bloqueó por demasiados PIN incorrectos. Abre la caja fuerte de otra forma.",
   "err.no-key": "No hay ninguna llave de seguridad enchufada.",
   "err.no-touch": "No se tocó la llave de seguridad a tiempo. Prueba de nuevo.",

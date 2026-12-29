@@ -6,6 +6,7 @@
 //   await admin.run('locale-gen', 'pt_BR.UTF-8', (line) => showProgress(line))
 //   await admin.sent(lord.users.setPassword(name, h1, h2, h0))   // a request a native sent itself (secret fields)
 //   const off = admin.onEvent((text) => ...)    // unsolicited notices: "net link eth0 up"...
+//   admin.onAnswer((action, ok, text) => ...)   // how every request of this process ended, whoever made it (not its argument)
 //
 // An ERR reply is a code line (server/src/errcode.h): the promise rejects with an Error whose
 // message is already translated (t('errors.<code>')) and that carries .code and .params. OK and
@@ -17,6 +18,7 @@ import { onDisk } from './savesmodel.js';
 
 const pending = new Map();              // id → { action, arg, onLog, resolve, reject }
 const eventListeners = new Set();
+const answerListeners = new Set();
 // The most recent visible action (to show progress): { action, arg, log: [] } or null.
 export const adminBusy = createStore(null);
 
@@ -44,6 +46,7 @@ globalThis.__lordAdmin = (id, kind, text) => {
   }
   pending.delete(id);
   refreshBusy();
+  for (const fn of answerListeners) { try { fn(p.action, kind === 'OK', text); } catch (e) { console.log(`admin.onAnswer: ${e}`); } }
   if (kind === 'OK') p.resolve(text); else p.reject(codeError(text));
 };
 
@@ -78,5 +81,6 @@ export const admin = {
     });
   },
   onEvent(fn) { eventListeners.add(fn); return () => eventListeners.delete(fn); },
+  onAnswer(fn) { answerListeners.add(fn); return () => answerListeners.delete(fn); },
   busy: adminBusy,
 };

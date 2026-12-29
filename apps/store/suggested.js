@@ -6,7 +6,7 @@ import { createElement as h, useEffect, useState } from 'react';
 import {
   View, Text, Button, EmptyState, useTheme, useStore, admin, typeScale, spacing, t, direction,
   suggestions, refreshSuggestions, reevaluateSuggestions, dismissSuggestion, markSuggestionsSeen,
-  fanCase, session,
+  fanCase, session, macWifi, MacWifiCard,
 } from '@lordos/sdk';
 
 // ---- drawn glyphs (monochrome on a tinted tile) ----
@@ -204,16 +204,18 @@ export function Suggested({ deb, page }) {
   const th = useTheme();
   const { list, fixture, ready } = useStore(suggestions);
   const gen = useStore(deb.state, (s) => s.gen);
+  const mac = useStore(macWifi, (s) => s.match);       // Broadcom's Wi-Fi driver, on the Macs that need it
   useEffect(() => { if (!suggestions.get().ready) refreshSuggestions(); }, []);
   useEffect(() => { if (ready) markSuggestionsSeen(list); }, [ready, list]);
   useEffect(() => { if (gen) reevaluateSuggestions(); }, [gen]);     // installed or removed something
-  if (page && ready && !list.length) return h(EmptyState, { mascot: 'celebrate', title: t('store.suggest.none'), hint: t('store.suggest.subtitle'), style: { minHeight: 320 } });
-  if (!ready || !list.length) return null;
+  if (page && ready && !list.length && !mac) return h(EmptyState, { mascot: 'celebrate', title: t('store.suggest.none'), hint: t('store.suggest.subtitle'), style: { minHeight: 320 } });
+  if (!mac && (!ready || !list.length)) return null;
   return h(View, { style: { gap: spacing.s, marginBottom: spacing.s } },
     h(View, { style: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.s, flexWrap: 'wrap' } },
       page ? null : h(Text, { style: { fontSize: typeScale.title, fontWeight: 600, color: th.text, textAlign: 'start' } }, t('store.suggest.title')),
       fixture ? h(View, { style: { paddingHorizontal: 8, height: 20, borderRadius: 10, justifyContent: 'center', backgroundColor: '#ff453a' } },
         h(Text, { style: { fontSize: 11, fontWeight: 700, color: '#fff' } }, t('store.suggest.fixture'))) : null),
     h(Text, { style: { fontSize: typeScale.callout, color: th.textDim, lineHeight: 1.4, textAlign: 'start', marginBottom: 2 } }, t('store.suggest.subtitle')),
+    mac ? h(MacWifiCard, { key: 'mac-wifi', glyph: h(Glyph, { kind: 'wifi' }), boxStyle: deb.boxStyle }) : null,
     ...list.map((s) => h(Card, { key: s.id, s, deb })));
 }

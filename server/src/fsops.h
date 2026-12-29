@@ -21,7 +21,7 @@ int  fsops_vault_file_in(const char *real);    /* real is, or holds, the vault's
  * vault's file and the one that holds the one from before. The folder, whatever else is in it: each save puts another file in
  * the place of the vault, and nothing put over a file lasts longer than that; nor is there a list of names to fill. How many;
  * -1: one of them can't be closed, and the app isn't started. */
-int  fsops_vault_cover(const char *home, char out[2][4096]);
+int  fsops_vault_cover(const char *home, char (*out)[4096]);          /* out: FSOPS_VAULTS of them */
 void fsops_vault_open(int dirfd);              /* the folder lord-vault is about to get; -1: none */
 int  fsops_secret(const char *real);           /* lord-server's own secrets, refused for both read and copy: vault, Hands' state, the IME's learned words */
 int  fsops_readable(const char *real);         /* (0.8.5) read-only: the whole tree but /proc, /sys, /dev, /run */
@@ -35,8 +35,16 @@ int  fsops_protected_below(const char *real);  /* a protected path lies strictly
  * person keeps it, and the one from before a conversion. Out of every root (fsops_allowed): no app of LordOS's reads,
  * changes, moves or deletes it, and no folder that holds it is renamed or lent (fsops_protected_below, _resolved). Other
  * processes that use these rules (lordos-machines, lord-clean) read the place by themselves (fsops_init). */
-enum { FSOPS_PF_TERMINAL, FSOPS_PF_TERMINAL_CUSTOM, FSOPS_PF_SETTINGS, FSOPS_PF_XAUTH, FSOPS_PF_VAULT, FSOPS_PF_VAULT_OLD, FSOPS_PF_COUNT };
+enum { FSOPS_PF_TERMINAL, FSOPS_PF_TERMINAL_CUSTOM, FSOPS_PF_SETTINGS, FSOPS_PF_XAUTH, FSOPS_PF_VAULT, FSOPS_PF_VAULT_OLD, FSOPS_PF_VAULT_MORE, FSOPS_PF_COUNT = FSOPS_PF_VAULT_MORE + 15 };
+/* FSOPS_PF_VAULT_MORE and the 14 after it: the other vaults of the list, one each (docs/PASSWORDS-VAULTS.md; 16 in all, vault/vlist.h).
+ * Only fsops_protect_vault writes them: which one is whose is known here and nowhere else, by the vault's number. */
+#define FSOPS_VAULTS (FSOPS_PF_COUNT - FSOPS_PF_VAULT)
 void fsops_protect_file(int slot, const char *real);
+/* The file of that vault of the list (1 and on), from now on; "" when it is out of the list. -1: there is no room for one more, and
+ * nothing changed */
+int fsops_protect_vault(unsigned no, const char *real);
+/* Out of the protection, those that aren't any of these */
+void fsops_protect_vaults_only(const unsigned *no, int n);
 /* real is, lies under or holds a protected path, each protected path resolved first (links followed): for folders
  * handed to something outside lord.fs (a machine's writable share) */
 int  fsops_protected_resolved(const char *real);

@@ -73,7 +73,7 @@ int uevent_parse(const char *buf, int len) {
             const char *v = s + 10;
             seen = 1;
             kind = !strcmp(v, "drm") ? UEV_DRM : !strcmp(v, "power_supply") ? UEV_POWER : !strcmp(v, "backlight") ? UEV_BACKLIGHT
-                 : !strcmp(v, "video4linux") ? UEV_VIDEO : 0;
+                 : !strcmp(v, "video4linux") ? UEV_VIDEO : !strcmp(v, "hidraw") ? UEV_HIDRAW : 0;
         } else if (n > 8 && !strncmp(s, "DEVNAME=", 8)) {
             if (n > 12 && !strncmp(s + 8, "dri/", 4)) card_name = card_at(s + 12, s + n);
         } else if (n > 8 && !strncmp(s, "DEVPATH=", 8)) card_path = card_of_path(s + 8, s + n);

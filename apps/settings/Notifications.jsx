@@ -2,16 +2,19 @@
 // allow, style (none / banners / alerts), sound and lock screen. Packages (.lpk) use the sandbox's
 // "notifications" permission for "allow", the same switch as Privacy & Security. Linux apps notify
 // through org.freedesktop.Notifications (server/src/hw/notifyd.c). See docs/SETTINGS.md.
-// Sound: Default, None or one of LordOS's sounds (sdk/notifytones.js), heard when chosen. A web app's row
+// Sound: Default, None or one of LordOS's sounds (sdk/notifytones.js), heard when chosen.
+// All apps at once (GitHub #690, notifyallmodel.js): one setting for every app in the list, said before it is applied (which
+// apps and how many) and with Undo after; the other settings of each app stay. A web app's row
 // (lordos-web.<app>) shows its Notification sound from Settings → Web apps (the registry's notifySound, one choice for
 // both pages) and, when LordOS's sound plays, which one.
 import {
   View, Text, useTheme, useLocale, useSettings, Toggle, Segmented, Button, useStore, permsRev, packages, getApp, appName, useLauncherApps,
-  notifyPrefs, appNotifyPrefs, setAppNotifyPrefs, dndActive, notify, direction,
+  notifyPrefs, appNotifyPrefs, setAppNotifyPrefs, setNotifyApps, dndActive, perms, createStore, spacing, typeScale, notify, direction,
   useWebApps, webAppIcon, webAppCall, webAppsModel as M, notifyTones as N, sound, errorText,
 } from '@lordos/sdk';
 import { useState } from 'react';
-import { GroupBox, SettingRow, PopUp, Note, Stack, TimeField } from './ui.jsx';
+import { GroupBox, SettingRow, PopUp, Stack, TimeField, Actions, tint } from './ui.jsx';
+import * as All from './notifyallmodel.js';
 import { compareNames } from '../../sdk/collate.js';
 
 // Apps that can notify: the ones that already did, LordOS apps that use notifications and packages
@@ -36,6 +39,8 @@ function AppRow({ id, name, app, linux, web, tr }) {
   const webSound = web ? M.notifySoundOf(web) : null;
   const lordSound = !web || webSound === 'auto' || webSound === 'system';
   const tone = N.toneChoice(p.sound);
+  // the switch and the style of what LordOS warns with: the person's to press, as for all the apps at once
+  const mine = All.warns(id) || undefined;
   const summary = !p.allow ? tr('prefs.notif.off')
     : [tr(`prefs.notif.style.${p.style}`), web ? tr(`webapps.sound.${webSound}`) : tone !== 'none' ? tr('prefs.notif.sound') : null].filter(Boolean).join(', ');
   const set = (x) => setAppNotifyPrefs(id, x);
@@ -53,11 +58,11 @@ function AppRow({ id, name, app, linux, web, tr }) {
       </SettingRow>
       {open && (
         <View style={{ paddingBottom: 10, [direction() === 'rtl' ? 'paddingRight' : 'paddingLeft']: 40, gap: 2 }}>
-          <SettingRow label={tr('prefs.notif.allow')} hint={app?.package ? tr('prefs.notif.allowPackage') : ''}>
-            <Toggle small on={p.allow} onChange={(allow) => set({ allow })} />
+          <SettingRow label={tr('prefs.notif.allow')} hint={app?.package ? tr('prefs.notif.allowPackage') : id === 'clock' ? tr('prefs.notif.alarms') : ''}>
+            <Toggle small on={p.allow} final={mine} onChange={(allow) => set({ allow })} />
           </SettingRow>
           <SettingRow label={tr('prefs.notif.styleLabel')} hint={tr(`prefs.notif.styleHint.${p.style}`)} disabled={!p.allow}>
-            <Segmented small value={p.style} onChange={(style) => p.allow && set({ style })}
+            <Segmented small value={p.style} final={mine} onChange={(style) => p.allow && set({ style })}
               options={['none', 'banner', 'alert'].map((x) => [x, tr(`prefs.notif.style.${x}`)])} />
           </SettingRow>
           {web ? (
@@ -77,6 +82,90 @@ function AppRow({ id, name, app, linux, web, tr }) {
         </View>
       )}
     </View>
+  );
+}
+
+// ---- all apps at once ----
+
+const lastAll = createStore(null);     // { key, value, done }: the last change made here, for Undo; kept while the session lasts
+
+// The rows as notifyallmodel.js takes them, read when asked (the settings, the permissions, the web apps' registry).
+const appsNow = (rows) => rows.map((r) => ({ id: r.id, prefs: appNotifyPrefs(r.id), raw: notifyPrefs().apps[r.id] || {},
+  perm: r.app?.package ? perms.get(r.id, 'notifications') : null, web: r.web ? M.notifySoundOf(r.web) : null }));
+
+const writers = {
+  setPerm: (id, v) => perms.set(id, 'notifications', v),
+  setWeb: (id, v) => webAppCall('setNotifySound', M.appOfNotifyKey(id), v),
+  setApps: setNotifyApps,
+};
+
+function AllApps({ rows, tr }) {
+  const t = useTheme();
+  useStore(permsRev);
+  const last = useStore(lastAll);
+  const [want, setWant] = useState(null);          // { key, value }: chosen, not applied yet
+  const apps = appsNow(rows);
+  const labels = {
+    allow: [tr('prefs.notif.allow'), [['on', tr('webapps.perm.allow')], ['off', tr('webapps.perm.deny')]]],
+    style: [tr('prefs.notif.styleLabel'), ['none', 'banner', 'alert'].map((x) => [x, tr(`prefs.notif.style.${x}`)])],
+    sound: [tr('prefs.notif.sound'), N.TONE_CHOICES.map((c) => [c, tr(`prefs.notif.tone.${c}`)])],
+  };
+  const says = ({ key, value }) => `${labels[key][0]}: ${labels[key][1].find(([v]) => v === value)?.[1] || ''}`;
+  const choose = (key, value) => {
+    if (value === 'mixed' || value === All.common(apps, key)) { setWant(null); return; }
+    setWant({ key, value });
+    const play = key === 'sound' ? N.toneOf(N.prefOfChoice(value)) : null;
+    if (play) sound.play(play);                       // heard when chosen, as in an app's row
+  };
+  const plan = want ? All.plan(apps, want.key, want.value) : null;
+  const applyNow = () => {
+    const now = appsNow(rows), p = All.plan(now, want.key, want.value);
+    lastAll.set({ ...want, done: All.apply(All.changesOf(now, p), writers) });
+    setWant(null);
+  };
+  const undo = () => {
+    All.apply(All.undoOf(appsNow(rows), last.done), writers);
+    lastAll.set(null);
+  };
+  const row = (key, hint) => {
+    const [label, options] = labels[key];
+    const now = All.common(apps, key);
+    const value = want?.key === key ? want.value : now;
+    return (
+      <SettingRow key={key} label={label} hint={hint}>
+        <PopUp value={value} onChange={(v) => choose(key, v)} options={now === 'mixed' ? [['mixed', tr('prefs.notif.all.mixed')], ['-', ''], ...options] : options} />
+      </SettingRow>
+    );
+  };
+  const names = plan ? rows.filter((r) => plan.ids.includes(r.id)).map((r) => r.name).join(', ') : '';
+  const dim = { fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' };
+  return (
+    <GroupBox title={tr('prefs.notif.all.title')} footer={tr('prefs.notif.all.footer')}>
+      {row('allow')}
+      {row('style')}
+      {row('sound', tr('prefs.notif.all.soundHint'))}
+      <SettingRow label={tr('prefs.notif.lockScreen')} hint={tr('prefs.notif.lockScreenHint')} disabled>
+        <Toggle small on onChange={() => {}} />
+      </SettingRow>
+      {plan ? (
+        <View style={{ paddingVertical: spacing.m, gap: spacing.s }}>
+          <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{says(want)}</Text>
+          <Text style={[dim, { color: t.text }]}>{tr('prefs.notif.all.ask', { count: plan.ids.length })}</Text>
+          <Text style={[dim, { numberOfLines: 2, textOverflow: 'ellipsis' }]}>{names}</Text>
+          {plan.own ? <Text style={dim}>{tr('prefs.notif.all.own', { count: plan.own })}</Text> : null}
+          {All.warningsHidden(plan) ? <Text style={[dim, { color: tint.warn }]}>{tr('prefs.notif.all.offWarn')}</Text> : null}
+          {All.alarmsStay(plan) ? <Text style={dim}>{tr('prefs.notif.alarms')}</Text> : null}
+          <Actions>
+            <Button small label={tr('shell.dialog.cancel')} onClick={() => setWant(null)} />
+            <Button small primary label={tr('prefs.notif.all.apply')} disabled={!plan.ids.length} final={All.finalFor(apps, want.key, want.value)} onClick={applyNow} />
+          </Actions>
+        </View>
+      ) : last ? (
+        <SettingRow label={says(last)} hint={tr('prefs.notif.all.done', { count: last.done.length })}>
+          <Button small label={tr('shell.edit.undo')} final={All.finalFor(apps, last.key, last.value)} onClick={undo} />
+        </SettingRow>
+      ) : null}
+    </GroupBox>
   );
 }
 
@@ -112,7 +201,7 @@ export function NotificationsSettings() {
   const fmt = (m) => { const d = new Date(); d.setHours(Math.floor(m / 60), m % 60, 0, 0); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   return (
     <Stack>
-      <GroupBox title={tr('prefs.notif.focus')} footer={tr('prefs.notif.dndFooter')}>
+      <GroupBox title={tr('prefs.notif.focus')} footer={`${tr('prefs.notif.dndFooter')} ${tr('prefs.notif.alarms')}`}>
         <SettingRow icon={<View style={{ width: 28, height: 28, borderRadius: 7, backgroundColor: '#5e5ce6', alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ fontSize: 15, color: '#fff' }}>☾</Text></View>}
           label={tr('prefs.notif.dnd')} hint={now ? tr('prefs.notif.dndOnHint') : tr('prefs.notif.dndOffHint')}>
@@ -139,6 +228,7 @@ export function NotificationsSettings() {
           <Button small label={tr('prefs.notif.testButton')} onClick={() => notify({ app: 'settings', title: tr('prefs.notif.testTitle'), body: tr('prefs.notif.testBody') })} />
         </SettingRow>
       </GroupBox>
+      {rows.length ? <AllApps rows={rows} tr={tr} /> : null}
       <GroupBox title={tr('prefs.notif.apps')} footer={tr('prefs.notif.appsFooter')}>
         {rows.map((r) => <AppRow key={r.id} {...r} tr={tr} />)}
       </GroupBox>

@@ -1,8 +1,8 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh cube_shell_scene (a test tool, never shipped).
 // The Cube theme's own shell (LordOS-themes-official cube/, copied into themes/cube): the three floating pills with the
 // face pager (four desktops), the reef (shell button and the arc of bubbles), glass windows, and Settings → Desktop &
-// Dock's Desktop cube rows, which show only for a theme that lists "cube". Headless there is no GPU and no lord.cube: the
-// cube is supported but not on, and Settings says why. Run: tests/app_scene_headless.sh cube_shell_scene OUT cube en dark
+// Dock's Desktop cube rows, which show only for a theme that lists "cube". Headless there is no GPU: the cube is supported but not on,
+// lord.cube says "cpu" and Settings says why. Run: tests/app_scene_headless.sh cube_shell_scene OUT cube en dark
 // (and light, es, ar). Lines start with "APP-SCENE"; "done" ends it. Demo identity (pre.js).
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk');
@@ -39,8 +39,8 @@
       await sleep(3500);
       step('theme is cube', sdk.themes.current() === 'cube');
       step('the running theme supports the cube', sdk.cubeSupported() === true);
-      step('the cube is not on without lord.cube (headless, no GPU)', sdk.cubeOn() === false);
-      step('available says off', sdk.cubeAvailable().why === 'off');
+      step('the cube is not on (headless, no GPU)', sdk.cubeOn() === false);
+      step('available says there is no GPU', !sdk.cubeAvailable().ok && sdk.cubeAvailable().why === 'cpu');
       sdk.setDesktopCount(4);
       await sleep(600);
       step('four desktops', sdk.desktopList.get().length === 4);

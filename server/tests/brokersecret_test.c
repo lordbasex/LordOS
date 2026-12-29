@@ -60,6 +60,10 @@ int vc_app_request(const char *json, int *fds, int nfds) {
     for (int i = 1; i < nfds; i++) close(fds[i]);
     return 0;
 }
+/* several vaults: which one it went to; the app of connection 1 has a channel to number 2 only */
+static unsigned ctl_of;
+int vc_app_request_of(unsigned no, const char *json, int *fds, int nfds) { ctl_of = no; return vc_app_request(json, fds, nfds); }
+int brokervaults_has(int conn, unsigned no, unsigned *tag) { if (conn != 1 || no != 2) return 0; *tag = 88; return 1; }
 static struct { int conn; uint32_t reqid; char acct[72], user[128], label[128], secret[128]; int answer; } put[4];
 static int nput, put_fail;
 int brokerkr_put(int conn, int fd, uint32_t reqid, const char *acct, const char *user, const char *label, const char *secret, int answer) {
@@ -326,6 +330,16 @@ int main(void) {
       f1 = field(ABC, 3); f2 = field(ABC, 3);
       CHECK(PWC(5, "use", "vault.slot-add", SPEC("password=%d,repeat=%d", f1, f2, 0), "50", lab) == BST_ERROR); }
     CHECK(ctl_n == before);                                             /* nothing of all that reached lord-vault */
+    /* another vault of the person's: the request says which, and it goes there with that channel's number; one it wasn't given, no */
+    { static const char *const no[] = { "51@3", "51@", "51@x", "51@0", "51@-2", "51@2x", NULL };
+      for (int i = 0; no[i]; i++) {
+          int h = field(ABC, 3);
+          CHECK(PWC(5, "use", "vault.unlock", SPEC("password=%d", h, 0, 0), no[i], "{\"method\":\"password\"}") == BST_DENIED && ctl_n == before && !secfield_is(PW, h));
+      }
+      int h = field(ABC, 3);
+      CHECK(PWC(5, "use", "vault.unlock", SPEC("password=%d", h, 0, 0), "51@2", "{\"method\":\"password\"}") == BST_OK && ctl_n == before + 1 && ctl_of == 2 && strstr(ctl, "\"tag\":88,\"rid\":51,") && !secfield_is(PW, h));
+      h = field(ABC, 3);
+      CHECK(PWC(5, "use", "vault.unlock", SPEC("password=%d", h, 0, 0), "52", "{\"method\":\"password\"}") == BST_OK && ctl_n == before + 2 && !ctl_of && strstr(ctl, "\"tag\":77,\"rid\":52,")); }
     /* (a request too broken to name a field spends none: those are still the app's, until it closes them or goes) */
     CHECK(secfield_count_of(PW) > 0);
     brokersecret_conn_closed(1, PW);

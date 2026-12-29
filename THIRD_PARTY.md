@@ -107,7 +107,12 @@ Tschalär, Kerem Karabay and Aditya Garg (GPL-2.0). The vendor form of its reque
 [apple-ib-drv](https://github.com/t2linux/apple-ib-drv) by Ronald Tschalär, GPL-2.0, commit
 `4afd30950a7364b06b8cef8a34d6cc6653ca3120`.
 
-Both are source only, in packages of their own, like the first. Each folder's `SOURCES` has the origins and SHA-256.
+`lordos-mac-camera` (GPL-2.0, `drivers/mac/camera/`): [facetimehd](https://github.com/patjak/facetimehd) by Patrik Jakobsson, Sven
+Schnelle and others, GPL-2.0, commit `4159eef064e4170cbd94fd6c633cbd04bf589c4d`, with LordOS's changes in `patches/`. The camera's
+firmware and calibration belong to Apple and are not in LordOS: `apple/apple-files` has only their sizes and SHA-256, which come from
+[facetimehd-firmware](https://github.com/patjak/facetimehd-firmware), commit `961774dc3bbcb77c5b1ed257b179fb37d0d9534e`.
+
+They are source only, in packages of their own, like the first. Each folder's `SOURCES` has the origins and SHA-256.
 
 ## LordOS Studio's backgrounds
 
@@ -207,6 +212,7 @@ New on the images in 0.8.8 (installed from Debian, not linked; each keeps its ow
 | `firmware-nvidia-graphics` | the amd64 ISO (in development, after 0.8.9.6.3-beta) | NVIDIA's GSP, ACR and GR firmware for nouveau: RTX 40 (Ada) cards need it to work at all, RTX 30 (Ampere) for acceleration | **non-free firmware** (Debian's `non-free-firmware`): NVIDIA's binary licence, which allows redistribution unmodified; no source |
 | `ucf`, and the `.deb` files of `grub-pc` and `grub-efi-amd64` (`grub-efi-arm64` on arm64) | both ISOs (in development, after 0.8.9.6.3-beta); the installer installs the one for the firmware | GRUB's firmware package on the installed system, so Debian's GRUB updates rewrite the boot loader (`server/src/pkg/grubmeta.h`) | ucf: GPL-2.0-or-later; GRUB: GPL-3.0-or-later |
 | the `.deb` files of `grub-efi-ia32`, `grub-efi-ia32-bin` and `grub-efi-ia32-unsigned`, and GRUB's 32-bit EFI loader | the amd64 ISO (in development); installed only on a 64-bit computer with a 32-bit EFI | that computer's boot loader and its package (docs/ISO.md) | GPL-3.0-or-later |
+| the `.deb` file of `broadcom-sta-dkms` (and, to build it, those of `dkms`, GCC, make, Perl, the kernel's headers and what they need) | the amd64 ISO, stored and not installed (in development); installed only on a computer that needs it, after a yes | Wi-Fi with Broadcom's BCM4321, BCM4322, BCM4331 and BCM4360 (`docs/PACKAGES.md`) | **non-free** (Debian's `non-free`): Broadcom's Software License Agreement, copied to `/usr/lib/lordos/mac-wifi/LICENSE.broadcom-sta`: redistribution complete and unmodified, only for use with a Broadcom product, with the agreement; the distributor indemnifies Broadcom. Its packaging: public domain and MIT. The others: free, from Debian's `main` |
 
 New on the images in 0.8.8.6 (installed from Debian, not linked):
 

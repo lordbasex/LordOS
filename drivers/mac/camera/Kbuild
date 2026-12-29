@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: GPL-2.0-only
+facetimehd-mac-y := fthd_buffer.o fthd_ddr.o fthd_drv.o fthd_hw.o fthd_isp.o fthd_ringbuf.o fthd_v4l2.o
+obj-m += facetimehd-mac.o

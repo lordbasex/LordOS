@@ -1,0 +1,81 @@
+From: LordOS
+Subject: buffer: the chip gets access to the memory after its page table is
+ ready, and loses it before the table goes
+
+fthd_buffer_exit() was called with the chip still a bus master, in remove and in the error paths of probe, and it pointed the
+whole table to page 0 of the computer's memory. The other way round at the start: pci_set_master() came before the table was
+written. Now fthd_cut_off() goes first, with a read that flushes what was on its way, and fthd_buffer_exit() checks it.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_buffer.c | 12 ++++++++----
+ fthd_drv.c    |  9 ++++++++-
+ 2 files changed, 16 insertions(+), 5 deletions(-)
+
+diff --git a/fthd_buffer.c b/fthd_buffer.c
+index 1574a21..e28e586 100644
+--- a/fthd_buffer.c
++++ b/fthd_buffer.c
+@@ -153,13 +153,17 @@ int fthd_buffer_init(struct fthd_private *dev_priv)
+ 	return 0;
+ }
+ 
+-/* Only when the chip can't write any more */
++/*
++ * After fthd_cut_off(): the page table still has the address of the page that
++ * is freed here. There is no value to put there that means "nothing" (0 is the
++ * first page of the computer's memory), and fthd_buffer_init() writes the whole
++ * table before the chip gets access to the memory again.
++ */
+ void fthd_buffer_exit(struct fthd_private *dev_priv)
+ {
+-	int i;
++	if (WARN_ON(!dev_priv->dead))
++		fthd_cut_off(dev_priv);
+ 
+-	for (i = 0; i < 0x1000; i++)
+-		FTHD_S2_REG_WRITE(0, 0x9000 + i * 4);
+ 	dma_free_coherent(&dev_priv->pdev->dev, 4096, dev_priv->iommu_scratch,
+ 			  dev_priv->iommu_scratch_dma);
+ 	dev_priv->iommu_scratch = NULL;
+diff --git a/fthd_drv.c b/fthd_drv.c
+index 0a57612..1e32f58 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -363,6 +363,9 @@ static void fthd_pci_remove(struct pci_dev *pdev)
+ 
+ 	fthd_stop_firmware(dev_priv);
+ 
++	/* From here on nothing of ours is written by the chip */
++	fthd_cut_off(dev_priv);
++
+ 	fthd_irq_uninstall(dev_priv);
+ 
+ 	cancel_work_sync(&dev_priv->irq_work);
+@@ -434,7 +437,7 @@ static int fthd_pci_init(struct fthd_private *dev_priv)
+ 	dma_set_coherent_mask(&pdev->dev, DMA_BIT_MASK(dev_priv->dma_mask));
+ #endif
+ 
+-	pci_set_master(pdev);
++	/* Not yet pci_set_master(): the chip's page table comes first */
+ 	pci_set_drvdata(pdev, dev_priv);
+ 	return 0;
+ 
+@@ -520,6 +523,9 @@ static int fthd_pci_probe(struct pci_dev *pdev,
+ 	if (ret)
+ 		goto fail_pci;
+ 
++	/* Every slot of the page table points to a page of ours */
++	pci_set_master(pdev);
++
+ 	ret = fthd_hw_init(dev_priv);
+ 	if (ret)
+ 		goto fail_buffer;
+@@ -543,6 +549,7 @@ fail_firmware:
+ fail_hw:
+ 	fthd_hw_deinit(dev_priv);
+ fail_buffer:
++	fthd_cut_off(dev_priv);
+ 	fthd_buffer_exit(dev_priv);
+ fail_pci:
+ 	fthd_irq_uninstall(dev_priv);

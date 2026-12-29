@@ -474,5 +474,7 @@
   "undo.why.notInTrash": "„{name}“ nebėra šiukšlinėje.",
   "undo.partial": "Kai kurie žingsniai jau buvo atlikti; niekas nebuvo perrašyta.",
   "kind.safe": "Seifas",
-  "group.kind.safe": "Seifai"
+  "group.kind.safe": "Seifai",
+  "kind.vault": "Slaptažodžių saugykla",
+  "group.kind.vault": "Slaptažodžių saugyklos"
 }

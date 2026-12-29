@@ -38,7 +38,8 @@ shows in the captures.
 - **Mirror**: every display shows the main display's logical rect, each one fitted at its own
   scale (`k = min(pw / w, ph / h)`) and centered (letterbox). Each is rendered, not copied, so a
   bigger mirror is sharp.
-- The **main display** gets the Dock. Since 0.8.8.6 Flow draws a full menu bar on **every**
+- The **main display** gets the Dock, and it is never drawn on another one, not even while it hides at an edge with a
+  monitor past it ([DOCK.md](DOCK.md#auto-hide-at-no-cost)). Since 0.8.8.6 Flow draws a full menu bar on **every**
   display (on by default; Settings → Desktop & Dock → Menu Bar → "Show the menu bar on every display",
   the same switch as Displays → "Show menu bar on all displays", `settings.menuBarAllDisplays`, absent =
   on). Each bar has its own clock, status items, search, Control Center and notifications panel,

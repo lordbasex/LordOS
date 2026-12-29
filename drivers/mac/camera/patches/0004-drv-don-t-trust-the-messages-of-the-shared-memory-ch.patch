@@ -1,0 +1,197 @@
+From: LordOS
+Subject: drv: don't trust the messages of the shared memory channel, and
+ always answer them
+
+The driver wrote a kernel pointer in the chip's memory and freed whatever was there when the firmware asked: any address. A
+request that could not be met (or for 2^32 - 64 bytes or more, which wrapped to a small one) got no answer, and the interrupt
+work received the same message for ever. A full ring also moved the index without sending.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_drv.c     | 104 +++++++++++++++++++++++--------------------------
+ fthd_ringbuf.c |   7 ++--
+ 2 files changed, 53 insertions(+), 58 deletions(-)
+
+diff --git a/fthd_drv.c b/fthd_drv.c
+index 5355e06..cb90efa 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -87,13 +87,13 @@ static int fthd_pci_reserve_mem(struct fthd_private *dev_priv)
+ 	return 0;
+ }
+ 
+-static void sharedmalloc_handler(struct fthd_private *dev_priv,
+-				 struct fw_channel *chan,
+-				 u32 entry)
++/* The handlers answer the message: without an answer the same one is received again, for ever. */
++static int sharedmalloc_handler(struct fthd_private *dev_priv,
++				struct fw_channel *chan,
++				u32 entry)
+ {
+-	u32 request_size, response_size, address;
++	u32 request_size, response_size, address, reply = 0;
+ 	struct isp_mem_obj *obj;
+-	int ret;
+ 
+ 	request_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_REQUEST_SIZE);
+ 	response_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_RESPONSE_SIZE);
+@@ -101,29 +101,30 @@ static void sharedmalloc_handler(struct fthd_private *dev_priv,
+ 
+ 	if (address) {
+ 		pr_debug("Firmware wants to free memory at %08x\n", address);
+-		FTHD_S2_MEMCPY_FROMIO(&obj, address - 64, sizeof(obj));
+-		isp_mem_destroy(obj);
+-
+-		ret = fthd_channel_ringbuf_send(dev_priv, chan, 0, 0, 0, NULL);
+-		if (ret)
+-			pr_err("%s: fthd_channel_ringbuf_send: %d\n", __FUNCTION__, ret);
++		/* The 64 bytes before the address are the driver's, but the
++		 * chip can write them: a kernel pointer kept there could
++		 * come back as any other. The list knows what was given. */
++		obj = isp_mem_find(dev_priv, FTHD_MEM_SHAREDMALLOC, (unsigned long)address - 64);
++		if (obj)
++			isp_mem_destroy(obj);
++		else
++			dev_warn_ratelimited(&dev_priv->pdev->dev,
++					     "firmware frees memory it doesn't have: %08x\n", address);
+ 	} else {
+-		if (!request_size)
+-			return;
+-		obj = isp_mem_create(dev_priv, FTHD_MEM_SHAREDMALLOC, request_size + 64);
+-		if (!obj)
+-			return;
+-
+-		pr_debug("Firmware allocated %d bytes at %08lx (tag %c%c%c%c)\n", request_size, obj->offset,
++		obj = NULL;
++		if (request_size && request_size < dev_priv->s2_mem_len)
++			obj = isp_mem_create(dev_priv, FTHD_MEM_SHAREDMALLOC, request_size + 64);
++		if (obj)
++			reply = obj->offset + 64;
++		else
++			dev_warn_ratelimited(&dev_priv->pdev->dev,
++					     "no memory for the firmware: %u bytes\n", request_size);
++
++		pr_debug("Firmware allocated %u bytes at %08x (tag %c%c%c%c)\n", request_size, reply,
+ 			 response_size >> 24,response_size >> 16,
+ 			 response_size >> 8, response_size);
+-		FTHD_S2_MEMCPY_TOIO(obj->offset, &obj, sizeof(obj));
+-		ret = fthd_channel_ringbuf_send(dev_priv, chan, obj->offset + 64, 0, 0, NULL);
+-		if (ret)
+-			pr_err("%s: fthd_channel_ringbuf_send: %d\n", __FUNCTION__, ret);
+-
+ 	}
+-
++	return fthd_channel_ringbuf_send(dev_priv, chan, reply, 0, 0, NULL);
+ }
+ 
+ 
+@@ -147,42 +148,28 @@ static void terminal_handler(struct fthd_private *dev_priv,
+ 	pr_info("FWMSG: %.*s", request_size, buf);
+ }
+ 
+-static void buf_t2h_handler(struct fthd_private *dev_priv,
+-			    struct fw_channel *chan,
+-			    u32 entry)
++static int buf_t2h_handler(struct fthd_private *dev_priv,
++			   struct fw_channel *chan,
++			   u32 entry)
+ {
+ 	u32 request_size, response_size, address;
+-	int ret;
++
+ 	request_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_REQUEST_SIZE);
+ 	response_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_RESPONSE_SIZE);
+ 	address = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS);
+ 
+ 	if (address & 1)
+-		return;
+-
++		return -EAGAIN;
+ 
+ 	fthd_buffer_return_handler(dev_priv, address & ~3, request_size);
+-	ret = fthd_channel_ringbuf_send(dev_priv, chan, (response_size & 0x10000000) ? address : 0,
+-					0, 0x80000000, NULL);
+-	if (ret)
+-		pr_err("%s: fthd_channel_ringbuf_send: %d\n", __FUNCTION__, ret);
+-
+-}
+-
+-static void io_t2h_handler(struct fthd_private *dev_priv,
+-				 struct fw_channel *chan,
+-				 u32 entry)
+-{
+-	int ret = fthd_channel_ringbuf_send(dev_priv, chan, 0, 0, 0, NULL);
+-	if (ret)
+-		pr_err("%s: fthd_channel_ringbuf_send: %d\n", __FUNCTION__, ret);
+-
++	return fthd_channel_ringbuf_send(dev_priv, chan, (response_size & 0x10000000) ? address : 0,
++					 0, 0x80000000, NULL);
+ }
+ 
+ static void fthd_handle_irq(struct fthd_private *dev_priv, struct fw_channel *chan)
+ {
+ 	u32 entry;
+-	int ret;
++	int ret = 0;
+ 
+ 	if (chan == dev_priv->channel_io) {
+ 		pr_debug("IO channel ready\n");
+@@ -202,19 +189,26 @@ static void fthd_handle_irq(struct fthd_private *dev_priv, struct fw_channel *ch
+ 		return;
+ 	}
+ 
++	/* A channel the driver doesn't know: nobody would answer */
++	if (chan != dev_priv->channel_shared_malloc && chan != dev_priv->channel_terminal &&
++	    chan != dev_priv->channel_buf_t2h && chan != dev_priv->channel_io_t2h)
++		return;
++
+ 	while((entry = fthd_channel_ringbuf_receive(dev_priv, chan)) != (u32)-1) {
+ 		pr_debug("channel %s: message available, address %08x\n", chan->name, FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS));
+ 		if (chan == dev_priv->channel_shared_malloc) {
+-			sharedmalloc_handler(dev_priv, chan, entry);
+-		} else if (chan == dev_priv->channel_terminal) {
+-			terminal_handler(dev_priv, chan, entry);
+-			ret = fthd_channel_ringbuf_send(dev_priv, chan, 0, 0, 0, NULL);
+-			if (ret)
+-				pr_err("%s: fthd_channel_ringbuf_send: %d\n", __FUNCTION__, ret);
++			ret = sharedmalloc_handler(dev_priv, chan, entry);
+ 		} else if (chan == dev_priv->channel_buf_t2h) {
+-			buf_t2h_handler(dev_priv, chan, entry);
+-		} else if (chan == dev_priv->channel_io_t2h) {
+-			io_t2h_handler(dev_priv, chan, entry);
++			ret = buf_t2h_handler(dev_priv, chan, entry);
++		} else {
++			if (chan == dev_priv->channel_terminal)
++				terminal_handler(dev_priv, chan, entry);
++			ret = fthd_channel_ringbuf_send(dev_priv, chan, 0, 0, 0, NULL);
++		}
++		if (ret) {
++			dev_err_ratelimited(&dev_priv->pdev->dev,
++					    "%s: a message could not be answered: %d\n", chan->name, ret);
++			break;
+ 		}
+ 	}
+ }
+diff --git a/fthd_ringbuf.c b/fthd_ringbuf.c
+index 7b099ae..39f29db 100644
+--- a/fthd_ringbuf.c
++++ b/fthd_ringbuf.c
+@@ -76,14 +76,15 @@ int fthd_channel_ringbuf_send(struct fthd_private *dev_priv, struct fw_channel *
+ 	spin_lock_irq(&chan->lock);
+ 	entry = get_entry_addr(dev_priv, chan, chan->ringbuf.idx);
+ 
+-	if (++chan->ringbuf.idx >= chan->size)
+-		chan->ringbuf.idx = 0;
+-
+ 	if (!(FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS) & 1) ^ (chan->type != 0)) {
+ 		spin_unlock_irq(&chan->lock);
+ 		return -EAGAIN;
+ 	}
+ 
++	/* Only now: a ring that is full must not lose its place */
++	if (++chan->ringbuf.idx >= chan->size)
++		chan->ringbuf.idx = 0;
++
+ 	FTHD_S2_MEM_WRITE(request_size, entry + FTHD_RINGBUF_REQUEST_SIZE);
+ 	FTHD_S2_MEM_WRITE(response_size, entry + FTHD_RINGBUF_RESPONSE_SIZE);
+ 	wmb();

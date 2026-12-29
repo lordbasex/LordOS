@@ -121,9 +121,14 @@
   "manage.restore": "Ripristina l’originale",
   "manage.share": "Condividi la mia versione",
   "notify.body": "Apri lo Store per vederli e installarli quando vuoi.",
+  "notify.clockTitle": "Controlla l’orologio di questo computer",
+  "notify.dailyOff": "Puoi disattivare la ricerca in {path}.",
+  "notify.dailyTitle": "LordOS cerca aggiornamenti ogni giorno",
   "notify.lordosBody": "Scopri le novità e aggiorna dallo Store, senza reinstallare.",
   "notify.lordosTitle": "È disponibile LordOS {version}",
   "notify.open": "Apri Aggiornamenti",
+  "notify.staleBody": "Nessun controllo completo dal: {date}. Alcune fonti di pacchetti non rispondono, quindi potrebbero mancare aggiornamenti, anche di sicurezza. Controlla di nuovo nello Store per vedere che cosa non riesce.",
+  "notify.staleTitle": "LordOS non riesce a cercare tutti gli aggiornamenti",
   "notify.title": {
     "one": "È disponibile {count} aggiornamento",
     "other": "Sono disponibili {count} aggiornamenti"
@@ -145,6 +150,7 @@
   },
   "phase.configure": "configurazione",
   "phase.download": "scaricamento",
+  "phase.driver": "preparazione di un driver, può richiedere alcuni minuti",
   "phase.index": "creazione dell’indice",
   "phase.lists": "scaricamento degli elenchi",
   "phase.remove": "rimozione",

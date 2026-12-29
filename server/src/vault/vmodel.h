@@ -66,7 +66,7 @@ void  vm_refresh(VEntry *e);                              /* recomputes fold, pw
 int   vm_owner_sealed(const char *owner);
 /* whether the UI JSON entry at tok would be a sealed item (its "x".kr.owner) */
 int   vm_ui_sealed(const Vj *j, int tok);
-void  vm_new_id(char out[33]);
+int   vm_new_id(char out[33]);                                 /* -1: no random bytes, and none is made */
 /* Mail's keys (docs/MAIL-SIGN-ENCRYPT.md, mailkeys.c): made only by lord-vault's mailkey verbs. Whether the UI JSON entry
  * at tok would be one (its "x".mk, or the "mailkeys" category): the generic save and import refuse it. */
 int   vm_ui_mailkey(const Vj *j, int tok);

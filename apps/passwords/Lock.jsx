@@ -5,14 +5,15 @@
 // The passwords, the security key's PIN and the recovery key are typed into secret fields in the app's own process
 // (PasswordField, docs/TEXT-INPUT-SECRET.md "Isolated apps"): the session takes the keys and builds the request for
 // lord-vault from the fields; this code holds a count and a handle.
-import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, Segmented, Dropdown, print, fs, t } from '@lordos/sdk';
+import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, Segmented, Dropdown, print, fs, useNarrow, t } from '@lordos/sdk';
 import * as React from 'react';
 import { useEffect, useState } from 'react';
-import { app, req, reqSecret, PLAIN, refreshStatus, errorText, toast, appMode, placesOk, askPlace, attachKey } from './api.js';
+import { app, req, reqSecret, reqOf, reqSecretOf, PLAIN, refreshStatus, errorText, toast, appMode, placesOk, askPlace, attachKey, curVault, vsheet, nextOffer } from './api.js';
 import { vaultNames } from './templates.js';
 import { PlaceChoice, useSuggested } from './VaultFile.jsx';
 import { StrengthBar, Hint, Warning, FilePicker, Label, Check, RED, fileReq, fileName } from './ui.jsx';
 import { Glyph } from './glyphs.jsx';
+import { BackToAll, Badge, titleOf } from './Vaults.jsx';
 
 // The padlock of the lock screens, in the app icon's colors; the shackle is a neutral gray that
 // reads on light and dark backgrounds.
@@ -60,11 +61,12 @@ function FileRow({ file, empty, button, onPick }) {
 // picker: a file picker shown in place of the form, under the header (the first child), so the
 // lock screen stays recognisable instead of disappearing behind a dialog. In the app process the
 // system dialog picks the file and the form stays.
-function Shell({ children, wide, picker }) {
+function Shell({ children, wide, picker, back }) {
   const th = useTheme();
   // the file dialog (picker) covers the window itself: it is only mounted here
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: th.windowBg, padding: 20 }}>
+      {back ? <BackToAll /> : null}
       <View style={{ width: wide ? 460 : 360, maxWidth: '100%', gap: 14, alignItems: 'stretch' }}>
         {children}
         {picker || null}
@@ -77,10 +79,10 @@ function Shell({ children, wide, picker }) {
 
 // The form that opens a vault: this one, another, its last copy, or again to show who is there. prep: what lord-vault is told
 // first ({ what: 'open', … }); methods: which to offer (by default, the ones the vault has).
-export function UnlockForm({ prep, methods, button, onDone, sheet }) {      // sheet: in one, a row of five ways doesn't fit in every language
+export function UnlockForm({ prep, methods, button, onDone, sheet, no = app.get().cur, of }) {      // sheet: in one, a row of five ways doesn't fit in every language. no, of: another vault than the one being seen, and its status
   const th = useTheme();
   const st = useStore(app);
-  const main = st.status?.main || {};
+  const main = of || st.status?.main || {};
   const slots = main.slots || [];
   // a .kdbx doesn't say from outside whether its password goes with a key file
   const has = (type) => (methods ? methods.includes(type) : slots.some((s) => s.type === type) || (main.format === 'kdbx' && !main.unlocked && ['password', 'passkey', 'keyfile'].includes(type)));
@@ -105,19 +107,19 @@ export function UnlockForm({ prep, methods, button, onDone, sheet }) {      // s
         if (!keyfile) { setBusy(false); setErr(t('passwords.unlock.needKeyfile')); return; }     // (nothing typed is used yet)
         files = fileReq([keyfile, 'r']);
       }
-      if (prep) await req('prepare', prep);
+      if (prep) await reqOf(no, 'prepare', prep);
       if (method === 'password' || method === 'passkey') { if (native) fields.password = pw.take(); else args.password = pw.text; }
       if (method === 'recovery') { if (native) fields.recovery = rec.take(); else args.recovery = rec.text; }
       if (method === 'fido') {
-        await attachKey();
+        await attachKey(no);
         if (pin.filled) { if (native) fields.pin = pin.take(); else args.pin = pin.text; }
       }
-      const r = Object.values(fields).some((h) => h > 0) ? await reqSecret('vault.unlock', fields, args, files) : await req('unlock', args, files);
+      const r = Object.values(fields).some((h) => h > 0) ? await reqSecretOf(no, 'vault.unlock', fields, args, files) : await reqOf(no, 'unlock', args, files);
       setMs(r.ms ?? null);
       pw.clear(); rec.clear(); pin.clear();
-      await refreshStatus();
+      if (!of) await refreshStatus();
       onDone?.();
-    } catch (e) { setErr(errorText(e.code)); pw.clear(); rec.clear(); pin.clear(); if (prep) req('prepare', { what: '' }).catch(() => {}); }
+    } catch (e) { setErr(errorText(e.code)); pw.clear(); rec.clear(); pin.clear(); if (prep) reqOf(no, 'prepare', { what: '' }).catch(() => {}); }
     if (keyfile && typeof keyfile !== 'string') setKeyfile('');     // an fd is used up: pick it again
     setBusy(false);
     app.set((s) => ({ ...s, touch: false }));
@@ -158,22 +160,25 @@ export function UnlockForm({ prep, methods, button, onDone, sheet }) {      // s
 export function UnlockView() {
   const st = useStore(app);
   const main = st.status?.main || {};
+  const narrow = useNarrow(720);                  // the row of ways to open is wider than a window like that
+  const v = curVault(st);                         // with several vaults: this one's name and colour, and the way back to the others
   const [other, setOther] = useState(null);       // { prep, name, folder }: another vault, or its last copy
   const place = main.place && main.place.name ? main.place : null;
+  const pic = v ? <Badge v={v} /> : <Padlock size={64} />;
   if (other) {
     return (
-      <Shell>
-        <Head pic={<Padlock size={64} />} title={other.name || t('passwords.unlock.title')} sub={other.sub || other.folder} />
-        <UnlockForm prep={other.prep} methods={['password', 'passkey', 'keyfile', 'fido', 'recovery']} button={t('passwords.file.open')} />
+      <Shell back={!!v}>
+        <Head pic={pic} title={(v ? titleOf(v) : other.name) || t('passwords.unlock.title')} sub={other.sub || other.folder} />
+        <UnlockForm sheet={narrow} prep={other.prep} methods={['password', 'passkey', 'keyfile', 'fido', 'recovery']} button={t('passwords.file.open')} />
         <Button label={t('passwords.cancel')} onClick={() => { req('prepare', { what: '' }).catch(() => {}); setOther(null); }} />
       </Shell>
     );
   }
-  if (place && place.state !== 'ok') return <Shell><Missing place={place} onOther={setOther} /></Shell>;
+  if (place && place.state !== 'ok') return <Shell back={!!v}><Missing place={place} v={v} onOther={setOther} /></Shell>;
   return (
-    <Shell>
-      <Head pic={<Padlock size={64} />} title={t('passwords.unlock.title')} sub={place ? `${place.name}\n${place.folder}` : t('passwords.unlock.subtitle')} />
-      <UnlockForm />
+    <Shell back={!!v}>
+      <Head pic={pic} title={v ? titleOf(v) : t('passwords.unlock.title')} sub={place ? `${place.name}\n${place.folder}` : t('passwords.unlock.subtitle')} />
+      <UnlockForm sheet={narrow} button={v ? t('passwords.vaults.openIt', { name: titleOf(v) }) : undefined} />
       {main.unreadable && <Warning>{place ? t('passwords.file.damagedLocked') : t('passwords.unlock.unreadable')}</Warning>}
       {main.unreadable && place ? <Button label={t('passwords.file.openCopy')} onClick={() => setOther({ prep: { what: 'copy' }, name: place.name, sub: t('passwords.file.copyHint') })} /> : null}
     </Shell>
@@ -181,17 +186,18 @@ export function UnlockView() {
 }
 
 // The vault isn't where it was: a disk that isn't connected, or a file that somebody moved. A new one is never made for that.
-function Missing({ place, onOther }) {
+function Missing({ place, v, onOther }) {
   const [err, setErr] = useState('');
   const disk = place.state === 'no-disk';
   const choose = () => { try { const p = askPlace('open'); if (p) onOther({ prep: { what: 'open', to: p.token, leave: true, names: vaultNames() }, name: p.name, folder: `${p.folder}\n${t('passwords.file.flatpakHint')}` }); } catch (e) { setErr(errorText(e.code)); } };
   return (
     <>
-      <Head pic={<Padlock size={64} />} title={disk ? t('passwords.file.onDisk', { disk: place.disk }) : t('passwords.file.gone', { name: place.name })}
-        sub={disk ? t('passwords.file.diskHint') : t('passwords.file.goneHint', { folder: place.folder })} />
+      <Head pic={v ? <Badge v={v} plain /> : <Padlock size={64} />} title={v ? t(disk ? 'passwords.vaults.onDisk' : 'passwords.vaults.gone', { name: titleOf(v), disk: place.disk }) : disk ? t('passwords.file.onDisk', { disk: place.disk }) : t('passwords.file.gone', { name: place.name })}
+        sub={`${disk ? t('passwords.file.diskHint') : t('passwords.file.goneHint', { folder: place.folder })}${v ? `\n${t('passwords.vaults.othersOpen')}` : ''}`} />
       <Button primary label={t('passwords.file.lookAgain')} onClick={() => refreshStatus()} />
       <Button label={t('passwords.file.openCopy')} onClick={() => onOther({ prep: { what: 'copy' }, name: place.name, sub: t('passwords.file.copyHint') })} />
       <Button label={t('passwords.file.chooseOther')} onClick={choose} />
+      {v && v.no ? <Button label={t('passwords.vaults.removeDots')} onClick={() => vsheet('remove', { no: v.no })} /> : null}
       {err ? <Text style={{ fontSize: 12, color: RED, textAlign: 'center', lineHeight: 17 }}>{err}</Text> : null}
     </>
   );
@@ -200,7 +206,7 @@ function Missing({ place, onOther }) {
 // ---- create ----
 
 export function CreateView() {
-  const th = useTheme();
+  const th = useTheme(), narrow = useNarrow(720);
   const st = useStore(app);
   const [method, setMethod] = useState('password');
   const pw = usePassword(PLAIN), pw2 = usePassword(PLAIN), pin = usePassword(PLAIN);
@@ -212,7 +218,8 @@ export function CreateView() {
   const [recovery, setRecovery] = useState(null);
   const places = placesOk();
   const [place, setPlace, placeErr] = useSuggested(places);
-  const [open, setOpen] = useState(null);         // a file the person already has
+  const [picked, setOpen] = useState(null);       // a file the person already has
+  const offer = st.offers[0]?.token ? st.offers[0] : null, open = picked || offer;      // …or one that was opened from outside
   // how strong it is: lord-vault's estimate. For a secret field the session asks it from the field and only the
   // numbers come here (pw.strength()); for an ordinary one the text goes in the request, as before
   useEffect(() => {
@@ -226,9 +233,9 @@ export function CreateView() {
   if (open) {
     return (
       <Shell>
-        <Head pic={<Padlock size={64} />} title={open.name} sub={`${open.folder}\n${t('passwords.file.flatpakHint')}`} />
-        <UnlockForm prep={{ what: 'open', to: open.token, leave: true, names: vaultNames() }} methods={['password', 'passkey', 'keyfile', 'fido', 'recovery']} button={t('passwords.file.open')} />
-        <Button label={t('passwords.cancel')} onClick={() => setOpen(null)} />
+        <Head pic={<Padlock size={64} />} title={picked ? open.name : t('passwords.vaults.offerTitle')} sub={`${picked ? '' : `${open.name}\n`}${open.folder}\n${picked ? '' : `${t('passwords.vaults.openHint')}\n`}${t('passwords.file.flatpakHint')}`} />
+        <UnlockForm key={open.token} sheet={narrow} prep={{ what: 'open', to: open.token, leave: true, names: vaultNames() }} methods={['password', 'passkey', 'keyfile', 'fido', 'recovery']} button={t(picked ? 'passwords.file.open' : 'passwords.vaults.offerAdd')} />
+        <Button label={t('passwords.cancel')} onClick={() => { if (picked) setOpen(null); else nextOffer(); }} />
       </Shell>
     );
   }
@@ -260,6 +267,8 @@ export function CreateView() {
     } catch (e) { setErr(e.code === 'mismatch' ? t('passwords.create.mismatch') : errorText(e.code)); pw.clear(); pw2.clear(); pin.clear(); app.set((s) => ({ ...s, hold: false })); refreshStatus(); }
     setBusy(false);
   };
+  const kinds = ['password', 'fido', 'keyfile', 'passkey'].map((m) => [m, t(`passwords.method.${m}`)]);
+  const pickKind = (m) => { setMethod(m); setErr(''); };
   return (
     <Shell wide picker={picking && <FilePicker save suggest="passwords.key" title={t('passwords.create.chooseKeyPath')} onClose={() => setPicking(false)}
         onPick={(p) => { setKeyPath(p); setPicking(false); }} />}>
@@ -267,9 +276,9 @@ export function CreateView() {
       {places && <PlaceChoice place={place} error={placeErr} onPlace={setPlace} onOpen={setOpen} />}
       <View style={{ gap: 8, marginTop: 4 }}>
         <Label>{t('passwords.create.how')}</Label>
-        <View style={{ alignItems: 'center' }}><Segmented appearance="neutral" value={method} onChange={(m) => { setMethod(m); setErr(''); }} options={[
-          ['password', t('passwords.method.password')], ['fido', t('passwords.method.fido')],
-          ['keyfile', t('passwords.method.keyfile')], ['passkey', t('passwords.method.passkey')]]} /></View>
+        <View style={{ alignItems: 'center' }}>{narrow
+          ? <Dropdown value={method} options={kinds} onChange={pickKind} width={320} />
+          : <Segmented appearance="neutral" options={kinds} value={method} onChange={pickKind} />}</View>
         <Hint>{t(`passwords.create.about.${method}`)}</Hint>
       </View>
       {needPw && (

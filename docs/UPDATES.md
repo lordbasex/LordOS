@@ -300,6 +300,7 @@ Today's migrations:
 | `011-0.8.9.6-shmem-huge-pages` | 0.8.9.6 gives shared memory transparent huge pages where it asks for them: `/sys/kernel/mm/transparent_hugepage/shmem_enabled` goes from `never` (the kernel's default) to `advise`, so a machine with a shared folder or the transfer folder gets 2 MB pages like one without ([VIRTUALIZATION.md](VIRTUALIZATION.md) 3.7.2). The package's `/usr/lib/tmpfiles.d/lordos-thp.conf` sets it at every boot; this applies it at once. Only from `never`: `always`, `within_size`, `deny`, `force` or `advise` already stay. Only that file. Does nothing without systemd (an image being built) or on a kernel without transparent huge pages. Tested by `server/tests/migration_shmem_huge_test.sh`. |
 | `016-0.8.10.1-zram` | 0.8.10.1 turns compressed swap in RAM on by default ([SESSIONS.md](SESSIONS.md), "Memory"): the package Depends on Debian's `systemd-zram-generator` and ships `/usr/lib/systemd/zram-generator.conf.d/50-lordos.conf` (half of the RAM, at most 8 GB, zstd, priority 100 ahead of the swap file). The generator makes `/dev/zram0` at every boot; this runs `systemctl daemon-reload` and starts `dev-zram0.swap` once, so the update needs no restart for it. fstab and the swap file are never touched. Does nothing without systemd (an image being built: the device comes at the first boot), where a zram swap is already active, where zram-tools' `zramswap.service` is enabled, with `systemd.zram=0` on the kernel's command line or where the administrator turned the generator's device off. Never fails. Tested by `server/tests/migration_zram_test.sh`. |
 | `017-0.8.10.1-memory-guard` | 0.8.10.1 turns the memory pressure guard on by default ([SESSIONS.md](SESSIONS.md), "Memory pressure guard"; the maintainer's decision of 2026-12-07): writes `/etc/lordos/memory-guard` ("on", root, 0644, through a temporary file and a rename) once, on an update and on every new install. Recorded as done like every migration, so a guard the person turned off later (Settings → General → Memory, the admin action removes the file) stays off on every later update. Anything already at that path (a file, a link, a folder) is left as it is. Never fails. Tested by `server/tests/migration_memguard_test.sh`. |
+| `021-0.8.10.6-https-sources` | Debian's package sources from `http://` to `https://`, and Raspberry Pi's (GitHub #637). Only a file that is, whole, what LordOS wrote, only when every list it names answers over HTTPS at that moment, and never when apt has a proxy; the old file is kept in `/var/lib/lordos/sources-http/`. See "Debian's sources over HTTPS" below. Always exits 0. Tested by `server/tests/migration_https_sources_test.sh`. |
 
 **Settings migrations** (each user), in `sdk/settings.js`: `MIGRATIONS` is a list of
 `[schema, (settings) => newSettings]` applied in order when the session loads
@@ -310,6 +311,67 @@ user who skips versions still converges.
 Things that only need new files (a new unit, a new default config) ship in the package as usual; a
 new unit that must be enabled on upgraded systems needs a migration, since `postinst` only enables
 `lord-fand`.
+
+## Debian's sources over HTTPS
+
+(0.8.10.6, in development; GitHub #637.) The signatures decide what is installed, over HTTP or HTTPS. HTTPS adds that nobody on
+the network can read which packages a computer downloads.
+
+- **New systems.** The PC ISO, the Raspberry Pi image and the immutable prototype ship `https://deb.debian.org/debian` and
+  `https://security.debian.org/debian-security`, and the Raspberry Pi image also `https://archive.raspberrypi.com/debian`
+  (`tools/iso/apt-sources.sh`). The PC installer copies the live system, so it installs the same file. An image is still
+  built from `$MIRROR`, which is checked by the signatures and may be the builder's own; it never stays in the image.
+- **Debian with `install.sh`.** Its sources are the person's own, whatever their address: LordOS doesn't write them. A later
+  update changes them only if the whole file happens to be, byte for byte, the three lines LordOS's images wrote (below).
+- **Systems installed before.** Migration 021 changes `/etc/apt/sources.list` and, on a Raspberry Pi,
+  `/etc/apt/sources.list.d/raspberrypi.list` when the whole file is exactly what LordOS wrote. A mirror, an apt-cacher address, a
+  line added, removed or commented, a link or the file of Debian's own installer stays. So does every file when apt has a
+  proxy (`apt-config dump`, the environment or `/etc/environment`), which may not pass HTTPS on, or TLS settings of its own
+  (`Acquire::https::` `CaInfo`, `CaPath`, `Verify-Peer`, `Verify-Host` or `SslCert`), which only apt follows: the package engine
+  uses the system's certificates and could refuse what apt accepts. Each list is first asked for over
+  HTTPS with apt's own downloader; if one doesn't answer (no network, a wrong clock, a network that blocks it), the file stays on
+  HTTP and goes on working. The kept copy and the new file are written to the disk (`sync`) before the rename: on XFS a power
+  cut could otherwise leave the file empty, and with it no updates of Debian's and no error. A migration runs once, so it isn't
+  tried again later. To go back, copy the file in `/var/lib/lordos/sources-http/` over the new one.
+- By hand, on any system: `sudo sed -i 's#http://deb.debian.org#https://deb.debian.org#; s#http://security.debian.org#https://security.debian.org#' /etc/apt/sources.list`.
+- **What reads them** can speak HTTPS: the package engine through `lord-tls` ([PACKAGES.md](PACKAGES.md), "HTTPS"), and apt
+  itself, both with `ca-certificates`, which the `lordos` package depends on. Pins name a server and not a scheme, so the
+  Raspberry Pi's still match, and apt names its stored lists without the scheme.
+
+### A wrong clock
+
+A certificate is only good between two dates, so with a wrong clock no source can be checked over HTTPS (over HTTP a clock
+in the past already failed: the signed lists came "from the future"). A Raspberry Pi has no clock battery, and starts at about
+the time it was last on until the network sets it.
+
+- When no source could be verified and the clock may be why (`server/src/pkg/clock.h`), the engine answers `pkg.clockWrong`
+  with the time the clock shows, instead of `pkg.noVerifiedSource`: the clock is before the day this LordOS was built, or nothing
+  has set it from the network, or a correctly signed list has a date after today. It only chooses the message: nothing is
+  accepted because of it, and a source never goes back to HTTP.
+- The daily check (`sdk/updates.js`) tries again five minutes later, and if the clock is still wrong says so once, with a button
+  to Settings → Date & Time. It goes on trying every hour, so updates come back by themselves once the clock is right. An index with
+  a date after the clock's counts as old, so a clock behind the last check doesn't stop the checks.
+
+### Updates that stopped arriving
+
+A network that blocks or intercepts HTTPS answers `pkg.noVerifiedSource` for ever, and one where only some servers answer ends well
+with `pkg.updatedWithProblems`: the index is built without the rest and gets today's date. `sdk/updates.js` keeps in
+`settings.json` → `updates` the last check in which every source answered (`wholeAt`), the date of an index built without some of them
+(`partAt`) and when it was last said (`staleAt`).
+
+- More than seven days since `wholeAt`: one notification with that date and a button to Store → Updates, again every seven days.
+- Every check of the session counts, also one asked for by hand (`admin.onAnswer`). An index newer than `wholeAt` whose date isn't
+  `partAt` was a whole check of another account or of an earlier version. **Limit:** an index doesn't say
+  whether sources were missing, so a check with problems made by another account is taken for a whole one, and this account starts to count again
+  from there. With several accounts whose checks take turns, the notice can come late or not at all.
+- With no answer at all, the first time only tries again five minutes later: after two weeks off, the network may not be up yet.
+- `pkg.busy`, a person who isn't an administrator and a wrong clock (above) don't count, and with the daily check off nothing is said.
+
+### The daily check
+
+LordOS looks for updates once a day and only tells the person. The first time an account starts on an installed system, a notification
+says so, and where to turn it off (Store → Updates → Check for updates automatically). With no package list at all the
+list is still fetched once with the check off, or the Store would be empty.
 
 ## Raspberry Pi firmware packages
 

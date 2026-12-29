@@ -153,7 +153,7 @@ int term_fallback_font(int i) {
     if (n < 0) {
         n = 0;
         list[n++] = term_mono_font(0, 0);
-        static const char *const fams[] = { "DejaVu Sans Mono", "Noto Sans Mono", "DejaVu Sans", "Noto Sans Symbols", "Noto Sans Symbols 2" };
+        static const char *const fams[] = { "DejaVu Sans Mono", "Noto Sans Mono", "DejaVu Sans", "Noto Sans Symbols" };
         for (size_t k = 0; k < sizeof fams / sizeof *fams; k++) {
             const FontEntry *e = fonts_pick(fams[k], 0, 0);
             int f = e ? text_font_load(e->path, e->index) : -1;

@@ -21,7 +21,7 @@ import { View, Text } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { settings } from './settings.js';
 import { t, formatTime } from './i18n.js';
-import { notify, dismissNotification } from './notify.js';
+import { notifyRinging, ringingOver, dismissNotification } from './notify.js';
 import { sound } from './sound.js';
 import { registerStatusItem } from './statusitems.js';
 import { sharedTicker, idleStore } from './ticker.js';
@@ -106,14 +106,16 @@ export const swReset = () => stopwatch.set({ running: false, start: 0, acc: 0, l
 // ---- ringing ----
 
 export const ringing = createStore([]);       // notification ids that are ringing
+// The banner with Stop is always there while it sounds (notifyRinging), whatever Clock's notifications are set to: closing it
+// is what ends the sound.
 function ring(notifyOpts) {
   let iv = null, stopAt = Date.now() + RING_MS;
-  const id = notify({
+  const id = notifyRinging({
     ...notifyOpts, sticky: true, sound: true,
     onClose: () => { clearInterval(iv); ringing.set((l) => l.filter((x) => x !== id)); },
   });
   ringing.set((l) => [...l, id]);
-  iv = setInterval(() => { if (Date.now() > stopAt) { clearInterval(iv); return; } sound.play('notify'); }, 2500);
+  iv = setInterval(() => { if (Date.now() > stopAt) { clearInterval(iv); ringing.set((l) => l.filter((x) => x !== id)); ringingOver(id); return; } sound.play('notify'); }, 2500);
   return id;
 }
 

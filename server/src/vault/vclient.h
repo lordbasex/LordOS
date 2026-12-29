@@ -18,11 +18,14 @@ int   vc_start(void);                         /* launches it if not running; 0 o
 /* Request (JSON) with optional fds (it takes ownership of them). Returns the id (> 0) or -1. */
 int   vc_request(const char *json, size_t len, int *fds, int nfds);
 /* Pending replies and events: [{"id":n,"kind":"rep"|"evt","data":{…}}] (malloc) or NULL. */
-char *vc_poll(void);
+/* What is in the queue, one message at a time: how JavaScript gets it (ui/vaultch.h) */
+void  vc_poll_each(void (*fn)(uint32_t id, int evt, const char *json, size_t n, void *ctx), void *ctx);
+char *vc_poll(void);                            /* all of it as text, for the test programs */
 void  vc_poll_free(char *s);                  /* wipes and frees what vc_poll returned */
 int   vc_pending(void);                       /* requests without a reply */
 /* Control (lord-server only) */
 void  vc_lock_all(const char *why);           /* "screen", "switch", "logout", "idle" */
+void  vc_lock_vaults(const char *why);        /* the person's vaults alone: Passwords' Lock All */
 void  vc_session_password(const char *pass);  /* from lord-sessiond: open the session keyring */
 int   vc_fido_attach(char *name, size_t n);   /* opens the first FIDO2 key and hands it to lord-vault */
 void  vc_prompt_done(unsigned prompt, int ok);/* result of the Secret Service unlock prompt */
@@ -33,6 +36,23 @@ int   vc_attach_app(unsigned *tag);
  * handled there as that app's own request, answered to the app under `rid`). ctl: the whole control message, built by
  * secret/secuse_app.c (NUL-terminated); the files are taken. 0 sent */
 int   vc_app_request(const char *ctl, int *fds, int nfds);
+
+/* ---- several vaults (docs/PASSWORDS-VAULTS.md 10; AGENTS.md "Several vaults", V2) ----
+ * The vault number 0 is the principal and its lord-vault is the one of all the rest of this file. Another one's is started when
+ * Passwords asks for its channel, and ends when it is locked and Passwords isn't looking at it. */
+#define VC_OPEN_MAX 8                         /* lord-vaults at once, the principal's one of them */
+#define VC_MANY (-2)
+int   vc_attach_app_of(unsigned no, unsigned *tag);      /* the fd of the other end; -1; VC_MANY: all of them are open */
+void  vc_app_left(unsigned no, unsigned tag);            /* that channel of vc_attach_app_of is closed */
+int   vc_app_request_of(unsigned no, const char *ctl, int *fds, int nfds);
+int   vc_fido_attach_of(unsigned no, char *name, size_t n);      /* and the others let go of the key */
+/* an item from one open vault to another (vmove.h; AGENTS.md "Several vaults", V4): a pipe, an end for each lord-vault, and nothing of it
+ * here. Its number, or -1: one of them isn't open */
+int   vc_move_pipe(unsigned from, unsigned to);
+int   vc_vault_open(unsigned no);                        /* another vault: is it unlocked */
+char *vc_vaults_json(void);                              /* the list (vplace_list_json), with "open" for the others; malloc */
+const char *vc_vault_remove(unsigned no, int versions);  /* out of the list: NULL, or why not */
+void  vc_set_vaults_hook(void (*fn)(void));              /* the list, or something in it, changed. From any thread */
 /* Private requests from lord-server's own C code (the broker's keyring op for .lpk apps,
  * src/sec/brokerkr.c), on the system channel: the reply never reaches the JS queue (vc_poll).
  * vc_request_private returns the id (> 0) or -1; vc_take_private returns the next reply (malloc'd,

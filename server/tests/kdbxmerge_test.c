@@ -268,6 +268,41 @@ static void cases(void) {
         ok(past(&w.t, 1) == (size ? 1 : lim[i].left), "and no more than it says");
         end(&w);
     }
+    /* 9. how the vault looks: its name (DatabaseName), and the colour and icon in the settings */
+    {
+        KLook l;
+        char *s = kmap_look_put("{\"autolock\":60,\"color\":\"#000000\",\"x\\\"y\":[1,{\"color\":2}],\"s\":\"\\u00e1\"}", &(KLook){ "#0a84ff", "home", 3 });
+        ok(eq(s, "{\"autolock\":60,\"x\\\"y\":[1,{\"color\":2}],\"s\":\"\\u00e1\",\"color\":\"#0a84ff\",\"icon\":\"home\",\"named\":3}"), "the rest of the settings stays");
+        kmap_look(s, &l);
+        ok(eq(l.color, "#0a84ff") && eq(l.icon, "home") && l.times == 3, "read back");
+        kmap_look("[1", &l);
+        ok(!l.color[0] && !l.icon[0] && !l.times, "nothing in what isn't settings");
+        sm_free(s);
+    }
+#define NAMED(d, name, auto_, times) do { kdbxw_child_set(kdbxw_meta(d), "DatabaseName", name); kdbxw_custom_set(kdbxw_meta(d), "LordOS_Settings", "{\"autolock\":" auto_ ",\"color\":\"" name "\",\"named\":" times "}"); } while (0)
+#define IS(name, auto_) (eq(xml_text(xml_child(kdbxw_meta(&w.t), "DatabaseName")), name) && strstr(kdbxw_custom(kdbxw_meta(&w.t), "LordOS_Settings"), "\"autolock\":" auto_) && strstr(kdbxw_custom(kdbxw_meta(&w.t), "LordOS_Settings"), "\"color\":\"" name "\""))
+    start(&w);                                               /* given a name here; there, an item changed */
+    NAMED(&w.o, "ours", "60", "1");
+    other(&w.t, 1, "Password", "theirs", T0 + 5);
+    ok(!merge(&w, &w.b) && IS("ours", "60") && w.r.touched && eq(val(&w.t, 1), "theirs"), "our name");
+    end(&w);
+    start(&w);                                               /* named there */
+    NAMED(&w.t, "theirs", "300", "1");
+    lord(&w.o, 1, ED_PASSWORD, "ours", T0 + 5);
+    ok(!merge(&w, &w.b) && IS("theirs", "300") && eq(val(&w.t, 1), "ours"), "their name");
+    end(&w);
+    start(&w);                                               /* named there; here, another setting: both */
+    NAMED(&w.t, "theirs", "300", "1");
+    kdbxw_custom_set(kdbxw_meta(&w.o), "LordOS_Settings", "{\"autolock\":60}");
+    ok(!merge(&w, &w.b) && IS("theirs", "60"), "their name and our setting");
+    end(&w);
+    start(&w);                                               /* another program gave it a name; here, another setting */
+    kdbxw_child_set(kdbxw_meta(&w.t), "DatabaseName", "elsewhere");
+    kdbxw_custom_set(kdbxw_meta(&w.o), "LordOS_Settings", "{\"autolock\":60}");
+    ok(!merge(&w, &w.b) && eq(xml_text(xml_child(kdbxw_meta(&w.t), "DatabaseName")), "elsewhere"), "the other program's name");
+    end(&w);
+#undef NAMED
+#undef IS
     /* small ones: settings only they changed, pictures, more attributes than are shown */
     start(&w);
     kdbxw_custom_set(kdbxw_meta(&w.t), "LordOS_Settings", "{\"autolock\":60}");

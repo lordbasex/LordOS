@@ -19,7 +19,7 @@ import { iconFromFile } from './apps.js';
 import { forgetShareGrants } from './share.js';
 import { settings } from './settings.js';
 import { perms } from './privacy.js';
-import { launchIsolated } from './isolatedlaunch.js';
+import { launchIsolated, isStarting } from './isolatedlaunch.js';
 
 const h = React.createElement;
 const shared = {
@@ -90,7 +90,8 @@ export function isolatedApp(id, Fallback) {
         if (!wantsNew) wm.focus(running[running.length - 1].id);
         if (win && win.id) wm.close(win.id, true);
       } else {
-        const r = isolated() ? launchIsolated(id) : 'no';
+        const again = isolated() && sdk.getApp(id)?.singleWindow && isStarting(id);      // two files opened at once: one Passwords, which gets both
+        const r = again ? 'started' : isolated() ? launchIsolated(id) : 'no';
         if (r === 'started') forward();
         if (r === 'no') setInproc(true);                // no app mode here
         else if (win && win.id) wm.close(win.id, true);

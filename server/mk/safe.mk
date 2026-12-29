@@ -7,7 +7,7 @@ build/safe-admin-test: tests/safe_admin_test.c $(SAFE_ROOT_SRC) src/disk/safe_ad
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-admin-test
 # a safe's requests against the real lord-vault, with the software security key at the other end of a socket
-SAFE_VE_SRC := tests/safe_vault_e2e.c tests/softfido_pair.c src/vault/vclient.c src/vault/vplace.c src/vault/vwire.c src/vault/fidodev.c src/fsops.c src/sec/json.c src/pkg/crypto.c \
+SAFE_VE_SRC := tests/safe_vault_e2e.c tests/softfido_pair.c src/vault/vclient.c src/vault/vplace.c src/vault/vlist.c src/vault/vwire.c src/vault/fidodev.c src/fsops.c src/sec/json.c src/pkg/crypto.c \
                src/vault/luks2.c src/vault/vjson.c src/vault/smem.c src/vault/vcrypto.c src/vault/p256.c src/vault/cbor.c
 build/safe-vault-e2e: $(SAFE_VE_SRC) ../tests/fido-soft/softfido.c src/vault/luks2.h src/vault/vclient.h build/obj/vault/monocypher.o build/lord-vault
 	@mkdir -p build
@@ -32,7 +32,7 @@ test: build/failing/safe-vault-fail
 SAFE_SRV_SRC := tests/safe_srv_test.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safeconf.c src/sec/json.c
 build/safe-srv-test: $(SAFE_SRV_SRC) $(wildcard src/safe/*.h) src/disk/safedm.h src/vault/vclient.h src/admin.h src/disk/saferoom.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DSAFE_GROWS_TEST -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ $(SAFE_SRV_SRC) -lpthread
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DSAFE_GROWS_TEST -DSAFE_FILE_MS=300 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ $(SAFE_SRV_SRC) -lpthread
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-srv-test
 # the two things the isolated Passwords app may do about safes

@@ -105,7 +105,7 @@ function Stage() {
 const show = async (v) => { stage.view = v; rerender(); await flush(); await wait(30); await flush(); };
 pwApp.set((s) => ({ ...s, status, phase: 'locked' }));
 registerBuiltinApp({ id: 'demo', Component: Stage });
-wm.open('demo');
+wm.setFrame(wm.open('demo'), { x: 0, y: 0, w: 980, h: 800 });      // wide: under 720 the ways to unlock are a menu
 enableShellLayers();
 rt.render(h(rt.View, { style: { width: 980, height: 900 } }, h(AppHost, { id: 'demo', focused: true })));
 await flush(); await wait(60); await flush();

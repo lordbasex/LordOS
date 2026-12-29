@@ -2,7 +2,7 @@
 
 **Status: built, in LordOS since 0.8.10.5.** The maintainer approved K1 to K6 and K9 on
 2026-12-23 (`AGENTS.md`, "Passwords on a `.kdbx`"); not K7, so Mail's private keys stay out of the file, and safes (K8) come
-later. Not tried yet with a real security key ([PASSWORDS-YUBIKEY-TEST.md](PASSWORDS-YUBIKEY-TEST.md)). Where this file and
+later. Several vaults, each its own `.kdbx`: [PASSWORDS-VAULTS.md](PASSWORDS-VAULTS.md). Not tried yet with a real security key ([PASSWORDS-YUBIKEY-TEST.md](PASSWORDS-YUBIKEY-TEST.md)). Where this file and
 `AGENTS.md` differ, `AGENTS.md` wins. What was tried, and with what result, is in section 13. What works with which program, and
 what doesn't: [PASSWORDS-COMPAT.md](PASSWORDS-COMPAT.md).
 
@@ -112,6 +112,9 @@ What each kind of item looks like in KeePassXC:
   was stays in its history. When the first one is deleted, the next has its name back. Two attachments with one name are left
   as they are, and removing one removes that one. A file added with the name of one that is there goes beside it
   ("scan (2).png"). (0.8.10.5 put it in its place.)
+- **Two entries with the same UUID.** Everything here goes by the UUID, so two with one couldn't be told apart: what is done to one would be done to
+  the other. The first keeps it, as in KeePass, and each of the rest gets one of its own when the file is read, in its history too. It is
+  made of what the entry has, so it is the same each time and in every computer, and it is in the file from the next save on (`kmap_ids_once`).
 - **Passkeys.** KeePassXC keeps them as entry attributes [4]. In 2.7.10 their names begin with `KPEX_PASSKEY_`
   (`…CREDENTIAL_ID`, `…PRIVATE_KEY_PEM`, `…RELYING_PARTY`, `…USERNAME`, `…USER_HANDLE`; seen in the program, its guide
   doesn't list them). LordOS has no passkeys. An item with them shows one line, "Passkey, made by another program";

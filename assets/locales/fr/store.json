@@ -121,9 +121,14 @@
   "manage.restore": "Restaurer l’original",
   "manage.share": "Partager ma version",
   "notify.body": "Ouvrez la Boutique pour les voir et les installer quand vous voulez.",
+  "notify.clockTitle": "Vérifiez l’horloge de cet ordinateur",
+  "notify.dailyOff": "Vous pouvez désactiver cette recherche dans {path}.",
+  "notify.dailyTitle": "LordOS recherche des mises à jour chaque jour",
   "notify.lordosBody": "Découvrez les nouveautés et mettez à jour depuis la Boutique, sans réinstaller.",
   "notify.lordosTitle": "LordOS {version} est disponible",
   "notify.open": "Ouvrir Mises à jour",
+  "notify.staleBody": "Aucune recherche complète depuis : {date}. Des sources de paquets ne répondent pas, il peut donc manquer des mises à jour, y compris de sécurité. Relancez la recherche dans la Boutique pour voir ce qui échoue.",
+  "notify.staleTitle": "LordOS ne peut pas rechercher toutes les mises à jour",
   "notify.title": {
     "one": "{count} mise à jour est disponible",
     "other": "{count} mises à jour sont disponibles"
@@ -145,6 +150,7 @@
   },
   "phase.configure": "configuration",
   "phase.download": "téléchargement",
+  "phase.driver": "préparation d’un pilote, ce qui peut prendre plusieurs minutes",
   "phase.index": "création de l’index",
   "phase.lists": "téléchargement des listes",
   "phase.remove": "suppression",

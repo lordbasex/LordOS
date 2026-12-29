@@ -217,7 +217,8 @@ export const openAmong = (safes, paths) => Object.keys(safes || {}).filter((p) =
 
 // The path in a text that is one: "/…", "~/…", "file:///…", or after a word and a colon ("file:/home/…"). '' when it isn't
 export function pathIn(s) {
-  if (typeof s !== 'string') return '';
+  if (typeof s !== 'string' || !s.includes('/')) return '';     // (nearly every text of the settings, which are looked at whole each time they are saved)
+  if (s[0] === '/' && s[1] !== '/') return s;
   const m = /^(?:[\w.-]+:)?(\/(?!\/)[\s\S]*|~\/[\s\S]*)$/.exec(s);
   if (m) return m[1];
   if (/^file:\/\/\/?/.test(s)) { try { return decodeURIComponent(s.replace(/^file:\/\/[^/]*/, '')); } catch (e) { return '/?'; } }
@@ -344,7 +345,7 @@ export const rescueFolder = (dir, words, taken) => { for (let i = 1; ; i++) { co
 // ---- errors: a closed list ----
 // Every code safenative.js's calls may answer with, and only these; each has its text (errorKey). An unknown one is
 // 'failed'. SILENT: the person's own Cancel, and an agent's refused input (docs/HANDS.md): nothing to say.
-export const ERRORS = Object.freeze(['unsure', 'wrong', 'other-key', 'pin', 'pin-needed', 'pin-locked', 'no-key', 'no-touch', 'key-unsupported', 'vault-locked', 'not-kept', 'busy',
+export const ERRORS = Object.freeze(['unsure', 'wrong', 'other-key', 'pin', 'pin-needed', 'pin-unset', 'pin-locked', 'no-key', 'no-touch', 'key-unsupported', 'vault-locked', 'not-kept', 'busy',
   'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'norescue', 'cloud', 'shared', 'share-unknown', 'last-way', 'mismatch', 'short', 'missing', 'unreadable', 'differs', 'failed']);
 export const SILENT = Object.freeze(['cancelled', 'refused']);
 export const errorCode = (code) => (ERRORS.includes(code) ? code : 'failed');

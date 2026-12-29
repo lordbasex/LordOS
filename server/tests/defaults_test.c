@@ -238,6 +238,14 @@ int main(void) {
     userlist("[Default Applications]\ntext/html=lordos-editor.desktop;\n");
     CHECK("the user's lordos- choice", is("text/html", "lordos-editor.desktop", APPS_DEFAULT_USER));
     CHECK("launchWith('') leaves it to the theme", apps_launch_with("", page) != 0);
+    /* a file of passwords: Settings → Default Apps' row (sdk/defaults.js), chosen, changed and back, in the person's own file */
+    app(0, "org.keepassxc.KeePassXC", "application/x-keepass2;", NULL, NULL);
+    CHECK("an installed one that opens them is only declared", is("application/x-keepass2", "org.keepassxc.KeePassXC.desktop", APPS_DEFAULT_DECLARED));
+    CHECK("chosen", defaults_set("application/x-keepass2", "org.keepassxc.KeePassXC.desktop") == 0 && is("application/x-keepass2", "org.keepassxc.KeePassXC.desktop", APPS_DEFAULT_USER));
+    CHECK("changed to Passwords", defaults_set("application/x-keepass2", "lordos-passwords.desktop") == 0 && is("application/x-keepass2", "lordos-passwords.desktop", APPS_DEFAULT_USER));
+    CHECK("and back to automatic", defaults_unset("application/x-keepass2") == 0 && is("application/x-keepass2", "org.keepassxc.KeePassXC.desktop", APPS_DEFAULT_DECLARED));
+    CHECK("the others' choices as they were", is("text/html", "lordos-editor.desktop", APPS_DEFAULT_USER));
+    rm_app(0, "org.keepassxc.KeePassXC");
     /* LordOS's lordos-<app>.desktop handlers run lord-open, which asks the shell: the shell never runs one, even a
      * listed one a person made (the theme would be asked again by the file it was opening: a loop) */
     app(1, "lordos-loop", "text/html;", NULL, NULL);

@@ -127,4 +127,11 @@ await flush();
 check('an agent\'s input closes it and the desktop stays', sdk.activeDesktop.get(), list[2]);
 
 // 5. the theme never calls lord.cube.config (the person's settings reach it only from LordOS's own code)
+// 6. (GitHub #690) an alarm of LordOS's Clock is shown while it rings whatever the settings say (sdk/notify.js notifyRinging): never a theme's
+// notice, whatever it says it is, nor an alarm a theme would set
+sdk.settings.set({ notifications: { dnd: true, apps: {} } });
+facade.notify({ app: 'clock', title: 'x', ringing: true, always: true, sticky: true });
+check('a theme\'s notice is the theme\'s, and Do Not Disturb hides it', [sdk.notifications.get().length, sdk.notifyHistory.get()[0]?.app], [0, 'theme']);
+facade.settings.set({ clock: { alarms: [{ id: 'x', h: 9, m: 0, days: [], label: 'Not yours', on: true }] } });
+check('it can\'t set an alarm', [(sdk.settings.get().clock?.alarms || []).length, ...['notifyRinging', 'timerStart', 'clockAlarms'].map((k) => k in facade)], [0, false, false, false]);
 check('nothing the theme did reached lord.cube.config from its facade', typeof facade.cubeConfig, 'undefined');

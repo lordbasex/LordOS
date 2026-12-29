@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "“{name}” is no longer in the Trash.",
   "undo.partial": "Some of its steps had already been done; nothing was overwritten.",
   "kind.safe": "Safe",
-  "group.kind.safe": "Safes"
+  "group.kind.safe": "Safes",
+  "kind.vault": "Password vault",
+  "group.kind.vault": "Password vaults"
 }

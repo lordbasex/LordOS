@@ -11,7 +11,8 @@
  *    refused before anything is written to it, and the kernel goes on with Debian's driver;
  *  - it has no hdaudio alias: a udev rule (lordos-mac-audio.rules) loads it, only on those Macs, before the sound
  *    controller's driver. On any other computer it isn't even tried.
- * cs8409_fix_caps() is from Debian's linux 6.12.122-1, sound/pci/hda/patch_cs8409.c:
+ * Written by the LordOS contributors, 2026-12-28, except
+ * cs8409_fix_caps(), from Debian's linux 6.12.122-1, sound/pci/hda/patch_cs8409.c:
  *   Copyright (C) 2021 Cirrus Logic, Inc. and Cirrus Logic International Semiconductor Ltd.
  */
 

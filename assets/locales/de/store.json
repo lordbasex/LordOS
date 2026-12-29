@@ -121,9 +121,14 @@
   "manage.restore": "Original wiederherstellen",
   "manage.share": "Meine Version teilen",
   "notify.body": "Öffne den Store, um sie anzusehen und zu installieren, wann du möchtest.",
+  "notify.clockTitle": "Prüfe die Uhr dieses Computers",
+  "notify.dailyOff": "Du kannst das unter {path} ausschalten.",
+  "notify.dailyTitle": "LordOS sucht jeden Tag nach Updates",
   "notify.lordosBody": "Sieh dir die Neuerungen an und aktualisiere über den Store, ohne neu zu installieren.",
   "notify.lordosTitle": "LordOS {version} ist verfügbar",
   "notify.open": "Updates öffnen",
+  "notify.staleBody": "Keine vollständige Suche seit: {date}. Einige Paketquellen antworten nicht, daher können Updates fehlen, auch Sicherheitsupdates. Suche im Store erneut, um zu sehen, was fehlschlägt.",
+  "notify.staleTitle": "LordOS kann nicht nach allen Updates suchen",
   "notify.title": {
     "one": "{count} Update ist verfügbar",
     "other": "{count} Updates sind verfügbar"
@@ -145,6 +150,7 @@
   },
   "phase.configure": "wird konfiguriert",
   "phase.download": "wird geladen",
+  "phase.driver": "ein Treiber wird vorbereitet, das kann einige Minuten dauern",
   "phase.index": "Index wird erstellt",
   "phase.lists": "Listen werden geladen",
   "phase.remove": "wird entfernt",

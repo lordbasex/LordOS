@@ -8,6 +8,7 @@
 #include "../src/vault/vkdbx.c"
 #include "vault/ctap2.h"
 #include "vault/vplace.h"
+#include "vault/vmove.h"
 #include "fsops.h"
 #include "monocypher.h"
 
@@ -74,6 +75,7 @@ int fido_hmac_secret(int fd, const char *rp, const char *pin, const uint8_t *cre
     secret_of(plugged, salt, out);
     return FIDO_OK;
 }
+int fido_has_credential(int fd, const char *rp, const uint8_t *cred, size_t cl) { (void)fd; return strcmp(rp, FIDO_RP_ID) || !plugged ? FIDO_ERR_IO : cl && cred[0] == plugged; }
 int fido_make_credential(int fd, const char *rp, const char *pin, uint8_t *cred, size_t *cl, int ms, FidoStatusCb cb, void *ud) {
     (void)fd; (void)pin; (void)ms; (void)cb; (void)ud;
     if (strcmp(rp, FIDO_RP_ID)) return FIDO_ERR_IO;
@@ -307,6 +309,7 @@ static void goes_on(int who) {
     ok(w == who && strstr(t, "one;") && strstr(t, "after;"), "for the same people, with everything in it");
     ok((w & OLD_PW) ? file_key_date() == KEY_DATE : file_key_date() > KEY_DATE, "and the key's date is still the one of its last change");
     if (w != who) printf("    %s-> %s\n", who_s(who), who_s(w));
+    if (V->k && (V->k->waiting || V->k->behind)) printf("    waiting %d (%s) behind %d; %s; in the file: %s\n", V->k->waiting, V->k->why, V->k->behind, last, t);
     if (V->k) ok(!V->k->waiting && !V->k->behind, "with nothing waiting");
 }
 
@@ -882,6 +885,45 @@ static int file_vid(const char *path, char o[33]) {
 static int snap_at, snap_n;
 static void snap_take(void) { int s = snap_at; snap_at = 0; sh("rm -rf '%s/snap' && cp -a '%s' '%s/snap'", root, home, root); snap_at = s; }
 static int snap_step(const char *w) { (void)w; if (snap_at && ++snap_n == snap_at) snap_take(); return 0; }
+static char *vdir(const char *id, const char *f);
+static void machine_save(const char *path, const char *id, const char *title);
+/* "Join" when it wasn't that vault: a file made from the same one, with the same root group. Nothing goes away and nothing is replaced without asking */
+static const char *id_of(const char *title) { static char i[4][40]; static int n; n = (n + 1) % 4; i[n][0] = 0; for (int k = 0; k < V->m.n; k++) if (!strcmp(V->m.e[k]->title, title)) snprintf(i[n], 40, "%s", V->m.e[k]->id); return i[n]; }
+static int in_trash(const char *title) { for (int k = 0; k < V->m.n; k++) if (!strcmp(V->m.e[k]->title, title)) return V->m.e[k]->trash != 0; return -1; }
+static void joined_apart(void) {
+    char b1[33], one_[40], two_[40], three_[40], j[300];
+    vault_up(); unlock_old(); vault_lock(V);
+    other_file(P("Docs/c.kdbx"), NULL, "stays", 0);
+    machine_save(P("Docs/c.kdbx"), NULL, "goes");
+    machine_save(P("Docs/c.kdbx"), NULL, "changes");
+    machine_save(P("Docs/c.kdbx"), NULL, "to the trash");
+    sh("cp '%s' '%s'", P("Docs/c.kdbx"), P("Docs/copy"));
+    open_other(P("Docs/c.kdbx"));
+    memcpy(b1, V->k->id, 33);
+    snprintf(one_, sizeof one_, "%s", id_of("goes")); snprintf(two_, sizeof two_, "%s", id_of("changes")); snprintf(three_, sizeof three_, "%s", id_of("to the trash"));
+    ok(one_[0] && two_[0] && three_[0], "four items");
+    /* in the first: one deleted for good, one in the Trash, one changed; and it couldn't be saved */
+    rename(P("Docs"), P("Docs-away"));
+    snprintf(j, sizeof j, "{\"op\":\"trash\",\"id\":\"%s\"}", one_); ask(j);
+    snprintf(j, sizeof j, "{\"op\":\"purge\",\"id\":\"%s\"}", one_); ask(j);
+    snprintf(j, sizeof j, "{\"op\":\"trash\",\"id\":\"%s\"}", three_); ask(j);
+    snprintf(j, sizeof j, "{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"changed there\",\"f\":[]}}", two_); ask(j);
+    ok(V->k->waiting && in_trash("goes") == -1, "deleted and changed, and it waits");
+    vault_lock(V);
+    rename(P("Docs-away"), P("Docs"));
+    /* the other one: a copy from before, which went its own way */
+    ok(open_other(P(FILE_)), "the one of always");
+    vault_lock(V);
+    sh("cp '%s' '%s'", P("Docs/copy"), P("Docs/c.kdbx"));
+    machine_save(P("Docs/c.kdbx"), "0123456789abcdef0123456789abcdef", "only here");
+    ok(open_other(P("Docs/c.kdbx")) && in_trash("goes") == 0 && has_title("changes") && strstr(ask("{\"op\":\"status\"}"), b1), "opened, and it is asked");
+    ok(good_(askf("{\"op\":\"place-join\",\"kin\":\"%s\"}", b1)), "joined");
+    ok(in_trash("goes") == 0 && in_trash("to the trash") == 0, "what was deleted there, or put in its Trash, is still here");
+    ok(has_title("only here") && in_trash("only here") == 0 && in_trash("stays") == 0, "and what is only here stays");
+    ok(strstr(ask("{\"op\":\"merge-list\"}"), one_) && strstr(last, three_) && strstr(last, "deleted-here") && V->k->ncf == 2, "and it is asked about");
+    ok(has_title("changed there") && !has_title("changes") && find_text(P("Docs/c.kdbx"), "changes"), "one changed only there is the one there, and what it was is in its past");
+    vault_lock(V);
+}
 static void test_whose(void) {
     char other[33], b1[33];
     snprintf(ctx, sizeof ctx, "whose");
@@ -948,6 +990,46 @@ static void test_whose(void) {
     other_file(P("Docs/c.kdbx"), NULL, "d", 0);
     ok(good_(unlock_old()) && strcmp(V->k->id, b1) && has_title("d") && !has_title("c waits"), "another one in its place isn't");
     ok(strstr(ask("{\"op\":\"status\"}"), "strays") != NULL, "and what waited of the first is told");
+    ok(!strstr(last, "\"kin\""), "of another one: there is nothing to ask");
+    /* one that never said who it is, opened again after another: it is known by its bytes, and what waited goes in */
+    for (int k = 0; k < 3; k++) {
+        vault_up(); unlock_old(); vault_lock(V);
+        other_file(P("Docs/c.kdbx"), NULL, "c", 0);
+        open_other(P("Docs/c.kdbx"));
+        memcpy(b1, V->k->id, 33);
+        waits("c waits");
+        ok(open_other(P(FILE_)) && has_title("one") && !has_title("c waits"), "the one of always");
+        ok(strstr(ask("{\"op\":\"status\"}"), "strays") && !strstr(last, "\"kin\""), "told, and it isn't this one");
+        vault_lock(V);
+        if (!k) {
+            ok(open_other(P("Docs/c.kdbx")) && !strcmp(V->k->id, b1) && has_title("c waits") && find_text(P("Docs/c.kdbx"), "c waits"), "the same one, with what waited");
+            ok(!strstr(ask("{\"op\":\"status\"}"), "strays"), "and nothing more to say");
+            char in[33];
+            ok(file_vid(P("Docs/c.kdbx"), in) && !strcmp(in, b1), "it says who it is from now on");
+            continue;
+        }
+        /* it isn't what it was: it has been changed since, or it is a copy that was; with an identity from another computer, or without one */
+        machine_save(P("Docs/c.kdbx"), k == 2 ? "0123456789abcdef0123456789abcdef" : NULL, "from elsewhere");
+        ok(open_other(P("Docs/c.kdbx")) && strcmp(V->k->id, b1) && has_title("from elsewhere") && !has_title("c waits") && !find_text(P("Docs/c.kdbx"), "c waits"), "nothing is joined without asking");
+        ok(find_text(vdir(b1, "pending.kdbx"), "c waits") && strstr(ask("{\"op\":\"status\"}"), "\"kin\":\"") && strstr(last, b1), "it is asked");
+        ok(bad_(ask("{\"op\":\"place-join\",\"kin\":\"ffffffffffffffffffffffffffffffff\"}"), "not-found") && bad_(ask("{\"op\":\"place-join\",\"kin\":\"../x\"}"), "not-found") && bad_(ask("{\"op\":\"place-join\",\"kin\":7}"), "not-found"), "only what is kept here");
+        ok(find_text(vdir(b1, "pending.kdbx"), "c waits") && !has_title("c waits"), "and that changes nothing");
+        ok(good_(askf("{\"op\":\"place-join\",\"kin\":\"%s\"}", b1)) && has_title("c waits") && has_title("from elsewhere") && has_title("c"), "yes: all of both");
+        ok(find_text(P("Docs/c.kdbx"), "c waits") && find_text(P("Docs/c.kdbx"), "from elsewhere"), "in the file");
+        ok(!strstr(ask("{\"op\":\"status\"}"), "strays") && access(vdir(b1, "pending.kdbx"), F_OK) && !V->k->unmerged, "and nothing waits any more");
+        ok(find_text(vdir(V->k->id, "joined.kdbx"), "c waits"), "what waited is kept as it was");
+        ok(kept_n(V->k->id) >= 2 && !kept_n(b1), "the versions came too");
+        vault_lock(V);
+        ok(good_(unlock_old()) && has_title("c waits") && has_title("from elsewhere"), "the same after locking");
+        ok(!access(vdir(V->k->id, "joined.kdbx"), F_OK) && !V->k->unmerged && !strstr(ask("{\"op\":\"status\"}"), "strays"), "it is still kept, and nothing asks about it");
+        rename(P("Docs"), P("Docs-away"));
+        ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"later\",\"f\":[]}}");
+        ok(V->k->waiting && !access(vdir(V->k->id, "joined.kdbx"), F_OK), "a save that has to wait doesn't take it away");
+        rename(P("Docs-away"), P("Docs"));
+        kd_place_event("place-state", "ok");
+        ok(!V->k->waiting && access(vdir(V->k->id, "joined.kdbx"), F_OK), "one that is in the file, read back, does");
+    }
+    joined_apart();
 }
 /* Another program had read the file, something is saved here, and it saves over it: with Passwords open, both are in the
  * file again; a failure at any step, or the disk gone, and it is still here or in a copy */
@@ -1752,6 +1834,119 @@ static void end_touch(int key) {
     vault_test_wait();
     released = 0;
 }
+/* The .lvault of a folder of the person's, changed by another computer while a way in is being changed here: what was taken off there isn't put back, and
+ * what was asked for here isn't done, nor later */
+static void lv_write(const char *from, const char *to, const char *pw, int without, const char *title) {
+    size_t n = 0, pn = 0, dn = 0;
+    int fd = open(from, O_RDONLY), dir;
+    uint8_t *b = read_all(fd, &n), vk[32], *p = NULL;
+    char d[1400];
+    VHeader h;
+    VModel m;
+    ok(b && vf_parse(b, n, &h) == VF_OK && vf_open_slot(&h, VS_PASSWORD, &(VFactors){ .password = pw }, vk, NULL) == VF_OK && vf_read_body(b, n, &h, vk, &p, &pn) == VF_OK && !vm_load(&m, (const char *)p, pn), "the other computer opens it");
+    for (int i = 0; without && i < h.nslots; i++) if (h.slots[i].type == VS_FIDO2 && h.slots[i].cred[0] == without) { memmove(h.slots + i, h.slots + i + 1, sizeof(VSlot) * (size_t)(h.nslots - i - 1)); h.nslots--; break; }
+    if (title) { sm_free(m.e[0]->title); m.e[0]->title = sm_strdup(title); }
+    VAttOut o[8];
+    int no = 0;
+    for (int i = 0; i < h.natts && i < 8; i++, no++) {
+        memset(&o[no], 0, sizeof o[no]);
+        memcpy(o[no].id, h.atts[i].id, 16); memcpy(o[no].nonce, h.atts[i].nonce, 24); memcpy(o[no].mac, h.atts[i].mac, 16);
+        o[no].cipher = b + h.atts[i].off; o[no].len = h.atts[i].len;
+    }
+    char *s = vm_dump(&m, &dn);
+    snprintf(d, sizeof d, "%s", to);
+    char *base = strrchr(d, '/');
+    *base++ = 0;
+    dir = open(d, O_RDONLY | O_DIRECTORY);
+    ok(s && vf_save(dir, base, &h, vk, (const uint8_t *)s, dn, o, no) == VF_OK, "and saves it there");
+    close(dir); close(fd);
+    sm_free(s); sm_free(p); vm_free(&m); vf_header_free(&h); free(b);
+}
+#define LVD "Docs/there.lvault"
+static void test_lv_outside(void) {
+    static const char *const ch[] = { "a new recovery key", "another password", "a key added", "a key taken off", "a key file added" }, *const out[] = { "a key taken off there", "a file nobody can read", "another vault's file", "nothing" };
+    snprintf(ctx, sizeof ctx, "an .lvault changed elsewhere");
+    lv_template();
+    /* another vault, with the same password */
+    lv_up();
+    unlink(P(LV));
+    server_up();
+    char keep[48];
+    memcpy(keep, rec_lv, 48);
+    ok(good_(ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"old\",\"targetMs\":100}")) && good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"stranger\",\"f\":[]}}")), "another vault");
+    vault_lock(V);
+    sh("cp '%s' '%s/other.lvault'", P(LV), root);
+    for (int o = 0; o < 4; o++) for (int c = 0; c < 5; c++) {
+        char t[600], j[2048], id[40] = "";
+        const char *why;
+        snprintf(ctx, sizeof ctx, "%s, while: %s", ch[c], out[o]);
+        lv_up();
+        sh("cp '%s' '%s'", P(LV), P(LVD));
+        unlink(P(LV)); unlink(P(LV ".bak"));
+        server_up();
+        unsigned to = vplace_candidate(P(LVD), 1, &why, j, sizeof j);
+        ok(to && good_(askf("{\"op\":\"prepare\",\"what\":\"open\",\"to\":%u}", to)) && good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"old\"}")) && !V->k && V->placed && V->h.nslots == 5, "open, in its folder");
+        for (int i = 0; i < V->h.nslots; i++) if (V->h.slots[i].type == VS_FIDO2 && V->h.slots[i].cred[0] == 2) for (int k = 0; k < 8; k++) snprintf(id + 2 * k, 3, "%02x", V->h.slots[i].id[k]);
+        if (o == 0) lv_write(P(LVD), P(LVD), "old", 1, "theirs");
+        if (o == 1) sh("head -c 5000 /dev/urandom > '%s'", P(LVD));
+        if (o == 2) sh("cp '%s/other.lvault' '%s'", root, P(LVD));
+        plugged = 3;
+        const char *r = c == 0 ? ask("{\"op\":\"recovery-new\"}") : c == 1 ? ask("{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"new\",\"targetMs\":100}") : c == 2 ? ask("{\"op\":\"slot-add\",\"method\":\"fido\"}")
+            : c == 3 ? askf("{\"op\":\"slot-del\",\"slot\":\"%s\"}", id) : ask_fd("{\"op\":\"slot-add\",\"method\":\"keyfile\"}", file_fd("another key file, of more than sixteen bytes"));
+        if (o == 3) { ok(good_(r), "nobody touched it: done"); continue; }
+        if (o == 2) {                                        /* another vault: it isn't written over, by this change nor by the next one */
+            uint8_t a[32], b[32];
+            char f[PATH_MAX + 20];
+            snprintf(f, sizeof f, "%s/other.lvault", root);
+            sum_of(f, a);
+            ok(r[0] && !good_(r) && !strstr(r, "recovery\""), "it is said, and no recovery key is shown");
+            ok(V->h.nslots == 5 && !good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"later\",\"f\":[]}}")), "nor is a later change saved there");
+            sum_of(P(LVD), b);
+            ok(!memcmp(a, b, 32), "the other vault is as it was");
+            sh("cp '%s/%s' '%s'", tpl2, LV, P(LVD));
+            ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"last\",\"f\":[]}}")) && who_lv(P(LVD), t, sizeof t) == ALL_LV && strstr(t, "last;"), "ours is back: saved, for the same people");
+            continue;
+        }
+        ok(bad_(r, "changed-outside") && !strstr(r, "recovery\""), "it is said, and no recovery key is shown");
+        int want = o == 0 ? ALL_LV & ~KEY_A : ALL_LV;
+        ok(V->h.nslots == (o == 0 ? 4 : 5), "the ways there are now");
+        ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"later\",\"f\":[]}}")), "a later change is saved");
+        ok(who_lv(P(LVD), t, sizeof t) == want, "what was taken off there stays off, and what was asked for here isn't there");
+        ok(!!strstr(t, o == 0 ? "theirs;" : "one;") && !!strstr(t, "later;"), "with what the other one saved");
+        ok(good_(ask("{\"op\":\"recovery-new\"}")), "asked for again, it is done");
+        vault_lock(V);
+        ok(good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"old\"}")) && V->h.nslots == (o == 0 ? 4 : 5), "and it opens");
+    }
+    plugged = 0;
+    vault_lock(V);
+    memcpy(rec_lv, keep, 48);
+}
+
+/* The same for a .kdbx, with each change: the other computer took a key off, and that is what stays */
+static void test_key_off_outside(void) {
+    snprintf(ctx, sizeof ctx, "a key taken off elsewhere");
+    vault_up(); unlock_old();
+    p_del();
+    ok(good_(run(&changes[3])), "the other computer takes a key off");
+    vault_lock(V);
+    int less = who_file(P(FILE_), NULL, 0, NULL, NULL);
+    ok(!(less & (KEY_A | REC_OLD)) && (less & OLD_PW) && (less & KEY_B), "it doesn't open its file any more, nor does the recovery key of before");
+    sh("cp '%s' '%s/less.kdbx'", P(FILE_), root);
+    for (size_t i = 0; i < sizeof changes / sizeof *changes; i++) {
+        char t[600];
+        snprintf(ctx, sizeof ctx, "%s, while a key is taken off elsewhere", changes[i].name);
+        vault_up(); unlock_old(); changes[i].prep();
+        sh("cp '%s/less.kdbx' '%s'", root, P(FILE_));
+        const char *r = run(&changes[i]);
+        ok(r[0] && !good_(r) && !strstr(r, "recovery\""), "it isn't done, it is said, and no recovery key is shown");
+        ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"later\",\"f\":[]}}")), "a later change is saved");
+        int w = who_file(P(FILE_), t, sizeof t, NULL, NULL);
+        ok(w == less && strstr(t, "later;"), "what was taken off there stays off, and what was asked for here isn't there");
+        if (w != less) printf("    %s\n", who_s(w));
+    }
+    vault_lock(V);
+}
+
 static void test_lvault(int seed, int runs) {
     static const char *const nm[] = { "prepare create", "prepare convert", "prepare open", "cancel", "create with a key", "create with a password", "touch", "unplug", "unlock with a key", "unlock", "lock", "lock-all", "close and open the app", "status", "a key to keep", "prepare back", "create, converting" };
     uint8_t was[32], bak[32], h[32];
@@ -2367,7 +2562,10 @@ static void test_bare(void) {
             if (locked || turn) { vault_lock(V); ok(good_(unlock_old()), "it opens again"); }
             ok(has_title("t0") && has_title("theirs") && (!ours || has_title("ours")), "with what each side wrote");
         }
-        ok(save_t("later") && !V->k->waiting && who_file(path, t, sizeof t, NULL, NULL) && strstr(t, "t0;") && strstr(t, "theirs;") && strstr(t, "later;") && (!ours || strstr(t, "ours;")), "and so has the file");
+        int put = save_t("later"), left = V->k->waiting, read = who_file(path, t, sizeof t, NULL, NULL);
+        int all = put && !left && read && strstr(t, "t0;") && strstr(t, "theirs;") && strstr(t, "later;") && (!ours || strstr(t, "ours;"));
+        ok(all, "and so has the file");
+        if (!all) printf("    saved %d, waiting %d (%s), read %d: %s\n", put, left, V->k->why, read, read ? t : "");
         vault_lock(V);
     }
 }
@@ -2582,9 +2780,569 @@ static void test_blank(void) {
     vault_lock(V);
 }
 
+/* its name, colour and icon, in the file (docs/PASSWORDS-VAULTS.md 4), failing at every step too */
+#define LOOK(t, c, i) "{\"op\":\"vault-look\",\"title\":\"" t "\",\"color\":\"" c "\",\"icon\":\"" i "\"}"
+static int looks(const char *t, const char *c, const char *i) {
+    char a[160];
+    ask("{\"op\":\"status\"}");
+    snprintf(a, sizeof a, "\"title\":\"%s\",\"color\":\"%s\",\"icon\":\"%s\"", t, c, i);
+    return strstr(last, a) != NULL;
+}
+static void test_look(void) {
+    uint8_t h1[32], h2[32];
+    struct timespec t1, t2;
+    snprintf(ctx, sizeof ctx, "look");
+    vault_up();
+    unlock_old();
+    ok(good_(ask("{\"op\":\"status\"}")) && !strstr(last, "\"color\"") && !strstr(last, "\"icon\""), "a file that doesn't say");
+    mark(P(FILE_), h1, &t1);
+    static const char *const no[] = { LOOK("", "#0a84ff", "home"), LOOK("  ", "#0a84ff", "home"), LOOK("Work", "red", "home"), LOOK("Work", "#0a84ff", "house"), "{\"op\":\"vault-look\",\"title\":3}", NULL };
+    for (int i = 0; no[i]; i++) ok(!good_(ask(no[i])), no[i]);
+    mark(P(FILE_), h2, &t2);
+    ok(!memcmp(h1, h2, 32) && !memcmp(&t1, &t2, sizeof t1), "refused, and the file isn't written");
+    ok(good_(ask(LOOK("Trabajo\\u0007 \\u202eA", "#0a84ff", "home"))) && looks("Trabajo A", "#0a84ff", "home"), "changed, without what can't be shown");
+    vault_lock(V);
+    unlock_old();
+    ok(looks("Trabajo A", "#0a84ff", "home"), "it is in the file");
+    mark(P(FILE_), h1, &t1);
+    ok(good_(ask(LOOK("Trabajo A", "#0a84ff", "home"))), "the same again");
+    mark(P(FILE_), h2, &t2);
+    ok(!memcmp(h1, h2, 32) && !memcmp(&t1, &t2, sizeof t1), "writes nothing");
+    ok(good_(ask("{\"op\":\"set-meta\",\"meta\":{\"autolock\":60,\"clip\":30,\"color\":\"#0a84ff\",\"icon\":\"home\",\"named\":1}}")) && looks("Trabajo A", "#0a84ff", "home"), "the other settings don't take it off");
+    for (at = 1; at < 200; at++) {
+        char q[160], now[24], before[24];
+        snprintf(now, sizeof now, "N%d", at);
+        snprintf(before, sizeof before, "N%d", at - 1);
+        snprintf(q, sizeof q, "{\"op\":\"vault-look\",\"title\":\"%s\",\"color\":\"#ff9f0a\",\"icon\":\"star\"}", now);
+        count = 0; where[0] = 0;
+        vkdbx_step = step_fail;
+        int g = good_(ask(q));
+        vkdbx_step = NULL;
+        snprintf(ctx, sizeof ctx, "look, failing: %d %s", at, where);
+        ok(save_t("one more") && looks(now, "#ff9f0a", "star"), "what was typed stays, and goes with the next save");
+        vault_lock(V);
+        unlock_old();
+        ok(looks(now, "#ff9f0a", "star") && has_title("one more"), "whole");
+        if (count < at) { ok(g, "done"); break; }
+    }
+    ok(at > 3 && at < 200, "every step");
+    vault_lock(V);
+}
+
+/* an item given, taken and deleted (vmove.c), with memory running out at each allocation and the disk failing at each step. Both ends
+ * are this vault: what arrives gets another id, so there are two. tests/vmove_e2e.c has two vaults, and either one killed */
+static int mpipe(const char *end) {                          /* that end, on a file: nothing here reads while it is written */
+    static unsigned n = 100;
+    char j[80];
+    int mem = memfd_create("move", MFD_CLOEXEC);
+    VMsg m = { .kind = VW_CTL, .nfds = 1 };
+    m.fds[0] = dup(mem);
+    snprintf(j, sizeof j, "{\"end\":\"%s\",\"n\":%u}", end, ++n);
+    Vj v;
+    if (!vj_parse(&v, j, strlen(j))) vmove_pipe(&v, &m);
+    vj_free(&v);
+    return mem;
+}
+static int moved_ends;
+static int titled(const char *t, char id[40]) { int n = 0; for (int i = 0; V->unlocked && i < V->m.n; i++) if (!strcmp(V->m.e[i]->title, t) && !V->m.e[i]->trash) { n++; if (id && strcmp(V->m.e[i]->id, id)) snprintf(id, 40, "%s", V->m.e[i]->id); } return n; }
+static int whole_(const char *id) {                          /* its two attachments, its password and its past */
+    const VEntry *e = vm_find(&V->m, id);
+    size_t n = 0;
+    int r = e && e->natt == 1 && e->nf == 2 && !strcmp(e->f[1].v, "p2") && e->hist && strstr(e->hist, "p1");
+    uint8_t *b = r ? vault_att_plain(V, &e->att[0], &n) : NULL;
+    r = b && n == sizeof KF - 1 && !memcmp(b, KF, n);
+    sm_free(b);
+    return r;
+}
+static void again_(void) { vkdbx_step = NULL; sm_test_fail = 0; vault_lock(V); unlock_old(); }
+static void test_move(void) {
+    char src[40] = "", id[40], j[400], sum[40], got[40];
+    snprintf(ctx, sizeof ctx, "move");
+    vault_up();
+    unlock_old();
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"Netflix\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"p1\"}]}}")) && field(last, "id", src, sizeof src), "an item");
+    ok(good_(askf("{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"Netflix\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"p2\"}]}}", src)), "with a past");
+    snprintf(j, sizeof j, "{\"op\":\"att-add\",\"id\":\"%s\",\"name\":\"a.bin\",\"mime\":\"x/y\"}", src);
+    ok(good_(ask_fd(j, file_fd(KF))) && whole_(src), "and something attached");
+    /* giving: nothing here changes, whatever fails */
+    int parcel = -1, last_n = 100;
+    long k;
+    for (k = 1; k < 20000; k += 1 + k / 40) {
+        int f = mpipe("give");
+        last_n++;
+        snprintf(ctx, sizeof ctx, "give; no memory at %ld", k);
+        sm_test_fail = k;
+        snprintf(j, sizeof j, "{\"op\":\"move-give\",\"n\":%d,\"ids\":[\"%s\"]}", last_n, src);
+        int g = good_(ask(j)), end = sm_test_fail > 0;
+        sm_test_fail = 0;
+        ok(titled("Netflix", NULL) == 1 && whole_(src), "it is there");
+        if (end) { ok(g, "given"); parcel = f; break; }
+        close(f);
+    }
+    ok(parcel >= 0 && k > 50, "every step");
+    int gave = last_n;
+    /* taking: it arrives whole or it doesn't, and the file says the same as the window */
+    for (int disk = 0; disk < 2; disk++) for (k = 1; k < 20000; k += disk ? 1 : 1 + k / 40) {
+        int f = mpipe("take"), end;
+        char b[1 << 16];
+        lseek(parcel, 0, SEEK_SET);
+        ssize_t n = read(parcel, b, sizeof b);
+        if (write(f, b, (size_t)n) != n) ok(0, "write");
+        lseek(f, 0, SEEK_SET);
+        last_n++;
+        snprintf(ctx, sizeof ctx, disk ? "take; the disk at %ld" : "take; no memory at %ld", k);
+        snprintf(j, sizeof j, "{\"op\":\"move-take\",\"n\":%d,\"copy\":true}", last_n);
+        if (disk) { count = 0; at = (int)k; vkdbx_step = step_fail; } else sm_test_fail = k;
+        int g = good_(ask(j)), saved = g && strstr(last, "\"saved\":true");
+        end = disk ? count < at : sm_test_fail > 0;
+        sm_test_fail = 0;
+        vkdbx_step = NULL;
+        snprintf(id, sizeof id, "%s", src);
+        int c = titled("Netflix", id);
+        ok(whole_(src) && (c == 1 || (c == 2 && whole_(id))), "whole, or not at all");
+        ok(c == 2 || !g, "it says so");
+        again_();
+        ok(titled("Netflix", NULL) == (g ? 2 : 1) || (!g && titled("Netflix", NULL) <= 2), "in the file");
+        ok(!saved || titled("Netflix", id) == 2, "when it says that it is saved, it is");
+        snprintf(id, sizeof id, "%s", src);
+        if (titled("Netflix", id) == 2) { ok(whole_(id), "whole there"); askf("{\"op\":\"purge\",\"id\":\"%s\"}", id); }
+        close(f);
+        if (end) { ok(saved, "taken"); break; }
+        moved_ends++;
+    }
+    /* deleting: only with what was given, and it is gone or it isn't */
+    for (int disk = 0; disk < 2; disk++) for (k = 1; k < 20000; k += disk ? 1 : 1 + k / 40) {
+        int f = mpipe("give"), t, end;
+        last_n++;
+        snprintf(ctx, sizeof ctx, disk ? "drop; the disk at %ld" : "drop; no memory at %ld", k);
+        snprintf(j, sizeof j, "{\"op\":\"move-give\",\"n\":%d,\"ids\":[\"%s\"]}", last_n, src);
+        ok(good_(ask(j)), "given");
+        gave = last_n;
+        t = mpipe("take");
+        last_n++;
+        char b[1 << 16];
+        lseek(f, 0, SEEK_SET);
+        ssize_t n = read(f, b, sizeof b);
+        if (write(t, b, (size_t)n) != n) ok(0, "write");
+        lseek(t, 0, SEEK_SET);
+        ok(good_(askf("{\"op\":\"move-take\",\"n\":%d}", last_n)) && field(last, "sum", sum, sizeof sum) && field(last, "id", got, sizeof got), "taken");
+        ok(good_(askf("{\"op\":\"move-drop\",\"n\":%d,\"items\":[{\"id\":\"%s\",\"sum\":\"%s\"}]}", gave + 5000, src, sum)) == 0 && vm_find(&V->m, src), "another number: no");
+        snprintf(j, sizeof j, "{\"op\":\"move-drop\",\"n\":%d,\"items\":[{\"id\":\"%s\",\"sum\":\"%s\"}]}", gave, src, sum);
+        if (disk) { count = 0; at = (int)k; vkdbx_step = step_fail; } else sm_test_fail = k;
+        int g = good_(ask(j)) && strstr(last, "\"gone\":1");
+        end = disk ? count < at : sm_test_fail > 0;
+        sm_test_fail = 0;
+        vkdbx_step = NULL;
+        ok(whole_(got), "the one that arrived, whole");
+        ok(!g || !vm_find(&V->m, src), "gone, if it says so");
+        again_();
+        ok(whole_(got) && (!vm_find(&V->m, src) || whole_(src)), "and in the file");
+        if (vm_find(&V->m, src)) askf("{\"op\":\"purge\",\"id\":\"%s\"}", src);
+        snprintf(src, sizeof src, "%s", got);                /* the next one starts from the one that is left */
+        ok(titled("Netflix", NULL) == 1, "one");
+        close(f); close(t);
+        if (end) { ok(g, "deleted"); break; }
+        moved_ends++;
+    }
+    /* what arrives isn't trusted: cut, changed or something else */
+    ask("{\"op\":\"status\"}");
+    char b[1 << 16];
+    lseek(parcel, 0, SEEK_SET);
+    ssize_t n = read(parcel, b, sizeof b);
+    for (int i = 0; i < 400; i++) {
+        int f = mpipe("take"), m = V->m.n;
+        ssize_t c = i % 2 ? n : (ssize_t)((size_t)i * (size_t)n / 400);
+        last_n++;
+        char s[1 << 16];
+        memcpy(s, b, (size_t)n);
+        if (i % 2) s[(size_t)i * 7919u % (size_t)n] ^= (char)(1 << i % 8);
+        if (write(f, s, (size_t)c) != c) ok(0, "write");
+        lseek(f, 0, SEEK_SET);
+        snprintf(ctx, sizeof ctx, "take; a parcel spoiled in way %d", i);
+        ok(!good_(askf("{\"op\":\"move-take\",\"n\":%d,\"copy\":true}", last_n)) && V->m.n == m, "refused");
+        close(f);
+    }
+    close(parcel);
+    printf("  moving: %d failures along the way\n", moved_ends);
+    vault_lock(V);
+}
+
+/* what goes with an item and Passwords doesn't show: all of it arrives, or the item stays. An .lvault has no place for it, and says so
+ * before anything is saved */
+static XNode *entry_(const char *id) { uint8_t u[16]; return vault_hex(id, u, 16) ? NULL : kdbxw_find(&V->k->d, "Entry", u); }
+static XNode *sub(XNode *n, const char *name) { if (!xml_child(n, name)) kdbxw_child_set(n, name, ""); return xml_child(n, name); }
+static XNode *old_one(XNode *en) { XNode *h = xml_child(en, "History"); return h && h->nkids ? h->kids[0] : NULL; }
+static void x_none(XNode *e, const char *v) { (void)e; (void)v; }
+static void x_passkey(XNode *e, const char *v) { kdbxw_str_set(e, "KPEX_PASSKEY_PRIVATE_KEY_PEM", v, 1); kdbxw_str_set(e, "KPEX_PASSKEY_RELYING_PARTY", "tv.example", 0); }
+static void x_icon(XNode *e, const char *v) { (void)v; kdbxw_child_set(e, "IconID", v[0] == 'a' ? "12" : "13"); }
+static void x_picture(XNode *e, const char *v) {
+    XNode *ci = sub(kdbxw_meta(&V->k->d), "CustomIcons");
+    if (!ci->nkids) kdbxw_child_set(ci, "Icon", "");
+    kdbxw_child_set(ci->kids[0], "UUID", "AAECAwQFBgcICQoLDA0ODw=="); kdbxw_child_set(ci->kids[0], "Data", v[0] == 'a' ? "iVBORw0KGgo=" : "iVBORw0KGgp=");
+    kdbxw_child_set(e, "CustomIconUUID", "AAECAwQFBgcICQoLDA0ODw==");
+}
+static void x_expires(XNode *e, const char *v) { kdbxw_child_set(sub(e, "Times"), "Expires", "True"); kdbxw_time_set(e, "ExpiryTime", v[0] == 'a' ? 1900000000 : 1900000001); }
+static void x_auto(XNode *e, const char *v) { kdbxw_child_set(sub(e, "AutoType"), "DefaultSequence", v); }
+static void x_custom(XNode *e, const char *v) { kdbxw_custom_set(e, "KeeAgent.Settings", v); }
+static void x_unknown(XNode *e, const char *v) { kdbxw_child_set(sub(e, "FromTheFuture"), "Inside", v); }
+static void x_url(XNode *e, const char *v) { kdbxw_child_set(e, "OverrideURL", v); }
+static void x_pastkey(XNode *e, const char *v) { if (old_one(e)) kdbxw_str_set(old_one(e), "KPEX_PASSKEY_PRIVATE_KEY_PEM", v, 1); }
+static void x_pasturl(XNode *e, const char *v) { if (old_one(e)) kdbxw_child_set(old_one(e), "OverrideURL", v); }
+static void x_pastatt(XNode *e, const char *v) { if (old_one(e)) kdbxw_attach(&V->k->d, old_one(e), "before.txt", (const uint8_t *)v, strlen(v), 0); }
+static void x_fields(XNode *e, const char *v) { char k[16]; for (int i = 0; i < 4100; i++) { snprintf(k, sizeof k, "Extra %d", i); kdbxw_str_set(e, k, v, 0); } }
+static void x_all(XNode *e, const char *v) { x_passkey(e, v); x_icon(e, v); x_expires(e, v); x_custom(e, v); x_unknown(e, v); x_pasturl(e, v); x_pastkey(e, v); x_pastatt(e, v); kdbxw_str_set(e, "Set by another program", v, 1); }
+static const struct { const char *name; void (*put)(XNode *, const char *); const char *what; } wholes[] = {
+    { "nothing more", x_none, NULL }, { "a passkey", x_passkey, "\"what\":[\"passkey\"]" }, { "an icon", x_icon, "[\"icon\"]" }, { "a picture", x_picture, "[\"icon\"]" },
+    { "a date it expires", x_expires, "[\"expires\"]" }, { "auto-type", x_auto, "[\"other\"]" }, { "a plugin's data", x_custom, "[\"other\"]" }, { "an element nobody knows", x_unknown, "[\"other\"]" },
+    { "an address of its own to open", x_url, "[\"other\"]" }, { "a passkey in its past", x_pastkey, "[\"passkey\"]" }, { "something in its past", x_pasturl, "[\"past\"]" }, { "an attachment of before", x_pastatt, "[\"past\"]" },
+    { "more fields than are shown", x_fields, "[\"fields\"]" }, { "all of it at once", x_all, "\"what\":[\"passkey\",\"icon\",\"expires\",\"past\",\"other\"]" } };
+
+/* as if the file had come from another program with that in it: the model is read again, or a save would take it for deleted here */
+static void put_(size_t i, const char *id, const char *v) {
+    VModel m = { 0 };
+    wholes[i].put(entry_(id), v);
+    ok(!kmap_load(&m, &V->k->d), "read again");
+    vm_free(&V->m);
+    V->m = m;
+    V->m.dirty = 1;
+}
+static size_t given_(const char *id, int *n, uint8_t *b, size_t cap) {       /* the parcel */
+    static int at_ = 100000;
+    char j[200];
+    int p[2];
+    if (pipe2(p, O_CLOEXEC | O_NONBLOCK)) return 0;
+    fcntl(p[1], F_SETPIPE_SZ, 1 << 20);
+    VMsg m = { .kind = VW_CTL, .nfds = 1 };
+    m.fds[0] = p[1];
+    *n = ++at_;
+    snprintf(j, sizeof j, "{\"end\":\"give\",\"n\":%d}", *n);
+    Vj v;
+    if (!vj_parse(&v, j, strlen(j))) vmove_pipe(&v, &m);
+    vj_free(&v);
+    int g = good_(askf("{\"op\":\"move-give\",\"n\":%d,\"ids\":[\"%s\"]}", *n, id));
+    ssize_t r = g ? read(p[0], b, cap) : 0;
+    close(p[0]);
+    return r > 0 ? (size_t)r : 0;
+}
+static int take_fd(int fd) {
+    static int at_ = 200000;
+    char j[80];
+    VMsg m = { .kind = VW_CTL, .nfds = 1 };
+    m.fds[0] = fd;
+    snprintf(j, sizeof j, "{\"end\":\"take\",\"n\":%d}", ++at_);
+    Vj v;
+    if (!vj_parse(&v, j, strlen(j))) vmove_pipe(&v, &m);
+    vj_free(&v);
+    return at_;
+}
+static const char *taken_(const uint8_t *b, size_t n, const char *more) {
+    int f = memfd_create("move", MFD_CLOEXEC);
+    if (write(f, b, n) != (ssize_t)n) return "";
+    lseek(f, 0, SEEK_SET);
+    return askf("{\"op\":\"move-take\",\"n\":%d%s}", take_fd(f), more);
+}
+static void rich_(char src[40]) {
+    char j[600];
+    src[0] = 0;
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"Netflix\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"p1\"}]}}")) && field(last, "id", src, 40), "an item");
+    snprintf(j, sizeof j, "{\"op\":\"att-add\",\"id\":\"%s\",\"name\":\"a.bin\",\"mime\":\"x/y\"}", src);
+    ok(good_(ask_fd(j, file_fd(KF))), "something attached");
+    ok(good_(askf("{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"Netflix\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"p2\"}]}}", src)), "with a past");
+}
+static void lv_new(void) {                                   /* an .lvault in this home, made now */
+    vault_lock(V);
+    clear(P("Docs")); clear(P(".local"));
+    sh("mkdir -p '%s' '%s'", P(VDIR), P("Docs"));
+    server_up();
+    ok(good_(ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"old\",\"targetMs\":100}")) && V->unlocked && !V->k, last);
+}
+/* The system gives no random bytes, from the n-th time on: what arrives needs an id of its own, or it isn't here. Never the id of one that is, nor of nothing */
+static int no_random_after = -1, once_;                     /* once_: only that time */
+ssize_t __real_getrandom(void *p, size_t n, unsigned f);
+ssize_t __wrap_getrandom(void *p, size_t n, unsigned f) {
+    if (no_random_after == 0) { if (once_) no_random_after = -1; errno = ENOSYS; return -1; }
+    if (no_random_after > 0) no_random_after--;
+    return __real_getrandom(p, n, f);
+}
+static void test_move_random(void) {
+    static uint8_t b[1 << 20];
+    snprintf(ctx, sizeof ctx, "a new .lvault, with no random bytes once");
+    int made = 0;
+    for (int k = 0; k < 30 && !made; k++) {
+        static const uint8_t none[16];
+        vault_lock(V);
+        clear(P("Docs")); clear(P(".local"));
+        sh("mkdir -p '%s' '%s'", P(VDIR), P("Docs"));
+        server_up();
+        once_ = 1; no_random_after = k;
+        ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"old\",\"targetMs\":100}");
+        made = no_random_after >= 0;
+        once_ = 0; no_random_after = -1;
+        ok(made ? good_(last) : bad_(last, "random") && !V->unlocked, "none is made");
+        ok(!V->unlocked || memcmp(V->h.vault_id, none, 16), "nor one that is nobody's");
+    }
+    ok(made, "and with them, it is");
+    for (int lv = 0; lv < 2; lv++) for (int copy = 0; copy < 2; copy++) {
+        char src[40], got[40] = "";
+        int n, k;
+        snprintf(ctx, sizeof ctx, "move, with no random bytes: %s in %s", copy ? "a copy" : "one that was changed since it arrived", lv ? "an .lvault" : "a .kdbx");
+        if (lv) lv_new(); else { vault_up(); unlock_old(); }
+        rich_(src);
+        size_t bn = given_(src, &n, b, sizeof b);
+        ok(bn > 0, "given");
+        if (!copy) {
+            ok(good_(taken_(b, bn, "")) && field(last, "id", got, sizeof got), "it arrives");
+            ok(good_(askf("{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"changed here\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana\"}]}}", got)), "and is changed");
+        }
+        int had = V->m.n;
+        for (k = 0; k < 40; k++) {
+            no_random_after = k;
+            const char *r = taken_(b, bn, copy ? ",\"copy\":true" : "");
+            int done = good_(r), said = bad_(r, "random");
+            no_random_after = -1;
+            if (done) break;
+            ok(k || said, "it says why");
+            ok(V->m.n == had && titled("Netflix", NULL) == 1 && titled("changed here", NULL) == !copy && !vm_find(&V->m, "00000000000000000000000000000000"), "nothing arrived, and what there was is there");
+            ok(copy || !strcmp(vm_find(&V->m, got) ? vm_find(&V->m, got)->title : "", "changed here"), "the one that was changed too");
+        }
+        ok(k > 0 && k < 40 && V->m.n == had + 1 && titled("Netflix", NULL) == 2 && titled("changed here", NULL) == !copy, "with them, both");
+        no_random_after = 0;
+        ok(bad_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"new\",\"f\":[]}}"), "random") && !titled("new", NULL), "nor is a new item made");
+        no_random_after = -1;
+        vault_lock(V);
+    }
+}
+/* what the file says was deleted for good, by its id */
+static int buried(const char *id) {
+    const XNode *l = xml_child(xml_child(V->k->d.root, "Root"), "DeletedObjects");
+    uint8_t u[16], w[16];
+    if (vault_hex(id, u, 16)) return -1;
+    for (int i = 0; l && i < l->nkids; i++) if (!kdbxw_uuid(l->kids[i], w) && !memcmp(u, w, 16)) return 1;
+    return 0;
+}
+static int gone_(const char *id) { return good_(askf("{\"op\":\"trash\",\"id\":\"%s\"}", id)) && good_(askf("{\"op\":\"purge\",\"id\":\"%s\"}", id)); }
+static void test_move_gone(void) {
+    static uint8_t b[1 << 20];
+    char src[40], got[40] = "", more[40] = "", third[40] = "", sum[40];
+    int n;
+    snprintf(ctx, sizeof ctx, "moved, deleted for good there, and moved again");
+    vault_up(); unlock_old();
+    rich_(src);
+    size_t bn = given_(src, &n, b, sizeof b);
+    ok(good_(taken_(b, bn, "")) && field(last, "id", got, sizeof got), "it arrives");
+    ok(gone_(got) && !entry_(got) && buried(got) == 1, "deleted for good");
+    ok(good_(taken_(b, bn, "")) && strstr(last, "\"saved\":true") && field(last, "id", more, sizeof more), "moved again");
+    ok(strcmp(got, more) && !buried(more) && whole_(more), "with an id that nobody deleted: another program, or another computer, would take it away");
+    again_();
+    ok(good_(taken_(b, bn, "")) && field(last, "id", third, sizeof third) && !strcmp(third, more) && titled("Netflix", NULL) == 2, "a move that was cut is asked for again: the same one");
+    ok(gone_(more) && good_(taken_(b, bn, "")) && field(last, "id", third, sizeof third) && strcmp(third, more) && strcmp(third, got) && !buried(third), "and deleted once more");
+    /* in the Trash of the file: it isn't there to stay */
+    snprintf(ctx, sizeof ctx, "moved, and trashed by what the save joined");
+    vault_up(); unlock_old();
+    rich_(src);
+    bn = given_(src, &n, b, sizeof b);
+    vault_lock(V);
+    sh("cp -p '%s' '%s'", P(FILE_), P("before"));
+    unlock_old();
+    ok(good_(taken_(b, bn, "")) && field(last, "id", got, sizeof got) && gone_(got), "it arrives, and is deleted for good in another computer");
+    vault_lock(V);
+    sh("cp -p '%s' '%s'", P(FILE_), P("theirs"));
+    sh("cp -p '%s' '%s'", P("before"), P(FILE_));
+    unlock_old();
+    ok(!entry_(got) && !buried(got), "this one knows nothing of that");
+    sh("cp -p '%s' '%s'", P("theirs"), P(FILE_));
+    taken_(b, bn, "");
+    ok(vm_find(&V->m, got) && vm_find(&V->m, got)->trash, "the save joined what the other did: it is in the Trash");
+    ok(bad_(last, "different"), "and it isn't said to be there: the vault it comes from keeps its own");
+    ok(good_(taken_(b, bn, "")) && strstr(last, "\"saved\":true") && field(last, "id", more, sizeof more) && strcmp(more, got) && whole_(more), "moved again, it is");
+    /* two entries with one UUID, which is another program's mistake: the second one is still there once the first has gone, with an id of its own */
+    for (int how = 0; how < 2; how++) {
+        snprintf(ctx, sizeof ctx, "two items with one id, the first one %s", how ? "deleted" : "moved");
+        vault_up(); unlock_old();
+        rich_(src);
+        XNode *e = entry_(src), *t = kdbxw_copy_into(&V->k->d, e->parent, &V->k->d, e);
+        ok(t && !kdbxw_str_set(t, "Title", "The other", 0) && !kdbxw_str_set(t, "Password", "only here", 1), "made");
+        V->m.dirty = 1;
+        ok(vault_save(V) == VF_OK, "it is in the file");
+        again_();
+        got[0] = 0;
+        ok(titled("Netflix", NULL) == 1 && titled("The other", got) == 1 && !strcmp(vm_find(&V->m, src)->title, "Netflix"), "both are shown, and the first one has the id");
+        snprintf(more, sizeof more, "%s", got);
+        again_();
+        got[0] = 0;
+        ok(titled("The other", got) == 1 && !strcmp(got, more), "it is the same id each time");
+        if (!how) {
+            bn = given_(src, &n, b, sizeof b);
+            ok(good_(taken_(b, bn, ",\"copy\":true")) && strstr(last, "\"saved\":true") && field(last, "sum", sum, sizeof sum), "given");
+            ok(good_(askf("{\"op\":\"move-drop\",\"n\":%d,\"items\":[{\"id\":\"%s\",\"sum\":\"%s\"}]}", n, src, sum)) && strstr(last, "\"gone\":1"), last);
+        } else ok(gone_(src), last);
+        again_();
+        got[0] = 0;
+        ok(titled("The other", got) == 1 && !strcmp(got, more) && strcmp(got, src) && !buried(got) && buried(src) == 1, "the second one is there, and nobody deleted it");
+        const VEntry *o = got[0] ? vm_find(&V->m, got) : NULL;
+        ok(o && o->nf == 2 && !strcmp(o->f[1].v, "only here") && o->natt == 1, "whole");
+    }
+    vault_lock(V);
+}
+static const char *give_(const char *id, const char *more) {
+    static int at_ = 200000;
+    char j[80];
+    int p[2];
+    if (pipe2(p, O_CLOEXEC | O_NONBLOCK)) return "";
+    fcntl(p[1], F_SETPIPE_SZ, 1 << 20);
+    VMsg m = { .kind = VW_CTL, .nfds = 1 };
+    m.fds[0] = p[1];
+    snprintf(j, sizeof j, "{\"end\":\"give\",\"n\":%d}", ++at_);
+    Vj v;
+    if (!vj_parse(&v, j, strlen(j))) vmove_pipe(&v, &m);
+    vj_free(&v);
+    const char *r = askf("{\"op\":\"move-give\",\"n\":%d,\"ids\":[\"%s\"]%s}", at_, id, more);
+    close(p[0]);
+    return r;
+}
+/* a field that takes its text from another item, by its UUID: said before it stops finding it */
+static void test_move_refs(void) {
+    char src[40], who[40], up[40], v[80];
+    snprintf(ctx, sizeof ctx, "moving an item that others take a field from");
+    vault_up(); unlock_old();
+    rich_(src);
+    ok(good_(give_(src, "")), "nobody does: nothing is asked");
+    for (int i = 0; i < 33; i++) up[i] = (char)(src[i] >= 'a' && src[i] <= 'f' ? src[i] - 32 : src[i]);
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"Who takes it\",\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"x\"}]}}")) && field(last, "id", who, sizeof who), "another item");
+    snprintf(v, sizeof v, "a {REF:P@I:%s} b", up);
+    kdbxw_str_set(entry_(who), "Password", v, 1);
+    ok(bad_(give_(src, ""), "refs") && strstr(last, "\"count\":1") && strstr(last, "\"has\":0") && strstr(last, who), "it says how many, and which");
+    ok(good_(give_(src, ",\"refs\":true")), "the person says so: it goes");
+    ok(good_(give_(src, ",\"copy\":true")), "a copy leaves it where it is");
+    ok(bad_(give_(who, ""), "refs") && strstr(last, "\"count\":0") && strstr(last, "\"has\":1"), "the one that takes it goes: it won't find it there");
+    ok(bad_(give_(who, ",\"copy\":true"), "refs"), "nor a copy of it");
+    kdbxw_recycle(&V->k->d, entry_(who), "Recycle Bin", 1800000000);
+    ok(good_(give_(src, "")), "one in the Trash isn't counted");
+    static const char *const no[] = { "{REF:P@I:%.31s}", "{REF:P@I:%s", "{REF:P@I:0%.31s}", "REF:P@I:%s}", "{REF:", "{REF:P@I:%.20szzzzzzzzzzzz}", NULL };
+    for (int i = 0; no[i]; i++) {
+        rich_(who);
+        snprintf(v, sizeof v, no[i], up);
+        kdbxw_str_set(entry_(who), "Notes", v, 0);
+        ok(good_(give_(src, "")), no[i]);
+    }
+    vault_lock(V);
+}
+static void test_whole(void) {
+    test_move_random();
+    test_move_gone();
+    test_move_refs();
+    signal(SIGPIPE, SIG_IGN);                                /* as main() of vault.c */
+    static uint8_t b[1 << 20], b2[1 << 20];
+    char src[40], got[40], sum[40];
+    for (size_t i = 0; i < sizeof wholes / sizeof *wholes; i++) {
+        int n;
+        uint8_t h1[32], h2[32];
+        snprintf(ctx, sizeof ctx, "move with %s", wholes[i].name);
+        vault_up();
+        unlock_old();
+        rich_(src);
+        put_(i, src, "a value");
+        ok(vault_save(V) == VF_OK, "it is in the file");
+        vault_lock(V);
+        unlock_old();
+        size_t bn = given_(src, &n, b, sizeof b);
+        ok(bn > 100, "given");
+        /* to another .kdbx: all of it */
+        ok(good_(taken_(b, bn, "")) && strstr(last, "\"saved\":true") && field(last, "sum", sum, sizeof sum) && field(last, "id", got, sizeof got), "taken");
+        vault_lock(V);
+        unlock_old();
+        uint8_t u1[16], u2[16], r1[16], r2[16];
+        unsigned w1 = 0, w2 = 0;
+        ok(!vault_hex(src, u1, 16) && !vault_hex(got, u2, 16) && !kmap_rest(&V->k->d, u1, r1, &w1) && !kmap_rest(&V->k->d, u2, r2, &w2) && w1 == w2 && !memcmp(r1, r2, 16) && !w1 == !wholes[i].what, "all that came with it is there");
+        /* the sum knows about it: changed here after it was given, it isn't taken away */
+        bn = given_(src, &n, b, sizeof b);
+        ok(good_(taken_(b, bn, ",\"copy\":true")) && strstr(last, "\"saved\":true") && field(last, "sum", sum, sizeof sum), "given again");
+        if (i) {
+            put_(i, src, "b value");
+            ok(good_(askf("{\"op\":\"move-drop\",\"n\":%d,\"items\":[{\"id\":\"%s\",\"sum\":\"%s\"}]}", n, src, sum)) && strstr(last, "\"gone\":0") && entry_(src), "changed since: it stays");
+        } else ok(good_(askf("{\"op\":\"move-drop\",\"n\":%d,\"items\":[{\"id\":\"%s\",\"sum\":\"%s\"}]}", n, src, sum)) && strstr(last, "\"gone\":1") && !entry_(src), "the same: it goes");
+        /* to an .lvault */
+        lv_new();
+        sum_of(P(LV), h1);
+        ok(good_(taken_(b, bn, "")) == !wholes[i].what && (!wholes[i].what || (bad_(last, "part") && strstr(last, wholes[i].what))), "an .lvault that can't hold it says so, and what");
+        sum_of(P(LV), h2);
+        ok(!wholes[i].what || (!memcmp(h1, h2, 32) && !titled("Netflix", NULL)), "and nothing is saved");
+        if (wholes[i].what) {
+            ok(bad_(taken_(b, bn, ",\"copy\":true"), "part") && !titled("Netflix", NULL), "nor a copy, before the person says so");
+            int big = wholes[i].put == x_fields;             /* that vault could never be opened again with this in it */
+            for (int k = 0; k < 2; k++) ok(big ? bad_(taken_(b, bn, ",\"copy\":true,\"part\":true,\"again\":\"p1\""), "too-big") && !titled("Netflix", NULL) : good_(taken_(b, bn, ",\"copy\":true,\"part\":true,\"again\":\"p1\"")) && strstr(last, "\"saved\":true") && titled("Netflix", NULL) == 1, big ? "too much for it: not even a copy" : "a copy without it, once");
+            vault_lock(V);
+            ok(good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"old\"}")) && titled("Netflix", NULL) == !big, "and that vault opens again");
+            ok(bad_(taken_(b, bn, ",\"part\":true"), "part"), "moved without it, never");
+        } else ok(titled("Netflix", NULL) == 1, "taken");
+    }
+    /* a parcel that asks for another derivation isn't opened */
+    snprintf(ctx, sizeof ctx, "move, another derivation");
+    vault_up();
+    unlock_old();
+    for (int i = 0; i < 4; i++) {
+        KdbxDoc d;
+        char err[64];
+        uint8_t key[32] = { 7 }, *w = NULL, rest[16];
+        size_t wn = 0;
+        (void)rest;
+        ok(!kdbxw_new(&d, "-", 1700000000) && kdbxw_entry_add(kdbxw_top(&d), key, 1700000000), "a parcel");
+        d.kdf = i == 0 ? (KdbxKdf){ KDBX_KDF_AES, 1, 0, 0 } : i == 1 ? (KdbxKdf){ KDBX_KDF_AES, 3000000, 0, 0 } : i == 2 ? (KdbxKdf){ KDBX_KDF_ARGON2ID, 3, 65536, 1 } : (KdbxKdf){ KDBX_KDF_AES, 2, 0, 0 };
+        ok(!kdbxw_write(&d, key, &w, &wn, err, sizeof err) && wn < sizeof b - 40, "written");
+        kdbxw_free(&d);
+        memcpy(b2, key, 32);
+        for (int k = 0; k < 8; k++) b2[32 + k] = (uint8_t)((uint64_t)wn >> (8 * k));
+        memcpy(b2 + 40, w, wn);
+        sm_free(w);
+        double t0 = mono();
+        const char *r = taken_(b2, wn + 40, "");
+        ok(i ? bad_(r, "corrupt") && mono() - t0 < 200 : good_(r), i ? "refused before deriving anything" : "the one of here is taken");
+    }
+    /* another vault opened in the place of this one, with an item on its way */
+    for (int side = 0; side < 2; side++) {
+        int n, p[2];
+        snprintf(ctx, sizeof ctx, "move, another vault opened, %s", side ? "giving" : "taking");
+        vault_up();
+        unlock_old();
+        rich_(src);
+        size_t bn = given_(src, &n, b, sizeof b);
+        ok(bn > 100 && !pipe2(p, O_CLOEXEC | O_NONBLOCK), "given");
+        if (!side) { fcntl(p[1], F_SETPIPE_SZ, 1 << 20); askf("{\"op\":\"move-take\",\"n\":%d}", take_fd(p[0])); }
+        else {
+            char fill[4096] = "";
+            while (write(p[1], fill, sizeof fill) > 0) { }        /* full: it can't give anything yet */
+            VMsg m = { .kind = VW_CTL, .nfds = 1 };
+            m.fds[0] = p[1];
+            char j[80];
+            snprintf(j, sizeof j, "{\"end\":\"give\",\"n\":%d}", n = 555);
+            Vj v;
+            if (!vj_parse(&v, j, strlen(j))) vmove_pipe(&v, &m);
+            vj_free(&v);
+            askf("{\"op\":\"move-give\",\"n\":%d,\"ids\":[\"%s\"]}", n, src);
+        }
+        struct pollfd pf[2];
+        ok(!last[0] && vmove_fds(pf) == 1, "on its way");
+        other_file(P("Docs/i.kdbx"), NULL, "t0", 0);
+        ok(open_other(P("Docs/i.kdbx")) && !vmove_fds(pf), "another vault is opened: that ended");
+        if (!side) {
+            if (write(p[1], b, bn) < 0) { /* nobody reads it */ }
+            ask("{\"op\":\"status\"}");
+            ok(!has_title("Netflix") && has_title("t0"), "it isn't in this one");
+            close(p[1]);
+        } else {
+            char junk[4096];
+            while (read(p[0], junk, sizeof junk) > 0) { }
+            ask("{\"op\":\"status\"}");
+            ok(bad_(askf("{\"op\":\"move-drop\",\"n\":%d,\"items\":[{\"id\":\"%s\",\"sum\":\"%s\"}]}", n, src, sum), "bad-request"), "nor does it know what the other gave");
+            close(p[0]);
+        }
+    }
+    vault_lock(V);
+}
+
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "move", "whole", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3", "lv-outside" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -2627,7 +3385,11 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "bare")) test_bare();
     if (!strcmp(argv[1], "v3")) test_v3();
     if (!strcmp(argv[1], "blank")) test_blank();
+    if (!strcmp(argv[1], "look")) test_look();
+    if (!strcmp(argv[1], "move")) test_move();
+    if (!strcmp(argv[1], "whole")) test_whole();
     if (!strcmp(argv[1], "same-name")) test_same_name();
+    if (!strcmp(argv[1], "lv-outside")) { test_lv_outside(); test_key_off_outside(); }
     if (!strncmp(argv[1], "lvault", 6)) test_lvault(argc > 2 ? atoi(argv[2]) : argv[1][6] ? argv[1][6] - '0' : 1, argc > 3 ? atoi(argv[3]) : 60);
     vault_lock(V);
     free(theirs);

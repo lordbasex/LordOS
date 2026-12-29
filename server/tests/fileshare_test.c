@@ -92,7 +92,7 @@ static int scratch(void) {
     if (mkdir(t, 0700) && errno != EEXIST) return -1;
     return lstat(t, &st) || !S_ISDIR(st.st_mode) || st.st_uid != getuid() || (st.st_mode & 022) || !realpath(t, root) ? -1 : 0;
 }
-static const char *at(const char *rel) { static char p[8][PATH_MAX + 64]; static int k; k = (k + 1) & 7; snprintf(p[k], sizeof p[k], "%s%s", root, rel); return p[k]; }
+static const char *at(const char *rel) { static char p[8][PATH_MAX + 256]; static int k; k = (k + 1) & 7; snprintf(p[k], sizeof p[k], "%s%s", root, rel); return p[k]; }
 static void dir(const char *rel) { CHECK(!mkdir(at(rel), 0700) || errno == EEXIST); }
 static void sym(const char *to, const char *rel) { CHECK(!symlink(to, at(rel)) || errno == EEXIST); }
 static void put(const char *rel, const char *text) {

@@ -13,8 +13,9 @@
  *     CI-1: one window waydroid.org.example.click, 1200x700 at least, over the pointer parked at the middle of the 1280x800
  *     headless screen before it maps (the test hooks: build/lord-server-test --test-hooks). Clicks right after it shows,
  *     first with no motion at all and then after one, as a person's first click on a window that just opened. Prints
- *     "button <n> <ms after the first buffer> pressed|released" for each button that reaches it and
- *     "clicked <n> <ms>" when each click was sent. Ends 1.5 s after the last click.
+ *     "button <n> <ms after its first frame> pressed|released" for each button that reaches it and
+ *     "clicked <n> <ms>" when each click was sent. The first is 0.3 s after lord-server drew the window's first buffer.
+ *     Ends half a second after the six have arrived, or 20 s after the last click.
  *
  *   droidact-client link [plain]
  *     Android's Settings asks for LordOS's Bluetooth page (src/droid/droidlink.h), over a security context with lord-droid's
@@ -255,6 +256,18 @@ static int pump(double ms) {
     }
 }
 
+/* the window's first buffer is with lord-server and a frame was drawn since: on a busy computer that is after the commit,
+ * and a click before it would be on what is under the window. 0, or -1 */
+static int drawn;
+static void frame_done(void *d, struct wl_callback *c, uint32_t t) { (void)d; (void)t; wl_callback_destroy(c); drawn = 1; }
+static const struct wl_callback_listener frame_l = { frame_done };
+static int first_frame(Win *w) {
+    wl_callback_add_listener(wl_surface_frame(w->surf), &frame_l, NULL);
+    wl_surface_commit(w->surf);
+    for (double end = now_ms() + 30000; !drawn && now_ms() < end;) if (pump(5) < 0) return -1;
+    return drawn ? 0 : -1;
+}
+
 /* a test hooks command; 0 when "ok" */
 static int th(const char *cmd) {
     const char *rt = getenv("XDG_RUNTIME_DIR");
@@ -371,7 +384,8 @@ int main(int argc, char **argv) {
     if (click) {
         open_window(0, "waydroid.org.example.click", 1200, 700);
         while (!wins[0].mapped) if (pump(20) < 0) return 1;
-        t0 = now_ms();                  /* from its first buffer */
+        if (first_frame(&wins[0])) { fprintf(stderr, "droidact-client: the window was never drawn\n"); return 1; }
+        t0 = now_ms();                  /* from its first frame */
         printf("mapped\n");
         fflush(stdout);
         /* the first click at once (no motion since the pointer was parked), the next ones as the window settles */
@@ -383,7 +397,9 @@ int main(int argc, char **argv) {
             printf("clicked %d %.0f\n", i + 1, since());
             fflush(stdout);
         }
-        pump(1500);
+        /* until all of them are here; and then a moment more, for one that comes twice */
+        for (double end = now_ms() + 20000; nbuttons < 6 && now_ms() < end;) if (pump(20) < 0) return 1;
+        pump(500);
         wl_display_disconnect(dpy);
         return 0;
     }

@@ -2,6 +2,7 @@
  * lord-server uses: making one, opening it with a password, a security key (the repository's software one), its recovery key and
  * Passwords, the ways to open changing, and what is refused. The volume key is only ever in the pipe. No root and no kernel
  * device: what happens to the key after the pipe is tests/safe_e2e.sh's, in a virtual machine. */
+#include "test_home.h"
 #include "vault/luks2.h"
 #include "vault/vclient.h"
 #include "vault/vplace.h"
@@ -24,6 +25,7 @@
 #include <unistd.h>
 
 int softfido_pair(const char *pin, const char *seed, pid_t pid[2]);
+extern const char *softfido_how;
 
 static int fails, total;
 #define check(ok, ...) do { total++; if (!(ok)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
@@ -69,7 +71,7 @@ static void look(const char *from, const char *json, size_t len) { nanswers++; c
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 
 /* ---- the security keys, handed out as safe.c does ---- */
-typedef struct { const char *pin, *seed; int used; } Key;          /* the seed is which key it is: 32 bytes */
+typedef struct { const char *pin, *seed; int used; const char *how; } Key;          /* the seed is which key it is: 32 bytes */
 #define K1 "1111111111111111111111111111111111111111111111111111111111111111"
 #define K2 "2222222222222222222222222222222222222222222222222222222222222222"
 #define K3 "3333333333333333333333333333333333333333333333333333333333333333"
@@ -88,7 +90,7 @@ static void on_safe(const char *json, size_t n) {
     if (!strcmp(st, "device")) {
         int fd = -1;
         if (want == 1) nused = 0;
-        if (nused < nkeys) { pid_t p[2]; fd = softfido_pair(keys[nused].pin, keys[nused].seed, p); nused++; }
+        if (nused < nkeys) { pid_t p[2]; softfido_how = keys[nused].how ? keys[nused].how : ""; fd = softfido_pair(keys[nused].pin, keys[nused].seed, p); nused++; }
         snprintf(j, sizeof j, "{\"op\":\"safe-device\",\"rid\":%d}", rid);
         vc_ctl_fds(j, &fd, fd >= 0 ? 1 : 0);
     } else if (!strcmp(st, "touch") && cancel_on_touch) {
@@ -253,8 +255,10 @@ static void on_kdbx(const char *home, off_t size) {
 }
 
 int main(void) {
-    char home[] = "/var/tmp/lordos-safe-e2e-XXXXXX";      /* not /tmp: a .kdbx is refused in memory */
-    if (!mkdtemp(home)) return 1;
+    char home[180];                                  /* not /tmp: a .kdbx is refused in memory */
+    const char *made = test_home("lordos-safe-e2e");
+    if (!made || strlen(made) >= sizeof home) return 1;
+    snprintf(home, sizeof home, "%s", made);
     setenv("HOME", home, 1);
     unsetenv("DBUS_SESSION_BUS_ADDRESS");
     unsetenv("XDG_RUNTIME_DIR");
@@ -333,7 +337,7 @@ int main(void) {
     IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"recovery\",\"recovery\":\"%s\"", rec);
 
     /* a security key */
-    keys[0] = (Key){ NULL, K1, 0 };
+    keys[0] = (Key){ NULL, K1, 0, NULL };
     IS("no-key", 0, "\"op\":\"safe-add\",\"kind\":\"key\",\"key\":true,\"proof\":\"password\",\"proofPassword\":\"" PW2 "\"");
     nkeys = 1; nused = 0;
     IS("ok", 0, "\"op\":\"safe-add\",\"kind\":\"key\",\"key\":true,\"proof\":\"password\",\"proofPassword\":\"" PW2 "\"");
@@ -350,19 +354,19 @@ int main(void) {
         close(fd);
     }
     /* a stranger's key; and with both plugged in, the second is tried */
-    keys[0] = (Key){ NULL, K2, 0 };
+    keys[0] = (Key){ NULL, K2, 0, NULL };
     IS("other-key", 1, "\"op\":\"safe-open\",\"way\":\"key\"");
     check(!got_vk, "nothing");
-    keys[1] = (Key){ NULL, K1, 0 };
+    keys[1] = (Key){ NULL, K1, 0, NULL };
     nkeys = 2;
     IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"key\"");
     check(strstr(steps, "device1") && strstr(steps, "device2"), "%s", steps);
     /* it can prove it too, and then the new key is another one */
-    keys[0] = (Key){ NULL, K1, 0 }; keys[1] = (Key){ PIN, K3, 0 };
+    keys[0] = (Key){ NULL, K1, 0, NULL }; keys[1] = (Key){ PIN, K3, 0, NULL };
     IS("pin-needed", 0, "\"op\":\"safe-add\",\"kind\":\"key\",\"key\":true,\"proof\":\"key\"");
     IS("pin", 0, "\"op\":\"safe-add\",\"kind\":\"key\",\"key\":true,\"proof\":\"key\",\"pin\":\"" BAD_PIN "\"");
     IS("ok", 0, "\"op\":\"safe-add\",\"kind\":\"key\",\"key\":true,\"proof\":\"key\",\"pin\":\"" PIN "\"");
-    keys[0] = (Key){ PIN, K3, 0 };
+    keys[0] = (Key){ PIN, K3, 0, NULL };
     nkeys = 1;
     IS("pin-needed", 1, "\"op\":\"safe-open\",\"way\":\"key\"");
     IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"key\",\"pin\":\"" PIN "\"");
@@ -372,9 +376,32 @@ int main(void) {
     IS("cancelled", 1, "\"op\":\"safe-open\",\"way\":\"key\",\"pin\":\"" PIN "\"");
     check(!got_vk, "cancelled: nothing in the pipe");
     cancel_on_touch = 0;
+    {   /* A PIN typed for a key that has none makes nothing and says so, before any touch: never a way that opens with a touch while who made it thinks that it asks for
+         * a PIN. And a key that can't be asked what it is isn't taken for one without a PIN */
+        static const char *const how[] = { "\"key\":true", "\"key\":true,\"password\":\"" PW "\"" };
+        for (int i = 0; i < 2; i++) for (int bad = 0; bad < 2; bad++) {
+            new_file(SIZE);
+            keys[0] = (Key){ bad ? PIN : NULL, K1, 0, bad ? "--no-info" : NULL };
+            IS(bad ? "failed" : "pin-unset", 1, "\"op\":\"safe-create\",%s,\"pin\":\"" PIN "\"", how[i]);
+            check(!strcmp(steps, "device3 ") && !got_vk, "before any touch: %s", steps);
+            IS("not-safe", 0, "\"op\":\"safe-info\"");                                     /* nothing was written */
+        }
+        new_file(SIZE);
+        keys[0] = (Key){ NULL, K1, 0, NULL };
+        IS("ok", 1, "\"op\":\"safe-create\",\"key\":true,\"password\":\"" PW "\"");
+        IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"key\",\"pin\":\"" PIN "\"");               /* to open it, one too many weakens nothing */
+        keys[0] = (Key){ NULL, K2, 0, NULL };
+        IS("pin-unset", 0, "\"op\":\"safe-add\",\"kind\":\"key\",\"key\":true,\"pin\":\"" PIN "\",\"proof\":\"password\",\"proofPassword\":\"" PW "\"");
+        check(!strstr(steps, "touch"), "%s", steps);
+        keys[0] = (Key){ PIN, K2, 0, "--no-info" };
+        IS("failed", 0, "\"op\":\"safe-add\",\"kind\":\"key\",\"key\":true,\"pin\":\"" PIN "\",\"proof\":\"password\",\"proofPassword\":\"" PW "\"");
+        check(!strstr(steps, "touch"), "%s", steps);
+        IS("ok", 0, "\"op\":\"safe-info\"");
+        check(count() == 3, "nothing was added: %s", ans);
+    }
     /* a safe that opens only with a key */
     new_file(SIZE);
-    keys[0] = (Key){ NULL, K1, 0 };
+    keys[0] = (Key){ NULL, K1, 0, NULL };
     IS("ok", 1, "\"op\":\"safe-create\",\"key\":true");
     check(fits() && count() == 2 && slot_of("key", 0) == 0, "%s", ans);
     IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"key\"");
@@ -518,7 +545,7 @@ int main(void) {
     check(!strstr(all, hex), "the volume key was in an answer");
     printf("safe-vault-e2e: %d checks, %d failed\n", total, fails);
     vc_lock_all("logout");
-    char cmd[64];
+    char cmd[260];
     snprintf(cmd, sizeof cmd, "find '%s' -depth -delete", home);
     if (system(cmd)) { /* a leftover in /tmp */ }
     return fails != 0;

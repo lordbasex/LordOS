@@ -12,6 +12,8 @@
  *   Copyright (C) 2004-2005  Marcel Holtmann <marcel@holtmann.org>
  * and, for the Apple methods (BTPU, BTPD, BTLP, "baud"), the work of Lukas Wunner in hci_bcm.c.
  *
+ * Taken from there and changed by the LordOS contributors, 2026-12-28.
+ *
  * What it does differently from the kernel's driver, all of it at start. The cause of the failures there is not proven:
  *  1. No baud rate command (0xfc18) before the chip's reset. The firmware tables say the chip already runs at 3 Mbaud
  *     and the port is opened at that speed; the kernel sends it anyway, as the chip's very first command, and a chip

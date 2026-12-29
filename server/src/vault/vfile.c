@@ -16,6 +16,8 @@
 
 static const char TRAILER[8] = { 'L', 'V', 'L', 'T', 'E', 'N', 'D', 0 };
 
+uint64_t vf_max_atts = 512u << 20, vf_max_read = (uint64_t)2 << 30;
+
 const char *vf_strerror(int e) {
     switch (e) {
     case VF_OK: return "ok";
@@ -26,11 +28,13 @@ const char *vf_strerror(int e) {
     case VF_EBADKEY: return "bad-key";
     case VF_ECORRUPT: return "corrupt";
     case VF_ENOMEM: return "memory";
+    case VF_ERANDOM: return "random";
     case VF_ENOSLOT: return "no-slot";
     case VF_EREADONLY: return "read-only";
     case VF_ECHANGED: return "changed-outside";
     case VF_ENOTSAVED: return "not-saved";
     case VF_EEXIST: return "exists";
+    case VF_ETOOBIG: return "too-big";
     }
     return "error";
 }
@@ -75,9 +79,10 @@ void vf_keyfile_hash(const uint8_t *data, size_t len, uint8_t out[32]) {
 
 static const char CROCK[] = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
-void vf_recovery_new(char out[48]) {
+int vf_recovery_new(char out[48]) {
     uint8_t r[25];
-    vc_random(r, sizeof r);
+    out[0] = 0;
+    if (vc_random(r, sizeof r)) { sm_wipe(r, sizeof r); return -1; }
     int o = 0, bits = 0;
     uint32_t acc = 0;
     int chars = 0;
@@ -93,6 +98,7 @@ void vf_recovery_new(char out[48]) {
     }
     out[o] = 0;
     sm_wipe(r, sizeof r);
+    return 0;
 }
 
 /* normalizes what was typed (lowercase, O→0, I/L→1, no dashes or spaces) to 25 bytes */
@@ -233,10 +239,10 @@ static size_t header_bytes(const VHeader *h, uint8_t *out) {
 
 #define HDR_MAX (VF_HDR_FIXED + VF_MAX_SLOTS * (4 + 8 + 8 + 1 + 64 + 12 + 16 + 1 + 255 + 32 + 16 + 1 + 72))
 
-void vf_header_new(VHeader *h) {
+int vf_header_new(VHeader *h) {
     memset(h, 0, sizeof *h);
-    vc_random(h->vault_id, 16);
     h->created = (uint64_t)time(NULL);
+    return vc_random(h->vault_id, 16) ? VF_ERANDOM : VF_OK;
 }
 
 void vf_header_free(VHeader *h) { free(h->atts); h->atts = NULL; h->natts = 0; }
@@ -356,8 +362,7 @@ int vf_make_slot(const VHeader *h, VSlot *s, int type, const VFactors *f, const 
     memset(s, 0, sizeof *s);
     s->type = (uint8_t)type;
     s->kdf = (type == VS_PASSWORD || type == VS_PASSKEY || type == VS_SESSION) ? VK_ARGON2ID : VK_BLAKE2B;
-    vc_random(s->id, 8);
-    vc_random(s->salt, 16);
+    if (vc_random(s->id, 8) || vc_random(s->salt, 16)) return VF_ERANDOM;
     s->created = (uint64_t)time(NULL);
     snprintf(s->label, sizeof s->label, "%s", label ? label : "");
     if (s->kdf == VK_ARGON2ID) {
@@ -374,7 +379,7 @@ int vf_make_slot(const VHeader *h, VSlot *s, int type, const VFactors *f, const 
     uint8_t kek[32], ad[HDR_MAX];
     int r = slot_kek(s, f, kek);
     if (r) return r > 0 ? VF_ENOSLOT : VF_ENOMEM;
-    vc_random(s->nonce, 24);
+    if (vc_random(s->nonce, 24)) { sm_wipe(kek, sizeof kek); return VF_ERANDOM; }
     size_t adl = wrap_ad(h, s, ad);
     crypto_aead_lock(s->wrapped, s->mac, kek, s->nonce, ad, adl, vk, 32);
     sm_wipe(kek, sizeof kek);
@@ -408,9 +413,9 @@ static void att_ad(const uint8_t vault_id[16], const uint8_t id[16], uint8_t ad[
 int vf_att_seal(const uint8_t vk[32], const uint8_t vault_id[16], const uint8_t id[16], const uint8_t *plain, size_t len,
                 uint8_t *cipher, uint8_t nonce[24], uint8_t mac[16]) {
     uint8_t ak[32], ad[40];
+    if (vc_random(nonce, 24)) return VF_ERANDOM;               /* the same nonce twice with one key would give both texts away */
     subkey(vk, "lordos-vault:attachment", ak);
     att_ad(vault_id, id, ad);
-    vc_random(nonce, 24);
     crypto_aead_lock(cipher, mac, ak, nonce, ad, 40, plain, len);
     sm_wipe(ak, sizeof ak);
     return VF_OK;
@@ -459,7 +464,7 @@ int vf_write_fd(int fd, VHeader *h, const uint8_t vk[32], const uint8_t *plain, 
     uint8_t *ct = malloc(plen ? plen : 1);
     if (!ct) return VF_ENOMEM;
     uint8_t nonce[24], mac[16], bk[32], lenb[8];
-    vc_random(nonce, 24);
+    if (vc_random(nonce, 24)) { free(ct); return VF_ERANDOM; }
     subkey(vk, "lordos-vault:body", bk);
     crypto_aead_lock(ct, mac, bk, nonce, hdr, hl, plain, plen);
     sm_wipe(bk, sizeof bk);
@@ -523,6 +528,11 @@ int vf_save(int dirfd, const char *name, VHeader *h, const uint8_t vk[32], const
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 
 void vf_calibrate(int target_ms, VKdf *out, int *measured_ms) {
+#ifdef VAULT_PROBE                                          /* never in what is installed: tests that open thousands of them */
+    *out = (VKdf){ 19 * 1024, 1, 1 };
+    if (measured_ms) *measured_ms = target_ms;
+    return;
+#endif
     if (target_ms < 100) target_ms = 100;
     uint8_t salt[16] = { 0 }, o[32];
     VKdf p = { 64 * 1024, 1, 1 };

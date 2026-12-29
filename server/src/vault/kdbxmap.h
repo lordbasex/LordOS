@@ -28,6 +28,13 @@ int  kmap_store(KdbxDoc *d, const VModel *m, int64_t now);
 int  kmap_fit(VModel *m);
 /* the same for the name of e's attachment i, among the ones before it */
 int  kmap_fit_att(VEntry *e, int i);
+/* How a vault looks in the list of several (docs/PASSWORDS-VAULTS.md 4): its name is the file's own (DatabaseName); the colour and the
+ * icon go in the settings' JSON, with how many times it was changed here: when two versions are merged, the one changed more times
+ * stays. color, icon: "" when it doesn't say. kmap_look_put: the settings with these, in smem, or NULL. */
+typedef struct { char color[8], icon[16]; int times; } KLook;
+void kmap_look(const char *meta, KLook *l);
+char *kmap_look_put(const char *meta, const KLook *l);
+
 /* {"f":{"holder":"Titular",…},"c":{"cards":"Tarjetas",…}}: kept in the file if it has none. */
 int  kmap_names(KdbxDoc *d, const char *json);
 
@@ -36,6 +43,28 @@ int  kmap_names(KdbxDoc *d, const char *json);
  * otpauth:// address that says the same are the same. */
 typedef const uint8_t *(*KmapGet)(void *ctx, const VAtt *a, size_t *len, void **drop);      /* drop: sm_free it after */
 int  kmap_same(const VModel *a, KmapGet ga, void *ca, const VModel *b, KmapGet gb, void *cb, char *where, size_t n);
+
+/* ---- one item to another vault (vmove.c) ---- */
+
+/* Entries that share a UUID with an earlier one get one of their own, the same each time these bytes are read. 0, or -1 without memory */
+int kmap_ids_once(KdbxDoc *d);
+/* the file says that this UUID was deleted for good */
+int kmap_buried(const KdbxDoc *d, const uint8_t id[16]);
+/* How many other entries, not in the Trash, have a field that takes its text from one of these by its UUID ({REF:P@I:…}); by: the first cap of them.
+ * *has: how many of these have a {REF:…} themselves. An item that goes to another file has another UUID there, so none of them finds the other. -1: no memory */
+int kmap_refs(const KdbxDoc *d, const uint8_t (*id)[16], int n, uint8_t (*by)[16], int cap, int *has);
+
+/* Items id[] of from, whole (their past, attachments, picture, and what another program put in them), into to, as as[]. Each goes in the
+ * category it was in: one everybody has, or the person's with the same name; else "general". make: to is the parcel on its way, and
+ * the person's categories are made in it. 0; or -1 with to as it was, but for a category it may have got. */
+int  kmap_bring(KdbxDoc *to, const KdbxDoc *from, const uint8_t (*id)[16], const uint8_t (*as)[16], int n, int make, int64_t now);
+/* What the document has of that item and Passwords' model of it doesn't (a passkey, another program's fields and settings, its picture…),
+ * so an .lvault can't hold it: 16 bytes of all of it, zeros if there is nothing, and what kinds of thing. 0, or -1 */
+enum { KMAP_PASSKEY = 1, KMAP_FIELDS = 2, KMAP_ICON = 4, KMAP_EXPIRES = 8, KMAP_PAST = 16, KMAP_OTHER = 32 };
+int  kmap_rest(const KdbxDoc *d, const uint8_t id[16], uint8_t out[16], unsigned *what);
+/* What an item holds, in 16 bytes, with a key; neither its id nor its category. rest: kmap_rest's of its document; NULL: it is in an
+ * .lvault, that has nothing else. Two sides of a move know by it that they have the same, all of it. -1: an attachment can't be read */
+int  kmap_sum(const uint8_t key[32], const VEntry *e, const uint8_t rest[16], KmapGet get, void *ctx, uint8_t out[16]);
 
 /* ---- merging ---- */
 
@@ -71,6 +100,10 @@ typedef struct { KConflict *v; int n; int added, changed, deleted, back, touched
  * goes apart. Nothing goes to the bin or away if the other side was changing it. Nothing that was typed is dropped unless it is
  * in the result or in the entry's past. 0, or -1 without memory (theirs is then to be thrown away). */
 int  kmap_merge(KdbxDoc *theirs, const KdbxDoc *ours, const KSnap *last, const KSnap *before, int nbefore, int64_t now, KMerge *out);
+/* ours goes into theirs when only the person says that they are of one vault, and they may be wrong: nothing is known of what came before, so nothing is
+ * taken away. What ours deleted, or had in the Trash, stays in theirs and is asked (KC_DELETED_HERE), and so is what theirs deleted and ours has; of an item in both, the one that comes from the other,
+ * or the newest and asked. */
+int kmap_join_said(KdbxDoc *theirs, const KdbxDoc *ours, int64_t now, KMerge *out);
 /* Puts into file what another copy of it has (one a sync service left, that the person chose). file is the one that goes on: in
  * what is told, ours is the file's. seen: the versions the file has been, the newest first; the base is one the copy also was. */
 int  kmap_join(KdbxDoc *file, const KdbxDoc *copy, const KSnap *seen, int nseen, int64_t now, KMerge *out);

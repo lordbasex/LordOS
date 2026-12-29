@@ -1197,6 +1197,26 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
   PIN. For the login and lock screens and the text consoles, with several keys and a recovery code. "And" doesn't ship before the remote
   desktop, PAM and packaging parts, or a text console would go around it.
 
+- [ ] **Backups to a server or a cloud account** (approved by the maintainer on 2026-12-29 with its design, [BACKUP-JOBS.md](BACKUP-JOBS.md)
+  sections 4, 6.6 and 8; the version after 0.8.10.6; nothing built). A job's destination can be an account of Settings → Cloud: a NAS or a
+  server over SFTP, S3 storage, WebDAV, OneDrive and the others. It uploads by itself on the job's schedule, always encrypted, and deletes
+  only the old backups that the same job made there.
+  - [ ] It ships when 100,000 files have gone up, changed for a week and come back on another computer with only the account and the recovery
+    key, on two providers; with the network cut at any moment, and a full account.
+  - Ideas still to be decided, with pictures first: earlier versions of a file from Files' menu; "Back up and eject" for a disk that is kept
+    in a drawer; a button that checks that the backups are whole.
+
+- [ ] **Japanese: whole sentences right at the first Space** ([#537](https://github.com/lordbasex/LordOS/issues/537); approved by the maintainer
+  on 2026-12-29 after a study; the version after 0.8.10.6; nothing built). The open data of Google's Mozc (words, costs and which word follows
+  which) read by LordOS's own input method, in C: no new program, library or process, and nothing else sees what is typed. On 304 phrases never
+  used for tuning, 101 come out right today, 262 with the data in a prototype, and 262 with Mozc's own engine.
+  - [ ] The data in a package of its own (10 to 12 MB) that comes with the Japanese language, with the notices of its licences. SKK's dictionary
+    stays for whoever doesn't have it.
+  - [ ] The file read ahead on a thread of its own (from a cold disk the first phrase took over a second), and its reader checked with damaged files.
+  - [ ] What the person chose before still comes first, unless the words around say otherwise.
+  - [ ] Both sets of phrases, with every accepted spelling, as a test for each change of the data; read by somebody who speaks Japanese; and
+    measured on a Raspberry Pi 4.
+
 - [ ] **Encrypt this computer from the installer** (asked for by the maintainer on 2026-12-28; after 0.8.10.6, no release
   assigned, nothing built). On "Erase the disk", **Encrypt this disk**: off at first, with a password and a recovery key,
   LUKS2, the same format as the safes. The design, its limits and the order of the work are in

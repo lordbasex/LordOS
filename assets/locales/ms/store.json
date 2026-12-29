@@ -121,9 +121,14 @@
   "manage.restore": "Pulihkan asal",
   "manage.share": "Kongsi versi saya",
   "notify.body": "Buka Kedai untuk melihatnya dan memasangnya apabila anda mahu.",
+  "notify.clockTitle": "Semak jam komputer ini",
+  "notify.dailyOff": "Anda boleh mematikannya di {path}.",
+  "notify.dailyTitle": "LordOS mencari kemas kini setiap hari",
   "notify.lordosBody": "Lihat apa yang baharu dan kemas kini dari Kedai, tanpa memasang semula.",
   "notify.lordosTitle": "LordOS {version} tersedia",
   "notify.open": "Buka Kemas Kini",
+  "notify.staleBody": "Tiada semakan lengkap sejak: {date}. Sesetengah sumber pakej tidak menjawab, jadi mungkin ada kemas kini yang tertinggal, termasuk keselamatan. Semak semula di Kedai untuk melihat apa yang gagal.",
+  "notify.staleTitle": "LordOS tidak dapat menyemak semua kemas kini",
   "notify.title": {
     "other": "{count} kemas kini tersedia"
   },
@@ -143,6 +148,7 @@
   },
   "phase.configure": "mengkonfigurasi",
   "phase.download": "memuat turun",
+  "phase.driver": "menyediakan pemacu, yang boleh mengambil masa beberapa minit",
   "phase.index": "membina indeks",
   "phase.lists": "memuat turun senarai",
   "phase.remove": "mengalih keluar",

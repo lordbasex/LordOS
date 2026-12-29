@@ -2022,7 +2022,7 @@ static void native_guard(void) {
     CHECK(ow == 3840 && oh == 2160, "native: kept at %dx%d", ow, oh);
     hands_fit(300, 200, 0, 1, &ow, &oh);
     CHECK(ow == 300 && oh == 200, "native: a region never grown (%dx%d)", ow, oh);
-    const char *refused[] = { "keyring.request", "vault.request", "vault.fidoAttach", "term.fill", "term.saveSecret", "fw.setAppRule", "fw.addRule", "fw.setMode",
+    const char *refused[] = { "keyring.request", "vault.request", "vault.fidoAttach", "vault.vaults", "term.fill", "term.saveSecret", "fw.setAppRule", "fw.addRule", "fw.setMode",
                               "fw.removeList", "perms.set", "admin.request", "sentinela.unblock", "themes.trust", "themes.remove",
                               "hands.serve", "hands.answer", "share.answer", "session.power",
                               "media.screenshot", "media.screenRecord",   /* F1 of the 0.8.9.6.2 scan: Screenshots' unredacted capture */
@@ -2102,7 +2102,7 @@ static void native_guard(void) {
         /* a person's own picture, Studio's removal, any other action */
         { "wallpaper-image", "/home/u/Pictures/me.jpg", 0 }, { "wallpaper-image", "remove 0123456789abcdef", 0 },
         { "wallpaper-login-image", "0123456789abcdef", 0 }, { "studio-bg-remove", "beach full", 0 },
-        { "user-add", "eve", 0 }, { "pkg-install", "aurora-flow 2160.hevc", 0 }, { "fw-set", "default", 0 },
+        { "user-add", "eve", 0 }, { "mac-wifi-driver", "install", 0 }, { "pkg-install", "aurora-flow 2160.hevc", 0 }, { "fw-set", "default", 0 },
         /* a name with a prefix or a suffix, another case */
         { "wallpaper-get2", "aurora-flow 2160.hevc", 0 }, { "xwallpaper-get", "aurora-flow 2160.hevc", 0 },
         { "wallpaper-get ", "aurora-flow 2160.hevc", 0 }, { " wallpaper-get", "aurora-flow 2160.hevc", 0 },

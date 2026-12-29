@@ -42,6 +42,10 @@ On four models (MacBookPro13,2, 13,3, 14,2 and 14,3, from 2016 and 2017) the Tou
 
 In the next version, the installer says so before erasing anything on those computers, offers **Beside what is there** first, which leaves that partition alone, and goes on only after a tick of its own. It hasn't been tried on a real one of these computers yet, so back up first.
 
+## Sound, Bluetooth, Touch Bar and camera on Intel Macs (in development)
+
+Debian has no driver for the sound of several Intel Macs of 2015 to 2019, for the Touch Bar's keys on four of them, or one that always starts Bluetooth on four others, nor for the FaceTime HD camera of 15 models of 2013 to 2017. We are making optional packages for that. They are in no release yet, and **we haven't tried them on a real Mac**, only in a virtual machine with made-up hardware: whoever installs one will be testing it, so back up first and tell us how it goes. They do nothing on any other computer. The camera also needs its firmware, a file of Apple's that LordOS doesn't have, share or download. The models are in [docs/MAC-DRIVERS.md](https://github.com/lordbasex/LordOS/blob/main/docs/MAC-DRIVERS.md).
+
 ## Windows on the same disk
 
 Before you choose, the installer reads the disk, without writing to it, and warns you about what could cost you data or stop Windows from starting:
@@ -76,5 +80,6 @@ The same choices work without anyone at the keyboard, from a `lordos-auto.conf` 
 - Btrfs is installed without subvolumes, and there is no encryption of the installed system yet.
 - Disks' resizing is a first phase: GPT disks only (MBR is planned), only a partition's end moves, XFS can't shrink and FAT isn't resized.
 - Secure Boot has to be turned off for now.
+- Some Macs from 2007 to 2015 have a Broadcom Wi-Fi card that needs Broadcom's own closed driver. In development: the ISO will carry it and LordOS will ask before installing it, on those Macs only; not tried on a real Mac yet.
 - The warning for MacBook Pros with a Touch Bar is in development: it isn't in a release yet, and it hasn't been tried on a real one.
 - The start on 64-bit computers with a 32-bit EFI is in development: it isn't in a release yet, and it hasn't been tried on a real one.

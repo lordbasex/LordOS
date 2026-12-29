@@ -153,6 +153,7 @@
   "err.other-key": "Această cheie de securitate nu deschide acest seif.",
   "err.pin": "PIN-ul cheii de securitate este greșit.",
   "err.pin-needed": "Această cheie de securitate are un PIN. Scrieți-l și încercați din nou.",
+  "err.pin-unset": "Această cheie de securitate nu are încă un PIN. Lăsați PIN-ul gol sau setați mai întâi un PIN pe cheie.",
   "err.pin-locked": "Cheia de securitate s-a blocat după prea multe PIN-uri greșite. Deschideți seiful în alt mod.",
   "err.no-key": "Nu este conectată nicio cheie de securitate.",
   "err.no-touch": "Cheia de securitate nu a fost atinsă la timp. Încercați din nou.",

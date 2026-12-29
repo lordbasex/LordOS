@@ -1,0 +1,11 @@
+# lordos-mac-camera (docs/MAC-DRIVERS.md): the FaceTime HD camera (Broadcom 14e4:1570) of the Macs in this list, the same
+# as in fthd_drv.c. The driver needs a file of Apple's that LordOS doesn't have; until the owner puts it in place nothing
+# is loaded and the Mac works as before. On any other computer the module isn't even tried.
+ACTION!="add", GOTO="lordos_mac_camera_end"
+SUBSYSTEM!="pci", GOTO="lordos_mac_camera_end"
+ATTR{vendor}!="0x14e4", GOTO="lordos_mac_camera_end"
+ATTR{device}!="0x1570", GOTO="lordos_mac_camera_end"
+ATTR{[dmi/id]sys_vendor}!="Apple Inc.", GOTO="lordos_mac_camera_end"
+TEST!="/lib/firmware/facetimehd/firmware.bin", GOTO="lordos_mac_camera_end"
+ATTR{[dmi/id]product_name}=="MacBookAir6,[12]|MacBookAir7,[12]|MacBookPro11,[1-5]|MacBookPro12,1|MacBookPro13,1|MacBookPro14,1|MacBook8,1|MacBook9,1|MacBook10,1", RUN{builtin}+="kmod load facetimehd_mac"
+LABEL="lordos_mac_camera_end"

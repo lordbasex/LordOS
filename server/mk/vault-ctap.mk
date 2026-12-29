@@ -15,3 +15,9 @@ build/fido-e2e: tests/fido_e2e.c $(CTAP_SRC) $(CTAP_HDR)
 build/softfido: ../tests/fido-soft/softfido.c src/vault/p256.c src/vault/cbor.c src/vault/vcrypto.c src/pkg/crypto.c build/obj/vault/monocypher.o $(CTAP_HDR)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -o $@ ../tests/fido-soft/softfido.c src/vault/p256.c src/vault/cbor.c src/vault/vcrypto.c src/pkg/crypto.c build/obj/vault/monocypher.o
+# the client against that key over a socket (tests/softfido_pair.c): no root, no device
+build/softkey-test: tests/softkey_test.c tests/softfido_pair.c ../tests/fido-soft/softfido.c $(CTAP_SRC) $(CTAP_HDR) build/obj/vault/monocypher.o
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/softkey_test.c tests/softfido_pair.c $(CTAP_SRC) build/obj/vault/monocypher.o -lpthread
+	./$@ || { rm -f $@; exit 1; }
+test: build/softkey-test

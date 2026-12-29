@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "«{name}» non è più nel Cestino.",
   "undo.partial": "Alcuni passaggi erano già stati eseguiti; non è stato sovrascritto nulla.",
   "kind.safe": "Cassaforte",
-  "group.kind.safe": "Casseforti"
+  "group.kind.safe": "Casseforti",
+  "kind.vault": "Cassaforte di password",
+  "group.kind.vault": "Casseforti di password"
 }

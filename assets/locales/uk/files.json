@@ -474,5 +474,7 @@
   "undo.why.notInTrash": "«{name}» уже немає в Кошику.",
   "undo.partial": "Частину кроків уже було виконано; нічого не перезаписано.",
   "kind.safe": "Сейф",
-  "group.kind.safe": "Сейфи"
+  "group.kind.safe": "Сейфи",
+  "kind.vault": "Сховище паролів",
+  "group.kind.vault": "Сховища паролів"
 }

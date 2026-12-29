@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "Wala na ang “{name}” sa Basurahan.",
   "undo.partial": "Nagawa na ang ilan sa mga hakbang nito; walang na-overwrite.",
   "kind.safe": "Kaha",
-  "group.kind.safe": "Mga Kaha"
+  "group.kind.safe": "Mga Kaha",
+  "kind.vault": "Vault ng password",
+  "group.kind.vault": "Mga vault ng password"
 }

@@ -1,0 +1,75 @@
+# Where every file of lordos-mac-audio12 that is not LordOS's comes from. tools/iso/mkdeb-mac-audio12.sh checks the
+# SHA-256 of each one before it builds the package (drivers/mac/mkdeb-common.sh, mac_sources).
+#
+# Shih-Yuan Lee's series for the MacBook8,1, version 6 of 2026-12-18, patch 1 of 2, GPL-2.0-or-later like the kernel file
+# it changes (sound/hda/codecs/cirrus/cs420x.c). Not merged in the kernel on 2026-12-28.
+#   https://lore.kernel.org/linux-sound/20261218151231.8617-2-fourdollars@debian.org/
+#   fetched from nntp.lore.kernel.org; the headers kept are From, Subject, Date and Message-Id, the rest is as sent.
+#   SHA-256 of the message's body alone (sed '1,/^$/d'): f6cc42a8cc8072a794f145536ba31c03f95a379e4d55c8c419d31cc2beb9debc
+# It is not compiled: cs4208-mac.c takes from it the pin table, the MacBook8,1's coefficients, the converter's setup, the
+# channel count and the headphone check, and says where. Patch 2 (headset microphone) is not used: three medium remarks
+# of the list's automatic review are open (<sashiko-outbox-278027@kernel.org>).
+d509c9cedd94fb1586f137e4a44b5a97b41b890a1a1b80a49c1c39a82d876a19  upstream/0001-ALSA-hda-cs420x-Add-CS4208-TDM-speaker-fixup-for-MacBook8-1.patch
+#
+# Debian linux 7.3.8-1~bpo13+1, sound/hda/codecs/cirrus/cs420x.c (Takashi Iwai, GPL-2.0-or-later): cs_parse_auto_config(),
+# cs4208_fix_amp_caps() and the shape of the driver. SHA-256 of the file they were taken from, which is not here:
+#   6f0d3e1bd1117d3443ffbc8de31cd92c3295f0cff0a035f1691f74f937bb51be
+#
+# The kernel's private headers and COPYING are those of ../audio (its SOURCES has them).
+#
+# The facts about each Mac, and where they come from. A program that drives these speakers exists for the MacBook9,1 and
+# 10,1, but the original has no licence, so its code can't be used, nor that of projects made from it. LordOS worked in steps:
+# one reader studied everything public, those projects too, and wrote down facts only; the writer of this driver worked from
+# that text and never opened the projects; somebody else then traced each fact to the pages below (2026-12-29). The writer
+# has not opened those links either. On 2026-12-29 a search showed the writer of lordos-mac-camera some lines of other
+# people's sound-codec sources; of this driver that writer had only touched notices, and doesn't write it. In 3, 13, 14 and 15:
+#   P  codec dumps in public bug reports             D  the MAX98357B's datasheet
+#   R  the reader's own reasoning
+#    Only facts were taken from the pages below: ids, register values, an interval, a cause. "No licence" is said where
+#    the origin has none. W is github.com/Weegee/macbook91-cs4208-pub at 710fb6dd93b9b642d87dd1daad8cb026b866180a,
+#    documentation GPL-3.0-or-later. A is github.com/leifliddy/macbook12-audio-driver, no licence: the text of its
+#    issues and pull requests, not its code. WIN is Cirrus Logic's Windows driver file cs4208_38.inf, proprietary (not linked).
+#
+#   MacBook9,1 and 10,1
+#    1. Codec ids. 9,1 = 0x106b6500: https://bugzilla.kernel.org/attachment.cgi?id=258653 line 143, and
+#       https://bugzilla.kernel.org/attachment.cgi?id=282769 line 130 (codec dumps, no licence stated).
+#       10,1 = 0x106b6600: WIN line 101; A pull/81 line 7.
+#    2. After deep sleep the codec says 0x10134208. 9,1: W docs/CLAIMS-AUDIT.md line 170. 10,1: A pull/81 line 7 and
+#       A issues/78#issuecomment-7183290319 line 9, two owners. Not in Lee's series.
+#    3. The pins are those of the 8,1: P W; the table itself is Lee's. That 0x1d can be made a digital output as on the 8,1: R.
+#    4. 9,1, serial port left by the firmware: 0x00 = 0x00c4, 0x03 = 0x0baa, 0x04 = 0x0c04, 0x05 = 0x1000, 0x36 = 0x0034:
+#       W docs/AMPLIFIER-PROTOCOL.md lines 188 and 194, one machine. Cirrus's Windows driver writes the same 0x04, 0x05
+#       and 0x36 on the 8,1 and 9,1: https://bugzilla.kernel.org/attachment.cgi?id=258657 lines 66, 67 and 71.
+#    5. With no firmware setup the port reads 0x0000 0xfbaa 0x9f9f 0x9f9f 0x0014. 8,1:
+#       https://bugzilla.kernel.org/attachment.cgi?id=311194 lines 69-72 and 76 (no licence stated). 10,1, the same:
+#       A pull/81 line 9 (0x03, 0x04, 0x05, 0x36) and A issues/78#issuecomment-7183290319 line 12 (0x00, 0x36).
+#    6. 10,1, serial port left by the firmware: the same five values as the 9,1. 0x03, 0x04, 0x05 and 0x36:
+#       A pull/81 line 9. 0x00: A issues/78#issuecomment-7183290319 line 12. Two owners, each part of the list; no
+#       other origin. (Until 2026-12-29 this file said that nobody had published them.)
+#    7. Coefficients 0x33 = 0x0001 and 0x34 = 0x1c01: Debian's cs420x.c, cs4208_coef_init_verbs, on every CS4208. Checked.
+#    8. Speakers: converter 0x0a, pin 0x1d, format 0x4013 (44.1 kHz, 16 bit, 4 channels), channel count register = 3.
+#       9,1: W docs/CLAIMS-AUDIT.md lines 13 and 32, docs/HARDWARE-PATH.md lines 14 and 107-108 (48 kHz distorts).
+#       10,1: A issues/65#issuecomment-8097044243 lines 12-19, A pull/81 line 10; channel count also WIN line 3113;
+#       16 bit at 44.1 kHz only: https://github.com/martin-irwin/macbook12-cs4208-audio README.md line 50 (GPL-2.0+).
+#    9. Two loudspeakers a side. 10,1, by ear: channel 1 outer left, 2 inner right, 3 inner left, 4 outer right:
+#       A pull/86 lines 17-20; WIN lines 3116-3117 has the slots of channels 2 and 4 the other way round, which fits.
+#       9,1, by ear: W docs/HARDWARE-PATH.md lines 87-90 (3 and 4 uncertain), then "two stereo pairs, measured":
+#       W docs/EVIDENCE-MAP.md line 86.
+#   10. 10,1: headphone events get lost while it plays; reading the jack each second while playing solved it:
+#       A pull/85 line 6. One owner, no other origin.
+#   11. 10,1: the headphones' converter 0x02, left on the running stream, silences 0x0a: A pull/85 line 5. One owner,
+#       no other origin.
+#   12. Amplifiers: four mono TAS5758L at I2C 0x6c to 0x6f, in Apple's three layouts for this family: W
+#       docs/HARDWARE-PATH.md lines 30-46, docs/CLAIMS-AUDIT.md line 110. Reached through coefficients 0x14 to 0x17:
+#       W docs/AMPLIFIER-PROTOCOL.md lines 74-82. Read from Apple's files, not measured; which layout each Mac uses
+#       isn't proven, but the three are identical. The 10,1 is taken to be the same.
+#       Texas Instruments' site has no datasheet of the TAS5758L (searched 2026-12-28), and what other parts of that maker do is
+#       not evidence.
+#   13. GPIO0 high turns the amplifiers on: W, A. That low turns them off: R. What it does to them, a partial answer: in normal
+#       use GPIO0 seems to be tied to the speaker converter's power state. That says nothing of their registers, and nobody
+#       else does. So these two Macs' speakers stay switched off (cs4208-mac.h, speakers).
+#   14. A screen's sound is on this same card: the writer's reading of the controllers' ids (P: 8086:9d70, 8086:9d71).
+#   MacBook8,1, what isn't Lee's
+#   15. The amplifier wakes up in 7 ms; full scale asks it for more voltage than it has; a clock that stops can leave a steady
+#       voltage on the speaker: D, and the reader's arithmetic. Lee's patch names the part.
+#   The waits (2, 12 and 20 ms), the cap, the volumes, the 180 Hz and the limiter are LordOS's choices, not measurements.

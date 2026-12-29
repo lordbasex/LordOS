@@ -35,7 +35,7 @@ enum BrokerOp {
     BOP_CAMERA,         /* payload "list" | "open dev w h [tag codec kbps]" | "live tag" | "mic sid 0|1" | "ring sid" (→ read-only ring fd) | "ack sid id" |
                          * "size sid w h" | "photo sid mirror name" | "record sid mirror mic name" |
                          * "recstop sid" | "close sid". See brokercam.c */
-    BOP_VAULT_FIDO = 40,/* (Passwords only) open the FIDO2 key for lord-vault after the `usb` permission →
+    BOP_VAULT_FIDO = 40,/* (Passwords only; payload: the number of another vault whose channel it has, or nothing) open the FIDO2 key for lord-vault after the `usb` permission →
                          * "name"; the app never gets the device (docs/PASSWORDS.md) */
     BOP_CLIP_SECRET,    /* payload "seconds\0text": a secret to the clipboard, marked sensitive (out of
                          * the history, x-kde-passwordManagerHint) and cleared after `seconds` if unchanged */
@@ -100,6 +100,10 @@ enum BrokerOp {
     BOP_SAFE,           /* (Passwords only, 2026-12-23) safes: payload "rows" → the list the desktop last published | "ask\0kind\0path"
                          * → "1" the desktop was asked for that sheet, "0" not (refused on an AI agent's input). Event "safes": the
                          * list changed. No password, key or file goes through it. See sec/brokersafe.c, docs/ENCRYPTED-DISKS.md */
+    BOP_VAULTS,         /* (Passwords only, 2026-12-28) the person's vaults: payload "list" | "open\0no" (→ a descriptor: the channel to
+                         * that vault's own lord-vault) | "new\0name\0color\0icon" | "set\0no\0name\0color\0icon\0typed" |
+                         * "remove\0no\0versions" | "pipe\0from\0to" | "left\0no". Event "vaults": the list changed. Refused on an AI agent's input. See
+                         * sec/brokervaults.c, AGENTS.md "Several vaults" */
     BOP_EVENT = 100,    /* server → app, unrequested (reqid 0): payload "type\0json" */
 };
 

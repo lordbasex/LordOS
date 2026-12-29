@@ -24,11 +24,16 @@
 #include "efi32.h"
 #include "../errcode.h"
 
+#include <limits.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <sys/utsname.h>
+#include <unistd.h>
 
 #define T_KEEP (-2)
 #define T_NONE (-1)
@@ -918,6 +923,121 @@ static int is_auto(const PlanOpts *o, const char *name) {
     return 0;
 }
 
+/* the kernel release in "linux-image-6.12.122+deb13-amd64" and its headers' name; NULL for anything else (a metapackage) */
+static const char *kernel_rel(const char *name) {
+    static const char *const pre[] = { "linux-image-", "linux-headers-" };
+    for (int i = 0; i < 2; i++) {
+        size_t l = strlen(pre[i]);
+        if (!strncmp(name, pre[i], l) && name[l] >= '0' && name[l] <= '9') return name + l;
+    }
+    return NULL;
+}
+
+/* How much of a release is its version: "6.12.122+deb13" of "6.12.122+deb13-rt-amd64", "6.1.0-28" of "6.1.0-28-amd64". Its
+ * flavours (amd64, cloud-amd64, rt-amd64, also "-unsigned") have the same one. 0 for the debugging symbols ("-dbg"), which
+ * don't boot. */
+static size_t kernel_ver(const char *rel) {
+    size_t l = strlen(rel);
+    if (l > 4 && !strcmp(rel + l - 4, "-dbg")) return 0;
+    for (size_t i = 0; i + 1 < l; i++) if (rel[i] == '-' && ((rel[i + 1] | 32) >= 'a' && (rel[i + 1] | 32) <= 'z')) return i;
+    return l;
+}
+
+/* A kernel's package that isn't signed has "-unsigned" after the release; its files and uname don't. */
+static size_t rel_len(const char *rel) {
+    size_t l = strlen(rel);
+    return l > 9 && !strcmp(rel + l - 9, "-unsigned") ? l - 9 : l;
+}
+static int rel_is(const char *rel, const char *release) { return *release && strlen(release) == rel_len(rel) && !strncmp(rel, release, rel_len(rel)); }
+
+#define BOOT_KERNEL_MB 130              /* a Debian kernel with its initrd in /boot: 114 to 118 MB in LordOS's images */
+
+/* free MB of /boot when it is a partition of its own, else no limit */
+static long boot_free(const PlanOpts *o) {
+    struct stat a, b;
+    struct statvfs v;
+    if (o->boot_mb) return o->boot_mb;
+    if (stat("/boot", &a) || stat("/", &b) || a.st_dev == b.st_dev || statvfs("/boot", &v)) return LONG_MAX;
+    return (long)(((uint64_t)v.f_bavail * v.f_frsize) >> 20);
+}
+
+/* the MB of a kernel's files in /boot */
+static long boot_used(const PlanOpts *o, const char *rel) {
+    static const char *const pre[] = { "vmlinuz-", "initrd.img-", "System.map-", "config-" };
+    uint64_t n = 0;
+    for (int i = 0; i < 4; i++) {
+        char p[700];
+        struct stat st;
+        snprintf(p, sizeof p, "%s/boot/%s%.*s", o->root ? o->root : "", pre[i], (int)rel_len(rel), rel);
+        if (!stat(p, &st) && st.st_size > 0) n += (uint64_t)st.st_size;
+    }
+    return (long)(n >> 20);
+}
+
+/* the modules of the drivers that LordOS builds and follows (packaging/dkms/dkms-try, hw/dkmsinfo.c) */
+static const char *const dkms_mods[] = { "wl", "v4l2loopback", "apfs" };
+#define NMODS (int)(sizeof dkms_mods / sizeof *dkms_mods)
+
+static int has_mod(const PlanOpts *o, const char *rel, const char *mod) {
+    static const char *const ext[] = { "", ".xz", ".zst", ".gz" };
+    for (int i = 0; i < 4; i++) {
+        char p[700];
+        snprintf(p, sizeof p, "%s/lib/modules/%.*s/updates/dkms/%s.ko%s", o->root ? o->root : "", (int)rel_len(rel), rel, mod, ext[i]);
+        if (!access(p, F_OK)) return 1;
+    }
+    return 0;
+}
+
+typedef struct {
+    char ver[2][128], running[128], with[NMODS][128];           /* "" when there is none */
+    int headers;                                                /* linux-headers-amd64, or another flavour's, is installed */
+} Kernels;
+
+static int kernel_kept(const Kernels *k, const char *name) {
+    const char *rel = kernel_rel(name);
+    size_t l = rel ? kernel_ver(rel) : 0;
+    if (!l || (!k->headers && !strncmp(name, "linux-headers-", 14))) return 0;
+    for (int i = 0; i < 2; i++) if (strlen(k->ver[i]) == l && !strncmp(k->ver[i], rel, l)) return 1;
+    for (int i = 0; i < NMODS; i++) if (rel_is(rel, k->with[i])) return 1;
+    return rel_is(rel, k->running);
+}
+
+/* The kernels that are never orphans, like apt's own rule: the one in use and the two newest versions, each with every
+ * flavour that is installed. The previous one is the way back when the newest doesn't start. When a driver isn't there for
+ * the one in use, also the newest that has it: it is the one LordOS says to start. In a small /boot where the next version
+ * wouldn't fit once the others are gone, the previous one goes too. Their headers stay while linux-headers-amd64 does. */
+static void kernels_kept(S *s, Kernels *k) {
+    struct utsname u;
+    memset(k, 0, sizeof *k);
+    if (s->o->running) snprintf(k->running, sizeof k->running, "%s", s->o->running);
+    else if (!uname(&u)) snprintf(k->running, sizeof k->running, "%s", u.release);
+    for (int i = 0; i < s->st->n; i++) node_get(s, s->st->p[i].key, strlen(s->st->p[i].key));      /* a node for each installed one */
+    int flavours = 0, lacks[NMODS];
+    for (int m = 0; m < NMODS; m++) lacks[m] = !has_mod(s->o, k->running, dkms_mods[m]);
+    for (int i = 0; i < s->nn; i++) {
+        const char *name = nd(s, i)->name, *r = present(nd(s, i)) ? kernel_rel(name) : NULL;
+        if (!r && present(nd(s, i)) && !strncmp(name, "linux-headers-", 14)) k->headers = 1;
+        size_t l = r && name[6] == 'i' ? kernel_ver(r) : 0;
+        char v[128];
+        if (!l || l >= sizeof v) continue;
+        for (int m = 0; m < NMODS; m++)
+            if (lacks[m] && (!k->with[m][0] || ver_cmp(r, k->with[m]) > 0) && rel_len(r) < sizeof v && has_mod(s->o, r, dkms_mods[m]))
+                snprintf(k->with[m], sizeof k->with[m], "%.*s", (int)rel_len(r), r);
+        snprintf(v, sizeof v, "%.*s", (int)l, r);
+        int c = k->ver[0][0] ? ver_cmp(v, k->ver[0]) : 1;
+        if (c > 0) { memcpy(k->ver[1], k->ver[0], sizeof v); memcpy(k->ver[0], v, sizeof v); flavours = 1; }
+        else if (!c) flavours++;
+        else if (!k->ver[1][0] || ver_cmp(v, k->ver[1]) > 0) memcpy(k->ver[1], v, sizeof v);
+    }
+    long room = boot_free(s->o), need = (long)flavours * BOOT_KERNEL_MB;
+    for (int i = 0; room < need && i < s->nn; i++) {
+        Node *n = nd(s, i);
+        if (present(n) && !strncmp(n->name, "linux-image-", 12) && kernel_rel(n->name) && is_auto(s->o, n->name) && removable(n) && !kernel_kept(k, n->name))
+            room += boot_used(s->o, kernel_rel(n->name));
+    }
+    if (room < need) k->ver[1][0] = 0;
+}
+
 /* Marks from the roots (what was installed by hand, what's essential and what's being installed
  * now) everything needed via Pre-Depends, Depends or Recommends (like apt: recommends count);
  * whatever was installed as a dependency and is left unmarked gets removed. */
@@ -925,13 +1045,16 @@ static void mark_orphans(S *s) {
     int *stack = malloc(sizeof *stack * (size_t)(s->st->n + s->nn + 16)), sp = 0;
     if (!stack) return;
     int cap = s->st->n + s->nn + 16;
+    Kernels keep;
+    kernels_kept(s, &keep);
     for (int i = 0; i < s->nn; i++) nd(s, i)->mark = 0;
     for (int i = 0; i < s->st->n; i++) {
         const StPkg *p = &s->st->p[i];
         int k = node_get(s, p->key, strlen(p->key));
         if (k < 0) continue;
         Node *n = nd(s, k);
-        if (present(n) && (!is_auto(s->o, n->name) || !removable(n) || keeps_ia32_boot(s, n) || n->target >= 0)) { n->mark = 1; stack[sp++] = k; }
+        int kernel = kernel_kept(&keep, n->name);
+        if (present(n) && (!is_auto(s->o, n->name) || !removable(n) || keeps_ia32_boot(s, n) || n->target >= 0 || kernel)) { n->mark = 1; stack[sp++] = k; }
     }
     for (int i = 0; i < s->nn; i++)
         if (nd(s, i)->target >= 0 && !nd(s, i)->mark && sp < cap) { nd(s, i)->mark = 1; stack[sp++] = i; }

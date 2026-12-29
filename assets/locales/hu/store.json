@@ -121,9 +121,14 @@
   "manage.restore": "Eredeti visszaállítása",
   "manage.share": "Saját verzió megosztása",
   "notify.body": "Nyissa meg az Áruházat a megtekintésükhöz, és telepítse őket, amikor szeretné.",
+  "notify.clockTitle": "Ellenőrizd a számítógép óráját",
+  "notify.dailyOff": "Itt kapcsolhatod ki: {path}.",
+  "notify.dailyTitle": "A LordOS minden nap keres frissítéseket",
   "notify.lordosBody": "Nézze meg az újdonságokat, és frissítsen az Áruházból, újratelepítés nélkül.",
   "notify.lordosTitle": "Elérhető a LordOS {version}",
   "notify.open": "Frissítések megnyitása",
+  "notify.staleBody": "Nem volt teljes keresés azóta: {date}. Egyes csomagforrások nem válaszolnak, ezért hiányozhatnak frissítések, biztonságiak is. Keressen újra az Áruházban, hogy lássa, mi nem sikerül.",
+  "notify.staleTitle": "A LordOS nem tud minden frissítést megkeresni",
   "notify.title": {
     "one": "{count} frissítés érhető el",
     "other": "{count} frissítés érhető el"
@@ -145,6 +150,7 @@
   },
   "phase.configure": "beállítás",
   "phase.download": "letöltés",
+  "phase.driver": "illesztőprogram előkészítése, ami több percig is eltarthat",
   "phase.index": "index készítése",
   "phase.lists": "listák letöltése",
   "phase.remove": "eltávolítás",

@@ -121,9 +121,14 @@
   "manage.restore": "Özgün sürümü geri yükle",
   "manage.share": "Sürümümü paylaş",
   "notify.body": "Görmek ve istediğinizde yüklemek için Mağaza’yı açın.",
+  "notify.clockTitle": "Bu bilgisayarın saatini kontrol edin",
+  "notify.dailyOff": "Bunu {path} bölümünden kapatabilirsiniz.",
+  "notify.dailyTitle": "LordOS her gün güncelleme arar",
   "notify.lordosBody": "Yenilikleri görün ve yeniden yüklemeden Mağaza’dan güncelleyin.",
   "notify.lordosTitle": "LordOS {version} kullanılabilir",
   "notify.open": "Güncellemeler’i Aç",
+  "notify.staleBody": "Şu tarihten beri tam denetim yok: {date}. Bazı paket kaynakları yanıt vermiyor; bu yüzden güvenlik güncellemeleri dahil bazı güncellemeler eksik olabilir. Neyin başarısız olduğunu görmek için Mağaza’da yeniden denetleyin.",
+  "notify.staleTitle": "LordOS tüm güncellemeleri denetleyemiyor",
   "notify.title": {
     "one": "{count} güncelleme var",
     "other": "{count} güncelleme var"
@@ -145,6 +150,7 @@
   },
   "phase.configure": "yapılandırılıyor",
   "phase.download": "indiriliyor",
+  "phase.driver": "bir sürücü hazırlanıyor, bu birkaç dakika sürebilir",
   "phase.index": "dizin oluşturuluyor",
   "phase.lists": "listeler indiriliyor",
   "phase.remove": "kaldırılıyor",

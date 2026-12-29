@@ -1,0 +1,78 @@
+From: LordOS
+Subject: isp: sleep while waiting for the chip instead of keeping a processor
+ busy
+
+Up to 30 seconds with three waits of 1000 times mdelay(10) when it doesn't answer.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_isp.c | 14 +++++++-------
+ 1 file changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/fthd_isp.c b/fthd_isp.c
+index 860a3da..9dcf739 100644
+--- a/fthd_isp.c
++++ b/fthd_isp.c
+@@ -164,7 +164,7 @@ static int isp_enable_sensor(struct fthd_private *dev_priv)
+ 		dev_warn(&dev_priv->pdev->dev,
+ 			 "ACPI sensor power-on failed (%d), continuing\n", ret);
+ 
+-	mdelay(100); /* wait for sensor power rail to stabilize */
++	msleep(100); /* wait for sensor power rail to stabilize */
+ 
+ 	return 0;
+ }
+@@ -533,7 +533,7 @@ int isp_powerdown(struct fthd_private *dev_priv)
+ 		reg = FTHD_ISP_REG_READ(0xc3000);
+ 		if (reg == 0x8042006)
+ 			break;
+-		mdelay(10);
++		usleep_range(10000, 11000);
+ 	}
+ 
+ 	if (retries >= 100) {
+@@ -557,7 +557,7 @@ int isp_uninit(struct fthd_private *dev_priv)
+ 	FTHD_ISP_REG_WRITE(0xffffffff, 0xc1014);
+ 	FTHD_ISP_REG_WRITE(0xffffffff, 0xc101c);
+ 	FTHD_ISP_REG_WRITE(0xffffffff, 0xc1024);
+-	mdelay(1);
++	usleep_range(1000, 1500);
+ 
+ 	FTHD_ISP_REG_WRITE(0, 0xc0000);
+ 	FTHD_ISP_REG_WRITE(0, 0xc0004);
+@@ -1447,7 +1447,7 @@ int isp_init(struct fthd_private *dev_priv)
+ 		return ret;
+ 
+ 	pci_set_power_state(dev_priv->pdev, PCI_D0);
+-	mdelay(10);
++	usleep_range(10000, 11000);
+ 
+ 	isp_enable_sensor(dev_priv);
+ 	FTHD_ISP_REG_WRITE(0, ISP_FW_CHAN_CTRL);
+@@ -1477,7 +1477,7 @@ int isp_init(struct fthd_private *dev_priv)
+ 		reg = FTHD_ISP_REG_READ(ISP_IRQ_STATUS);
+ 		if ((reg & 0xf0) > 0)
+ 			break;
+-		mdelay(10);
++		usleep_range(10000, 11000);
+ 	}
+ 
+ 	if (retries >= 1000) {
+@@ -1573,7 +1573,7 @@ int isp_init(struct fthd_private *dev_priv)
+ 			reg = FTHD_ISP_REG_READ(ISP_IRQ_STATUS);
+ 			if ((reg & 0xf0) > 0)
+ 				break;
+-			mdelay(10);
++			usleep_range(10000, 11000);
+ 		}
+ 
+ 		if (retries >= 1000) {
+@@ -1596,7 +1596,7 @@ int isp_init(struct fthd_private *dev_priv)
+ 			reg = FTHD_ISP_REG_READ(ISP_FW_HEAP_SIZE);
+ 			if (!reg)
+ 				break;
+-			mdelay(10);
++			usleep_range(10000, 11000);
+ 		}
+ 
+ 		if (retries >= 1000) {

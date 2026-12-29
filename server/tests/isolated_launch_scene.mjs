@@ -5,7 +5,8 @@
 import './battery_settings_scene_stubs.js';
 import React from 'react';
 import * as rt from '@lordos/runtime';
-import { launchIsolated } from '../../sdk/isolatedlaunch.js';
+import { launchIsolated, isStarting } from '../../sdk/isolatedlaunch.js';
+import { windows } from '../../sdk/windows.js';
 import { notifications } from '../../sdk/notify.js';
 import errorsEn from '../../assets/locales/en/errors.json';
 
@@ -16,6 +17,10 @@ let works = true, code = '';
 lord.apps = { ...(lord.apps || {}), launchPackage: () => works, lastError: () => code };
 
 check('it opens: nothing said', launchIsolated('passwords') === 'started' && said() === 0);
+check('it is starting: one with a single window isn\'t started again', isStarting('passwords') && !isStarting('mail'));
+windows.set((ws) => [...ws, { id: 'linux#1', args: { pkg: true, appId: 'passwords' } }]);
+check('until its window is there', !isStarting('passwords'));
+windows.set((ws) => ws.filter((w) => w.id !== 'linux#1'));
 works = false; code = 'apps.sessionFolder';
 check('the folder is gone: told', launchIsolated('passwords') === 'told' && said() === 1 && list()[0].whole && list()[0].sticky, JSON.stringify(list()));
 code = '';

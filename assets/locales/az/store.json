@@ -121,9 +121,14 @@
   "manage.restore": "Orijinalı bərpa et",
   "manage.share": "Versiyamı paylaş",
   "notify.body": "Onlara baxmaq və istədiyiniz zaman quraşdırmaq üçün Mağazanı açın.",
+  "notify.clockTitle": "Bu kompüterin saatını yoxlayın",
+  "notify.dailyOff": "Bunu {path} bölməsində söndürə bilərsiniz.",
+  "notify.dailyTitle": "LordOS hər gün yeniləmə axtarır",
   "notify.lordosBody": "Yenilikləri görün və yenidən quraşdırmadan Mağazadan yeniləyin.",
   "notify.lordosTitle": "LordOS {version} mövcuddur",
   "notify.open": "Yeniləmələri aç",
+  "notify.staleBody": "Bu tarixdən bəri tam yoxlama yoxdur: {date}. Bəzi paket mənbələri cavab vermir, ona görə yeniləmələr, o cümlədən təhlükəsizlik yeniləmələri çatışmaya bilər. Nəyin alınmadığını görmək üçün Mağazada yenidən yoxlayın.",
+  "notify.staleTitle": "LordOS bütün yeniləmələri yoxlaya bilmir",
   "notify.title": {
     "one": "{count} yeniləmə mövcuddur",
     "other": "{count} yeniləmə mövcuddur"
@@ -145,6 +150,7 @@
   },
   "phase.configure": "konfiqurasiya edilir",
   "phase.download": "endirilir",
+  "phase.driver": "drayver hazırlanır, bu bir neçə dəqiqə çəkə bilər",
   "phase.index": "indeks qurulur",
   "phase.lists": "siyahılar endirilir",
   "phase.remove": "silinir",

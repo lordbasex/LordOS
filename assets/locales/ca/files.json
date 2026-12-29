@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "«{name}» ja no és a la Paperera.",
   "undo.partial": "Alguns dels seus passos ja s’havien fet; no s’ha sobreescrit res.",
   "kind.safe": "Caixa forta",
-  "group.kind.safe": "Caixes fortes"
+  "group.kind.safe": "Caixes fortes",
+  "kind.vault": "Caixa forta de contrasenyes",
+  "group.kind.vault": "Caixes fortes de contrasenyes"
 }

@@ -342,6 +342,11 @@ EOF
     # (0.8.10.3) USB scanners: the scanner group made and every person's account in it (GitHub #370)
     run "migration 019 scanner-group" sh tests/migration_scanner_group_test.sh
     run "migration 020 folder-sharing, and the unit's limits" sh tests/migration_folder_sharing_test.sh
+    # (0.8.10.6) Debian's sources over HTTPS: only the files LordOS wrote, only when HTTPS answers; and the images' (#637)
+    run "migration 021 https-sources, and the images' sources" sh tests/migration_https_sources_test.sh
+    # (0.8.10.6) the daily check said at the first start, and a wrong clock (sdk/updates.js, #637)
+    if have node; then run "updates-test (the daily check's notices)" node tests/updates_test.mjs
+    else skip "updates-test" "node"; fi
     # (0.8.9.6) LordOS as a Machines guest: the agent port for the video group, lordos-guest started after the update
     run "migrations 012, 013 guest-agent port" sh tests/migration_guest_port_test.sh
     # the LordOS Guest Tools disc's installer: its choices per package manager, init system and prompt (tools/guest/install.sh)
@@ -357,10 +362,12 @@ EOF
     run "tp-test" build/tp-test
     run "fan-test" build/fan-test
     run "term-damage-test" build/term-damage-test
+    run "symbols-font-test (the second part of Noto's symbols, and nothing else changes)" build/symbols-font-test
     run "freespace-test" build/freespace-test
     run "install-plan-test" build/install-plan-test
     # the firewall rule sheet's parser (sdk/fwrule.js) against the same cases as build/fwdest-test
     if have node; then run "remotecert-test (sdk/remotecert.js)" node tests/remotecert_test.mjs; fi
+    if have node; then run "vaultwire-test (sdk/vaultwire.js: an answer only from the vault that was asked)" node tests/vaultwire_test.mjs; fi
     if have node; then run "flatpak-folders-model-test (sdk/flatpakfoldersmodel.js)" node tests/flatpak_folders_model_test.mjs; fi
     if have node; then run "wl-input-gate-test (what goes to an Android window)" node tests/wl_input_gate_test.mjs; fi
     if have node; then run "android-share-model-test (sdk/androidsharemodel.js)" node tests/android_share_model_test.mjs; fi
@@ -880,7 +887,7 @@ EOF
     # installed (docs/WAYLAND.md, "Frame timing")
     sh tests/wltiming_headless.sh >"$T/out" 2>&1
     case $? in
-        0) ok "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing and a blocked loop found late, errors, vkcube)" ;;
+        0) ok "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing and a blocked loop found late, errors, vkcube)$(sed -n 's/^skipped: this computer has no/; a control skipped: this computer has no/p' "$T/out" | head -1)" ;;
         77) skip "wltiming" "build/lord-server and the default theme (make, npm run build)" ;;
         *) bad "wltiming (tests/wltiming_client.c, headless lord-server: fifo, commit timing, errors, vkcube)" ;;
     esac
@@ -1186,9 +1193,12 @@ EOF
     if have node; then run "studio-voice-test (the lordos-voice.conf drop-in, Mic Mode)" node tests/studio_voice_test.mjs; else skip "studio-voice-test" node; fi
     run "voice-idle-test (the microphone opens only while something records; a private PipeWire)" bash tests/voice_idle_test.sh
     # phase 2's package, built and inspected (never installed; the device itself is checked on a VM)
+    if have dpkg && have bash; then run "dkms-try-test (packaging/dkms: a driver that doesn't build never stops an update)" sh tests/dkms_try_test.sh; else skip "dkms-try-test" "dpkg, bash"; fi
     if have dpkg-deb; then run "studio-package-test (lordos-studio-camera)" sh tests/studio_package_test.sh; else skip "studio-package-test" dpkg-deb; fi
     # the drivers for Intel Macs: packages built and inspected, the module compiled when the headers are there (never loaded)
     if have dpkg-deb && have patch; then run "mac-drivers-test (lordos-mac-*)" sh tests/mac_drivers_test.sh; else skip "mac-drivers-test" "dpkg-deb and patch"; fi
+    if have bwrap && have pipewire && have wireplumber && have pw-cat && have pw-dump && have pw-link && have dbus-run-session; then run "mac-audio12-profile-test (12-inch MacBooks' speaker filter)" python3 tests/mac_audio12_profile_test.py; else skip "mac-audio12-profile-test" "bwrap, pipewire, its tools, wireplumber and dbus-run-session"; fi
+    run "mac-camera-file-test (Apple's file for the camera, made up)" sh tests/mac_camera_file_test.sh
     if have node; then run "studio-model-test (sdk/studiomodel.js)" node tests/studio_model_test.mjs; else skip "studio-model-test" node; fi
     # the background catalog at 4K: every entry, license, size, hash and resolution (the publish folder with LORDOS_STUDIO_STAGE)
     if have node; then run "studio-catalog-test (assets/studio/backgrounds.json, tools/studio/bg-sources.json)" node tests/studio_catalog_test.mjs; else skip "studio-catalog-test" node; fi
@@ -1247,6 +1257,9 @@ EOF
     # (0.8.8.8) Settings → Notifications → Sound: Default, None or one of LordOS's sounds (sdk/notifytones.js)
     if have node; then run "notify-tones-test (sdk/notifytones.js)" node tests/notify_tones_test.mjs
     else skip "notify-tones-test" "node"; fi
+    # Settings → Notifications → All apps at once (apps/settings/notifyallmodel.js, GitHub #690)
+    if have node; then run "notify-all-test (apps/settings/notifyallmodel.js)" node tests/notify_all_test.mjs
+    else skip "notify-all-test" "node"; fi
     # glibc region names: what the installer and Settings send for every UTF-8 region (sdk/localename.js)
     if have node; then run "localename-test (sdk/localename.js)" node tests/localename_test.mjs
     else skip "localename-test" "node"; fi
@@ -1304,6 +1317,8 @@ EOF
     # the Store's "Suggested for your computer" rules (assets/store/suggestions.json)
     if have node; then run "suggest-engine-test (sdk/suggestengine.js)" node tests/suggest_engine_test.mjs
     else skip "suggest-engine-test" "node"; fi
+    if have node; then run "driver-kernels-test (sdk/driverkernelsmodel.js: a DKMS driver missing on a kernel)" node tests/driver_kernels_test.mjs; fi
+    if have node; then run "macwifi-model-test (sdk/macwifimodel.js: when Broadcom's driver is offered)" node tests/macwifi_model_test.mjs; fi
     # the LordOS Imager's shared logic (apps/imager/core) and its first-run files checked by the C parser
     if have node; then run "imager-core-test (apps/imager/core)" node tests/imager_core_test.mjs
     else skip "imager-core-test" "node"; fi
@@ -1630,6 +1645,8 @@ EOF
         run "sentinela-notify-scene (sdk/sentinela.js)" node tests/textfield_menu_test.mjs sentinela_notify_scene.mjs
         # (QA of 0.8.9.6.2) a banner whose time is up stays in the centre with its buttons and its icon
         run "notify-expiry-scene (sdk/notify.js)" node tests/textfield_menu_test.mjs notify_expiry_scene.mjs
+        # (GitHub #690) an alarm that rings always has its Stop on the screen, also with Clock's notifications denied or quiet
+        run "alarms-ring-scene (sdk/alarms.js)" node tests/textfield_menu_test.mjs alarms_ring_scene.mjs
         run "sentinela-settings-scene (apps/settings/Sentinela.jsx)" node tests/textfield_menu_test.mjs sentinela_settings_scene.mjs
     else skip "store-trademark-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.5) the Store's long lists load their next page near the end of the scroll
@@ -1744,6 +1761,8 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "settings-skin-scene (apps/settings regions, sdk/appskins.jsx)" node tests/menubar_test.mjs settings_skin_scene.mjs
         run "appearance-bar-scene (apps/settings/Appearance.jsx: the picked style and Apply under the page)" node tests/menubar_test.mjs appearance_bar_scene.mjs
+        # (GitHub #690) what would silence LordOS's own warnings is the person's to press, and the page says which ones
+        run "notify-final-scene (apps/settings/Notifications.jsx)" node tests/menubar_test.mjs notify_final_scene.mjs
         run "appearance-unsaved-scene (QA Round 12 TL-1: Apply asks before a switch would lose unsaved work; Switch anyway is the person's)" node tests/menubar_test.mjs appearance_unsaved_scene.mjs
     else skip "settings-skin-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) the Terminal with its tab bar, status bar and context menu stubbed: no skin action types into a session
@@ -1985,6 +2004,13 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "workspaces-test (themes/workspaces on three displays)" node tests/workspaces_test.mjs
     else skip "workspaces-test" "node and the repository's node_modules (npm install)"; fi
+    # a Dock, a menu bar or a taskbar that hides never shows on the monitor beside its own: every theme, a monitor past each
+    # edge, each way of hiding, every frame of the slide
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic luna cube workspaces; do
+            run "bars-own-display-scene-$th (sdk/barreveal.js, sdk/fullscreenedge.jsx over themes/$th)" node tests/workspaces_test.mjs bars_own_display_scene.mjs "$th"
+        done
+    else skip "bars-own-display-scene" "node and the repository's node_modules (npm install)"; fi
     if have node; then run "workspaces-model-test (themes/workspaces/model, tokens.js, sdk/thememeta.js)" node tests/workspaces_model_test.mjs; fi
     # (0.8.9) the first-start desktop chooser: who sees it, the random order, the steps across the live theme switch,
     # and the whole wizard drawn over each theme (sdk/firststart.jsx)
@@ -2325,6 +2351,17 @@ EOF
         77) skip "files-keyscroll-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
         *) bad "files-keyscroll-scene (tests/files_keyscroll_scene, headless lord-server)" ;;
     esac
+    # Broadcom's Wi-Fi driver on a made-up Mac: the question ("no" by default, closed to an AI agent), the card by kernel, the ends
+    for c in "default en dark" "classic ar light"; do
+        # with the hooks: the button pressed by a remote viewer (refused) and at this computer
+        hk=; [ -x build/lord-server-test ] && hk=./build/lord-server-test
+        SCENE_SERVER=${hk:-./build/lord-server} SCENE_ARGS=${hk:+--test-hooks} SCENE_TIMEOUT=110 sh tests/app_scene_headless.sh mac_wifi_scene "$T/scene" $c >"$T/out" 2>&1
+        case $? in
+            0) ok "mac-wifi-scene $c (tests/mac_wifi_scene, headless lord-server)" ;;
+            77) skip "mac-wifi-scene $c" "build/lord-server and themes/${c%% *}/theme.bundle.js (make, npm run build)" ;;
+            *) bad "mac-wifi-scene $c (tests/mac_wifi_scene, headless lord-server)"; grep missing "$T/out" ;;
+        esac
+    done
     # Luna, the demo of app skins and style packs: Files, Settings and its parts, Terminal, Text Editor, Store. Its last step looks
     # for this computer's own names (disks too) on screen: it guards screenshots meant to be published, so it doesn't count here
     SCENE_TIMEOUT=260 sh tests/app_scene_headless.sh luna_scene "$T/scene" luna en light >"$T/out" 2>&1; rc=$?
@@ -2365,6 +2402,17 @@ EOF
             *) bad "dock-click-scene $th (tests/dock_click_scene, headless lord-server + deco-client)" ;;
         esac
     done
+    # Flow's Dock with a monitor beside it, full screen and sliding: the other monitor's picture doesn't change by a pixel, and
+    # clicks go through the Dock's layer (the test hooks' real pointer and picture)
+    if [ -x build/lord-server-test ] && have python3; then
+        SCENE_SERVER=build/lord-server-test SCENE_ARGS=--test-hooks SCENE_SIZE=2560x800 SCENE_TIMEOUT=170 \
+            sh tests/app_scene_headless.sh dock_other_display_scene "$T/scene" default es >"$T/out" 2>&1
+        case $? in
+            0) ok "dock-other-display-scene (tests/dock_other_display_scene, headless lord-server-test)" ;;
+            77) skip "dock-other-display-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
+            *) bad "dock-other-display-scene (tests/dock_other_display_scene, headless lord-server-test)"; cat "$T/out" ;;
+        esac
+    else skip "dock-other-display-scene" "build/lord-server-test (make build/lord-server-test) and python3"; fi
     # (0.8.10.3, GitHub #481) the optional Style colours: the accent border on the active window (a LordOS window and two
     # Linux windows, client.sh), a colour of one's own, the widgets' colour; none of it in a theme that doesn't list them
     for c in "default en dark" "classic ar light" "workspaces en dark"; do
@@ -2422,6 +2470,11 @@ else run "mail care scenario (one account's newsletter, to the Trash and back)" 
 if ! have python3; then skip "pim persist scenario" "python3"
 elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "pim persist scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
 else run "pim persist scenario (local calendars survive a late cache key)" python3 -I tests/mail_fixture/pim_persist_scenario.py; fi
+# safes: the test vectors of a password and a security key together are what the reference programs give (build/both-test holds our code to them)
+if python3 -c 'import argon2, cryptography' >/dev/null 2>&1; then
+    if python3 tests/both_vectors.py --check tests/both_vectors.json >"$T/out" 2>&1; then ok "both-vectors (tests/both_vectors.py)"; else bad "both-vectors (tests/both_vectors.py)"; fi
+else skip "both-vectors" "python3-argon2 and python3-cryptography"; fi
+
 # safes: LordOS's LUKS2 headers against Debian's cryptsetup, both ways (files only, no root), and the same library under
 # lord-vault's sandbox (build/luks2-test and build/luks2-fuzz run inside their own rules)
 sh tests/luks2_cryptsetup.sh >"$T/out" 2>&1
@@ -2430,6 +2483,16 @@ case $? in
     77) skip "luks2-cryptsetup" "cryptsetup (cryptsetup-bin)" ;;
     *) bad "luks2-cryptsetup (tests/luks2_cryptsetup.sh)" ;;
 esac
+# several vaults at once with the real lord-vault, and what another vault's process can reach (docs/PASSWORDS-VAULTS.md 10 and 11); and an item from one
+# to another, with either process killed at 40 moments of it (by hand, with a thousand)
+for t in build/vaults-e2e build/probe/vaults-e2e "build/probe/vmove-e2e 40"; do
+    timeout -k 5 600 $t >"$T/out" 2>&1
+    case $? in
+        0) ok "$t" ;;
+        77) skip "$t" "build/lord-vault" ;;
+        *) bad "$t"; tail -20 "$T/out" ;;
+    esac
+done
 # a safe's requests against the real lord-vault, with the software security key (the pretend root and kernel: build/safe-admin-test
 # and build/safe-srv-test, in their own rules; the real ones: tests/safe_e2e.sh, in a virtual machine)
 timeout -k 5 300 build/safe-vault-e2e >"$T/out" 2>&1

@@ -28,3 +28,5 @@ Contraseñas guarda tu bóveda en la carpeta de LordOS. Si quieres que la abran 
 Archivo → Convertir…** en Contraseñas: crea un archivo `.kdbx` estándar en la carpeta que elijas y compara cada elemento. La bóveda
 de antes queda hasta que la borres. Si otro programa u otro ordenador cambia el archivo, Contraseñas une los cambios, y te
 pregunta cuando los dos lados cambiaron el mismo elemento.
+Un doble clic en un `.kdbx` lo abre en Contraseñas, o te pregunta si quieres añadirlo a la lista; eso no cambia nada del archivo.
+En **Ajustes → Apps por defecto** puedes elegir otro programa para ellos.

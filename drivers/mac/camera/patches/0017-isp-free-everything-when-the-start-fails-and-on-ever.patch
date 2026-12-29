@@ -1,0 +1,143 @@
+From: LordOS
+Subject: isp: free everything when the start fails, and on every stop
+
+- The error paths of isp_init() freed nothing; the one that called isp_uninit() was followed by more use of the same memory.
+- isp_uninit() left the heap, the queue, the arguments and the resources themselves: a leak on every sleep.
+- A heap size of 0 was taken as success, with no channels for the first command: a NULL dereference.
+- The set file was copied without looking at whether there was room for it, and the pointer to the last one, once freed,
+  stopped the kernel on purpose (BUG_ON) if the driver tried again.
+- CMPE, the ACPI method, may return nothing: another NULL dereference.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_hw.c  |  6 ++++--
+ fthd_isp.c | 40 +++++++++++++++++++++++++---------------
+ 2 files changed, 29 insertions(+), 17 deletions(-)
+
+diff --git a/fthd_hw.c b/fthd_hw.c
+index 0b7b4af..de020b5 100644
+--- a/fthd_hw.c
++++ b/fthd_hw.c
+@@ -715,8 +715,10 @@ int fthd_hw_init(struct fthd_private *dev_priv)
+ 	FTHD_ISP_REG_WRITE(0, ISP_REG_40004);
+ 
+ 	ret = isp_init(dev_priv);
+-	if (ret)
+-	    goto out;
++	if (ret) {
++		isp_uninit(dev_priv);
++		goto out;
++	}
+ 
+ 	dev_info(&dev_priv->pdev->dev, "Enabling interrupts\n");
+ 	fthd_irq_enable(dev_priv);
+diff --git a/fthd_isp.c b/fthd_isp.c
+index 5354a3d..d7abb87 100644
+--- a/fthd_isp.c
++++ b/fthd_isp.c
+@@ -143,7 +143,7 @@ static int isp_acpi_set_power(struct fthd_private *dev_priv, int power)
+ 
+ 	result = buffer.pointer;
+ 
+-	if (result->type != ACPI_TYPE_INTEGER || result->integer.value != 0) {
++	if (!result || result->type != ACPI_TYPE_INTEGER || result->integer.value != 0) {
+ 		dev_err(&dev_priv->pdev->dev,
+ 			"Invalid ACPI response (len: %Ld)\n", buffer.length);
+ 		ret = -EINVAL;
+@@ -534,12 +534,6 @@ static int fthd_isp_cmd_powerdown(struct fthd_private *dev_priv)
+ 	return fthd_isp_cmd(dev_priv, CISP_CMD_POWER_DOWN, NULL, 0, NULL);
+ }
+ 
+-static void isp_free_set_file(struct fthd_private *dev_priv)
+-{
+-	if (dev_priv->set_file)
+-		isp_mem_destroy(dev_priv->set_file);
+-}
+-
+ int isp_powerdown(struct fthd_private *dev_priv)
+ {
+ 	int retries;
+@@ -564,6 +558,8 @@ int isp_powerdown(struct fthd_private *dev_priv)
+ 
+ int isp_uninit(struct fthd_private *dev_priv)
+ {
++	struct isp_mem_obj *obj;
++
+ 	FTHD_ISP_REG_WRITE(0x00000000, 0x40004);
+ 	FTHD_ISP_REG_WRITE(0x00000000, ISP_IRQ_ENABLE);
+ 	FTHD_ISP_REG_WRITE(0xffffffff, 0xc0008);
+@@ -589,9 +585,15 @@ int isp_uninit(struct fthd_private *dev_priv)
+ 
+ 	FTHD_ISP_REG_WRITE(0xffffffff, ISP_IRQ_CLEAR);
+ 	isp_free_channel_info(dev_priv);
+-	isp_free_set_file(dev_priv);
+-	isp_mem_destroy(dev_priv->firmware);
++
++	/* Nobody else allocates now: the firmware, its heap, queue, arguments and
++	 * set file, and what it asked for and didn't give back. */
++	while ((obj = list_first_entry_or_null(&dev_priv->mem_objs, struct isp_mem_obj, list)))
++		isp_mem_destroy(obj);
++	dev_priv->set_file = NULL;
++	dev_priv->firmware = NULL;
+ 	kfree(dev_priv->mem);
++	dev_priv->mem = NULL;
+ 	return 0;
+ }
+ 
+@@ -691,10 +693,13 @@ int fthd_isp_cmd_set_loadfile(struct fthd_private *dev_priv)
+ 		return 0;
+ 	}
+ 
+-	/* Firmware memory is preallocated at init time */
+-	BUG_ON(dev_priv->set_file);
+-
+ 	file = isp_mem_create(dev_priv, FTHD_MEM_SET_FILE, fw->size);
++	if (!file) {
++		release_firmware(fw);
++		dev_warn(&dev_priv->pdev->dev,
++			 "no room for the set file, continuing without calibration\n");
++		return 0;
++	}
+ 	FTHD_S2_MEMCPY_TOIO(file->offset, fw->data, fw->size);
+ 
+ 	release_firmware(fw);
+@@ -1438,6 +1443,7 @@ int fthd_stop_channel(struct fthd_private *dev_priv, int channel)
+ 	return 0;
+ }
+ 
++/* On an error the caller calls isp_uninit(), which frees whatever there is */
+ int isp_init(struct fthd_private *dev_priv)
+ {
+ 	struct isp_mem_obj *fw_queue, *heap, *fw_args;
+@@ -1525,6 +1531,11 @@ int isp_init(struct fthd_private *dev_priv)
+ 				   ISP_FW_HEAP_SIZE);
+ 		FTHD_ISP_REG_WRITE(0, ISP_FW_HEAP_ADDR);
+ 		FTHD_ISP_REG_WRITE(0, ISP_FW_HEAP_SIZE2);
++
++		/* What comes next isn't known. Without channels there is
++		 * nobody to send the first command to. */
++		dev_err(&dev_priv->pdev->dev, "the firmware asks for no heap, giving up\n");
++		return -ENODEV;
+ 	} else {
+ 		/* Must be at least 0x1000 bytes */
+ 		heap_size = (heap_size < 0x1000) ? 0x1000 : heap_size;
+@@ -1581,7 +1592,7 @@ int isp_init(struct fthd_private *dev_priv)
+ 		if (retries >= 1000) {
+ 			dev_info(&dev_priv->pdev->dev, "Init failed! No second int\n");
+ 			return -EIO;
+-		} /* FIXME: free on error path */
++		}
+ 
+ 		dev_info(&dev_priv->pdev->dev, "ISP second int after %dms\n",
+ 			 (retries - 1) * 10);
+@@ -1603,9 +1614,8 @@ int isp_init(struct fthd_private *dev_priv)
+ 
+ 		if (retries >= 1000) {
+ 			dev_info(&dev_priv->pdev->dev, "Init failed! No magic value\n");
+-			isp_uninit(dev_priv);
+ 			return -EIO;
+-		} /* FIXME: free on error path */
++		}
+ 		dev_info(&dev_priv->pdev->dev, "magic value: %08x after %d ms\n", reg, (retries - 1) * 10);
+ 	}
+ 

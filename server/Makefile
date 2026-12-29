@@ -164,7 +164,7 @@ DISK_SRC := src/disk/disk.c src/disk/diskuse.c src/disk/smart.c src/disk/smartct
             src/disk/resize.c src/disk/fstool.c src/disk/resize_admin.c src/disk/safe_admin.c src/disk/safe_end.c src/disk/safe_room.c src/disk/safe_grow.c src/install/winprobe.c
 SRC += $(DISK_SRC)
 # Safes (docs/ENCRYPTED-DISKS.md part A): lord-server's side, its natives and the Passwords app's two calls
-SRC += src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safelist.c src/safe/safeconf.c src/ui/js_safe.c src/ui/js_brokersafe.c src/sec/brokersafe.c
+SRC += src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/saferescue.c src/safe/safelist.c src/safe/safeconf.c src/ui/js_safe.c src/ui/js_brokersafe.c src/sec/brokersafe.c src/sec/brokervaults.c
 HDR += $(wildcard src/safe/*.h)
 HDR += $(wildcard src/disk/*.h)
 # LordOS Imager (docs/IMAGER.md): the imager-* actions (verified image → removable disk, downloads
@@ -423,6 +423,9 @@ INSTALL_DISK_SRC += src/pkg/grubmeta.c
 INSTALL_DISK_HDR += src/pkg/grubmeta.h
 INSTALL_DISK_SRC += src/pkg/efifallback.c src/pkg/crypto.c
 INSTALL_DISK_HDR += src/pkg/efifallback.h src/pkg/crypto.h
+# a Mac whose Wi-Fi needs Broadcom's own driver: the live session's yes goes to the new system (install.c mac_wifi_carry)
+INSTALL_DISK_SRC += src/hw/macwifi.c src/hw/jbuf.c src/sec/json.c
+INSTALL_DISK_HDR += src/hw/macwifi.h
 # the removable-path copy (src/pkg/efifallback.c): absent -> written, another system's -> untouched, ours -> refreshed
 test: build/efifallback-test
 build/efifallback-test: tests/efifallback_test.c src/pkg/efifallback.c src/pkg/crypto.c src/pkg/efifallback.h src/pkg/crypto.h
@@ -443,6 +446,12 @@ build/winprobe-test: tests/winprobe_test.c $(WINPROBE_SRC) src/install/winprobe.
 build/install-plan-test: tests/install_plan_test.c tests/fake_dmi.h src/install/install.c $(INSTALL_DISK_SRC) src/users/homedirs.c $(INSTALL_DISK_HDR)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFP_TEST -o $@ tests/install_plan_test.c $(INSTALL_DISK_SRC) src/users/homedirs.c -lcrypt
+# Broadcom's Wi-Fi driver in the new system (install.c mac_wifi_carry), over a made-up live system and disk
+test: build/macwifi-carry-test
+build/macwifi-carry-test: tests/macwifi_carry_test.c src/install/install.c $(INSTALL_DISK_SRC) src/users/homedirs.c $(INSTALL_DISK_HDR)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/macwifi_carry_test.c $(INSTALL_DISK_SRC) src/users/homedirs.c -lcrypt
+	./$@ || { rm -f $@; exit 1; }
 # Legacy BIOS on a shared disk (AGENTS.md, exception E1): sector 0 and bios_grub saved, checked, restored and proven, on an image file
 test: build/biosboot-test
 build/biosboot-test: tests/biosboot_test.c src/install/freepart.c src/install/freespace.c src/install/freepart.h src/install/freespace.h
@@ -513,7 +522,7 @@ build/wasm-test: tests/wasm_test.c $(WASM_SRC) src/wasm/wasm.h src/wasm/wasm_int
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/wasm_test.c $(WASM_SRC) -lm
 PKG_SRC := src/pkg/crypto.c src/pkg/pgp.c src/pkg/xz.c src/pkg/deb.c src/pkg/idx.c src/pkg/pin.c src/pkg/status.c src/pkg/resolve.c src/pkg/match.c src/pkg/http.c src/pkg/pubhost.c src/pkg/pkg.c src/pkg/browserprefs.c src/pkg/sources_admin.c src/sec/json.c
-PKG_SRC += src/pkg/grubmeta.c src/pkg/efifallback.c
+PKG_SRC += src/pkg/grubmeta.c src/pkg/efifallback.c src/hw/macwifi.c src/hw/jbuf.c
 build/pkg-test: tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o src/admin.h $(wildcard src/pkg/*.h)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -DPLAN_STACK_TEST $(CFLAGS) $(WARN) -std=c11 -o $@ tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o -lm
@@ -809,6 +818,13 @@ build/droidicon-test: tests/droidicon_test.c src/media/droidiconchk.c src/media/
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/droidicon_test.c src/media/droidiconchk.c
 	./$@ || { rm -f $@; exit 1; }
+# tests/svgicon_test.c: an SVG icon with no answer from lord-media is asked for again, within limits; a refused one isn't
+# (src/media/svgicon.c over the real image cache, a made-up media_job and a made-up clock)
+test: build/svgicon-test
+build/svgicon-test: tests/svgicon_test.c src/media/svgicon.c src/media/svgicon.h src/ui/image.c src/ui/ui.h src/ui/pngcheck.h build/obj/ui/stb.o
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/svgicon_test.c src/media/svgicon.c src/ui/image.c build/obj/ui/stb.o -lm -lpthread
+	./$@ || { rm -f $@; exit 1; }
 # tests/thrstack_test.c: a worker thread that overflows its stack still runs the SA_ONSTACK crash handler (src/thrstack.c)
 test: build/thrstack-test
 build/thrstack-test: tests/thrstack_test.c src/thrstack.c
@@ -905,8 +921,8 @@ build/journal-test: tests/journal_test.c src/logs/journal.c src/logs/journal.h s
 test: build/fw-rules-test build/dnsmap-test build/broker-restrict-test
 # the firewall's non-network restrictions in the real broker code (docs/FIREWALL.md); open() is
 # wrapped so a fake /dev/video9 can be opened
-BROKER_RESTRICT_SRC := src/sec/brokersrv.c src/sec/capgate.c src/sec/brokerhands.c src/hands/handsapp.c src/hands/handsev.c src/sec/brokerclip.c src/sec/brokercam.c src/sec/restrict.c src/sec/perms.c src/sec/json.c \
-                       src/fw/rules.c src/fw/fwmap.c src/media/proto.c src/fsops.c src/vault/vplace.c src/vault/vwire.c src/pkg/crypto.c
+BROKER_RESTRICT_SRC := src/sec/brokersrv.c src/sec/brokervaults.c src/sec/capgate.c src/sec/brokerhands.c src/hands/handsapp.c src/hands/handsev.c src/sec/brokerclip.c src/sec/brokercam.c src/sec/restrict.c src/sec/perms.c src/sec/json.c \
+                       src/fw/rules.c src/fw/fwmap.c src/media/proto.c src/fsops.c src/vault/vplace.c src/vault/vlist.c src/vault/vwire.c src/pkg/crypto.c
 build/broker-restrict-test: tests/broker_restrict_test.c $(BROKER_RESTRICT_SRC) $(wildcard src/sec/*.h src/fw/*.h src/media/*.h)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/broker_restrict_test.c $(BROKER_RESTRICT_SRC) -Wl,--wrap=open
@@ -1118,6 +1134,10 @@ test: build/engine-test
 test: build/term-damage-test
 build/term-damage-test: tests/term_damage_test.c $(ENGINE_SRC) src/term/term.c src/term/term_paint.c src/term/hold.c src/term/pty.c src/term/pastefilter.c src/term/tcapture.c src/term/tsecret.c src/sec/cgroup.c build/obj/term/vt.o build/obj/ui/stb.o $(HDR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/term_damage_test.c $(ENGINE_SRC) src/term/term.c src/term/term_paint.c src/term/hold.c src/term/pty.c src/term/pastefilter.c src/term/tcapture.c src/term/tsecret.c src/sec/cgroup.c build/obj/term/vt.o build/obj/ui/stb.o -lm -lpthread
+# what the second part of Noto's symbols draws, and that nothing changes without it (fonts_pick is wrapped to hide fonts)
+test: build/symbols-font-test
+build/symbols-font-test: tests/symbols_font_test.c src/ui/textlayout.c src/term/term_paint.c $(filter-out src/ui/textlayout.c,$(ENGINE_SRC)) src/term/term.c src/term/hold.c src/term/pty.c src/term/pastefilter.c src/term/tcapture.c src/term/tsecret.c src/sec/cgroup.c build/obj/term/vt.o build/obj/ui/stb.o $(HDR)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -Wl,--wrap=fonts_pick -o $@ tests/symbols_font_test.c $(filter-out src/ui/textlayout.c,$(ENGINE_SRC)) src/term/term.c src/term/hold.c src/term/pty.c src/term/pastefilter.c src/term/tcapture.c src/term/tsecret.c src/sec/cgroup.c build/obj/term/vt.o build/obj/ui/stb.o -lm -lpthread
 build/engine-test: tests/engine_test.c $(ENGINE_SRC) src/hands/handscur.c src/outputs.c src/bench/lbinput.c src/media/mviews.c build/obj/ui/stb.o $(HDR) tests/drag_golden_cpu.txt tests/drag_golden_gpu.txt
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/engine_test.c $(ENGINE_SRC) src/hands/handscur.c src/outputs.c src/bench/lbinput.c src/media/mviews.c build/obj/ui/stb.o -lm -lpthread
 	./$@ || { rm -f $@; exit 1; }

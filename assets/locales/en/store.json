@@ -121,9 +121,14 @@
   "manage.restore": "Restore original",
   "manage.share": "Share my version",
   "notify.body": "Open the Store to see them and install them when you want.",
+  "notify.clockTitle": "Check this computer’s clock",
+  "notify.dailyOff": "You can turn it off in {path}.",
+  "notify.dailyTitle": "LordOS looks for updates every day",
   "notify.lordosBody": "See what's new and update from the Store, without reinstalling.",
   "notify.lordosTitle": "LordOS {version} is available",
   "notify.open": "Open Updates",
+  "notify.staleBody": "No complete check since: {date}. Some package sources don’t answer, so updates may be missing, security ones too. Check again in the Store to see what fails.",
+  "notify.staleTitle": "LordOS can’t check for all updates",
   "notify.title": {
     "one": "{count} update is available",
     "other": "{count} updates are available"
@@ -145,6 +150,7 @@
   },
   "phase.configure": "configuring",
   "phase.download": "downloading",
+  "phase.driver": "preparing a driver, which can take several minutes",
   "phase.index": "building the index",
   "phase.lists": "downloading lists",
   "phase.remove": "removing",

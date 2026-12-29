@@ -222,5 +222,9 @@
   "users.shareLeftovers": "Etwas von der Ordnerfreigabe eines früheren Kontos {name} konnte nicht entfernt werden, daher ist die Ordnerfreigabe aus",
   "fileshare.onWifi": "Die Ordnerfreigabe ist eingeschaltet: {name}",
   "fileshare.onWired": "Die Ordnerfreigabe ist eingeschaltet: kabelgebundenes Netzwerk",
-  "fileshare.onBoth": "Die Ordnerfreigabe ist eingeschaltet: {name}, kabelgebundenes Netzwerk"
+  "fileshare.onBoth": "Die Ordnerfreigabe ist eingeschaltet: {name}, kabelgebundenes Netzwerk",
+  "macwifi.planFailed": "Der Treiber kann mit diesen Paketen nicht installiert werden: {reason}",
+  "macwifi.ready": "Der WLAN-Treiber ist installiert und wird verwendet",
+  "macwifi.restart": "Der WLAN-Treiber ist installiert; er wird nach einem Neustart verwendet",
+  "install.macWifiWarning": "Der WLAN-Treiber von Broadcom konnte nicht auf das neue System gebracht werden; du kannst ihn im Store installieren"
 }

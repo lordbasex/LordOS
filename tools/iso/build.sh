@@ -61,6 +61,8 @@ PKGS_BASE="$PKG_KERNEL initramfs-tools live-boot live-boot-initramfs-tools syste
  iproute2 iputils-ping less nano ca-certificates apt dpkg passwd procps"
 # command-line tools, the same in the ISO and the Raspberry Pi image (also Recommends of the lordos package)
 . "$ROOT/tools/iso/packages-tools.sh"
+# the sources the image ships: Debian's own servers over HTTPS, whatever $MIRROR it is built from (GitHub #637)
+. "$ROOT/tools/iso/apt-sources.sh"
 # gsettings-desktop-schemas: without it GTK 3 apps can't read gtk-theme from the keyfile backend
 # lord-server writes, and they draw light Adwaita instead of LordOS / LordOS-dark (docs/WAYLAND.md)
 # file: xdg-open (Chromium's "open the download") finds a file's type with it, else a browser opens every file; also a
@@ -157,6 +159,7 @@ echo "== debootstrap $SUITE (minbase)"
 debootstrap --variant=minbase --components=main,contrib,non-free,non-free-firmware \
     "$SUITE" "$CH" "$MIRROR" > "$WORK/debootstrap.log" 2>&1 || { tail -20 "$WORK/debootstrap.log"; exit 1; }
 
+# only for the build; the image's own are written at step 3 (tools/iso/apt-sources.sh)
 cat > "$CH/etc/apt/sources.list" <<EOF
 deb $MIRROR $SUITE main contrib non-free non-free-firmware
 deb $MIRROR $SUITE-updates main contrib non-free non-free-firmware
@@ -194,6 +197,8 @@ cp "$HWDEB" "$CH/tmp/lordos-hwdata.deb"
 cp "$RCDEB" "$CH/tmp/lordos-rclone.deb"
 cp "$THDEB" "$CH/tmp/lordos-themes.deb"
 in_ch apt-get install -y -q --no-install-recommends /tmp/lordos-hwdata.deb /tmp/lordos-rclone.deb /tmp/lordos.deb /tmp/lordos-themes.deb >> "$WORK/apt.log" 2>&1 || { tail -30 "$WORK/apt.log"; exit 1; }
+# Broadcom's Wi-Fi driver, stored for the Macs that have no Wi-Fi without it: installed only there and only after a yes
+[ "$ARCH" != amd64 ] || sh tools/iso/mac-wifi-store.sh "$CH" >> "$WORK/apt.log" 2>&1 || { tail -30 "$WORK/apt.log"; exit 1; }
 # the browsers' defaults (their own bar with LordOS's window buttons), shared with the Pi image
 sh tools/iso/browser-defaults.sh "$CH"
 install -D -m 644 tools/iso/rootfs/etc/wireplumber/wireplumber.conf.d/lordos-bluez.conf "$CH/etc/wireplumber/wireplumber.conf.d/lordos-bluez.conf"
@@ -209,6 +214,7 @@ in_ch systemctl disable ssh.service ssh.socket > /dev/null 2>&1 || true
 
 # 3. configuration
 echo "== configuration"
+write_sources "$CH" "$SUITE" main contrib non-free non-free-firmware
 cat > "$CH/etc/locale.gen" <<'EOF'
 es_ES.UTF-8 UTF-8
 es_AR.UTF-8 UTF-8

@@ -458,5 +458,7 @@
   "undo.why.notInTrash": "“{name}” sudah tidak ada di Sampah.",
   "undo.partial": "Sebagian langkahnya sudah dilakukan; tidak ada yang ditimpa.",
   "kind.safe": "Brankas",
-  "group.kind.safe": "Brankas"
+  "group.kind.safe": "Brankas",
+  "kind.vault": "Brankas kata sandi",
+  "group.kind.vault": "Brankas kata sandi"
 }

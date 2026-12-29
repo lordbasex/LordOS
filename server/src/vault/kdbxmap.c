@@ -2014,6 +2014,7 @@ typedef struct {
     const KSnap *under;                                      /* base has another program's changes: the save they were made on */
     int sure;                                                /* theirs was made from base, all of it: what isn't there was taken away */
     const KSnap *last;                                       /* a later one, with changes of another program, that theirs may have seen or not */
+    int keep;                                                /* kmap_join_said: what ours deleted stays, and is asked */
     int flip;                                                /* kmap_join: ours is the copy, and who is who is told the other way round */
     int64_t now;
     KMerge *out;
@@ -2251,6 +2252,7 @@ static int merge_groups(Mg *g) {
             if (bad) return -1;
             if (ours) g->out->touched = 1;
         }
+        if (g->keep && in_bin(so->p) && !in_bin(st->p)) continue;       /* and it isn't put there with everything in it */
         if (memcmp(so->p, st->p, 16) && place_ours(g, a, m, so, st, b) && m != g->bt && move_to(g, m, a->parent, kdbxw_time(a, "LocationChanged"))) return -1;
     }
     return 0;
@@ -2284,7 +2286,7 @@ static int only_ours(Mg *g, const uint8_t *id, const XNode *e, const KSnapItem *
     if (b && same && (g->sure || gone)) { g->out->deleted++; return 0; }        /* they took it away, and it was as it was */
     if (gone && !same && as_was(snap_get(g->last, id, 0), so)) b = NULL;        /* nothing of ours in it since that one: the same doubt */
     if (!b && gone) {                                        /* they deleted a version of it, nobody knows which: ours goes to the Trash, and it is told */
-        trash = 1;
+        trash = !g->keep;
     }
     XNode *p = trash ? their_bin(g) : same_group(g, e->parent, 0), *c;
     if (!p && !trash) return -1;
@@ -2302,6 +2304,7 @@ static int only_ours(Mg *g, const uint8_t *id, const XNode *e, const KSnapItem *
     g->out->touched = 1;
     if (trash) return in_bin(so->p) ? 0 : conflict(g, id, KC_DELETED_THERE, 1, NULL);
     if (same) g->out->back++;
+    else if (gone && g->keep) return in_bin(so->p) ? 0 : conflict(g, id, KC_DELETED_THERE, 1, NULL);
     else if (b && !in_bin(so->p) && conflict(g, id, KC_DELETED_THERE, 1, NULL)) return -1;
     return alive(g, id, !in_bin(so->p) && !same, 0);
 }
@@ -2342,7 +2345,10 @@ static int in_both(Mg *g, const uint8_t *id, const XNode *e, XNode *m, const KSn
         if (!theirs_only && past_join(g, m, g->o, e, !same)) return -1;
     }
     if (asked && conflict(g, id, KC_BOTH, who > 0, who > 0 ? st->h : so->h)) return -1;
-    if (memcmp(so->p, st->p, 16)) {
+    if (g->keep && in_bin(so->p) && !in_bin(st->p)) {        /* it is in the Trash of ours: it stays where it is, and whether it goes there is asked */
+        g->out->touched = 1;
+        if (conflict(g, id, KC_DELETED_HERE, 0, NULL)) return -1;
+    } else if (memcmp(so->p, st->p, 16)) {
         XNode *was = m->parent;
         uint8_t p[16];
         int ours = place_ours(g, e, m, so, st, b);
@@ -2366,6 +2372,10 @@ static int only_theirs(Mg *g, const KSnapItem *st, const KSnapItem *b) {
     if (b) {
         if (!memcmp(b->h, st->h, 16) && !past_grew(b, st) && !pending_on(g->t, st->id)) { g->out->touched = 1; return idx_delete(&g->xt, g->t, m, g->now); }
         return in_bin(st->p) ? 0 : conflict(g, st->id, KC_DELETED_HERE, 0, NULL) || alive(g, st->id, 0, 1) ? -1 : 0;
+    }
+    if (gone && g->keep && !in_bin(st->p)) {
+        g->out->touched = 1;
+        return conflict(g, st->id, KC_DELETED_HERE, 0, NULL) || alive(g, st->id, 0, 1) ? -1 : 0;
     }
     if (gone && !in_bin(st->p)) {                            /* a version of it was deleted here once, and another one comes: to the Trash, not lost */
         char name[120];
@@ -2439,6 +2449,38 @@ static int icon_used(const XNode *n, const char *icon) {
     return 0;
 }
 
+void kmap_look(const char *meta, KLook *l) {
+    Vj j;
+    memset(l, 0, sizeof *l);
+    if (!meta || vj_parse(&j, meta, strlen(meta))) return;
+    vj_getsbuf(&j, 0, "color", l->color, sizeof l->color);
+    vj_getsbuf(&j, 0, "icon", l->icon, sizeof l->icon);
+    double t = vj_getn(&j, 0, "named", 0);
+    l->times = t >= 0 && t < 1e9 ? (int)t : 0;
+    vj_free(&j);
+}
+char *kmap_look_put(const char *meta, const KLook *l) {
+    static const char *const mine[] = { "color", "icon", "named", NULL };
+    Vj j;
+    VjB b;
+    if (vj_parse(&j, meta, strlen(meta))) return NULL;
+    vb_init(&b);
+    vb_open(&b, '{');
+    for (int k = 1; vj_type(&j, 0) == VJ_OBJ && k < j.t[0].next; k = j.t[k + 1].next) {
+        char *name = vj_str(&j, k);
+        int s = j.t[k + 1].type == VJ_STR;
+        if (name && !one_of(name, mine)) { vb_sep(&b); vb_rawn(&b, j.s + j.t[k].start - 1, j.t[k].end - j.t[k].start + 2); vb_raw(&b, ":"); vb_rawn(&b, j.s + j.t[k + 1].start - s, j.t[k + 1].end - j.t[k + 1].start + (size_t)(2 * s)); }
+        sm_free(name);
+    }
+    if (l->color[0]) vb_ks(&b, "color", l->color);
+    if (l->icon[0]) vb_ks(&b, "icon", l->icon);
+    if (l->times) vb_ki(&b, "named", l->times);
+    vb_close(&b, '}');
+    vj_free(&j);
+    if (b.oom) { vb_free(&b); return NULL; }
+    return b.p;
+}
+
 /* tags ours has and theirs doesn't, after theirs */
 static char *tags_both(const char *t, const char *o) {
     Vj a, b;
@@ -2470,6 +2512,15 @@ static int merge_meta(Mg *g) {
         const char *o = kdbxw_custom(mo, META3[i]), *t = kdbxw_custom(mt, META3[i]);
         if (!o || seq(o, t) || (g->flip && !g->base && t && i != 1) || (g->base && !memcmp(g->base->mh[i], g->so.mh[i], 16) && (g->sure || t))) continue;
         char *both = i == 1 && t && !(g->base && !memcmp(g->base->mh[i], g->st.mh[i], 16)) ? tags_both(t, o) : NULL;
+        if (i == 0) {                                        /* how it looks: that of the one it was changed in more times */
+            KLook lo, lt;
+            const char *name = xml_text(xml_child(mo, "DatabaseName"));
+            kmap_look(o, &lo);
+            kmap_look(t, &lt);
+            if (lt.times > lo.times && !(both = kmap_look_put(o, &lt))) return -1;
+            if (lo.times > lt.times && !seq(name, xml_text(xml_child(mt, "DatabaseName"))) &&
+                (kdbxw_child_set(mt, "DatabaseName", name) || kdbxw_time_set(mt, "DatabaseNameChanged", g->now))) return -1;
+        }
         int bad = kdbxw_custom_set(mt, META3[i], both ? both : o);
         sm_free(both);
         if (bad) return -1;
@@ -2628,6 +2679,10 @@ int kmap_merge(KdbxDoc *t, const KdbxDoc *o, const KSnap *last, const KSnap *bef
     Mg g = { .t = t, .o = o, .now = now, .out = out };
     return merged(&g, last, before, nbefore);
 }
+int kmap_join_said(KdbxDoc *t, const KdbxDoc *o, int64_t now, KMerge *out) {
+    Mg g = { .t = t, .o = o, .now = now, .out = out, .keep = 1 };
+    return merged(&g, NULL, NULL, 0);
+}
 int kmap_join(KdbxDoc *file, const KdbxDoc *copy, const KSnap *seen, int nseen, int64_t now, KMerge *out) {
     Mg g = { .t = file, .o = copy, .now = now, .out = out, .flip = 1 };
     const KSnap *b = NULL;
@@ -2667,4 +2722,321 @@ char *kmap_past(const KdbxDoc *d, const uint8_t id[16], const uint8_t other[16])
     free_fields(&t);
     if (b.oom) { vb_free(&b); return NULL; }
     return b.p;
+}
+
+static int uuid_set(XNode *en, const char *t) {
+    if (kdbxw_child_set(en, "UUID", t)) return -1;
+    XNode *h = xml_child(en, "History");
+    for (int i = 0; h && i < h->nkids; i++) if (is(h->kids[i], "Entry") && kdbxw_child_set(h->kids[i], "UUID", t)) return -1;
+    return 0;
+}
+
+/* ---- two entries with one UUID ----
+ * Another program's mistake: all that is done here goes by the UUID, so only the first was seen, and moving or deleting that one left the other with
+ * the UUID of one that was deleted, or took the other away. The first keeps it, as in KeePass, and each of the rest gets one of its own, made of what
+ * it has: the same in every computer and each time that the file is read, until it is saved with them. 0, or -1 without memory */
+typedef struct { uint8_t id[16]; int at; XNode *n; } Twin;
+static int twin_cmp(const void *a, const void *b) { const Twin *x = a, *y = b; int c = memcmp(x->id, y->id, 16); return c ? c : x->at < y->at ? -1 : x->at > y->at; }
+int kmap_ids_once(KdbxDoc *d) {
+    int again = 1, bad = 0;
+    for (int pass = 0; again && !bad && pass < 4; pass++) {
+        Idx x;
+        memset(&x, 0, sizeof x);
+        bad = idx_walk(&x, kdbxw_top(d));
+        Twin *t = bad ? NULL : sm_alloc(sizeof *t * (size_t)(x.n + 1));
+        int n = 0;
+        for (int i = 0; t && i < x.n; i++) if (is(x.v[i].n, "Entry")) { memcpy(t[n].id, x.v[i].id, 16); t[n].at = i; t[n++].n = x.v[i].n; }
+        if (n) qsort(t, (size_t)n, sizeof *t, twin_cmp);
+        again = 0;
+        for (int i = 1, k = 0; i < n && !bad; i++) {
+            if (memcmp(t[i].id, t[i - 1].id, 16)) { k = 0; continue; }
+            Hash h;
+            uint8_t has[16], own[16];
+            k++;
+            node_hash(d, t[i].n, has, NULL);
+            hstart(&h, "an id that two had");
+            hb(&h, t[i].id, 16); hb(&h, has, 16); hb(&h, &k, sizeof k); hb(&h, &pass, sizeof pass);
+            crypto_blake2b_final(&h.c, own);
+            char *u = b64_encode(own, 16);
+            bad = !u || uuid_set(t[i].n, u);
+            sm_free(u);
+            again = 1;
+        }
+        bad = bad || !t;
+        sm_free(t);
+        sm_free(x.v);
+    }
+    return bad ? -1 : 0;
+}
+int kmap_buried(const KdbxDoc *d, const uint8_t id[16]) { return tomb(d, id) != NULL; }
+
+/* a field that says {REF:x@I:<32 hex digits>} takes its text from the entry with that UUID, of the same file; {REF:…} also by other fields */
+static int ref_in(const char *s, size_t n, const uint8_t (*id)[16], int nid) {      /* 2: to one of these; 1: to something; 0 */
+    int r = 0;
+    for (size_t i = 0; n >= 5 && i <= n - 5; i++) {
+        if (s[i] != '{' || strncasecmp(s + i, "{REF:", 5)) continue;
+        r = r ? r : 1;
+        if (n - i < 42 || s[i + 6] != '@' || (s[i + 7] | 32) != 'i' || s[i + 8] != ':' || s[i + 41] != '}') continue;
+        char h[33];
+        uint8_t u[16];
+        memcpy(h, s + i + 9, 32);
+        h[32] = 0;
+        if (strspn(h, "0123456789abcdefABCDEF") != 32 || unhex(h, u)) continue;
+        for (int k = 0; k < nid; k++) if (!memcmp(id[k], u, 16)) return 2;
+    }
+    return r;
+}
+int kmap_refs(const KdbxDoc *d, const uint8_t (*id)[16], int n, uint8_t (*by)[16], int cap, int *has) {
+    Idx x;
+    int got = 0;
+    *has = 0;
+    if (idx_make(&x, d)) return -1;
+    const XNode *bin = bin_group(d, &x);
+    for (int i = 0; i < x.n; i++) {
+        const XNode *e = x.v[i].n, *p = e;
+        int own = 0, to = 0;
+        if (!is(e, "Entry")) continue;
+        while (p && p != bin) p = p->parent;
+        if (p) continue;                                     /* in the Trash */
+        for (int k = 0; k < n; k++) own |= !memcmp(id[k], x.v[i].id, 16);
+        for (int k = 0; k < e->nkids; k++) {
+            const XNode *v = is(e->kids[k], "String") ? xml_child(e->kids[k], "Value") : NULL;
+            int r = v && v->tlen ? ref_in(v->text, v->tlen, id, n) : 0;
+            if (r > to) to = r;
+        }
+        *has += own && to;
+        if (own || to < 2) continue;
+        if (got < cap) memcpy(by[got], x.v[i].id, 16);
+        got++;
+    }
+    sm_free(x.v);
+    return got;
+}
+
+/* ================= one item to another vault (docs/PASSWORDS-VAULTS.md 6) ================= */
+
+static int icon_too(KdbxDoc *to, const KdbxDoc *from, const XNode *en) {
+    const XNode *io = xml_child(kdbxw_meta(from), "CustomIcons");
+    XNode *m = kdbxw_meta(to), *it = xml_child(m, "CustomIcons");
+    for (int i = 0; io && i < io->nkids; i++) {
+        const char *u = xml_text(xml_child(io->kids[i], "UUID"));
+        int have = !u[0];
+        for (int k = 0; it && k < it->nkids; k++) have |= !strcmp(xml_text(xml_child(it->kids[k], "UUID")), u);
+        if (have || !icon_used(en, u)) continue;
+        if (!it) { if (kdbxw_child_set(m, "CustomIcons", "")) return -1; it = xml_child(m, "CustomIcons"); }
+        if (!it || !kdbxw_copy_into(to, it, from, io->kids[i])) return -1;
+    }
+    return 0;
+}
+
+static const char *cat_name(const XNode *g) { return xml_text(xml_child(g, "Name")); }
+
+/* The group for what comes from group g of the other file: the same category, if it is one everybody has; the person's own one with
+ * that name; or, asked to make it (the parcel), one like it. "general" when there is none. */
+static XNode *cat_like(KdbxDoc *to, GCats *ct, const GCats *cf, const XNode *g, int make, int64_t now) {
+    const char *id = cat_of_group(cf, g);
+    if (!id || system_cat(id)) id = "general";
+    if (builtin(id)) return cat_group(to, ct, id, now);
+    if (!make) {
+        for (int i = 0; i < ct->n; i++) if (!builtin(ct->v[i].id) && !strcmp(cat_name(ct->v[i].g), cat_name(g))) return ct->v[i].g;
+        return cat_group(to, ct, "general", now);
+    }
+    XNode *n = group_of_cat(ct, id);
+    if (n) return n;
+    char j[96];
+    snprintf(j, sizeof j, "{\"id\":\"%s\"}", id);
+    if (!(n = kdbxw_group_add(kdbxw_top(to), cat_name(g)[0] ? cat_name(g) : id, NULL, now))) return NULL;
+    return kdbxw_custom_set(n, CATEGORY, j) || gcat_add(ct, n, id) ? NULL : n;
+}
+
+static int bring(KdbxDoc *to, GCats *ct, const Idx *xt, const KdbxDoc *from, const GCats *cf, const XNode *en, const uint8_t as[16], int make, int64_t now) {
+    XNode *n, *h, *p;
+    if (idx_get(xt, as, "Entry") || idx_get(xt, as, "Group")) return -1;
+    XNode *g = cat_like(to, ct, cf, en->parent, make, now);
+    if (!g || icon_too(to, from, en) || !(n = kdbxw_copy_into(to, g, from, en))) return -1;
+    char *t = b64_encode(as, 16);
+    int bad = !t || uuid_set(n, t) || (!make && kdbxw_time_set(n, "LocationChanged", now));
+    sm_free(t);
+    if ((p = xml_child(n, "PreviousParentGroup"))) kdbxw_drop(p);          /* a group of the other file */
+    h = xml_child(n, "History");
+    for (int i = 0; h && i < h->nkids; i++) if ((p = xml_child(h->kids[i], "PreviousParentGroup"))) kdbxw_drop(p);
+    if (bad) kdbxw_drop(n);
+    return bad ? -1 : 0;
+}
+
+int kmap_bring(KdbxDoc *to, const KdbxDoc *from, const uint8_t (*id)[16], const uint8_t (*as)[16], int n, int make, int64_t now) {
+    Idx xt, xf;
+    GCats ct, cf;
+    VModel mt, mf;
+    unsigned f = sm_failures();
+    if (load_all(&mt, to, &xt, &ct)) return -1;
+    if (load_all(&mf, from, &xf, &cf)) { vm_free(&mt); sm_free(xt.v); sm_free(ct.v); return -1; }
+    int done = 0, bad = f != sm_failures();
+    for (; done < n && !bad; done++) {
+        const XNode *en = idx_get(&xf, id[done], "Entry");
+        if (!en || !en->parent || bring(to, &ct, &xt, from, &cf, en, as[done], make, now)) bad = 1;
+    }
+    if (bad) for (int i = 0; i < n; i++) if (!idx_get(&xt, as[i], "Entry")) { XNode *x = kdbxw_find(to, "Entry", as[i]); if (x) kdbxw_drop(x); }
+    vm_free(&mt); vm_free(&mf);
+    sm_free(xt.v); sm_free(xf.v); sm_free(ct.v); sm_free(cf.v);
+    return bad ? -1 : 0;
+}
+
+/* ---- what the document has of an item and the model (vmodel.h) doesn't: another program's, and ours only to keep ----
+ * Every child of the entry is looked at, and what isn't known to be in the model counts as left out. Not looked at: how many times it
+ * was used and when last (Times), and in which order things are written. */
+typedef struct { uint8_t h[16]; unsigned what; } Extra;
+typedef struct { Extra *v; int n, cap, bad; } Extras;
+static void extra(Extras *x, Hash *h, unsigned what) {
+    uint8_t o[16];
+    crypto_blake2b_final(&h->c, o);
+    if (x->n == x->cap) {
+        int cap = x->cap ? 2 * x->cap : 32;
+        Extra *v = sm_realloc(x->v, sizeof *v * (size_t)cap);
+        if (!v) { x->bad = 1; return; }
+        x->v = v;
+        x->cap = cap;
+    }
+    memcpy(x->v[x->n].h, o, 16);
+    x->v[x->n++].what = what;
+}
+static int extra_in(const Extras *x, const Extra *e) { for (int i = 0; i < x->n; i++) if (!memcmp(x->v[i].h, e->h, 16)) return 1; return 0; }
+
+static void hash_bin(Hash *h, const KdbxDoc *d, const XNode *k) {
+    int b = kdbxw_bin_of(d, k);
+    hstart(h, "B"); hs(h, xml_text(xml_child(k, "Key")));
+    if (b >= 0) hb(h, d->bins[b].data, d->bins[b].len);
+}
+static int same_tag_set(const XNode *a, const XNode *b) {
+    int na, nb;
+    char **va = split_tags(xml_text(xml_child(a, "Tags")), &na), **vb = split_tags(xml_text(xml_child(b, "Tags")), &nb);
+    char *x = join_sorted(va, na), *y = join_sorted(vb, nb);
+    int r = x && y && !strcmp(x, y);
+    sm_free(x); sm_free(y);
+    free_strs(va, na); free_strs(vb, nb);
+    return r;
+}
+/* en itself; now: the entry it is a past version of, or NULL */
+static void extras_of(const KdbxDoc *d, const XNode *en, const XNode *now, Extras *x) {
+    static const char *const in_model[] = { "UUID", "History", "PreviousParentGroup", NULL }, *const titles[] = { "Title", "Notes", NULL };
+    static const char *const times[] = { "CreationTime", "LastModificationTime", "LastAccessTime", "LocationChanged", "UsageCount", "Expires", "ExpiryTime", NULL };
+    static const char *const plain[] = { "0", "48", "49", "43", NULL };
+    Hash h;
+    Vj j, *it = item_of(en, &j);
+    VEntry t;
+    Srcs src = { 0 };
+    int pk = 0, natt = 0;
+    memset(&t, 0, sizeof t);
+    if (read_fields(en, it, &t, &pk, &src)) x->bad = 1;
+    for (int i = 0; i < en->nkids && !x->bad; i++) {
+        const XNode *k = en->kids[i];
+        if (one_of(k->name, in_model)) continue;
+        if (is(k, "String")) {
+            const char *key = xml_text(xml_child(k, "Key"));
+            const XNode *v = xml_child(k, "Value");
+            int shown = 0;
+            for (int q = 0; q < src.n && !shown; q++) {
+                shown = src.v[q].s == k;
+                for (const char *const *w = family_of(src.v[q].way); w && *w && !shown; w++) shown = !strcmp(*w, key) && str_node(en, key) == k;
+            }
+            if (shown || (one_of(key, titles) && str_node(en, key) == k) || !v || !v->tlen) continue;
+            hstart(&h, "S"); hs(&h, key); hb(&h, v->text, v->tlen);
+            extra(x, &h, !strncmp(key, "KPEX_", 5) ? KMAP_PASSKEY : KMAP_FIELDS);
+        } else if (is(k, "Binary")) {
+            int in = kdbxw_bin_of(d, k) >= 0 && xml_text(xml_child(k, "Key"))[0] && natt++ < 256;
+            hash_bin(&h, d, k);
+            if (now && in) {                                 /* the model has the attachments of now: of a version, only the ones that are there too */
+                uint8_t a[16], b[16];
+                Hash g = h;
+                crypto_blake2b_final(&g.c, a);
+                in = 0;
+                for (int q = 0; q < now->nkids && !in; q++) if (is(now->kids[q], "Binary")) { hash_bin(&g, d, now->kids[q]); crypto_blake2b_final(&g.c, b); in = !memcmp(a, b, 16); }
+            }
+            if (!in) extra(x, &h, KMAP_OTHER);
+        } else if (is(k, "Tags")) {
+            if (now && !same_tag_set(en, now)) { hstart(&h, "T"); hs(&h, xml_text(k)); extra(x, &h, KMAP_OTHER); }
+        } else if (is(k, "Times")) {
+            if (is_true(xml_text(xml_child(k, "Expires")))) { hstart(&h, "E"); hs(&h, xml_text(xml_child(k, "ExpiryTime"))); extra(x, &h, KMAP_EXPIRES); }
+            for (int q = 0; q < k->nkids; q++) if (!one_of(k->kids[q]->name, times) && says(k->kids[q])) { hstart(&h, "U"); hash_tree(&h, k->kids[q]); extra(x, &h, KMAP_OTHER); }
+        } else if (is(k, "CustomData")) for (int q = 0; q < k->nkids; q++) {
+            const char *ck = xml_text(xml_child(k->kids[q], "Key")), *cv = xml_text(xml_child(k->kids[q], "Value"));
+            if (!strcmp(ck, "_LAST_MODIFIED") || (it && !strcmp(ck, ITEM))) continue;
+            hstart(&h, "C"); hs(&h, ck); hs(&h, cv); extra(x, &h, KMAP_OTHER);
+        } else if (is(k, "IconID") || is(k, "CustomIconUUID") || is(k, "ForegroundColor") || is(k, "BackgroundColor")) {
+            if (!k->tlen || (is(k, "IconID") && one_of(k->text, plain)) || !strcmp(k->text, "AAAAAAAAAAAAAAAAAAAAAA==")) continue;
+            hstart(&h, "N"); hs(&h, k->name); hs(&h, k->text);
+            const XNode *ci = is(k, "CustomIconUUID") ? xml_child(kdbxw_meta(d), "CustomIcons") : NULL;
+            for (int q = 0; ci && q < ci->nkids; q++) if (!strcmp(xml_text(xml_child(ci->kids[q], "UUID")), k->text)) hs(&h, xml_text(xml_child(ci->kids[q], "Data")));      /* the picture */
+            extra(x, &h, KMAP_ICON);
+        } else if (is(k, "AutoType")) {
+            for (int q = 0; q < k->nkids; q++) {
+                const XNode *a = k->kids[q];
+                if (!says(a) || (is(a, "Enabled") && is_true(xml_text(a))) || (is(a, "DataTransferObfuscation") && !strcmp(xml_text(a), "0"))) continue;
+                hstart(&h, "A"); hash_tree(&h, a); extra(x, &h, KMAP_OTHER);
+            }
+        } else if (says(k) && !(is(k, "QualityCheck") && is_true(xml_text(k)))) { hstart(&h, "U"); hash_tree(&h, k); extra(x, &h, KMAP_OTHER); }
+    }
+    srcs_free(&src);
+    free_fields(&t);
+    if (it) vj_free(it);
+}
+
+int kmap_rest(const KdbxDoc *d, const uint8_t id[16], uint8_t out[16], unsigned *what) {
+    const XNode *en = kdbxw_find(d, "Entry", id), *p = en ? xml_child(en, "History") : NULL;
+    Extras x = { 0 };
+    Sum s = { { 0, 0 } };
+    Hash h;
+    unsigned w = 0;
+    if (!en) return -1;
+    extras_of(d, en, NULL, &x);
+    for (int i = 0; i < x.n; i++) { w |= x.v[i].what; hstart(&h, "now"); hb(&h, x.v[i].h, 16); sum_add(&s, &h); }
+    int seen = 0;
+    for (int i = p ? p->nkids - 1 : -1; i >= 0 && !x.bad; i--) if (is(p->kids[i], "Entry")) {
+        const XNode *v = p->kids[i];
+        Extras y = { 0 };
+        extras_of(d, v, en, &y);
+        for (int k = 0; k < y.n; k++) if (!extra_in(&x, &y.v[k])) {        /* what the one of now has too isn't lost with a version */
+            w |= y.v[k].what == KMAP_PASSKEY ? KMAP_PASSKEY : KMAP_PAST;
+            hstart(&h, "past"); hb(&h, &(int64_t){ kdbxw_time(v, "LastModificationTime") }, 8); hb(&h, y.v[k].h, 16); sum_add(&s, &h);
+        }
+        if (++seen > HIST_SHOW) {                            /* and older than the ones the model is given */
+            uint8_t o[16];
+            node_hash(d, v, o, NULL);
+            w |= KMAP_PAST;
+            hstart(&h, "older"); hb(&h, &(int64_t){ kdbxw_time(v, "LastModificationTime") }, 8); hb(&h, o, 16); sum_add(&s, &h);
+        }
+        x.bad |= y.bad;
+        sm_free(y.v);
+    }
+    int bad = x.bad;
+    sm_free(x.v);
+    memcpy(out, s.v, 16);
+    if (what) *what = w;
+    return bad ? -1 : 0;
+}
+
+/* everything of an item that is the person's: not its id, nor the category it is in. rest: kmap_rest's, or NULL: nothing is left out */
+int kmap_sum(const uint8_t key[32], const VEntry *e, const uint8_t rest[16], KmapGet get, void *ctx, uint8_t out[16]) {
+    static const uint8_t none[16];
+    Hash h;
+    crypto_blake2b_keyed_init(&h.c, 16, key, 32);
+    hb(&h, rest ? rest : none, 16);
+    const char *t[] = { e->title, e->notes, e->hist, e->x };
+    for (int i = 0; i < 4; i++) hs(&h, t[i] ? t[i] : "");
+    int64_t v[] = { e->fav, e->arch, e->rotate, e->created, e->modified, e->pwch, e->nf, e->ntags, e->natt };
+    hb(&h, v, sizeof v);
+    for (int i = 0; i < e->nf; i++) { const char *f[] = { e->f[i].k, e->f[i].t, e->f[i].l, e->f[i].v }; for (int k = 0; k < 4; k++) hs(&h, f[k] ? f[k] : ""); }
+    for (int i = 0; i < e->ntags; i++) hs(&h, e->tags[i]);
+    int bad = 0;
+    for (int i = 0; i < e->natt && !bad; i++) {
+        size_t n = 0;
+        void *drop = NULL;
+        const uint8_t *p = get(ctx, &e->att[i], &n, &drop);
+        bad = !p;
+        hs(&h, e->att[i].name ? e->att[i].name : "");
+        if (p) hb(&h, p, n);
+        sm_free(drop);
+    }
+    crypto_blake2b_final(&h.c, out);
+    return bad ? -1 : 0;
 }

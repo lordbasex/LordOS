@@ -498,5 +498,7 @@
   "undo.why.notInTrash": "لم يعد «{name}» في سلة المهملات.",
   "undo.partial": "كانت بعض خطواته قد نُفّذت بالفعل؛ لم يُستبدل أي شيء.",
   "kind.safe": "خزنة",
-  "group.kind.safe": "الخزنات"
+  "group.kind.safe": "الخزنات",
+  "kind.vault": "خزنة كلمات سر",
+  "group.kind.vault": "خزنات كلمات السر"
 }

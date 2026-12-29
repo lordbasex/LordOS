@@ -27,6 +27,7 @@ import { settings } from './settings.js';
 import { wm, getApp, isLiveSystem } from './windows.js';
 import { registerSpotlightSource } from './spotlight.js';
 import { compareNames } from './collate.js';
+import { tellDailyCheck } from './updates.js';
 
 const DEFAULT_LANG = 'en';
 const has = () => typeof lord.help !== 'undefined';
@@ -145,11 +146,12 @@ registerSpotlightSource('help', (q, query) => {
 });
 
 // First login: "Welcome to LordOS", only once (settings.welcomeShown). On the live system the
-// installer opens instead.
+// installer opens instead. The same first time says that LordOS looks for updates every day (GitHub #637).
 export function maybeStartTour() {
   if (settings.get().welcomeShown || isLiveSystem() || !getApp('help') || !has()) return;
   settings.set({ welcomeShown: true });
   setTimeout(() => help.startTour(), 1200);
+  tellDailyCheck();
 }
 
 // when the language changes, everything is read again

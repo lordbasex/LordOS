@@ -7,7 +7,7 @@
 import {
   View, Text, Button, TextInput, PasswordField, usePassword, samePasswords, ScrollView, Toggle, Segmented, SearchField, Hairline, GroupBox, FormRow, MenuButton, Dropdown, Slider, ConfirmDialog, useTheme, useLocale, useStore, createStore,
   admin, keyboard, languages, setLanguage, formatBytes, locale, regionOf, localeOf, regionCountry, localeLanguage, regionOfLanguage, tOptional, uiLanguageName, wm, useAppWindow, useSystemInfo, typeScale, statusText, errorText, Alma,
-  useSidebar, SidebarToggle, SidebarOverlay, SkinHeader, appName, getApp, LanguagePicker,
+  useSidebar, SidebarToggle, SidebarOverlay, SkinHeader, appName, getApp, LanguagePicker, macWifiAsked,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import {
@@ -883,6 +883,7 @@ function jobOf(s, dryRun) {
     disk: s.disk.name, user: s.user, fullname: s.fullname.trim(), hostname: s.host,
     lang: p.lang, locale: localeOf(p.region), timezone: p.zone, kblayout: p.kb.layout, kbvariant: p.kb.variant || '',
     swap: manual && manualReview(s.disk, s.manual, 0).at.swap ? 0 : s.swap,
+    ...(macWifiAsked() ? { macWifiAsked: true } : {}),       // "Not Now" about Broadcom's driver isn't asked again
   };
 }
 

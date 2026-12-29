@@ -21,7 +21,7 @@ if (!esbuild) { console.log('skipped: needs node_modules (esbuild)'); process.ex
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'defopen-'));
 const stub = path.join(tmp, 'stub.mjs');
 fs.writeFileSync(stub, `export const opened = [];
-export const installed = new Set(['files', 'photos', 'pdf', 'player', 'editor', 'calendar', 'contacts', 'mail', 'terminal']);
+export const installed = new Set(['files', 'photos', 'pdf', 'player', 'editor', 'calendar', 'contacts', 'mail', 'terminal', 'passwords']);
 export const wm = { open: (id, o) => { opened.push([id, o && o.args ? o.args : {}]); return true; } };
 export const getApp = (id) => (installed.has(id) ? { id, Icon: id } : null);
 export const appName = (a) => a.id;
@@ -39,7 +39,7 @@ export const parent = (p) => String(p).split('/').slice(0, -1).join('/') || '/';
 const out = path.join(tmp, 'b.mjs');
 const entry = path.join(tmp, 'entry.mjs');
 fs.writeFileSync(entry, `export * from ${JSON.stringify(path.join(root, 'sdk/sysopen.js'))};
-export { defaultOpenerId, familyCategory } from ${JSON.stringify(path.join(root, 'sdk/defaults.js'))};
+export { defaultOpenerId, familyCategory, defaultInfo, setDefaultFor, resetDefaultFor, candidatesFor } from ${JSON.stringify(path.join(root, 'sdk/defaults.js'))};
 export { opened } from ${JSON.stringify(stub)};`);
 await esbuild.build({
   entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
@@ -49,17 +49,21 @@ await esbuild.build({
 // the session's lord.mime: the person's choices (user), the system's mimeapps.list (system), apps that declare a type
 const user = new Map(), system = new Map(), declared = new Map();
 const GUESS = { pdf: 'application/pdf', png: 'image/png', txt: 'text/plain', gz: 'application/x-compressed-tar', zip: 'application/zip',
-  odt: 'application/vnd.oasis.opendocument.text', mp3: 'audio/mpeg', mkv: 'video/x-matroska', xyz: 'application/octet-stream', xcf: 'image/x-xcf' };
-const launched = [];
+  odt: 'application/vnd.oasis.opendocument.text', mp3: 'audio/mpeg', mkv: 'video/x-matroska', xyz: 'application/octet-stream', xcf: 'image/x-xcf', kdbx: 'application/x-keepass2' };
+const launched = [], offers = [];
+let agent = false, answer = { token: 5, name: 'Work.kdbx', folder: '~/Keys', removable: false };
 globalThis.lord = {
   mime: {
     get: (m) => user.get(m) || null,
+    set: (m, id) => { user.set(m, id); return true; },
+    unset: (m) => { user.delete(m); return true; },
     resolve: (m) => (user.has(m) ? { id: user.get(m), explicit: true, source: 'user' } : system.has(m) ? { id: system.get(m), explicit: false, source: 'system' }
       : declared.has(m) ? { id: declared.get(m), explicit: false, source: 'declared' } : null),
     guess: (name) => GUESS[String(name).split('.').pop()] || 'application/octet-stream',
   },
   apps: { launchWith: (id, p) => { launched.push([id, p]); return !!id; } },
   fs: { stat: () => ({}) },
+  vault: { offer: (p) => { offers.push(p); if (agent) throw new Error('not for an AI agent'); return answer; } },
 };
 const M = await import(pathToFileURL(out).href);
 
@@ -71,6 +75,7 @@ const expect = {
   'video/mp4': 'lordos-player.desktop', 'video/x-foo': 'lordos-player.desktop',
   'text/plain': 'lordos-editor.desktop', 'text/x-csrc': 'lordos-editor.desktop', 'text/x-script.python': 'lordos-editor.desktop',
   'text/calendar': 'lordos-calendar.desktop',
+  'application/x-keepass2': 'lordos-passwords.desktop',
   'message/rfc822': 'lordos-mail.desktop', 'x-scheme-handler/mailto': 'lordos-mail.desktop',
   // no family for these: nothing chosen, nothing declared, so no app (the archive and "reveal" rules decide)
   'application/x-compressed-tar': null, 'application/gzip': null, 'application/zip': null, 'application/x-7z-compressed': null,
@@ -119,6 +124,31 @@ declared.clear();
 user.set('application/pdf', 'lordos-pdf.desktop');
 ok(run('/h/Descargas/sample.tar.gz').app === 'files', 'an archive never reaches the PDF viewer');
 user.clear();
+
+// a file of passwords (docs/PASSWORDS-VAULTS.md V7): Passwords gets what lord-server says of it, never the path
+const K = '/h/Keys/Work.kdbx', OTHER = 'org.keepassxc.KeePassXC.desktop';
+r = run(K);
+ok(r.app === 'passwords' && offers.length === 1 && offers[0] === K && r.args.offers?.[0].token === 5 && r.args.offers[0].name === 'Work.kdbx', `a .kdbx is offered to Passwords: ${JSON.stringify(r)}`);
+ok(!JSON.stringify(r.args).includes('/h/'), 'and its path isn\'t given');
+answer = { listed: 2 };
+r = run(K).args.offers;
+ok(r.length === 2 && r[1].listed === 2 && r[0].token === 5 && r[0].nonce !== r[1].nonce, 'one that is in the list: its number; the one from a moment ago isn\'t lost');
+ok(run('/h/Keys/Old.kdb').app === 'passwords', 'an older .kdb: Passwords says why it can\'t');
+agent = true;
+ok(run(K).app === null, 'an AI agent opens nothing with it');
+agent = false;
+// the row of Settings: Passwords by itself even with another one installed; changed, and back
+const linux = [{ kind: 'linux', desktopId: 'org.keepassxc.KeePassXC', name: 'KeePassXC', mimeTypes: 'application/x-keepass2;' }, { kind: 'linux', desktopId: 'x', name: 'X', mimeTypes: 'application/zip;' }];
+declared.set('application/x-keepass2', OTHER);
+ok(M.defaultInfo('vault')?.auto && M.defaultInfo('vault').id === 'lordos-passwords.desktop' && run(K).app === 'passwords', 'automatic is Passwords with KeePassXC installed');
+ok(M.candidatesFor('vault', linux).map((c) => c.id).join() === `lordos-passwords.desktop,${OTHER}`, 'both can be chosen, and nothing else');
+offers.length = 0;
+M.setDefaultFor('vault', OTHER);
+r = run(K);
+ok(r.app === null && r.launched[0]?.[0] === 'org.keepassxc.KeePassXC' && r.launched[0][1] === K && !offers.length && !M.defaultInfo('vault').auto, `the one chosen opens it, and Passwords isn't told: ${JSON.stringify(r)}`);
+M.resetDefaultFor('vault');
+ok(run(K).app === 'passwords' && M.defaultInfo('vault').auto, 'and back');
+declared.clear();
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`defaults-opener-test: ${n - fail} ok, ${fail} failed`);

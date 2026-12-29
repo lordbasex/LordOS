@@ -1,5 +1,6 @@
 /* softfido_pair.c — the software security key (../tests/fido-soft/softfido.c, unchanged) at the other end of a socket instead of
  * /dev/uhid, so a test without root can hand it to lord-vault: 64-byte reports both ways, as a hidraw device's.
+ *   const char *softfido_how      more of softfido.c's options, with a space between them
  *   int softfido_pair(const char *pin, const char *seed, pid_t pid[2])   the client's end, or -1 */
 #include <errno.h>
 #include <fcntl.h>
@@ -58,6 +59,7 @@ static void relay(int uhid, int hid) {
     }
 }
 
+const char *softfido_how = "";
 int softfido_pair(const char *pin_, const char *seed, pid_t pid[2]) {
     int u[2], h[2];
     if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, u) || socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, h)) return -1;
@@ -66,10 +68,14 @@ int softfido_pair(const char *pin_, const char *seed, pid_t pid[2]) {
         prctl(PR_SET_PDEATHSIG, SIGKILL);
         only(u[0], u[0]);
         uhid_end = u[0];
-        char *a[8] = { (char *)"softfido", (char *)"--touches", (char *)"1" };
+        char *a[16] = { (char *)"softfido", (char *)"--touches", (char *)"1" };
         int n = 3;
         if (pin_) { a[n++] = (char *)"--pin"; a[n++] = (char *)(uintptr_t)pin_; }
         if (seed) { a[n++] = (char *)"--seed"; a[n++] = (char *)(uintptr_t)seed; }
+        /* what kind of key it is, for the ones made from now on: "--always-uv", "--cred-len 255"… */
+        static char how[128];
+        snprintf(how, sizeof how, "%s", softfido_how);
+        for (char *w = strtok(how, " "); w && n < 15; w = strtok(NULL, " ")) a[n++] = w;
         if (!freopen("/dev/null", "w", stderr)) _exit(1);
         _exit(softfido_main(n, a));
     }

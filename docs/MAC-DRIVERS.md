@@ -1,6 +1,6 @@
 # Drivers for Intel Macs
 
-Debian lacks a few drivers that Intel Macs of 2015-2019 need. LordOS packages the ones other people have already written, when
+Debian lacks a few drivers that Intel Macs of 2013-2019 need. LordOS packages the ones other people have already written, when
 their license allows it, or writes its own from the kernel's code, and maintains the packages. **Nobody at LordOS has these
 Macs: none of this has been tested on a real Mac yet.** "Builds" and "loads" below mean just that.
 
@@ -9,8 +9,10 @@ Macs: none of this has been tested on a real Mac yet.** "Builds" and "loads" bel
 | Package | What it is for | Macs | State |
 |---|---|---|---|
 | `lordos-mac-audio` | Speakers, headphones and microphone (Cirrus Logic CS8409) | `MacBookPro13,1` `13,2` `13,3` `14,1` `14,2` `14,3`, `iMac18,1` `18,2` `18,3` `19,1` `19,2` | Builds and loads in a virtual machine. Not tested on a real Mac |
+| `lordos-mac-audio12` | Headphones and internal microphone; on `MacBook8,1` also the speakers (Cirrus Logic CS4208) | `MacBook8,1` `9,1` `10,1` | Builds and loads in a virtual machine. Not tested on a real Mac by us yet; two owners of an `8,1` report that the kernel patch it builds on works |
 | `lordos-mac-bluetooth` | Bluetooth, when it is missing after many starts (Broadcom chip on a serial port) | `MacBook9,1` `MacBook10,1` `MacBookPro13,1` `MacBookPro14,1` | Builds, loads and starts an emulated chip in a virtual machine. Not tested on a real Mac |
 | `lordos-mac-touchbar` | The keys of the Touch Bar: Escape, F1-F12, brightness, keyboard light, player, volume (T1 chip) | `MacBookPro13,2` `13,3` `14,2` `14,3` | Builds, loads and drives a made-up T1 in a virtual machine. Not tested on a real Mac |
+| `lordos-mac-camera` | The FaceTime HD camera on PCI Express. It also needs [a file of Apple's](#the-file-of-apples), which LordOS doesn't have | `MacBookAir6,1` `6,2` `7,1` `7,2`, `MacBookPro11,1` to `11,5`, `12,1` `13,1` `14,1`, `MacBook8,1` `9,1` `10,1` | Builds, loads and gives pictures from a made-up camera in a virtual machine. Not tested by LordOS on a real Mac |
 
 What has no package, and why, is [further down](#what-has-no-package).
 
@@ -30,7 +32,9 @@ They are not in any release yet, and LordOS doesn't suggest them by itself.
   module fails, so `dkms-build.sh` never does: it puts an empty module with the same name in the driver's place. That one refuses
   to load, and everything else is installed and works as before. (With no compiler or a full disk the empty one can't be built
   either, and DKMS fails as with any other package that uses it.)
-- **Removing the package puts everything back.**
+- **Removing the package puts everything back**, and an upgrade that is interrupted leaves the driver that there was.
+- **A changed file says so.** Where a file of another project is changed, the file has a line with who and when, and the package has the
+  patches (`/usr/src/lordos-mac-*/patches/`), so the original can be made again.
 - Only source whose license allows changing and sharing it. Never a file of Apple's or Broadcom's.
 
 ## `lordos-mac-audio`
@@ -168,6 +172,247 @@ sudo dmesg | grep -i touchbar                # "Touch Bar of the MacBookPro..."
 Tell us the model, what the bar shows, each key with and without Fn, and whether it comes back after the 5 minutes and after sleep. To
 take it off: `sudo apt purge lordos-mac-touchbar`, then restart.
 
+## `lordos-mac-audio12`
+
+For the 12-inch MacBooks. The `MacBook8,1`'s speakers come from Shih-Yuan Lee's
+[kernel patch](https://lore.kernel.org/linux-sound/20261218151231.8617-2-fourdollars@debian.org/) (GPL-2.0 or later, not merged in the kernel).
+The other two models, the protection of the speakers and the desktop's part are LordOS's. **Not tested on a real Mac by us yet.**
+
+| Mac | Speakers | Headphones, internal microphone |
+|---|---|---|
+| `MacBook8,1` | Yes, held to half of full scale | Yes |
+| `MacBook9,1`, `MacBook10,1` | **Off** | Yes |
+
+The `9,1` and `10,1` have other amplifiers, with registers that their firmware may set at start. Nobody has published what happens to
+those when they are turned off and on: they might come back louder, and then the cut below would no longer protect the speakers. So this
+version keeps them off. The rest is written and tested on the imitation chip, behind one switch (`speakers` in `cs4208-mac.h`). What is
+missing is written down in `drivers/mac/audio12/SOURCES`, 12 and 13.
+
+### How it protects the speakers
+
+These speakers have no volume of their own, and macOS protects them with software that Linux doesn't have.
+
+| Measure | Where |
+|---|---|
+| No sample above half of full scale, whatever a program or the volume says. Programs can't write to the sound card's memory directly | driver |
+| Only 44.1 kHz, 16 bit, 4 channels | driver |
+| The amplifiers are on only while a stream plays that has been set up and read back. Off at start, end, sleep, shutdown, removal and any error; "off" is read back and repeated. If it still fails, nothing new plays, but the stream that was playing is taken away with them on: turn the Mac off | driver |
+| The clocks change only with the amplifiers off for 2 ms: a clock that stops can leave a steady voltage on a speaker | driver |
+| Under 180 Hz the sound is cut by 12 dB per octave (50 Hz: 22 dB), without the desktop too | driver |
+| A steeper cut of the bass, a limiter, no bass boost | desktop, `speakers.conf` |
+| The first volume is 20 dB under the driver's most | driver and desktop |
+| No register whose meaning isn't known, no list recorded from macOS | driver |
+
+The numbers are cautious choices, not measurements of these speakers. Root can still write to the chip directly (`hda-verb`): don't.
+
+The driver is loaded only on these three Macs. On any other computer that has the package WirePlumber reads one more small script,
+which acts only on the output that this driver makes: no sound changes there.
+
+### What is known not to work
+
+- The speakers of `MacBook9,1` and `10,1`, see above. With no headphones in, the desktop shows no output there, only the microphone.
+- A headset's microphone, on all three.
+- The first 30 ms of a sound may be lost. It is quieter than macOS, on purpose.
+- One owner of an `8,1` reports speakers that stay silent after a light sleep until the next restart, with other software.
+- A screen's sound over USB-C on `9,1` and `10,1` has not been tried even in the virtual machine.
+
+### Test it on a Mac
+
+Only on one of the three. Make a backup first. Use speech or music, not test tones.
+
+```sh
+cat /sys/class/dmi/id/product_name                    # the model
+sudo apt install ./lordos-mac-audio12_*_amd64.deb     # builds the driver; takes a minute
+dkms status                                           # lordos-mac-audio12 ... installed
+# restart, then:
+lsmod | grep cs4208                                   # snd_hda_codec_cs4208_mac must be there
+wpctl status                                          # MacBook8,1: "Speakers" must be the default output (*)
+wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.10            # 10 %: probably silent, that is normal
+```
+
+On a `MacBook9,1` or `10,1` skip to step 4: nothing must come out of the speakers.
+
+1. Always play through the desktop's **default output**. Never straight to the device (`hw:0,1`): that goes around the desktop's half of
+   the protection.
+2. Play something and go up slowly: `0.20`, `0.30`, `0.40`. **Stop at `0.46` the first day.**
+3. **Stop at once** if there is buzzing, crackling, a loud pop, heat or a burning smell: `wpctl set-mute @DEFAULT_AUDIO_SINK@ 1`, then
+   turn the Mac off. **If the Mac freezes while it plays, hold the power button** until it turns off: a frozen Mac can't turn the
+   amplifiers off by itself.
+4. Check left and right, headphones in and out while playing, the internal microphone, and sound after sleep.
+5. Tell us, in an issue: the model, each result, and `sudo dmesg | grep -iE 'cs4208|lordos|BUG|Oops'`. On a `9,1` or `10,1` that output is
+   what we need most: it has the values that the Mac's firmware leaves, to confirm the ones we know. On an `8,1`, tell us above all if it says that the amplifiers "don't turn off": the driver
+   reads that from the chip, and nobody has tried that reading on a real one. The speakers then stay off.
+
+### Take it off
+
+```sh
+sudo apt purge lordos-mac-audio12     # then restart
+```
+
+If the Mac doesn't start with it, press `e` in the boot menu, add this to the kernel's line, start, and purge it:
+
+| Kernel | Add |
+|---|---|
+| Any | `modprobe.blacklist=snd_hda_codec_cs4208_mac` |
+| Debian 13's 6.12, if that isn't enough | `modprobe.blacklist=snd_hda_codec_cs4208_mac,snd_hda_codec_cirrus` |
+| Backports' 7.3, if that isn't enough | `modprobe.blacklist=snd_hda_codec_cs4208_mac,snd_hda_codec_cs420x` |
+
+The first leaves the chip to Debian's driver, which is what the Mac had before. The other two leave out that one too.
+
+## `lordos-mac-camera`
+
+The driver is [facetimehd](https://github.com/patjak/facetimehd) (Patrik Jakobsson, Sven Schnelle and others, GPL-2.0), at commit
+`4159eef0`. LordOS changed it: 32 patches in `drivers/mac/camera/patches/`, each with its reason. Thirty correct faults found by
+reading it, the original's and some of our own first corrections; one makes it load only on these fifteen Macs, and one marks the
+changed files. Its name here is `facetimehd-mac`. People use the original with Linux, one of them with LordOS ([issue 21](https://github.com/lordbasex/LordOS/issues/21)); **nobody has tried this version on a Mac.**
+
+It gives an ordinary camera, `/dev/video0`, that Camera, LordOS Studio, browsers and any other program can use: YUYV pictures of
+1280x720 (or 848x588, as the sensor says on some models), 640x480, 640x360 and 320x240, about 30 a second.
+
+### The file of Apple's
+
+The camera has a processor of its own, and its program belongs to Apple. LordOS can't give it to you: it isn't in the package, the ISO
+or any server of ours, and the package neither downloads it nor asks for it. **Without that file the package does nothing:** the driver
+isn't even loaded.
+
+| File, in `/lib/firmware/facetimehd/` | |
+|---|---|
+| `firmware.bin` | Needed. Version 5.60.0 is the one to use; the older 1.43.0 is reported not to find the sensor of the 12-inch MacBooks |
+| `1674_01XX.dat` and ten more like it | The calibration of each sensor. The camera works without them, with worse colours |
+
+The [facetimehd-firmware](https://github.com/patjak/facetimehd-firmware) project explains where people get it: from inside an update of
+macOS that Apple publishes. Whether you may use it depends on Apple's license. LordOS has not tried that project's script; know that it
+downloads without checking who answers (`curl -k`), and checks the result's SHA-256 afterwards.
+
+If you already have one of those files, from that project or from a macOS of your own, `apple-file.sh` checks it against a fixed list
+and takes the firmware out. It uses no Internet and no administrator rights, and installs nothing: it prints the command to do that.
+
+```sh
+cd "$(mktemp -d)"
+/usr/share/lordos-mac-camera/apple-file.sh ~/Downloads/AppleCameraInterface ~/Downloads/AppleCameraAssistant
+```
+
+A file that isn't in the list, or has one byte changed, isn't used.
+
+### Test it on a Mac
+
+Only with a Mac from the list. Make a backup first. If you installed `facetimehd` by hand, take it off before: with both, the first one
+that loads gets the camera.
+
+```sh
+cat /sys/class/dmi/id/product_name                    # the model
+lspci -nn -d 14e4:1570                                # the camera: one line
+sudo apt install ./lordos-mac-camera_*_amd64.deb      # builds the driver; takes a minute
+dkms status                                           # lordos-mac-camera ... installed
+# put Apple's file in place (above), restart, and then:
+lsmod | grep facetimehd_mac                           # the driver is there
+ls /dev/video*
+sudo dmesg | grep -iE 'facetimehd|BUG|Oops'
+```
+
+Open Camera. Then try, in this order:
+
+1. The picture: is it there, are the colours right, is it noisy? Does the green light go on with it, and off when you close Camera?
+2. Open and close Camera ten times. Then a video call, or a page that uses the camera.
+3. Sleep and wake up with Camera closed, and use it. **Save your work before:** sleep is where a fault would show.
+4. The same with Camera open. The picture is expected to stop, and to come back when you open Camera again.
+5. How long the battery lasts with the driver installed and the camera not in use, if you can compare.
+
+Tell us, in an issue: the model, the answers, what the `dmesg` command printed, and what this one says. It only reads: these are the ways in
+which the kernel could reset the camera, and we don't know them for a real one.
+
+```sh
+cat /sys/bus/pci/drivers/facetimehd_mac/0*/reset_method
+```
+
+The log has the sensor's model (`sensor 0004 9774`) and no
+serial number: the firmware's own messages, which had them, are no longer written there. Read it before sending it all the same, and
+don't send a photo of yourself or Apple's file.
+
+### If something goes wrong
+
+- **The camera stops and the log says "it is cut off".** The driver saw that the camera didn't obey and took its access to the memory
+  away. **Restart the computer** to use it again. (After sleep, or taking the driver off and on, the driver resets the camera and tries
+  again. That should work on a Mac, but nobody has seen it: a restart is safer. If it can't be reset the log says "it stays off until the
+  computer restarts"; if only its bridge was in use, it says so, and starting the driver again is enough.)
+  Until then the driver can't be unloaded. That is on purpose.
+- **The computer doesn't respond after sleep.** If the camera doesn't wake up the driver waits for it, up to 10 seconds three times.
+  Wait a whole minute before you force it off.
+- **The computer froze.** Hold the power button until it goes off, and start it. `dmesg` only has the new start; what happened before is in
+
+  ```sh
+  sudo journalctl -k -b -1 | grep -iE 'facetimehd|BUG|Oops'     # -b -1: the start before this one
+  ```
+
+  Send us that and what you were doing. If it stopped all at once the last lines may never have reached the disk: tell us all the same,
+  with what you did and which model. Then take the package off (below) and don't go on testing. If it freezes while starting, the next
+  section says how to start without the driver.
+- **"The page table was lost" or "can't be read back"** in the log is not a failure: the driver noticed it and went on. Send it to us,
+  because only a real camera can tell us which of the two it does, if any.
+
+### What we changed that only a real camera can judge
+
+Our camera is made up, so it can't tell us if a real one minds any of this. The first is the one that worries us; if the Mac freezes with
+the camera, it is the first suspect.
+
+1. **Its access to the memory is taken away while it may still be sending pictures.** Only when it doesn't stop, doesn't take the place for
+   the next picture, or doesn't let go of the interrupt. The driver still talks to it for a moment after that. A real camera could get
+   stuck there and freeze the Mac. The original left it writing in memory that was already somebody else's.
+2. After that it is reset before it is used again, together with its link. The original never did it. If the kernel has no way to do it but
+   putting the camera to sleep and waking it up, the driver refuses to start it: that isn't a sure way to stop it.
+3. It gets its access to the memory once its table of addresses is ready, not before.
+4. The places of the table that aren't in use point to a page of the driver's, not to the first page of the memory. After the camera's own
+   reset sixteen of them are read, to see if they are still there.
+5. In every normal stop the last orders are given when it no longer has access, and the interrupt is let go last, not first.
+6. If it refuses to stop, or doesn't give the pictures back within a second, it stays off until the computer restarts. The
+   original waited for ever or carried on. If a real one is slower than that, the camera will be lost for no reason: tell us.
+7. The same if it interrupts without a pause for more than a second and a thousand messages. A camera that only talks a lot would be
+   switched off too.
+8. A start that fails is followed by the orders to stop and to switch off. The original mostly sent none. One that isn't answered is also
+   followed by "stop the pictures".
+9. Going to sleep with the camera in use stops it and switches it off. The original refused to sleep.
+10. Interrupts that come before its channels are known are ignored. The original cleared them.
+11. When it asks for memory that there isn't, the answer is "none". Before, there was no answer.
+12. The driver no longer writes eight bytes of its own before each piece of memory it gives to the camera.
+13. The driver sleeps while it waits, so the waits are slightly longer.
+14. The places for pictures are sent once the camera has started, also those that a program gives before.
+15. A firmware that asks for no memory to work with, or for a channel of more than 1024 messages, is not started.
+
+### Take it off
+
+```sh
+sudo apt purge lordos-mac-camera                      # then restart
+sudo rm -r /lib/firmware/facetimehd                   # Apple's file, if you put it there
+```
+
+If the Mac doesn't start with it, add `module_blacklist=facetimehd_mac` to the kernel's line in the boot menu (key `e`), start, and purge
+it.
+
+### What is known not to work
+
+Reported to the original project; LordOS has checked none of it.
+
+- **Sleep** can freeze some Macs ([239](https://github.com/patjak/facetimehd/issues/239), a `MacBookAir7,2`). Our changes to sleep are
+  for faults we found reading the code. We don't know if they were the cause.
+- **The battery** lasts less with the driver loaded ([271](https://github.com/patjak/facetimehd/issues/271)): it leaves the
+  link to the camera always on.
+- The green light blinks at each start ([226](https://github.com/patjak/facetimehd/issues/226)).
+- The 12-inch MacBooks have failed for some ([308](https://github.com/patjak/facetimehd/issues/308),
+  [326](https://github.com/patjak/facetimehd/issues/326)).
+- The picture is noisy in poor light.
+
+### Why there are so many patches
+
+The camera's processor writes pictures straight into the computer's memory, and tells the driver where things are. The original
+believes all of it. With a made-up chip that answers wrongly, or not at all, it can crash the computer or leave the camera writing in
+memory that already belongs to another program. In this version:
+
+- the camera loses its access to the memory before any of that memory is given back: when it doesn't stop, when it can't start, when
+  it goes to sleep and when the driver is taken off. One that didn't stop is reset before it gets the access again, or stays off;
+- every address, size and count that comes from the camera is checked;
+- nothing waits for ever: a program that has the camera open when it goes, or when it is cut off, gets an error;
+- a start after sleep that fails leaves no camera, and the computer goes on.
+
 ## What has no package
 
 - **5 GHz Wi-Fi on `MacBookPro13,2`, `13,3`, `14,2` and `14,3`: not possible for us.** The kernel's driver needs a file with that
@@ -180,19 +425,42 @@ take it off: `sudo apt purge lordos-mac-touchbar`, then restart.
 ## For maintainers
 
 - `drivers/mac/<name>/`: our source, `upstream/` untouched, `patches/`, `SOURCES`, `COPYING`, `copyright`, `build.sh`, `dkms.conf`.
-  `drivers/mac/mkdeb-common.sh` is shared. `tools/iso/mkdeb-mac-<name>.sh <folder>` builds a package, `tools/iso/mkdeb-mac.sh` the
-  one that installs them all.
+  `drivers/mac/mkdeb-common.sh` is shared. **When you change a file of somebody else's, write the date in its notice** ("Modified by the
+  LordOS contributors, ..."; for the camera it is the last patch): the license asks for it, and `mac_drivers_test.sh` looks for one.
+  `tools/iso/mkdeb-mac-<name>.sh <folder>` builds a package, `tools/iso/mkdeb-mac.sh` the one that installs them all.
+- When an upgrade is given up, dpkg runs the `postinst` of the version that was there, so the driver is only put back from a version
+  whose `postinst` knows about it (`abort-upgrade`). A test build older than that has to be installed again by hand.
 - `server/tests/mac_drivers_test.sh` runs with the suites: it builds and inspects the packages, compiles the module when Debian's
   headers are installed, and compares its structures with Debian's own module. It loads nothing.
 - `server/tests/macdrv/`: a throwaway virtual machine where the packages are really installed. `vm.sh` makes and runs it;
-  `audio.sh`, `bluetooth.sh` and `touchbar.sh` check one package each, and `all.sh` all of them together through `lordos-mac`, on a
+  `audio.sh`, `bluetooth.sh`, `touchbar.sh` and `camera.sh` check one package each, and `all.sh` all of them together through `lordos-mac`, on a
   PC and on three Macs' names. **Never load these modules on your own computer.**
 - The virtual machine has no CS8409. `fakehda/` makes QEMU's sound chip answer with what the original project recorded on a MacBook
   Pro, so the driver's code really runs. The amplifiers and the headphone chip don't exist there: it can show a crash, never that a
   Mac makes sound.
 - It has no Bluetooth chip or T1 either: `bt-chip.py` answers as the chip at the other end of a serial port, and `faket1/` is a USB
   device made to look like a T1. Both were written from the kernel's code and the reports, not recorded on a Mac.
+- Nor the camera: `fakecam/` is a PCI device for QEMU, written from the driver's code, that sends grey pictures and can answer
+  wrongly in 31 ways (`fault=N`). In the `reset-*` phases it is behind a bridge, where the kernel can reset it; in the `fault-*` ones
+  it can't be reset, and the driver must refuse to start it again. `fakecam/build.sh` builds a QEMU with it (Debian's source, ten
+  minutes); `camtest.c` is the program that uses it. It shows what the driver does with an answer, never what a real camera answers.
+- On a kernel with `DMA_API_DEBUG`, taking the camera's driver off while a program has it open says "device driver has pending DMA
+  allocations". They are the pictures that the program still has mapped: videobuf2, the kernel's part, lets go of them when it ends. The
+  camera has already lost its access to them. Without such a program there is no warning.
+- **The camera's driver, a newer original:** the patches are one per fault, in the order they apply, and `SOURCES` pins every file. Bring
+  the new files to `upstream/`, drop the patches it has corrected, run `camera.sh`. The patches apply with no fuzz or the package isn't
+  built.
 - The `control` phase of `audio.sh` builds the driver with issue 193's mistake and expects the crash. If it passes unnoticed, the
   other phases prove nothing.
+- `lordos-mac-audio12`: `server/tests/macdrv/audio12.sh` runs it in the virtual machine. `fakecs4208/` imitates the chip, keeps its
+  registers and counts every violation of the rules above; its `control` phase takes six protections out, one at a time, and expects each to be
+  caught. `mac9-on` and `mac10-on` build the driver with those Macs' speakers switched on, so that the code stays tested.
+  `mac_audio12_test.c` checks the samples' arithmetic and `mac_audio12_profile_test.py` the desktop's filter, in a PipeWire of its own.
+  If the kernel takes Lee's patch, look again at what the `8,1` still needs from here.
+- Debian's kernels don't look for memory or locking mistakes. After a change to either in a driver, build Debian's `linux-source-6.12` with
+  `KASAN`, `PROVE_LOCKING`, `DEBUG_ATOMIC_SLEEP` and `LOCALVERSION=+deb13.9-amd64`, put it with its headers in a copy of the disk, and run
+  `audio12.sh` there: DKMS builds the driver for it, and the run fails if lockdep or KASAN say anything or stop watching.
+- **To switch on the speakers of the `9,1` or `10,1`** two things are needed first: what GPIO0 does to their amplifiers' registers, from a source
+  that can be used, and an owner who tests it from the lowest volume.
 - **A new 7.3 kernel:** unpack Debian's `linux-source-7.3`, compare its private headers with `kernel-7.3/` and update them if they
   changed, compare the layout as the test does, run `audio.sh` with it, and add the release to `verified-kernels`.

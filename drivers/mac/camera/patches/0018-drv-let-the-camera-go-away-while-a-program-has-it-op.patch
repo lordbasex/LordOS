@@ -1,0 +1,387 @@
+From: LordOS
+Subject: drv: let the camera go away while a program has it open, and a start
+ after sleep fail
+
+- dev_priv was freed in remove with files still open: use after free in the next call. Now the last file frees it.
+- With the camera in use, sleep was refused. Closing the lid left the computer awake. Now it is as if it had been unplugged:
+  the program gets ENODEV, and there is a new camera after waking up.
+- A resume that failed left the freed dev_priv for the next remove, suspend or shutdown, which freed it again, and disabled a
+  PCI device that already was.
+- The mappings of the three BARs were not checked, and not undone when the start failed.
+- The V4L2 device was registered before its default format was set; an error in the controls returned 0, that is, success
+  with nothing registered.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_drv.c  | 146 +++++++++++++++++++++++++++++-----------------------
+ fthd_drv.h  |   1 -
+ fthd_v4l2.c |  58 +++++++--------------
+ 3 files changed, 103 insertions(+), 102 deletions(-)
+
+diff --git a/fthd_drv.c b/fthd_drv.c
+index 1e32f58..84e95c9 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -30,6 +30,21 @@
+ #include "fthd_v4l2.h"
+ #include "fthd_debugfs.h"
+ 
++static void fthd_pci_release_mem(struct fthd_private *dev_priv)
++{
++	if (dev_priv->s2_io)
++		iounmap(dev_priv->s2_io);
++	if (dev_priv->s2_mem)
++		iounmap(dev_priv->s2_mem);
++	if (dev_priv->isp_io)
++		iounmap(dev_priv->isp_io);
++	dev_priv->s2_io = dev_priv->s2_mem = dev_priv->isp_io = NULL;
++
++	pci_release_region(dev_priv->pdev, FTHD_PCI_S2_IO);
++	pci_release_region(dev_priv->pdev, FTHD_PCI_S2_MEM);
++	pci_release_region(dev_priv->pdev, FTHD_PCI_ISP_IO);
++}
++
+ static int fthd_pci_reserve_mem(struct fthd_private *dev_priv)
+ {
+ 	unsigned long start;
+@@ -75,6 +90,12 @@ static int fthd_pci_reserve_mem(struct fthd_private *dev_priv)
+ 	dev_priv->isp_io = ioremap(start, len);
+ 	dev_priv->isp_io_len = len;
+ 
++	if (!dev_priv->s2_io || !dev_priv->s2_mem || !dev_priv->isp_io) {
++		dev_err(&dev_priv->pdev->dev, "Failed to map the camera's memory\n");
++		fthd_pci_release_mem(dev_priv);
++		return -ENOMEM;
++	}
++
+ 	pr_debug("Allocated S2 regs (BAR %d). %u bytes at 0x%p\n",
+ 		 FTHD_PCI_S2_IO, dev_priv->s2_io_len, dev_priv->s2_io);
+ 
+@@ -344,53 +365,66 @@ static int fthd_pci_set_dma_mask(struct fthd_private *dev_priv,
+ 
+ static void fthd_stop_firmware(struct fthd_private *dev_priv)
+ {
+-		fthd_isp_cmd_stop(dev_priv);
++	fthd_isp_cmd_stop(dev_priv);
+ 	isp_powerdown(dev_priv);
+ }
+ 
+-static void fthd_pci_remove(struct pci_dev *pdev)
++/* The other way round from fthd_pci_init() */
++static void fthd_pci_exit(struct fthd_private *dev_priv)
+ {
+-	struct fthd_private *dev_priv;
+-
+-	dev_priv = pci_get_drvdata(pdev);
+-	if (!dev_priv)
+-		goto out;
+-	pci_set_drvdata(pdev, NULL);
+-
+-	fthd_debugfs_exit(dev_priv);
++	struct pci_dev *pdev = dev_priv->pdev;
+ 
+-	fthd_v4l2_unregister(dev_priv);
++	fthd_irq_uninstall(dev_priv);
++	cancel_work_sync(&dev_priv->irq_work);
++	pci_disable_msi(pdev);
++	fthd_pci_release_mem(dev_priv);
++	pci_disable_device(pdev);
++}
+ 
++/* Stops the camera and lets go of it. dev_priv stays. */
++static void fthd_teardown(struct fthd_private *dev_priv)
++{
+ 	fthd_stop_firmware(dev_priv);
+ 
+ 	/* From here on nothing of ours is written by the chip */
+ 	fthd_cut_off(dev_priv);
+ 
+-	fthd_irq_uninstall(dev_priv);
++	isp_uninit(dev_priv);
++	fthd_hw_deinit(dev_priv);
++	fthd_buffer_exit(dev_priv);
++	fthd_pci_exit(dev_priv);
++}
+ 
+-	cancel_work_sync(&dev_priv->irq_work);
++/* The last file is closed, and the camera is gone */
++static void fthd_release(struct v4l2_device *v4l2_dev)
++{
++	struct fthd_private *dev_priv = container_of(v4l2_dev, struct fthd_private, v4l2_dev);
+ 
+-	isp_uninit(dev_priv);
++	v4l2_ctrl_handler_free(&dev_priv->v4l2_ctrl_handler);
++	kfree(dev_priv);
++}
+ 
+-	fthd_hw_deinit(dev_priv);
++static void fthd_pci_remove(struct pci_dev *pdev)
++{
++	struct fthd_private *dev_priv = pci_get_drvdata(pdev);
+ 
+-	fthd_buffer_exit(dev_priv);
++	/* A start that failed after sleep has already cleaned up */
++	if (!dev_priv)
++		return;
++	pci_set_drvdata(pdev, NULL);
+ 
+-	pci_disable_msi(pdev);
++	fthd_debugfs_exit(dev_priv);
+ 
+-	if (dev_priv->s2_io)
+-		iounmap(dev_priv->s2_io);
+-	if (dev_priv->s2_mem)
+-		iounmap(dev_priv->s2_mem);
+-	if (dev_priv->isp_io)
+-		iounmap(dev_priv->isp_io);
++	/*
++	 * Stops the stream, and every later call of a program that still has
++	 * the camera open gets ENODEV. Such a program keeps dev_priv until it
++	 * closes the file (fthd_release).
++	 */
++	fthd_v4l2_unregister(dev_priv);
+ 
+-	pci_release_region(pdev, FTHD_PCI_S2_IO);
+-	pci_release_region(pdev, FTHD_PCI_S2_MEM);
+-	pci_release_region(pdev, FTHD_PCI_ISP_IO);
+-	kfree(dev_priv);
+-out:
+-	pci_disable_device(pdev);
++	fthd_teardown(dev_priv);
++
++	v4l2_device_put(&dev_priv->v4l2_dev);
+ }
+ 
+ static int fthd_pci_init(struct fthd_private *dev_priv)
+@@ -446,9 +480,7 @@ fail_irq:
+ fail_msi:
+ 	pci_disable_msi(pdev);
+ fail_reserve:
+-	pci_release_region(pdev, FTHD_PCI_S2_IO);
+-	pci_release_region(pdev, FTHD_PCI_S2_MEM);
+-	pci_release_region(pdev, FTHD_PCI_ISP_IO);
++	fthd_pci_release_mem(dev_priv);
+ fail_enable:
+ 	pci_disable_device(pdev);
+ 	return ret;
+@@ -506,7 +538,6 @@ static int fthd_pci_probe(struct pci_dev *pdev,
+ 	mutex_init(&dev_priv->vb2_queue_lock);
+ 
+ 	mutex_init(&dev_priv->ioctl_lock);
+-	atomic_set(&dev_priv->users, 0);
+ 	INIT_LIST_HEAD(&dev_priv->buffer_queue);
+ 	spin_lock_init(&dev_priv->buf_lock);
+ 	INIT_LIST_HEAD(&dev_priv->mem_objs);
+@@ -517,7 +548,7 @@ static int fthd_pci_probe(struct pci_dev *pdev,
+ 
+ 	ret = fthd_pci_init(dev_priv);
+ 	if (ret)
+-		goto fail_work;
++		goto fail_free;
+ 
+ 	ret = fthd_buffer_init(dev_priv);
+ 	if (ret)
+@@ -532,35 +563,30 @@ static int fthd_pci_probe(struct pci_dev *pdev,
+ 
+ 	ret = fthd_firmware_start(dev_priv);
+ 	if (ret)
+-		goto fail_hw;
++		goto fail_firmware;
+ 
+ 	ret = fthd_v4l2_register(dev_priv);
+ 	if (ret)
+ 		goto fail_firmware;
+ 
+-	ret = fthd_debugfs_init(dev_priv);
+-	if (ret)
+-		goto fail_v4l2;
++	/* From here on it is freed by the last one that lets go of it */
++	dev_priv->v4l2_dev.release = fthd_release;
++
++	/* Only for looking inside: the camera works without it */
++	fthd_debugfs_init(dev_priv);
+ 	return 0;
+-fail_v4l2:
+-	fthd_v4l2_unregister(dev_priv);
++
+ fail_firmware:
+-	fthd_stop_firmware(dev_priv);
+-fail_hw:
+-	fthd_hw_deinit(dev_priv);
++	fthd_teardown(dev_priv);
++	goto fail_free;
+ fail_buffer:
+ 	fthd_cut_off(dev_priv);
+ 	fthd_buffer_exit(dev_priv);
+ fail_pci:
+-	fthd_irq_uninstall(dev_priv);
+-	pci_disable_msi(pdev);
+-	pci_release_region(pdev, FTHD_PCI_S2_IO);
+-	pci_release_region(pdev, FTHD_PCI_S2_MEM);
+-	pci_release_region(pdev, FTHD_PCI_ISP_IO);
+-	pci_disable_device(pdev);
+-
+-fail_work:
+-	cancel_work_sync(&dev_priv->irq_work);
++	fthd_pci_exit(dev_priv);
++fail_free:
++	/* remove, suspend and shutdown are also called after a resume that failed */
++	pci_set_drvdata(pdev, NULL);
+ 	kfree(dev_priv);
+ 	return ret;
+ }
+@@ -568,17 +594,11 @@ fail_work:
+ #ifdef CONFIG_PM
+ static int fthd_pci_suspend(struct pci_dev *pdev, pm_message_t state)
+ {
+-	struct fthd_private *dev_priv = pci_get_drvdata(pdev);
+-
+-	/* Tearing down the firmware and DMA mappings under an open V4L2 file
+-	 * leaves the file handle pointing at freed driver state.  Refuse the
+-	 * transition instead of risking a use-after-free on resume. */
+-	if (dev_priv && atomic_read(&dev_priv->users)) {
+-		dev_warn(&pdev->dev,
+-			 "camera is in use; close video applications before suspend\n");
+-		return -EBUSY;
+-	}
+-
++	/*
++	 * The camera loses its power, so for a program that has it open it is as
++	 * if it had been unplugged; after waking up there is a new one. Refusing
++	 * to sleep would leave a computer with its lid closed awake in a bag.
++	 */
+ 	fthd_pci_remove(pdev);
+ 
+ 	return 0;
+diff --git a/fthd_drv.h b/fthd_drv.h
+index bcb24b3..fce45fc 100644
+--- a/fthd_drv.h
++++ b/fthd_drv.h
+@@ -58,7 +58,6 @@ struct fthd_private {
+ 	struct v4l2_device v4l2_dev;
+ 	struct video_device *videodev;
+ 	struct mutex ioctl_lock;
+-	atomic_t users;
+ 	/* lock for synchronizing with irq/workqueue */
+ 	spinlock_t io_lock;
+ 
+diff --git a/fthd_v4l2.c b/fthd_v4l2.c
+index cd25d26..5843d42 100644
+--- a/fthd_v4l2.c
++++ b/fthd_v4l2.c
+@@ -466,35 +466,12 @@ static struct vb2_ops vb2_queue_ops = {
+ #endif
+ };
+ 
+-static int fthd_v4l2_open(struct file *filp)
+-{
+-	struct fthd_private *dev_priv = video_drvdata(filp);
+-	int ret;
+-
+-	ret = v4l2_fh_open(filp);
+-	if (!ret)
+-		atomic_inc(&dev_priv->users);
+-
+-	return ret;
+-}
+-
+-static int fthd_v4l2_release(struct file *filp)
+-{
+-	struct fthd_private *dev_priv = video_drvdata(filp);
+-	int ret;
+-
+-	ret = vb2_fop_release(filp);
+-	atomic_dec(&dev_priv->users);
+-
+-	return ret;
+-}
+-
+ static struct v4l2_file_operations fthd_vdev_fops = {
+ 	.owner          = THIS_MODULE,
+-	.open           = fthd_v4l2_open,
++	.open           = v4l2_fh_open,
+ 
+ 	.read		= vb2_fop_read,
+-	.release        = fthd_v4l2_release,
++	.release        = vb2_fop_release,
+ 	.poll           = vb2_fop_poll,
+ 	.mmap           = vb2_fop_mmap,
+ 	.unlocked_ioctl = video_ioctl2
+@@ -937,7 +914,6 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
+ 		ret = -ENOMEM;
+ 		goto fail;
+ 	}
+-	dev_priv->videodev = vdev;
+ 
+ 	q = &dev_priv->vb2_queue;
+ 	q->type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+@@ -955,8 +931,10 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
+ 	q->lock = &dev_priv->vb2_queue_lock;
+ 
+ 	ret = vb2_queue_init(q);
+-	if (ret)
++	if (ret) {
++		video_device_release(vdev);
+ 		goto fail;
++	}
+ 
+ 	v4l2_ctrl_handler_init(&dev_priv->v4l2_ctrl_handler, 7);
+ 	v4l2_ctrl_new_std(&dev_priv->v4l2_ctrl_handler, &fthd_ctrl_ops,
+@@ -978,8 +956,9 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
+ 
+ 	if (dev_priv->v4l2_ctrl_handler.error) {
+ 		pr_err("failed to setup control handlers\n");
+-		v4l2_ctrl_handler_free(&dev_priv->v4l2_ctrl_handler);
+-		goto fail;
++		ret = dev_priv->v4l2_ctrl_handler.error;
++		video_device_release(vdev);
++		goto fail_vdev;
+ 	}
+ #if LINUX_VERSION_CODE < KERNEL_VERSION(4,8,0)
+ 	dev_priv->alloc_ctx = vb2_dma_sg_init_ctx(&dev_priv->pdev->dev);
+@@ -998,12 +977,6 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
+ 	vdev->device_caps = V4L2_CAP_VIDEO_CAPTURE | V4L2_CAP_READWRITE |
+ 			    V4L2_CAP_STREAMING;
+ #endif
+-	video_set_drvdata(vdev, dev_priv);
+-	ret = video_register_device(vdev, VFL_TYPE_VIDEO, -1);
+-	if (ret) {
+-		video_device_release(vdev);
+-		goto fail_vdev;
+-	}
+ 	/* Default to the sensor's native resolution (detected at probe), or the
+ 	 * generic ceiling if detection didn't run. */
+ 	dev_priv->fmt.fmt.width  = dev_priv->sensor_width  ? : FTHD_MAX_WIDTH;
+@@ -1014,6 +987,14 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
+ 
+ 	fthd_v4l2_adjust_format(dev_priv, &dev_priv->fmt.fmt);
+ 
++	/* Programs may open it before this returns */
++	video_set_drvdata(vdev, dev_priv);
++	ret = video_register_device(vdev, VFL_TYPE_VIDEO, -1);
++	if (ret) {
++		video_device_release(vdev);
++		goto fail_vdev;
++	}
++	dev_priv->videodev = vdev;
+ 	return 0;
+ fail_vdev:
+ 	v4l2_ctrl_handler_free(&dev_priv->v4l2_ctrl_handler);
+@@ -1022,13 +1003,14 @@ fail:
+ 	return ret;
+ }
+ 
++/* The controls and dev_priv go with the last file, in fthd_release() */
+ void fthd_v4l2_unregister(struct fthd_private *dev_priv)
+ {
+-
+-	v4l2_ctrl_handler_free(&dev_priv->v4l2_ctrl_handler);
+ #if LINUX_VERSION_CODE < KERNEL_VERSION(4,8,0)
+ 	vb2_dma_sg_cleanup_ctx(dev_priv->alloc_ctx);
+ #endif
+-	video_unregister_device(dev_priv->videodev);
++	/* Not video_unregister_device(): that leaves the stream running until
++	 * the file is closed, and the chip is about to go. */
++	vb2_video_unregister_device(dev_priv->videodev);
+ 	v4l2_device_unregister(&dev_priv->v4l2_dev);
+ }

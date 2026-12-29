@@ -28,6 +28,8 @@
 #define VF_HDR_FIXED 56
 #define VF_MAX_BODY (256u << 20)
 #define VF_MAX_ATT  (64u << 20)
+extern uint64_t vf_max_atts;       /* all the attachments of a vault together: 512 MiB. More isn't written (vault_save) */
+extern uint64_t vf_max_read;       /* the largest file that is opened: 2 GiB. Until 0.8.10.5 nothing limited what was written, and one over 768 MiB wasn't opened again */
 
 enum { VS_PASSWORD = 1, VS_KEYFILE, VS_PASSKEY, VS_FIDO2, VS_RECOVERY, VS_SESSION };
 enum { VK_ARGON2ID = 1, VK_BLAKE2B = 2 };
@@ -39,6 +41,8 @@ enum {
     VF_EREADONLY = -9,     /* a last copy, or a file this version can't write back whole */
     VF_ECHANGED = -10,     /* an .lvault in a folder of the person's, changed by another program: nothing was written */
     VF_EEXIST = -12,       /* there is a vault already */
+    VF_ETOOBIG = -13,      /* what is to be saved couldn't be opened again: it isn't written */
+    VF_ERANDOM = -14,      /* the system gave no random bytes: no key, salt or nonce is made of what was in memory */
     VF_ENOTSAVED = -11,    /* its disk isn't there, or it can't be written now */
 };
 
@@ -106,12 +110,12 @@ int  vf_save(int dirfd, const char *name, VHeader *h, const uint8_t vk[32], cons
 /* Same but to an already open fd (exporting a copy): no .bak and no rename. */
 int  vf_write_fd(int fd, VHeader *h, const uint8_t vk[32], const uint8_t *plain, size_t plen, const VAttOut *atts, int natts);
 
-/* New header (random id). */
-void vf_header_new(VHeader *h);
+/* New header (random id). VF_ERANDOM: the system gave no random bytes, and it has none. */
+int  vf_header_new(VHeader *h);
 /* BLAKE2b-256 of a key file. */
 void vf_keyfile_hash(const uint8_t *data, size_t len, uint8_t out[32]);
 /* New recovery key: 40 Crockford base32 characters in 8 groups ("ABCDE-FGHJK-…"). */
-void vf_recovery_new(char out[48]);
+int  vf_recovery_new(char out[48]);                       /* -1: the system gave no random bytes, and out is empty */
 /* the 32 bytes a typed recovery key comes to, for a .kdbx (kways.h). 0, or -1: it isn't one */
 int  vf_recovery_secret(const char *typed, uint8_t out[32]);
 /* the same key as it is printed, however it was typed. 0, or -1 */

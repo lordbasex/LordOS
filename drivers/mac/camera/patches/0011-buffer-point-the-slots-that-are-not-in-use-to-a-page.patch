@@ -1,0 +1,89 @@
+From: LordOS
+Subject: buffer: point the slots that are not in use to a page of the driver's
+
+The chip's page table has no 'not present' mark, and a slot with 0 is page 0 of the computer's memory: every write out of a
+buffer went there.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_buffer.c | 37 +++++++++++++++++++++++++++++++------
+ fthd_drv.h    |  3 +++
+ 2 files changed, 34 insertions(+), 6 deletions(-)
+
+diff --git a/fthd_buffer.c b/fthd_buffer.c
+index 983dd18..1574a21 100644
+--- a/fthd_buffer.c
++++ b/fthd_buffer.c
+@@ -114,8 +114,8 @@ void iommu_free(struct fthd_private *dev_priv, struct iommu_obj *obj)
+ 	if (!obj)
+ 		return;
+ 	
+- 	for (i = obj->offset; i < obj->offset + obj->size; i++)
+-		FTHD_S2_REG_WRITE(0, 0x9000 + i * 4);
++	for (i = obj->offset; i < obj->offset + obj->size; i++)
++		FTHD_S2_REG_WRITE(dev_priv->iommu_scratch_dma >> 12, 0x9000 + i * 4);
+ 
+ 	release_resource(&obj->base);
+ 	kfree(obj);
+@@ -125,18 +125,43 @@ void iommu_free(struct fthd_private *dev_priv, struct iommu_obj *obj)
+ static void iommu_allocator_destroy(struct fthd_private *dev_priv)
+ {
+ 	kfree(dev_priv->iommu);
++	dev_priv->iommu = NULL;
+ }
+ 
+ int fthd_buffer_init(struct fthd_private *dev_priv)
+ {
+-	int i;
+-	for(i = 0; i < 0x1000; i++)
+-		FTHD_S2_REG_WRITE(0, 0x9000 + i * 4);
++	int i, ret;
++
++	ret = iommu_allocator_init(dev_priv);
++	if (ret)
++		return ret;
++
++	/*
++	 * The chip's page table has no "not present": a slot with 0 is page 0
++	 * of the computer's memory. A page of our own takes whatever the chip
++	 * writes where it shouldn't.
++	 */
++	dev_priv->iommu_scratch = dma_alloc_coherent(&dev_priv->pdev->dev, 4096,
++						     &dev_priv->iommu_scratch_dma, GFP_KERNEL);
++	if (!dev_priv->iommu_scratch) {
++		iommu_allocator_destroy(dev_priv);
++		return -ENOMEM;
++	}
+ 
+-	return iommu_allocator_init(dev_priv);
++	for (i = 0; i < 0x1000; i++)
++		FTHD_S2_REG_WRITE(dev_priv->iommu_scratch_dma >> 12, 0x9000 + i * 4);
++	return 0;
+ }
+ 
++/* Only when the chip can't write any more */
+ void fthd_buffer_exit(struct fthd_private *dev_priv)
+ {
++	int i;
++
++	for (i = 0; i < 0x1000; i++)
++		FTHD_S2_REG_WRITE(0, 0x9000 + i * 4);
++	dma_free_coherent(&dev_priv->pdev->dev, 4096, dev_priv->iommu_scratch,
++			  dev_priv->iommu_scratch_dma);
++	dev_priv->iommu_scratch = NULL;
+ 	iommu_allocator_destroy(dev_priv);
+ }
+diff --git a/fthd_drv.h b/fthd_drv.h
+index 65f9bb5..c2d22d4 100644
+--- a/fthd_drv.h
++++ b/fthd_drv.h
+@@ -86,6 +86,9 @@ struct fthd_private {
+ 	struct resource *mem;
+ 	/* Resource for managing IO mmu slots */
+ 	struct resource *iommu;
++	/* Where the slots that are not in use point to */
++	void *iommu_scratch;
++	dma_addr_t iommu_scratch_dma;
+ 	/* Every ISP memory object there is, so that none is left behind */
+ 	struct list_head mem_objs;
+ 	spinlock_t mem_lock;

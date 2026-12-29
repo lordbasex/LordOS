@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "”{name}” finns inte längre i papperskorgen.",
   "undo.partial": "Några av stegen var redan gjorda; inget skrevs över.",
   "kind.safe": "Kassaskåp",
-  "group.kind.safe": "Kassaskåp"
+  "group.kind.safe": "Kassaskåp",
+  "kind.vault": "Lösenordsvalv",
+  "group.kind.vault": "Lösenordsvalv"
 }

@@ -121,9 +121,14 @@
   "manage.restore": "Rejesha asili",
   "manage.share": "Shiriki toleo langu",
   "notify.body": "Fungua Duka ili kuyaona na kuyasakinisha unapotaka.",
+  "notify.clockTitle": "Angalia saa ya kompyuta hii",
+  "notify.dailyOff": "Unaweza kuizima katika {path}.",
+  "notify.dailyTitle": "LordOS hutafuta masasisho kila siku",
   "notify.lordosBody": "Ona kilicho kipya na usasishe kutoka Duka, bila kusakinisha upya.",
   "notify.lordosTitle": "LordOS {version} inapatikana",
   "notify.open": "Fungua Masasisho",
+  "notify.staleBody": "Hakuna ukaguzi kamili tangu: {date}. Baadhi ya vyanzo vya vifurushi havijibu, kwa hiyo masasisho yanaweza kukosekana, hata ya usalama. Angalia tena katika Duka ili kuona kinachoshindikana.",
+  "notify.staleTitle": "LordOS haiwezi kuangalia masasisho yote",
   "notify.title": {
     "one": "Sasisho {count} linapatikana",
     "other": "Masasisho {count} yanapatikana"
@@ -145,6 +150,7 @@
   },
   "phase.configure": "inasanidi",
   "phase.download": "inapakua",
+  "phase.driver": "inaandaa kiendeshi, inaweza kuchukua dakika kadhaa",
   "phase.index": "inaunda faharasa",
   "phase.lists": "inapakua orodha",
   "phase.remove": "inaondoa",
