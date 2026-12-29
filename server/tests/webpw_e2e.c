@@ -432,6 +432,7 @@ int main(int argc, char **argv) {
 
     /* a browser can't put the lock off */
     own("{\"op\":\"set-meta\",\"meta\":{\"autolock\":12,\"clip\":30}}");
+    own("{\"op\":\"list\"}");        /* the twelve seconds start here: on a busy disk saving that took nine of them */
     s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key);
     wait_sheet();
     run(5);
