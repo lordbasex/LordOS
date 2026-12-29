@@ -1,8 +1,8 @@
-# A safe's settings: one window (design)
+# A safe's settings: one window
 
-**Status: a design with mock-ups, not built, in no release. Asked for by the maintainer on 2026-12-28, who also chose the name (*Ajustes de la
-caja fuerte*), the look (a machine's settings in Machines) and approved that a safe may ask for the password and the security key together
-(U1). Each row of section 11 waits for its own yes.** Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
+**Status: the window is built, in development, in no release (section 16). Asked for by the maintainer on 2026-12-28, who also chose the name (*Ajustes de la
+caja fuerte*) and the look (a machine's settings in Machines), and approved U1, W1 to W7, W9, W10, U3 and U5 for safes. Not approved: W8, U2 and U4.**
+What needs a call that `lord-server` doesn't have yet isn't shown. Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
 
 What a safe is: [ENCRYPTED-DISKS.md](ENCRYPTED-DISKS.md) part A. How "password and key" works inside, and its rules: `UNLOCK-METHODS.md`, on the
 branch `design/backup-jobs-keys`. Safes that grow, *Make it smaller* and the rescue are on `feat/safes-grow` (#633); destroying one, on
@@ -97,17 +97,31 @@ it last opened the safe on this computer, or that it hasn't yet.
 | **Cambiar…** (password) | One sheet: the one of now, the new one twice. The new one is tried before the old one goes. Offers to update it in Passwords |
 | **Ver…** (key) | Rename (*Llave de casa*), when it was added, its PIN (section 6), the last time it opened it, *Quitar…* |
 | **Quitar…** | When it can't, the button is off and the reason is there, not in an error afterwards: *"No se puede: es lo único que la abre, además de la clave de recuperación. Agregá antes otra llave o una contraseña"* |
-| **Comprobar…** (recovery) | The person types the one on their paper. It is tried and nothing changes. The day is remembered |
-| **Reemplazar…** (recovery) | As today |
+| **Comprobar la que tengo…** (recovery) | The person types the one on their paper. It is tried and nothing changes. The day is remembered |
+| **Crear una nueva…** (recovery) | Who asks, and then why: section 4.3 |
 | **Guardar la contraseña en Contraseñas** | On or off, also after the safe was made. With *las dos juntas* its row says plainly what it costs: *mientras Contraseñas esté abierta, lo único que se te va a pedir es la llave: quien la tenga, entra*. With the key alone it isn't shown |
 
 With one key only, a box stays there: if it is lost, only the recovery key opens the safe.
 
 **Several passwords** are allowed today, for two people. They stay, with a name (*Contraseña de Ana*). Removing hers doesn't undo what she could copy.
 
+### 4.3 The recovery key
+
+A card of its own, asked for by the maintainer on 2026-12-28 so that replacing it is easy to find: when it was made, when it was last checked, and two buttons. The same in
+Passwords and Backups later, so its pieces are the SDK's and take their texts as arguments (`sdk/recoverykey.jsx`): the question, the new key with one group to type back, and the dates.
+
+*Crear una nueva…* asks for a way in (the recovery key too), and then **why**:
+
+- *La perdí*: a new one is made, and the old one stops working.
+- *Alguien puede tenerla*: the same, and then it says that it isn't enough. The old key opens an old copy of the file, and through it today's, because the inner key is the
+  same. So it offers to move everything to a new safe (U5); without that call it says what to do instead, and shows no button.
+
 ## 5. From one to another
 
 ### 5.1 The steps
+
+**As built, 4 and 5 are one step:** the last request asks for the new way, and that is the test, so it was being asked for twice in a row. The screen says why it is asked again. Another
+key that has to be there has a step of its own, with its name, and may be left out when another one opens the safe: then what it loses is said by name before the end.
 
 Every assistant has the same five, less the ones it doesn't need. The maintainer's case, from the key alone to both:
 
@@ -301,7 +315,7 @@ and "both" for vaults. This document follows the later rule (compatible, always)
 
 ## 11. Approvals this needs
 
-**Approved already:** U1, password and key together in safes (2026-12-28). Destroying (2026-12-27).
+**Approved (2026-12-28), for safes:** U1, W1 to W7, W9, W10, U3 and U5. **Not:** W8. Destroying was approved on 2026-12-27.
 
 | | What | The reason, in one line | Exactly | Without it |
 |---|---|---|---|---|
@@ -382,3 +396,28 @@ which encrypts nothing. Every name, date and number is made up. Off screen, Span
 - That making a safe bigger than its first maximum is possible with ext4 (W8).
 - What a released LordOS does with the combined way: `UNLOCK-METHODS.md` 13.
 - Whether four choices are clear. If they aren't, "either" is the one to fold under "password" or "key" as *"y también…"*.
+
+## 16. As built
+
+| Piece | Where |
+|---|---|
+| The rules: what a safe needs, what each change adds and takes off and in which order, what a power cut leaves, what confirms each step | `sdk/safesettingsmodel.js` (`tests/safe_settings_model_test.mjs`) |
+| The calls, with the optional ones; which this `lord-server` has | `sdk/safenative.js` (`safeCan`) |
+| Asking, who may, opening the window | `sdk/safe.js` (`openSafeSettings`, `safeChangeable`, `CHANGES`) |
+| The window | `apps/safe-settings/`: `index.jsx`, a file for each section, `guided.jsx` and `checks.jsx` for what needs the optional calls, `assistant.jsx` and `sheets.jsx` for without them |
+| The look | `sdk/settingskit.jsx`, which Machines uses too |
+| Its glyphs | `assets/safes/symbols/`, drawn for LordOS |
+| The recovery key's pieces | `sdk/recoverykey.jsx` |
+
+- **Two paths.** Without `begin`, each request takes its own confirmation, and the choice *Las dos juntas* isn't there. With it, one confirmation serves for the whole change, 5 minutes at most; only
+  its last minute is said. Closing the sheet or the window in the middle takes off what the change had added.
+- **A recovery key made in a change that is then cancelled opens nothing.** The window says so, or the person would keep a paper that is no use.
+- **Only at this computer.** While somebody is at the remote desktop or the session is shared, the window opens, says why and lets nothing of sections 4 and 5, nor the closing rules, be
+  changed. Opening, closing and using a safe stay as they were. This is refused in the desktop's code; `lord-server` refuses it too from the version that has the optional calls.
+- **Its file** is renamed and moved with Files' code, never over another one. After a rename, Passwords still opens the safe but its own list doesn't find the item by the row (section 2.5).
+- A theme that draws its own Files (Luna) has neither the sidebar's menu nor the **i**: the menu of the safe's file opens the window.
+- *Achicar…* is there only where safes grow (`safesGrow`), and *Destruir…* isn't there yet.
+
+**Checked over a stand-in that encrypts nothing** (`tests/app_scene_headless.sh safe_settings_scene`): every change made from the window with the calls of 0.8.10.5, and with the optional ones
+(`SAFE_CALLS=next`), each change refused to a remote viewer and to an AI agent, and every text whole. **Not checked:** the optional calls with the real `lord-server`, which is being written, and a
+real security key.

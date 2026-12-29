@@ -16,7 +16,7 @@ import { Assistant } from './assistant.jsx';
 import { Guided, GuidedPassword, GuidedPin, UndoChange } from './guided.jsx';
 import { CheckRecovery, Keep, CheckSafe, Renew, KeyPin } from './checks.jsx';
 
-export const Icon = () => <SafeIcon size={64} />;
+export const Icon = ({ size = 64 }) => <SafeIcon size={size} />;
 const ICONS = { ways: 'key', closing: 'clock', file: 'file', care: 'care' };
 
 // is this computer's own person at it? asked again while the window is up: a viewer comes and goes

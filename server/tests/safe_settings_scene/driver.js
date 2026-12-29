@@ -346,8 +346,8 @@
     // the i: the "i" by itself, at the start of the status bar
     sdk.wm.focus(files.id);
     await sleep(300);
-    await press(last('i', true), 0, 900);
-    step('the i of the status bar opens the same one', settingsWindows().length === 1);
+    if (!OWN_SIDE) await press(last('i', true), 0, 900);
+    step('the i of the status bar opens the same one (not in a theme with its own Files)', OWN_SIDE || settingsWindows().length === 1);
     for (const w of sdk.windows.get().filter((x) => x.app === 'files')) sdk.wm.close(w.id, true);
 
     // ---- keys and password ----

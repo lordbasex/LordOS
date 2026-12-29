@@ -4,7 +4,7 @@
   "errors.fileshare.passwordFailed": [["ponela", "ponla"]],
   "safes.left.sleep": [["está suspendida", "está suspendido"]],
   "safes.place.network": [["conectado a ella", "conectado a él"]],
-  "safes.recovery.left.old": [["Anotá", "Apunta"], ["prueba reemplazarla", "prueba a reemplazarla"]],
+  "safes.recovery.left.old": [["prueba reemplazarla", "prueba a reemplazarla"]],
   "disks.apply.confirmDetail": [["el ordenador enchufada y no la apagues", "el ordenador enchufado y no lo apagues"]],
   "imager.tip.device.text": [["el ordenador para la que es", "el ordenador para el que es"]],
   "machines.cfg.keepAwake": [["despierta", "despierto"]],
@@ -66,5 +66,18 @@
   "passwords.file.waysLost": [["Agregalas", "Añádelas"]],
   "passwords.file.differs": [["no quedó de todos modos", "no ha quedado igual"]],
   "passwords.file.err.different": [["no quedó de todos modos", "no ha quedado igual"]],
-  "passwords.err.fido-failed": [["Desenchufala", "Desenchúfala"]]
+  "passwords.err.fido-failed": [["Desenchufala", "Desenchúfala"]],
+  "safes.cfg.password.onceWhy": [["recién entonces", "solo entonces"]],
+  "safes.cfg.pin.how": [["Recién cuando eso se probó", "Solo cuando se haya probado"]],
+  "safes.cfg.pin.onceWhy": [["recién entonces", "solo entonces"]],
+  "safes.cfg.remove.try": [["recién entonces", "solo entonces"]],
+  "safes.cfg.copies.lost": [["no alcanza con", "no basta con"], ["pasa todo ahí", "pasa todo allí"]],
+  "safes.cfg.password.spare": [["Alcanza con", "Basta con"]],
+  "safes.cfg.afarWhy": [["Desde ahí aun así la puedes", "Desde allí la puedes"]],
+  "safes.cfg.renew.keep": [["con todo adentro", "con todo dentro"], ["fíjate que esté todo", "comprueba que esté todo"]],
+  "safes.cfg.recovery.type": [["si te olvidas la contraseña", "si olvidas la contraseña"]],
+  "safes.cfg.recovery.seenRenew": [["un respaldo", "una copia de seguridad"]],
+  "safes.cfg.recovery.seenAlone": [["un respaldo", "una copia de seguridad"]],
+  "safes.err.full": [["no hay lugar para", "no hay sitio para"]],
+  "safes.cfg.finish.why": [["recién cuando lo nuevo abrió", "solo cuando lo nuevo ha abierto"]]
 }

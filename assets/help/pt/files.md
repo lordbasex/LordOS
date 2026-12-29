@@ -49,6 +49,14 @@ use **Cofres** no Senhas.
   bloqueada ou depois de um tempo sem uso.
 - Enquanto está aberto, os programas que você usa podem lê-lo como qualquer outro disco.
 - Feche-o antes de um backup: um cofre aberto não é copiado.
+- **Ajustes do cofre…**, no menu de um cofre ou com o **i** embaixo da janela dele, é onde você muda com o que ele abre (a senha, a
+  chave de segurança ou qualquer uma das duas), quando ele fecha, o nome e o lugar. Sempre é pedido que você o abra antes, e o que
+  havia só é removido no fim, quando o novo já abriu o cofre.
+- **Perdeu a chave de recuperação?** Em Ajustes do cofre → Chaves e senha → **Criar uma nova…**. A antiga deixa de funcionar. Se
+  alguém pode estar com ela, isso não basta: ela ainda abre cópias anteriores do arquivo, então passe tudo para um cofre novo.
+- O que abre um cofre só é mudado no próprio computador, não de um desktop remoto.
+- Uma chave que ganhou um PIN depois continua abrindo o cofre só com um toque. Para mudar isso: Ajustes do cofre → a chave →
+  **Pedir também o PIN…**. Se um programa apaga uma chave, ela passa a ser outra: não abre mais nada de antes.
 
 ## Atalhos
 

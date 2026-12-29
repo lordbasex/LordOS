@@ -50,6 +50,14 @@ fuerte…**, o entra en **Cajas fuertes**, en Contraseñas.
   pantalla o después de un tiempo sin uso.
 - Mientras está abierta, los programas que usas la pueden leer como a cualquier otro disco.
 - Ciérrala antes de una copia de seguridad: una caja abierta no se copia.
+- **Ajustes de la caja fuerte…**, en el menú de una caja o con la **i** de abajo de su ventana, es donde cambias con qué se abre (la
+  contraseña, la llave de seguridad o cualquiera de las dos), cuándo se cierra, su nombre y su lugar. Siempre se te pide abrirla
+  antes, y lo de antes se quita al final, cuando lo nuevo ya la abrió.
+- **¿Perdiste la clave de recuperación?** En Ajustes de la caja fuerte → Llaves y contraseña → **Crear una nueva…**. La vieja deja de
+  funcionar. Si alguien puede tenerla, falta algo más: todavía abre copias anteriores del archivo, así que pasa todo a una caja nueva.
+- Con qué se abre una caja se cambia solo en este ordenador, no desde un escritorio remoto.
+- Una llave a la que le pusiste un PIN después sigue abriendo la caja con solo tocarla. Para cambiarlo: Ajustes de la caja fuerte →
+  la llave → **Pedir también su PIN…**. Si un programa borra una llave, pasa a ser otra: ya no abre nada de lo de antes.
 
 ## Atajos
 

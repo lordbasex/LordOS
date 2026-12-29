@@ -12,6 +12,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **A safe's settings, in one window** (docs/SAFE-SETTINGS.md). *Safe Settings…*, in the menu of a safe in Files, with the **i** in the status bar inside an open one, and in Passwords → Safes. It takes the place of
+  *Ways to Open…* and *When It Closes…*, and looks like a machine's settings in Machines.
+  - **Keys and password.** What is needed to open it: the password, a security key, or either one. Changing from one to another is step by step: what is new is added first, and what there was is taken off last, once what stays has
+    opened the safe. Each step says what opens it if the power goes at that moment. Every password and key shows its name and the day it was added, and why one can't be removed is said before it is tried.
+  - **Change the password** in one sheet, with the new one typed once more before the old one goes. **Ask for its PIN too**, for a key that was added before it had one.
+  - **Replacing the recovery key is easy to find:** *Make a New One…* asks why. If it was lost, the old one stops working and that is all. If somebody may have it, the window says what is still missing: the old one opens older copies of the file,
+    and with them today's safe.
+  - **When it closes** changes with Save and not at each press. **File and space:** its name and its place, changed with the safe closed, never over another file. **Copies and care:** whether Backups has it, the last copy, and
+    whether there are some from before the last change, which open with what opened it then.
+  - **Only the person, and only at this computer:** what opens a safe and when it closes can't be changed by an AI agent, from a remote desktop or while the session is shared. The window says why. Opening, closing and using a safe
+    from a remote desktop are as before.
+  - **Written, and not shown until `lord-server` has the calls:** the password and the key together, one confirmation for a whole change, trying the recovery key, naming a key later, keeping the password in Passwords at any time, closing when the key is
+    taken out, checking a safe, moving everything to a new one, and the key's own PIN. Tried only over a stand-in.
 - **Safes grow with what they hold, and can be made smaller or rescued** (docs/ENCRYPTED-DISKS.md). In 0.8.10.5-beta a safe's file has its whole maximum length from the start,
   and on FAT32 and exFAT, as most USB sticks come, it also takes all of that space.
   - **Growing and Make It Smaller are built and turned off.** Until the forty power cuts by hand of docs/ENCRYPTED-DISKS.md 18.10 are done, a new safe is made as in 0.8.10.5-beta, with its whole length from the start, and

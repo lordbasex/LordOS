@@ -48,6 +48,14 @@ Passwords.
   after a time without use.
 - While it is open, the programs you run can read it like any other disk.
 - Close it before a backup: an open safe isn't copied.
+- **Safe Settings…**, in the menu of a safe or with the **i** at the bottom of its window, is where you change what opens it (the
+  password, the security key or either one), when it closes, its name and its place. You are always asked to open it first, and what
+  was there is removed last, once the new way has opened it.
+- **Lost the recovery key?** In Safe Settings → Keys and password → **Make a New One…**. The old one stops working. If somebody may
+  have it, that isn't enough: it still opens older copies of the file, so move everything to a new safe.
+- What opens a safe is changed only at the computer itself, not from a remote desktop.
+- A key that you gave a PIN later still opens the safe with a touch alone. To change that: Safe Settings → the key → **Ask for Its
+  PIN Too…**. If a program resets a key, it is another key: it no longer opens anything from before.
 
 ## Shortcuts
 
