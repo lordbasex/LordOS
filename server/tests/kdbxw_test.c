@@ -319,7 +319,23 @@ static void test_loose(void) {
         ok(!kdbxw_equal(&d, &b, where, sizeof where) && !kdbxw_equal(&b, &d, where, sizeof where), "and a missing one");
         b.nbins = 3;
         /* into a document that has one of them: once */
-        ok(!kdbxw_new(&c, "c", 1) && kdbxw_bin(&c, (const uint8_t *)"loose", 5, 0) == 0 && !kdbxw_loose_into(&c, &b) && !kdbxw_loose_into(&c, &b) && c.nbins == 2 && c.bins[0].loose && c.bins[1].loose, "joined once");
+        ok(!kdbxw_new(&c, "c", 1) && kdbxw_bin(&c, (const uint8_t *)"loose", 5, 0) == 0 && !kdbxw_loose_into(&c, &b) && !kdbxw_loose_into(&c, &b) && c.nbins == 2 && !c.bins[0].loose && c.bins[1].loose, "joined once, and one of ours stays ours");
+        kdbxw_free(&c);
+        int full = !kdbxw_new(&c, "c", 1);          /* a file can bring as many as there can be, and they don't take minutes */
+        clock_t t0 = clock();
+        KdbxDoc m = { 0 };
+        full = full && !kdbxw_new(&m, "m", 1);
+        for (int i = 0; full && i < 200000; i++) {
+            KdbxDoc *x = i & 1 ? &c : &m;
+            int k = bin_push(x, sm_alloc(4), 4, 0);
+            full = k >= 0;
+            if (full) { memcpy(x->bins[k].data, &i, 4); x->bins[k].loose = 1; }
+        }
+        ok(full && c.nbins == MAX_BINS && kdbxw_loose_into(&c, &m), "as many as there can be, and no room for more");
+        for (int i = 0; i < m.nbins; i++) memcpy(m.bins[i].data, c.bins[MAX_BINS - 1 - i].data, 4);
+        ok(!kdbxw_loose_into(&c, &m) && c.nbins == MAX_BINS, "the same ones the other way round");
+        ok((double)(clock() - t0) / CLOCKS_PER_SEC < 20, "soon");
+        kdbxw_free(&m);
         /* an entry uses it, and later doesn't */
         e = xml_child(kdbxw_top(&b), "Entry");
         ok(!kdbxw_attach(&b, e, "x", (const uint8_t *)"loose", 5, 0) && b.nbins == 3 && kdbxw_detach(e, "x") && kdbxw_equal(&d, &b, NULL, 0), "used for a while");

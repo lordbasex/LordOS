@@ -451,6 +451,21 @@ static void of_nobody(void) {
     ok(n == 3 && seen == 7, "the three are in the file");
     kdbxw_free(&d);
     end(&w);
+    /* one that nobody uses there and an item uses here: here it is that item's, and it goes with it */
+    start(&w);
+    for (int k = 0; k < 2; k++) {
+        XNode *e = entry(&w.t, 1);
+        int b = kdbxw_bin(&w.o, (const uint8_t *)"both", 4, 0);
+        w.o.bins[b].loose = 1;
+        if (!k) ok(!kdbxw_attach(&w.t, e, "both", (const uint8_t *)"both", 4, 0) && !merge(&w, &w.b), "merged");
+        else ok(kdbxw_detach(entry(&w.t, 1), "both"), "taken off");
+    }
+    copy_doc(&w.t, &d);
+    n = 0;
+    for (int i = 0; i < d.nbins; i++) n += d.bins[i].loose;
+    ok(!n, "and it is gone");
+    kdbxw_free(&d);
+    end(&w);
 }
 
 /* no memory, at each step. Enough items for the lists to have to grow */

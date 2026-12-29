@@ -2426,10 +2426,27 @@ static void test_v3(void) {
     vault_lock(V);
     mark(f, h2, &t2);
     ok(!memcmp(h1, h2, 32) && !memcmp(&t1, &t2, sizeof t1), "opening it writes nothing");
+    /* what other programs leave beside it isn't ours */
+    static const char *const beside[] = { "i.kdbx.lock", "i.kdbx.tmp", "i.kdbx.Ab12Cd", ".i.kdbx.lock", "i.old.kdbx" };
+    char side[5][PATH_MAX + 64];
+    uint8_t sh[5][32];
+    struct timespec st[5];
+    for (int i = 0; i < 5; i++) {
+        snprintf(side[i], sizeof side[i], "%.*s%s", (int)(strrchr(f, '/') + 1 - f), f, beside[i]);
+        int fd = open(side[i], O_WRONLY | O_CREAT | O_EXCL, 0600);
+        ok(fd >= 0 && write(fd, side[i], strlen(side[i])) > 0, "left by another program");
+        close(fd);
+        mark(side[i], sh[i], &st[i]);
+    }
     unlock_old();
     ok(save_t("two") && version_of_file(f) == 31 && has_title("one") && has_title("two"), "saved, it is 3.1");
     vault_lock(V);
     ok(good_(unlock_old()) && has_title("one") && has_title("two"), "and it opens");
+    for (int i = 0; i < 5; i++) {
+        mark(side[i], h2, &t2);
+        ok(!memcmp(sh[i], h2, 32) && !memcmp(&st[i], &t2, sizeof t2), "and it is as it was");
+        unlink(side[i]);
+    }
     mark(f, h1, &t1);
     /* what 3.1 has no place for is said, and nothing is changed */
     plugged = 1;

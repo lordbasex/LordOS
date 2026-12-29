@@ -57,7 +57,9 @@ O Senhas pode guardar o cofre em um arquivo `.kdbx` padrão, na pasta que você 
 - **Se o disco não está conectado**, ele avisa, e as suas mudanças esperam aqui, cifradas.
 - **Nenhum outro app do LordOS pode tocar no arquivo,** e os apps Flatpak não podem abrir a pasta onde ele está, então um que a sincroniza o deixa de fora. O melhor é uma pasta só para o cofre. Os outros programas de Linux que você executa podem lê-lo ou apagá-lo, como qualquer arquivo seu; sem a sua senha, não conseguem abri-lo.
 
-Os arquivos novos são KDBX 4.1 com AES-256 e Argon2id. Nos nossos testes a ferramenta de linha de comando de outro gerenciador de senhas os abriu, alterou e salvou; ainda não foi testada a janela de nenhum programa, nenhum app de celular nem uma chave de segurança real.
+Os arquivos novos são KDBX 4.1 com AES-256 e Argon2id. Nos nossos testes, outros quatro programas e bibliotecas os abriram, alteraram e salvaram. Ainda não foi testado nenhum app de celular nem uma chave de segurança real.
+
+**Um arquivo que você já tem continua como está** (0.8.10.6, em desenvolvimento). Ele mantém a versão, a criptografia e o que outros programas guardaram nele; mudar uma coisa em um item não toca no resto, nem nos códigos de dois fatores. Na 0.8.10.5, qualquer mudança em um item podia deixar o código dele em uma forma que alguns programas não mostram; a 0.8.10.6 o devolve ao lugar sozinha. [O que funciona com cada programa, e o que não funciona](https://github.com/lordbasex/LordOS/blob/main/docs/PASSWORDS-COMPAT.md).
 
 As chaves privadas do E-mail ficam em um cofre pequeno próprio do LordOS, então não estão no `.kdbx`: se você levar só esse arquivo para outro computador, exporte essas chaves à parte.
 
@@ -118,7 +120,7 @@ Desde a 0.8.10, a maioria dos campos de senha do LordOS são *campos secretos*: 
 - **Chaves de segurança reais não foram testadas.** O caminho FIDO2 foi testado só contra um autenticador em software. Chaves que verificam apenas com leitor de digital embutido, e o protocolo de PIN 2, mais novo, não são suportados.
 - **O Secret Service é mínimo:** uma coleção, sem regras de acesso por app, sem avisos de exclusão.
 - **A grande área de trabalho do Argon2 não pode ser travada na memória** com o limite padrão do Debian; ela é excluída dos dumps e apagada após cada uso.
-- **Algumas variantes de KDBX não são suportadas** (Twofish e Argon2 versão 0x10).
+- **Algumas variantes de KDBX não são suportadas:** Argon2 versão 0x10, o formato antigo `.kdb` e os arquivos que precisam de uma chave de segurança configurada em outro gerenciador de senhas. Twofish funciona a partir da 0.8.10.6, em desenvolvimento.
 
 ## Leia o código
 

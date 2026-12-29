@@ -463,14 +463,27 @@ static int find_loose(KdbxDoc *d) {
     sm_free(used);
     return 0;
 }
+static int bin_cmp(const void *a, const void *b) {
+    const KdbxBin *p = a, *q = b;
+    return p->len != q->len ? (p->len < q->len ? -1 : 1) : p->flags != q->flags ? p->flags - q->flags : memcmp(p->data, q->data, p->len);
+}
 int kdbxw_loose_into(KdbxDoc *d, const KdbxDoc *src) {
-    for (int i = 0; i < src->nbins; i++) if (src->bins[i].loose) {
+    int n = d->nbins, any = 0, bad = 0;
+    for (int i = 0; i < src->nbins; i++) any |= src->bins[i].loose;
+    if (!any) return 0;
+    KdbxBin *have = sm_alloc(sizeof *have * (size_t)(n + 1));      /* what d has, in order: a file can bring many thousands */
+    if (!have) return -1;
+    if (n) { memcpy(have, d->bins, sizeof *have * (size_t)n); qsort(have, (size_t)n, sizeof *have, bin_cmp); }
+    for (int i = 0; i < src->nbins && !bad; i++) if (src->bins[i].loose) {
         const KdbxBin *b = &src->bins[i];
-        int k = kdbxw_bin(d, b->data, b->len, b->flags & 1);
-        if (k < 0) return -1;
-        d->bins[k].loose = 1;
+        if (n && bsearch(b, have, (size_t)n, sizeof *have, bin_cmp)) continue;      /* it is there, for an entry or for nobody */
+        uint8_t *c = sm_alloc(b->len ? b->len : 1);
+        if (c && b->len) memcpy(c, b->data, b->len);
+        int k = bin_push(d, c, b->len, b->flags);
+        if (k < 0) bad = 1; else d->bins[k].loose = 1;
     }
-    return 0;
+    sm_free(have);
+    return bad ? -1 : 0;
 }
 /* the next one no entry uses, from i on; nbins if there is none */
 static int next_loose(const KdbxDoc *d, const uint8_t *used, int i) {
