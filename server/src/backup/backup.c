@@ -134,7 +134,7 @@ typedef struct { uint8_t key[BKC_KEY], run[BKC_KEY], chk[BKC_KEY]; char pass[256
 static Secret secrets[DESTS_MAX + 32];      /* 32: removed ones that somebody still holds */
 static char secret_used[DESTS_MAX + 32];
 
-typedef struct { int is, ours, open; dev_t dev; ino_t ino; struct timespec t, dam; } SealedRead;
+typedef struct { int is, ours, open, stuck; dev_t dev; ino_t ino; struct timespec t, dam; double used; } SealedRead;       /* stuck: one of them isn't whole or can't be read: that may change without anything going in or out */
 #define DAMAGED_SHOWN 20                   /* damaged backups named in the status */
 
 /* A destination: a job on a disk */
@@ -169,9 +169,10 @@ typedef struct Dest {
         char (*ids)[BK_ID_LEN], real[PATH_MAX];     /* the backups, oldest first, and their folder's real path */
         double used;                        /* keyed: what its folder takes */
         int nothers;                        /* keyed: backups there that no computer of the set signed */
+        int unread;                         /* keyed: the ones that can't be read now, nobody knows whose: no room is freed meanwhile */
         int ndamaged;                       /* keyed: the ones that aren't whole. While there is one no room is freed there */
         char damaged[DAMAGED_SHOWN][BK_ID_LEN];
-        uint32_t opens;                     /* of those, by their bits, the ones that something can still be restored of */
+        uint8_t left[DAMAGED_SHOWN];        /* what is left of each one of those (bst_left) */
         int newer;                          /* keyed: made by a LordOS that this one doesn't know yet: no room is freed there either */
         int replaced;                       /* keyed: "later" is one that this computer replaced: its copy was damaged, and there is no other one */
         int older;                          /* keyed: a set from before that may be one that was replaced here (bko_look's doubt) */
@@ -917,7 +918,7 @@ static char (*list_of(const char *machine, int *n))[BK_ID_LEN] {
 
 /* the same of a folder whose backups open with a key set: the ones that a computer of the set signed, when this one knows which they are; else what the names say,
  * which is only shown. -1: it can't be read, and what was known stays */
-static char (*list_sealed(const Dest *d, int fd, int *n, int *others, int *ndam, char (*dam)[BK_ID_LEN], uint32_t *opens, int *newer))[BK_ID_LEN] {
+static char (*list_sealed(const Dest *d, int fd, int *n, int *others, int *ndam, char (*dam)[BK_ID_LEN], uint8_t *left, int *newer, int *unread))[BK_ID_LEN] {
     char (*ids)[BK_ID_LEN] = malloc(BK_MAX_SNAPS * sizeof *ids);
     BkoUse *u = bko_use(d->keys, d->folder, NULL, BKO_TO_LIST);
     if (!u) u = bko_use(d->keys, d->folder, NULL, BKO_OPENED);
@@ -928,9 +929,8 @@ static char (*list_sealed(const Dest *d, int fd, int *n, int *others, int *ndam,
     if (ndam) {
         const BkSealed any = { .state = d->kstate };
         int in_others;
-        *ndam = bst_damaged(fd, &any, dam, DAMAGED_SHOWN, newer, &in_others);
-        *opens = 0;
-        for (int i = 0; i < *ndam; i++) *opens |= (uint32_t)bst_opens(fd, u ? &u->k : NULL, dam[i]) << i;
+        *ndam = bst_damaged(fd, &any, dam, DAMAGED_SHOWN, newer, unread, &in_others);
+        for (int i = 0; i < *ndam; i++) left[i] = (uint8_t)bst_left(fd, u ? &u->k : NULL, dam[i]);
         if (u) *others -= in_others < *others ? in_others : *others;
     }
     free(all);
@@ -944,14 +944,14 @@ static char (*list_now(const Dest *d, const char *at, int *n))[BK_ID_LEN] {
     char p[BK_AT];
     if (!keyed(d)) return list_of(at, n);
     *n = 0;
-    char (*ids)[BK_ID_LEN] = (fd = bk_open(at, 0, p)) >= 0 ? list_sealed(d, fd, n, &others, NULL, NULL, NULL, NULL) : NULL;
+    char (*ids)[BK_ID_LEN] = (fd = bk_open(at, 0, p)) >= 0 ? list_sealed(d, fd, n, &others, NULL, NULL, NULL, NULL, NULL) : NULL;
     if (fd >= 0) close(fd);
     return ids;
 }
 
 /* The rest of a look at one of those: its list, what it takes, and its key set, which is put there again when it changed here since (a change of how
  * they open gets to each disk like this; never over one that another computer changed: that one is told, and only opening it says whose it is) */
-typedef struct { char (*ids)[BK_ID_LEN]; int n, others, same, older, ndamaged, newer, replaced; char damaged[DAMAGED_SHOWN][BK_ID_LEN]; uint32_t opens; double used; BkjFound later; const char *why; SealedRead read; } Sealed;
+typedef struct { char (*ids)[BK_ID_LEN]; int n, others, same, older, ndamaged, newer, unread, replaced; char damaged[DAMAGED_SHOWN][BK_ID_LEN]; uint8_t left[DAMAGED_SHOWN]; double used; BkjFound later; const char *why; SealedRead read; } Sealed;
 /* (without mu: nothing of its settings is read here. writes: this computer writes there, asked with mu right before) */
 static void look_sealed(Dest *d, int fd, int writes, const SealedRead *was, Sealed *o) {
     BkfSet v[BKF_FILES];
@@ -990,12 +990,15 @@ static void look_sealed(Dest *d, int fd, int writes, const SealedRead *was, Seal
     if (b >= 0 && !fstat(b, &st)) { q->is = 1; q->dev = st.st_dev; q->ino = st.st_ino; q->t = st.st_mtim; }
     if (b >= 0) close(b);
     char dam[PATH_MAX + 16];
-    snprintf(dam, sizeof dam, "%s/damaged", d->kstate);
+    snprintf(dam, sizeof dam, "%s/stuck", d->kstate);
     if (!lstat(dam, &st)) q->dam = st.st_mtim;
     o->same = q->is && was->is && was->ours == q->ours && was->open == q->open && was->dev == q->dev && was->ino == q->ino && was->t.tv_sec == q->t.tv_sec && was->t.tv_nsec == q->t.tv_nsec && was->dam.tv_sec == q->dam.tv_sec && was->dam.tv_nsec == q->dam.tv_nsec;
+    int only = o->same && was->stuck;       /* those are looked at again, and what the folder takes hasn't changed */
+    if (only) o->same = 0;
     if (o->same) return;
-    o->ids = list_sealed(d, fd, &o->n, &o->others, &o->ndamaged, o->damaged, &o->opens, &o->newer);
-    o->used = (double)bst_used(fd);
+    o->ids = list_sealed(d, fd, &o->n, &o->others, &o->ndamaged, o->damaged, o->left, &o->newer, &o->unread);
+    q->stuck = o->ndamaged || o->unread;
+    q->used = o->used = only ? was->used : (double)bst_used(fd);
     if (o->n < 0) { o->n = 0; if (!o->why) o->why = "backup.readFailed"; }
 }
 
@@ -1118,9 +1121,10 @@ static void *look_main(void *arg) {
             d->disk.replaced = k.replaced;
             if (keys_now(d)) { news = 1; wake(); look(d); }         /* what couldn't be read before was read by this look (bko_unread): it goes on, and it is looked at with it */
             if (!k.same) {
-                news |= d->disk.used != k.used || d->disk.nothers != k.others || d->disk.newer != k.newer || d->disk.ndamaged != k.ndamaged || d->disk.opens != k.opens || memcmp(d->disk.damaged, k.damaged, sizeof k.damaged);
+                news |= d->disk.used != k.used || d->disk.nothers != k.others || d->disk.newer != k.newer || d->disk.ndamaged != k.ndamaged || d->disk.unread != k.unread || memcmp(d->disk.left, k.left, sizeof k.left) || memcmp(d->disk.damaged, k.damaged, sizeof k.damaged);
                 d->disk.ndamaged = k.ndamaged;
-                d->disk.opens = k.opens;
+                memcpy(d->disk.left, k.left, sizeof k.left);
+                d->disk.unread = k.unread;
                 d->disk.newer = k.newer;
                 memcpy(d->disk.damaged, k.damaged, sizeof k.damaged);
                 d->disk.used = k.used;
@@ -2599,6 +2603,7 @@ static void add_ways(Text *t, const BkjFound *f) {
     add(t, "]}");
 }
 
+static const char *const what_left[] = { [BST_NONE] = "none", [BST_SOME] = "some", [BST_ELSEWHERE] = "elsewhere", [BST_UNKNOWN] = "unknown" };
 static void add_dest(Text *t, const Dest *d, time_t now, int names) {
     const char *why, *st = shown(d, now, &why);
     int k = d->disk.known, here = k == 2 && d->disk.avail;
@@ -2612,8 +2617,8 @@ static void add_dest(Text *t, const Dest *d, time_t now, int names) {
     add(t, ",\"stopping\":%s", tf(stopping(d)));
     if (keyed(d)) {
         const BkjFound *l = &d->disk.later;
-        add(t, ",\"keys\":\"%s\",\"used\":%.0f,\"others\":%d,\"newer\":%d,\"replaced\":%s,\"older\":%s,\"damaged\":[", d->keys, here ? d->disk.used : -1, here ? d->disk.nothers : 0, here ? d->disk.newer : 0, tf(here && d->disk.replaced), tf(here && d->disk.older));
-        for (int i = 0; here && i < d->disk.ndamaged; i++) add(t, "%s{\"id\":\"%s\",\"readable\":%s}", i ? "," : "", d->disk.damaged[i], d->disk.opens >> i & 1 ? "true" : "false");
+        add(t, ",\"keys\":\"%s\",\"used\":%.0f,\"others\":%d,\"newer\":%d,\"unread\":%d,\"replaced\":%s,\"older\":%s,\"damaged\":[", d->keys, here ? d->disk.used : -1, here ? d->disk.nothers : 0, here ? d->disk.newer : 0, here ? d->disk.unread : 0, tf(here && d->disk.replaced), tf(here && d->disk.older));
+        for (int i = 0; here && i < d->disk.ndamaged; i++) add(t, "%s{\"id\":\"%s\",\"left\":\"%s\"}", i ? "," : "", d->disk.damaged[i], what_left[d->disk.left[i]]);
         add(t, "],\"later\":");
         if (!here || !l->set[0]) add(t, "null");
         else add_ways(t, l);
@@ -3537,7 +3542,17 @@ int backup_restore(const char *id, const char *rel, int replace, const char *suf
 }
 
 int backup_delete(const char *id, char *err, size_t n) { return backup_delete_at(NULL, id, err, n); }
+/* with mu: why the backup id of a folder that opens with a key set isn't deleted, as far as is known; NULL: it is asked for. Only one that a computer of the set made, or
+ * one that is broken for everybody: not one of a newer LordOS, nor another computer's, nor one that can't be read now. (bst_delete looks at it again) */
+static const char *not_deleted(const Dest *d, const char *id) {
+    if (!keyed(d) || d->disk.known < 2 || !d->disk.avail) return NULL;
+    for (int i = 0; i < d->disk.n; i++) if (!strcmp(d->disk.ids[i], id)) return NULL;
+    for (int i = 0; i < d->disk.ndamaged; i++)
+        if (!strcmp(d->disk.damaged[i], id)) return d->disk.left[i] == BST_NONE || d->disk.left[i] == BST_SOME ? NULL : "backup.deleteNotKnown";
+    return d->disk.newer || d->disk.nothers || d->disk.unread ? "backup.deleteNotKnown" : "backup.noSuchBackup";
+}
 int backup_delete_at(const BkAt *at, const char *id, char *err, size_t n) {
+    const char *no;
     if (!started) { lerr_set(err, n, "backup.notRunning", NULL); return -1; }
     if (!bk_id_valid(id)) { lerr_set(err, n, "backup.badId", NULL); return -1; }
     Which w;
@@ -3547,6 +3562,7 @@ int backup_delete_at(const BkAt *at, const char *id, char *err, size_t n) {
     if (r) { }
     else if (w.waits || (d && (working == d || d->del[0] || opening(d) || (rjob.pending && rjob.d == d) || (d->state != S_IDLE && d->state != S_NODEST)))) { lerr_set(err, n, "backup.busy", NULL); r = -1; }
     else if (d && restores(d)) { lerr_set(err, n, restores_why(d), NULL); r = -1; }
+    else if (d && (no = not_deleted(d, id))) { lerr_set(err, n, no, NULL); r = -1; }
     else if (d) { snprintf(d->del, sizeof d->del, "%s", id); wake(); }
     pthread_mutex_unlock(&mu);
     return r;

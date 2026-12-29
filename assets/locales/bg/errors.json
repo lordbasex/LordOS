@@ -58,6 +58,7 @@
   "backup.noDestination": "Първо изберете дестинация",
   "backup.noSpace": "Няма свободно място в дестинацията",
   "backup.noSuchBackup": "Това резервно копие не съществува",
+  "backup.deleteNotKnown": "Този компютър не може да разбере какво има в този архив, затова не го изтрива",
   "backup.notEncrypted": "Тази дестинация не е шифрована",
   "backup.notRunning": "Резервните копия не работят",
   "backup.passphraseShort": "Паролата трябва да е поне 8 знака",

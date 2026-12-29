@@ -58,6 +58,7 @@
   "backup.noDestination": "Előbb válasszon célt",
   "backup.noSpace": "Nincs több hely a célon",
   "backup.noSuchBackup": "Ez a biztonsági mentés nem létezik",
+  "backup.deleteNotKnown": "Ez a számítógép nem tudja megmondani, mi van abban a mentésben, ezért nem törli",
   "backup.notEncrypted": "Ez a cél nincs titkosítva",
   "backup.notRunning": "A biztonsági mentések nem futnak",
   "backup.passphraseShort": "A jelmondatnak legalább 8 karakterből kell állnia",

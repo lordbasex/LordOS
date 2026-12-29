@@ -132,6 +132,11 @@ int  bk_snapshot(BkRun *r, time_t now);
 int  bk_list(const char *machine, char (*ids)[BK_ID_LEN], int max);
 int  bk_id_valid(const char *id);
 time_t bk_id_time(const char *id);      /* local time encoded in the name, or -1 */
+/* A file with the size, the date and the mode of its last copy may have changed all the same: written twice within one tick of the clock (4 ms), or its date put
+ * back. What a change always moves is its ctime, and a person can't set it. So it is only taken for unchanged when that is from before the backup that looked at it
+ * began. 1: it isn't, and the file has to be read to know. began 0: not known, its date is believed (docs/BACKUP-KEYS.md, "What counts as unchanged") */
+struct stat;
+int  bk_doubt(const struct stat *st, time_t began);
 void bk_id_make(time_t t, char out[BK_ID_LEN]);
 int  bk_id_after(const char *last, char out[BK_ID_LEN]);       /* the name of one made right after that one; -1: there is none */
 

@@ -63,7 +63,7 @@ static int same(const char *a, const char *b, const char *what) {
     char *x = tree(a), *y = tree(b);
     int r = !strcmp(x, y);
     CHECK(r, "%s: the two trees differ", what);
-    if (!r) { FILE *f = fopen("/dev/shm/bkk/x", "w"), *g = fopen("/dev/shm/bkk/y", "w"); if (f) { fputs(x, f); fclose(f); } if (g) { fputs(y, g); fclose(g); } }
+    for (const char *p = x, *q = y; !r && *p; p++, q++) if (*p != *q) { while (p > x && p[-1] != '\n') p--, q--; fprintf(stderr, "  %.200s\n  %.200s\n", p, q); break; }
     free(x);
     free(y);
     return r;
@@ -551,12 +551,12 @@ static void damaged(void) {
     sh("mkdir -p $H/Docs; for i in $(seq 20); do echo $i > $H/Docs/f$i; done");
     char id[4][BK_ID_LEN], bad[4][BK_ID_LEN];
     for (int i = 0; i < 4; i++) { sh("echo %d > $H/Docs/new", i); good("one"); snprintf(id[i], BK_ID_LEN, "%s", R.id); now_ += 86400 * 40; if (i == 1) sh("cp -a $H old/then"); }
-    int newer = -1, un = -1, d = dirfd_();
+    int newer = -1, un = -1, unread = -1, d = dirfd_();
     BkSealed k = key(0, 0);
     /* how many there are, and what is said, after a thinning that would leave one of each month */
-#define SAID(want, nw, uns, ...) do { int left_ = bst_thin(d, &k, now_ + 86400 * 400, UINT64_MAX, NULL, 0, NULL); (void)left_; int n_ = bst_damaged(d, &k, bad, 4, &newer, &un); \
-        CHECK(n_ == (want) && newer == (nw) && un == (uns), "damaged %d, newer %d, unsigned %d", n_, newer, un); CHECK(count_use() == (__VA_ARGS__), "%d are left", count_use()); } while (0)
-    CHECK(bst_damaged(d, &k, bad, 4, &newer, &un) == 0 && !newer && !un, "none");
+#define SAID(want, nw, uns, ...) do { int left_ = bst_thin(d, &k, now_ + 86400 * 400, UINT64_MAX, NULL, 0, NULL); (void)left_; int n_ = bst_damaged(d, &k, bad, 4, &newer, &unread, &un); \
+        CHECK(n_ == (want) && newer == (nw) && un == (uns) && !unread, "damaged %d, newer %d, unsigned %d, unread %d", n_, newer, un, unread); CHECK(count_use() == (__VA_ARGS__), "%d are left", count_use()); } while (0)
+    CHECK(bst_damaged(d, &k, bad, 4, &newer, &unread, &un) == 0 && !newer && !un && !unread, "none");
     sh("cp -a $M/backups old/b; cp -a $M/data old/data");
     static const struct { const char *how; int bad, newer, un; } C[] = {
         { "truncate -s 9 $U", 1, 0, 1 },                                            /* its head, cut */
@@ -572,7 +572,7 @@ static void damaged(void) {
     };
     for (size_t i = 0; i < sizeof C / sizeof *C; i++) {
         close(d);
-        sh("find $M/backups $M/data -delete; cp -a old/b $M/backups; cp -a old/data $M/data; find state -name damaged -delete; U=$M/backups/%s.use; chmod u+w $U; %s", id[1], C[i].how);
+        sh("find $M/backups $M/data -delete; cp -a old/b $M/backups; cp -a old/data $M/data; find state -name stuck -delete; U=$M/backups/%s.use; chmod u+w $U; %s", id[1], C[i].how);
         d = dirfd_();
         SAID(C[i].bad, C[i].newer, C[i].un, 4);
         if (C[i].bad) CHECK(!strcmp(bad[0], id[1]), "%zu: which one: %s", i, bad[0]);
@@ -580,23 +580,111 @@ static void damaged(void) {
         char e_[256];
         const BkSealed o_ = key(0, 1);
         BkView *v = bst_view(d, &o_, id[1], e_, sizeof e_);
-        CHECK(bst_opens(d, &k, id[1]) == !!v && !!v == (C[i].bad && !C[i].un), "%zu: opens %d, said %d: %s", i, !!v, bst_opens(d, &k, id[1]), v ? "" : e_);
+        int left = bst_left(d, &k, id[1]);
+        CHECK(left == (v ? BST_SOME : C[i].newer ? BST_UNKNOWN : BST_NONE) && !!v == (C[i].bad && !C[i].un), "%zu: opens %d, said %d: %s", i, !!v, left, v ? "" : e_);
         bst_view_free(v);
         if (v) {
             char then[900];
             snprintf(then, sizeof then, "%s/old/then", T);
             back(id[1], then, "damaged, and all of it is still restored");
             sh("L=$M/backups/%s.list; chmod u+w $L; printf X | dd of=$L bs=1 seek=60 conv=notrunc status=none", id[1]);
-            CHECK(!bst_opens(d, &k, id[1]) && !bst_view(d, &o_, id[1], e_, sizeof e_), "%zu: nor with its list damaged", i);
+            CHECK(bst_left(d, &k, id[1]) == BST_NONE && !bst_view(d, &o_, id[1], e_, sizeof e_), "%zu: nor with its list damaged", i);
         }
         if (fails) { fprintf(stderr, "  case %zu: %s\n", i, C[i].how); break; }
-        if (!C[i].bad) continue;
+        if (!C[i].bad) { CHECK(bst_delete(d, &k, id[1]) && count_use() == 4, "%zu: one of a newer LordOS isn't deleted, whoever gives its name", i); continue; }
         /* deleted, there is no other one, and room is made again */
         CHECK(!bst_delete(d, &k, id[1]), "%zu: it is deleted", i);
         SAID(0, 0, 0, 1);
         back(id[3], H, "the last one, after it");
     }
     close(d);
+    if (fails) return;
+
+    /* made by a computer that this one doesn't know, and by one whose set it is but can't be read now: neither is told to be lost */
+    sh("find $M/backups $M/data -delete; cp -a old/b $M/backups; cp -a old/data $M/data; find state -name stuck -delete");
+    BkSealed other = key(0, 1);
+    other.seed = seeds[2];
+    other.signers = (const uint8_t (*)[32])(pubs + 2);
+    sh("mkdir -p state2; cp -a $H old/theirs");
+    char S2[600], theirs[BK_ID_LEN], then[900];
+    snprintf(S2, sizeof S2, "%s/state2", T);
+    other.state = S2;
+    snprintf(then, sizeof then, "%s/old/theirs", T);
+    memset(&R, 0, sizeof R);
+    R.home = H; R.machine = M; R.min_free = 1; R.sealed = &other;
+    CHECK(!bk_snapshot(&R, now_ += 3600), "another computer's: %s", R.error);
+    snprintf(theirs, sizeof theirs, "%s", R.id);
+    static const struct { const char *how; int left; } E[] = {
+        { "truncate -s -40 $U", BST_ELSEWHERE },
+        { "truncate -s -40 $U; truncate -s -9 $L", BST_NONE },                      /* its list isn't what was signed: nobody opens it */
+        { "truncate -s -40 $U; rm -f $L", BST_NONE },
+        { "truncate -s -40 $U; chmod 0 $L", BST_UNKNOWN },
+        { "truncate -s -40 $U; sed -i 's/^files .*/files 1/' $U", BST_NONE },       /* a head that nobody signed */
+    };
+    sh("cp -a $M/backups old/b2");
+    for (size_t i = 0; i < sizeof E / sizeof *E; i++) {
+        sh("chmod -R u+rw $M/backups; find $M/backups -delete; cp -a old/b2 $M/backups; U=$M/backups/%s.use; L=$M/backups/%s.list; chmod u+w $U $L; %s", theirs, theirs, E[i].how);
+        d = dirfd_();
+        bst_thin(d, &k, now_ + 86400 * 400, UINT64_MAX, NULL, 0, NULL);
+        int n = bst_damaged(d, &k, bad, 4, &newer, &unread, &un), left = bst_left(d, &k, theirs);
+        CHECK(n == 1 && !strcmp(bad[0], theirs) && left == E[i].left, "%s: %d damaged (%s), left %d", E[i].how, n, n ? bad[0] : "", left);
+        CHECK(count_use() == 5 && bst_left(d, NULL, theirs) == (E[i].left == BST_NONE ? BST_NONE : BST_UNKNOWN), "nothing goes, and without knowing who may sign it isn't told as lost");
+        char e_[256];
+        BkView *v = bst_view(d, &other, theirs, e_, sizeof e_);
+        CHECK(!v == (E[i].left != BST_ELSEWHERE), "%s: the other computer opens it: %d, %s", E[i].how, !!v, v ? "" : e_);
+        bst_view_free(v);
+        CHECK(!bst_delete(d, &k, theirs) == (E[i].left == BST_NONE), "%s: deleted only when it is lost for all", E[i].how);
+        close(d);
+    }
+    static const char *const N[] = { "chmod 0 $U", "chmod 0 $L; truncate -s -40 $U", "rm -f $U; mkfifo $U" };
+    for (size_t i = 0; i < sizeof N / sizeof *N; i++) {
+        sh("chmod -R u+rw $M/backups; find $M/backups -delete; cp -a old/b $M/backups; U=$M/backups/%s.use; L=$M/backups/%s.list; chmod u+w $U $L; %s", id[1], id[1], N[i]);
+        d = dirfd_();
+        bst_thin(d, &k, now_ + 86400 * 400, UINT64_MAX, NULL, 0, NULL);
+        int n = bst_damaged(d, &k, bad, 4, &newer, &unread, &un), mine = i == 1;
+        CHECK(n == mine && unread == !mine && un == !mine && !newer && count_use() == 4, "%s: %d damaged, %d can't be read, unsigned %d", N[i], n, unread, un);
+        CHECK(bst_left(d, &k, id[1]) == BST_UNKNOWN, "%s: nobody says that it is lost", N[i]);
+        CHECK(mine || (bst_delete(d, &k, id[1]) && count_use() == 4), "%s: and it isn't deleted", N[i]);
+        close(d);
+    }
+    /* noted, and whole again: it isn't told any more, without a thinning */
+    sh("chmod -R u+rw $M/backups; find $M/backups -delete; cp -a old/b $M/backups; chmod u+w $M/backups/%s.use; truncate -s -40 $M/backups/%s.use", id[1], id[1]);
+    d = dirfd_();
+    bst_thin(d, &k, now_ + 86400 * 400, UINT64_MAX, NULL, 0, NULL);
+    CHECK(bst_damaged(d, &k, bad, 4, &newer, &unread, &un) == 1, "its end is cut");
+    sh("cp old/b/%s.use $M/backups/", id[1]);
+    CHECK(bst_damaged(d, &k, bad, 4, &newer, &unread, &un) == 0 && !unread, "and whole again");
+    close(d);
+}
+
+/* the size, the date and the mode of before, and something else in it (docs/BACKUP-KEYS.md, "What counts as unchanged") */
+static void dates(void) {
+    anew();
+    sh("mkdir -p $H/Docs; for i in $(seq 30); do echo old$i > $H/Docs/f$i; done; head -c 9000000 /dev/urandom > $H/big; truncate -s 40M $H/holes; printf X | dd of=$H/holes bs=1 seek=20000000 conv=notrunc status=none");
+    good("the first");
+    sleep(3);
+    good("nothing changed");
+    CHECK(!R.copied, "%llu copied", (unsigned long long)R.copied);
+    sh("cd $H; for f in Docs/f7 big holes; do touch -r $f ../d; if [ $f = Docs/f7 ]; then echo new7 > $f; else printf Y | dd of=$f bs=1 seek=8000000 conv=notrunc status=none; fi; touch -r ../d $f; done");
+    good("changed, with the size and the date of before");
+    CHECK(R.copied == 3, "%llu copied", (unsigned long long)R.copied);
+    back(R.id, H, "what it is now");
+    sleep(3);
+    good("nothing changed since");
+    CHECK(!R.copied, "%llu copied", (unsigned long long)R.copied);
+    /* what moves only the ctime: they are read, and nothing is copied */
+    sh("cd $H; ln Docs/f8 other; rm -f other; mv Docs/f9 x; mv x Docs/f9; ln big y; rm -f y; ln holes z; rm -f z");
+    good("only its ctime");
+    CHECK(!R.copied && R.copied_bytes < 50000, "%llu copied, %llu bytes", (unsigned long long)R.copied, (unsigned long long)R.copied_bytes);      /* (the list, for its folders have other dates) */
+    /* written twice at once: the second time with the date of the first, as within one tick of the clock */
+    for (int i = 0; i < 5; i++) {
+        sh("echo a%d > $H/twice", i);
+        good("written");
+        sh("cd $H; touch -r twice ../d; echo b%d > twice; touch -r ../d twice", i);
+        good("and again");
+        CHECK(R.copied == 1, "turn %d: %llu copied", i, (unsigned long long)R.copied);
+        back(R.id, H, "the second one");
+    }
 }
 
 int main(int argc, char **argv) {
@@ -614,6 +702,7 @@ int main(int argc, char **argv) {
     if (!*only || !strcmp(only, "forged")) forged();
     if (!*only || !strcmp(only, "others")) others();
     if (!*only || !strcmp(only, "damaged")) damaged();
+    if (!*only || !strcmp(only, "dates")) dates();
     if (!*only || !strcmp(only, "days")) for (unsigned s = 1; s <= (argc > 2 ? (unsigned)atoi(argv[2]) : 1u); s++) days(s);
     if (!*only || !strcmp(only, "cuts")) cuts(argc > 2 && *only ? atoi(argv[2]) : 7);
     if (!fails) { sh("chmod -R u+rwx ."); char c[700]; snprintf(c, sizeof c, "find '%s' -delete", T); if (system(c)) {} } else fprintf(stderr, "left in %s\n", T);

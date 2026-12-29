@@ -298,6 +298,7 @@ int bko_look(const char *hex, const BkfSet *v, int n, int *later, int *doubt) {
         if (memcmp(v[i].set, s->m.s.set, 16)) continue;
         if (!memcmp(v[i].sha, s->m.s.sha, 32)) here++;
         else if (bkf_had(&s->m, v[i].sha)) old = 1;
+        else if (bkf_apart(&s->m, v[i].sha)) continue;                /* nothing of it can be taken up: it isn't in the way */
         else if (v[i].n >= s->m.s.n) { if (*later < 0) *later = i; }        /* (the highest is first) */
         else if (s->m.partial && *doubt < 0) *doubt = i;
     }
@@ -639,6 +640,7 @@ static const char *do_open(Op *o) {
     if (!o->set[0]) for (int i = 0; i < n && !o->set[0]; i++) { char hex[33]; bkf_hex(v[i].set, hex); if (bko_is(hex)) snprintf(o->set, sizeof o->set, "%s", hex); }
     int have = o->set[0] && !mine_copy(o->set, &m);
     const char *why = "not-set";
+    int theirs = 0;                     /* what was typed opens another computer's, which went apart from ours */
     Keys *all = locked(sizeof *all);
     if (!all) why = "failed";
     JDoc d;
@@ -647,7 +649,7 @@ static const char *do_open(Op *o) {
         Keys *k = locked(sizeof *k);
         /* (from a terminal nothing is written but what is there already: who is in is said in the window) */
         const char *no = k ? ask(o, "open", v[i].text, have && !o->terminal ? &m : NULL, v[i].n <= m.s.n, k, &d) : "failed";
-        if (!no && have && !among(k, m.s.pub)) { json_free(&d); no = "not-ours"; went_apart(o->set, v[i].sha); }
+        if (!no && have && !among(k, m.s.pub)) { json_free(&d); no = "not-ours"; went_apart(o->set, v[i].sha); theirs = 1; }
         if (!no) {
             BkfMine t = { 0 };
             uint8_t was[32];
@@ -709,7 +711,7 @@ static const char *do_open(Op *o) {
     for (int i = 0; i < n; i++) bkf_free(&v[i]);
     free(v);
     bkf_mine_free(&m);
-    return why;
+    return theirs && next_one(why) ? "not-ours" : why;
 }
 
 /* this computer goes on with a disk's set: it may sign, and has its copy */

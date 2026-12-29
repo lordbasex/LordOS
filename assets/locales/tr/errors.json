@@ -58,6 +58,7 @@
   "backup.noDestination": "Önce bir hedef seçin",
   "backup.noSpace": "Hedefte yer kalmadı",
   "backup.noSuchBackup": "Bu yedek yok",
+  "backup.deleteNotKnown": "Bu bilgisayar o yedekte ne olduğunu anlayamıyor, bu yüzden silinmiyor",
   "backup.notEncrypted": "Bu hedef şifreli değil",
   "backup.notRunning": "Yedeklemeler çalışmıyor",
   "backup.passphraseShort": "Parola ifadesi en az 8 karakter olmalı",

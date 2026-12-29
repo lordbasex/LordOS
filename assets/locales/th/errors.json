@@ -58,6 +58,7 @@
   "backup.noDestination": "โปรดเลือกปลายทางก่อน",
   "backup.noSpace": "ปลายทางไม่มีพื้นที่เหลือ",
   "backup.noSuchBackup": "ไม่มีข้อมูลสำรองนั้น",
+  "backup.deleteNotKnown": "คอมพิวเตอร์เครื่องนี้บอกไม่ได้ว่ามีอะไรในข้อมูลสำรองนั้น จึงไม่ลบ",
   "backup.notEncrypted": "ปลายทางนี้ไม่ได้เข้ารหัส",
   "backup.notRunning": "การสำรองข้อมูลไม่ได้ทำงาน",
   "backup.passphraseShort": "วลีรหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร",

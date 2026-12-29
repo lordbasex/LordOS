@@ -58,6 +58,7 @@
   "backup.noDestination": "Pilih destinasi dahulu",
   "backup.noSpace": "Tiada ruang tinggal pada destinasi",
   "backup.noSuchBackup": "Sandaran itu tidak wujud",
+  "backup.deleteNotKnown": "Komputer ini tidak dapat memastikan kandungan sandaran itu, jadi ia tidak dipadamkan",
   "backup.notEncrypted": "Destinasi ini tidak disulitkan",
   "backup.notRunning": "Sandaran tidak berjalan",
   "backup.passphraseShort": "Frasa laluan mesti mempunyai sekurang-kurangnya 8 aksara",

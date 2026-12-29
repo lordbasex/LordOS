@@ -58,6 +58,7 @@
   "backup.noDestination": "اختر وجهة أولًا",
   "backup.noSpace": "لا توجد مساحة كافية في الوجهة",
   "backup.noSuchBackup": "هذه النسخة الاحتياطية غير موجودة",
+  "backup.deleteNotKnown": "لا يستطيع هذا الحاسوب معرفة ما في تلك النسخة الاحتياطية، لذا لا تُحذف",
   "backup.notEncrypted": "هذه الوجهة غير مشفّرة",
   "backup.notRunning": "النسخ الاحتياطي لا يعمل",
   "backup.passphraseShort": "يجب أن تتكون عبارة المرور من 8 أحرف على الأقل",

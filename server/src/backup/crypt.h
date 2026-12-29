@@ -29,6 +29,8 @@ int  bkc_plain_size(uint64_t enc, uint64_t *plain);   /* -1 if no encrypted file
  * decrypt also returns -3 if a chunk fails verification (tampered file or wrong key). */
 int  bkc_encrypt_fd(int in, int out, const uint8_t key[BKC_KEY], int (*tick)(void *ud, size_t n), void *ud);
 int  bkc_decrypt_fd(int in, int out, const uint8_t key[BKC_KEY], int (*tick)(void *ud, size_t n), void *ud);
+/* Is that what plain (both from their beginning) has? 0 yes, 2 no; the rest as bkc_decrypt_fd. Nothing is written */
+int  bkc_same_fd(int in, int plain, const uint8_t key[BKC_KEY], int (*tick)(void *ud, size_t n), void *ud);
 /* The empty key (32 zeros). Until 0.8.10.4, Lock or another destination chosen in the middle of a backup wiped the key it was
  * using, and the rest of that file and of that backup was encrypted with zeros. bkc_rescue_fd is bkc_decrypt_fd for those
  * files too: from the first chunk that the real key doesn't open on, the empty one is tried, and *empty says that it was needed.

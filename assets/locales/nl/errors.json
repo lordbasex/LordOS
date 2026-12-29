@@ -58,6 +58,7 @@
   "backup.noDestination": "Kies eerst een bestemming",
   "backup.noSpace": "Geen ruimte meer op de bestemming",
   "backup.noSuchBackup": "Die reservekopie bestaat niet",
+  "backup.deleteNotKnown": "Deze computer kan niet zeggen wat er in die reservekopie staat, dus wordt hij niet verwijderd",
   "backup.notEncrypted": "Deze bestemming is niet versleuteld",
   "backup.notRunning": "Reservekopieën draaien niet",
   "backup.passphraseShort": "De wachtzin moet minstens 8 tekens hebben",

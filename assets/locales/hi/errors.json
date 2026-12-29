@@ -58,6 +58,7 @@
   "backup.noDestination": "पहले एक गंतव्य चुनें",
   "backup.noSpace": "गंतव्य पर कोई जगह नहीं बची",
   "backup.noSuchBackup": "वह बैकअप मौजूद नहीं है",
+  "backup.deleteNotKnown": "यह कंप्यूटर नहीं बता सकता कि उस बैकअप में क्या है, इसलिए उसे हटाया नहीं जाता",
   "backup.notEncrypted": "यह गंतव्य एन्क्रिप्टेड नहीं है",
   "backup.notRunning": "बैकअप नहीं चल रहे हैं",
   "backup.passphraseShort": "पासफ़्रेज़ में कम से कम 8 अक्षर होने चाहिए",

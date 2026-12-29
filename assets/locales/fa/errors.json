@@ -58,6 +58,7 @@
   "backup.noDestination": "ابتدا یک مقصد انتخاب کنید",
   "backup.noSpace": "در مقصد فضای خالی نمانده است",
   "backup.noSuchBackup": "آن پشتیبان وجود ندارد",
+  "backup.deleteNotKnown": "این رایانه نمی‌تواند بگوید در آن پشتیبان چیست، پس آن را حذف نمی‌کند",
   "backup.notEncrypted": "این مقصد رمزگذاری نشده است",
   "backup.notRunning": "پشتیبان‌گیری در حال اجرا نیست",
   "backup.passphraseShort": "عبارت عبور باید دست‌کم ۸ نویسه داشته باشد",

@@ -58,6 +58,7 @@
   "backup.noDestination": "Valitse ensin kohde",
   "backup.noSpace": "Kohteessa ei ole tilaa jäljellä",
   "backup.noSuchBackup": "Varmuuskopiota ei ole olemassa",
+  "backup.deleteNotKnown": "Tämä tietokone ei voi kertoa, mitä tuossa varmuuskopiossa on, joten sitä ei poisteta",
   "backup.notEncrypted": "Tätä kohdetta ei ole salattu",
   "backup.notRunning": "Varmuuskopiot eivät ole käynnissä",
   "backup.passphraseShort": "Tunnuslauseessa on oltava vähintään 8 merkkiä",

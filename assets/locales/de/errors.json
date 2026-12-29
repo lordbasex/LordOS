@@ -58,6 +58,7 @@
   "backup.noDestination": "Wähle zuerst ein Ziel",
   "backup.noSpace": "Kein Speicherplatz mehr auf dem Ziel",
   "backup.noSuchBackup": "Dieses Backup gibt es nicht",
+  "backup.deleteNotKnown": "Dieser Computer kann nicht erkennen, was in diesem Backup ist, deshalb wird es nicht gelöscht",
   "backup.notEncrypted": "Dieses Ziel ist nicht verschlüsselt",
   "backup.notRunning": "Backups laufen nicht",
   "backup.passphraseShort": "Die Passphrase muss mindestens 8 Zeichen haben",

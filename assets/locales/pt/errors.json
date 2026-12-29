@@ -58,6 +58,7 @@
   "backup.noDestination": "Escolha um destino primeiro",
   "backup.noSpace": "Não há espaço no destino",
   "backup.noSuchBackup": "Esse backup não existe",
+  "backup.deleteNotKnown": "Este computador não consegue dizer o que há nessa cópia, então ela não é excluída",
   "backup.notEncrypted": "Este destino não está criptografado",
   "backup.notRunning": "Os backups não estão em execução",
   "backup.passphraseShort": "A senha precisa ter pelo menos 8 caracteres",

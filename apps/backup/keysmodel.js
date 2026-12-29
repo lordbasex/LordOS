@@ -20,7 +20,11 @@ export const mends = (d) => (d?.why === 'backup.keysLeftOut' ? 'open' : d?.why =
 // What a destination's folder has that the person has to know, first what stops something → [{ key, first?, count?, id?, more? }]: key is a text of backup.keys.<key>, and first the one that goes before it
 export function folderNotes(d) {
   const r = [], bad = Array.isArray(d?.damaged) ? d.damaged : [];
-  if (bad.length) r.push({ key: 'damaged', id: bad[0].id, first: bad[0].readable ? 'damaged.some' : 'damaged.none', more: bad.length - 1 });
+  // Delete only beside one that is broken for everybody, or whose good part is restored here. Any other may still be somebody's, or be read again tomorrow
+  const goes = bad.filter((x) => x.left === 'some' || x.left === 'none'), stays = bad.filter((x) => !goes.includes(x));
+  if (goes.length) r.push({ key: 'damaged', id: goes[0].id, first: `damaged.${goes[0].left}`, body: 'damaged.body', more: goes.length - 1, deletes: true });
+  if (stays.length) r.push({ key: 'damaged', id: stays[0].id, first: stays[0].left === 'elsewhere' ? 'damaged.elsewhere' : 'damaged.unknown', body: 'damaged.stays', more: stays.length - 1 });
+  if (d?.unread > 0) r.push({ key: 'unread', count: d.unread });    // the disk fails, or there is no permission: nobody says whose they are, nor that they are lost
   if (d?.newer > 0) r.push({ key: 'newer' });                       // made by a newer LordOS: good, and nobody is told to delete them
   if (d?.older) r.push({ key: 'older' });
   if (d?.others > 0) r.push({ key: 'unsigned', count: d.others });

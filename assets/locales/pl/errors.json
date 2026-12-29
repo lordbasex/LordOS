@@ -58,6 +58,7 @@
   "backup.noDestination": "Najpierw wybierz miejsce docelowe",
   "backup.noSpace": "Brak miejsca w miejscu docelowym",
   "backup.noSuchBackup": "Ta kopia zapasowa nie istnieje",
+  "backup.deleteNotKnown": "Ten komputer nie może stwierdzić, co jest w tej kopii, więc jej nie usuwa",
   "backup.notEncrypted": "To miejsce docelowe nie jest zaszyfrowane",
   "backup.notRunning": "Kopie zapasowe nie są wykonywane",
   "backup.passphraseShort": "Hasło musi mieć co najmniej 8 znaków",

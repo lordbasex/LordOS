@@ -58,6 +58,7 @@
   "backup.noDestination": "Əvvəlcə təyinat yerini seçin",
   "backup.noSpace": "Təyinat yerində boş yer qalmayıb",
   "backup.noSuchBackup": "Belə ehtiyat nüsxə yoxdur",
+  "backup.deleteNotKnown": "Bu kompüter həmin nüsxədə nə olduğunu deyə bilmir, ona görə silinmir",
   "backup.notEncrypted": "Bu təyinat yeri şifrələnməyib",
   "backup.notRunning": "Ehtiyat nüsxə xidməti işləmir",
   "backup.passphraseShort": "Şifrə ifadəsi ən azı 8 simvoldan ibarət olmalıdır",

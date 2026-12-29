@@ -58,6 +58,7 @@
   "backup.noDestination": "আগে একটি গন্তব্য বেছে নিন",
   "backup.noSpace": "গন্তব্যে আর জায়গা নেই",
   "backup.noSuchBackup": "এই ব্যাকআপটি নেই",
+  "backup.deleteNotKnown": "ওই ব্যাকআপে কী আছে এই কম্পিউটার বলতে পারছে না, তাই এটি মোছা হয় না",
   "backup.notEncrypted": "এই গন্তব্যটি এনক্রিপ্ট করা নয়",
   "backup.notRunning": "ব্যাকআপ চলছে না",
   "backup.passphraseShort": "পাসফ্রেজে কমপক্ষে ৮টি অক্ষর থাকতে হবে",

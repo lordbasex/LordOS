@@ -58,6 +58,7 @@
   "backup.noDestination": "Primer tria una destinació",
   "backup.noSpace": "No queda espai a la destinació",
   "backup.noSuchBackup": "Aquesta còpia de seguretat no existeix",
+  "backup.deleteNotKnown": "Aquest ordinador no pot dir què hi ha en aquesta còpia, així que no l’elimina",
   "backup.notEncrypted": "Aquesta destinació no està xifrada",
   "backup.notRunning": "Les còpies de seguretat no s’estan executant",
   "backup.passphraseShort": "La frase de pas ha de tenir com a mínim 8 caràcters",

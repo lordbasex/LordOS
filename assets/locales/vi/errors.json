@@ -58,6 +58,7 @@
   "backup.noDestination": "Hãy chọn đích đến trước",
   "backup.noSpace": "Đích đến đã hết dung lượng",
   "backup.noSuchBackup": "Bản sao lưu đó không tồn tại",
+  "backup.deleteNotKnown": "Máy tính này không thể biết bản sao lưu đó có gì, nên không xóa",
   "backup.notEncrypted": "Đích đến này không được mã hóa",
   "backup.notRunning": "Sao lưu không chạy",
   "backup.passphraseShort": "Cụm mật khẩu phải có ít nhất 8 ký tự",

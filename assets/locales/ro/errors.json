@@ -58,6 +58,7 @@
   "backup.noDestination": "Alegeți mai întâi o destinație",
   "backup.noSpace": "Nu mai este spațiu în destinație",
   "backup.noSuchBackup": "Copia de rezervă nu există",
+  "backup.deleteNotKnown": "Acest computer nu poate spune ce este în acea copie, așa că nu o șterge",
   "backup.notEncrypted": "Această destinație nu este criptată",
   "backup.notRunning": "Copiile de rezervă nu rulează",
   "backup.passphraseShort": "Fraza de acces trebuie să aibă cel puțin 8 caractere",

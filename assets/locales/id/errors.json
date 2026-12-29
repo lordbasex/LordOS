@@ -58,6 +58,7 @@
   "backup.noDestination": "Pilih tujuan dulu",
   "backup.noSpace": "Tidak ada ruang tersisa di tujuan",
   "backup.noSuchBackup": "Cadangan itu tidak ada",
+  "backup.deleteNotKnown": "Komputer ini tidak dapat memastikan isi cadangan itu, jadi tidak dihapus",
   "backup.notEncrypted": "Tujuan ini tidak dienkripsi",
   "backup.notRunning": "Pencadangan tidak berjalan",
   "backup.passphraseShort": "Frasa sandi harus terdiri dari minimal 8 karakter",

@@ -58,6 +58,7 @@
   "backup.noDestination": "Pirmiausia pasirinkite paskirties vietą",
   "backup.noSpace": "Paskirties vietoje nebeliko vietos",
   "backup.noSuchBackup": "Tokios atsarginės kopijos nėra",
+  "backup.deleteNotKnown": "Šis kompiuteris negali pasakyti, kas yra toje kopijoje, todėl jos netrina",
   "backup.notEncrypted": "Ši paskirties vieta neužšifruota",
   "backup.notRunning": "Atsarginės kopijos nedaromos",
   "backup.passphraseShort": "Slaptafrazėje turi būti bent 8 simboliai",

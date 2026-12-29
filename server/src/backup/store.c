@@ -512,16 +512,18 @@ static int use_ids(int bdir, char (*ids)[BK_ID_LEN], int max) {
 }
 
 /* ---- what there was before: an index in the home ---- */
-/* <state>/index: "LordOS index 2\nid ID\nuse SHA256\n" and the segments, whose text is in <state>/seg/<sha256>. index.next is what a run is writing, and `part`
+/* <state>/index: "LordOS index 2\nid ID\nuse SHA256\nbegan S\n" (when the run that looked at those files began, 0 not known: bk_doubt) and the segments, whose text is in <state>/seg/<sha256>. index.next is what a run is writing, and `part`
  * what the interrupted ones did (its segments needn't be in order); `pieces` what those finished; `bad` what a check found wrong; `roots` the sources */
 static const char IDX[] = "LordOS index 2\nid ";
-static int index_read(int st, const char *name, char id[BK_ID_LEN], uint8_t use[32], Segs *out) {
+static int index_read(int st, const char *name, char id[BK_ID_LEN], uint8_t use[32], uint64_t *began, Segs *out) {
     size_t n;
     char *b = whole(st, name, FILE_READ, &n), *first = malloc(PATH_MAX);
     int r = -1;
     if (b && first) {
         In i = { b, b + n };
         r = lit(&i, IDX) || text(&i, '\n', id, BK_ID_LEN) || lit(&i, "use ") || hexs(&i, '\n', use, 32) ? -1 : 0;
+        *began = 0;
+        if (!r && i.e - i.p > 6 && !memcmp(i.p, "began ", 6) && (lit(&i, "began ") || num(&i, '\n', began))) r = -1;
         for (Seg g; !r && i.p < i.e;) {
             if (seg_in(&i, &g, first)) { if (id[0] != '-') r = -1; break; }         /* what was being written may be cut */
             if (segs_add(out, &g)) r = -1;
@@ -531,9 +533,9 @@ static int index_read(int st, const char *name, char id[BK_ID_LEN], uint8_t use[
     free(first);
     return r;
 }
-static void index_head(Buf *b, const char *id, const uint8_t use[32]) { adds(b, IDX); adds(b, id); adds(b, "\nuse "); addhex(b, use, 32); adds(b, "\n"); }
+static void index_head(Buf *b, const char *id, const uint8_t use[32], uint64_t began) { adds(b, IDX); adds(b, id); adds(b, "\nuse "); addhex(b, use, 32); addf(b, "\nbegan %llu\n", (unsigned long long)began); }
 /* the lines of an index one after the other */
-typedef struct { int dir; Segs segs; int i; char *text; In in; Line line; char was[PATH_MAX]; int on, holes; } Old;   /* on: line is the next one; holes: some of it can't be read */
+typedef struct { uint64_t began; int dir; Segs segs; int i; char *text; In in; Line line; char was[PATH_MAX]; int on, holes; } Old;   /* on: line is the next one; holes: some of it can't be read */
 static char *seg_text(int dir, const Seg *g) {
     char t[65];
     uint8_t h[32];
@@ -602,6 +604,7 @@ struct BkStore {
     char id[BK_ID_LEN], before[BK_ID_LEN];
     uint8_t before_sha[32];
     time_t now;
+    uint64_t began;                     /* by the clock of the files' own dates */
     Table t;
     Old old, part;
     Segs was, segs;                     /* the segments of the last backup, sorted by hash, and this one's */
@@ -810,15 +813,19 @@ static int pieces_ok(const BkStore *s, const Line *l, int again) {
     }
     return !r;
 }
+static int as_it_was(BkStore *s, Old *o, const char *rel, const struct stat *st) {
+    const Line *l = &o->line;
+    return old_at(o, rel) && l->kind == 'f' && l->size == (uint64_t)st->st_size && l->sec == st->st_mtim.tv_sec && l->nsec == st->st_mtim.tv_nsec &&
+        l->mode == (st->st_mode & 07777) && pieces_ok(s, l, 1);
+}
 int bst_same(BkStore *s, const char *rel, const struct stat *st) {
     int r = settle(s);
     if (r) return r;
     Old *o[2] = { &s->part, &s->old };
     for (int i = 0; i < 2; i++) {
-        const Line *l = &o[i]->line;
-        if (!old_at(o[i], rel) || l->kind != 'f' || l->size != (uint64_t)st->st_size || l->sec != st->st_mtim.tv_sec || l->nsec != st->st_mtim.tv_nsec ||
-            l->mode != (st->st_mode & 07777) || !pieces_ok(s, l, 1)) continue;
-        line_again(s, l);
+        if (!as_it_was(s, o[i], rel, st)) continue;
+        if (bk_doubt(st, (time_t)o[i]->began)) return 2;
+        line_again(s, &o[i]->line);
         return 1;
     }
     return 0;
@@ -894,6 +901,35 @@ static void drop_parts(BkStore *s, const char *p, const char *e) {
         Piece *x = a.hole || a.from ? NULL : find(&s->t, a.piece);
         if (x && x->have && !x->used && x->size >= a.len && s->undo.o == &s->big) { piece_del(s->data, x->name); x->have = 0; s->wrote -= x->size; }
     }
+}
+/* what bst_same had doubts about, read and compared with what the last backup of it says. Nothing is written */
+int bst_reads_same(BkStore *s, const char *rel, const struct stat *st, int fd, BstTick tick, void *ud) {
+    enum { EACH = 256u << 10 };
+    uint8_t h[32], *b = malloc(EACH);
+    Sha256 sha;
+    int r = b ? 0 : -1, big = st->st_size >= (off_t)BST_OWN;
+    sha256_init(&sha);
+    for (off_t at = 0, to = big ? 0 : st->st_size; !r && at < st->st_size;) {
+        off_t hole = 0;
+        if (at >= to) to = data_end(fd, at, st->st_size, &hole);       /* (the holes that bst_file tells, told the same) */
+        ssize_t n = hole ? 0 : pread(fd, b, to - at < EACH ? (size_t)(to - at) : EACH, at);
+        if (n < 0 && errno == EINTR) continue;
+        if (hole) { hash_hole(&sha, (uint64_t)hole); to = at += hole; }
+        else if (n <= 0) r = -1;
+        else { sha256_update(&sha, b, (size_t)n); at += n; }
+        if (tick && tick(ud, 0)) r = -1;
+    }
+    free(b);
+    if (r) return 0;
+    sha256_final(&sha, h);
+    Old *o[2] = { &s->part, &s->old };
+    for (int i = 0; i < 2; i++) {
+        const Line *l = &o[i]->line;
+        if (!as_it_was(s, o[i], rel, st) || (l->parts && memcmp(l->sha, h, 32))) continue;
+        line_again(s, l);
+        return 1;
+    }
+    return 0;
 }
 int bst_file(BkStore *s, const char *rel, const struct stat *st, int fd, BstTick tick, void *ud) {
     int r = settle(s), n = 0, big = st->st_size >= (off_t)BST_OWN;
@@ -1038,27 +1074,30 @@ static int before(BkStore *s) {
     uint8_t want[32], h[32];
     char id[BK_ID_LEN], *b;
     size_t len;
+    uint64_t began, first = 0;          /* first: when the first of the interrupted runs began */
     Segs part = { 0 };
     Use *u = malloc(sizeof *u);
     int known = 0;
     for (int i = 0; u && i < 2 && !known; i++) {
         Segs g = { 0 };
         b = NULL;
-        if (!index_read(s->st, names[i], id, want, &g) && bk_id_valid(id) && (b = use_file(s->bdir, id, s->k, u, &len))) {
+        if (!index_read(s->st, names[i], id, want, &began, &g) && bk_id_valid(id) && (b = use_file(s->bdir, id, s->k, u, &len))) {
             sha256(b, len, h);
             if (!memcmp(h, want, 32) && u->trusted && segs_there(s->segd, &g) && !use_pieces(b, len, u, took, &s->t) && (i || !ren(s->st, names[0], s->st, names[1]))) {
                 known = 1;
                 s->old.segs = g;
+                s->old.began = began;
                 memset(&g, 0, sizeof g);
             } else table_free(&s->t);
         }
         free(b);
-        if (!i && !known) { part = g; memset(&g, 0, sizeof g); }
+        if (!i && !known) { part = g; if (g.n) first = began; memset(&g, 0, sizeof g); }
         segs_free(&g);
     }
     free(u);
     /* what interrupted runs did: the last one's first, and then the ones before it. Of what they finished, what is still there */
-    index_read(s->st, "part", id, want, &part);
+    int had = part.n;
+    if (!index_read(s->st, "part", id, want, &began, &part) && part.n > had && (!had || began < first)) first = began;
     b = part.n ? whole(s->st, "pieces", FILE_READ, &len) : NULL;
     if (b) { In i = { b, b + len }; for (Piece p; i.p < i.e && !piece_in(&i, &p);) if (took(&s->t, &p)) break; }
     is_there(s);
@@ -1066,13 +1105,14 @@ static int before(BkStore *s) {
     adds(&keep, "");
     if (b) for (In i = { b, b + len }; i.p < i.e;) { Piece p, *q; if (piece_in(&i, &p)) break; if ((q = find(&s->t, p.name)) && q->have) addpiece(&keep, q); }
     free(b);
-    index_head(&list, "-", none);
+    index_head(&list, "-", none, first);
     for (int i = 0; i < part.n; i++) addseg(&list, &part.v[i]);
     if (part.n && (keep.bad || list.bad || file_put(s->st, "part", list.p, list.n) || file_put(s->st, "pieces", keep.p, keep.n))) segs_free(&part);
     if (!part.n) { del(s->st, "part"); del(s->st, "pieces"); }
     free(keep.p);
     free(list.p);
     s->part.segs = part;
+    s->part.began = first;
     s->resumed = part.n > 0;
     del(s->st, "index.next");
     if ((b = whole(s->st, "bad", FILE_READ, &len))) {
@@ -1144,6 +1184,7 @@ BkStore *bst_begin(int mfd, const BkSealed *k, const char *id, time_t now, const
     *known = 0;
     if (!s || !ids || (nrels && !(s->kinds = calloc((size_t)nrels, 1)))) { if (s) store_free(s); free(ids); lerr_set(err, en, "sys.outOfMemory", NULL); return NULL; }
     s->now = now;
+    s->began = (uint64_t)time(NULL);
     s->rels = rels;
     s->nrels = nrels;
     snprintf(s->id, sizeof s->id, "%s", id);
@@ -1172,7 +1213,7 @@ BkStore *bst_begin(int mfd, const BkSealed *k, const char *id, time_t now, const
         *known = before(s);
         s->clean = first && *known && !s->resumed;
         Buf h = { 0 };
-        index_head(&h, "-", (const uint8_t[32]){ 0 });
+        index_head(&h, "-", (const uint8_t[32]){ 0 }, s->began);
         s->pie = openat(s->st, "pieces", O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
         s->idx = fresh(s->st, "index.next");
         if (s->pie < 0 || s->idx < 0 || h.bad || put_all(s->idx, h.p, h.n)) no_index(s);
@@ -1270,7 +1311,7 @@ static int finish(BkStore *s, uint64_t files, uint64_t bytes, Use *u) {
     /* what this computer will know of it, first: it is only believed when the backup is there and is that one */
     if (s->idx >= 0) {
         sha256(use.p, use.n, h);
-        index_head(&idx, s->id, h);
+        index_head(&idx, s->id, h, s->began);
         for (int i = 0; i < s->segs.n; i++) addseg(&idx, &s->segs.v[i]);
         if (idx.bad || file_put(s->st, "index.next", idx.p, idx.n)) no_index(s);
     }
@@ -1350,6 +1391,13 @@ static int delete_in(int bdir, const char *id) {
     return del(bdir, name);
 }
 int bst_delete(int mfd, const BkSealed *k, const char *id) {
+    /* one of the set's, or one that isn't whole. Not another's, nor one that can't be told: of a newer LordOS, or not to be read now */
+    int in = bk_id_valid(id) ? sub(mfd, "backups", 0) : -1;
+    Use *u = malloc(sizeof *u);
+    int may = u && in >= 0 && !use_peek(in, id, k, u) && u->trusted;
+    free(u);
+    if (in >= 0) close(in);
+    if (!may && (may = bst_left(mfd, k, id)) != BST_NONE && may != BST_SOME) { errno = EPERM; return -1; }
     int st = k->state ? open(k->state, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) : -1;
     if (st >= 0) { file_put(st, "sweep", "", 0); close(st); }       /* its pieces stay until bst_thin: this is what tells it to look */
     int bdir = bk_id_valid(id) ? sub(mfd, "backups", 0) : -1, r = bdir < 0 ? -1 : delete_in(bdir, id);
@@ -1392,7 +1440,7 @@ static void lists_sweep(int bdir) {
     }
     closedir(d);
 }
-#define DAMAGED "damaged"               /* in the state: the ids of the .use that stopped the last bst_thin because they aren't whole */
+#define STUCK "stuck"                   /* in the state: the ids of the .use that stopped the last bst_thin, because they aren't whole or couldn't be read */
 /* its first line says that it is of a version that this LordOS doesn't know: it isn't damaged, whatever is made of the rest, and nobody is told to delete it */
 static int other_version(int bdir, const char *id) {
     static const char L[] = "LordOS backup ";
@@ -1408,47 +1456,89 @@ static int other_version(int bdir, const char *id) {
     size_t d = strspn(v, "0123456789");
     return d && v[d] == '\n' && !(d == 1 && *v == '2');
 }
-enum { HEAD_BAD = 1, HEAD_OTHER };
-/* its head can't be read, whoever made it: damaged, or of another version. 0: it can, or not now */
+enum { HEAD_BAD = 1, HEAD_OTHER, HEAD_NOT_NOW };
+/* 0: its head is right, whoever made it. Damaged, of another version, or not to be read now, which says nothing of it */
 static int head_bad(int bdir, const char *id, Use *u) {
     errno = 0;
-    if (!use_peek(bdir, id, NULL, u) || (errno && errno != EBADMSG)) return 0;
+    if (!use_peek(bdir, id, NULL, u)) return 0;
+    if (errno != EBADMSG) return HEAD_NOT_NOW;
     return other_version(bdir, id) ? HEAD_OTHER : HEAD_BAD;
 }
-int bst_damaged(int mfd, const BkSealed *k, char (*out)[BK_ID_LEN], int max, int *newer, int *unsigned_) {
+/* one that is noted, whole: 0 it is right, 1 it isn't, 2 it can't be read now */
+static int use_state(int bdir, const char *id, Use *u) {
+    size_t n;
+    errno = 0;
+    char *b = use_file(bdir, id, NULL, u, &n);
+    int r = !b ? (errno == EBADMSG ? 1 : 2) : use_pieces(b, n, u, NULL, NULL) != 0;
+    free(b);
+    return r;
+}
+int bst_damaged(int mfd, const BkSealed *k, char (*out)[BK_ID_LEN], int max, int *newer, int *unread, int *unsigned_) {
     int bdir = sub(mfd, "backups", 0), n = 0;
     int st = k->state ? open(k->state, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) : -1;
     char (*ids)[BK_ID_LEN] = malloc(BK_MAX_SNAPS * sizeof *ids);
     Use *u = malloc(sizeof *u);
     size_t len = 0;
-    char *t = st >= 0 ? whole(st, DAMAGED, FILE_READ, &len) : NULL;
+    char *t = st >= 0 ? whole(st, STUCK, FILE_READ, &len) : NULL;
     int c = ids && u && bdir >= 0 ? use_ids(bdir, ids, BK_MAX_SNAPS) : 0;
-    *unsigned_ = *newer = 0;
+    *unsigned_ = *newer = *unread = 0;
     for (int i = 0; i < c; i++) {
         int head = head_bad(bdir, ids[i], u);
         *unsigned_ += head != 0;
         *newer += head == HEAD_OTHER;
         char line[BK_ID_LEN + 1];
         snprintf(line, sizeof line, "%s\n", ids[i]);
-        if (head != HEAD_OTHER && (head || (t && strstr(t, line))) && n < max) memcpy(out[n++], ids[i], BK_ID_LEN);
+        /* (one that was noted is looked at again: it may be whole by now) */
+        int is = head == HEAD_BAD ? 1 : head == HEAD_NOT_NOW ? 2 : !head && t && strstr(t, line) ? use_state(bdir, ids[i], u) : 0;
+        *unread += is == 2;
+        if (is == 1 && n < max) memcpy(out[n++], ids[i], BK_ID_LEN);
     }
     free(t); free(u); free(ids);
     if (st >= 0) close(st);
     if (bdir >= 0) close(bdir);
     return n;
 }
-int bst_opens(int mfd, const BkSealed *k, const char *id) {
-    int bdir = sub(mfd, "backups", 0), r = 0;
+/* did the one that its head names sign it? Then it is as that computer made it, whoever that is. -1: it can't be read */
+static int its_word(int bdir, const char *id) {
+    char name[BK_ID_LEN + 8], b[HEAD_MAX + 256];
+    static const char S[] = "\nsignature ";
+    struct stat st;
+    snprintf(name, sizeof name, "%s.use", id);
+    int fd = plain(bdir, name, &st), r = 0;
+    ssize_t n = fd < 0 ? -1 : pread(fd, b, sizeof b, 0);
+    if (fd >= 0) close(fd);
+    if (n < 0) return -1;
+    const char *s = memmem(b, (size_t)n < HEAD_MAX ? (size_t)n : HEAD_MAX, S, sizeof S - 1);
+    Use *u = malloc(sizeof *u);
+    if (!u) return -1;
+    if (s && !use_in(b, (size_t)n, NULL, u)) {
+        uint8_t m[MSG];
+        to_sign(b, (size_t)(s + 1 - b), m);
+        r = !crypto_eddsa_check(u->sig, u->signer, m, sizeof m);
+    }
+    free(u);
+    return r;
+}
+int bst_left(int mfd, const BkSealed *k, const char *id) {
+    int bdir = sub(mfd, "backups", 0), r = BST_UNKNOWN;
     Use *u = malloc(sizeof *u);
     char name[BK_ID_LEN + 8];
     size_t n;
     uint8_t h[32];
-    if (u && bdir >= 0 && bk_id_valid(id) && !use_peek(bdir, id, k, u) && (!k || u->trusted)) {
-        snprintf(name, sizeof name, "%s.list", id);
-        char *b = whole(bdir, name, FILE_READ, &n);
-        if (b) { sha256(b, n, h); r = n == u->list_size && !memcmp(h, u->list_sha, 32); }
-        free(b);
+    if (!u || bdir < 0 || !bk_id_valid(id)) goto out;
+    errno = 0;
+    if (use_peek(bdir, id, k, u)) { if (errno == EBADMSG && !other_version(bdir, id)) r = BST_NONE; goto out; }
+    int ours = k && u->trusted, word = ours ? 1 : its_word(bdir, id);
+    snprintf(name, sizeof name, "%s.list", id);
+    char *b = whole(bdir, name, FILE_READ, &n);
+    if (!b) r = errno == ENOENT ? BST_NONE : BST_UNKNOWN;
+    else {
+        sha256(b, n, h);
+        /* (a head that nobody signed as it is, or a list that isn't the signed one: no computer opens that) */
+        r = n != u->list_size || memcmp(h, u->list_sha, 32) || !word ? BST_NONE : ours ? BST_SOME : k && word > 0 ? BST_ELSEWHERE : BST_UNKNOWN;
     }
+    free(b);
+out:
     free(u);
     if (bdir >= 0) close(bdir);
     return r;
@@ -1498,8 +1588,8 @@ static int thin(int mfd, int bdir, int data, const BkSealed *k, time_t now, uint
     for (int i = 0; i < n && v->sweep; i++) v->keep[i] = 2;
     for (int i = 0; i < n; i++) more += !v->keep[i];
     if (!more && !hold && !v->sweep && (!need || room(mfd) >= need) && st >= 0 && faccessat(st, "sweep", F_OK, AT_SYMLINK_NOFOLLOW)) return 0;
-    /* who uses each piece: everybody, whoever they are. One that can't be read may use any. The damaged ones are written down, all of them, for the person to be told:
-     * until they are deleted or whole again no room is freed here */
+    /* who uses each piece: everybody, whoever they are. One that can't be read may use any. Those are written down, all of them, for the person to be told:
+     * until they are deleted or can be read again no room is freed here */
     Buf dam = { 0 };
     int bad = 0;
     for (int i = 0; i < all; i++) {
@@ -1508,11 +1598,11 @@ static int thin(int mfd, int bdir, int data, const BkSealed *k, time_t now, uint
         errno = 0;
         char *b = use_file(bdir, v->ids[i], NULL, &v->u, &len);
         if (b && !use_pieces(b, len, &v->u, refs_more, &v->t2)) { free(b); continue; }
-        if (b ? errno != ENOMEM : errno == EBADMSG && !other_version(bdir, v->ids[i])) addf(&dam, "%s\n", v->ids[i]);
+        if (errno != ENOMEM && (b || errno != EBADMSG || !other_version(bdir, v->ids[i]))) addf(&dam, "%s\n", v->ids[i]);
         free(b);
         bad = 1;
     }
-    if (st >= 0) { if (dam.n && !dam.bad) file_put(st, DAMAGED, dam.p, dam.n); else if (!bad) del(st, DAMAGED); }
+    if (st >= 0) { if (dam.n && !dam.bad) file_put(st, STUCK, dam.p, dam.n); else if (!bad) del(st, STUCK); }
     free(dam.p);
     if (bad) return -1;
     if (st >= 0) file_put(st, "sweep", "", 0);      /* if this is cut, there is something to look for */
@@ -1897,7 +1987,7 @@ int bst_reindex(int mfd, const BkSealed *k, char *err, size_t en) {
         BkView *v = bst_view(mfd, k, all[i].id, err, en);
         Buf t = { 0 };
         if (!v) break;
-        index_head(&t, all[i].id, h);
+        index_head(&t, all[i].id, h, 0);
         r = 0;
         for (int g = 0; g < v->segs.n && !r; g++) {
             if (bk_stop()) { r = -1; break; }

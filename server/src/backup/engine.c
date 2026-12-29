@@ -348,6 +348,7 @@ typedef struct {
     char at[BK_AT];                             /* the machine folder (bk_open) */
     char src[PATH_MAX], dst[PATH_MAX];          /* roots */
     char link1[PATH_MAX], link2[PATH_MAX];      /* what an interrupted run had copied (dst itself, or ""), the previous snapshot */
+    time_t began1, began2;                      /* when the runs that made them began (bk_doubt) */
     int resumed, made;                          /* the folder being written is an interrupted run's: what is there may be old. made: the entry left something there */
     dev_t home_dev;
     Skip *skip;                                 /* folders never entered: skip_real and skips */
@@ -418,6 +419,11 @@ static int same_file(const struct stat *a, const struct stat *b, const uint8_t *
            (a->st_mode & 07777) == (b->st_mode & 07777);
 }
 
+int bk_doubt(const struct stat *st, time_t began) {
+    /* (2 s: the clock's ticks, and the file systems that round. A date that hasn't come yet says nothing: its clock was wrong, and it would be read for ever) */
+    return began > 0 && st->st_ctim.tv_sec + 2 >= began && st->st_ctim.tv_sec <= time(NULL) + 2;
+}
+
 static int cancelled(volatile int *c) { return c && __atomic_load_n(c, __ATOMIC_RELAXED); }        /* another thread says it */
 static int check(Walk *w) {
     if (w->stop) return 1;
@@ -437,15 +443,6 @@ static int room_made(Walk *w, uint64_t need) {
 }
 
 /* Hard-links dst to base/rel if it is the same file. 1: linked. */
-__attribute__((noinline)) static int try_link(const char *base, const char *rel, const struct stat *st, const char *dst, const BkRun *r) {
-    if (!base[0]) return 0;
-    char p[PATH_MAX];
-    struct stat o;
-    if (pathf(p, sizeof p, "%s/%s", base, rel) || lstat(p, &o) || !same_file(st, &o, r->key) || (r->key && r->wrong && r->wrong(o.st_dev, o.st_ino))) return 0;
-    if (link(p, dst) == 0) return 1;
-    if (errno == EEXIST) { unlink(dst); return link(p, dst) == 0; }
-    return 0;                           /* EMLINK, EPERM (FAT/exFAT): copy instead */
-}
 
 static uint64_t mono_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000; }
 
@@ -468,6 +465,73 @@ static int walk_tick(void *ud, uint64_t all, uint64_t data) {
     return check(w) || cur_busy(w, 0);
 }
 static int enc_tick(void *ud, size_t n) { return walk_tick(ud, n, n); }
+
+static int same_tick(void *ud, size_t n) { (void)n; Walk *w = ud; return check(w) || cur_busy(w, 0); }
+
+/* src has what its copy has, read from both. Nothing is written; 0 also when it can't be told, or it was stopped */
+__attribute__((noinline)) static int reads_same(Walk *w, const char *src, const char *copy) {
+    enum { EACH = 256u << 10 };
+    int in = open(src, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC), old = open(copy, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC), same = 0;
+    struct stat a, b, o;
+    char *p = malloc(2 * EACH);
+    if (p && in >= 0 && old >= 0 && !fstat(in, &a) && !fstat(old, &o) && S_ISREG(a.st_mode) && S_ISREG(o.st_mode)) {
+        w->cur.on = a.st_size >= BK_SAFE_MIN;
+        w->cur.busy = 0;
+        w->cur.dev = a.st_dev;
+        w->cur.ino = a.st_ino;
+        same = !cur_busy(w, 1);
+        if (same && w->r->key) same = !bkc_same_fd(old, in, w->r->key, same_tick, w);
+        else for (off_t at = 0; same && at < a.st_size;) {
+            /* where both have a hole there is nothing to read */
+            off_t x = lseek(in, at, SEEK_DATA), y = lseek(old, at, SEEK_DATA);
+            if (x < 0) x = errno == ENXIO ? a.st_size : at;
+            if (y < 0) y = errno == ENXIO ? a.st_size : at;
+            if (x > at && y > at) at = x < y ? x : y;
+            else {
+                ssize_t n = pread(in, p, EACH, at), m = pread(old, p + EACH, EACH, at);
+                if ((n < 0 || m < 0) && errno == EINTR) continue;
+                same = n > 0 && n == m && !memcmp(p, p + EACH, (size_t)n);
+                at += n > 0 ? n : 0;
+            }
+            if (same_tick(w, 0)) same = 0;
+        }
+        /* changed while it was read? */
+        same = same && !fstat(in, &b) && b.st_size == a.st_size && b.st_mtim.tv_sec == a.st_mtim.tv_sec && b.st_mtim.tv_nsec == a.st_mtim.tv_nsec;
+        posix_fadvise(in, 0, 0, POSIX_FADV_DONTNEED);
+        posix_fadvise(old, 0, 0, POSIX_FADV_DONTNEED);
+        w->cur.on = w->cur.busy = 0;
+    }
+    if (in >= 0) close(in);
+    if (old >= 0) close(old);
+    free(p);
+    return same;
+}
+
+/* Is the file src (st: its lstat) the one that the backup begun at `began` has in `copy`? */
+static int is_copied(Walk *w, const char *src, const struct stat *st, const char *copy, time_t began) {
+    struct stat o;
+    const BkRun *r = w->r;
+    if (lstat(copy, &o) || !same_file(st, &o, r->key) || (r->key && r->wrong && r->wrong(o.st_dev, o.st_ino))) return 0;
+    return !bk_doubt(st, began) || reads_same(w, src, copy);
+}
+
+__attribute__((noinline)) static int try_link(Walk *w, const char *src, const char *rel, const struct stat *st, const char *dst) {
+    if (!w->link2[0]) return 0;
+    char p[PATH_MAX];
+    if (pathf(p, sizeof p, "%s/%s", w->link2, rel) || !is_copied(w, src, st, p, w->began2)) return 0;
+    if (link(p, dst) == 0) return 1;
+    if (errno == EEXIST) { unlink(dst); return link(p, dst) == 0; }
+    return 0;                           /* EMLINK, EPERM (FAT/exFAT): copy instead */
+}
+
+/* When the run that made that folder began, by the clock of the files' own dates: when it was made, or what its name says if that is earlier (a copy of the
+ * folder is newer than what it has). 0: not known (that file system doesn't keep it) */
+static time_t began_at(const char *dir, const char *id) {
+    struct statx x;
+    if (statx(AT_FDCWD, dir, AT_SYMLINK_NOFOLLOW, STATX_BTIME, &x) || !(x.stx_mask & STATX_BTIME) || x.stx_btime.tv_sec <= 0) return 0;
+    time_t t = (time_t)x.stx_btime.tv_sec, n = bk_id_valid(id) ? bk_id_time(id) : 0;
+    return n > 0 && n < t ? n : t;
+}
 
 static int no_room(int e) { return e == ENOSPC || e == EDQUOT; }
 
@@ -971,7 +1035,23 @@ static int store_file(Walk *w, const char *rel, const char *src) {
 static void safe_told(Walk *w, const char *rel, time_t when);
 static void store_entry(Walk *w, const char *rel, const char *src, const struct stat *st) {
     int r;
-    while ((r = bst_same(w->bs, rel, st)) != 1 && more_room(w, r, ROOMY)) {}
+    while ((r = bst_same(w->bs, rel, st)) < 1 && more_room(w, r, ROOMY)) {}
+    if (r == 2) {
+        int in = open(src, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
+        struct stat a;
+        r = 0;
+        if (in >= 0 && !fstat(in, &a) && S_ISREG(a.st_mode)) {
+            w->cur.on = a.st_size >= BK_SAFE_MIN;
+            w->cur.busy = 0;
+            w->cur.dev = a.st_dev;
+            w->cur.ino = a.st_ino;
+            r = !cur_busy(w, 1) && bst_reads_same(w->bs, rel, &a, in, same_tick, w);
+            posix_fadvise(in, 0, 0, POSIX_FADV_DONTNEED);
+            w->cur.on = w->cur.busy = 0;
+        }
+        if (in >= 0) close(in);
+        if (w->stop) return;
+    }
     if (r == 1) { w->r->linked++; w->r->bytes += (uint64_t)st->st_size; return; }
     if (r) return;
     while (more_room(w, r = store_file(w, rel, src), (uint64_t)st->st_blocks * 512 < (uint64_t)st->st_size ? (uint64_t)st->st_blocks * 512 : (uint64_t)st->st_size)) {}
@@ -1194,12 +1274,13 @@ static void entry_at(Walk *w, const char *rel, int depth, char *buf) {
         if (w->r->progress) w->r->progress(w->r, rel);
         w->r->files++;
         if (w->bs) { store_entry(w, rel, src, &st); return; }
-        if ((there && same_file(&st, &o, w->r->key) && !(w->r->key && w->r->wrong && w->r->wrong(o.st_dev, o.st_ino))) || try_link(w->link2, rel, &st, dst, w->r)) {
+        if ((there && is_copied(w, src, &st, dst, w->began1)) || (!w->stop && try_link(w, src, rel, &st, dst))) {
             w->made = 1;
             w->r->linked++;
             w->r->bytes += (uint64_t)st.st_size;
             return;
         }
+        if (w->stop) return;
         int r = copy_file(w, rel, src, dst);
         /* out of space: delete old snapshots (never the newest) and retry. First for what the file really takes; for its
          * whole size only if the destination turned out not to keep holes */
@@ -1439,7 +1520,7 @@ static int snapshot(Walk *w, time_t now, char (*ids)[BK_ID_LEN]) {
     bk_id_make(now, r->id);
     if (n && strcmp(r->id, ids[n - 1]) <= 0) bk_id_after(ids[n - 1], r->id);   /* always later than the previous one */
     if (!bk_id_valid(r->id)) { lerr_set(r->error, sizeof r->error, "backup.snapshotFailed", "errno", lerr_errno(ERANGE), NULL); r->id[0] = 0; return -1; }    /* the clock is at no date that has a name */
-    if (n) pathf(w->link2, sizeof w->link2, "%s/%s", w->at, ids[n - 1]);
+    if (n && !pathf(w->link2, sizeof w->link2, "%s/%s", w->at, ids[n - 1])) w->began2 = began_at(w->link2, ids[n - 1]);
 
     /* what was left there: this run goes on in the newest interrupted one. The rest only gets another name, and goes after the copy (prune) */
     char part[256] = "", p[PATH_MAX], q[PATH_MAX];
@@ -1459,6 +1540,7 @@ static int snapshot(Walk *w, time_t now, char (*ids)[BK_ID_LEN]) {
     if (pathf(w->dst, sizeof w->dst, "%s/.inprogress-%s", w->at, r->id)) { lerr_set(r->error, sizeof r->error, "backup.destUnwritable", "errno", lerr_errno(ENAMETOOLONG), NULL); return -1; }
     if (part[0] && !pathf(p, sizeof p, "%s/%s", w->at, part) && real_dir(p) && (!strcmp(p, w->dst) || !rename(p, w->dst)) && !chmod(w->dst, 0700)) {
         w->resumed = 1;
+        w->began1 = began_at(w->dst, part + strcspn(part, "-") + 1);       /* (its name is the last run's by now) */
         snprintf(w->link1, sizeof w->link1, "%s", w->dst);
     }
 

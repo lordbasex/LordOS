@@ -58,6 +58,7 @@
   "backup.noDestination": "پہلے ایک منزل چنیں",
   "backup.noSpace": "منزل پر جگہ باقی نہیں",
   "backup.noSuchBackup": "وہ بیک اپ موجود نہیں",
+  "backup.deleteNotKnown": "یہ کمپیوٹر نہیں بتا سکتا کہ اس بیک اپ میں کیا ہے، اس لیے اسے حذف نہیں کیا جاتا",
   "backup.notEncrypted": "یہ منزل انکرپٹڈ نہیں",
   "backup.notRunning": "بیک اپس نہیں چل رہے",
   "backup.passphraseShort": "پاس فریز میں کم از کم 8 حروف ہونے چاہییں",

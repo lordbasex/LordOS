@@ -58,6 +58,7 @@
   "backup.noDestination": "Choisissez d’abord une destination",
   "backup.noSpace": "Plus d’espace libre sur la destination",
   "backup.noSuchBackup": "Cette sauvegarde n’existe pas",
+  "backup.deleteNotKnown": "Cet ordinateur ne peut pas dire ce que contient cette sauvegarde, elle n’est donc pas supprimée",
   "backup.notEncrypted": "Cette destination n’est pas chiffrée",
   "backup.notRunning": "Les sauvegardes ne fonctionnent pas",
   "backup.passphraseShort": "La phrase secrète doit comporter au moins 8 caractères",

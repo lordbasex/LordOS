@@ -58,6 +58,7 @@
   "backup.noDestination": "Elegí un destino primero",
   "backup.noSpace": "No queda espacio en el destino",
   "backup.noSuchBackup": "Esa copia no existe",
+  "backup.deleteNotKnown": "Esta computadora no puede decir qué hay en esa copia, así que no la borra",
   "backup.notEncrypted": "Este destino no está cifrado",
   "backup.notRunning": "Las copias no están funcionando",
   "backup.passphraseShort": "La contraseña tiene que tener al menos 8 caracteres",

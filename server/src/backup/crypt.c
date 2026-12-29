@@ -144,7 +144,8 @@ int bkc_probe_fd(int fd, uint64_t size, const uint8_t key[BKC_KEY]) {
     return r;
 }
 
-int bkc_rescue_fd(int in, int out, const uint8_t key[BKC_KEY], int (*tick)(void *ud, size_t n), void *ud, int *empty) {
+/* same: nothing is written, out is a file to compare with (2: it isn't the same) */
+static int open_fd(int in, int out, const uint8_t key[BKC_KEY], int (*tick)(void *ud, size_t n), void *ud, int *empty, int same) {
     if (empty) *empty = 0;
     uint8_t hdr[BKC_HDR];
     if (read_full(in, hdr, sizeof hdr) != (ssize_t)sizeof hdr || memcmp(hdr, magic, 4)) return -3;
@@ -168,8 +169,12 @@ int bkc_rescue_fd(int in, int out, const uint8_t key[BKC_KEY], int (*tick)(void 
             *empty = 1;
         }
         /* a whole chunk of zeros is left as a hole; the size is set at the end if it finishes with one */
-        hole = len == BKC_CHUNK && all_zero(p, len) && lseek(out, (off_t)len, SEEK_CUR) >= 0;
-        if (!hole && (r = write_full(out, p, len))) break;
+        if (same) {
+            ssize_t k = read_full(out, a, len);         /* (what it held is open already) */
+            if (k != (ssize_t)len || memcmp(a, p, len)) { r = k < 0 ? -1 : 2; break; }
+        }
+        hole = !same && len == BKC_CHUNK && all_zero(p, len) && lseek(out, (off_t)len, SEEK_CUR) >= 0;
+        if (!same && !hole && (r = write_full(out, p, len))) break;
         if (tick && tick(ud, len)) { r = 1; break; }
         if (last) break;
         uint8_t *t = a; a = b; b = t;
@@ -181,6 +186,8 @@ int bkc_rescue_fd(int in, int out, const uint8_t key[BKC_KEY], int (*tick)(void 
     free(a); free(b); free(p);
     return r;
 }
+int bkc_rescue_fd(int in, int out, const uint8_t key[BKC_KEY], int (*tick)(void *ud, size_t n), void *ud, int *empty) { return open_fd(in, out, key, tick, ud, empty, 0); }
+int bkc_same_fd(int in, int plain, const uint8_t key[BKC_KEY], int (*tick)(void *ud, size_t n), void *ud) { return open_fd(in, plain, key, tick, ud, NULL, 1); }
 
 int bkc_derive(const char *pass, const uint8_t salt[BKC_SALT], uint8_t key[BKC_KEY]) {
     void *work = malloc((size_t)KDF_BLOCKS * 1024);

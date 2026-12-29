@@ -58,6 +58,7 @@
   "backup.noDestination": "Välj ett mål först",
   "backup.noSpace": "Inget utrymme kvar på målet",
   "backup.noSuchBackup": "Den säkerhetskopian finns inte",
+  "backup.deleteNotKnown": "Den här datorn kan inte avgöra vad som finns i den säkerhetskopian, så den raderas inte",
   "backup.notEncrypted": "Det här målet är inte krypterat",
   "backup.notRunning": "Säkerhetskopiering körs inte",
   "backup.passphraseShort": "Lösenfrasen måste ha minst 8 tecken",

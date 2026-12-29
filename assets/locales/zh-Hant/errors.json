@@ -58,6 +58,7 @@
   "backup.noDestination": "請先選擇目的地",
   "backup.noSpace": "目的地沒有剩餘空間",
   "backup.noSuchBackup": "該備份不存在",
+  "backup.deleteNotKnown": "這台電腦無法判斷該備份中有什麼，因此不會刪除它",
   "backup.notEncrypted": "此目的地未加密",
   "backup.notRunning": "備份未在執行",
   "backup.passphraseShort": "密碼短語至少需要 8 個字元",

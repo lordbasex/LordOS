@@ -1016,7 +1016,7 @@ static int num_(const char *k) { return (int)json_num(dest_st(enc_), k, -1); }
 static int is_(const char *k) { return json_bool(dest_st(enc_), k, -1); }
 static const char *why_(void) { const JVal *w = json_get(dest_st(enc_), "why"); return w && w->type == J_STR ? w->str : ""; }
 static const char *bad_(void) { const JVal *a = json_get(dest_st(enc_), "damaged"); return a && a->type == J_ARR && a->kid ? json_str(a->kid, "id") : ""; }
-static int bad_reads(void) { const JVal *a = json_get(dest_st(enc_), "damaged"); return a && a->kid ? json_bool(a->kid, "readable", -1) : -1; }
+static const char *bad_left(void) { const JVal *a = json_get(dest_st(enc_), "damaged"); return a && a->kid && json_str(a->kid, "left") ? json_str(a->kid, "left") : ""; }
 
 static void folder_wrong(void) {
     char id[BK_ID_LEN], e[256] = "";
@@ -1035,12 +1035,38 @@ static void folder_wrong(void) {
     look_again();
     CHECK(num_("newer") == 1 && !bad_()[0] && !num_("others") && count_of(enc_) == n - 1, "a newer LordOS made it: newer %d, damaged '%s', others %d, count %d of %d", num_("newer"), bad_(), num_("others"), count_of(enc_), n);
     CHECK(!*(no = run_at("Personal", enc_)), "and backups go on: %s", no);
+    /* nobody deletes it by its name either, as `lordos-backup delete` could ask (it is this same call) */
+    BkAt at = at_of("Personal", enc_);
+    CHECK(backup_delete_at(&at, id, e, sizeof e) && strstr(e, "deleteNotKnown"), "a newer LordOS made it: it isn't deleted: %s", e);
+    char gone[BK_ID_LEN] = "2019-01-02-030405";
+    e[0] = 0;
+    CHECK(backup_delete_at(&at, gone, e, sizeof e), "nor one that isn't there: %s", e);
+    pthread_mutex_lock(&mu);                    /* and if the list didn't know it yet, the disk is asked before anything goes */
+    snprintf(((Dest *)dest_of(NULL, enc_))->del, BK_ID_LEN, "%s", id);
+    wake();
+    pthread_mutex_unlock(&mu);
+    quiet_(30);
+    char *still = sh("ls '%s/backups' | grep -c '%s'", at_disk, id);
+    CHECK(!strcmp(still, "2"), "its two files are there: %s", still);
+    free(still);
+    /* it can't be read now: nobody says whose it is nor that it is lost, and it is told that no room is freed */
+    free(sh("cp '%s/kept' '%s/backups/%s.use'; chmod 0 '%s/backups/%s.use'", T, at_disk, id, at_disk, id));
+    look_again();
+    CHECK(num_("unread") == 1 && !num_("others") && !num_("newer") && !bad_()[0] && count_of(enc_) == n, "it can't be read now: unread %d, others %d, damaged '%s', count %d of %d", num_("unread"), num_("others"), bad_(), count_of(enc_), n);
+    e[0] = 0;
+    CHECK(backup_delete_at(&at, id, e, sizeof e) && strstr(e, "deleteNotKnown"), "and it isn't deleted: %s", e);
+    free(sh("chmod 600 '%s/backups/%s.use'", at_disk, id));
+    pthread_mutex_lock(&mu);
+    for (int i = 0; i < ndests; i++) look(dests[i]);
+    pthread_mutex_unlock(&mu);
+    for (int i = 0; i < 6; i++) turn(50);
+    quiet_(20);
+    CHECK(!num_("unread") && count_of(enc_) == n + 1, "read again, by itself: unread %d, count %d of %d", num_("unread"), count_of(enc_), n + 1);
     /* damaged */
     free(sh("cp '%s/kept' '%s/backups/%s.use'; truncate -s 20 '%s/backups/%s.use'", T, at_disk, id, at_disk, id));
     look_again();
     CHECK(!num_("newer") && !strcmp(bad_(), id) && !num_("others"), "damaged: newer %d, damaged '%s' of '%s', others %d", num_("newer"), bad_(), id, num_("others"));
-    CHECK(bad_reads() == 0, "nothing of it can be read, and it is said: %d", bad_reads());
-    BkAt at = at_of("Personal", enc_);
+    CHECK(!strcmp(bad_left(), "none"), "nothing of it can be read, and it is said: %s", bad_left());
     CHECK(!backup_delete_at(&at, id, e, sizeof e), "it can be deleted: %s", e);
     quiet_(30);
     look_again();

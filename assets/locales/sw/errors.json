@@ -58,6 +58,7 @@
   "backup.noDestination": "Chagua mahali pa kuhifadhi kwanza",
   "backup.noSpace": "Hakuna nafasi iliyobaki mahali pa kuhifadhi",
   "backup.noSuchBackup": "Nakala rudufu hiyo haipo",
+  "backup.deleteNotKnown": "Kompyuta hii haiwezi kujua kilichomo kwenye nakala hiyo, kwa hivyo haifutwi",
   "backup.notEncrypted": "Mahali hapa pa kuhifadhi hapajasimbwa kwa njia fiche",
   "backup.notRunning": "Nakala rudufu haziendeshwi",
   "backup.passphraseShort": "Kauli siri lazima iwe na angalau herufi 8",

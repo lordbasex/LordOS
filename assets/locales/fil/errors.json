@@ -58,6 +58,7 @@
   "backup.noDestination": "Pumili muna ng destinasyon",
   "backup.noSpace": "Wala nang espasyo sa destinasyon",
   "backup.noSuchBackup": "Hindi umiiral ang backup na iyan",
+  "backup.deleteNotKnown": "Hindi masabi ng computer na ito kung ano ang nasa backup na iyon, kaya hindi ito binubura",
   "backup.notEncrypted": "Hindi naka-encrypt ang destinasyong ito",
   "backup.notRunning": "Hindi tumatakbo ang mga backup",
   "backup.passphraseShort": "Dapat may hindi bababa sa 8 character ang passphrase",
