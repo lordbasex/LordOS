@@ -81,13 +81,11 @@ export function userDirs() {
   const home = fs.home();
   let conf = '';
   try { conf = fs.read('.config/user-dirs.dirs'); } catch (e) { /* no xdg-user-dirs */ }
-  let existing;
-  try { existing = new Set(lord.fs.list(home).filter((e) => e.dir).map((e) => e.name)); } catch (e) { existing = new Set(); }
   const out = [];
   for (const [key, label, names] of XDG) {
     const m = new RegExp(`^XDG_${key}_DIR="\\$HOME/([^"]+)"`, 'm').exec(conf);
-    const dir = m ? m[1] : names.find((n) => existing.has(n));
-    if (dir && existing.has(dir)) out.push({ label, path: `${home}/${dir}` });
+    const dir = m ? m[1] : names.find(fs.homeFolder);
+    if (dir && fs.homeFolder(dir)) out.push({ label, path: `${home}/${dir}` });
   }
   return out;
 }

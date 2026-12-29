@@ -56,7 +56,7 @@ import { configDirs, accountOf, leftText, alertOf, summarize } from './claudewid
 import { admin } from './admin.js';
 import { clockTimer, timerStart, timerPause, timerResume, timerReset, timerLeft, stopwatch, swStart, swStop, swReset, swElapsed } from './alarms.js';
 import { timerLayout, idleSeconds, PRESETS, PRESET_DROP } from './timerwidgetmodel.js';
-import { recentCached as fsRecent, recentFiles, basename } from './fs.js';
+import { recentCached as fsRecent, recentFiles, basename, listAsync } from './fs.js';
 import { openFileWithApps } from './sysopen.js';
 import { lordosUpdate, restartNeeded } from './updates.js';
 import { storeUpdatesCount } from './appcontrol.js';
@@ -1110,10 +1110,11 @@ function accountsFor(home, dirs) {
   claudeAccounts = { at: Date.now(), map };
   return map;
 }
+let claudeDirs = ['.claude'];
 function claudeData() {
-  const home = lord.fs.home(), now = Date.now();
-  let dirs = ['.claude'];
-  try { dirs = configDirs(lord.fs.list(home).filter((e) => e.dir).map((e) => e.name)); } catch (e) { /* the default only */ }
+  const home = lord.fs.home(), now = Date.now(), dirs = claudeDirs;
+  // on a worker, for the next time: a link of the home folder may lead to a computer that doesn't answer (GitHub #698)
+  listAsync(home).then((list) => { claudeDirs = configDirs(list.filter((e) => e.dir).map((e) => e.name)); }, () => { /* those of before */ });
   const out = [];
   for (const dir of dirs) {
     let names = [];

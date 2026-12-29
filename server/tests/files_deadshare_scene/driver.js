@@ -15,7 +15,7 @@
   const M = `/media/${lord.system.info().user}/Images`, CTL = `${M.slice(0, M.lastIndexOf('/'))}/asleep`;
   let still = 0, last = 0;
   const tick = () => { const n = Date.now(); if (last && n - last - 20 > still) still = n - last - 20; last = n; setTimeout(tick, 20); };
-  // most: 300 ms, or the 400 of a call that was made for an answer (fsops.h FSFAR_UI_MS) and what a busy machine adds
+  // most: 300 ms; more for the 400 of a call that waits for its answer (fsops.h FSFAR_UI_MS) and what a busy machine adds
   const measure = async (what, ms, fn, most = 300) => { still = 0; const r = fn(); await sleep(ms); step(`${what}: the desktop never stops`, still < most, `stood still ${still} ms`); return r; };
   let n = 0;
   const shot = async (name) => {
@@ -71,22 +71,46 @@
     await sleep(1500);
     await shot('back');
 
-    // a Linux app's Save dialog on it, by a link of the home folder (it doesn't list shares), and then it goes to sleep
+    // a Linux app's Save dialog: on a link of the home folder that leads there, and on the share itself (what its own page
+    // says has the name of the folder: Files behind it is on this computer)
+    click('Home');
+    await sleep(1500);
     const t = sdk.t, chosen = []; { const real = lord.portal.chosen; lord.portal.chosen = (id, paths) => { if (id === 98) { chosen.push(paths); return true; } return real(id, paths); }; }
-    globalThis.__lordHw('portal-file', { id: 98, app: 'test', mode: 'save', title: 'Save here', name: 'pic-1.png', folder: `${fs.home()}/far`, patterns: [] });
+    const dialog = async (folder) => { globalThis.__lordHw('portal-file', { id: 98, app: 'test', mode: 'save', title: 'Save here', name: 'pic-1.png', folder, patterns: [] }); await sleep(2000); };
+    const none = () => !chosen.some((p) => p && p.length);
+    const SAVE = t('shell.picker.save'), named = (k, name) => t(`files.reach.${k}`, { name });
+    await dialog(`${fs.home()}/far`);
+    step('the dialog lists the link', has('pic-2.png') && has(SAVE));
+    fs.write(CTL, '24000');
     await sleep(1500);
-    step('the dialog lists it', has('pic-2.png') && has(t('shell.picker.save')));
-    fs.write(CTL, '9000');
-    await sleep(1500);
-    await measure('Save in the dialog with nobody answering', 1500, () => click(t('shell.picker.save')), 700);
-    step('nothing was chosen, and why is said', !chosen.length && !has(t('shell.picker.replace')) && has(t('errors.share.notResponding')));
+    await measure('Save in the dialog with nobody answering', 1500, () => click(SAVE));
+    const why = await until(() => has(t('errors.share.notResponding')), 6000);
+    step('nothing was chosen, and why is said', why >= 0 && none() && !has(t('shell.picker.replace')));
     await shot('dialog');
-    await sleep(9000);
-    click(t('shell.picker.save'));
-    await sleep(1000);
-    step('once it answers it asks before replacing', !chosen.length && has(t('shell.picker.replace')));
+    await measure('the link listed again', 1200, () => click(t('files.col.size')), 700);       // this listing is made for an answer
+    const lost = await until(() => has(named('gone', 'far')), 9000);
+    step("the dialog says that the link can't be reached", lost >= 0 && !has('pic-2.png'));
+    await shot('dialog-gone');
+    let asks = -1;
+    await measure('Try Again in the dialog', 1000, () => { click(AGAIN); until(() => has(named('trying', 'far')), 900).then((ms) => { asks = ms; }); });
+    step('Try Again in the dialog says that it is trying', asks >= 0);
+    step('the dialog comes back by itself', await until(() => has('pic-2.png'), 30000) >= 0);
+    click(SAVE);
+    step('once it answers it asks before replacing', await until(() => has(t('shell.picker.replace')), 4000) >= 0 && none());
     globalThis.__lordHw('portal-file', null);
-    await sleep(500);
+    await sleep(800);
+
+    await dialog(M);
+    step('the dialog lists the share', has('pic-2.png') && has('Trips'));
+    fs.write(CTL, '12000');
+    await sleep(1500);
+    await measure('a folder of the share in the dialog', 1500, () => { click('Trips'); click('Trips'); });
+    step('the dialog says at once that it is trying', has(named('trying', 'Trips')) || has(named('gone', 'Trips')));
+    step("and then that it can't be reached", await until(() => has(named('gone', 'Trips')), 9000) >= 0);
+    await measure('Save there, and then Cancel', 700, () => { click(SAVE); setTimeout(() => click(t('shell.picker.cancel')), 100); });
+    step('the dialog is closed', !has(SAVE));
+    await sleep(14000);
+    step('and nothing is chosen when that computer answers', none());
 
     // Cancel, a second window, closing one and the end of the session, all with it asleep for good
     click('Home');
@@ -99,6 +123,7 @@
     step('Cancel goes back', has('Documents') && !has(TRYING));
     await measure('every synchronous call', 6000, () => {
       let slow = 0;
+      try { const a = Date.now(); try { lord.fs.stat(`${fs.home()}/far`); } finally { slow = Date.now() - a; } } catch (e) { /* the link itself */ }
       for (const f of ['stat', 'list', 'read', 'free', 'du', 'mkdir', 'trash']) {
         const t = Date.now();
         try { lord.fs[f](f === 'mkdir' ? `${M}/new` : f === 'read' || f === 'trash' ? `${M}/notes.txt` : M); } catch (e) { /* share.notResponding */ }

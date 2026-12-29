@@ -23,7 +23,7 @@ printf 'not a film' >"$S/share/film.mp4"
 echo hello >"$S/share/notes.txt"
 export USER="${USER:-$(id -un)}" SCENE_DISKS=Images
 env -u DBUS_SESSION_BUS_ADDRESS -u WAYLAND_DISPLAY -u DISPLAY -u PIPEWIRE_REMOTE XDG_RUNTIME_DIR="$S" \
-    SCENE_LOG=1 SCENE_TIMEOUT="${SCENE_TIMEOUT:-120}" SCENE_END=12 \
+    SCENE_LOG=1 SCENE_WAIT="${SCENE_WAIT:-240}" SCENE_TIMEOUT="${SCENE_TIMEOUT:-270}" SCENE_END=12 \
     build/stuckfs "$S/share" Images "/media/$USER/asleep" -- dbus-run-session -- sh tests/app_scene_headless.sh files_deadshare_scene "$OUT" "$@"
 r=$?
 [ $r = 0 ] || exit $r

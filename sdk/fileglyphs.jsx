@@ -22,8 +22,7 @@ export function specialFolders() {
     const home = fs.home();
     let conf = '';
     try { conf = fs.read('.config/user-dirs.dirs'); } catch (e) { /* no xdg-user-dirs */ }
-    // asked by name, never the whole home folder: a link in it may lead to a computer that doesn't answer (GitHub #698)
-    const existing = { has: (name) => { try { return !!lord.fs.stat(`${home}/${name}`).dir; } catch (e) { return false; } } };
+    const existing = { has: fs.homeFolder };
     kinds = folderKindMap(home, conf, existing);
   } catch (e) { kinds = new Map(); }
   return kinds;

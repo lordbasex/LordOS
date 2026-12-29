@@ -4,8 +4,8 @@
 // ~/.config/lordos/settings.json (see server/src/ui/js_sys.c and server/src/fsops.c).
 import { useEffect, useRef, useState } from 'react';
 import { codeError } from './errors.js';
-import { remoteOf } from './mountmodel.js';
-export { awayError } from './mountmodel.js';
+import { awayError, remoteOf } from './mountmodel.js';
+export { awayError };
 import { createDragPlan } from './dragmodel.js';
 import { compareNames } from './collate.js';
 import { createSaves, onDisk } from './savesmodel.js';
@@ -351,4 +351,19 @@ export function useWatch(path, fn) {
     return () => { if (stop) stop(); };
   }, [path]);
   return watched;
+}
+
+// Is there a folder of this name in the home folder? Asked by name, never by listing the home folder: a link in it may
+// lead to a computer that doesn't answer (GitHub #698). One that leads there itself is a folder: no answer isn't "no".
+// An isolated app has no lord.fs.stat: there the names come from the listing the broker allows it, kept for 5 s.
+let homeNames = null, homeAt = 0;
+export function homeFolder(name) {
+  if (typeof lord.fs.stat !== 'function') {
+    if (!homeNames || Date.now() - homeAt >= 5000) {
+      try { homeNames = new Set(lord.fs.list(lord.fs.home()).filter((e) => e.dir).map((e) => e.name)); } catch (e) { homeNames = new Set(); }
+      homeAt = Date.now();
+    }
+    return homeNames.has(name);
+  }
+  try { return !!lord.fs.stat(`${lord.fs.home()}/${name}`).dir; } catch (e) { return awayError(e); }
 }

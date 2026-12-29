@@ -211,12 +211,6 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
       onPick(target);
     };
     setSaveErr('');
-    if (!remote) {
-      let st = null;
-      try { st = fs.stat(target); } catch (e) { if (fs.awayError(e)) { setSaveErr(e.message); return; } }      // a link to one that doesn't answer
-      known(st);
-      return;
-    }
     const mine = ++asked.current;                      // the person may leave, close or type another name before it answers
     // no answer isn't "there is no such file": nothing is replaced without asking
     fs.statAsync(target).then((st) => { if (mine === asked.current) known(st); }, (e) => mine === asked.current && (e.code === 'sys.errno' && e.params?.errno === 'ENOENT' ? known(null) : setSaveErr(e.message)));

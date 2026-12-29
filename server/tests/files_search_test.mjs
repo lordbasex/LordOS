@@ -142,4 +142,20 @@ const hit = (n) => ({ path: `/h/${n}`, name: n, dir: false, size: 1, mtime: 0 })
   assert.deepEqual(end, { stopped: 'limit', count: 2 });
 }
 
+// homeFolder (GitHub #698): asked by name, the home folder is never listed for it; one that doesn't answer isn't "no".
+// An isolated app has no stat: from the listing, once for all the names
+{
+  const L = globalThis.lord.fs, had = { home: L.home, stat: L.stat, list: L.list }, seen = [];
+  const share = Object.assign(new Error('x'), { code: 'share.notResponding' });
+  L.home = () => '/h';
+  L.list = (p) => { seen.push(`list ${p}`); return [{ name: 'Music', dir: true }, { name: 'a.txt', dir: false }]; };
+  L.stat = (p) => { seen.push(p); if (p === '/h/Far') throw share; if (p === '/h/No') throw new Error('no'); return { dir: p === '/h/Music' }; };
+  assert.deepEqual(['Music', 'a.txt', 'Far', 'No'].map((n) => fs.homeFolder(n)), [true, false, true, false]);
+  assert.deepEqual(seen.splice(0), ['/h/Music', '/h/a.txt', '/h/Far', '/h/No']);
+  delete L.stat;
+  assert.deepEqual(['Music', 'a.txt', 'No'].map((n) => fs.homeFolder(n)), [true, false, false]);
+  assert.deepEqual(seen, ['list /h']);
+  for (const k of Object.keys(had)) { if (had[k]) L[k] = had[k]; else delete L[k]; }
+}
+
 console.log('files-search-test: ok');
