@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "”{name}” ei ole enää roskakorissa.",
   "undo.partial": "Osa vaiheista oli jo tehty; mitään ei korvattu.",
   "kind.safe": "Kassakaappi",
-  "group.kind.safe": "Kassakaapit"
+  "group.kind.safe": "Kassakaapit",
+  "kind.vault": "Salasanaholvi",
+  "group.kind.vault": "Salasanaholvit"
 }

@@ -12,6 +12,7 @@ const EXT = {
   video: ['mp4', 'mkv', 'webm', 'avi', 'mov', 'm4v', 'wmv', 'flv', 'mpg', 'mpeg', 'ogv'],
   lpk: ['lpk'],
   deb: ['deb'],
+  vault: ['kdbx'],                  // a file of passwords (Passwords, KeePass and its family)
   doc: ['odt', 'doc', 'docx', 'rtf', 'ods', 'xls', 'xlsx', 'odp', 'ppt', 'pptx', 'epub'],
 };
 const BY_EXT = new Map();
@@ -60,6 +61,7 @@ const MIME = {
   ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   yaml: 'application/x-yaml', toml: 'application/toml',
   appimage: 'application/vnd.appimage',
+  kdbx: 'application/x-keepass2',
 };
 
 export function mimeOf(e) {
@@ -128,5 +130,5 @@ export function fileVersion(file) {
 // Band color of each kind in the document icon.
 export const KIND_COLOR = {
   text: '#8e8e93', code: '#5e5ce6', pdf: '#ff3b30', archive: '#a2845e', audio: '#ff2d55', video: '#af52de',
-  lpk: '#7d5bf0', deb: '#d70751', doc: '#0a84ff', image: '#30b0c7', other: '#8e8e93',
+  lpk: '#7d5bf0', deb: '#d70751', vault: '#c98a00', doc: '#0a84ff', image: '#30b0c7', other: '#8e8e93',
 };

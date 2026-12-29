@@ -209,13 +209,13 @@ export function Looks({ value, onChange, autoFocus }) {
   );
 }
 
-function RowLine({ icon, label, hint, children }) {
+function RowLine({ icon, label, hint, wrap, children }) {
   const th = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 5 }}>
       {icon ? <Glyph kind={icon} size={16} color={th.accent} /> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 13, color: th.text, ...ell }}>{label}</Text>
+        <Text style={{ fontSize: 13, color: th.text, ...(wrap ? { lineHeight: 18 } : ell) }}>{label}</Text>
         {hint ? <Text style={{ fontSize: 11, color: th.textDim, lineHeight: 15 }}>{hint}</Text> : null}
       </View>
       {children}
@@ -409,7 +409,7 @@ export function VaultsSettings({ onClose }) {
           {edit?.no === v.no ? (
             <View style={{ gap: 12, paddingTop: 4, paddingBottom: 6 }}>
               {inFile(v) && !v.open ? (
-                <RowLine icon="lock" label={V('openToChange')}><Button small label={t('passwords.file.openDots')} onClick={() => { onClose(); enter(v.no); }} /></RowLine>
+                <RowLine icon="lock" wrap label={V('openToChange')}><Button small label={t('passwords.file.openDots')} onClick={() => { onClose(); enter(v.no); }} /></RowLine>
               ) : <Looks value={edit} onChange={setEdit} />}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 <Button small label={V('itsSettings')} onClick={async () => { if (!(await save(edit))) return; onClose(); app.set((s) => ({ ...s, want: 'settings' })); await enter(v.no); }} />

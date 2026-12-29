@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "“{name}” اب ردی کی ٹوکری میں نہیں ہے۔",
   "undo.partial": "اس کے کچھ مراحل پہلے ہی ہو چکے تھے؛ کچھ بھی اوور رائٹ نہیں ہوا۔",
   "kind.safe": "تجوری",
-  "group.kind.safe": "تجوریاں"
+  "group.kind.safe": "تجوریاں",
+  "kind.vault": "پاس ورڈ والٹ",
+  "group.kind.vault": "پاس ورڈ والٹس"
 }

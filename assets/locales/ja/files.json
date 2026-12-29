@@ -458,5 +458,7 @@
   "undo.why.notInTrash": "「{name}」はもうゴミ箱にありません。",
   "undo.partial": "一部の手順はすでに実行されていました。上書きされたものはありません。",
   "kind.safe": "金庫",
-  "group.kind.safe": "金庫"
+  "group.kind.safe": "金庫",
+  "kind.vault": "パスワード保管庫",
+  "group.kind.vault": "パスワード保管庫"
 }

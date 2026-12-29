@@ -72,6 +72,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **A 3.1 file says why** it can't have a security key or a recovery key, with *Convert…* beside it.
   - A security key for several vaults is added in each, with its own touch; taking it out of one does nothing in another.
   - Fixed on the way: in a narrow window, the row with the ways to unlock was wider than the window.
+  - **Files knows a `.kdbx`:** its own icon and kind (*Password vault*), and a double click no longer opens it in TextEdit. An installed
+    program that says it opens them does; without one, Quick Preview shows what it is.
   - A real security key in two vaults hasn't been tried.
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →

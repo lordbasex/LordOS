@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "“{name}” अब ट्रैश में नहीं है।",
   "undo.partial": "इसके कुछ चरण पहले ही हो चुके थे; कुछ भी ओवरराइट नहीं हुआ।",
   "kind.safe": "तिजोरी",
-  "group.kind.safe": "तिजोरियाँ"
+  "group.kind.safe": "तिजोरियाँ",
+  "kind.vault": "पासवर्ड वॉल्ट",
+  "group.kind.vault": "पासवर्ड वॉल्ट"
 }

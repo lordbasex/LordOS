@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "“{name}” আর ট্র্যাশে নেই।",
   "undo.partial": "এর কিছু ধাপ আগেই হয়ে গিয়েছিল; কিছুই ওভাররাইট হয়নি।",
   "kind.safe": "সিন্দুক",
-  "group.kind.safe": "সিন্দুক"
+  "group.kind.safe": "সিন্দুক",
+  "kind.vault": "পাসওয়ার্ড ভল্ট",
+  "group.kind.vault": "পাসওয়ার্ড ভল্ট"
 }

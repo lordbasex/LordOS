@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "“{name}” não está mais no Lixo.",
   "undo.partial": "Alguns dos passos já tinham sido feitos; nada foi sobrescrito.",
   "kind.safe": "Cofre",
-  "group.kind.safe": "Cofres"
+  "group.kind.safe": "Cofres",
+  "kind.vault": "Cofre de senhas",
+  "group.kind.vault": "Cofres de senhas"
 }

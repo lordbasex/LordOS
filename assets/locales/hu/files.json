@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "„{name}” már nincs a Kukában.",
   "undo.partial": "Néhány lépése már megtörtént; semmi sem lett felülírva.",
   "kind.safe": "Széf",
-  "group.kind.safe": "Széfek"
+  "group.kind.safe": "Széfek",
+  "kind.vault": "Jelszószéf",
+  "group.kind.vault": "Jelszószéfek"
 }

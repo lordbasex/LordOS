@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "„{name}“ ist nicht mehr im Papierkorb.",
   "undo.partial": "Einige Schritte waren bereits ausgeführt; nichts wurde überschrieben.",
   "kind.safe": "Tresor",
-  "group.kind.safe": "Tresore"
+  "group.kind.safe": "Tresore",
+  "kind.vault": "Passworttresor",
+  "group.kind.vault": "Passworttresore"
 }

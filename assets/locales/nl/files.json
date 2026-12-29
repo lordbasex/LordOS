@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "‘{name}’ staat niet meer in de prullenmand.",
   "undo.partial": "Een deel van de stappen was al uitgevoerd; er is niets overschreven.",
   "kind.safe": "Kluis",
-  "group.kind.safe": "Kluizen"
+  "group.kind.safe": "Kluizen",
+  "kind.vault": "Wachtwoordkluis",
+  "group.kind.vault": "Wachtwoordkluizen"
 }
