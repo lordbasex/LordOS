@@ -28,12 +28,13 @@
   const press = async (id, b = 0, wait = 450) => { if (!id) { log('nothing to press missing'); return false; } const l = box(id), x = l[0] + l[2] / 2, y = l[1] + l[3] / 2; for (const e of ['move', 'down', 'up']) globalThis.__lordEvent(e, id, x, y, b); await sleep(wait); return true; };
   // (a computer that is busy takes its time)
   const until = async (f, ms = 6000) => { for (let i = 0; i < ms / 150 && !f(); i++) await sleep(150); return !!f(); };
+  const found = async (label, all) => { await until(() => last(label, all), 4000); return last(label, all); };
   const click = async (key, v, wait) => { await until(() => last(T(key, v)), 4000); const id = last(T(key, v)); if (!id) log(`${key} missing`); return id ? press(id, 0, wait) : false; };
   // (in Arabic a step of the list is called what the field is: beside its number or its tick, it isn't the field)
   const marks = () => [...P.texts].filter(([, s]) => /^([1-9]|✓|–)$/.test(s)).map(([raw]) => box(P.parent.get(raw))).filter(Boolean);
   const isStep = (i) => { const b = box(i); return marks().some((m) => m[1] < b[1] + b[3] && b[1] < m[1] + m[3] && Math.min(Math.abs(b[0] - m[0] - m[2]), Math.abs(m[0] - b[0] - b[2])) < 30); };
   const fieldOf = (label) => { const l = ids(label), f = l.filter((i) => !isStep(i)); if (!f.length || f.length === l.length) return last(label); const m = Math.max(...f.map(over)); return f.filter((i) => over(i) === m).sort((a, b) => box(a)[1] - box(b)[1]).pop(); };
-  const type = async (label, n) => { await press(fieldOf(label), 0, 220); P.type(n); await sleep(220); };
+  const type = async (label, n) => { await until(() => last(label), 4000); await press(fieldOf(label), 0, 220); P.type(n); await sleep(220); };
   const more = async (has, n) => { await press(last('•'.repeat(has)), 0, 220); P.type(n); await sleep(220); };           // a field that has some already
   const typeText = async (s) => { for (const c of s) { globalThis.__lordKey(30, 1, c, c, c.toLowerCase(), 0); globalThis.__lordKey(30, 0, c, '', c.toLowerCase(), 0); await sleep(25); } };
   const info = () => new Promise((r) => { sdk.safes.info(F).then(r, () => r(null)); });
@@ -82,7 +83,7 @@
     const C = ['7KQ2M', 'XW4TB', '9HRF3', 'C8VNZ', 'P5D1J', 'G6YSE', '2TKMA', 'R4BXQ'], asked = [...P.texts.values()].map((x) => [1, 2, 3, 4, 5, 6, 7, 8].find((k) => x === T('safes.recovery.type', { n: k }))).find(Boolean) || 1;
     await press(last('XXXXX', true)); await typeText(C[(asked - 1 + keysMade++) % 8]);
     await sleep(300);
-    await press(last(T('passwords.recovery.done'), true), 0, 700);
+    await press(await found(T('passwords.recovery.done'), true), 0, 700);
   };
   const why = async (p) => { try { const r = await p; return r === false ? 'false' : 'went'; } catch (e) { return e.code; } };
 
@@ -145,7 +146,7 @@
     X.plugged = 'Spare key';
     await until(() => shown(T('safes.sk.pinWhy')));
     step('the other one is there, and it has a PIN: it has to be typed', shown(T('safes.sk.here')) && shown(T('safes.sk.pinWhy')));
-    await press(last(T('safes.cfg.name.hint'))); await typeText('Spare key');
+    await press(await found(T('safes.cfg.name.hint'))); await typeText('Spare key');
     await type(T('safes.cfg.pin.field'), 5);
     await click('safes.cfg.next', null, 900);
     step('a wrong PIN says how many tries are left', shown(`${T('safes.err.pin')} ${T('safes.pinLeft', { count: 7 })}`));
@@ -241,7 +242,7 @@
     await shot('n-notice');
     await click('safes.cfg.key.askPin', null, 600);
     await type(T('safes.cfg.pin.field'), 7);
-    await press(last(T('passwords.method.fido')), 0, 300);                       // confirmed with the same key, with a touch
+    await press(await found(T('passwords.method.fido')), 0, 300);                       // confirmed with the same key, with a touch
     await shot('n-pin', true);
     await click('safes.cfg.next', null, 1300);
     await type(T('safes.cfg.pin.field'), 7);
@@ -257,14 +258,14 @@
     step('and its day is remembered', !shown(T('safes.cfg.recovery.untried')) && shown(T('safes.cfg.recovery.tried')));
     await click('safes.cfg.recovery.new', null, 600);
     await type(PW(), 14); await click('safes.cfg.next', null, 500);
-    await press(last(T('safes.cfg.recovery.seen')), 0, 300);
+    await press(await found(T('safes.cfg.recovery.seen')), 0, 300);
     await shot('n-why', true);
     await click('cloud.crypt.create', null, 900);
     await noted();
     step('somebody may have it: everything can go to a new safe', shown(T('safes.cfg.recovery.seenRenew')) && shown(T('safes.cfg.renew.open')));
     await shot('n-seen', true);
     await click('safes.cfg.renew.open', null, 700);
-    await press(last(T('safes.cfg.mode.both')), 0, 300);
+    await press(await found(T('safes.cfg.mode.both')), 0, 300);
     await type(NEW(), 16); await type(T('safes.repeat'), 16); await type(T('safes.cfg.pin.field'), 7);
     await shot('n-renew', true);
     await click('safes.cfg.next', null, 500);
@@ -488,9 +489,9 @@
     step('put back: the notice goes and nothing is done', !shown(K('title')) && isOpen(F));
     X.keyOut([F]);
     await sleep(400);
-    await press(last(K('title')), 0, 300);
+    await press(await found(K('title')), 0, 300);
     step('a click on the notice itself answers nothing', shown(K('title')) && isOpen(F));
-    await press(last(K('stay')), 0, 400);
+    await press(await found(K('stay')), 0, 400);
     step('left open: only this time', !shown(K('title')) && isOpen(F) && (await rule()) === 'ask');
     X.keyOut([F], 1500);
     await sleep(2300);
@@ -504,7 +505,7 @@
     clean();
     X.keyOut([F]);
     await sleep(400);
-    await press(last(K('close')), 0, 900);
+    await press(await found(K('close')), 0, 900);
     step('closed by hand: the same', isOpen(F) && shown(T('safes.left.title', { name: 'Papers' })) && !shown(K('title')));
     clean();
     S.set({ busy: {} });
@@ -515,13 +516,13 @@
     X.keyOut([F, G]);
     await sleep(500);
     step('two of them: one notice, with how many', said(K('whichMany', { count: 2 })) && ids(K('title')).length === 1);
-    await press(last(K('alwaysMany')), 0, 300);
+    await press(await found(K('alwaysMany')), 0, 300);
     await shot('o3-two');
     // refused: to an agent, and away from this computer
     if (lord.hands) {
       const was = lord.hands.injecting;
       lord.hands.injecting = () => true;
-      await press(last(K('closeMany')), 0, 400);
+      await press(await found(K('closeMany')), 0, 400);
       step('an agent doesn\'t answer it', isOpen(F) && isOpen(G) && shown(K('title')));
       step('nor keeps it open', sdk.safes.keepOpen(F) === false);
       lord.hands.injecting = was;
@@ -531,7 +532,7 @@
     step('from a remote desktop: said, with nothing to press', said(K('afar')) && !shown(K('closeMany')) && sdk.safes.keepOpen(F) === false);
     globalThis.SCENE_NO_KEYBOARD = false;
     await sleep(1800);
-    await press(last(K('closeMany')), 0, 900);
+    await press(await found(K('closeMany')), 0, 900);
     step('closed, and kept for the next times', !isOpen(F) && !isOpen(G) && (await rule()) === 'close' && (await rule(G)) === 'close');
     await again();
     X.keyOut([F]);
@@ -550,9 +551,9 @@
     await reopen('closing');
     step('its setting, with the three', shown(T('safes.closing.key')) && shown(T('safes.closing.key_ask')));
     await shot('o4-setting');
-    await press(last(T('safes.closing.key_ask')), 0, 500);
+    await press(await found(T('safes.closing.key_ask')), 0, 500);
     await shot('o5-choices');
-    await press(last(T('safes.closing.key_stay')), 0, 400);
+    await press(await found(T('safes.closing.key_stay')), 0, 400);
     await click('safes.cfg.save', null, 500);
     step('saved', (await rule()) === 'stay');
   };
@@ -582,7 +583,7 @@
       await press(row, 2, 700);
       step('the menu has one entry for it', ids(T('safes.menu.settings'), true).length === 1 && shown(T('safes.menu.close'), true));
       await shot('files-menu');
-      await press(last(T('safes.menu.settings'), true), 0, 900);
+      await press(await found(T('safes.menu.settings'), true), 0, 900);
       step('it opens the window', settingsWindows().length === 1);
     }
     // the i: the "i" by itself, at the start of the status bar
@@ -689,7 +690,7 @@
     await type(T('passwords.method.password'), 14);
     await click('safes.cfg.next', null, 500);
     step('it asks why', shown(T('safes.cfg.recovery.why')) && shown(T('safes.cfg.recovery.seenWhatAlone')));
-    await press(last(T('safes.cfg.recovery.seen')), 0, 300);
+    await press(await found(T('safes.cfg.recovery.seen')), 0, 300);
     await shot('recovery-why', true);
     await click('cloud.crypt.create', null, 900);
     step('the new recovery key is shown', shown(T('safes.recovery.nobody')));
@@ -735,12 +736,12 @@
     step('the folder is chosen in a dialog', shown(T('safes.cfg.file.moveTitle')));
     await shot('file-move', true);
     await press(last('2026'), 0, 500);
-    await press(last(T('shell.picker.chooseFolder')), 0, 900);
+    await press(await found(T('shell.picker.chooseFolder')), 0, 900);
     step('a file with that name there is not touched', shown(T('safes.err.exists')) && lord.fs.read(`${H}/Documents/2026/Papers2.safe`, 'text') === 'another one' && there(`${H}/Documents/Papers2.safe`));
     lord.fs.rename(`${H}/Documents/2026/Papers2.safe`, `${H}/Documents/2026/other.txt`);
     await click('safes.cfg.file.move', null, 1200);
     await press(last('2026'), 0, 500);
-    await press(last(T('shell.picker.chooseFolder')), 0, 1500);
+    await press(await found(T('shell.picker.chooseFolder')), 0, 1500);
     step('it moves, and the window with it', there(`${H}/Documents/2026/Papers2.safe`) && !there(`${H}/Documents/Papers2.safe`) && sdk.settings.get().safes.known.includes(`${H}/Documents/2026/Papers2.safe`) && shown('~/Documents/2026/Papers2.safe'));
     await shot('file-moved');
     lord.fs.rename(`${H}/Documents/2026/Papers2.safe`, `${H}/Documents/Papers2.safe`);
@@ -779,7 +780,7 @@
     sdk.safeMoved(F, `${H}/Documents/2026/Nowhere.safe`);
     await sleep(900);
     step('what was read last stays, and says why it can\'t be read', shown('YubiKey 5C NFC') && shown(T('safes.err.missing')) && shown(T('safes.cfg.lastKnown')));
-    await press(last(T('safes.cfg.mode.either')), 0, 300);
+    await press(await found(T('safes.cfg.mode.either')), 0, 300);
     if (last(T('safes.cfg.continue'))) await click('safes.cfg.continue', null, 500);
     step('and nothing is begun', !shown(T('safes.cfg.password.new')));
     await shot('gone');
