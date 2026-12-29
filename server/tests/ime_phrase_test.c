@@ -136,6 +136,26 @@ static void chosen(void) {
     gives("me-rudesu", "めーるです");
 }
 
+/* a candidate holds 31 kana: a longer phrase keeps them all, and no character is cut in two */
+static void longest(void) {
+    char keys[256] = "";
+    for (int i = 0; i < 100; i++) strcat(keys, "te");
+    type(keys);
+    type("_^");
+    int n = 0;
+    for (const char *p = out; *p; p++) n += (*p & 0xc0) != 0x80;
+    printf("  100 kana gave %d characters\n", n);
+    check("a phrase of 100 words is converted whole", n == 100);
+    keys[80] = 0;
+    type(keys);
+    type("_");
+    for (int i = 0; i < 39; i++) type(")");
+    const char *s = ime_state()->preedit;
+    size_t len = strlen(s);
+    check("a segment made as long as it goes has whole characters", len >= 3 && len % 3 == 0 && ((unsigned char)s[len - 3] & 0xf0) == 0xe0);
+    type("~~");
+}
+
 static void one(void (*test)(void), const char *title) {
     char path[256];
     snprintf(path, sizeof path, "%s/learned", dir);
@@ -196,6 +216,7 @@ int main(void) {
     one(loanwords, "loanwords");
     one(endings, "endings");
     one(chosen, "the words chosen");
+    one(longest, "long phrases");
     snprintf(cmd, sizeof cmd, "%s/SKK-JISYO.L", dir);
     unlink(cmd);
     if (!access("/usr/share/skk/SKK-JISYO.L", R_OK)) one(phrases, "the computer's dictionary");

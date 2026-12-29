@@ -63,6 +63,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - A word in the dictionary, or chosen before, still comes first: 珈琲です, and 奈良 after a noun once it was chosen there.
   - Of 481 everyday phrases written for this, 109 came out right before and 261 now, with none of the 109 lost; 1,452 of 1,574 loanwords with a particle or an ending, taken from Debian's own Japanese translations, and none
     before. Word frequencies are still missing, so 昨日 is still 機能 first. Tests: `build/ime-phrase-test` (new), `server/tests/ime-ja.txt`.
+- **Japanese: a long phrase no longer loses its end.** With more than 24 words in a phrase, what followed was one piece, cut at 31 kana when it was longer; so was a piece made longer than that with Shift+→, with half a character at the
+  end. What follows the 24th word now stays in hiragana, whole.
 
 ### In development
 

@@ -486,7 +486,9 @@ static int skk_cands(const uint8_t *l, size_t kl, const char *suffix, char (*lis
 
 /* --- phrase conversion: the reading is split into words --- */
 
-#define MAX_SEG 24
+#define WORD_SEG 24             /* words a phrase is split into; what is left after them stays as it is read, in pieces */
+#define MAX_SEG 30
+#define SEG_KANA 31             /* the longest segment: what a candidate holds (96 bytes) */
 #define SEG_CAND 24
 /* dict_first: where the dictionary's first candidate is (1 behind a word chosen before); -1 for an ending or a particle */
 typedef struct { int start, len, okuri, sel, ncand, dict_first; char cand[SEG_CAND][96]; } Seg;
@@ -757,7 +759,7 @@ static void segment_from(int from) {
         k = was[j][k];
         j = p;
     }
-    for (int start = from; ns-- > 0 && nseg < MAX_SEG;) {
+    for (int start = from; ns-- > 0 && nseg < WORD_SEG;) {
         int j = stack[ns];
         Seg *sg = &segs[nseg++];
         sg->start = start;
@@ -766,7 +768,14 @@ static void segment_from(int from) {
         sg->sel = sg->ncand = 0;
         start = j;
     }
-    if (nseg == MAX_SEG && segs[nseg - 1].start + segs[nseg - 1].len < nk) segs[nseg - 1].len = nk - segs[nseg - 1].start;
+    for (int at = nseg ? segs[nseg - 1].start + segs[nseg - 1].len : from; at < nk && nseg < MAX_SEG;) {
+        Seg *sg = &segs[nseg++];
+        memset(sg, 0, sizeof *sg);
+        sg->start = at;
+        sg->len = nk - at < SEG_KANA ? nk - at : SEG_KANA;
+        sg->okuri = W_PLAIN;
+        at += sg->len;
+    }
 }
 
 /* --- the words chosen before (imelearn.h) --- */
@@ -930,7 +939,7 @@ static void kana_convert(void) {
 static void conv_resize(int delta) {
     Seg *f = &segs[fseg];
     int len = f->len + delta;
-    if (len < 1 || f->start + len > nk) return;
+    if (len < 1 || len > SEG_KANA || f->start + len > nk || fseg >= WORD_SEG) return;
     f->len = len;
     f->okuri = 0;
     int w;
