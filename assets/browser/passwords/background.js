@@ -110,7 +110,7 @@ const fromPage = {
   },
   async here(page, m) {
     const list = reports.get(page.tab);
-    if (!list || list.length >= 32 || !['login', 'user', 'code', 'none'].includes(m.form)) return {};
+    if (!list || list.length >= 32 || list.some((f) => f.frame === page.frame) || !['login', 'user', 'code', 'none'].includes(m.form)) return {};
     list.push({ frame: page.frame, origin: page.origin, host: page.shown, form: m.form, verdict: judge(page, m) });
     return {};
   },
@@ -187,7 +187,7 @@ async function framesOf(tab, want = 0) {
     for (let k = 0; k < 30 && !nobody && !here(); k++) await pause(60);
     if (here()) await pause(180);                            // the ones inside it are as late
   }
-  reports.delete(tab);
+  if (reports.get(tab) === list) reports.delete(tab);          // (the popup closed and opened again: another list is being filled)
   // the page itself, then the frames that have a form to fill
   return list.sort((a, b) => a.frame - b.frame).filter((f) => f.frame === 0 || f.form !== 'none').slice(0, 6);
 }

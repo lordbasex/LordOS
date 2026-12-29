@@ -504,6 +504,41 @@ async function run() {
   // (in Firefox that press opened the toolbar's popup, as every fill does: the offer is there)
   if (b.name === 'firefox') await b.accept(); else { await b.key('ArrowDown'); await b.key('ArrowUp'); await b.key('Enter'); await sleep(900); }
   eq('and what is open offers to unlock', getState().state, 'ready');
+
+  // a page that sends its form over and over by itself, each time with another password: nothing is asked of LordOS without a press
+  // of the person's, and each press is worth one question
+  const checks = () => (getState().log || []).filter((x) => x === 'check').length;
+  const SPAM = (ms) => `(async () => { const f = document.getElementById('f'), p = document.getElementById('p'); document.getElementById('u').value = 'ana@example.com';
+    if (!f.dataset.still) { f.dataset.still = '1'; f.addEventListener('submit', (e) => e.preventDefault()); }
+    let n = 0; f.addEventListener('submit', (e) => { n += e.isTrusted; });
+    for (let i = 0; i < 40; i++) { p.value = 'x' + i; f.requestSubmit(); await new Promise((r) => setTimeout(r, ${ms})); } return n; })()`;
+  await settle(); setState({});
+  await b.nav(`${WWW}/login`);
+  const alone = [await b.ev(SPAM(50))]; await settle();
+  eq('forty times by itself: the browser takes them for real ones, and nothing is asked', [...alone, checks()], [40, 0]);
+  await b.nav(`${WWW}/login`); await b.click(500, 600);
+  await b.ev(SPAM(50)); await settle();
+  eq('forty times after one click anywhere: one', checks(), 1);
+  await settle(); setState({});
+  await b.nav(`${WWW}/login`); await b.click(500, 600);
+  await b.ev(SPAM(200)); await settle();
+  eq('nor many more by taking its time', checks() <= 2, true);
+  // and what the person sends is asked, however the site sends it: a "button" that isn't one, and a script some time later
+  for (const [what, ms] of [['at once', 0], ['a moment later', 300], ['after checking something first', 6300]]) {
+    await settle(); setState({});
+    await b.nav(`${WWW}/login`);
+    await b.ev(`(() => { const d = document.createElement('div'), f = document.getElementById('f'); d.id = 'go'; d.textContent = 'Go'; d.style.cssText = 'width:200px;height:40px;background:#ddd'; f.addEventListener('submit', (e) => e.preventDefault());
+      d.onclick = () => setTimeout(() => f.requestSubmit(), ${ms}); document.body.append(d); return 1; })()`);
+    await focus('u'); await b.type('nueva@example.com'); await focus('p'); await b.type('Clave-nueva-1');
+    const at = await b.ev(`(() => { const r = document.getElementById('go').getBoundingClientRect(); return [r.left + 20, r.top + 20]; })()`);
+    await b.click(...at); await b.ev(`new Promise((r) => setTimeout(r, ${ms + 500}))`); await settle();
+    eq(`sent by a script ${what}: asked, once`, checks(), 1);
+  }
+  // two tries, with Enter: the second password is asked for too
+  await settle(); setState({});
+  await b.nav(`${WWW}/login`); await b.ev(`(document.getElementById('f').addEventListener('submit', (e) => e.preventDefault()), 1)`);
+  await focus('u'); await b.type('nueva@example.com'); await focus('p'); await b.type('Clave-1'); await b.key('Enter'); await b.type('-otra'); await b.key('Enter'); await settle();
+  eq('sent twice with Enter, corrected in between: both', checks(), 2);
 }
 
 let code = 1;

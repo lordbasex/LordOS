@@ -343,6 +343,16 @@ f.frames = [f.frame(0, f.page(), { late: 5 }), f.frame(7, f.page(WWW, { frameId:
 eq('the list: with the frames inside it, as late', (await f.popup.open()).list.map((g) => g.head[0]), ['thisPage', 'insidePage']);
 f.popup.close();
 await quiet();
+// the popup closed and opened again before the page answered: each form once, from both questions' answers
+f.frames = [f.frame(0, f.page(), { late: 6 }), f.frame(7, f.page(WWW, { frameId: 7 }), { late: 6 })];
+const first = f.popup.open();
+await new Promise((r) => setTimeout(r, 0));
+f.popup.close();
+const second = await f.popup.open();
+eq('opened again meanwhile: each form once', second.list.map((g) => g.head[0]), ['thisPage', 'insidePage']);
+await first.catch(() => {});
+f.popup.close();
+await quiet();
 const deaf = globalThis.chrome.tabs.sendMessage;
 let waits = 0;
 const timer = globalThis.setTimeout;

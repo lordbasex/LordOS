@@ -160,11 +160,13 @@
   }, 0), true);
   addEventListener('keydown', (e) => {
     if (!e.isTrusted) return;
+    if (!e.repeat) press();
     // Alt+Down, as in a combo box: the menu from the keyboard
     if (e.key === 'ArrowDown' && e.altKey && key && inner(e) === key.field) { e.preventDefault(); e.stopImmediatePropagation(); openMenu(key.field, true); }
     if (e.key === 'Escape' && menu) { e.stopImmediatePropagation(); closeMenu(); }
     if (e.key === 'Enter' && inner(e) instanceof HTMLInputElement) capture(inner(e));
   }, true);
+  addEventListener('pointerdown', (e) => { if (e.isTrusted) press(); }, true);
   addEventListener('mousedown', (e) => {
     if (menu && e.isTrusted && !menu.layer.has(e.target) && !key?.layer.has(e.target)) closeMenu();
   }, true);
@@ -174,7 +176,21 @@
 
   // ---- a password was sent: worth keeping? ----
 
-  let last = '';
+  // A page can send its form by itself as often as it likes, with another password each time, and the browser says of that event what
+  // it says of a person's. So each press of theirs in this document is worth one question to LordOS, for a minute: a site may
+  // check something first, or send the form from a script. A press in a frame inside (a captcha's) is only known by the browser's word.
+  const PRESS_MS = 60_000, ACTIVE_MS = 5_000;
+  let pressed = -Infinity, spent = -Infinity;
+  function press() { pressed = performance.now(); }
+  function theirs() {
+    const now = performance.now();
+    if (now - pressed > PRESS_MS && !(navigator.userActivation?.isActive && now - spent > ACTIVE_MS)) return false;
+    pressed = -Infinity;
+    spent = now;
+    return true;
+  }
+
+  let last = '', forget = 0;
   function capture(el) {
     const g = groupOf(el) || (found = pw.find(), groupOf(el)) || (el.form ? found.find((x) => x.form === el.form) : found.find((x) => x.form === null));
     if (!g || g.kind === 'code' || g.kind === 'user') return;
@@ -182,9 +198,10 @@
     if (!from || !from.value || (g.fresh[1] && g.fresh[1].value !== from.value)) return;
     const user = g.user ? g.user.value.trim() : '';
     const sig = `${user}\n${from.value}`;
-    if (sig === last) return;
+    if (sig === last || !theirs()) return;
     last = sig;
-    setTimeout(() => { last = ''; }, 3000);
+    clearTimeout(forget);
+    forget = setTimeout(() => { last = ''; }, 3000);
     send('captured', { user, password: from.value }).then(() => waitGone(g));
   }
   addEventListener('submit', (e) => {
@@ -196,6 +213,7 @@
   }, true);
   addEventListener('click', (e) => {
     if (!e.isTrusted) return;
+    if (performance.now() - spent > 500) press();               // (one made with an aid, with no pointer or key before it; not the one that Enter makes)
     const b = inner(e) instanceof Element && pw.raw.closest(inner(e), 'button, input[type=submit], input[type=button], [role=button]');
     if (!b || menu?.layer.has(e.target)) return;
     const g = found.find((x) => (x.fresh[0] || x.password)?.value && (x.form ? pw.raw.contains(x.form, b) : true));
