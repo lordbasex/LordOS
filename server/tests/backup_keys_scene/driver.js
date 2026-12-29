@@ -213,12 +213,12 @@
     const said = (s) => [...P.texts.values()].some((v) => bare(v).includes(bare(s))), left = t('errors.backup.keysLeftOut');
     b.key({ pin: true }); b.keyed('password', { outside: true }, { state: 'refused', why: 'backup.keysLeftOut' }); await sleep(400); await shot('this computer was left out');
     step('it is said', said(left)); await click(x('do.openIt'), 0); step('opening them is what puts it back in', shown(x('do.open')));
-    await click(x('useRecovery')); await sleep(300); await shot('with the recovery key');
+    await click(x('useRecovery')); await type(x('recovery'), 47); await shot('with the recovery key'); await foot(x('ok.open'));
     b.op({ st: 'error', code: 'password-needed' }); await sleep(300); await shot('back in with the recovery key: a new password'); step('why is said', shown(x('goesIn')) && shown(fresh));
     await click(t('backup.cancel'));
     // changed on a disk that this one hadn't seen
     b.keyed('both'); await sleep(300); await click(x('change')); await beside(x('mode.password'), t('backup.change'), x('opensWith')); await sleep(300);
-    await type(pass, 12); await type(t('passwords.fido.pinOptional'), 6); await type(fresh, 16); await type(again, 16); await foot(x('ok.password'));
+    await type(pass, 12); await type(pin, 6); await type(fresh, 16); await type(again, 16); await foot(x('ok.password'));
     b.op({ st: 'error', code: 'changed', where: '/media/ana/Backup/LordOS-Backups/pc-ana~0a1b2c3d.v2', later: { ...b.WAYS('password'), n: 9 } }); await shot('another computer changed them first');
     await click(x('do.openIt')); await sleep(300); await shot('and it is opened from there'); step('with what opens that one', shown(x('do.open')) && !shown(pin));
     await type(pass, 12); await foot(x('ok.open')); step('that folder is the one asked', last()?.q.what === 'open' && last().q.folder === 'pc-ana~0a1b2c3d.v2' && last().q.job === undefined, JSON.stringify(last()?.q));
