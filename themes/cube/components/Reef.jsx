@@ -2,7 +2,9 @@
 // bubbles along the bottom of the main display holds the pinned and open apps (the SDK's useDockEntries: the same list
 // and "Keep in Dock" as a Dock), the Trash last. The arc rises in the middle like a reef's crest.
 // It gives way to a window that covers it (it hides while a window is where it is, as the Dock's "only under windows") and
-// to a full-screen desktop, and comes back when the pointer rests on the bottom edge (the SDK's useEdgeReveal).
+// to a full-screen desktop, and comes back when the pointer rests on the bottom edge (the SDK's useEdgeReveal). It lives
+// in a box of its display's size that cuts what falls out of it, so nothing of it shows on a monitor below, and it isn't
+// laid out while it is wholly out.
 // Right to left the shell goes to the bottom right and the bubbles run the other way; the arc's geometry is physical
 // (direction: 'ltr' with the order mirrored), so the pointer maths never meet a mirrored layout.
 import * as SDK from '@lordos/sdk';
@@ -68,16 +70,17 @@ export function Reef({ t, items, running, onOpen, onContext, onShell, onShellCon
   rect.current = { x0: Math.min(cx - width / 2, rtl ? area.x + area.w - SHELL - 24 : area.x), x1: Math.max(cx + width / 2, rtl ? area.x + area.w : area.x + SHELL + 24), y0: top, y1: area.y + area.h };
   const shown = useEdgeReveal({
     enabled: true, may: !!covered || full, key: 'reef', dwell: 120, hold: keepOpen || hover >= 0,
-    atEdge: (x, y) => { const A = areaRef.current; return x >= A.x && x < A.x + A.w && y >= A.y + A.h - 2; },
+    atEdge: (x, y) => { const A = areaRef.current; return x >= A.x && x < A.x + A.w && y >= A.y + A.h - 2 && y < A.y + A.h; },
     isOver: (x, y) => { const r = rect.current; return !!r && x >= r.x0 - 8 && x < r.x1 + 8 && y >= r.y0 - 8 && y < r.y1 + 8; },
   });
   const drop = Math.round((1 - shown) * (REEF_H + 8));
-  const shellX = rtl ? area.x + area.w - 16 - SHELL : area.x + 16;
+  const shellX = rtl ? area.w - 16 - SHELL : 16;
   return (
-    <View style={{ position: 'absolute', left: 0, top: 0, width: 0, height: 0, direction: 'ltr' }}>
+    <View style={{ position: 'absolute', left: area.x, top: area.y, width: area.w, height: area.h, direction: 'ltr', overflow: 'hidden', pointerEvents: 'box-none',
+      display: shown <= 0 ? 'none' : 'flex' }}>
       {/* the shell, at the bottom start corner */}
       <View accessibilityLabel={tr('shell.cube.reef')} onClick={onShell} onContextMenu={(e) => onShellContext?.({ x: e.x, y: e.y })}
-        style={{ position: 'absolute', left: shellX, top: area.y + area.h - EDGE - SHELL + drop, width: SHELL, height: SHELL, borderRadius: SHELL / 2,
+        style={{ position: 'absolute', left: shellX, top: area.h - EDGE - SHELL + drop, width: SHELL, height: SHELL, borderRadius: SHELL / 2,
           backgroundColor: t.dockBg, backdropFilter: `blur(${t.blur}px)`, border: `1px solid ${t.dockBorder}`, alignItems: 'center', justifyContent: 'center',
           boxShadow: '0 8px 22px rgba(0,8,14,0.35)' }}>
         <ShellGlyph size={30} color={t.coral} />
@@ -96,7 +99,7 @@ export function Reef({ t, items, running, onOpen, onContext, onShell, onShellCon
             onMouseEnter={() => setHover(k)} onMouseLeave={() => setHover((h) => (h === k ? -1 : h))}
             onClick={() => (app.trash ? onTrash() : onOpen(app.id))}
             onContextMenu={() => (app.trash ? onTrashContext?.(at()) : onContext?.(app.id, at()))}
-            style={{ position: 'absolute', left: x, top: y, width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2, alignItems: 'center', justifyContent: 'center',
+            style={{ position: 'absolute', left: x - area.x, top: y - area.y, width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2, alignItems: 'center', justifyContent: 'center',
               backgroundColor: t.dockBg, backdropFilter: `blur(${t.blur}px)`, border: `1px solid ${hover === k ? t.aqua : t.dockBorder}`,
               boxShadow: hover === k ? `0 0 16px ${t.mode === 'dark' ? 'rgba(63,214,224,0.35)' : 'rgba(63,214,224,0.45)'}` : '0 6px 16px rgba(0,8,14,0.3)' }}>
             {app.trash ? <TrashIcon size={ICON - 4} full={trashFull} /> : <Glyph Icon={app.Icon} size={ICON} />}

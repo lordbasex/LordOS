@@ -37,6 +37,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **The Dock no longer shows up on the other monitor.** With two monitors side by side, the Dock on the edge between them and a window full screen, the whole Dock
+  was drawn on the other monitor, beside its own edge, when it was set never to hide. Now it is just hidden, and comes back when the pointer rests on its own edge.
+  - The same with every way of hiding it, also while it slides: before, part of it crossed to the other monitor for an instant each time it went or came back.
+  - The pointer on the other monitor doesn't bring it any more. Being anywhere past that edge counted as touching it, so the Dock came out over the full-screen window.
+  - In the Flow and Cube styles (Cube's row of apps did it with a monitor below). Classic, Luna and Workspaces, and the menu bars, were right already.
+    Tested on two virtual monitors, not yet on real ones.
 - **Half a second after a window opens, what moves no longer skips frames.** A video or an animation could stop for an instant then, more on a slow
   computer: a frame came 47 ms late in one of eight tries on a test computer. LordOS was noting down where the window was and what was open, and told
   some 90 parts of the desktop (the menus, the cube, the keyboard, the widgets…) that the settings had changed, though none of them shows either. Now they aren't told.
