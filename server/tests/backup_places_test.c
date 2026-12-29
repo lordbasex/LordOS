@@ -659,6 +659,19 @@ static void test_marks(void) {
     good("and away");
     CHECK(!R.missing && PL(0)->state == BKS_KEPT && has_place(R.id, 1) && there(at(H, "R/website/w")), "what is away isn't told as missing: %llu; %d %s", U(R.missing), PL(0)->state, Q.error);
     away(0, 0);
+    /* the whole home is the home: a place comes only by its own mark, all of it or a part */
+    static const char *const whole[] = { "", ".lordos-places/1/website" };
+    incl = whole; nincl = 2;
+    good("the home, and a part of a place");
+    CHECK(home_is(R.id) && !R.missing, "all of the home, %llu missing", U(R.missing));
+    CHECK(PL(0)->state == BKS_COPIED && PL(1)->state == BKS_OUT && has_place(R.id, 1) && there(at(H, "R/website/w")) && !there(at(H, "R/x")) && !has_place(R.id, 2), "and only that part: %d %d", PL(0)->state, PL(1)->state);
+    away(0, 1);
+    good("and it is away");
+    CHECK(PL(0)->state == BKS_KEPT && PL(1)->state == BKS_OUT && has_place(R.id, 1) && there(at(H, "R/website/w")) && !there(at(H, "R/x")), "%d %d", PL(0)->state, PL(1)->state);
+    away(0, 0);
+    nincl = 1;
+    good("only the home");
+    CHECK(PL(0)->state == BKS_OUT && PL(1)->state == BKS_OUT && !has_place(R.id, 1), "%d %d", PL(0)->state, PL(1)->state);
     incl = NULL; nincl = 0;
     good("all");
     CHECK(R.skipped == 1 && has_place(R.id, 1) && !there(at(H, "R/held")) && there(at(H, "R/x")), "what is held back stays out: %llu", U(R.skipped));

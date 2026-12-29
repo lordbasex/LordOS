@@ -1644,7 +1644,7 @@ static int by_rel(const void *a, const void *b) { return strcmp(*(const char *co
 /* The outside sources of this run: which of them are read, and which only go on with their last copy. -1: r->error */
 static int places_ready(Walk *w) {
     BkRun *r = w->r;
-    int n = r->srcs && r->nsrcs > 0 ? r->nsrcs : 0, nincl = r->incl && r->nincl > 0 ? r->nincl : 0, all = !w->marks || mark_find(w, "", 0) >= 0;
+    int n = r->srcs && r->nsrcs > 0 ? r->nsrcs : 0, nincl = r->incl && r->nincl > 0 ? r->nincl : 0, all = !w->marks;      /* ("" is the home, and no place) */
     r->nsrcs = n;
     w->keepv = calloc((size_t)(r->nkeep > 0 ? r->nkeep : 0) + (size_t)n + 1, sizeof *w->keepv);
     w->rels = calloc((size_t)nincl + (size_t)n + 1, sizeof *w->rels);
@@ -1871,13 +1871,14 @@ __attribute__((noinline)) static void places(Walk *w) {
     static const struct stat ours = { .st_mode = S_IFDIR | 0700 };
     BkRun *r = w->r;
     char dst[PATH_MAX], *names[BK_PLACES];
-    int n = 0, old = w->resumed;
+    int n = 0, old = w->resumed, was = w->in;
     if (!r->nsrcs || over(w)) return;
     for (int i = 0; i < r->nsrcs; i++) if (w->place[w->order[i]].in) names[n++] = strrchr(w->place[w->order[i]].rel, '/') + 1;
+    w->in = !w->marks;                  /* a mark on the home isn't one on what is outside of it */
     if (!w->counting) {
-        if (!n) { if (!w->bs) drop(w, BK_PLACES_DIR); return; }
+        if (!n) { if (!w->bs) drop(w, BK_PLACES_DIR); w->in = was; return; }
         if (w->bs) store_dir(w, BK_PLACES_DIR, &ours);
-        else if (pathf(dst, sizeof dst, "%s/" BK_PLACES_DIR, w->dst) || dir_there(w, dst)) { r->errors++; w->resumed = old; return; }
+        else if (pathf(dst, sizeof dst, "%s/" BK_PLACES_DIR, w->dst) || dir_there(w, dst)) { r->errors++; w->resumed = old; w->in = was; return; }
         else if (w->resumed) gone_since(w, BK_PLACES_DIR, names, (size_t)n, dst);          /* those that the job doesn't have any more */
     }
     for (int i = 0; i < r->nsrcs && !over(w); i++) if (w->place[w->order[i]].in) place_walk(w, w->order[i]);
@@ -1887,6 +1888,7 @@ __attribute__((noinline)) static void places(Walk *w) {
         utimensat(AT_FDCWD, dst, ts, AT_SYMLINK_NOFOLLOW);
     }
     w->resumed = old;
+    w->in = was;
 }
 /* A place's disk went away in the pass that ends: what it counted is counted again. What it copied is there, and is found again */
 static void again(Walk *w) {

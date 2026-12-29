@@ -1034,7 +1034,8 @@ Written while H was built. The same walk makes the three kinds of backup (plain,
 [BACKUP-KEYS.md](BACKUP-KEYS.md)), so what follows is of all of them, and the last table says what is only of the new one.
 
 **`.lordos-places` is one more name at the top of the home,** met by the walk where it sorts, with `1`, `10`, `2` and `places.json` in that same
-order. It isn't a pass of its own at the end: the list of an encrypted backup has to be in the walk's order. `hold`, `progress`, marks and exclusions get
+order. It isn't a pass of its own at the end: the list of an encrypted backup has to be in the walk's order. **A mark on the whole home, `""`, is the
+home and no place**: with marks, a place is copied only by its own. Without any, everything is. `hold`, `progress`, marks and exclusions get
 those paths as they are, `.lordos-places/1/website`.
 
 **Each place, before anything is counted,** is one to copy or one to keep. To keep: `carry` says so (its disk is away, or 17.3 refuses it), or it is a
