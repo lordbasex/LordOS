@@ -97,6 +97,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     page can cover, black in every capture, and that no AI agent can answer or cause. The browser gets that one login, never the
     list or the vault. An account of another address of the same site is apart and asks again; a site made to look like one of
     yours gets a warning.
+  - **With an AI agent on the same computer,** nothing is given for three seconds after its last click or key, whoever pressed last. If
+    you were waiting for a login, a card of LordOS's says why, and how to stop the agent.
+  - **A login you type and already have:** the browser isn't told, and LordOS's question says "You already have this account" and
+    offers to update it.
   - **It fills, saves and updates passwords, suggests new ones, and writes 2FA codes.** "Copy Password" goes to LordOS's secret
     clipboard and the browser never has it. "Lock" locks. With the vault locked, Passwords comes to the front to be opened as
     always, security key and PIN included, and the browser comes back.

@@ -1320,6 +1320,7 @@ int hands_droid_passed(void) {
 }
 const char *hands_droid_passed_pkg(void) { return S.dr.pkg; }
 double hands_agent_age(void) { return S.last_agent > 0 ? (now() - S.last_agent) / 1000.0 : -1; }
+double hands_press_age(void) { return S.person_press > 0 ? (now() - S.person_press) / 1000.0 : -1; }
 int hands_capture_same(int was_on, const char *was_dev, const char *now_dev) {
     return was_on && !strcmp(was_dev ? was_dev : "", now_dev ? now_dev : "");
 }

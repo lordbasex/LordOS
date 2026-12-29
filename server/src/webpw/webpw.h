@@ -23,8 +23,10 @@ typedef struct {
     /* the same, or an agent's input less than WEBPW_AGENT_S ago, whatever the person pressed since: a browser takes a moment
      * between a click and its question, and never says whose click it was. For what a browser asks, not for an answer */
     int  (*lately)(void);
+    int  (*pressed)(void);              /* the person clicked or typed in the last seconds: they are waiting for an answer */
     /* {"ev":"sheet"}: what webpw_sheet says changed; {"ev":"open","browser":…,"origin":…}: open Passwords, to unlock it for
-     * that browser (origin: what it says, when it says one) or, with no browser, because it was asked for */
+     * that browser (origin: what it says, when it says one) or, with no browser, because it was asked for;
+     * {"ev":"agent","browser":…}: nothing was given because of an agent's input, and the person may be waiting for it */
     void (*event)(const char *json);
     /* a secret for the session's clipboard: out of its history, and taken out after secs (sec/brokersrv.c). text is len bytes */
     void (*copy)(const char *text, size_t len, int secs);

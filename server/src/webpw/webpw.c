@@ -121,6 +121,14 @@ static void ask_fd(Peer *p, int what, const char *verb, const char *with, const 
 static void ask(Peer *p, int what, const char *verb, const char *with, const char *more) { ask_fd(p, what, verb, with, more, NULL); }
 
 static int agent(void) { return !H.agent || H.agent(); }
+/* refused for an agent's input. If the person has just pressed something it may have been for this, so LordOS tells them why nothing
+ * came of it, each time: an agent that goes on and on is seen. The browser asks "check" by itself: nobody waits for that one */
+static void agents(Peer *p) {
+    char b[80];
+    snprintf(b, sizeof b, "{\"ev\":\"agent\",\"browser\":\"%s\"}", p->browser);
+    if (p->r->op != WP_CHECK && H.pressed && H.pressed() && H.event) H.event(b);
+    fail(p, "refused");
+}
 
 /* the first look found it locked: Passwords' own window, once */
 static void open_window(const Peer *p) {
@@ -136,7 +144,7 @@ static void on_question(Peer *p) {
     if (strcmp(r->vault, "main")) { fail(p, "no-vault"); return; }
     /* an agent's click in the page or in the extension's menu gets nothing that is the person's to give, nor when the
      * person has pressed something else before the browser asked */
-    if (r->op != WP_HELLO && r->op != WP_SITE && r->op != WP_LOGINS && (agent() || !H.lately || H.lately())) { fail(p, "refused"); return; }
+    if (r->op != WP_HELLO && r->op != WP_SITE && r->op != WP_LOGINS && (agent() || !H.lately || H.lately())) { agents(p); return; }
     if ((r->op == WP_PAIR || r->op == WP_PICK || r->op == WP_SAVE) && Q.kind) { fail(p, "busy"); return; }
     switch (r->op) {
     case WP_HELLO:  ask(p, A_PASS, "web-hello", "k", ""); break;

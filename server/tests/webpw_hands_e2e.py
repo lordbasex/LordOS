@@ -173,6 +173,8 @@ def scenario(level, seed_dir, seed):
         person_at(a, 640, 400)
         r = b.fill()
         check('"refused"' in r and seed['secret'] not in r, f'the agent\'s click that arrives just after a press of the person\'s: nothing ({r[:60]})')
+        time.sleep(0.6)
+        pixels(a, f'{level}-3-why')                    # LordOS's card for the person: why nothing was filled
         time.sleep(3.3)
         check(seed['secret'] in b.fill(), 'and later the person\'s own works')
 

@@ -216,6 +216,9 @@ protects the logins is behind them:
    save is refused while the last click or key was an agent's: it can press the extension's menu, and gets nothing. A browser takes a
    moment between a click and its question and doesn't say whose click it was, so the same goes for three seconds after an agent's
    input, whatever the person pressed in between. Only this computer's own mouse and keyboard say yes, never a remote desktop's.
+   **The person sees it:** when they clicked or typed in the last five seconds and nothing came of it for this, a card of LordOS's
+   says that an agent used the computer and to press Stop in its bar if it goes on. It comes back at each try, and the agent
+   can't close it. An agent that never stops can keep the browser refused, but not unseen: its bar and that card are there.
 
 **What a hostile program of the same person can't do through this:** get a login of a site the person hasn't allowed since the vault
 was opened; list what there is; learn that a site is there; guess passwords (`check` says nothing before a yes); pair itself.
@@ -472,7 +475,8 @@ black in every capture and out of an agent's reach. Escape is a no; no key is a 
 | Let *browser* fill your account at *site*? | The first time there since the vault was opened | One account is chosen; **Fill** or **Don't Allow** |
 | This account is for another address of the same site | It was chosen from the list below the others, "For another address of the same site". Never chosen beforehand | **Always Here**, **Use Once**, Back |
 | This isn't your account's site | The address was made to look like one of the person's | Only closing it |
-| Save this account? · Update the password? | "Save…" in the browser | **Save**, **Update**, Save as New, Not Now, Never on This Site |
+| *Browser* got nothing | They clicked just after an AI agent did (rule 6 [above](#who-is-calling-what-lordos-can-know)) | Close. It goes by itself in 12 seconds |
+| Save this account? · Update the password? | "Save…" in the browser. If it is already kept, it says so to the person, and offers to update it | **Save**, **Update**, Save as New, Not Now, Never on This Site |
 
 The person picks **one** account for each yes; another one of theirs there is "Another account…" and another yes. These cards are
 dark in a light desktop too, as every question of the system is today.
@@ -808,8 +812,9 @@ suites pass as before.
 - **The browser's own manager gets in the way.** Chrome's offer to save opens on top of ours, and its list of addresses typed before
   covers part of our menu; after a fill, Chromium and Chrome offer to keep that same login. The switch for the first is A13.
 - For three seconds after an AI agent's click, a person's own is taken as the agent's and is refused.
-- What a person types on a site not allowed yet brings a card "Save this account?" even if it is already kept: before a yes the browser
-  can't be told.
+- What a person types on a site not allowed yet brings the browser's card "Save this account?" even if it is already kept: before a yes
+  the browser can't be told. LordOS's own question does say "You already have this account", and the browser gets the same answer
+  for a new one, the same one and one with another password.
 - The texts in 32 languages were written without a native speaker reading them.
 
 ## Left for the maintainer

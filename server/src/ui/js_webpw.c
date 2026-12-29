@@ -2,7 +2,7 @@
  *   lord.webpw.sheet()                                → the question on the screen (webpw/webpw.h), or null
  *   lord.webpw.answer(n, what, { id, rev, always })   → true; false: that question is over, it had just appeared, or it isn't
  *                                                       the person's own click or key on this computer
- *   __lordWebpw({ ev: 'sheet' | 'open', … })          the question changed; open Passwords
+ *   __lordWebpw({ ev: 'sheet' | 'open' | 'agent', … })  the question changed; open Passwords; nothing was given because of an agent
  * An agent's input never answers (hands_native_guard, HANDS_GUARD), and a yes counts only inside the run of a real press on
  * this computer (js_androidstore_person_now: no timer, promise or remote viewer). */
 #include "js_webpw.h"
@@ -59,7 +59,9 @@ static int lately(void) {
     return agent() || (age >= 0 && age < WEBPW_AGENT_S);
 }
 
+static int pressed(void) { double age = hands_press_age(); return age >= 0 && age < 5; }
+
 int js_webpw_start(void) {
-    static const WebpwHooks h = { agent, lately, js_webpw_event, brokersrv_copy_secret };
+    static const WebpwHooks h = { agent, lately, pressed, js_webpw_event, brokersrv_copy_secret };
     return webpw_start(&h);
 }
