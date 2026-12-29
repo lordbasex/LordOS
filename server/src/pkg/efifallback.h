@@ -31,16 +31,21 @@
 #define EFIFB_LOADER "BOOT.EFI"
 #define EFIFB_GRUB   "grub.efi"
 #endif
+/* a 64-bit computer with a 32-bit EFI (install/freepart.h fp_efi32) starts these instead; the source's name says which */
+#define EFIFB_LOADER_IA32 "BOOTIA32.EFI"
+#define EFIFB_GRUB_IA32   "grubia32.efi"
 #define EFIFB_DIR     "EFI/BOOT"
 #define EFIFB_MARKER  "LORDOS.TXT"
 #define EFIFB_SOURCE  "EFI/LordOS/" EFIFB_GRUB       /* freepart.h FP_BOOT_FOLDER; Debian's grub-install writes the same */
+#define EFIFB_SOURCE_IA32 "EFI/LordOS/" EFIFB_GRUB_IA32
 #define EFIFB_ESP     "/boot/efi"                    /* an installed system's EFI partition */
 
 typedef enum { EFIFB_ABSENT, EFIFB_OURS, EFIFB_OTHER } EfifbState;
 
 /* What EFI/BOOT on the EFI partition mounted at esp is. */
 EfifbState efifb_state(const char *esp);
-/* Copies esp/src (relative, e.g. EFIFB_SOURCE) to the removable path when EFI/BOOT doesn't exist.
+/* Copies esp/src (relative, EFIFB_SOURCE or EFIFB_SOURCE_IA32) to the removable path when EFI/BOOT doesn't exist: to
+ * EFIFB_LOADER, or to EFIFB_LOADER_IA32 for the 32-bit one.
  * 0 written; 1 not written, EFI/BOOT exists (left as it was); -1 failed (what it made is removed again). */
 int efifb_write(const char *esp, const char *src);
 /* Brings our copy in line with esp/src. 0 refreshed; 1 nothing to do (not ours, already the same, no src); -1 failed

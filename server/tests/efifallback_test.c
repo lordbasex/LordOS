@@ -118,6 +118,24 @@ int main(void) {
     /* nothing to copy: a failed write leaves no EFI/BOOT behind */
     fresh();
     CHECK(efifb_write(root, "EFI/LordOS/missing.efi") == -1 && !exists(EFIFB_DIR), "failed write: EFI/BOOT removed again");
+    /* a 64-bit computer with a 32-bit EFI: the same rules, with BOOTIA32.EFI and EFI/LordOS/grubia32.efi */
+    fresh();
+    put(EFIFB_SOURCE_IA32, "GRUB ia32 one");
+    CHECK(efifb_write(root, EFIFB_SOURCE_IA32) == 0 && same(EFIFB_DIR "/" EFIFB_LOADER_IA32, "GRUB ia32 one") && !exists(LOADER), "ia32: written under its own name only");
+    CHECK(efifb_state(root) == EFIFB_OURS, "ia32: ours");
+    put(EFIFB_SOURCE, "GRUB two");
+    CHECK(efifb_refresh(root, EFIFB_SOURCE) == 1 && same(EFIFB_DIR "/" EFIFB_LOADER_IA32, "GRUB ia32 one") && !exists(LOADER), "ia32: the 64-bit GRUB never lands there");
+    put(EFIFB_SOURCE_IA32, "GRUB ia32 two");
+    CHECK(efifb_refresh(root, EFIFB_SOURCE_IA32) == 0 && same(EFIFB_DIR "/" EFIFB_LOADER_IA32, "GRUB ia32 two"), "ia32: refreshed");
+    put(LOADER, "another system's 64-bit loader");
+    CHECK(efifb_remove(root) == 1 && exists(EFIFB_DIR "/" EFIFB_LOADER_IA32), "ia32: another loader beside ours: left");
+    fresh();
+    put(EFIFB_SOURCE_IA32, "GRUB ia32 one");
+    CHECK(efifb_write(root, EFIFB_SOURCE_IA32) == 0 && efifb_remove(root) == 0 && !exists(EFIFB_DIR), "ia32: ours alone, removed");
+    /* on every other computer the ia32 GRUB doesn't exist: its refresh finds nothing to do */
+    fresh();
+    CHECK(efifb_write(root, EFIFB_SOURCE) == 0 && efifb_refresh(root, EFIFB_SOURCE_IA32) == 1 && same(LOADER, "GRUB one"), "64-bit EFI: the ia32 refresh does nothing");
+
     /* a symlink as the loader is not read through */
     fresh();
     CHECK(efifb_write(root, EFIFB_SOURCE) == 0, "written before the link");

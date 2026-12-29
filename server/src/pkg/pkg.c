@@ -1159,6 +1159,9 @@ static int apply_plan(const Idx *x, const Status *st, const Plan *p, int purge, 
     /* a GRUB update rewrote EFI/LordOS: LordOS's copy on the removable path follows, only while the marker and the
      * hash say it is ours (efifallback.h); another system's EFI/BOOT, or none, is left alone */
     { int fb = efifb_refresh(EFIFB_ESP, EFIFB_SOURCE);
+#if defined(__x86_64__)
+      if (fb > 0) fb = efifb_refresh(EFIFB_ESP, EFIFB_SOURCE_IA32);     /* installed on a 32-bit EFI: only there does it exist */
+#endif
       if (fb <= 0) admin_say("LOG", "efi fallback %s", fb ? "refresh failed" : "refreshed"); }   /* i18n-ok */
     auto_update(p);
     for (int i = 0; i < p->n; i++) if (p->items[i].rec >= 0 && browser_prefs_dir(p->items[i].name)) browser_defaults(p->items[i].name);
@@ -1209,7 +1212,7 @@ static void auto_free(AutoList *a) { free(a->buf); free(a->v); }
  * when it is installed already or the other firmware's is (they conflict; the request is then dropped) */
 static const char *grub_meta_wanted(const Status *st, char *want, size_t n) {
     if (grubmeta_read_want(GRUBMETA_WANT, want, n)) return NULL;
-    static const char *const all[] = { "grub-pc", "grub-efi-amd64", "grub-efi-arm64" };
+    static const char *const all[] = { "grub-pc", "grub-efi-amd64", "grub-efi-arm64", GRUBMETA_IA32 };
     for (size_t i = 0; i < sizeof all / sizeof *all; i++)
         if (status_find(st, all[i], strlen(all[i]))) { unlink(GRUBMETA_WANT); return NULL; }
     return want;

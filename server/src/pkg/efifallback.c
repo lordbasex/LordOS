@@ -20,6 +20,12 @@
 #define TMP_LOADER "LORDOS.NEW"
 #define TMP_MARKER "LORDOS.TMP"
 
+/* the removable path's name for the GRUB src */
+static const char *loader_of(const char *src) {
+    const char *b = strrchr(src, '/');
+    return strcmp(b ? b + 1 : src, EFIFB_GRUB_IA32) ? EFIFB_LOADER : EFIFB_LOADER_IA32;
+}
+
 static int open_dir(int at, const char *path) {
     return openat(at, path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 }
@@ -86,7 +92,7 @@ static int write_marker(int boot, const uint8_t *a, const uint8_t *b) {
     return sync_rename(boot, fd, TMP_MARKER, EFIFB_MARKER);
 }
 
-/* Copies the regular file esp/src to boot/EFIFB_LOADER (through a temporary name); its hash in h. */
+/* Copies the regular file esp/src to boot/loader_of(src) (through a temporary name); its hash in h. */
 static int copy_loader(int esp, const char *src, int boot, uint8_t h[32]) {
     int in = openat(esp, src, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
     if (in < 0) return -1;
@@ -111,16 +117,21 @@ static int copy_loader(int esp, const char *src, int boot, uint8_t h[32]) {
     close(in);
     if (bad) { close(out); unlinkat(boot, TMP_LOADER, 0); return -1; }
     sha256_final(&s, h);
-    return sync_rename(boot, out, TMP_LOADER, EFIFB_LOADER);
+    return sync_rename(boot, out, TMP_LOADER, loader_of(src));
 }
 
-/* Is the open EFI/BOOT ours? cur gets the loader's hash. */
-static int is_ours(int boot, uint8_t cur[32]) {
+/* Is the open EFI/BOOT ours, with that loader? cur gets the loader's hash. */
+static int is_ours(int boot, const char *loader, uint8_t cur[32]) {
     uint8_t h[2][32];
     int n = read_marker(boot, h);
-    if (!n || hash_file(boot, EFIFB_LOADER, cur)) return 0;
+    if (!n || hash_file(boot, loader, cur)) return 0;
     for (int i = 0; i < n; i++) if (!memcmp(h[i], cur, 32)) return 1;
     return 0;
+}
+
+/* The loader of ours in the open EFI/BOOT, NULL when it isn't ours */
+static const char *our_loader(int boot, uint8_t cur[32]) {
+    return is_ours(boot, EFIFB_LOADER, cur) ? EFIFB_LOADER : is_ours(boot, EFIFB_LOADER_IA32, cur) ? EFIFB_LOADER_IA32 : NULL;
 }
 
 EfifbState efifb_state(const char *esp) {
@@ -132,7 +143,7 @@ EfifbState efifb_state(const char *esp) {
     close(e);
     if (b < 0) return EFIFB_OTHER;
     uint8_t cur[32];
-    int ours = is_ours(b, cur);
+    int ours = our_loader(b, cur) != NULL;
     close(b);
     return ours ? EFIFB_OURS : EFIFB_OTHER;
 }
@@ -148,7 +159,7 @@ int efifb_write(const char *esp, const char *src) {
     uint8_t h[32];
     int bad = b < 0 || copy_loader(e, src, b, h) || write_marker(b, h, NULL);
     if (bad) {
-        if (b >= 0) { unlinkat(b, EFIFB_LOADER, 0); unlinkat(b, EFIFB_MARKER, 0); close(b); }
+        if (b >= 0) { unlinkat(b, loader_of(src), 0); unlinkat(b, EFIFB_MARKER, 0); close(b); }
         unlinkat(efi, "BOOT", AT_REMOVEDIR);
         b = -1;
     }
@@ -165,7 +176,7 @@ int efifb_refresh(const char *esp, const char *src) {
     int b = open_dir(e, EFIFB_DIR);
     uint8_t cur[32], want[32], got[32];
     int rc = 1;
-    if (b >= 0 && is_ours(b, cur) && !hash_file(e, src, want) && memcmp(cur, want, 32)) {
+    if (b >= 0 && is_ours(b, loader_of(src), cur) && !hash_file(e, src, want) && memcmp(cur, want, 32)) {
         rc = -1;
         /* both hashes first: whichever loader a crash leaves is still ours */
         if (!write_marker(b, cur, want) && !copy_loader(e, src, b, got))
@@ -182,14 +193,15 @@ int efifb_remove(const char *esp) {
     int b = open_dir(e, EFIFB_DIR);
     uint8_t cur[32];
     int rc = 1;
-    if (b >= 0 && is_ours(b, cur)) {
+    const char *mine = b >= 0 ? our_loader(b, cur) : NULL;
+    if (mine) {
         int dup_fd = dup(b), others = 0;
         DIR *d = dup_fd >= 0 ? fdopendir(dup_fd) : NULL;
         struct dirent *x;
         while (d && (x = readdir(d)))
-            if (strcmp(x->d_name, ".") && strcmp(x->d_name, "..") && strcasecmp(x->d_name, EFIFB_LOADER) && strcasecmp(x->d_name, EFIFB_MARKER)) others = 1;
+            if (strcmp(x->d_name, ".") && strcmp(x->d_name, "..") && strcasecmp(x->d_name, mine) && strcasecmp(x->d_name, EFIFB_MARKER)) others = 1;
         if (d) closedir(d); else if (dup_fd >= 0) close(dup_fd);
-        if (d && !others && !unlinkat(b, EFIFB_LOADER, 0) && !unlinkat(b, EFIFB_MARKER, 0) && !unlinkat(e, EFIFB_DIR, AT_REMOVEDIR)) rc = 0;
+        if (d && !others && !unlinkat(b, mine, 0) && !unlinkat(b, EFIFB_MARKER, 0) && !unlinkat(e, EFIFB_DIR, AT_REMOVEDIR)) rc = 0;
     }
     if (b >= 0) close(b);
     close(e);

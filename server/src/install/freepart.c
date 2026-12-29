@@ -286,6 +286,22 @@ int fp_booted_uefi(void) {
     return access("/sys/firmware/efi", F_OK) == 0;
 }
 
+int fp_efi32(const char *root) {
+#if defined(__x86_64__)
+    char p[512], b[8];
+    int w = snprintf(p, sizeof p, "%s/sys/firmware/efi/fw_platform_size", root ? root : "");
+    if (w < 0 || (size_t)w >= sizeof p) return 0;
+    int fd = open(p, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    ssize_t r = read(fd, b, sizeof b);
+    close(fd);
+    return (r == 2 || (r == 3 && b[2] == '\n')) && b[0] == '3' && b[1] == '2';
+#else
+    (void)root;
+    return 0;
+#endif
+}
+
 void fp_probe(const char *disk, FpProbe *p) {
     char dev[48];
     memset(p, 0, sizeof *p);

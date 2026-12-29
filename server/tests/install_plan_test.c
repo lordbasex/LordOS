@@ -470,6 +470,53 @@ int main(void) {
 #endif
       T(!strncmp(said, want_erase, strlen(want_erase)));
       if (strncmp(said, want_erase, strlen(want_erase))) printf("dry run said:\n%s", said);
+      /* ---- a 64-bit computer with a 32-bit EFI (fp_efi32): only GRUB's build and its file's name change. Whatever the
+       * file says on another computer, the writes are the ones above, byte for byte ---- */
+      { static const struct { const char *size; int is32; } fw[] = {
+            { NULL, 0 }, { "64\n", 0 }, { "64", 0 }, { "", 0 }, { "\n", 0 }, { "3\n", 0 }, { "320\n", 0 }, { "032\n", 0 }, { " 32\n", 0 }, { "32 \n", 0 },
+            { "32\n\n", 0 }, { "x32\n", 0 }, { "32\n", INSTALL_BIOS }, { "32", INSTALL_BIOS } };
+        char froot[] = "/tmp/lordos-fw-XXXXXX", fp[128], cmd[160];
+        T(mkdtemp(froot) != NULL);
+        fw_root = froot;
+        snprintf(cmd, sizeof cmd, "mkdir -p '%s/sys/firmware/efi'", froot);
+        T(system(cmd) == 0);
+        snprintf(fp, sizeof fp, "%s/sys/firmware/efi/fw_platform_size", froot);
+        for (size_t i = 0; i < sizeof fw / sizeof *fw; i++) {
+            unlink(fp);
+            FILE *ff = fw[i].size ? fopen(fp, "w") : NULL;
+            if (ff) { fputs(fw[i].size, ff); fclose(ff); }
+            fp_test_uefi = 1;
+            T(fp_efi32(froot) == fw[i].is32 && is_efi32() == fw[i].is32);
+            T(!strcmp(grub_efi()->target, fw[i].is32 ? "--target=i386-efi" : GRUB_EFI_TARGET));
+            T(!strcmp(grub_efi()->file, fw[i].is32 ? "grubia32.efi" : GRUB_EFI_FILE));
+            T(!strcmp(grub_efi()->entry, fw[i].is32 ? "\\EFI\\LordOS\\grubia32.efi" : "\\EFI\\LordOS\\" GRUB_EFI_FILE));
+            T(!strcmp(grub_efi()->source, fw[i].is32 ? "EFI/LordOS/grubia32.efi" : "EFI/LordOS/" GRUB_EFI_FILE));
+            said[0] = 0;
+            dry_run(&dp);
+            T(!strncmp(said, want_erase, strlen(want_erase)));
+            fp_test_uefi = -1;                                     /* started through Legacy BIOS: the file isn't asked */
+            T(!is_efi32());
+            said[0] = 0;
+            dry_run(&dp);
+            T(!strncmp(said, want_erase, strlen(want_erase)));
+        }
+        /* the 32-bit GRUB's three packages have to be on the live ISO, exactly one of each, or nothing starts */
+        static const char *const deb[] = { "grub-efi-ia32_1_amd64.deb", "grub-efi-ia32-bin_1_amd64.deb", "grub-efi-ia32-unsigned_1_amd64.deb", "grub-efi-ia32_2_amd64.deb" };
+        deb_root = froot;
+        T(!efi32_debs_ready());
+        snprintf(cmd, sizeof cmd, "mkdir -p '%s" GRUBMETA_DEB_DIR "'", froot);
+        T(system(cmd) == 0);
+        for (int i = 0; i < 4; i++) {
+            char d[256];
+            snprintf(d, sizeof d, "%s" GRUBMETA_DEB_DIR "/%s", froot, deb[i]);
+            FILE *df = fopen(d, "w");
+            if (df) fclose(df);
+            T(efi32_debs_ready() == (i == 2));
+        }
+        deb_root = "";
+        fw_root = NULL;
+        snprintf(cmd, sizeof cmd, "rm -r '%s'", froot);
+        T(system(cmd) == 0); }
       /* an NVMe disk's partitions take the "p" */
       strcpy(dp.disk, "nvme0n1"); dp.swap = 0;
       said[0] = 0;

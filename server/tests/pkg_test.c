@@ -234,6 +234,79 @@ static int has(const Plan *p, int action, const char *name) {
     return 0;
 }
 
+/* A 64-bit computer with a 32-bit EFI (grubmeta.h): what brings the 64-bit GRUB or the BIOS one never takes the place of
+ * grub-efi-ia32, whatever was confirmed; its own updates go on, and on other computers nothing of this applies. */
+static void test_ia32_boot(const char *dir) {
+#define GZ "Size: 1\nSHA256: 0000000000000000000000000000000000000000000000000000000000000000\nDescription: g\n\n"
+#define GCONF(a, b) "Conflicts: elilo, " a ", " b "\nReplaces: grub, " a ", " b "\n"
+    static const char *repo =
+        "Package: grub-common\nVersion: 2.12-9+u5\nArchitecture: amd64\nFilename: p/gc.deb\n" GZ
+        "Package: grub-efi-ia32-bin\nVersion: 2.12-9+u5\nArchitecture: amd64\nDepends: grub-common (= 2.12-9+u5)\nFilename: p/gib.deb\n" GZ
+        "Package: grub-efi-ia32\nVersion: 2.12-9+u5\nArchitecture: amd64\nDepends: grub-common (= 2.12-9+u5), grub-efi-ia32-bin (= 2.12-9+u5)\n" GCONF("grub-efi-amd64", "grub-pc") "Filename: p/gi.deb\n" GZ
+        "Package: grub-efi-amd64\nVersion: 2.12-9+u5\nArchitecture: amd64\nDepends: grub-common (= 2.12-9+u5)\n" GCONF("grub-efi-ia32", "grub-pc") "Filename: p/ga.deb\n" GZ
+        "Package: grub-pc\nVersion: 2.12-9+u5\nArchitecture: amd64\nDepends: grub-common (= 2.12-9+u5)\n" GCONF("grub-efi-ia32", "grub-efi-amd64") "Filename: p/gp.deb\n" GZ
+        "Package: needs64\nVersion: 1\nArchitecture: amd64\nDepends: grub-efi-amd64\nFilename: p/n.deb\n" GZ
+        "Package: needsany\nVersion: 1\nArchitecture: amd64\nDepends: grub-efi-amd64 | grub-pc | grub-efi-ia32\nFilename: p/a.deb\n" GZ
+        "Package: tool\nVersion: 2\nArchitecture: amd64\nDepends: grub-efi-amd64\nFilename: p/t.deb\n" GZ;
+#define GINST(n) "Package: " n "\nStatus: install ok installed\nVersion: 2.12-9+u4\nArchitecture: amd64\n"
+    static const char *status[2] = {
+        GINST("grub-common") "Description: g\n\n"
+        GINST("grub-efi-ia32-bin") "Depends: grub-common (= 2.12-9+u4)\nDescription: g\n\n"
+        GINST("grub-efi-ia32") "Depends: grub-common (= 2.12-9+u4), grub-efi-ia32-bin (= 2.12-9+u4)\n" GCONF("grub-efi-amd64", "grub-pc") "Description: g\n\n"
+        "Package: tool\nStatus: install ok installed\nVersion: 1\nArchitecture: amd64\nDescription: t\n\n",
+        GINST("grub-common") "Description: g\n\n"
+        GINST("grub-pc") "Depends: grub-common (= 2.12-9+u4)\n" GCONF("grub-efi-ia32", "grub-efi-amd64") "Description: g\n\n" };
+    char err[200], sp[600];
+    IdxBuilder *b = idxb_new();
+    int s = idxb_source(b, "http://x", "test", "main", "test", "T", "T", 0, 0, 500);
+    idxb_packages(b, s, repo, strlen(repo), "amd64");
+    CHECK(!idxb_write(b, dir, "amd64", err, sizeof err), "ia32: index: %s", err);
+    idxb_free(b);
+    Idx x;
+    CHECK(!idx_open(&x, dir), "ia32: open index");
+    snprintf(sp, sizeof sp, "%s/status-ia32", dir);
+    for (int m = 0; m < 2; m++) {
+        FILE *f = fopen(sp, "w");
+        fputs(status[m], f);
+        fclose(f);
+        Status st;
+        CHECK(!status_load(&st, sp, "amd64"), "ia32: status");
+        for (int rm = 0; rm < 2; rm++) {
+            PlanOpts o = { .allow_remove = rm, .cascade = rm };
+            static const char *const ask[] = { "needs64", "grub-efi-amd64", "grub-pc" };
+            Plan p;
+            for (int i = 0; i < (m ? 2 : 3); i++) {
+                plan_make(&x, &st, &ask[i], 1, NULL, 0, &o, &p);
+                if (!m) CHECK(!p.ok && lerr_has(p.err, "pkg.conflictInstalled") && !has(&p, PA_REMOVE, "grub-efi-ia32"), "32-bit EFI: %s refused, confirmed %d: %s", ask[i], rm, p.err);
+                else CHECK(p.ok == rm && has(&p, PA_REMOVE, "grub-pc"), "other computers: %s as before, confirmed %d: %s", ask[i], rm, p.err);
+                plan_free(&p);
+            }
+            if (m) continue;
+            const char *any[] = { "needsany" };
+            plan_make(&x, &st, any, 1, NULL, 0, &o, &p);
+            CHECK(p.ok && has(&p, PA_INSTALL, "needsany") && !has(&p, PA_REMOVE, "grub-efi-ia32") && !has(&p, PA_INSTALL, "grub-efi-amd64"), "32-bit EFI: an alternative it satisfies: %s", p.err);
+            plan_free(&p);
+            /* everything: GRUB goes up, what wants the 64-bit one waits */
+            o.upgrade_all = 1;
+            plan_make(&x, &st, NULL, 0, NULL, 0, &o, &p);
+            CHECK(p.ok && has(&p, PA_UPGRADE, "grub-efi-ia32") && has(&p, PA_UPGRADE, "grub-efi-ia32-bin") && has(&p, PA_UPGRADE, "grub-common"), "32-bit EFI: GRUB's update: %s", p.err);
+            CHECK(p.nheld == 1 && !strcmp(p.held[0], "tool") && !has(&p, PA_INSTALL, "grub-efi-amd64") && !has(&p, PA_REMOVE, "grub-efi-ia32"), "32-bit EFI: tool is held (%d)", p.nheld);
+            plan_free(&p);
+        }
+        if (!m) {
+            PlanOpts o = { 0 };
+            Plan p;
+            const char *rm[] = { "grub-efi-ia32" };
+            plan_make(&x, &st, NULL, 0, rm, 1, &o, &p);
+            CHECK(p.ok && has(&p, PA_REMOVE, "grub-efi-ia32"), "asked for by name, it can be removed: %s", p.err);
+            plan_free(&p);
+        }
+        status_free(&st);
+    }
+    idx_close(&x);
+    unlink(sp);
+}
+
 static void test_resolver(const char *dir) {
     IdxBuilder *b = idxb_new();
     int s = idxb_source(b, "http://x", "test", "main", "test", "T", "T", 0, 0, 500);
@@ -1707,6 +1780,7 @@ int main(int argc, char **argv) {
     test_crypto();
     test_compress();
     pin_root = dir;                     /* never the machine's own /etc/apt/preferences */
+    test_ia32_boot(dir);
     test_resolver(dir);
     test_new_recommends(dir);
     test_hwdata(dir);

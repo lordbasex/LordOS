@@ -118,6 +118,7 @@ static WpDisk v_wp;                         /* the disk's warnings as install-ru
 #define INSTALL_BIOS     1
 #define GRUB_EFI_TARGET  "--target=x86_64-efi"
 #define GRUB_EFI_FILE    "grubx64.efi"
+#define GRUB_EFI32_TARGET "--target=i386-efi"  /* the same 64-bit system on a computer whose firmware is 32-bit (fp_efi32) */
 #elif defined(__aarch64__)
 #define INSTALL_BIOS     0
 #define GRUB_EFI_TARGET  "--target=arm64-efi"
@@ -127,6 +128,21 @@ static WpDisk v_wp;                         /* the disk's warnings as install-ru
 #endif
 
 static const char *dmi_root;              /* NULL: this computer (the tests point t1mac() at a made-up one) */
+static const char *fw_root;               /* the same for fp_efi32() */
+static const char *deb_root = "";         /* the live system (the tests: a made-up GRUBMETA_DEB_DIR) */
+
+/* The GRUB for the UEFI this live system booted with. Root reads the firmware's word size itself (fp_efi32): it is no
+ * field of the plan. file: its name in EFI/LordOS. */
+typedef struct { const char *target, *file, *source, *entry; } GrubEfi;
+static const GrubEfi *grub_efi(void) {
+    static const GrubEfi native = { GRUB_EFI_TARGET, GRUB_EFI_FILE, "EFI/" FP_BOOT_FOLDER "/" GRUB_EFI_FILE, "\\EFI\\" FP_BOOT_FOLDER "\\" GRUB_EFI_FILE };
+#ifdef GRUB_EFI32_TARGET
+    static const GrubEfi efi32 = { GRUB_EFI32_TARGET, EFIFB_GRUB_IA32, "EFI/" FP_BOOT_FOLDER "/" EFIFB_GRUB_IA32, "\\EFI\\" FP_BOOT_FOLDER "\\" EFIFB_GRUB_IA32 };
+    if (fp_booted_uefi() && fp_efi32(fw_root)) return &efi32;
+#endif
+    return &native;
+}
+static int is_efi32(void) { return strcmp(grub_efi()->file, GRUB_EFI_FILE) != 0; }
 
 #ifdef FP_TEST
 static int test_live;                     /* the tests' live system, and the one disk it lists (install_plan_test.c) */
@@ -785,6 +801,30 @@ static const char *apple_efi_check(const Plan *pl, int t1, const MpPlan *m, cons
     return erases && pl->erase_apple_efi != 1 ? "install.appleEfiNotAcknowledged" : NULL;
 }
 
+/* The .deb of pkg among those the live ISO keeps for the installer, under root ("" or TARGET): its path inside root.
+ * 0 when there is exactly one. */
+static int grub_deb(const char *root, const char *pkg, char *out, size_t n) {
+    char dir[PATH_MAX];
+    snprintf(dir, sizeof dir, "%s" GRUBMETA_DEB_DIR, root);
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    int found = 0;
+    while (d && (e = readdir(d))) {
+        size_t l = strlen(e->d_name);
+        if (strncmp(e->d_name, pkg, strlen(pkg)) || e->d_name[strlen(pkg)] != '_' || l < 4 || strcmp(e->d_name + l - 4, ".deb")) continue;
+        snprintf(out, n, GRUBMETA_DEB_DIR "/%s", e->d_name);
+        found++;
+    }
+    if (d) closedir(d);
+    return found == 1 ? 0 : -1;
+}
+
+/* A computer with a 32-bit EFI needs the 32-bit GRUB, which only waits as .deb files on the live ISO */
+static int efi32_debs_ready(void) {
+    char p[PATH_MAX];
+    return !grub_deb(deb_root, GRUBMETA_IA32, p, sizeof p) && !grub_deb(deb_root, GRUBMETA_IA32_BIN, p, sizeof p) && !grub_deb(deb_root, GRUBMETA_IA32_RAW, p, sizeof p);
+}
+
 static const char *validate(Plan *pl) {
     if (fsp_mode(pl->mode) < 0) return "install.badMode";
     Disk disks[32];
@@ -795,6 +835,7 @@ static const char *validate(Plan *pl) {
     if (why) return why;
     if (pl->swap < 0 || pl->swap > 16384) return "install.badSwap";
     if ((why = boot_check(pl, fp_booted_uefi()))) return why;
+    if (is_efi32() && !efi32_debs_ready()) return "install.grubEfiFailed";     /* before anything is written */
     if (fsp_mode(pl->mode) == 1) {
         /* every rule of the free space mode, from the disk itself (freespace.c) */
         fp_probe(pl->disk, &v_fp);
@@ -1232,7 +1273,7 @@ static int grub_bios(const char *dev, void *ctx) {
 }
 
 /* GRUB's firmware package in the new system (src/pkg/grubmeta.h, 0.8.10): grub-pc after a Legacy BIOS install,
- * grub-efi-amd64 (grub-efi-arm64) after a UEFI one, never both, from the copy the ISO keeps in GRUBMETA_DEB_DIR, with
+ * grub-efi-amd64 (grub-efi-arm64; grub-efi-ia32 where the UEFI is 32-bit) after a UEFI one, never both, from the copy the ISO keeps in GRUBMETA_DEB_DIR, with
  * debconf answers that keep what was just written: grub-pc's install device is this disk by its by-id name;
  * grub-efi's leaves the firmware's entries alone and uses the removable path only where the installer did. Its
  * postinst runs grub-install and update-grub once more (the same boot loader), and from then on Debian's GRUB updates
@@ -1242,17 +1283,7 @@ static void install_grub_meta(const char *disk, int efi, int removable) {
     const char *pkg = grubmeta_pkg(efi);
     if (!pkg) return;
     char deb[PATH_MAX] = "", id[PATH_MAX] = "", seed[512];
-    DIR *d = opendir(TARGET GRUBMETA_DEB_DIR);
-    struct dirent *e;
-    int found = 0;
-    while (d && (e = readdir(d))) {
-        size_t l = strlen(e->d_name);
-        if (strncmp(e->d_name, pkg, strlen(pkg)) || e->d_name[strlen(pkg)] != '_' || l < 4 || strcmp(e->d_name + l - 4, ".deb")) continue;
-        snprintf(deb, sizeof deb, GRUBMETA_DEB_DIR "/%s", e->d_name);
-        found++;
-    }
-    if (d) closedir(d);
-    if (found != 1) { admin_log("install.grubMetaWarning", "package", pkg, NULL); return; }
+    if (grub_deb(TARGET, pkg, deb, sizeof deb)) { admin_log("install.grubMetaWarning", "package", pkg, NULL); return; }
     if (!efi && grubmeta_disk_id("/dev/disk/by-id", disk, id, sizeof id)) {
         admin_log("install.grubMetaWarning", "package", pkg, NULL);
         return;
@@ -1269,6 +1300,15 @@ static void install_grub_meta(const char *disk, int efi, int removable) {
         if (bad) { const char *const b[] = { "/usr/bin/dpkg", "--remove", pkg, NULL }; in_target(b); }
     }
     if (bad) admin_log("install.grubMetaWarning", "package", pkg, NULL);
+}
+
+/* Only on a computer with a 32-bit EFI: the 32-bit GRUB's files in the new system, before grub-install needs them. The
+ * copied system has the other GRUBs' already; no other computer gets this package. */
+static int install_grub_ia32(void) {
+    char bin[PATH_MAX], raw[PATH_MAX];
+    if (grub_deb(TARGET, GRUBMETA_IA32_BIN, bin, sizeof bin) || grub_deb(TARGET, GRUBMETA_IA32_RAW, raw, sizeof raw)) return -1;
+    const char *const a[] = { "/usr/bin/env", "DEBIAN_FRONTEND=noninteractive", "/usr/bin/dpkg", "--install", raw, bin, NULL };
+    return in_target(a);
 }
 
 /* The live system's copies of those packages have no use in the installed one */
@@ -1527,25 +1567,29 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
     const int boot_steps = shared ? 3 : INSTALL_BIOS ? 3 : 2;
     int boot_step = 0;
     progress("bootloader", 0, boot_steps);
+    const GrubEfi *ge = grub_efi();
+    if (is_efi32() && install_grub_ia32()) FAIL("install.grubEfiFailed");
     if (shared) {
         /* mode manual may reuse a folder an earlier LordOS left: then it isn't ours to remove */
         undo_boot_folder = beside || mres.esp_formatted || access(TARGET "/boot/efi/EFI/" FP_BOOT_FOLDER, F_OK) != 0;
-        const char *const a[] = { "/usr/sbin/grub-install", GRUB_EFI_TARGET, "--efi-directory=/boot/efi", "--bootloader-id=" FP_BOOT_FOLDER, "--no-nvram", NULL };
-        if (in_target(a) || access(TARGET "/boot/efi/EFI/" FP_BOOT_FOLDER "/" GRUB_EFI_FILE, R_OK)) FAIL("install.grubEfiFailed");
+        const char *const a[] = { "/usr/sbin/grub-install", ge->target, "--efi-directory=/boot/efi", "--bootloader-id=" FP_BOOT_FOLDER, "--no-nvram", NULL };
+        char made[PATH_MAX];
+        snprintf(made, sizeof made, TARGET "/boot/efi/%s", ge->source);
+        if (in_target(a) || access(made, R_OK)) FAIL("install.grubEfiFailed");
         /* the removable path too, so it boots on firmware that forgets its entries (or after someone deletes ours):
          * an EFI partition LordOS formatted holds nobody else's loader, so GRUB's own --removable; on any other, a
          * copy only when EFI/BOOT doesn't exist there, marked as ours (src/pkg/efifallback.h, decided 2026-12-21).
          * Another system's EFI/BOOT is never written to. A failed copy isn't fatal: the firmware entry still boots */
         if (manual && mres.esp_formatted) {
-            const char *const b[] = { "/usr/sbin/grub-install", GRUB_EFI_TARGET, "--efi-directory=/boot/efi", "--removable", "--no-nvram", NULL };
+            const char *const b[] = { "/usr/sbin/grub-install", ge->target, "--efi-directory=/boot/efi", "--removable", "--no-nvram", NULL };
             if (in_target(b)) FAIL("install.grubEfiFailed");
         } else {
-            int w = efifb_write(TARGET "/boot/efi", "EFI/" FP_BOOT_FOLDER "/" GRUB_EFI_FILE);
+            int w = efifb_write(TARGET "/boot/efi", ge->source);
             undo_fallback = w == 0;
             admin_say("LOG", "efi fallback %s", w == 0 ? "written" : w == 1 ? "skipped: EFI/BOOT exists" : "failed");   /* i18n-ok */
         }
     } else {
-    { const char *const a[] = { "/usr/sbin/grub-install", GRUB_EFI_TARGET, "--efi-directory=/boot/efi", "--removable", "--no-nvram", NULL };
+    { const char *const a[] = { "/usr/sbin/grub-install", ge->target, "--efi-directory=/boot/efi", "--removable", "--no-nvram", NULL };
       if (in_target(a)) FAIL("install.grubEfiFailed"); }
     }
     progress("bootloader", ++boot_step, boot_steps);
@@ -1565,8 +1609,13 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
         char pn[16];
         snprintf(pn, sizeof pn, "%u", manual ? mres.esp_num : undo.esp_num);
         const char *const a[] = { "/usr/bin/efibootmgr", "-q", "-c", "-d", dev, "-p", pn, "-L", "LordOS",
-                                  "-l", "\\EFI\\" FP_BOOT_FOLDER "\\" GRUB_EFI_FILE, NULL };
-        if (run(a)) FAIL("install.free.bootEntryFailed");
+                                  "-l", ge->entry, NULL };
+        /* a 32-bit EFI may refuse the entry (Apple's of 2006 to 2008 starts what it finds in EFI/BOOT, not entries): it
+         * isn't fatal there when LordOS's GRUB is in EFI/BOOT too. On every other computer it is, as always */
+        if (run(a)) {
+            if (!is_efi32() || !(undo_fallback || (manual && mres.esp_formatted))) FAIL("install.free.bootEntryFailed");
+            admin_say("LOG", "efi entry not written: EFI/BOOT starts the system");   /* i18n-ok */
+        }
         progress("bootloader", ++boot_step, boot_steps);
         fp_commit(&undo);
         fp_commit(&mres.undo);
@@ -1576,7 +1625,7 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
     /* the firmware this live system booted with is the one the new system boots with; Debian's removable path where
      * the installer gave it all of EFI/BOOT: a disk that was LordOS's alone, or an EFI partition it formatted. The
      * marked copy on a shared one (efifallback.h) is refreshed by the package engine instead, only while it is ours */
-    install_grub_meta(pl.disk, fp_booted_uefi(), !shared || (manual && mres.esp_formatted));
+    install_grub_meta(pl.disk, is_efi32() ? 32 : fp_booted_uefi(), !shared || (manual && mres.esp_formatted));
     drop_grub_debs();
     umount_target();
     explicit_bzero(&pl, sizeof pl);

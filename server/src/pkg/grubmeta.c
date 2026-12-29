@@ -23,7 +23,7 @@
 
 const char *grubmeta_pkg(int efi) {
 #if defined(__x86_64__)
-    return efi ? GRUBMETA_EFI_PKG : "grub-pc";
+    return efi == 32 ? GRUBMETA_IA32 : efi ? GRUBMETA_EFI_PKG : "grub-pc";
 #else
     return efi ? GRUBMETA_EFI_PKG : NULL;
 #endif
@@ -76,7 +76,7 @@ static int safe_value(const char *s) {
 }
 
 int grubmeta_seed(char *buf, size_t n, const char *pkg, const char *disk_id, int removable) {
-    if (!grubmeta_name_ok(pkg) || !buf || !n) return -1;
+    if (!pkg || (!grubmeta_name_ok(pkg) && strcmp(pkg, GRUBMETA_IA32)) || !buf || !n) return -1;
     int w;
     if (!strcmp(pkg, "grub-pc")) {
         if (!disk_id || strncmp(disk_id, "/dev/disk/by-id/", 16) || !safe_value(disk_id)) return -1;

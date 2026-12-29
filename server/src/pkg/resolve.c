@@ -20,6 +20,7 @@
  * the other with it, and a plan that would split them is refused (pkg.multiarchSplit). */
 #include "resolve.h"
 #include "deb.h"
+#include "grubmeta.h"
 #include "../errcode.h"
 
 #include <pthread.h>
@@ -540,6 +541,13 @@ static int removable(const Node *n) {
     return !n->inst || !(n->inst->flags & (IF_ESSENTIAL | IF_PROTECTED));
 }
 
+/* The boot loader of a 64-bit computer with a 32-bit EFI (grubmeta.h; only the installer puts it there). grub-efi-amd64
+ * and grub-pc conflict with it and can't start such a computer: a package that brings one of them never takes its place,
+ * whatever the person confirmed. Asking for grub-efi-ia32's own removal by name still works. */
+static int keeps_ia32_boot(const Node *n) {
+    return n->inst && !n->remove_req && n->blen == strlen(GRUBMETA_IA32) && !memcmp(n->name, GRUBMETA_IA32, n->blen);
+}
+
 static int apply_remove(S *s, int ni, const char *why) {
     Node *n = nd(s, ni);
     if (!removable(n)) { lerr_set(s->err, sizeof s->err, "pkg.removeEssential", "name", n->name, NULL); return 0; }
@@ -605,7 +613,7 @@ static int fix_clash(S *s, int ni, int ti) {
             lerr_set(why, sizeof why, "pkg.why.upgradedFor", "name", n->name, NULL);
             return apply_install(s, ti, t->cand, why);
         }
-        if (s->may_remove && removable(t) && !t->requested) {
+        if (s->may_remove && removable(t) && !t->requested && !keeps_ia32_boot(t)) {
             lerr_set(why, sizeof why, "pkg.why.conflictsWith", "name", n->name, NULL);
             return apply_remove(s, ti, why);
         }
@@ -779,7 +787,7 @@ static int solve(S *s, int qpos) {
         char why[200];
         lerr_set(why, sizeof why, "pkg.why.dependencyOf", "name", owner->name, NULL);
         /* if nothing works and it's something installed, it's removed too (with confirmation) */
-        int can_drop = owner->target == T_KEEP && s->may_remove && !owner->requested && removable(owner);
+        int can_drop = owner->target == T_KEEP && s->may_remove && !owner->requested && removable(owner) && !keeps_ia32_boot(owner);
         char w2[200];
         { char dep[128]; snprintf(dep, sizeof dep, "%.*s", group_len(it.g, it.ge), it.g); lerr_set(w2, sizeof w2, "pkg.why.lostDependency", "dep", dep, NULL); }
         if (!no) {
