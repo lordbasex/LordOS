@@ -473,7 +473,7 @@ of 2026-12-28 (compatible, always) those two can't be what is offered first, and
 
 ## 14. What is built
 
-**Stage 1**, in the working tree of 0.8.10.6.
+**Stages 1 and 2**, in the working tree of 0.8.10.6.
 
 | Piece | Where |
 |---|---|
@@ -483,6 +483,8 @@ of 2026-12-28 (compatible, always) those two can't be what is offered first, and
 | What Passwords can ask for them | `brokervaults.c`: one operation, `BOP_VAULTS`, with fixed verbs |
 | Every vault's folder kept from other apps | `fsops.c`, `apps.c` |
 | What is on the screen | `apps/passwords/Vaults.jsx` |
+| The name, colour and icon in the file, and joined when two computers change them | `kdbxmap.c` (`KLook`), `vkdbx.c` |
+| Each vault's settings; the 3.1 line and *Convert…* | `VaultsSettings`, `Settings.jsx` |
 
 **What differs from the text above, and why:**
 
@@ -492,6 +494,8 @@ of 2026-12-28 (compatible, always) those two can't be what is offered first, and
   `others/` inside, so **the principal's process can read the others' folders**, which only have encrypted files and records.
 - "One closed operation" is one with several fixed verbs (list, open, add, name, remove, lock). The security key's operation and
   the secret fields' also take a vault's number, and only of one that window was given.
+- *Name, colour and icon* go in the file together, by the one who changed them last. The format's own field for the file's colour,
+  `Color`, isn't written: whether the others keep it wasn't measured.
 - A vault's process ends when it is locked and no window shows it. The next time it starts, changing how it opens asks for its
   own password again.
 - With one vault, one thing changes besides the menu item: in a window narrower than 720 points the row with the ways to unlock

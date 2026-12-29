@@ -70,6 +70,7 @@ Um seu, um do trabalho, um da família: cada um é um arquivo próprio, com sua 
 - **Cada um abre e bloqueia por si,** e até oito podem ficar abertos ao mesmo tempo. *Bloquear todos* bloqueia todos juntos.
 - **Adicione um que você já tem.** Um `.kdbx` feito com outro programa é aberto onde está, e adicioná-lo não muda nem um byte dele.
 - **Se você tem um cofre só, nada muda:** os outros aparecem só quando você adiciona um.
+- **O nome, a cor e o ícone** são escolhidos em *Ajustes dos cofres…*, no menu acima da busca. Com o cofre aberto, vão no arquivo dele: os outros programas mostram o nome e os seus outros computadores acompanham. Só adicionar um cofre ou olhar para ele não grava nada.
 - **Separados também por dentro.** Cada cofre aberto é um processo próprio que não alcança a pasta de outro nem o chaveiro da sessão.
 - **Remover um da lista nunca apaga o arquivo dele.**
 

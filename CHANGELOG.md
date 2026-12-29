@@ -66,6 +66,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     twice opens the one listed. *Remove from the List…* never deletes the file.
   - **Inside**, each open vault is a `lord-vault` process of its own that can't reach another's folder, the session keyring or the bus.
     Hands, Alma and other apps get nothing, not even a name.
+  - **Each vault's settings.** *Settings of the Vaults…*, in the pop-up over the search, has the name, colour and icon of each, and a button for its own settings
+    (keys, file, preferences). With the vault open, name, colour and icon go in its file, where the other programs show the name, and other computers with the
+    same file follow. With it locked, the row says to open it first. Only that writes them: seeing or adding a vault never does.
+  - **A 3.1 file says why** it can't have a security key or a recovery key, with *Convert…* beside it.
+  - A security key for several vaults is added in each, with its own touch; taking it out of one does nothing in another.
   - Fixed on the way: in a narrow window, the row with the ways to unlock was wider than the window.
   - A real security key in two vaults hasn't been tried.
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice

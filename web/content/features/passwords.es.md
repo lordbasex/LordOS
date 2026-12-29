@@ -70,6 +70,7 @@ Una tuya, una del trabajo, una de la familia: cada una es un archivo aparte, con
 - **Cada una se abre y se bloquea por su lado,** y puede haber hasta ocho abiertas a la vez. *Bloquear todas* las bloquea juntas.
 - **Agregá una que ya tengas.** Un `.kdbx` hecho con otro programa se abre donde está, y agregarlo no le cambia ni un byte.
 - **Si tenés una sola bóveda, no cambia nada:** las demás aparecen solo cuando agregás una.
+- **El nombre, el color y el ícono** se eligen en *Ajustes de las bóvedas…*, en el menú de arriba de la búsqueda. Con la bóveda abierta van en su archivo: los otros programas muestran el nombre y tus otras computadoras lo siguen. Solo agregar una bóveda o mirarla no escribe nada.
 - **Separadas también por dentro.** Cada bóveda abierta es un proceso aparte que no llega a la carpeta de otra ni al llavero de la sesión.
 - **Quitar una de la lista nunca borra su archivo.**
 

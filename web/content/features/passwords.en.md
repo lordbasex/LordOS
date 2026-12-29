@@ -70,6 +70,7 @@ One for you, one for work, one for the family: each is a file of its own, with i
 - **Each opens and locks by itself,** and up to eight can be open at once. *Lock All* locks them together.
 - **Add one you already have.** A `.kdbx` made with another program is opened where it is, and adding it doesn't change a byte of it.
 - **If you have one vault, nothing changes:** you see the others only when you add one.
+- **Name, colour and icon** are chosen in *Settings of the Vaults…*, in the menu over the search. With the vault open they go in its file, so other programs show the name and your other computers follow. Just adding a vault or looking at it writes nothing.
 - **Kept apart inside too.** Each open vault is a process of its own that can't reach another's folder or the session's keyring.
 - **Removing one from the list never deletes its file.**
 
