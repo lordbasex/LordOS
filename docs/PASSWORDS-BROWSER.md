@@ -770,7 +770,7 @@ extension there.
 | Copy password, Lock | yes | Lock | not tried |
 | Vault locked: opened in Passwords from the page, the browser comes back | password | password | security key and PIN |
 | "Ask on every fill", removing a site and a browser | yes | removing it | yes |
-| Alt+Shift+L opens the popup | not tried | yes | yes |
+| Alt+Shift+L opens the popup | yes | yes | yes |
 | A site's own security key, with the extension there: registering and signing in | yes | yes | yes |
 | Refused in the normal build, which has no id for them | by its unit test | yes | (it isn't) |
 
