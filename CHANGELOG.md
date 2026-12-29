@@ -185,7 +185,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   an extension starts and for security modules, of Chromium, Google Chrome, Brave, Edge, Vivaldi and Firefox (`External Extensions`, `NativeMessagingHosts`,
   and `extensions`, `native-messaging-hosts` and `pkcs11-modules` in `~/.mozilla`), are on `lord.fs`'s deny list. They can be read and copied; the
   browsers, and their own installers, write there as always. Files doesn't delete, move or rename a folder that has one inside, such as
-  `~/.mozilla`; it says why, and that the browser's profile inside it can be moved: docs/FILES.md.
+  `~/.mozilla`; it says why, and that the browser's profile inside it can be moved, over the path bar until it is put away: docs/FILES.md.
 - **Each app's microphone and camera, chosen in its Settings window.** Voice Recorder had one; Camera, Screenshots and LordOS Studio
   have one too now, all with the same piece (`sdk/sourcepicker.jsx`, its rules in `sdk/sourcemodel.js`), and Personal Voice shows it in
   its sheet. The first entry is the automatic one and says what it is now: "The system's (now: …)", "Automatic (now: …)".

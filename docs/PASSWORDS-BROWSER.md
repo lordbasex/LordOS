@@ -925,7 +925,11 @@ was offered the account of its own vault and no word of the other's, and the sit
 unlinked in Passwords and linked again with the second vault, got the other account. An account typed by hand and sent with Enter in
 Firefox was offered to be saved, and went to its vault. Chrome's link, renamed "Firefox" and its extension then removed in
 Passwords: Chrome's link ended and the real Firefox's stayed. A vault whose five idle minutes ran out about when LordOS's question was
-answered was found locked, and nothing was filled. Afterwards the made-up passwords were in no file of the person's folder nor in LordOS's logs, except the lists they were imported from.
+answered was found locked, and nothing was filled. Afterwards the made-up passwords were nowhere as plain text in the person's folder nor in the logs, except in the
+lists they were imported from.
+
+Not tried there with several vaults: a save in Chromium or Chrome, one sent with a click or by the page's own script (seen with the
+stand-in only), a list of links of the earlier format and the notice that a link couldn't be ended (their own tests only).
 
 Two things seen there that aren't solved: Firefox's own list of what was typed before in a field covers part of the extension's list, and
 when a browser asks for a locked vault, Passwords opens at the vault used last, which may be another one (LordOS's card names the right one).

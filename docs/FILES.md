@@ -818,7 +818,8 @@ F3 or View → Split View shows two panes side by side in one window (`apps/file
   browser's profile, inside it (`~/.mozilla/firefox`, or `Default` in the others), which is what starting again from nothing needs
   (`fs.protectedBrowser`). The whole sentence stays over the path bar until it is put away, as with a move that failed
   (`files_browserfolder_scene`). The profile itself isn't protected. Firefox ESR 153 keeps a new profile in `~/.config/mozilla` when there is
-  no `~/.mozilla`, and still takes the programs an extension starts from `~/.mozilla/native-messaging-hosts` alone (tried, 2026-12-29).
+  no `~/.mozilla`, and still takes the programs an extension starts from `~/.mozilla/native-messaging-hosts` alone; it took an
+  extension from none of the person's folders, `~/.mozilla/extensions` included, only from the system's (both tried, 2026-12-29).
 - There is no general `remove`.
 
 ## «Open with» a Linux app: `lord.apps.launchWith(id, path)`
