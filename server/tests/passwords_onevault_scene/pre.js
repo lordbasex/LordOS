@@ -30,6 +30,7 @@
   const out = [];
   const listed = () => V.vaults.filter((v) => v.no !== V.fresh).map(({ items, more, look, ...v }) => v);
   const event = (e, no) => out.push({ id: 0, kind: 'evt', data: e, ...(no ? { vault: no } : {}) });
+  V.event = event;
   V.changed = () => out.push({ id: 0, kind: 'vaults', vault: 0, data: { max: 16, save: 0, vaults: listed() } });
   V.lock = (v) => { v.open = false; event({ ev: 'locked', v: 'main' }, v.no); V.changed(); };
   const full = (e) => ({ ...e, pwch: now - 20 * DAY, f: [{ k: 'username', t: 'text', v: e.sub }, { k: 'password', t: 'hidden', has: true }, { k: 'url', t: 'url', v: e.url }], tags: [], att: [], hist: [] });
@@ -62,6 +63,9 @@
     if (verb === 'left') { if (V.fresh === a[0]) { V.vaults = V.vaults.filter((v) => v.no !== a[0]); V.fresh = -1; } return { ok: true }; }
     if (verb === 'remove') { V.vaults = V.vaults.filter((v) => v.no !== a[0]); V.changed(); return { ok: true }; }
     if (verb === 'lock') { for (const v of V.vaults) if (v.open) V.lock(v); return { ok: true }; }
+    if (verb === 'links') return { links: V.links || [] };
+    if (verb === 'unlink') { V.links = V.links.filter((l) => l.id !== a[0]); return { ok: true }; }
+    if (verb === 'rename') { V.links = V.links.map((l) => (l.id === a[0] ? { ...l, name: a[1] } : l)); return { ok: true }; }
     if (verb === 'same') return { no: V.same ?? -1 };
     if (verb === 'copy-of') return { no: V.copyOf ?? -1 };
     if (verb === 'bring') { V.placeError = null; return { token: ++token, folder: `~/${a[0]}`, name: 'Loose.kdbx' }; }

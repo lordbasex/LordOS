@@ -2,6 +2,8 @@
 // linking it (sdk/webpwprompt.jsx, apps/passwords/Browsers.jsx, docs/PASSWORDS-BROWSER.md), over made-up ones:
 //   1 which vault    2 the same, a locked one chosen    3 the six digits    4 the browsers and their vaults    5 unlinking one whose vault is locked
 //   6 a browser asks and its vault is locked    7 a new password for a vault with a browser linked
+//   8 what lord-server says of the browsers can't be read    9 one stopped being linked by itself
+// And without a picture: an unlinking that fails leaves the row and says so; one that is done takes it; a new name
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk'), rt = globalThis.__lordos.require('@lordos/runtime');
   const V = globalThis.__fakeVault, t = sdk.t, E = V.items;
@@ -35,7 +37,7 @@
   const now = Math.floor(Date.now() / 1000), DAY = 86400, L = (n, name, vault, days) => ({ id: String(n).repeat(16), name, vault, created: now - DAY * days });
   const own = (n, more) => ({ id: String(n).repeat(16), name: '', created: now, used: now, off: false, each: false, sites: [], ...more });
   const links = [L(1, 'Chrome', 1, 40), L(2, 'Chrome 2', 2, 3), L(3, 'Firefox', 0, 12)];
-  V.answers['web-links'] = () => ({ ok: true, links });
+  V.links = links; V.errors = {};
   V.answers['web-list'] = (q, no) => ({ ok: true, suffixes: true, never: [], done: [], browsers: no === 1 ? [own(1, { sites: [{ origin: 'https://www.example.com', title: 'Demo Shop', user: 'ana@example.test', at: now - 600 }] })] : no ? [] : [own(3)] });
   const W = globalThis.__fakeWebpw;
   const face = (v) => ({ no: v.no, title: v.title, color: v.color, icon: v.icon, where: v.file, open: v.open });
@@ -71,9 +73,37 @@
     at(b[1]); await sleep(600);
     await wait('unlinking one whose vault is locked', () => has(P('web.removeAsk', { browser: 'Chrome 2' })));
     await shot(5, 'unlink');
-    await press(P('cancel'));
+    // it can't be kept: the row stays, and it is said
+    V.errors.unlink = 'failed';
+    await press(P('web.unlink'));
+    await wait('an unlinking that fails is said, and the browser is still there', () => has(P('web.unlinkBad', { browser: 'Chrome 2' })) && has('Chrome 2'));
+    V.errors = {};
+    at(ids(P('web.remove'))[1]); await sleep(600);
+    await press(P('web.unlink'));
+    await wait('and when it is done the row goes', () => !has('Chrome 2') && has('Chrome') && has('Firefox'));
+    at(ids(P('web.rename'))[0]); await sleep(600);
+    await wait('a name for it', () => has(P('web.renameTitle', { browser: 'Chrome' })));
+    for (const c of ' 9') globalThis.__lordKey(1, 1, c, c, '', 0);
+    await sleep(300);
+    await press(P('save'));
+    await wait('and it has it', () => has('Chrome 9') && V.links[0].name === 'Chrome 9');
+    // a list that can't be read is never "there are none"
+    V.errors.links = 'unreadable';
+    V.event({ ev: 'links' });
+    await wait('the list can\'t be read: an error with a way to try again', () => has(P('web.err.title')) && has(P('web.err.again')) && !has(P('web.none')) && !has('Chrome 9'));
+    await shot(8, 'unreadable');
+    await press(P('web.err.again'));
+    step('and it goes on being one', has(P('web.err.title')) && !has(P('web.none')));
+    V.errors = {};
+    await press(P('web.err.again'));
+    await wait('tried again, it is there', () => has('Chrome 9') && !has(P('web.err.title')));
+    // one that ended by itself: said once, and then it is gone
+    V.links = [...V.links, { ...L(5, 'Chromium', 2, 9), end: 'gone' }];
+    V.event({ ev: 'links' });
+    const why = [P('web.ended.gone', { browser: 'Chromium' }), P('web.ended.again')].join(' ');
+    await wait('one that isn\'t linked any more: said, with why, and not in the list', () => has(why) && !has('Chromium') && !V.links.some((l) => l.name === 'Chromium'));
+    await shot(9, 'ended');
     // a new password for the vault: what becomes of its browsers
-    main.more = { browsers: 1 };
     V.answers.prepare = { ok: true };
     V.lock(main); await sleep(300); main.open = true; V.changed(); await again();
     const gear = ids('⚙').pop(); at(gear); await sleep(800);
