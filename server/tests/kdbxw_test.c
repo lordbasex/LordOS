@@ -826,6 +826,94 @@ static void test_oom(void) {
 }
 #endif
 
+/* A file whose key goes with its salt (kdbxw.h KdbxKept): written with that one always, or not written */
+static void test_kept(void) {
+    KdbxDoc d, e;
+    uint8_t *f, *g, salt[32], other[32] = { 9 }, tk[32];
+    size_t n, gn;
+    char err[64] = "";
+    ok(!kdbxw_new(&d, "Kept", NOW), "new");
+    d.kdf = FAST;
+    fill(&d);
+    ok(!kdbxw_write(&d, COMP, &f, &n, err, sizeof err), "a file");
+    memcpy(salt, kdbx_challenge(f, n), 32);
+    kdbxw_free(&d);
+    ok(!kdbx_key_fits(f, n, COMP, NULL, tk, err, sizeof err) && kdbx_key_fits(f, n, other, NULL, tk, err, sizeof err) == -1 && eq(err, "bad-password"), "whose key it is, by its header");
+    ok(!kdbx_key_fits(f, n, COMP, NULL, tk, err, sizeof err) && !kdbxw_open_key(&d, f, n, COMP, tk, NULL, err, sizeof err) && d.kept, "opened with a key's answer: its salt is kept");
+    for (int i = 0; i < 4; i++) {
+        kdbxw_str_set(kdbxw_entry_add(kdbxw_top(&d), NULL, NOW + i), "Title", "one more", 0);
+        ok(!kdbxw_write(&d, COMP, &g, &gn, err, sizeof err) && !memcmp(kdbx_challenge(g, gn), salt, 32), "saved with it");
+        ok(gn != n || memcmp(g, f, n), "and with everything else new");
+        ok(!kdbxw_open(&e, g, gn, COMP, err, sizeof err) && kdbxw_equal(&d, &e, NULL, 0) && !e.kept, "it opens, the same");
+        ok(!kdbxw_verify(&d, g, gn, COMP, err, sizeof err), "and is checked before it is put there");
+        kdbxw_free(&e);
+        ok(memcmp(f, g, 200) != 0, "no nonce nor seed twice");
+        sm_free(f);
+        f = g; n = gn;
+    }
+    KdbxKdf was = d.kdf;
+    ok(kdbxw_write(&d, other, &g, &gn, err, sizeof err) && eq(err, "kept-salt"), "another key with that salt: refused");
+    d.kdf.iter++;
+    ok(kdbxw_write(&d, COMP, &g, &gn, err, sizeof err) && eq(err, "kept-salt"), "another cost: refused");
+    d.kdf = was;
+    KdbxReady r;
+    ok(!kdbxw_ready(&r, &d.kdf, COMP) && memcmp(r.salt, salt, 32), "a derivation made ahead has a salt of its own");
+    d.ready = &r;
+    ok(!kdbxw_write(&d, COMP, &g, &gn, err, sizeof err) && !memcmp(kdbx_challenge(g, gn), salt, 32), "and isn't used");
+    sm_free(g);
+    d.ready = NULL;
+    kdbxw_to4(&d);
+    ok(d.kept != NULL, "still");
+    d.major = 3;
+    ok(kdbxw_write(&d, COMP, &g, &gn, err, sizeof err) && eq(err, "kept-salt"), "a 3.1 one isn't written");
+    d.major = 4;
+    kdbxw_free(&d);
+    /* cut, and changed anywhere: it isn't read further than there is, and no other key fits */
+    int fits = 0;
+    for (size_t i = 0; i < n && i < 700; i++) {
+        uint8_t *h = malloc(i ? i : 1);
+        memcpy(h, f, i);
+        const uint8_t *c = kdbx_challenge(h, i);
+        ok(!c || (c >= h && c + 32 <= h + i), "a challenge inside the file");
+        fits += !kdbx_key_fits(h, i, other, NULL, tk, err, sizeof err);
+        free(h);
+    }
+    uint32_t x = 7;
+    uint64_t lim[3] = { kdbx_max_aes_rounds, kdbx_max_argon_kib, kdbx_max_argon_work };
+    kdbx_max_aes_rounds = 5000;                             /* what a changed cost asks for isn't what is tried here */
+    kdbx_max_argon_kib = 4096;
+    kdbx_max_argon_work = 8192;
+    for (int i = 0; i < 40000; i++) {
+        uint8_t *h = malloc(n);
+        memcpy(h, f, n);
+        for (int k = 0; k < 1 + i % 3; k++) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; h[x % (n < 300 ? n : 300)] = (uint8_t)(x >> 20); }
+        const uint8_t *c = kdbx_challenge(h, n);
+        if (c) fits += !kdbx_key_fits(h, n, other, NULL, tk, err, sizeof err);
+        free(h);
+    }
+    kdbx_max_aes_rounds = lim[0];
+    kdbx_max_argon_kib = lim[1];
+    kdbx_max_argon_work = lim[2];
+    ok(!fits, "no other key fits");
+#ifndef KDBXW_ARENA
+    /* no memory, at any moment: opened or not, and never one that would be saved with another salt */
+    int bad = 0, steps = 0;
+    for (long i = 1; i < 3000; i++, steps++) {
+        ok(!kdbx_key_fits(f, n, COMP, NULL, tk, err, sizeof err), "its key");
+        sm_test_fail = i;
+        int r1 = kdbxw_open_key(&d, f, n, COMP, tk, NULL, err, sizeof err), r2 = r1 ? 1 : kdbxw_write(&d, COMP, &g, &gn, err, sizeof err);
+        long left = sm_test_fail;
+        sm_test_fail = 0;
+        if (!r1 && !d.kept) bad++;
+        if (!r1 && !r2) { bad += memcmp(kdbx_challenge(g, gn), salt, 32) != 0; sm_free(g); }
+        if (!r1) kdbxw_free(&d);
+        if (left > 0) break;
+    }
+    ok(!bad && steps > 20, "no memory");
+#endif
+    sm_free(f);
+}
+
 int main(void) {
 #ifdef KDBXW_ARENA
     SmStats s0, s1;
@@ -863,6 +951,7 @@ int main(void) {
     test_ready();
     test_fresh();
     test_limits();
+    test_kept();
 #ifndef KDBXW_ARENA
     test_oom();
 #endif

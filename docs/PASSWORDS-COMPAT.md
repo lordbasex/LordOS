@@ -26,6 +26,7 @@ there, and read here again.
 | A file in 3.1 | It is opened, changed and saved in 3.1. To change its password or its key file, or to add a security key, it has to be converted to 4 first, which Passwords offers and asks about |
 | `{REF:…}` (a field taken from another entry) | Shown and copied as it is written, not what it stands for. Kept. Before an item goes to another vault, Passwords says which others take a field from it by its UUID |
 | Passkeys, Auto-Type, icons and colours, expiry dates, add-ons' data | Kept, also when the item is changed here. Not shown or used (of a passkey, it is said that there is one) |
+| A file that needs a YubiKey in KeePassXC's mode (challenge-response) | It is opened, changed and saved, and stays in that mode. Its password is changed in the other program; a 3.1 one is only read. Not tried with a real key yet. Section 3 |
 | Recycle bin turned off in the file | An item deleted here still goes to a bin. The file's setting isn't changed |
 | XML comments | Not kept. No program shows them |
 | Very large files | Up to 256 MiB of contents, attachments included. A 60 MB attachment was tried both ways |
@@ -34,7 +35,7 @@ there, and read here again.
 
 | What | What to do |
 |---|---|
-| A file that needs a YubiKey or OnlyKey set up by KeePassXC (challenge-response) | It doesn't open here. Section 3 is the design |
+| A file that needs an OnlyKey (challenge-response) | It doesn't open here |
 | KeePass 1 files (`.kdb`) | Import them in KeePassXC or KeePass 2 and save as `.kdbx`. Section 4 |
 | Argon2 in its old version (0x10) | It isn't opened, and Passwords says so. KeePass 2 and KeePassXC make 0x13; KeePass 2's library makes 0x10 only when told to |
 | Phones: KeePassDX, KeePassium, Strongbox | **Not tried on any.** They use the same format, but nobody has checked it |
@@ -85,11 +86,15 @@ KeePass 2 didn't show that code any more. The form from before is in the item's 
 
 Run it again: `sh server/tests/kdbxw_cli.sh` with `keepassxc-cli` installed (133 of 133), and `make -C server test`.
 
-## 3. The key: KeePassXC's YubiKey mode (design, not approved, not built)
+## 3. The key: KeePassXC's YubiKey mode
 
-KeePassXC can add a YubiKey (or an OnlyKey) to the password: the key keeps a secret, is sent a challenge, and its answer is one more
-part of the file's key. It isn't FIDO2, which is what LordOS uses. **LordOS can't open such a file today**: with the right password it
-says that the key isn't right, because nothing in the file says that a security key is needed.
+**Built, in development for 0.8.10.6. Not tried with a real key yet** (3.9 says how).
+
+KeePassXC, KeePassium and KeePassDX can add a YubiKey to the password: the key keeps a secret, is sent a challenge, and its answer is one more part
+of the file's key. It isn't FIDO2, which is LordOS's own way and stays as it is. Passwords opens and saves such files. It doesn't make them, set a
+key up, nor take this mode off: the other program does that.
+
+There is no new screen. The password is typed as always; if a YubiKey is what is missing, *touch your key* appears, the same as for LordOS's keys.
 
 ### 3.1 What it is
 
@@ -99,75 +104,122 @@ says that the key isn't right, because nothing in the file says that a security 
   - 4.x: the challenge is the salt of the key derivation. SHA-256 of the answer goes after the password's and the key file's
     in what is hashed into the composite key.
   - 3.1: the challenge is the file's master seed. SHA-256 of the answer goes between the seed and the derived key.
-- **To confirm before building, in Yubico's published protocol and with a real key:** the numbers of the commands, the size and layout of the
-  frames, and how a challenge of 32 bytes is filled up to the 64 the key takes. What this section says of them is from memory, not from a source read for it.
+- **The frames:** 64 bytes of challenge, the slot's command (0x30 or 0x38) and a CRC, 70 bytes in reports of 8. A challenge of 32 bytes is filled with
+  32 bytes of 0x20. From Yubico's published manual and developer pages, not from any program's code.
+- Whoever has the key **and** the password opens it. The key alone too, if the file was made so; with a key file, or with the three.
 
-### 3.2 What it would ask for on saving
+### 3.2 Which keys
 
-A 4.x file's answer is for one salt. If each save has a new salt, each save needs the key again, and a touch. LordOS saves by itself, after
-each change, so it can't be like that. Proposed: **the salt stays until the file's key is changed.** Each save still has a new master
-seed, a new IV and new inner keys; only the derivation gives the same as the last time. The answer isn't kept: the composite key is,
-in the locked memory where it already is, until the vault is locked.
+YubiKeys with the OTP application, by a closed list of USB ids (`server/src/vault/otpdev.c`): the NEO, 4 and 5 series, and the Standard, Nano and Edge.
+Keys that only have FIDO (*Security Key* and *Bio* series) don't have this mode and are never asked. A YubiKey with OTP turned off shows other
+ids and isn't asked either. OnlyKey isn't in the list. **With several of these keys plugged in, the first one found is used**: leave the vault's one.
 
-In 3.1 the challenge has to change with each save. **Proposed: 3.1 files with a key open to be read, and are converted to 4.1 to be
-changed**, as in PASSWORDS-KDBX.md 3.5.
+### 3.3 When it is asked
 
-### 3.3 The access it needs
+Nothing in a file says that it needs a key, so:
 
-| Way | What it is | Why, or why not |
+| The vault | A password that doesn't open it |
+|---|---|
+| Has once opened here with its password, or with a key or a recovery key of LordOS's | *That isn't right*, at once. No key is looked for, no permission is asked |
+| Was opened here with a YubiKey | The key is asked for. If there is none, **that is what is said, never that the password is wrong** |
+| Never opened here | If one of these keys is plugged in, it is asked. If not, or if it doesn't help: *that isn't right* |
+| Another program saved it since, and the typed password still opens the last copy kept here | The key is asked for: the mode was put on in the other program |
+
+Slot 2 first and then slot 1. An empty slot is known without a touch. The slot that opened it is remembered on this computer.
+
+### 3.4 Saving, and how many touches
+
+The answer is for one salt. If each save had a new one, each save would need a touch, and Passwords saves by itself after each change. So **the salt stays
+until another program changes it.** Each save still has a new master seed, IV and inner key. The answer isn't kept: the composite key is, in locked memory,
+until the vault is locked, as for any other vault. The writer refuses to write that salt with another key or another cost ("kept-salt").
+
+Phone programs do change the salt at each save, so a vault used in both places comes back with another one every time:
+
+| In a day | Touches at this computer |
+|---|---|
+| Opening it with the password | one each time |
+| Opening it with a FIDO2 key of LordOS's or the recovery key | none of this kind (the FIDO2 key has its own) |
+| Any number of changes made here | none |
+| The phone saved it while it was locked here | none more than opening it. If it is usually opened with a FIDO2 key, that time it is the password and the YubiKey |
+| The phone saved it while it was open here | one, when the person presses to read what is new. Or none: it is read the next time it is opened |
+| Ours waited because the phone had saved | none more: they are joined with the one of opening it |
+
+A vault in a cloud account is the same: what counts is each version that another program saved and is read here, however it came.
+
+### 3.5 With LordOS's own ways
+
+LordOS's block (PASSWORDS-KDBX.md 4.1) can be in such a file. It says for which salt it is (version 3 of the block).
+
+| In the file | On this computer | In KeePassXC or on a phone |
 |---|---|---|
-| **A. The key's keyboard interface (HID)** | A YubiKey shows itself as a small keyboard too. The challenge goes in 8-byte *feature reports*, through `/dev/hidrawN` | **Proposed.** Same kind of device as today |
-| B. Smart card (CCID) | The same application, asked as a card | Needs `pcscd`, a root service, or raw USB. Much more than A |
+| Password + YubiKey | both | both |
+| … and a FIDO2 key of LordOS's added | both, **or** the FIDO2 key alone | password + YubiKey |
+| … and a recovery key | both, or the recovery key alone | password + YubiKey |
+| LordOS's *password and key, both* | can't be put on such a vault: said with *something is missing* | |
+| Another password, or another strength | the same: it is changed where the mode was made | there |
 
-For A, nothing of today's is enough:
+- **After a phone saved it**, LordOS's ways are for the salt of before. The window offers the password; with it and a touch the ways are made again in that same
+  opening, with nothing else to touch. They aren't if the password, or the key's secret, was changed there: then *the other ways have to be added again*, as for
+  any vault. The other program says that by the date of the last key change. KeePassXC writes it; `kdbxweb` on its own doesn't, so a program made with it that
+  changes only the secret isn't noticed that way.
+- A computer with an earlier LordOS doesn't read version 3: it doesn't open the file with its ways, and doesn't break it.
+- **Several vaults:** each has its own note of whether it needs a key. Checked with two at once.
 
-1. **A device LordOS doesn't open now.** `71-lordos-fido.rules` gives the session only the FIDO interface. This one would be a new rule,
-   for the exact vendor and product ids of keys that have the application, and only their keyboard interface.
-2. **Two ioctls** in `lord-vault`: `HIDIOCSFEATURE` and `HIDIOCGFEATURE`, of 9 bytes. Today it has none. The filter would let through
-   those two numbers and no others, not a class.
-3. **`lord-server` hands the descriptor**, as with FIDO2: only when Passwords asks, with the `usb` permission, for one unlock, and closed
-   after it. `lord-vault` gets no path.
+### 3.6 What it doesn't do
 
-### 3.4 Risks
+| What | Why, and what to do |
+|---|---|
+| Join a separate copy that another program saved ("conflicted copy") | It has another salt, so it needs its own answer, and joining asks for nothing. It says that something is missing. Add that copy as another vault and move the items. A copy with the same salt is joined |
+| Change a 3.1 file | It opens to be read. Its challenge changes at each save. Convert it to 4 in the other program |
+| Safes, the login screen, Backups, Hands, Alma | Not approved, and not there |
+
+### 3.7 The access
+
+1. The typed password doesn't open the file, and 3.3 says that a key is worth asking. `lord-vault` tells `lord-server`, with a number and nothing else.
+2. `lord-server` (`sec/brokerotp.c`) looks: it is Passwords, its window is in front, the person is at this computer (screen unlocked, no remote desktop, no agent), no
+   restriction, one of these keys is plugged in, and the `usb` permission, asked for as today. One at a time.
+3. It asks `lord-sessiond`, which is root (`remote/monitor.c`). That one only listens to the session that has the monitor. It finds the interface by the closed list and by its
+   report descriptor (a keyboard, with one feature report of 8 bytes), opens it **only for writing**, looks again at what it opened, and lends the descriptor. At
+   most 8 times a minute.
+4. `lord-vault` asks the slots and closes it. `lord-sessiond` takes it back: it **revokes** it in the kernel (`HIDIOCREVOKE`), so no copy of it works any more. It does the same when
+   the screen is locked, when the session leaves the monitor, and after 75 seconds in any case.
+
+No udev rule: no program of the person's can open that interface.
 
 | Risk | Answer |
 |---|---|
-| Whoever has that descriptor could read what the key *types* (one-time codes, a static password in a slot) | It is opened to write feature reports, not to read the keyboard. `lord-vault` has no network and nothing to send it to. The rule gives the node to the session's group, though: any program of the person's could open it. **This is the part to decide.** The alternative is that `lord-sessiond` opens it and lends the descriptor for one unlock, with no rule |
-| Feature reports can also **configure** the key: write a slot, erase the secret | `lord-vault` only sends the frames of the two "challenge" commands, built from constants; a test sees that no other command number can be sent. The kernel can't tell them apart |
-| A key with no touch answers any program | It is how the person set it. LordOS doesn't set up slots |
+| Reading what the key types (one-time codes, a static password) | The descriptor is write-only: `read` fails, and the kernel doesn't let it be changed. Seen in a virtual machine |
+| Feature reports can also **configure** the key: write a slot, erase the secret | `lord-vault` has only two ioctls, by their whole number, and one function that makes frames, which takes slot 1 or 2 and nothing else. A test tries every command number. **The kernel can't tell the commands apart:** somebody who took over `lord-vault` during those seconds could send others. A slot can have an access code, which stops that |
+| A made-up file chooses the challenge | Whoever made the file learns nothing: the answer never leaves `lord-vault`, which has no network, is mixed into a hash, and only opens the file or doesn't. An answer to one challenge says nothing of another's |
+| The answer to a file that isn't the person's | The person has to choose that file, type a password and touch the key |
+| A key with no touch answers any program that reaches it | It is how the person set it. *Require touch* is worth turning on |
 | HMAC-SHA1 | It is what the key does. SHA-1's collisions don't break HMAC |
-| Losing the key loses the vault | Said when it is opened for the first time, with "Do you have another key with the same secret?". LordOS's recovery key also opens the file, in 4.x |
-| Somebody takes it for LordOS's own security key | They are told apart by name everywhere |
+| Losing the key loses the vault | A second key with the same secret, or LordOS's recovery key, which also opens the file here |
 
-### 3.5 What the person would see
+### 3.8 What was tried
 
-- When a password doesn't open a file, under the error: "If this vault also needs a key made with another password manager, connect it
-  and choose *Password and key (challenge)*."
-- "Touch your key. It answers for this vault." (15 seconds, and *Cancel*.)
-- "This key has nothing in slot 2. Try slot 1, or another key."
-- In Settings → Vault file: "This vault also needs a key set up in another password manager. LordOS uses it, and can't set one up."
+| What | How |
+|---|---|
+| The format, both ways, with a made-up secret: password, key file, both, none; 3.1 and 4.x; AES-KDF, Argon2d and Argon2id | `kdbxweb` 2.1.1, which takes the answer from a function (58 of 58, with the next row's) |
+| `keepassxc-cli` 2.7.10 and `pykeepass` 4.2.0 | Only that they still open what is saved with the salt kept, without a key. They can't be given an answer by a program, so **the key's part isn't tried with them** |
+| Frames: slow, no touch, empty slot, lies, pulled out | `build/otpkey-test` (771), a YubiKey in software |
+| No other command and no other ioctl | `build/otpkey-test`, `build/otpkey-box-test` (604,172 refused, 2 let through) |
+| For whom it is asked, and which interface it is | `build/brokerotp-test` (154) |
+| Everything above in a vault, with failures at every step | `build/vkdbx-test yk` |
+| The kernel's own hidraw, the lending and the revoking, and a vault opened with all of LordOS's programs | `tests/otplend_vm.sh` (25 and 29), in a virtual machine with a virtual key |
+| **A real YubiKey, KeePassXC's window, a phone** | **Not yet** |
 
-LordOS would open and save such files. It wouldn't make them, add a key of this kind or take it away: for that, the other program.
+### 3.9 Trying it once with a real key
 
-### 3.6 The entry for AGENTS.md
+For a person, with a key whose slot 2 is free, or whose slot 2 already has this mode. *Setting it up writes that slot.* It doesn't touch the key's FIDO part, its PIN or what is registered
+on websites: they are another application of the key.
 
-> **Passwords: the challenge of a YubiKey (KeePassXC's mode).** Only to open a `.kdbx` that needs it. `lord-server` opens the keyboard
-> interface of a key in a closed list of ids, when Passwords asks, and hands the descriptor to `lord-vault` for one unlock.
-> `lord-vault`'s filter lets through `HIDIOCSFEATURE` and `HIDIOCGFEATURE` of 9 bytes and no other ioctl. It sends only the commands
-> 0x30 and 0x38 (HMAC challenge, slots 1 and 2) and those that read the status. Never a command that writes a slot, never a report of
-> the keyboard read. Not for safes, the greeter, Hands or Alma.
-
-### 3.7 Trying it without a key
-
-1. **The format, with no device:** `kdbxweb` takes the answer from a function. A script with a made-up secret makes 3.1 and 4.x files, and
-   opens what LordOS saves. The unit tests give `kdbx_composite` the same answer.
-2. **The device, in software:** `tests/fido-soft/softfido.c` already is a FIDO2 key on a socket pair. The same for these frames: 70 bytes in ten
-   reports, with their CRC, slow answers, a touch that never comes, an empty slot, and one that lies.
-3. **The two ioctls, for real:** a virtual HID device (`/dev/uhid`) in a test machine, never on a person's computer.
-4. **At the end, a real key** by hand, with a slot set up by KeePassXC's own instructions. A key whose OTP application is turned off can't
-   be used, and it has to be said.
-
-About a day of work and its review, once approved.
+1. In *YubiKey Manager* or *Yubico Authenticator*, look at the OTP slots. If slot 2 is empty, choose *Challenge-response*, *Generate*, *Require touch*. If it holds something, stop.
+2. In KeePassXC, make a **new** test database with a password, and in its security settings *Add challenge-response*. Add an item and save.
+3. In Passwords, add that file as a vault. Type the password and touch the key when it blinks.
+4. Change an item, lock it, open it again (one touch). Open it in KeePassXC and see the change.
+5. Take the key out and type the right password: it has to say that the key is missing, not that the password is wrong.
+6. Change something in KeePassXC or on the phone, and open it here again.
 
 ## 4. KeePass 1 files (`.kdb`)
 

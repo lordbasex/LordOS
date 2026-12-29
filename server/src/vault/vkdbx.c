@@ -2181,18 +2181,6 @@ int kd_ask_both(Vault *v) {
     free(b);
     return asked.head != NULL;
 }
-int kd_ways_old(Vault *v) {
-    int fd = -1, kdbx = 0, old = 0;
-    char err[64];
-    size_t n = 0;
-    if (vp_source(v, &fd, &kdbx, err, sizeof err)) return 0;
-    uint8_t *b = kdbx ? read_all(fd, &n) : NULL;
-    close(fd);
-    if (b) old = ways_are_old(b, n);
-    free(b);
-    return old;
-}
-
 /* opens these bytes with what was typed, or with what the YubiKey answered for them */
 static int open_typed(KdbxDoc *d, const uint8_t *b, size_t n, const Tries *t, const char *id, const KWays *w, int type, const VFactors *f, int armed, uint8_t comp[32], int *main, char *err, size_t errn) {
     const uint8_t *c = f->fit || typed(type) ? kdbx_challenge(b, n) : NULL;

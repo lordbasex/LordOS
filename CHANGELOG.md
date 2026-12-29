@@ -12,6 +12,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Passwords opens and saves vaults that need a password and a YubiKey in KeePassXC's way** (challenge-response; also KeePassium and KeePassDX). No new screen: type the password and touch the key when it is asked. Docs:
+  docs/PASSWORDS-COMPAT.md 3. **Not tried with a real key yet.**
+  - Saving doesn't ask for the key again, and the file goes on opening in the other program with the same password and key. When a phone has saved it, one touch the next time it is opened, and LordOS's own FIDO2 and recovery keys go on opening it.
+  - If the key is what is missing, that is what is said, never that the password is wrong. An ordinary vault isn't asked for any key when the password is mistyped.
+  - LordOS doesn't set up such a key or take this mode off. The password of such a vault is changed in the program that made it, and a file in version 3.1 is only read.
+  - The key's interface is lent by `lord-sessiond` for one opening, only for writing, and taken back in the kernel; no other program of the session can open it. YubiKeys with OTP only: not the *Security Key* and *Bio* series, nor OnlyKey.
+  - Tests: `build/otpkey-test`, `build/otpkey-box-test`, `build/brokerotp-test`, `build/vkdbx-test yk`, `tests/otplend_vm.sh`.
 - **A safe's settings, in one window** (docs/SAFE-SETTINGS.md). *Safe Settings…*, in the menu of a safe in Files, with the **i** in the status bar inside an open one, and in Passwords → Safes. It takes the place of
   *Ways to Open…* and *When It Closes…*, and looks like a machine's settings in Machines.
   - **Keys and password.** What is needed to open it: the password, a security key, or either one. Changing from one to another is step by step: what is new is added first, and what there was is taken off last, once what stays has

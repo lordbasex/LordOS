@@ -394,8 +394,54 @@ static void test_vectors(void) {
     ok(kways_write(&k, b) == sizeof kv_block && !memcmp(b, kv_block, sizeof kv_block), "and written the same");
 }
 
+/* Version 3: the salt that the file's own key goes with is said in the block (kways.h) */
+static void test_salt(void) {
+    static uint8_t comp[32] = { 1 }, comp2[32] = { 2 }, ring[32], r2[32], c2[32], b[KWAYS_BYTES], b1[KWAYS_BYTES], yk[32] = { 5 }, rec[32] = { 7 }, cred[16] = { 8 };
+    static KWays k, p;
+    uint8_t s1[32], s2[32];
+    memset(s1, 0x51, 32);
+    memset(s2, 0x52, 32);
+    ok(!kways_new(&k, ring, comp) && !kways_challenge_of(&k) && kways_add(&k, ring, KW_FIDO2, 1, NULL, cred, 16, yk) == 0 && kways_add(&k, ring, KW_RECOVERY, 0, NULL, NULL, 0, rec) == 1, "an ordinary one has none");
+    size_t n1 = kways_write(&k, b1);
+    ok(b1[0] == 1, "version 1");
+    ok(!kways_challenge(&k, s1), "with a salt");
+    size_t n = kways_write(&k, b);
+    ok(b[0] == 3 && n == n1 + 32 && memmem(b, n, s1, 32), "version 3: 32 bytes more, and one from before doesn't read it");
+    ok(!kways_parse(&p, b, n) && !memcmp(&p, &k, sizeof k) && kways_challenge_of(&p) && !memcmp(kways_challenge_of(&p), s1, 32), "written and read");
+    ok(!kways_open(&p, 0, yk, r2) && !kways_file_key(&p, r2, c2) && !memcmp(c2, comp, 32) && !kways_open(&p, 1, rec, r2), "its ways open as always");
+    /* the phone saved the file: the same password and key, another salt, and so another file key */
+    ok(!kways_again(&p, ring, comp2) && !kways_challenge(&p, s2), "wrapped again");
+    ok(p.n == 2 && !memcmp(p.w, k.w, sizeof k.w) && !memcmp(p.id, k.id, 16), "the ways are the same ones, not touched");
+    ok(!kways_open(&p, 0, yk, r2) && !kways_file_key(&p, r2, c2) && !memcmp(c2, comp2, 32) && !memcmp(kways_challenge_of(&p), s2, 32), "and open what it is now");
+    ok(memcmp(p.nonce, k.nonce, 24) != 0, "with a nonce of its own");
+    uint8_t bad[32] = { 3 };
+    KWays was = p;
+    if (!kways_again(&p, bad, comp)) ok(kways_open(&p, 0, yk, r2) || kways_file_key(&p, r2, c2), "with another ring key, nothing of theirs opens it");
+    p = was;
+    ok(!kways_challenge(&p, NULL) && !kways_challenge_of(&p) && kways_write(&p, b) == n1 && b[0] == 1, "the YubiKey taken off: version 1 again");
+    static KWays two;
+    two.v = 2;
+    ok(kways_challenge(&two, s1) == -1 && kways_again(&two, ring, comp) == -1 && !kways_challenge_of(&two), "never in version 2");
+    /* every byte changed and every length */
+    n = kways_write(&k, b);
+    int wrong = 0;
+    for (size_t i = 0; i < n; i++) {
+        uint8_t *h = malloc(i ? i : 1);
+        memcpy(h, b, i);
+        if (!kways_parse(&p, h, i)) wrong++;
+        free(h);
+        for (int bit = 0; bit < 8; bit++) {
+            b[i] ^= (uint8_t)(1u << bit);
+            if (!kways_parse(&p, b, n) && !kways_open(&p, 0, yk, r2) && !kways_file_key(&p, r2, c2) && memcmp(c2, comp, 32)) wrong++;
+            b[i] ^= (uint8_t)(1u << bit);
+        }
+    }
+    ok(!wrong, "cut or changed");
+}
+
 int main(void) {
     test_lost_key();
+    test_salt();
     test_both();
     test_vectors();
     static uint8_t comp[32] = { 1, 2, 3 }, other[32] = { 9 }, ring[32], r2[32], c2[32], b[KWAYS_BYTES];

@@ -67,7 +67,6 @@ void kd_ask_free(KdAsk *a);
 /* the key's answer with what was typed: 0, and it is the file's key (out). It only looks at the header's code: nothing that is inside. In vault.c's thread */
 int  kd_ask_fits(const KdAsk *a, int type, const VFactors *f, const uint8_t answer[20], int slot, KdFit *out);
 int  kd_ask_both(Vault *v);                                /* 1: "a password and a key" was chosen for a file with no such way of ours: it is this kind that is meant (kd_ask) */
-int  kd_ways_old(Vault *v);                                /* 1: locked, and the keys of ours it has are of the salt before: another program saved it, and they don't open it */
 int  kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t errn);
 void kd_lock(Vault *v);
 int  kd_save(Vault *v);

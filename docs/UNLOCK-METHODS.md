@@ -226,7 +226,7 @@ Passwords remembers more because there is one vault, or a few that the person ad
 ### 5.3 Not used
 
 - **A key's challenge-response mode** (HMAC-SHA1, what KeePassXC calls YubiKey): same reasons as in PASSWORDS-KDBX.md section 4. It needs a
-  programmed slot and the same secret in every key.
+  programmed slot and the same secret in every key. Passwords opens files that another program made so (PASSWORDS-COMPAT.md 3); LordOS never makes one.
 - **PIV, OpenPGP and NFC** on the key: another protocol and, for the first two, another daemon.
 - **Splitting the secret so that any two of three open it:** nobody asked, and "which two?" is one more question.
 

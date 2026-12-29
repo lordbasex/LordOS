@@ -2322,6 +2322,7 @@ int vault_test_async;                  /* the key isn't touched yet: vault_test_
 void (*vault_test_idle)(void);         /* lord-server's part, for a test that has one */
 void vault_test_system(int fd) { chans[0].fd = fd; }
 void vault_test_look(void) { answer_look(); }
+void vault_test_late(void) { if (fj.busy && fj.kind == FJ_ANSWER && fj.until) { fj.until = 1; answer_look(); } }      /* the 90 seconds went by */
 void vault_test_wait(void) { char b = 0; if (fj.busy && vault_test_idle) vault_test_idle(); while (fj.busy) if (read(fpipe[0], &b, 1) == 1 && b == 'd') fido_done(); }
 int vault_test_busy(void) { return fj.busy; }
 void vault_test_request(VMsg *m) {

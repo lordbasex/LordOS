@@ -3750,12 +3750,14 @@ static void yk_lend(unsigned n) {
     vault_test_ctl(&m);
     if (yk_in && m.fds[0] >= 0) { close(m.fds[0]); yk_late++; } else lends += yk_in;      /* or it wasn't taken */
 }
+void vault_test_late(void);
+static int yk_late;                                          /* an answer that gets lost is waited for until its time is over */
 static void yk_hear(void) {
     for (struct pollfd p = { yk_sys, POLLIN, 0 }; poll(&p, 1, 0) > 0;) {
         VMsg r;
         unsigned n;
         if (vw_recv(yk_sys, &r, &vw_malloc)) break;
-        if (r.kind == VW_EVT && sscanf(r.json, "{\"ev\":\"otp-want\",\"n\":%u}", &n) == 1) { wants++; if (yk_meanwhile) yk_meanwhile(); yk_lend(n); }
+        if (r.kind == VW_EVT && sscanf(r.json, "{\"ev\":\"otp-want\",\"n\":%u}", &n) == 1) { wants++; if (yk_meanwhile) yk_meanwhile(); yk_lend(n); if (yk_late) vault_test_late(); }
         if (r.kind == VW_EVT && !strncmp(r.json, "{\"ev\":\"otp-done\"", 16)) dones++;
         vw_msg_free(&r, &vw_malloc);
     }
@@ -4119,7 +4121,9 @@ static void test_yk(void) {
         YK_AGAIN();
         snprintf(ctx, sizeof ctx, "yk: saved on the phone; no memory at %ld", i);
         sm_test_fail = i;
+        yk_late = 1;
         yk_type("pw");
+        yk_late = 0;
         long left = sm_test_fail;
         sm_test_fail = 0;
         yk_sound("ours");

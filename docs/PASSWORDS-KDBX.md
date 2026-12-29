@@ -202,8 +202,7 @@ to that one key.
 The copy, in LordOS's own folder, is there to put the ways back if another program drops them.
 
 A YubiKey 5C NFC is a FIDO2 key with `hmac-secret`, so it works as in Passwords today: plugged in and touched. Its NFC
-side isn't used. D isn't offered. A file that already uses it can't be opened here, and as the file doesn't say so, the
-message for a wrong password mentions it.
+side isn't used. D isn't offered for LordOS's vaults. A file that another program made so opens and is saved here, since 0.8.10.6 (in development): [PASSWORDS-COMPAT.md](PASSWORDS-COMPAT.md), section 3.
 
 ### 4.1 What is written
 
@@ -220,12 +219,16 @@ u8 count (at most 16), then for each way:
   *before* Argon2. It doesn't change when another program saves the file.
 - **The ring key** is 32 random bytes. Each way opens the ring key; the ring key opens the file's key. A copy of it is
   inside the encrypted part (custom data of the file). So a key can be added without touching the others. A ring key wraps
-  **one** file key and never another (`kways.h` has no way to do it).
+  **one** file key and never another, but for the case of version 3, below.
 - **Taking something away makes a new ring key.** Whoever has an old copy of the file and the old password, or the lost
   key, has the old ring key. If it stayed the same it would open everything saved later. See 4.3.
 - Wrapping is what `.lvault` does: XChaCha20-Poly1305, a key derived with BLAKE2b from the `hmac-secret` answer or from
   the 200 bits of the recovery key, bound to the id, the type, the flags, the salt and the credential.
 - The names people give their keys ("Blue YubiKey") are inside the encrypted part.
+- **Version 3** is version 1 with 32 bytes more after the wrap of the file's key: the salt of the file's derivation. It is only for a file whose own key has a YubiKey's answer in it
+  (PASSWORDS-COMPAT.md 3). There the file's key is good for that salt and no other, so who saves the file has to keep the two together. When another program saved it with another salt, and
+  the same password and key open it, the same ways are wrapped around the new file key: it is the one case where a ring key wraps a second one, because what the person knows and has is the same.
+  A LordOS from before doesn't read it, and so can't save the file with a salt that doesn't go with its key.
 - It is read before anything is authenticated, so it is bounded and fuzzed. Once the file opens, KDBX's own HMAC covers
   it.
 
