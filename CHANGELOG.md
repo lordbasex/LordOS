@@ -21,6 +21,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     copied, or uploaded, all of it. A new one is a few hundred MB long and gets longer while it is filled, up to the maximum chosen, on any disk, also on exFAT and FAT32. Nothing asks for the password
     again, and it is still LUKS2 with ext4, which any Linux opens. A program that writes faster than it grows waits a moment and gets no error; Files asks for the room before it copies (on a stick, for a first piece of it). What it had
     ahead when it closes stays in it, a few hundred MB, and never more than an eighth of what it holds once that is more. The safes there are go on opening as they are.
+    While the disk was still writing the longer file, LordOS's root side was asked for it over and over, also once it had taken all of it; now it isn't (`safe-grow-test`).
     When closing leaves a large free end (a gigabyte, and a fifth of its file) that is said once for that safe, with how much it is and a button for Make It Smaller. When programs wait because its file is being
     made longer, which on a slow stick takes seconds, the desktop goes on and says so ("Making room in …"). On exFAT, FAT32 and NTFS every byte is written twice as it grows, so filling it takes about twice as long as filling the stick.
     If the disk it is on has errors, or a stick is pulled out while it grows, that is said as errors of the disk and not as a lack of space, and a copy or Make It Smaller that was waiting for room ends
