@@ -1923,12 +1923,22 @@ static int marks_counted(Walk *w) {
     w->nmarks = n;
     return here;
 }
-/* nothing could be read: is it that a disk isn't there? */
+/* nothing could be read: is it that a disk isn't there? Then what each place is without this backup is told all the same */
 static void nothing_read(Walk *w) {
     const char *code = "backup.sourceMissing";
-    for (int i = 0; i < w->r->nsrcs; i++) if (w->place[i].in && w->place[i].keep) code = "backup.placeAway";
+    for (int i = 0; i < w->r->nsrcs; i++) if (w->place[i].in && w->place[i].keep) {
+        code = "backup.placeAway";
+        w->r->places[i].state = w->place[i].how;
+        w->r->places[i].copied = w->place[i].how == BKS_PART ? 0 : w->place[i].when;
+    }
     w->r->id[0] = 0;
     lerr_set(w->r->error, sizeof w->r->error, code, NULL);
+}
+/* A place's disk went away: is there anything else to read? If not, what was copied of it isn't touched: it is for the next run */
+static int none_left(const Walk *w) {
+    if (!w->marks) return 0;
+    for (int i = 0; i < w->nmarks; i++) if (w->marks[i].state == MARK_HERE || w->marks[i].state == MARK_COUNTED) return 0;
+    return 1;
 }
 
 static int snapshot(Walk *w, time_t now, char (*ids)[BK_ID_LEN]);
@@ -2054,6 +2064,7 @@ static int snapshot(Walk *w, time_t now, char (*ids)[BK_ID_LEN]) {
     }
     for (pass(w, 0); w->lost && !w->stop && !w->fatal; pass(w, 0)) {
         /* a disk went away: once more, over what there is already, and that place's last copy instead */
+        if (none_left(w)) { nothing_read(w); return -1; }
         again(w);
         w->resumed = 1;
         snprintf(w->link1, sizeof w->link1, "%s", w->dst);
@@ -2127,6 +2138,7 @@ static int snapshot_store(Walk *w, time_t now) {
     if (!rc && !w->marks) pass(w, 1);
     if (!rc && !w->stop) pass(w, 0);
     while (!rc && w->lost && !w->stop && !w->fatal) {           /* as in snapshot() */
+        if (none_left(w)) { nothing_read(w); rc = -1; break; }
         again(w);
         wrote += bst_wrote(w->bs);
         bst_stop(w->bs);

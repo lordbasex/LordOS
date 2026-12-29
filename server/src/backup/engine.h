@@ -136,7 +136,7 @@ struct BkRun {
     struct { char name[BK_VM_NAME]; time_t copied; } safes[BK_SAFES];      /* copied: when that copy was made; 0: there is none */
     uint64_t missing;                   /* incl entries that aren't there: not an error */
     char missing_names[BK_MISSING][256];/* the first ones */
-    BkPlace places[BK_PLACES];          /* one for each of srcs. Also when nothing was read: -1, backup.placeAway */
+    BkPlace places[BK_PLACES];          /* one for each of srcs. Also when nothing was read, and there is no backup: -1, backup.placeAway */
     char id[BK_ID_LEN];                 /* snapshot created */
     char error[256];
 };

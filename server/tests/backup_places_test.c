@@ -496,6 +496,38 @@ static void test_pulled(void) {
     CHECK(copied > 4 && kept > 4 && part > 2, "all of them happened");
 }
 
+/* the only source of a job, pulled out at each step: there is no backup, and what was copied of it is there for the next one */
+static void test_only_one(void) {
+    static const char *const one[] = { ".lordos-places/1" };
+    long steps = 1;
+    int none = 0, went_on = 0;
+    for (int first = 0; first < 2; first++) for (long k = 0; k <= steps; k++) {
+        anew();
+        sh(TWO "; for i in 1 2 3 4 5 6 7 8 9 10; do echo $i > other/A/Code/sub/f$i; done");
+        src(0, 1, "A/Code", NULL);
+        incl = one; nincl = 1;
+        if (first) { good("before"); sh("for i in 1 2 3 4 5 6 7 8 9 10; do echo changed $i > other/A/Code/sub/f$i; done"); }
+        time_t t1 = now_;
+        int n = count();
+        asked = 0;
+        pull_at = k;
+        bk_gate_step = step;
+        int r = backup();
+        bk_gate_step = NULL;
+        if (!k) steps = asked;
+        push_back();
+        if (r) {
+            none++;
+            CHECK(r == -1 && lerr_has(R.error, "backup.placeAway") && !R.id[0] && count() == n && !R.missing, "at %ld: %d %s", k, r, R.error);
+            CHECK(PL(0)->state == (first ? BKS_KEPT : BKS_NONE) && PL(0)->why == BKY_LOST && PL(0)->copied == (first ? t1 : 0), "at %ld: %d, %d", k, PL(0)->state, PL(0)->why);
+        } else CHECK(PL(0)->state == BKS_COPIED && place_is(R.id, 1, at(P, "A/Code")), "at %ld: made, so it is all there", k);
+        r = backup();
+        CHECK(!r && PL(0)->state == BKS_COPIED && place_is(R.id, 1, at(P, "A/Code")), "at %ld: the next one is whole: %s", k, R.error);
+        if (none && R.copied > 0 && R.copied < 10) went_on++;
+        if (fails) return;
+    }
+    CHECK(none > 20 && went_on > 3, "%d without a backup, %d went on from what there was", none, went_on);
+}
 /* stopped in the middle, and then the disk isn't there: what was half copied doesn't mix with the last copy, nor is it lost when there is none */
 static int kind_files(const char *rel) { return sh("find $M/.inprogress-*/%s -type f ! -name '*.bkpart~' 2>/dev/null | grep -q .", rel); }   /* 0: there are; a store has none in sight */
 static void test_stopped_then_away(void) {
@@ -865,7 +897,7 @@ static void threads(void) {
 
 int main(int argc, char **argv) {
     static const struct { const char *name; void (*fn)(void); } all[] = {
-        { "two", test_two }, { "moved", test_moved }, { "away", test_away }, { "allaway", test_all_away }, { "empty", test_empty }, { "pulled", test_pulled },
+        { "two", test_two }, { "moved", test_moved }, { "away", test_away }, { "allaway", test_all_away }, { "empty", test_empty }, { "pulled", test_pulled }, { "only", test_only_one },
         { "stopped", test_stopped_then_away }, { "unreadable", test_unreadable }, { "nolinks", test_no_links }, { "marks", test_marks }, { "inside", test_inside },
         { "machine", test_machine }, { "planted", test_planted }, { "restore", test_restore }, { "said", test_said }, { "seen", test_seen }, { "lostindex", test_lost_index },
         { "random", test_random },
