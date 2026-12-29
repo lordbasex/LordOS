@@ -503,7 +503,8 @@ int main(void) {
     /* dpkg can't finish the driver's own configuration, and nothing is missing: it is built, with the ISO's packages or without */
     for (int i = 0; i < 2; i++) {
         THERE(); (void)!system("sed -i '/^Package: " MACWIFI_PKG "$/{n;s/^Status: .*/Status: install ok half-configured/}' " DPKG_STATUS); if (i) gone(PKG_SYS MACWIFI_STORE);
-        SAYS("OK macwifi.restart"); CHECK(!strncmp(ran, TRY, sizeof TRY - 1) && !fetches && NO_PURGE() && !strstr(dpkg_log(), "--install") && access(MACWIFI_NOTES "/broadcom-sta--" OTHER, F_OK), "(%d) only built: %s", i, dpkg_log());
+        SAYS("OK macwifi.restart"); CHECK(!strncmp(ran, TRY, sizeof TRY - 1) && !fetches && NO_PURGE() && !strstr(dpkg_log(), "--install"), "(%d) only built: %s", i, dpkg_log());
+        CHECK(!access(MACWIFI_NOTES "/broadcom-sta--" OTHER, F_OK) && access(MACWIFI_NOTES "/broadcom-sta--" K, F_OK), "(%d) dpkg still has to configure it: the other kernels' notes stay, or it would build for them then and could fail", i);
     }
     /* and without DKMS something is missing: that is what is said */
     P nodkms[2 + NALL];

@@ -1714,7 +1714,7 @@ static int macwifi_install(const char *kernel, const char *hdr) {
     /* whole: nothing of it is missing. Also when dpkg couldn't configure it and has the only package it depends on: there is
      * nothing to bring, and what is left is to build it */
     int whole = state == DS_WHOLE || (state == DS_THERE && dpkg_state("dkms") == DS_WHOLE);
-    if (whole) macwifi_notes_drop(NULL, 1);                     /* they were for its configuration */
+    if (state == DS_WHOLE) macwifi_notes_drop(NULL, 1);         /* they were for its configuration, which is done */
     close(dl);
     AutoList al;
     auto_load(&al);

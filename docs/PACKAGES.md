@@ -703,8 +703,8 @@ send `install`. What the two words give is that the button that doesn't ask can'
    version of one in the place of a newer one (an APT pin of 1000 or more asks for that), is refused.
 4. Checks each file's SHA-256 and installs with `dpkg`, like any other package. In a first installation an empty note for each kernel keeps
    DKMS from building inside the package's own configuration, where a failure would leave it half installed; `dkms-try`, which the
-   trigger runs at the end of the same `dpkg`, builds it. Step 2 writes them too, when the driver is there and dpkg has work waiting; if the
-   driver doesn't have to be installed after that, the empty ones are deleted. With the driver already there, this kernel's notes are deleted and the action
+   trigger runs at the end of the same `dpkg`, builds it. Step 2 writes them too, when the driver is there and dpkg has work waiting; once
+   the driver is configured the empty ones are deleted, and until then those of the other kernels stay. With the driver already there, this kernel's notes are deleted and the action
    runs `/usr/lib/lordos/dkms-try <running kernel>` itself, holding dpkg's lock, unless the headers' own hook has just tried.
 5. If the driver isn't there for the running kernel at the end, takes out again what it installed. What is new is decided with
    dpkg's lock held, just before dpkg starts: a package that dpkg knows by then, even cut short, isn't. If somebody installed or
