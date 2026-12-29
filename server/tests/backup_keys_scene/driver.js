@@ -247,6 +247,14 @@
     b.keyed('password', { open: 420 }, { damaged: [{ id: bad, left: 'unknown' }], unread: 0 }); await sleep(400); step('open, that would tell nothing more', shown(`${x('damaged.unknown')}\n${x('damaged.stays')}`) && !shown(t('backup.delete')) && !shown(x('do.openIt')));
     b.keyed('password', {}, { damaged: [], older: false, others: 0, newer: 1 }); await sleep(400); await shot('one of a newer LordOS'); step('nothing offers to delete it', shown(x('newer.title')) && !shown(t('backup.delete')));
   };
+  // the smallest window, SCENE_WIN=480x360 SCENE_ONLY=small: every note of a card is read whole by scrolling, to the button under them
+  if (H < 500) flows.small = async () => {
+    b.keyed('password', {}, { why: '', state: 'idle', damaged: [{ id: '2026-11-03-100000', left: 'some' }, { id: '2026-11-04-100000', left: 'unknown' }], older: true, others: 2, unread: 2 }); await sleep(500);
+    const first = `${x('damaged.some')}\n${x('damaged.body')}`, edit = t('backup.card.edit'), top = () => box(all(first).pop())?.[1], seen = [];
+    for (let i = 0, was; i < 40; i++) { seen.push(top()); await shot(`small, ${i}`); was = top(); await down(first, -4); if (top() === was) break; }
+    const r = box(all(edit).pop()), w = (sdk.windows.get() || []).filter((v) => String(v.app || v.id).startsWith('backup')).pop();
+    step('the notes scroll to the end of the card', seen.length > 2 && !!r && r[1] + r[3] < w.y + w.h, JSON.stringify({ seen, r, w: [w.y, w.h] }));
+  };
   // opened with lordos-backup (the end of the flows above, for its notice stays over the window)
   flows.terminal = async () => {
     b.keyed('two'); b.patch({ fromTerminal: 0 }); await sleep(400);
