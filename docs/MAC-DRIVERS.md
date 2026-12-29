@@ -115,7 +115,7 @@ These speakers have no volume of their own, and macOS protects them with softwar
 |---|---|
 | No sample above half of full scale, whatever a program or the volume says. Programs can't write to the sound card's memory directly | driver |
 | Only 44.1 kHz, 16 bit, 4 channels | driver |
-| The amplifiers are on only while a stream plays that has been set up and read back. Off at start, end, sleep, shutdown, removal and any error; "off" is read back and repeated, and if it fails nothing new plays | driver |
+| The amplifiers are on only while a stream plays that has been set up and read back. Off at start, end, sleep, shutdown, removal and any error; "off" is read back and repeated. If it still fails, nothing new plays, but the stream that was playing is taken away with them on: turn the Mac off | driver |
 | The clocks change only with the amplifiers off for 2 ms: a clock that stops can leave a steady voltage on a speaker | driver |
 | Under 180 Hz the sound is cut by 12 dB per octave (50 Hz: 22 dB), without the desktop too | driver |
 | A steeper cut of the bass, a limiter, no bass boost | desktop, `speakers.conf` |
@@ -129,7 +129,8 @@ which acts only on the output that this driver makes: no sound changes there.
 
 ### What is known not to work
 
-- The speakers of `MacBook9,1` and `10,1`, see above. A headset's microphone on all three.
+- The speakers of `MacBook9,1` and `10,1`, see above. With no headphones in, the desktop shows no output there, only the microphone.
+- A headset's microphone, on all three.
 - The first 30 ms of a sound may be lost. It is quieter than macOS, on purpose.
 - One owner of an `8,1` reports speakers that stay silent after a light sleep until the next restart, with other software.
 - A screen's sound over USB-C on `9,1` and `10,1` has not been tried even in the virtual machine.
@@ -158,7 +159,8 @@ On a `MacBook9,1` or `10,1` skip to step 4: nothing must come out of the speaker
    amplifiers off by itself.
 4. Check left and right, headphones in and out while playing, the internal microphone, and sound after sleep.
 5. Tell us, in an issue: the model, each result, and `sudo dmesg | grep -iE 'cs4208|lordos|BUG|Oops'`. On a `9,1` or `10,1` that output is
-   what we need most: it has the values that the Mac's firmware leaves.
+   what we need most: it has the values that the Mac's firmware leaves. On an `8,1`, tell us above all if it says that the amplifiers "don't turn off": the driver
+   reads that from the chip, and nobody has tried that reading on a real one. The speakers then stay off.
 
 ### Take it off
 
