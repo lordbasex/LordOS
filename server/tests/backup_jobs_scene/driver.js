@@ -102,21 +102,24 @@
       b.disks.splice(0, 9, { name: 'nvme0n1', system: true, removable: false, transport: 'nvme', partitions: [{ mountpoint: '/' }] },
         { name: 'sda', system: false, removable: false, transport: 'sata', partitions: [part('/srv/datos', 'Datos', 4e12, 1.7e12)] }, { name: 'sdb', system: false, removable: false, transport: 'sata', partitions: [part('/mnt/archivo', 'Archivo', 2e12, 6.1e11)] },
         { name: 'sdc', system: false, removable: true, transport: 'usb', partitions: [{ mountpoint: '/media/ana/Respaldo' }] }, { name: 'sdd', system: false, removable: true, transport: 'usb', partitions: [{ mountpoint: '/media/ana/Viaje' }] });
+      // each at its own time: the second one every day at 21:30, the personal one at 8:00
+      const at_ = (h, m) => { const d = new Date(now * 1000); d.setHours(h, m, 0, 0); let x = d.getTime() / 1000; if (x > now) x -= day; return x; };
+      const night = at_(21, 30), morning = at_(8, 0);
       const place = (n, path, more) => ({ n: 41870000 + n, path, uuid: 'x', sub: 'x', ...more });
       const CODE = place(1, '/srv/datos/Código'), PHOTOS = place(2, '/mnt/archivo/Fotos'), BOOK = place(3, '/srv/datos/contabilidad.ods', { file: true });
       const cd = (id, path, more) => ({ id, path, include: null, interval: 'daily', at: null, encrypt: false, ...more });
-      const st = (id, more = {}) => ({ ...b.st.jobs[0].dests[0], id, state: 'idle', why: '', available: true, checking: false, progress: null, late: false, encrypted: false, locked: false, next: now + 5400, ...more });
+      const st = (id, more = {}) => ({ ...b.st.jobs[0].dests[0], id, state: 'idle', why: '', available: true, checking: false, progress: null, late: false, encrypted: false, locked: false, next: 0, ...more });
       const last = (when, more) => ({ ...b.st.jobs[0].dests[0].last, when, ok: 1, errors: 0, files: 48210, bytes: 8.5e7, error: '', missing: [], safesOpen: [], ...more });
       const has = (p, more) => ({ n: p.n, state: 'copied', why: '', copied: now - 1500, error: '', ...more });
-      const full = (more) => st('3f0a91c2', { next: more?.state === 'nosource' ? 0 : now + 5400, free: 3.9e12, total: 8e12, lastOk: now - 1500, count: 23, oldest: now - 41 * day, last: last(now - 1500), places: [CODE, PHOTOS, BOOK].map((p) => has(p)), ...more });
+      const full = (more) => st('3f0a91c2', { next: more?.state === 'nosource' ? 0 : now - 1500 + 3600, free: 3.9e12, total: 8e12, lastOk: now - 1500, count: 23, oldest: now - 41 * day, last: last(now - 1500), places: [CODE, PHOTOS, BOOK].map((p) => has(p)), ...more });
       const load = async (dests, sources = ['Documentos/Clientes', CODE, PHOTOS, BOOK]) => {
         b.load('one');
-        b.edit((c) => ({ ...c, jobs: [{ ...c.jobs[0], sources: [''], exclude: [], dests: [cd('77c1b0e4', '/media/ana/Viaje')] },
+        b.edit((c) => ({ ...c, jobs: [{ ...c.jobs[0], sources: [''], exclude: [], dests: [cd('77c1b0e4', '/media/ana/Viaje', { at: '08:00' })] },
           { id: '9b1d22f7', name: 'Trabajo', icon: 'code', sources, exclude: [`.lordos-places/${CODE.n}/pruebas`], dests: dests.map((d) => cd(d.id, d.id === '3f0a91c2' ? '/media/ana/Respaldo' : '/srv/datos/Copias de Ana', d.id === '3f0a91c2' ? { interval: 'hourly' } : { uuid: 'x', at: '21:30' })) }] }));
-        b.patch({ jobs: [{ id: '00000000', dests: [st('77c1b0e4', { free: 5.35e11, total: 1e12, lastOk: now - 7200, count: 31, last: last(now - 7200) })] }, { id: '9b1d22f7', dests }] });
+        b.patch({ jobs: [{ id: '00000000', dests: [st('77c1b0e4', { free: 5.35e11, total: 1e12, lastOk: morning, next: morning + day, count: 31, last: last(morning) })] }, { id: '9b1d22f7', dests }] });
         await sleep(500); await job('Trabajo');
       };
-      const second = st('b83e02d9', { free: 1.7e12, total: 4e12, lastOk: now - 11 * 3600, count: 9, oldest: now - 9 * day, last: last(now - 11 * 3600), places: [CODE, PHOTOS, BOOK].map((p) => has(p, { copied: now - 11 * 3600 })) });
+      const second = st('b83e02d9', { free: 1.7e12, total: 4e12, lastOk: night, count: 9, next: night + day, oldest: now - 9 * day, last: last(night), places: [CODE, PHOTOS, BOOK].map((p) => has(p, { copied: night })) });
       await load([full(), second]); await shot('page: folders of other disks');
       await click(t('backup.change'), 0); await shot('sheet: what is copied');
       await click(t('backup.sheet.addOutside')); await shot('the file dialog on another disk');
