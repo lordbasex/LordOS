@@ -182,6 +182,12 @@ bcm; echo installed > "$T/state/broadcom-sta-6.30.223.271-$A"; try "$A"; check "
 bcm; echo "10 error" > "$T/how/all"; echo ok > "$T/how/v4l2loopback-0.15.4-$A"; try "$A"; check "another driver built, this one not" "$(left)" there
 bcm; rm "$T/pkg/broadcom-sta-dkms"; try "$A"; check "a kernel's hook, with the driver not there yet" "$(left)" there; try; check "removed, whoever did it" "$(left)" gone
 
+# DKMS went in the same run as the driver: there is nothing to build with, and what is left of the driver goes all the same
+away() { mv "$T/bin/dkms" "$T/gone"; try "$@"; mv "$T/gone" "$T/bin/dkms"; }
+bcm; rm "$T/pkg/broadcom-sta-dkms"; echo "6.30.223.271-26 build" > "$N/broadcom-sta--6.30.223.271--$A"; away; check "removed together with DKMS" "$rc $(left)$(notes)" "0 gone"
+bcm; rm "$T/pkg/broadcom-sta-dkms"; away "$A"; check "in a kernel's hook, not even then" "$rc $(left)" "0 there"
+bcm; echo "6.30.223.271-26 build" > "$N/broadcom-sta--6.30.223.271--$A"; away; check "DKMS gone and the driver there: nothing is touched" "$rc $(left)$(notes)$(did)" "0 therebroadcom-sta--6.30.223.271--$A=6.30.223.271-26 build "
+
 # ---- a second version in DKMS's tree: the newest, as DKMS does ----
 fresh; driver v4l2loopback 0.15.10; echo "10 error" > "$T/how/v4l2loopback-0.15.10-$B"; try "$B"
 check "only the newest is tried" "$(did)$(notes)" "install v4l2loopback/0.15.10 7.3.8;v4l2loopback--0.15.10--$B=0.15.4-2 build "

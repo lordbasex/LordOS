@@ -24,7 +24,6 @@ J=/var/lib/lordos/pkg/mac-wifi.new           # what mac-wifi-driver has brought 
 M=$(readlink -e /lib/modules) || exit 0
 K=${1:-}
 case "$K" in *[!A-Za-z0-9.+~_-]*|.*) exit 0 ;; esac
-[ -x /usr/sbin/dkms ] || exit 0
 umask 022
 export LC_ALL=C                              # the compiler's messages are read below
 export lordos_try=1                          # the notes are for DKMS's own runs: /etc/dkms/<module>.conf doesn't look at them in this one
@@ -108,6 +107,7 @@ for pair in broadcom-sta:broadcom-sta-dkms v4l2loopback:v4l2loopback-dkms linux-
         [ -n "$K" ] || { rm -f "$D/$m"--*; finished "$m"; }     # it was removed; in a kernel's hook it may only be waiting for its turn (mac-wifi-driver)
         continue ;;
     esac
+    [ -x /usr/sbin/dkms ] || continue        # not before: DKMS may have been removed together with the driver
     # the newest version, as DKMS's hook. None while its package waits to be configured: its notes stay for that
     v=$(for s in "$T/$m"/*/source; do [ -e "$s" ] && s=${s%/source} && echo "${s##*/}"; done | sort -V | tail -n 1)
     [ -n "$v" ] && [ -e "/etc/dkms/$m.conf" ] || continue
