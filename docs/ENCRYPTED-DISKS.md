@@ -290,6 +290,12 @@ Then the change: the first copy is written while the second one is known to be o
 place. **Once the first copy is on the disk the change is made**, with the second copy or without it. A new recovery key is always added
 before the old one is removed.
 
+**One change at a time.** Whoever opens a safe's file to change its header takes the lock of the file (`flock`, the one `cryptsetup` takes too) and
+keeps it until the change ends; if another program has it for more than five seconds, nothing is changed and that is said. Making a slot's key takes a
+second or more, so the header is also read again right before the slot is written, before each new header and before the places of slots
+nobody uses are cleared: if it isn't the one that was read, nothing more is written (`in-use`). And a new slot is read once more after the
+header names it, and before another one is removed because of it.
+
 Opening a safe writes to its header only when the two copies differ, with the same steps. If that fails the safe opens all the same.
 When only one of the two copies could be written, in a change or in opening (`one: true`), a notice that stays says that the disk is
 failing and to copy the files out of the safe. After it, the copy that failed may read well until the computer restarts, so another

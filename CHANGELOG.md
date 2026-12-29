@@ -36,6 +36,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Two programs that change how a safe opens at the same time no longer undo each other's work.** Adding a way takes a second or more, and a way that another program (another session, or
+  `cryptsetup`) added to the same safe meanwhile could be lost, or the new one could, while both had said that all went well; the recovery key still opened it. Now the file is locked while it is changed, the header is
+  looked at again right before each write, and a new way is read once more before anything is removed. If another program has it, nothing is changed and LordOS says "Another program is using the file."
+  Tests: `luks2-test` (each step of a change with another program in it), `safe-srv-test`.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
   open files 0.3 s after any program opens or closes one, and every 3 s while it is in use, a video call for example. It did so on the thread that
   draws: 26 ms each time on a fast desktop with some 800 processes. It has a thread of its own now; what the indicator shows is the

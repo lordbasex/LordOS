@@ -84,6 +84,7 @@ static const char *luks_code(int r) {
     case LUKS2_ENOTLUKS: case LUKS2_EDAMAGED: return "not-safe";
     case LUKS2_EUNSUP: return "settings";
     case LUKS2_EUNSURE: return "unsure";
+    case LUKS2_ECONFLICT: return "in-use";                     /* another program changed it meanwhile */
     case LUKS2_EBADKEY: return "wrong";
     case LUKS2_ELAST: return "last-way";
     default: return "failed";

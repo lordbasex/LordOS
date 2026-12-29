@@ -1346,6 +1346,98 @@ static void two_programs(void) {
     check(runs > 50 && !gone_cut, ctx_text);
 }
 
+/* Another program that changes the same file while this one is at a change: whatever its step, what is answered as made is there and opens, and so is what the
+ * other one made. Only from the last look at the header to the end of what is written after it (milliseconds) is that the lock's to keep (safe.c hold_file):
+ * there it isn't tried. */
+typedef struct { Disk *d; int n, at, what, r, busy; char code[48]; } Meet;
+static char meet_log[4096];                    /* of a run alone, each step: h the first read of a header, r another one, w a write or a sync */
+static uint8_t meet_vk[64];
+static void meet_other(Meet *m) {
+    L2Io io = disk_io(m->d);
+    L2 *l = NULL;
+    m->busy = 1;
+    luks2_recovery_new(m->code);
+    L2Key k = rec(m->code), p = pw("of the other one");
+    if (m->what == 2) {                        /* it is making a slot, and has written only its area */
+        const uint8_t junk[4096] = { 7 };
+        int left;
+        uint64_t to = 2 * HS + 3 * AREA;
+        CHECK(!luks2_load(&io, 0, &l, NULL));
+        L2SlotInfo s[L2_MAX_SLOTS];
+        left = luks2_slots(l, s);
+        if (left == 4) to = 0;                 /* ours is in the header: this other one wouldn't take that place any more */
+        m->r = -1;
+        if (to) for (uint64_t i = 0; i < AREA; i += 4096) m_write(m->d, to + i, junk, 4096);
+    } else if (!(m->r = luks2_load(&io, 0, &l, NULL))) m->r = m->what ? luks2_add(l, meet_vk, &p, &KDF, NULL) : luks2_add(l, meet_vk, &k, NULL, NULL);
+    luks2_free(l);
+    m->busy = 0;
+}
+static void meet_step(Meet *m, char what) {
+    if (m->busy) return;
+    m->n++;
+    if (!m->at && m->n < (int)sizeof meet_log) { meet_log[m->n] = what; meet_log[m->n + 1] = 0; }
+    if (m->n == m->at) meet_other(m);
+}
+static int x_read(void *c, uint64_t off, void *b, size_t n) { Meet *m = c; meet_step(m, n == 4096 && (!off || off == HS) ? 'h' : 'r'); return m_read(m->d, off, b, n); }
+static int x_write(void *c, uint64_t off, const void *b, size_t n) { Meet *m = c; meet_step(m, 'w'); return m_write(m->d, off, b, n); }
+static int x_sync(void *c) { Meet *m = c; meet_step(m, 'w'); return m_sync(m->d); }
+/* is there a look at the header between that step and the next write? or no write any more */
+static int looked(int at) {
+    int h = 0;
+    for (int i = at; meet_log[i]; i++) if (meet_log[i] == 'h') h = 1; else if (meet_log[i] == 'w') return h;
+    return 1;
+}
+static int opens_it(Disk *d, const L2Key *k) {
+    L2Io io = disk_io(d);
+    L2 *l = NULL;
+    uint8_t got[64];
+    int ok = !luks2_load(&io, 0, &l, NULL) && !luks2_open(l, k, -1, got, NULL) && !memcmp(got, meet_vk, 64);
+    if (!ok && l) ok = !luks2_open(l, k, 2, got, NULL) && !memcmp(got, meet_vk, 64);
+    luks2_free(l);
+    return ok;
+}
+static void at_once(void) {
+    Disk d;
+    disk_new(&d);
+    L2Io io = disk_io(&d);
+    L2 *l = NULL;
+    L2Fido f = fido();
+    char code[48], mine[48];
+    luks2_recovery_new(code);
+    L2Key a = pw("one"), r = rec(code), b = fk(HMAC1, &f), n = rec(mine), np = pw("mine");
+    CHECK(!luks2_create(&io, 512, &a, &KDF, meet_vk, &l) && !luks2_add(l, meet_vk, &r, NULL, NULL) && !luks2_add(l, meet_vk, &b, NULL, NULL));
+    luks2_free(l);
+    uint8_t *start = malloc(DISK);
+    memcpy(start, d.b, DISK);
+    int tried = 0, both = 0, refused = 0, lost = 0;
+    for (int what = 0; what < 3; what++) for (int mine_is = 0; mine_is < 3; mine_is++) for (int at = 0;; at++) {
+        if (at && meet_log[at] && !looked(at)) continue;
+        Meet m = { .d = &d, .at = at, .what = what, .r = -1 };
+        L2Io x = { .ctx = &m, .read = x_read, .write = x_write, .sync = x_sync, .size = DISK };
+        memcpy(d.b, start, DISK);
+        int left = LUKS2_OK;
+        luks2_recovery_new(mine);
+        int q = luks2_load(&x, 0, &l, NULL);
+        if (!q) q = mine_is == 0 ? luks2_add(l, meet_vk, &np, &KDF, NULL) : mine_is == 1 ? luks2_remove(l, 0) : luks2_renew_recovery(l, meet_vk, &n, &left);
+        luks2_free(l); l = NULL;
+        if (!at) continue;
+        if (m.n < m.at) break;
+        tried++;
+        const L2Key theirs = what ? pw("of the other one") : rec(m.code);
+        int ok = opens_it(&d, &b);
+        if (mine_is == 0) ok &= opens_it(&d, &a) && opens_it(&d, &r) && (q || opens_it(&d, &np));
+        if (mine_is == 1) ok &= opens_it(&d, &r) && (!q || q == LUKS2_ELEFT || opens_it(&d, &a));
+        if (mine_is == 2) ok &= opens_it(&d, &a) && (q ? opens_it(&d, &r) || opens_it(&d, &n) : opens_it(&d, &n));
+        if (!m.r) ok &= opens_it(&d, &theirs) || (mine_is == 2 && !what && !q);        /* (a new recovery key takes the place of all there are) */
+        if (!ok) { lost++; printf("  at once: the other %d, this one %d, step %d: %s, %s\n", what, mine_is, at, luks2_strerror(q), luks2_strerror(m.r)); }
+        both += !q && !m.r; refused += q == LUKS2_ECONFLICT;
+    }
+    printf("  two programs at once: %d tried, %d both made, %d refused\n", tried, both, refused);
+    CHECK(tried > 40 && !lost && both && refused);
+    free(start);
+    disk_free(&d);
+}
+
 /* and many in a row, at random: any of it may happen at any step, also a cut that the computer starts again after */
 static World gone_to;
 static int power_at;
@@ -1655,6 +1747,7 @@ static int tool(int argc, char **argv) {
 
 int main(int argc, char **argv) {
     if (argc > 2) return tool(argc, argv);
+    if (argc == 2 && !strcmp(argv[1], "at-once")) { at_once(); printf("%d checks, %d failures\n", total, fails); return fails != 0; }
     /* a cut and a failing disk, where the disk can be asked and where it can't: in two processes, as each takes a while (made here, before there is any
      * secret memory, which doesn't pass to another process) */
     int p[2], got[2] = { 0, 1 };
@@ -1681,6 +1774,7 @@ int main(int argc, char **argv) {
     dies();
     chained();
     two_programs();
+    at_once();
     sequences(150);
     fflush(stdout);
     CHECK(kid > 0 && read(p[0], got, sizeof got) == sizeof got && waitpid(kid, NULL, 0) == kid);
