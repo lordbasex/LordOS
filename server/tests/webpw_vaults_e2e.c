@@ -208,7 +208,7 @@ static void evil(unsigned no) {
     word("fill-kept");                      /* the browser's end stays open all along: what stops it is lord-server */
 #define HOLD(secs) do { got = 0; for (double t = now(), e = 0; now() - t < secs && (!e || now() - e < 0.5);) { if (!e && (!access(sh_, F_OK) || !access(wr, F_OK))) e = now(); turn(); ssize_t r = recv(s, A, sizeof A - 1, MSG_DONTWAIT); if (r > 0) { got++; A[r] = 0; } } } while (0)
 #define ASKM() ask("{" KO ",\"op\":\"fill\",\"id\":\"%s\",\"user\":\"malo\",\"host\":\"www.example.com\",\"what\":\"login\"}", k2, tm)
-    int got;
+    int got, s;
     s = ASKM(); HOLD(15);
     if (got || access(sh_, F_OK)) printf("  %d %d %.200s\n", got, access(sh_, F_OK), A);
     OK("it can't keep it for later", !got && !access(sh_, F_OK) && access(wr, F_OK));

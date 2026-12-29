@@ -197,6 +197,7 @@ static int pair(char key[70]) {
 #define KO "\"v\":2,\"key\":\"%s\",\"origin\":\"" SITE "\""
 #define SECRET "canario-uno"
 
+#ifndef WEBPW_LIB                           /* (webpw_vaults_e2e.c uses what is above) */
 /* ---- the category of a new account (docs/PASSWORDS-BROWSER.md "The category") ---- */
 
 /* saved from the page with that category: where it is, as Passwords lists it. All the browser hears is that it was saved */
@@ -318,7 +319,6 @@ static void categories(const char *key) {
     own("{\"op\":\"web-set\",\"id\":\"%s\",\"off\":false}", bid);
 }
 
-#ifndef WEBPW_LIB                           /* (webpw_vaults_e2e.c uses what is above) */
 /* ---- the file that says which vault each browser uses (wplinks.h), with this lord-vault ---- */
 static char LF[400], LB[400];                /* it, and what lord-vault keeps */
 static int sh(const char *f, ...) { char b[1400]; va_list v; va_start(v, f); vsnprintf(b, sizeof b, f, v); va_end(v); return system(b); }
