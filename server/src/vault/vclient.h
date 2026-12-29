@@ -46,6 +46,9 @@ int   vc_attach_app_of(unsigned no, unsigned *tag);      /* the fd of the other 
 void  vc_app_left(unsigned no, unsigned tag);            /* that channel of vc_attach_app_of is closed */
 int   vc_app_request_of(unsigned no, const char *ctl, int *fds, int nfds);
 int   vc_fido_attach_of(unsigned no, char *name, size_t n);      /* and the others let go of the key */
+/* an item from one open vault to another (vmove.h; AGENTS.md "Several vaults", V4): a pipe, an end for each lord-vault, and nothing of it
+ * here. Its number, or -1: one of them isn't open */
+int   vc_move_pipe(unsigned from, unsigned to);
 int   vc_vault_open(unsigned no);                        /* another vault: is it unlocked */
 char *vc_vaults_json(void);                              /* the list (vplace_list_json), with "open" for the others; malloc */
 const char *vc_vault_remove(unsigned no, int versions);  /* out of the list: NULL, or why not */

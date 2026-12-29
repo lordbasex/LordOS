@@ -10,6 +10,8 @@
  *              "remove\0no\0versions"             → out of the list, its file as it is ("main", "waiting", "io", "not-found"). versions "1":
  *                                                    the earlier ones LordOS kept, too
  *              "left\0no"                          that channel is closed
+ *              "pipe\0from\0to"                    a pipe between two open vaults, for an item the person moves or copies (vault/vmove.h) → its
+ *                                                    number; lord-server keeps neither end. "locked": one of them isn't open
  *              "lock"                              all of them are locked
  *              "same\0to"                          a place the person chose (vault/vplace.h): the number of the listed vault whose file it is, or -1
  *              "copy-of\0no"                       the listed vault the one being added turned out to be a copy of, or -1
@@ -114,6 +116,12 @@ void brokervaults_handle(int conn, int fd, uint32_t reqid, const char *payload, 
     } else if (n == 3 && !strcmp(a[0], "remove") && no != ~0u && (!strcmp(a[2], "0") || !strcmp(a[2], "1"))) {
         const char *w = vc_vault_remove(no, a[2][0] == '1');
         if (w) say(fd, reqid, BST_ERROR, w); else { left(conn, no); say(fd, reqid, BST_OK, ""); }
+    } else if (n == 3 && !strcmp(a[0], "pipe") && no != ~0u && number(a[2]) != ~0u) {
+        unsigned to = number(a[2]);
+        int r = (no && place_of(conn, no) < 0) || (to && place_of(conn, to) < 0) ? -1 : vc_move_pipe(no, to);
+        char s[16];
+        snprintf(s, sizeof s, "%d", r);
+        if (r < 0) say(fd, reqid, BST_ERROR, "locked"); else say(fd, reqid, BST_OK, s);
     } else if (n == 1 && !strcmp(a[0], "lock")) {
         vc_lock_vaults("screen");
         say(fd, reqid, BST_OK, "");

@@ -5,6 +5,8 @@
 //   9 its disk is away          10 its file isn't there         11 the list of them       12 taking one out
 //  13 a file loose in the home  14 a copy of another        15 changing one that is locked    16 a 3.1 file's ways    17 its password and keys
 //  18 converting it
+//  25 an item to another vault   26 opening it there       27 it asks for less           28 it waits for its file
+//  30 what its format can't hold
 // The wide window first; the ones that change with a narrow one again as 21…
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk'), rt = globalThis.__lordos.require('@lordos/runtime');
@@ -205,16 +207,57 @@
     V.answers.unlock = (q, no) => (no > 1 ? { ok: false, error: 'copy' } : null);
     V.copyOf = 1;
     await press(W('addIt'));
-    await wait('a copy of one of them isn’t added twice', () => has(W('isCopy', { name: 'Work' })));
+    await wait('a copy of one of them isn’t added twice', () => has(W('copyTitle', { name: 'Work' })) && has('Loose.kdbx') && has(W('copyStays')));
     await shot(14, 'a copy');
-    await press(P('cancel'));
-    await wait('giving it up leaves nothing in the list', () => called('left') && V.fresh < 0);
+    await press(W('copyJoin', { name: 'Work' }));
+    await wait('it is joined to that one, and only to it', () => !has(W('copyTitle', { name: 'Work' })) && asked('place-join')?.vault === 1 && asked('place-join').to > 40 && !has('Loose.kdbx'));
+    step('and nothing is left in the list', !!called('left') && V.fresh < 0);
     delete V.answers.unlock; V.copyOf = undefined;
     await addMenu();
     V.same = 1;
     await press(P('file.openDots'));
     await wait('the same file: the one listed', () => !has(W('how.open')) && has('Work mail'));
     V.same = undefined;
+    // an item to another vault (docs/PASSWORDS-VAULTS.md 6)
+    const fam = V.vaults.find((v) => v.title === 'Family'), wk = V.vaults[1], names = (v) => v.items.map((e) => e.title).join();
+    fam.more = { slots: slotsOf('password') };
+    wk.more = { slots: slotsOf('fido') };
+    await again();
+    await press('Work');
+    await press('Work mail');
+    await press(W('moveDots'));
+    await wait('to which vault, moved or copied', () => has(W('moveTitle')) && has(W('moveFrom', { title: 'Work mail', name: 'Work' })) && has(W('moveOpen')) && has(W('moveMove')) && has(W('moveHint')));
+    await shot(25, 'to another vault');
+    { const y = (id) => box(id)[1] + box(id)[3] / 2, f = y(ids('Family').pop()); click(ids(W('moveOpen')).sort((p, q) => Math.abs(y(p) - f) - Math.abs(y(q) - f))[0]); await sleep(500); }       // the one in its row
+    await wait('a locked one is opened there', () => has(W('openIt', { name: 'Family' })) && has(P('unlock.password')));
+    await shot(26, 'opening it there');
+    await type(P('unlock.password'), 'demo-demo-1');
+    await press(W('openIt', { name: 'Family' }), true);
+    await wait('and it is said that it asks for less', () => fam.open && has(W('moveTitle')) && has(W('moveLess', { name: 'Family', from: 'Work' })));
+    await shot(27, 'one that asks for less');
+    step('nothing is moved until then', names(wk).includes('Work mail') && !names(fam).includes('Work mail'));
+    V.waits = true;
+    await press(W('moveButton'));
+    await wait('one that can’t write its file: said, and it stays in both', () => has(W('moveWaits', { name: 'Family', from: 'Work' })) && names(wk).includes('Work mail') && !asked('move-drop', wk.no));
+    await shot(28, 'it waits');
+    V.waits = false;
+    fam.items = fam.items.filter((e) => e.title !== 'Work mail');
+    V.part = ['passkey', 'past'];
+    await press(W('moveButton'));
+    await wait('one whose format can’t hold all of it: what, and nothing was moved', () => all().some((x) => x.includes(W('movePart', { name: 'Family', what: [W('part_passkey'), W('part_past')].join(W('partSep')) }))) && all().some((x) => x.includes(W('movePartCopy', { name: 'Family', from: 'Work' }))) && has(W('partButton')) && names(wk).includes('Work mail') && !names(fam).includes('Work mail') && !asked('move-drop', wk.no));
+    await shot(30, 'what it can’t hold');
+    await press(W('partButton'));
+    await wait('copied without it, only because they said so', () => !has(W('moveTitle')) && asked('move-take', fam.no)?.part === true && asked('move-take', fam.no).copy === true && names(wk).includes('Work mail') && names(fam).includes('Work mail') && !asked('move-drop', wk.no));
+    V.part = undefined;
+    fam.items = fam.items.filter((e) => e.title !== 'Work mail');
+    await press(W('moveDots'));
+    await press(W('moveMove'));
+    await press(W('moveButton'));
+    await wait('moved', () => !has(W('moveTitle')) && !names(wk).includes('Work mail') && names(fam).includes('Work mail'));
+    await shot(29, 'moved');
+    step('nothing of it is left on the screen', !has('Work mail'));
+    step('by both at once, with one pipe, and only what the other says it has goes', called('pipe') && asked('move-give', wk.no)?.n === 77 && asked('move-take', fam.no)?.n === 77 && asked('move-drop', wk.no)?.items.every((x) => x.sum.length === 32));
+    fam.more = wk.more = undefined;
     // narrow
     await press('Work');
     await press(P('menu.lockAll'));

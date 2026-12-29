@@ -723,6 +723,23 @@ int vc_vault_open(unsigned no) {
     pthread_mutex_unlock(&mu);
     return r;
 }
+int vc_move_pipe(unsigned from, unsigned to) {
+    static unsigned next = 1;
+    unsigned no[2] = { from, to };
+    int p[2];
+    if (from == to) return -1;
+    for (int i = 0; i < 2; i++) if (!(no[i] ? vc_vault_open(no[i]) : main_open)) return -1;
+    if (pipe2(p, O_CLOEXEC | O_NONBLOCK)) return -1;
+    int n = (int)next++, bad = 0;
+    if (next > 0x7fffffff) next = 1;
+    for (int i = 0; i < 2; i++) {                            /* from: the end that is written */
+        char j[64];
+        int fd = p[!i];
+        snprintf(j, sizeof j, "{\"op\":\"move-pipe\",\"n\":%d,\"end\":\"%s\"}", n, i ? "take" : "give");
+        bad |= no[i] ? other_ctl(no[i], j, &fd, 1) != 0 : ctl(j, &fd, 1) < 0;      /* the end is closed here either way */
+    }
+    return bad ? -1 : n;
+}
 static void open_too(unsigned no, char *out, size_t n) { snprintf(out, n, ",\"open\":%s", (no ? vc_vault_open(no) : main_open) ? "true" : "false"); }
 char *vc_vaults_json(void) { return vc_start() ? NULL : vplace_list_json(open_too); }
 

@@ -39,7 +39,7 @@ build/vault-test: tests/vault_test.c $(VAULT_CORE) build/obj/vault/monocypher.o 
 test: build/vault-test
 # lord-vault: the confined Passwords and keyring helper (src/vault/vault.c)
 LV_SRC := $(VAULT_CORE) src/vault/vault.c src/vault/keyring.c src/vault/mailkeys.c src/vault/safevault.c src/vault/luks2.c src/vault/vimport.c src/vault/csvp.c src/vault/kdbx.c src/vault/twofish.c src/vault/xmlmini.c \
-          src/vault/vkdbx.c src/vault/vlist.c src/vault/kdbxmap.c src/vault/kdbxw.c src/vault/kways.c \
+          src/vault/vkdbx.c src/vault/vmove.c src/vault/vlist.c src/vault/kdbxmap.c src/vault/kdbxw.c src/vault/kways.c \
           src/vault/qr.c src/vault/ctap2.c src/vault/p256.c src/vault/cbor.c src/vault/secretsvc.c src/vault/dbus.c \
           src/sec/sandbox.c src/sec/cgroup.c
 build/lord-vault: $(LV_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o $(VAULT_HDR)
@@ -99,11 +99,16 @@ VES_SRC := tests/vaults_e2e.c $(VC_SRC) src/vault/vjson.c src/vault/smem.c
 build/vaults-e2e: $(VES_SRC) tests/test_home.h $(VAULT_HDR) build/lord-vault
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ $(VES_SRC) -lpthread
 test: build/vaults-e2e build/probe/vaults-e2e
-build/probe/lord-vault: $(LV_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o $(VAULT_HDR)
+NOSYNC := tests/nosync.c -Wl,--wrap=fsync,--wrap=fdatasync
+build/probe/lord-vault: $(LV_SRC) tests/nosync.c build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o $(VAULT_HDR)
 	@mkdir -p build/probe
-	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -DVAULT_PROBE -std=c11 -o $@ $(LV_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -DVAULT_PROBE -std=c11 -o $@ $(LV_SRC) $(NOSYNC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
 build/probe/vaults-e2e: $(VES_SRC) tests/test_home.h $(VAULT_HDR) build/probe/lord-vault
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -DPROBE -std=c11 -o $@ $(VES_SRC) -lpthread
+# an item from one vault to another, with either process killed at each step (vmove.c); `build/probe/vmove-e2e 1000` for a thousand
+build/probe/vmove-e2e: tests/vmove_e2e.c tests/nosync.c $(VES_SRC) tests/test_home.h $(VAULT_HDR) build/probe/lord-vault
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -Wno-unused-function -DVMOVE -std=c11 -o $@ tests/vmove_e2e.c $(NOSYNC) $(filter-out tests/vaults_e2e.c,$(VES_SRC)) -lpthread
+test: build/probe/vmove-e2e
 # a vault made with a security key (simulated), and a touch that comes late
 VFT_SRC := $(filter-out src/vault/vault.c src/vault/ctap2.c src/vault/p256.c src/vault/cbor.c,$(LV_SRC))
 build/vault-fido-test: tests/vault_fido_test.c $(LV_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o $(VAULT_HDR)

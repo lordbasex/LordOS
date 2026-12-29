@@ -523,6 +523,11 @@ int vf_save(int dirfd, const char *name, VHeader *h, const uint8_t vk[32], const
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 
 void vf_calibrate(int target_ms, VKdf *out, int *measured_ms) {
+#ifdef VAULT_PROBE                                          /* never in what is installed: tests that open thousands of them */
+    *out = (VKdf){ 19 * 1024, 1, 1 };
+    if (measured_ms) *measured_ms = target_ms;
+    return;
+#endif
     if (target_ms < 100) target_ms = 100;
     uint8_t salt[16] = { 0 }, o[32];
     VKdf p = { 64 * 1024, 1, 1 };

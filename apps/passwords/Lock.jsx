@@ -8,7 +8,7 @@
 import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, Segmented, Dropdown, print, fs, useNarrow, t } from '@lordos/sdk';
 import * as React from 'react';
 import { useEffect, useState } from 'react';
-import { app, req, reqSecret, PLAIN, refreshStatus, errorText, toast, appMode, placesOk, askPlace, attachKey, curVault, vsheet } from './api.js';
+import { app, req, reqSecret, reqOf, reqSecretOf, PLAIN, refreshStatus, errorText, toast, appMode, placesOk, askPlace, attachKey, curVault, vsheet } from './api.js';
 import { vaultNames } from './templates.js';
 import { PlaceChoice, useSuggested } from './VaultFile.jsx';
 import { StrengthBar, Hint, Warning, FilePicker, Label, Check, RED, fileReq, fileName } from './ui.jsx';
@@ -79,10 +79,10 @@ function Shell({ children, wide, picker, back }) {
 
 // The form that opens a vault: this one, another, its last copy, or again to show who is there. prep: what lord-vault is told
 // first ({ what: 'open', … }); methods: which to offer (by default, the ones the vault has).
-export function UnlockForm({ prep, methods, button, onDone, sheet }) {      // sheet: in one, a row of five ways doesn't fit in every language
+export function UnlockForm({ prep, methods, button, onDone, sheet, no = app.get().cur, of }) {      // sheet: in one, a row of five ways doesn't fit in every language. no, of: another vault than the one being seen, and its status
   const th = useTheme();
   const st = useStore(app);
-  const main = st.status?.main || {};
+  const main = of || st.status?.main || {};
   const slots = main.slots || [];
   // a .kdbx doesn't say from outside whether its password goes with a key file
   const has = (type) => (methods ? methods.includes(type) : slots.some((s) => s.type === type) || (main.format === 'kdbx' && !main.unlocked && ['password', 'passkey', 'keyfile'].includes(type)));
@@ -107,19 +107,19 @@ export function UnlockForm({ prep, methods, button, onDone, sheet }) {      // s
         if (!keyfile) { setBusy(false); setErr(t('passwords.unlock.needKeyfile')); return; }     // (nothing typed is used yet)
         files = fileReq([keyfile, 'r']);
       }
-      if (prep) await req('prepare', prep);
+      if (prep) await reqOf(no, 'prepare', prep);
       if (method === 'password' || method === 'passkey') { if (native) fields.password = pw.take(); else args.password = pw.text; }
       if (method === 'recovery') { if (native) fields.recovery = rec.take(); else args.recovery = rec.text; }
       if (method === 'fido') {
-        await attachKey();
+        await attachKey(no);
         if (pin.filled) { if (native) fields.pin = pin.take(); else args.pin = pin.text; }
       }
-      const r = Object.values(fields).some((h) => h > 0) ? await reqSecret('vault.unlock', fields, args, files) : await req('unlock', args, files);
+      const r = Object.values(fields).some((h) => h > 0) ? await reqSecretOf(no, 'vault.unlock', fields, args, files) : await reqOf(no, 'unlock', args, files);
       setMs(r.ms ?? null);
       pw.clear(); rec.clear(); pin.clear();
-      await refreshStatus();
+      if (!of) await refreshStatus();
       onDone?.();
-    } catch (e) { setErr(errorText(e.code)); pw.clear(); rec.clear(); pin.clear(); if (prep) req('prepare', { what: '' }).catch(() => {}); }
+    } catch (e) { setErr(errorText(e.code)); pw.clear(); rec.clear(); pin.clear(); if (prep) reqOf(no, 'prepare', { what: '' }).catch(() => {}); }
     if (keyfile && typeof keyfile !== 'string') setKeyfile('');     // an fd is used up: pick it again
     setBusy(false);
     app.set((s) => ({ ...s, touch: false }));

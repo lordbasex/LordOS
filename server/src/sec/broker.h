@@ -102,7 +102,7 @@ enum BrokerOp {
                          * list changed. No password, key or file goes through it. See sec/brokersafe.c, docs/ENCRYPTED-DISKS.md */
     BOP_VAULTS,         /* (Passwords only, 2026-12-28) the person's vaults: payload "list" | "open\0no" (→ a descriptor: the channel to
                          * that vault's own lord-vault) | "new\0name\0color\0icon" | "set\0no\0name\0color\0icon\0typed" |
-                         * "remove\0no\0versions" | "left\0no". Event "vaults": the list changed. Refused on an AI agent's input. See
+                         * "remove\0no\0versions" | "pipe\0from\0to" | "left\0no". Event "vaults": the list changed. Refused on an AI agent's input. See
                          * sec/brokervaults.c, AGENTS.md "Several vaults" */
     BOP_EVENT = 100,    /* server → app, unrequested (reqid 0): payload "type\0json" */
 };

@@ -134,6 +134,7 @@ static void principal(void) {
     check(ok(ask(&main_, "{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"Netflix\",\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"x\"}]}}", -1)), "with an item");
 }
 
+#ifndef VMOVE                                                /* tests/vmove_e2e.c has a main of its own */
 #ifndef PROBE
 static void theirs(void) {
     static const struct { const char *file, *method, *pw, *kf; } f[] = {
@@ -372,3 +373,4 @@ int main(void) {
     printf("vaults-e2e: %d/%d\n", total - fails, total);
     return fails ? 1 : 0;
 }
+#endif

@@ -1881,6 +1881,27 @@ int kd_att_add(Vault *v, VEntry *e, VAtt *a, const uint8_t *data, size_t len) {
     return 0;
 }
 
+/* ---- items that come from another vault, or go to one (vmove.c) ---- */
+const KdbxDoc *kd_doc(const Vault *v) { return &v->k->d; }
+int kd_fixed(const Vault *v) { return v->k && v->k->ro; }
+int kd_waits(const Vault *v) { return v->k && (v->k->waiting || v->k->behind || v->k->older); }
+int kd_in_place(Vault *v) { return in_the_file(v); }
+void kd_id(const Vault *v, char id[33]) { memcpy(id, v->k->id, 33); }
+/* Into the open vault, not saved yet. 0; -1: nothing changed */
+int kd_bring(Vault *v, const KdbxDoc *from, const uint8_t (*id)[16], const uint8_t (*as)[16], int n) {
+    Kd *k = v->k;
+    VModel m;
+    if (k->ro || kmap_bring(&k->d, from, id, as, n, 0, now_s())) return -1;
+    if (model_of(k, &k->d, &m)) { kd_unbring(v, as, n); return -1; }
+    vm_free(&v->m);
+    v->m = m;
+    v->m.dirty = 1;
+    return 0;
+}
+void kd_unbring(Vault *v, const uint8_t (*as)[16], int n) {
+    for (int i = 0; i < n; i++) { XNode *x = kdbxw_find(&v->k->d, "Entry", as[i]); if (x) kdbxw_drop(x); }
+}
+
 int kd_export(Vault *v, int fd) {
     uint8_t *b = NULL;
     size_t n = 0;
@@ -1896,7 +1917,7 @@ int kd_export(Vault *v, int fd) {
 
 /* 64 MiB, so that a phone can; as many passes as take about ms here, 3 at least */
 static void kdf_for(KdbxKdf *k, int ms, int mib) {
-#ifdef VKDBX_TEST
+#if defined VKDBX_TEST || defined VAULT_PROBE              /* never in what is installed: tests that open thousands of them */
     (void)ms;
     *k = (KdbxKdf){ KDBX_KDF_AES, (uint64_t)mib, 0, 1 };
     return;

@@ -8,6 +8,7 @@ import { COLORS, vaultNames } from './templates.js';
 import { Sheet, Hint, Warning, Group, StrengthBar, Check, FilePicker, RED, fileReq, fileName } from './ui.jsx';
 import { Glyph, Tile } from './glyphs.jsx';
 import { UnlockForm, RecoveryView } from './Lock.jsx';
+import { MoveSheet, CopySheet } from './Move.jsx';
 
 const V = (k, p) => t(`passwords.vaults.${k}`, p);
 const ell = { whiteSpace: 'nowrap', textOverflow: 'ellipsis' };
@@ -18,7 +19,7 @@ const away = (v) => v.state === 'no-disk' || v.state === 'missing';
 export const titleOf = (v) => v?.title || t('passwords.vaults.first');
 const stateOf = (v) => (away(v) ? v.state : v.open ? 'open' : 'locked');
 
-function State({ v, size = 12, color }) {
+export function State({ v, size = 12, color }) {
   const th = useTheme(), s = stateOf(v), bad = away(v);
   const c = color || (s === 'open' ? green(th) : bad ? amber(th) : th.textDim);
   return (
@@ -209,7 +210,7 @@ export function Looks({ value, onChange, autoFocus }) {
   );
 }
 
-function RowLine({ icon, label, hint, wrap, children }) {
+export function RowLine({ icon, label, hint, wrap, children }) {
   const th = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 5 }}>
@@ -244,6 +245,7 @@ export function AddVault({ onClose }) {
   const [step, setStep] = useState(first ? 'first' : 'add');
   const [own, setOwn] = useState(() => { const v = st.vaults[0] || {}; return { no: 0, title: V('first'), color: v.color || VAULT_COLORS[0], icon: v.icon && v.icon !== 'lock' ? v.icon : 'person' }; });
   const [look, setLook] = useState(nextLook);
+  const [copy, setCopy] = useState(null);         // the file is a copy of one in the list: { no, file }
   const [touched, setTouched] = useState(false);
   const [how, setHow] = useState('new');
   const [method, setMethod] = useState('password');
@@ -324,11 +326,13 @@ export function AddVault({ onClose }) {
       setErr(of ? V('isCopy', { name: titleOf(of) }) : e.code === 'mismatch' ? t('passwords.create.mismatch') : e.code === 'vaults-full' ? V('full') : errorText(e.code));
       clear();
       if (needKey && typeof keyfile !== 'string') setKeyfile('');
-      if (no) reqOf(no, 'prepare', { what: '' }).catch(() => {});
+      if (of && !makes) { leave(); setCopy({ no: of.no, file }); }      // it isn't added: the place kept for it goes
+      else if (no) reqOf(no, 'prepare', { what: '' }).catch(() => {});
     }
     app.set((s) => ({ ...s, touch: false }));
     setBusy(false);
   };
+  if (copy) return <CopySheet {...copy} onClose={onClose} />;
   if (rec) {
     const seen = () => { reqOf(rec.no, 'recovery-seen').catch(() => {}); finish(rec.no); };
     return <Sheet title={t('passwords.recovery.title')} width={600}><RecoveryView code={rec.code} onDone={seen} /></Sheet>;
@@ -462,5 +466,6 @@ export function VaultSheets() {
   if (s.kind === 'add') return <AddVault onClose={close} />;
   if (s.kind === 'vaults') return <VaultsSettings onClose={close} />;
   if (s.kind === 'remove') return <RemoveVault no={s.no} onClose={close} />;
+  if (s.kind === 'move') return <MoveSheet ids={s.ids} title={s.title} onClose={close} />;
   return null;
 }

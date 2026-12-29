@@ -521,3 +521,47 @@ and eight), `build/probe/vaults-e2e` (what a process can reach under its real sa
 0.8.10.5 and this version in turns over the same home, `.kdbx` and `.lvault`), `tests/passwords_vaults_scene`.
 
 **Not tried:** a real security key added to two vaults.
+
+**Stage 3** (`feat/vault-move`): moving and copying items, and joining a copy found when adding it.
+
+| Piece | Where |
+|---|---|
+| Giving, taking and deleting | `vmove.c`: `move-give`, `move-take`, `move-drop` |
+| The pipe between two open vaults | `vc_move_pipe` (`vclient.c`); the verb `pipe` of `BOP_VAULTS` |
+| An item out of one document and into another | `kmap_bring`, `kmap_sum` (`kdbxmap.c`) |
+| The sheet, several at once (Ctrl or Shift), the copy | `apps/passwords/Move.jsx` |
+
+- **The order.** The source packs the items in a small KDBX with a key made for that one time, and writes it in the pipe. The
+  destination reads it, saves, opens its own file again and looks for the items there. It answers with a sum of what each one says.
+  Only then is the source asked to delete, and it deletes an item only if it gave it through that pipe and it still has the same
+  sum: one edited meanwhile stays. So a cut leaves it in both or where it was, and the sheet says so.
+- **Moving again after a cut doesn't make a second one.** The id at the destination comes from the vault, the item and what it
+  says, so the same item finds itself there. A copy gets a new id each time the sheet is opened, and the same one if that sheet
+  tries again.
+- **Neither one waits for the other.** The pipe is one more thing the process's loop listens to, so "lock all", the auto-lock or
+  suspending are heard in the middle of a transfer: it ends there, what had come is wiped, and the vault locks. The whole transfer
+  has 60 seconds from the request, however little by little the other side sends.
+- **What goes:** fields, one-time codes, passkeys, attachments, history, dates, tags and the fields of other programs. The category
+  is found by name, or made; one of a safe, an e-mail key and what is in the Trash stay.
+- **Everything, or it stays.** The sum covers what Passwords doesn't show too: a passkey's fields, the icon, the expiry date, Auto-Type,
+  another program's data and elements nobody knows, also in each previous version (`kmap_rest`). What came is compared with what is
+  read back from the disk, and what is about to go with both. A vault that lost something can't make the source delete.
+- **To an earlier `.lvault`.** It has no place for those things, so before anything is saved the sheet says which ones it can't hold,
+  and offers a copy without them, never a move. Converting that vault first takes them all. An item over what an `.lvault` can read
+  back (512 fields, 128 tags, 64 attachments) isn't even copied: that vault wouldn't open again.
+- **The parcel's header is only what `pack` writes.** It is compared with one made at that moment, except for what is random in it,
+  before deriving anything: one that asks for another derivation is "corrupt".
+- **Another vault opened in its place.** Locking, closing or changing the vault ends the transfer, and each step checks that it is
+  still the vault it was asked of (`Vault.gen`, which a save or a merge doesn't change).
+- **The destination can't write its file** (disk full, or not there): the item is in both and the sheet says it waits.
+- **It asks for less.** When the source needs a key and the destination opens with a password alone, the sheet says so before moving.
+- `lord-server` makes the pipe and gives an end to each, and keeps none. The content goes from one process to the other.
+- **Not here:** a note for a destination that is shared or in the cloud. A vault can't be in either place yet: that comes with
+  the copy in the cloud (section 8).
+
+**Its tests.** `build/probe/vmove-e2e` moves items between real `lord-vault` processes, `.kdbx` and `.lvault`, and kills one or
+both at each step or at a random moment (120 cuts; a number after it asks for others). It also has one that gives or takes a byte at a time, or
+half and no more: the other gives up in time, and with everything locked in the middle both are closed in hundredths of a second. In `vkdbx-test`, the part `move` makes
+memory run out at the allocations along the way and the disk fail at each step, and gives it 400 spoiled parcels. The part `whole` moves
+14 items made as another program would, each with something Passwords doesn't show, to a `.kdbx` and to an `.lvault`; gives parcels
+that ask for another derivation; and opens another file in the middle of a transfer.

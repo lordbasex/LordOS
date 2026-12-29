@@ -13,6 +13,7 @@
  * (≈0.5–1 s) runs in the loop, except a safe's, which has its own thread (safevault.c). */
 #include "vault_int.h"
 #include "vkdbx.h"
+#include "vmove.h"
 #include "kdbx.h"
 #include "smem.h"
 #include "vcrypto.h"
@@ -194,6 +195,7 @@ void vault_probe(Vault *v) {
 }
 
 void vault_release(Vault *v) {
+    if (v == &vaults[V_MAIN]) vmove_forget();                /* locked, closed or changed for another: an item on its way isn't of the next one */
     v->gen++;
     kd_lock(v);
     vm_free(&v->m);
@@ -1148,6 +1150,8 @@ static int att_add_bytes(Vault *v, VEntry *e, const char *name, const char *mime
     return 0;
 }
 
+int vault_att_add(Vault *v, VEntry *e, const char *name, const char *mime, const uint8_t *data, size_t len) { return att_add_bytes(v, e, name, mime, data, len); }
+
 static void op_att(Chan *c, uint32_t id, Vault *v, const char *op, const Vj *j, const VMsg *m) {
     char eid[40] = "", aid[40] = "";
     vj_getsbuf(j, 0, "id", eid, sizeof eid);
@@ -1655,6 +1659,7 @@ static void op_slot(Chan *c, uint32_t id, Vault *v, const char *op, const Vj *j,
 static void handle_request(Chan *c, VMsg *m, int own) {
     Vj j;
     va_tick();
+    vmove_tick();
     if (vj_parse(&j, m->json, m->len) || vj_type(&j, 0) != VJ_OBJ) { vj_free(&j); reply_err(c, m->id, "bad-json"); return; }
     char op[32] = "";
     vj_getsbuf(&j, 0, "op", op, sizeof op);
@@ -1718,6 +1723,7 @@ static void handle_request(Chan *c, VMsg *m, int own) {
     else if (safevault_handle(c, id, op, &j, m, own)) { /* safe-* */ }
     else if (!strcmp(op, "qr")) op_qr(c, id, v, &j);
     else if (!need_unlocked(c, id, v)) { /* replied "locked" */ }
+    else if (vmove_handle(c, id, op, &j, v)) { /* an item to another vault, or from one: answered */ }
     else if (!strcmp(op, "list")) op_list(c, id, v);
     else if (!strcmp(op, "get")) {
         char eid[40] = "";
@@ -1862,6 +1868,9 @@ static void handle_ctl(Chan *c, VMsg *m) {
         vault_lock(&vaults[V_MAIN]);
         if (!strcmp(why, "logout")) vault_lock(&vaults[V_LOGIN]);
         reply_ok(c, m->id);
+    } else if (!strcmp(op, "move-pipe")) {
+        vmove_pipe(&j, m);
+        reply_ok(c, m->id);
     } else if (!strcmp(op, "place-changed") || !strcmp(op, "place-state")) {
         char st[16] = "";
         vj_getsbuf(&j, 0, "state", st, sizeof st);
@@ -1906,6 +1915,8 @@ int vault_test_busy(void) { return fj.busy; }
 void vault_test_request(VMsg *m) {
     if (nchans < 2) return;
     handle_request(&chans[1], m, 0);
+    struct pollfd pf[2];
+    for (int i = 0, k; i < 1000 && (k = vmove_fds(pf)) > 0 && poll(pf, (nfds_t)k, 0) > 0; i++) vmove_ready(pf, k);
     if (!vault_test_async) vault_test_wait();
 }
 void vault_test_close(void) { if (nchans > 1) { close(chans[1].fd); nchans = 1; } }
@@ -1927,6 +1938,18 @@ static void lockdown(void) {
     SandboxHelperCfg cfg = { .name = name, .ro_paths = ro, .extra_syscalls = sys, .mem_max_mb = 1024, .rw_dir_fds = rw, .ro_dir_fds = NULL };
     int mask = sandbox_apply_helper(&cfg);
     if (debug) fprintf(stderr, "lord-vault[%d]: caja=%#x\n", getpid(), (unsigned)mask);
+}
+
+void vault_hear_system(void) {
+    for (int i = 0; i < nchans; i++) if (chans[i].role == ROLE_SYSTEM) {
+        VMsg m;
+        while (vw_feed(chans[i].fd, &chans[i].rx, &m, &smalloc) == 1) {          /* its end is the main loop's to see */
+            if (m.kind == VW_CTL) handle_ctl(&chans[i], &m);
+            else if (m.kind == VW_REQ || m.kind == VW_SREQ) handle_request(&chans[i], &m, m.kind == VW_SREQ);
+            vw_msg_free(&m, &smalloc);
+        }
+        return;
+    }
 }
 
 int main(void) {
@@ -1973,7 +1996,7 @@ int main(void) {
     reply_ok(&chans[0], init_id);
     /* 3) loop */
     for (;;) {
-        struct pollfd pf[MAX_CHANS + 3];
+        struct pollfd pf[MAX_CHANS + 5];
         int n = 0;
         for (int i = 0; i < nchans; i++) { pf[n].fd = chans[i].fd; pf[n].events = POLLIN; n++; }
         pf[n].fd = fpipe[0]; pf[n].events = POLLIN; n++;
@@ -1981,6 +2004,8 @@ int main(void) {
         if (bfd >= 0) { pf[n].fd = bfd; pf[n].events = POLLIN | (keyring_bus_wants_out() ? POLLOUT : 0); n++; }
         int sfi = safevault_fd() >= 0 ? n : -1;
         if (sfi >= 0) { pf[n].fd = safevault_fd(); pf[n].events = POLLIN; n++; }
+        int mvi = n;                                         /* an item on its way to another vault, or from one (vmove.c) */
+        n += vmove_fds(pf + n);
         int r = poll(pf, (nfds_t)n, 1000);
         if (r < 0 && errno != EINTR) break;
         /* auto-lock */
@@ -1989,7 +2014,7 @@ int main(void) {
             if (debug) fprintf(stderr, "lord-vault: automatic lock\n");
             vault_lock(mv);
         }
-        if (r <= 0) continue;
+        if (r <= 0) { vmove_tick(); continue; }
         if (sfi >= 0 && (pf[sfi].revents & POLLIN)) safevault_dispatch();
         int k = 0;
         for (int i = 0; i < nchans; i++, k++) {
@@ -2023,7 +2048,8 @@ int main(void) {
             }
         }
         k++;
-        if (bfd >= 0 && k < n && k != sfi && (pf[k].revents & (POLLIN | POLLOUT | POLLHUP | POLLERR))) keyring_bus_dispatch();
+        if (bfd >= 0 && k < mvi && k != sfi && (pf[k].revents & (POLLIN | POLLOUT | POLLHUP | POLLERR))) keyring_bus_dispatch();
+        vmove_ready(pf + mvi, n - mvi);                      /* last: a lock that came with it goes first */
     }
     return 0;
 }

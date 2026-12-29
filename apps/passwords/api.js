@@ -241,11 +241,38 @@ function follow(no, main) {
   if (title === v.title && color === v.color && icon === v.icon) return;
   try { vaultCall('set', no, title, color, icon, false); loadVaults(); } catch (e) { /* the list keeps the one it has */ }
 }
-// Something asked of an open vault the window may not be showing: its channel is had only while it is asked
+// Something asked of an open vault the window may not be showing: its channel is had only while something is asked, the same one for
+// all that is (asking for it again would close it on the others)
+const using = new Map();
 export async function withVault(no, fn) {
-  const here = !no || no === app.get().cur;
-  if (!here) vaultCall('open', no);
-  try { return await fn(); } finally { if (!here && no !== app.get().cur) { try { vaultCall('left', no); } catch (e) { /* */ } } }
+  const mine = !!no && (using.has(no) || no !== app.get().cur);
+  if (mine) { if (!using.has(no)) vaultCall('open', no); using.set(no, (using.get(no) || 0) + 1); }
+  try { return await fn(); } finally {
+    const n = mine ? using.get(no) - 1 : 0;
+    if (n > 0) using.set(no, n);
+    else if (mine) { using.delete(no); if (no !== app.get().cur) { try { vaultCall('left', no); } catch (e) { /* */ } } }
+  }
+}
+// Items from one open vault to another, by the person (server/src/vault/vmove.h). Both do their part at the same time: the first one
+// gives them by a pipe between the two lord-vaults, the other saves them and reads its file back, and only what it says it has
+// there goes from the first. → { done, left, waits }: left are in both; waits: the other has them, but not in its file yet
+// again: the same text in every try of the same sheet, so that a copy that was cut isn't made twice (vmove.c)
+// part: a copy without what the other vault's format can't hold, once the person has been told what that is
+export async function moveItems(from, to, ids, copy, again, part) {
+  return withVault(from, () => withVault(to, async () => {
+    const n = vaultCall('pipe', from, to).no;
+    const give = reqOf(from, 'move-give', { n, ids, copy }).then(() => null, (e) => e);
+    const take = await reqOf(to, 'move-take', { n, copy, again: copy ? again : undefined, part: (copy && part) || undefined }).catch((e) => e);
+    const bad = await give;
+    if (bad || take instanceof Error) throw bad || take;
+    const has = take.items || [];
+    if (!take.saved) return { done: 0, left: ids.length, waits: true };
+    if (copy) return { done: has.length, left: 0 };
+    try {
+      const r = await reqOf(from, 'move-drop', { n, items: has.map((x) => ({ id: x.from, sum: x.sum })) });
+      return { done: r.gone, left: ids.length - r.gone };
+    } catch (e) { return { done: 0, left: ids.length }; }      // it arrived, and it is still here too
+  }));
 }
 const NOTHING = { phase: 'loading', status: null, meta: {}, cats: [], tags: [], entries: [], login: { entries: [], unlocked: false }, touch: false, hold: false, error: null };
 

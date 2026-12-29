@@ -73,6 +73,7 @@ Una tuya, una del trabajo, una de la familia: cada una es un archivo aparte, con
 - **El nombre, el color y el ícono** se eligen en *Ajustes de las bóvedas…*, en el menú de arriba de la búsqueda. Con la bóveda abierta van en su archivo: los otros programas muestran el nombre y tus otras computadoras lo siguen. Solo agregar una bóveda o mirarla no escribe nada.
 - **Separadas también por dentro.** Cada bóveda abierta es un proceso aparte que no llega a la carpeta de otra ni al llavero de la sesión.
 - **Quitar una de la lista nunca borra su archivo.**
+- **Mové una entrada a otra bóveda,** o copiala, con sus adjuntos, su historial, sus códigos de un solo uso y sus llaves de acceso. Sale de la primera solo después de que la otra la guardó y la volvió a leer: un corte en el medio puede dejarla en las dos, nunca en ninguna.
 
 Todavía no se probó una llave de seguridad real en dos bóvedas.
 

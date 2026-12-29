@@ -81,6 +81,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Fixed on the way: in a narrow window, the row with the ways to unlock was wider than the window.
   - **Files knows a `.kdbx`:** its own icon and kind (*Password vault*), and a double click no longer opens it in TextEdit. An installed
     program that says it opens them does; without one, Quick Preview shows what it is.
+  - **Move an item to another vault.** *Move to Another Vault…*, in the item and in the right-click menu of the list; Ctrl or Shift picks
+    several. It can be moved or copied, and a locked vault is opened right there with its own password. Its attachments, history,
+    one-time codes and passkeys go with it. It is deleted from the first only after the other has saved it and read it back. If
+    something cuts it halfway it may be in both, never in none, and Passwords says so. It also says when the other vault asks for less.
+    A vault in LordOS's earlier format can't hold a passkey, an icon or another program's data: Passwords says which before moving
+    anything, and offers a copy without them.
+  - **A file that is a copy of a vault in the list** is recognised when adding it, and Passwords offers to join it instead.
   - A real security key in two vaults hasn't been tried.
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →

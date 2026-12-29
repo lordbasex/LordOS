@@ -73,6 +73,7 @@ One for you, one for work, one for the family: each is a file of its own, with i
 - **Name, colour and icon** are chosen in *Settings of the Vaults…*, in the menu over the search. With the vault open they go in its file, so other programs show the name and your other computers follow. Just adding a vault or looking at it writes nothing.
 - **Kept apart inside too.** Each open vault is a process of its own that can't reach another's folder or the session's keyring.
 - **Removing one from the list never deletes its file.**
+- **Move an item to another vault,** or copy it, with its attachments, history, one-time codes and passkeys. It leaves the first vault only after the other has saved it and read it back, so an interruption can leave it in both, never in none.
 
 A real security key in two vaults hasn't been tried yet.
 

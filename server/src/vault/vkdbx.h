@@ -10,6 +10,7 @@
 #define LORD_VAULT_VKDBX_H
 
 #include "vault_int.h"
+#include "kdbxw.h"
 
 extern int vault_no_place;                                 /* lord-server said that every vault is in the folder. Without that, no socket is "not known", never "none" */
 extern int vault_place_fd;                                 /* the socket, or -1 */
@@ -41,6 +42,14 @@ int  vp_lvault_save(Vault *v, const uint8_t *plain, size_t plen, const VAttOut *
 int  vp_opened(Vault *v, char *err, size_t errn);          /* an .lvault opened with VA_OPEN: it is the vault now */
 int  kd_att_add(Vault *v, VEntry *e, VAtt *a, const uint8_t *data, size_t len);
 const uint8_t *kd_att(Vault *v, const VAtt *a, size_t *len);
+/* one item to another vault (vmove.c) */
+const KdbxDoc *kd_doc(const Vault *v);
+int  kd_fixed(const Vault *v);                             /* it can only be read */
+int  kd_waits(const Vault *v);                             /* what it has can't go to its file now */
+void kd_id(const Vault *v, char id[33]);
+int  kd_in_place(Vault *v);                                /* 1: the file, read from the disk, is what is here */
+int  kd_bring(Vault *v, const KdbxDoc *from, const uint8_t (*id)[16], const uint8_t (*as)[16], int n);     /* kmap_bring, and the items read again; not saved yet. -1: nothing changed */
+void kd_unbring(Vault *v, const uint8_t (*as)[16], int n);
 int  kd_export(Vault *v, int fd);                          /* a copy of the .kdbx, with the same key */
 
 /* requests; each answers */
@@ -62,6 +71,8 @@ void vault_event(const char *ev, int v);
 uint8_t *vault_att_plain(Vault *v, const VAtt *a, size_t *len);
 int  vault_load_lvault(Vault *v, int fd, int type, const VFactors *f, char *err, size_t errn);
 void vault_release(Vault *v);                              /* everything the open vault holds, with no event */
+void vault_hear_system(void);           /* what lord-server has sent and hasn't been read yet, now. It may lock the vault */
+int  vault_att_add(Vault *v, VEntry *e, const char *name, const char *mime, const uint8_t *data, size_t len);
 int  vault_write_all(int fd, const void *p, size_t n);
 const char *vault_slot_type(int t);
 int  vault_hex(const char *s, uint8_t *out, size_t n);

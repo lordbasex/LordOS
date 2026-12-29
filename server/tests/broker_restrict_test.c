@@ -77,6 +77,8 @@ int vc_attach_app_of(unsigned no, unsigned *tag) {
 void vc_app_left(unsigned no, unsigned tag) { v_left = (int)(no * 100 + tag); if (v_pair[1] >= 0) close(v_pair[1]); v_pair[1] = -1; }
 void vc_lock_vaults(const char *why) { (void)why; v_locked++; }
 void vc_set_vaults_hook(void (*fn)(void)) { v_hook = fn; }
+static int v_piped = -1;
+int vc_move_pipe(unsigned from, unsigned to) { if (from == to) return -1; v_piped = (int)(from * 10 + to); return 77; }
 const char *vc_vault_remove(unsigned no, int versions) { if (!no) return "main"; v_removed = (int)no * 10 + versions; return NULL; }
 char *vc_vaults_json(void) { return strdup("{\"max\":16,\"vaults\":[{\"no\":0,\"title\":\"Secret name\"}]}"); }
 void brokerkr_handle(int conn, int fd, uint32_t reqid, const char *app, char *payload, uint32_t len) { (void)conn; (void)fd; (void)reqid; (void)app; (void)payload; (void)len; }
@@ -746,6 +748,10 @@ int main(void) {
         check(V("open\0" "1") && got_status == BST_OK && got_fd >= 0, "vaults: and the channel of one of it");
         if (got_fd >= 0) close(got_fd);
         check(call(BOP_VAULT_FIDO, "1", 1) && got_status == BST_OK && v_fido == 1 && !strcmp(got, "key of 1"), "vaults: with it, the key is that vault's");
+        check(V("pipe\0" "1\0" "0") && got_status == BST_OK && !strcmp(got, "77") && got_fd < 0 && v_piped == 10, "vaults: a pipe between two of its own: a number, and no end of it");
+        v_piped = -1;
+        check(V("pipe\0" "1\0" "2") && got_status == BST_ERROR && V("pipe\0" "2\0" "0") && got_status == BST_ERROR && v_piped == -1, "vaults: not with one it has no channel to");
+        check(V("pipe\0" "1\0" "1") && got_status == BST_ERROR && V("pipe\0" "1\0" "x") && got_status == BST_ERROR && V("pipe\0" "1") && got_status == BST_ERROR && v_piped == -1, "vaults: nor with itself, nor half asked");
         check(V("open\0" "3") && got_status == BST_ERROR && !strcmp(got, "vaults.many") && got_fd < 0, "vaults: eight are open: said");
         check(V("open\0" "9") && got_status == BST_ERROR && got_fd < 0, "vaults: one that isn't there");
         check(V("open\0" "0") && got_status == BST_ERROR && got_fd < 0, "vaults: the first one's isn't given here");
@@ -756,6 +762,7 @@ int main(void) {
         check(V("list") && got_status == BST_DENIED && !strstr(got, "Secret"), "vaults: an AI agent's input gets no name");
         check(V("open\0" "2") && got_status == BST_DENIED && got_fd < 0 && v_tag == 40, "vaults: nor a channel");
         check(V("remove\0" "2\0" "1") && got_status == BST_DENIED && !v_removed && V("lock") && got_status == BST_DENIED && !v_locked, "vaults: nor changes the list");
+        check(V("pipe\0" "1\0" "0") && got_status == BST_DENIED && v_piped == -1, "vaults: nor moves an item");
         check(V("left\0" "1") && got_status == BST_OK && v_left == 101, "vaults: only letting go of one");
         agent_owns = 0;
         check(call(BOP_VAULT_FIDO, "1", 1) && got_status != BST_OK, "vaults: closed, the key isn't its any more");

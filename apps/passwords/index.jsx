@@ -23,6 +23,7 @@ import { MailKeyImportSheet } from './MailKeys.jsx';
 import { VaultBars, OfferBar, MergeSheet, OpenSheet, WaysSheet, ConvertSheet } from './VaultFile.jsx';
 import { SafesView } from './Safes.jsx';
 import { Chooser, Switcher, VaultSheets, titleOf } from './Vaults.jsx';
+import { canMove } from './Move.jsx';
 import { compareNames } from '../../sdk/collate.js';
 
 // ---- the app icon: a padlock with three dots, our own ----
@@ -183,6 +184,7 @@ function Passwords() {
   const st = useStore(app);
   const [sel, setSel] = useState('all');
   const [cur, setCur] = useState(null);           // id of the open item
+  const [picked, setPicked] = useState(new Set());      // several, with Ctrl or Shift: to move them together
   const [editing, setEditing] = useState(null);   // null | { entry } | { new: catId }
   const [q, setQ] = useState('');
   const [hits, setHits] = useState(null);         // ids found by the search
@@ -205,7 +207,16 @@ function Passwords() {
     req('report').then((r) => setIssues(r.weak.length + r.reused.reduce((a, g) => a + g.length, 0) + r.old.length)).catch(() => {});
   }, [st.phase, st.entries.length]);
   useEffect(() => { setSel('all'); setCur(null); setEditing(null); setQ(''); setSheet(null); setCtx(null); }, [st.cur]);      // another vault
+  useEffect(() => { setPicked(new Set()); }, [st.cur, st.phase, sel, q]);
   useEffect(() => { if (st.phase !== 'unlocked') { setCur(null); setEditing(null); setSheet(null); } }, [st.phase]);
+  const before = useRef([]);
+  useEffect(() => {                                        // moved to another vault, or taken away by another copy: it doesn't stay open
+    const was = before.current, now = new Set(st.entries.map((e) => e.id));
+    before.current = st.entries;
+    if (st.phase !== 'unlocked') return;
+    if (cur && !now.has(cur) && was.some((e) => e.id === cur)) setCur(null);
+    setPicked((p) => ([...p].every((id) => now.has(id)) ? p : new Set([...p].filter((id) => now.has(id)))));
+  }, [st.entries]);
   useEffect(() => {
     if (!q.trim() || sel === 'login') { setHits(null); return undefined; }
     const id = setTimeout(() => {
@@ -224,11 +235,24 @@ function Passwords() {
   const openSheet = (s, arg = null) => { setSheet(s); setSheetArg(arg); };
   useEffect(() => { if (st.want && st.phase === 'unlocked' && !st.view) { openSheet(st.want); app.set((s) => ({ ...s, want: null })); } }, [st.want, st.phase, st.view]);
   // right click on an item: copy any of it without opening it
+  const pick = (e, ev) => {
+    if (many && v === 'main' && (ev?.ctrl || ev?.meta || ev?.shift)) {
+      const next = new Set(picked.size ? picked : cur ? [cur] : []), ids = list.map((x) => x.id), a = ids.indexOf(cur), b = ids.indexOf(e.id);
+      if (ev.shift && a >= 0) ids.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((x) => next.add(x));
+      else if (next.has(e.id)) next.delete(e.id); else next.add(e.id);
+      setPicked(next);
+      return;
+    }
+    setPicked(new Set());
+    setCur(e.id); setEditing(null);
+  };
   const rowMenu = async (e, ev) => {
     ev.stopPropagation?.();
     const at = rootRef.current && ev.local ? ev.local(rootRef.current) : ev;
     try {
-      const items = await copyMenuItems(v, e.id);
+      const set = picked.has(e.id) && picked.size > 1 ? st.entries.filter((x) => picked.has(x.id)) : null;       // of several: only moving them
+      const items = set ? [] : await copyMenuItems(v, e.id);
+      if (v === 'main' && (set || [e]).every(canMove)) items.push(...(items.length ? ['-'] : []), { label: t('passwords.vaults.moveDots'), onClick: () => vsheet('move', { ids: (set || [e]).map((x) => x.id), title: e.title }) });
       if (items.length) setCtx({ x: at.x, y: at.y, items });
     } catch (x) { toast(errorText(x.code)); }
   };
@@ -373,7 +397,7 @@ function Passwords() {
             {list.length ? (
               <ScrollView style={{ flex: 1 }}>
                 <View style={{ paddingHorizontal: 8, paddingBottom: 10, gap: 2 }}>
-                  {list.slice(0, 600).map((e) => <ListRow key={e.id} e={e} cat={catOf(e)} selected={cur === e.id} onClick={() => { setCur(e.id); setEditing(null); }}
+                  {list.slice(0, 600).map((e) => <ListRow key={e.id} e={e} cat={catOf(e)} selected={cur === e.id || picked.has(e.id)} onClick={(ev) => pick(e, ev)}
                     onContextMenu={(ev) => rowMenu(e, ev)} />)}
                   {list.length > 600 && <Text style={{ fontSize: 11, color: th.textDim, padding: 10 }}>{t('passwords.list.more', { count: list.length - 600 })}</Text>}
                 </View>

@@ -40,6 +40,10 @@
     if (op === 'unlock' || op === 'create') { v.open = true; if (V.fresh === no) V.fresh = -1; event({ ev: 'unlocked', v: 'main' }, no); V.changed(); return op === 'create' ? { ok: true, recovery: 'ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH' } : { ok: true }; }
     if (op === 'vault-look') { v.look = { title: q.title, color: q.color, icon: q.icon }; return { ok: true }; }
     if (op === 'lock') { V.lock(v); return { ok: true }; }
+    if (op === 'move-give') { V.given = { no, items: v.items.filter((e) => q.ids.includes(e.id)) }; return { ok: true, count: V.given.items.length }; }
+    if (op === 'move-take' && V.part && !q.part) return { error: 'part', what: V.part };
+    if (op === 'move-take') { const got = V.given.items.map((e) => ({ ...e, id: `f${e.id.slice(1)}` })); v.items.push(...got); return { ok: true, saved: !V.waits, items: got.map((e, i) => ({ from: V.given.items[i].id, id: e.id, sum: 'a'.repeat(32) })) }; }
+    if (op === 'move-drop') { const n = v.items.length; v.items = v.items.filter((e) => !q.items.some((x) => x.id === e.id)); return { ok: true, gone: n - v.items.length }; }
     return op === 'status' ? { ok: true, main: V.main(v), login: { exists: true, unlocked: true, slots: [] } }
       : op === 'list' ? { ok: true, meta: { kdbxOffer: 1 }, cats: [], tags: [], entries: q.v === 'login' ? [] : v.items }
       : op === 'get' ? { ok: true, entry: full(v.items.find((e) => e.id === q.id)) } : op === 'report' ? { ok: true, weak: [], reused: [], old: [] } : op === 'strength' ? { ok: true, score: 4, bits: 90 } : { ok: true };
@@ -53,6 +57,7 @@
     if (verb === 'list') return { max: 16, save: 0, vaults: listed() };
     if (verb === 'open') { const v = of(a[0]); return v ? { ok: true } : { error: 'failed' }; }
     if (verb === 'new') { const no = Math.max(...V.vaults.map((v) => v.no)) + 1; V.add(no, a[0], a[1], a[2], `${a[0]}.kdbx`, '~/Passwords', { used: now + no }); V.fresh = no; return { no }; }
+    if (verb === 'pipe') return { no: 77 };
     if (verb === 'set') { const v = of(a[0]); Object.assign(v, { title: a[1], color: a[2], icon: a[3], typed: !!a[4] }); V.changed(); return { ok: true }; }
     if (verb === 'left') { if (V.fresh === a[0]) { V.vaults = V.vaults.filter((v) => v.no !== a[0]); V.fresh = -1; } return { ok: true }; }
     if (verb === 'remove') { V.vaults = V.vaults.filter((v) => v.no !== a[0]); V.changed(); return { ok: true }; }

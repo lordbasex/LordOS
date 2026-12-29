@@ -1,4 +1,7 @@
 {
+  "passwords.vaults.movePart": [["No se movió nada", "No se ha movido nada"]],
+  "passwords.vaults.part_icon": [["ícono", "icono"]],
+  "passwords.vaults.part_expires": [["vencimiento", "caducidad"]],
   "prefs.display.turnedOff": [["la apagaste tú", "la has apagado tú"]],
   "settings.sharing.fs.passwordHint": [["piden las otros", "piden los otros"]],
   "errors.fileshare.passwordFailed": [["ponela", "ponla"]],
