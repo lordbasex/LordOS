@@ -287,7 +287,7 @@ static void make_set(BJob *j, const BkSet *old, const BksInside *in) {
     }
     p.p = in ? in->p : NULL;
     p.np = in ? in->np : 0;
-    p.fresh = !old || (j->what != WH_ADD && j->what != WH_SIGNER);
+    p.fresh = !old || (j->what != WH_ADD && j->what != WH_SIGNER) || (j->npass && j->npass[0]);
     if (cancelled(j)) goto out;
     if (bad(j, bks_make(&p, &j->set, j->in))) goto out;
     cancelled(j);
