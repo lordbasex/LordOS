@@ -207,7 +207,7 @@ No udev rule: no program of the person's can open that interface.
 | Frames: slow, no touch, empty slot, lies, pulled out | `build/otpkey-test` (771), a YubiKey in software |
 | No other command and no other ioctl | `build/otpkey-test`, `build/otpkey-box-test` (604,172 refused, 2 let through) |
 | For whom it is asked, and which interface it is | `build/brokerotp-test` (154) |
-| Everything above in a vault, with failures at every step | `build/vkdbx-test yk` (562) |
+| Everything above in a vault, with failures at every step | `build/vkdbx-test yk` (563) |
 | The kernel's own hidraw, the lending and the revoking, and a vault opened with all of LordOS's programs | `tests/otplend_vm.sh` (25 and 31), in a virtual machine with a virtual key |
 | **A real YubiKey, KeePassXC's window, a phone** | **Not yet** |
 
