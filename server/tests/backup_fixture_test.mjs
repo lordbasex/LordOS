@@ -36,7 +36,7 @@ const UNLOCK = { done: B, ok: B, error: S };
 const RESTORE = { done: B, ok: B, id: S, files: N, keptBoth: N, replaced: N, skipped: N, errors: N, emptyKey: N, links: N, recover: B, folder: S, unprotected: [S], linksFile: S,
   error: S, count: N, index: N, current: S, failedCount: N, failed: [{ rel: S, error: S }], job: S, dest: S };
 const DEST = { id: S, state: S, why: S, available: 'boolean|null', checking: B, free: N, total: N, encrypted: B, locked: B, unreadable: B, sameDisk: B, restoreOnly: B, next: N, lastOk: N, seen: N, late: B,
-  count: N, oldest: N, progress: { or: PROGRESS }, stopping: B, last: { ...LAST, missing: [S] }, unlock: { or: UNLOCK }, check: { or: CHECK } };
+  count: N, oldest: N, progress: { or: PROGRESS }, stopping: B, places: [{ n: N, state: S, why: S, copied: N, error: S }], last: { ...LAST, machinesStarted: [S], missing: [S] }, unlock: { or: UNLOCK }, check: { or: CHECK } };
 const WAYS = { id: S, n: N, mode: S, ways: [{ kind: S, pin: B }] };          // what a disk's set says before it is opened
 const STATUS = {   // today's fields (tests/backup_sched_test.c asks lord-server's own status for them)…
   state: S, battery: B, userPause: B, dest: S, destAvailable: 'boolean|null', destFree: N, destTotal: N, checking: B, reads: N, choice: { pending: B, done: B, ok: B, error: S }, next: N, lastOk: N,
@@ -46,12 +46,16 @@ const STATUS = {   // today's fields (tests/backup_sched_test.c asks lord-server
   // … and the new ones
   rev: N, off: B, settings: S, now: [{ kind: S, job: S, dest: S, silent: B }], choices: [{ job: S, path: S, source: B, pending: B, ok: B, error: S }],
   found: [{ dest: S, folder: S, name: S, count: N, last: N, encrypted: B }], jobs: [{ id: S, dests: [DEST] }] };
-const STATES = ['idle', 'waiting', 'running', 'paused', 'nodest', 'locked', 'unlocking', 'restoring', 'deleting', 'failed', 'refused'];
-const OLD_STATES = ['idle', 'running', 'paused', 'nodest', 'restoring', 'deleting', 'locked', 'unlocking'];
+const STATES = ['idle', 'waiting', 'running', 'paused', 'nodest', 'locked', 'unlocking', 'restoring', 'deleting', 'failed', 'refused', 'nosource'];
+const OLD_STATES = ['idle', 'running', 'paused', 'nodest', 'restoring', 'deleting', 'locked', 'unlocking', 'nosource'];
 const WORKS = { backup: ['running', 'paused'], restore: ['restoring'], delete: ['deleting'] };
 const ID = /^[0-9a-f]{8}$/, AT = /^([01]\d|2[0-3]):[0-5]\d$/;
 const FOLDER = /^[A-Za-z0-9_-]+(~[0-9a-f]{8})?$/;
 const rel = (p) => p === '' || (!p.startsWith('/') && p.split('/').every((x) => x && x !== '.' && x !== '..'));
+// a folder of another disk (17.1), and where it is in the backup
+const outside = (p) => kind(p) === 'object' && Number.isInteger(p.n) && p.n >= 1000000 && kind(p.path) === 'string' && p.path.startsWith('/') &&
+  Object.keys(p).every((k) => ['n', 'path', 'file', 'empty'].includes(k)) && [p.file, p.empty].every((v) => v === undefined || v === true);
+const at = (p) => (typeof p === 'string' ? p : `.lordos-places/${p.n}`);
 const under = (p, q) => q === '' || p === q || p.startsWith(`${q}/`);
 
 const seen = { state: new Set(), settings: new Set(), kind: new Set(), why: new Set() };
@@ -66,12 +70,12 @@ for (const [name, c] of Object.entries(cases)) {
   check(`${name}: 1 to 16 jobs, the first one first`, config.jobs.length >= 1 && config.jobs.length <= 16 && config.jobs[0].id === '00000000');
   for (const j of config.jobs) {
     const { pending: srcs, ...job } = j;                        // the sources being checked, only when there are
-    shape(`${name}.config.${j.id}`, { ...job, dests: [] }, { id: S, name: S, icon: S, sources: [S], exclude: [S], dests: [N] });
+    shape(`${name}.config.${j.id}`, { ...job, dests: [] }, { id: S, name: S, icon: S, sources: [(j.sources.some(outside) ? 'string|object' : S)], exclude: [S], dests: [N] });
     check(`${name}.${j.id}: pending sources`, srcs === undefined || (srcs.length > 0 && srcs.every((p) => rel(p) && !j.sources.includes(p))));
     for (const p of srcs || []) waits.add(`${j.id} true ${p}`);
     check(`${name}.${j.id}: icon`, ['home', 'code', 'pictures', 'folder'].includes(j.icon));
     check(`${name}.${j.id}: name`, [...j.name].length <= 64 && (j.name || j.id === '00000000'));
-    check(`${name}.${j.id}: sources and exclude`, j.sources.length > 0 && [...j.sources, ...j.exclude].every(rel));
+    check(`${name}.${j.id}: sources and exclude`, j.sources.length > 0 && j.sources.every((p) => (typeof p === 'string' ? rel(p) : outside(p))) && j.exclude.every(rel));
     check(`${name}.${j.id}: no place twice`, new Set(j.dests.map((d) => d.path)).size === j.dests.length && j.dests.length <= 8);
     ids.push(j.id);
     for (const d of j.dests) {
@@ -82,7 +86,7 @@ for (const [name, c] of Object.entries(cases)) {
       check(`${name}.${d.id}: pending is only there when it is`, !('pending' in d) || pending === true);
       check(`${name}.${d.id}: path, interval, at`, d.path.startsWith('/') && ['hourly', 'daily', 'weekly', 'manual'].includes(d.interval) &&
         (d.at === null || (AT.test(d.at) && ['daily', 'weekly'].includes(d.interval))));
-      check(`${name}.${d.id}: include under a source`, d.include === null || d.include.every((p) => rel(p) && j.sources.some((s) => under(p, s))));
+      check(`${name}.${d.id}: include under a source`, d.include === null || d.include.every((p) => rel(p) && j.sources.some((s) => under(p, at(s)))));
       if (d.include && !d.include.length) {      // what a refused source left (16.5): nothing is copied there
         some.left = true;
         check(`${name}.${d.id}: nothing of it is marked, and nothing is copied`, st.jobs.flatMap((x) => x.dests).some((x) => x.id === d.id && x.last.error === 'backup.sourceMissing' && !x.count));
@@ -115,6 +119,13 @@ for (const [name, c] of Object.entries(cases)) {
     check(`${name}.${d.id}: state`, STATES.includes(d.state), d.state);
     seen.state.add(d.state);
     if (d.why) seen.why.add(d.state);
+    for (const p of d.places) {
+      const src = config.jobs.find((c) => c.id === j.id).sources.find((x) => x.n === p.n);
+      some[`place ${p.state}`] = true;
+      check(`${name}.${d.id}: ${p.n} is of the job, and copied or it says why`, !!src && (p.state === 'copied') === !p.why && ['', 'away', 'lost', 'empty', 'refused'].includes(p.why) && (!p.error || p.error in errors));
+    }
+    if (d.places.some((p) => p.state !== 'copied') && d.last.ok === 1) check(`${name}.${d.id}: the last whole one is an earlier one`, d.lastOk < d.last.when);
+    if (d.last.machinesStarted.length) some.started = true;
     if (w) check(`${name}.${d.id}: ${w.kind}`, WORKS[w.kind] && WORKS[w.kind].includes(d.state), d.state);
     else check(`${name}.${d.id}: ${d.state} without being in now`, !['running', 'restoring', 'deleting'].includes(d.state));
     check(`${name}.${d.id}: progress only when it copies`, (d.progress !== null) === (!!w && w.kind === 'backup'));
@@ -148,7 +159,7 @@ all('state', seen.state, STATES);
 all('settings', seen.settings, ['ok', 'damaged', 'newer']);
 all('kind of work', seen.kind, ['backup', 'restore', 'delete']);
 all('state with a reason', seen.why, ['paused', 'refused']);
-for (const k of ['silent', 'late', 'sameDisk', 'checking', 'missing', 'safes', 'check', 'wrongPass', 'unknown', 'dest pending', 'dest refused', 'source pending', 'source refused', 'left', 'found', 'folder']) check(`one with ${k}`, some[k]);
+for (const k of ['silent', 'late', 'sameDisk', 'checking', 'missing', 'safes', 'check', 'wrongPass', 'unknown', 'dest pending', 'dest refused', 'source pending', 'source refused', 'left', 'found', 'folder', 'place copied', 'place kept', 'place left', 'started']) check(`one with ${k}`, some[k]);
 check('several at once', Object.values(cases).some((c) => c.status.now.length === 3));
 check('one off', Object.values(cases).some((c) => c.config.off));
 

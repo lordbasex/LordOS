@@ -3425,6 +3425,7 @@ int backup_settings_set_by(int who, const char *json, char *err, size_t n) {
     set = s;
     dests_order();
     for (int i = set.njobs; i-- > 0;) settle(&set.j[i], lost);        /* those whose sources couldn't be asked about, too */
+    for (int i = 0; i < LS_SLOTS; i++) if (lss[i].st == LS_READY) lss[i].at = 0;        /* where the folders of other disks can go back to is of the settings */
     if (settings == SET_DAMAGED) settings = SET_OK;             /* the person has saved: what there was is behind */
     batt_until = 0;
     reads++;
@@ -3682,7 +3683,7 @@ static int seen(void *ud, const char *rel, struct stat *st) {
     if (w->enc && S_ISREG(st->st_mode)) st->st_size = bkc_plain_size((uint64_t)st->st_size, &size) ? 0 : (off_t)size;
     return 0;
 }
-static char *places_of(BkuTo *to, const char *at, const char *id, const uint8_t *key, int enc, BkView *view) {
+static char *places_json(BkuTo *to, const char *at, const char *id, const uint8_t *key, int enc, BkView *view) {
     BkSaid *said = malloc(BK_PLACES * sizeof *said);
     Seen w = { view, at, id, enc };
     int n = said ? bk_places_said(at, id, key, view, said, BK_PLACES) : 0;
@@ -3706,7 +3707,7 @@ static char *ls_sealed(const Dest *d, const char *id, const char *rel, BkuTo *to
     if (*u->stop) { lerr_set(err, en, "backup.openFirst", NULL); r = 0; }
     char *j = r > 0 ? ents_json(&l, err, en) : NULL;
     if (r <= 0) { for (size_t i = 0; i < l.n; i++) free(l.v[i].name); free(l.v); }
-    if (j && to) j = with_places(j, places_of(to, at, id, NULL, 1, v), err, en);
+    if (j && to) j = with_places(j, places_json(to, at, id, NULL, 1, v), err, en);
     bst_view_free(v);
     if (fd >= 0) close(fd);
     bko_done(u);
@@ -3752,7 +3753,7 @@ static void *ls_main(void *arg) {
         int fd = machine_open(l->d, 0, at);
         j = fd >= 0 ? ls_read(at, l->id, l->rel, l->enc, err, sizeof err) : NULL;
         if (fd < 0) lerr_set(err, sizeof err, "backup.noSuchBackup", NULL);
-        else if (j && l->to) j = with_places(j, places_of(l->to, at, l->id, have ? key : NULL, l->enc, NULL), err, sizeof err);
+        else if (j && l->to) j = with_places(j, places_json(l->to, at, l->id, have ? key : NULL, l->enc, NULL), err, sizeof err);
         if (fd >= 0) close(fd);
         bkc_wipe(key, sizeof key);
     }

@@ -35,6 +35,10 @@ static char *strdup_(const char *s) { return __atomic_load_n(&no_memory, __ATOMI
 #undef pthread_mutex_unlock
 #undef pthread_cond_timedwait
 #pragma GCC diagnostic ignored "-Wformat-truncation"
+#ifdef BK_OTHER_CASES
+#pragma GCC diagnostic ignored "-Wunused-function"
+#pragma GCC diagnostic ignored "-Wunused-variable"
+#endif
 #include <ftw.h>
 #include <poll.h>
 #include <sys/wait.h>
@@ -48,8 +52,10 @@ static int fails, checks;
 #define CHECK(c, ...) do { ONE_MORE(checks); if (!(c)) { if (ONE_MORE(fails) < 40) { fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } } while (0)
 
 /* no virtual machines here */
+#ifndef BK_OTHER_CASES
 size_t vm_backup_hold(const char *rel) { (void)rel; return 0; }
 int vm_dir_active(const char *dir, int (*alive)(long pid)) { (void)dir; (void)alive; return 0; }
+#endif
 
 static int rm_cb(const char *p, const struct stat *st, int flag, struct FTW *f) { (void)st; (void)flag; (void)f; return remove(p); }
 
@@ -110,6 +116,7 @@ static int cond_until(pthread_cond_t *c, pthread_mutex_t *m, const struct timesp
 enum { FINE, OUT, FULL, SILENT, SILENT_WRITING };
 static char T[1024], H[1200];
 static volatile int mode[NDISKS], waiting[NDISKS], broken[NDISKS];       /* broken: the engine's run fails there */
+static volatile int lord_no[NDISKS];       /* lord.fs may not write there: as a disk that the system opens (/mnt, /srv) */
 static _Thread_local int in_api;
 static int on_interface, with_mu;
 static char first_bad[300];
@@ -207,7 +214,7 @@ ssize_t __wrap_copy_file_range(int in, off_t *i, int out, off_t *o, size_t n, un
 ssize_t __wrap_copy_file_range(int in, off_t *i, int out, off_t *o, size_t n, unsigned f) { char b[PATH_MAX]; return touch("copy_file_range", of_fd(out, b), 1) ? -1 : __real_copy_file_range(in, i, out, o, n, f); }
 int __real_fsops_allowed(const char *p);
 int __wrap_fsops_allowed(const char *p);
-int __wrap_fsops_allowed(const char *p) { (void)touch("fsops_allowed", p, 0); return disk_of(p) >= 0 || __real_fsops_allowed(p); }
+int __wrap_fsops_allowed(const char *p) { (void)touch("fsops_allowed", p, 0); return disk_of(p) >= 0 ? !lord_no[disk_of(p)] : __real_fsops_allowed(p); }
 
 /* a source that takes long to be told about */
 static volatile int slow_source;
@@ -244,7 +251,7 @@ int __wrap_bk_snapshot(BkRun *r, time_t t) {
     int here = d->cf != NULL;
     if (here) {
         enc = d->cf->encrypt || d->enc;
-        for (int i = 0; i < d->cj->nsrc && !d->cf->incl; i++) all |= !d->cj->src[i].rel[0];
+        for (int i = 0; i < d->cj->nsrc && !d->cf->incl; i++) all |= d->cj->src[i].rel && !d->cj->src[i].rel[0];
     } else job = -1;
     size_t n = strlen(ran);
     snprintf(ran + n, sizeof ran - n, "%c%d ", job < 0 ? 'x' : 'A' + job, disk);
@@ -455,6 +462,10 @@ static void released(void) {                /* a thread that isn't the interface
 static void start(void) { if (backup_start(H, "ana")) { fprintf(stderr, "backup_start failed\n"); exit(2); } }
 
 /* ---- the cases ---- */
+#ifdef BK_OTHER_CASES                       /* the same harness with others: tests/backup_outside_cases.h */
+#include BK_OTHER_CASES
+#else
+#define BK_TEST "backup-sched-test"
 
 /* the fields of the new parts, both ways: what the window and the menu bar item are built from is what there is */
 static void same_fields(const char *where, const JVal *a, const JVal *b) {
@@ -2012,6 +2023,7 @@ static const struct { const char *name; void (*fn)(void); int same; } cases[] = 
     { "planted", c_planted, 0 }, { "planted-again", c_planted_again, 1 }, { "planted-older", c_planted_older, 1 }, { "planted-damaged", c_planted_damaged, 1 }, { "planted-lost", c_planted_lost, 1 }, { "marks", c_marks, 0 }, { "points", c_points, 0 }, { "saving", c_saving, 0 }, { "many", c_many, 0 }, { "cut", c_cut, 0 },
     { "early", s_early, 0 }, { "early-again", s_early_again, 1 }, { "start-first", s_first, 0 }, { "start-again", s_again, 1 }, { "start-older", s_older, 1 }, { "start-damaged", s_damaged, 1 }, { "start-damaged-off", s_damaged_off, 1 }, { "start-damaged-again", s_damaged_again, 1 }, { "start-newer", s_newer, 1 }, { "start-unread", s_unread, 1 }, { "start-unread-old", s_unread_old, 1 }, { "start-unread-one", s_unread_one, 1 }, { "start-unread-kept", s_unread_kept, 1 },
 };
+#endif
 
 #ifdef __SANITIZE_THREAD__
 /* the C library's own lock for the time zone isn't seen; a restore is stopped by a flag that only goes from 0 to 1 (engine.h) */
@@ -2071,6 +2083,6 @@ int main(int argc, char **argv) {
         printf("  %-14s %5d checks, %d failed, %.1f s\n", cases[i].name, got[0], got[1], now_s() - t0);
     }
     if (T[0]) nftw(T, rm_cb, 16, FTW_DEPTH | FTW_PHYS);
-    printf("backup-sched-test: %d checks, %d failed\n", checks, fails);
+    printf(BK_TEST ": %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

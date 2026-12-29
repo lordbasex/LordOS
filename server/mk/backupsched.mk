@@ -32,3 +32,20 @@ e2e-backup-jobs: build/lord-server-test
 .PHONY: e2e-backup-downgrade
 e2e-backup-downgrade: build/lord-server-test
 	python3 tests/backup_downgrade_e2e.py
+
+# a job's folders of other disks, and a destination on a disk that the system opens (docs/BACKUP-JOBS.md 17): the same harness with cases of its own, tests/backup_outside_cases.h. place.c's
+# functions are made up there
+BKOUTSIDE_SRC := $(filter-out src/backup/place.c,$(BKDISK_SRC))
+BKOUTSIDE_DEPS = $(BKSCHED_DEPS) tests/backup_outside_cases.h src/backup/runsrc.h src/backup/place.h
+BKOUTSIDE_CC = $(BKSCHED_CC) -DBK_OTHER_CASES='"backup_outside_cases.h"'
+test: build/backup-outside-test
+build/backup-outside-test: $(BKOUTSIDE_DEPS)
+	@mkdir -p build
+	$(BKOUTSIDE_CC) -o $@ tests/backup_sched_test.c $(BKOUTSIDE_SRC) $(BKT_OBJ) -lpthread
+	./$@ || { rm -f $@; exit 1; }
+.PHONY: backup-outside-san
+backup-outside-san: $(BKOUTSIDE_DEPS)
+	$(BKOUTSIDE_CC) -fsanitize=address,undefined -fno-sanitize-recover=undefined -o build/backup-outside-asan tests/backup_sched_test.c $(BKOUTSIDE_SRC) $(BKT_OBJ) -lpthread
+	./build/backup-outside-asan
+	$(BKOUTSIDE_CC) -fsanitize=thread -o build/backup-outside-tsan tests/backup_sched_test.c $(BKOUTSIDE_SRC) $(BKT_OBJ) -lpthread
+	./build/backup-outside-tsan

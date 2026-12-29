@@ -36,14 +36,14 @@ char *backup_status_json(void) { return strdup("{}"); }
 char *backup_config_json(void) { return strdup("{}"); }
 char *backup_settings_json(void) { return strdup("{}"); }
 int backup_configure(const char *j, char *e, size_t n) { (void)j; (void)e; (void)n; return 0; }
-int backup_settings_set(const char *j, char *e, size_t n) { (void)j; (void)e; (void)n; return 0; }
+int backup_settings_set_by(int w, const char *j, char *e, size_t n) { (void)w; (void)j; (void)e; (void)n; return 0; }
 int backup_run_now_at(const BkAt *a, char *e, size_t n) { (void)a; (void)e; (void)n; return 0; }
 int backup_pause_at(const BkAt *a, int on, char *e, size_t n) { (void)a; (void)on; (void)e; (void)n; return 0; }
 int backup_cancel_at(const BkAt *a, char *e, size_t n) { (void)a; (void)e; (void)n; return 0; }
 int backup_lock_at(const BkAt *a, char *e, size_t n) { (void)a; (void)e; (void)n; return 0; }
 char *backup_list_json_at(const BkAt *a, char *e, size_t n) { (void)a; (void)e; (void)n; return strdup("[]"); }
 char *backup_ls_json_at(const BkAt *a, const char *i, const char *r, char *e, size_t n) { (void)a; (void)i; (void)r; (void)e; (void)n; return strdup("[]"); }
-int backup_restore_list_at(const BkAt *a, const char *i, const char *const *r, int k, int x, const char *s, const char *t, char *e, size_t n) { (void)a; (void)i; (void)r; (void)k; (void)x; (void)s; (void)t; (void)e; (void)n; return 0; }
+int backup_restore_places_at(const BkAt *a, const char *i, const char *const *r, int k, int x, const char *s, const char *t, const char *to, char *e, size_t n) { (void)to; (void)a; (void)i; (void)r; (void)k; (void)x; (void)s; (void)t; (void)e; (void)n; return 0; }
 int backup_delete_at(const BkAt *a, const char *i, char *e, size_t n) { (void)a; (void)i; (void)e; (void)n; return 0; }
 int backup_unlock_at(const BkAt *a, const char *p, int c, char *e, size_t n) { (void)a; (void)p; (void)c; (void)e; (void)n; return 0; }
 int backup_snapshot_path_at(const BkAt *a, const char *i, char *o, size_t n, char *e, size_t en) { (void)a; (void)i; (void)o; (void)n; (void)e; (void)en; return -1; }
