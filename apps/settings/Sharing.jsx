@@ -337,8 +337,8 @@ function RootSshSection({ ips, hostname }) {
                   (h) => admin.sent(lord.sshroot.key('remove', h, k.fp), 'ssh-root-key'))} />
             </View>
           )) : <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('settings.sharing.root.noKeys')}</Text>}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s, alignItems: 'center', justifyContent: 'flex-end' }}>
-            <View style={{ flex: 1, minWidth: 220 }}><TextInput spellCheck={false} value={keyText} onChange={setKeyText} placeholder={tr('settings.sharing.root.keyPlaceholder')} /></View>
+          <TextInput spellCheck={false} value={keyText} onChange={setKeyText} placeholder={tr('settings.sharing.root.keyPlaceholder')} />
+          <View style={{ flexDirection: 'row', gap: spacing.s, alignItems: 'center', justifyContent: 'flex-end' }}>
             <Button small label={tr('settings.sharing.root.importFile')} disabled={busy} onClick={() => setPicking(true)} />
             <Button small label={tr('settings.sharing.root.addKey')} disabled={busy || !keyText.trim()} onClick={addKey} />
           </View>
