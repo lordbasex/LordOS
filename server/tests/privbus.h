@@ -9,7 +9,7 @@
  *                                    it was given is never opened. The bus ends with the process.
  *   privbus_only("x-cli", vm)        for a tool that has to speak on the bus it is given: ends with exit 2 when that is
  *                                    the session's own (/run/user/<uid>/bus, by its name or as the same socket) or when
- *                                    org.freedesktop.portal.Desktop already has an owner there. vm 1: allowed inside a
+ *                                    a desktop is already on it: the portal, the notifications or systemd. vm 1: allowed inside a
  *                                    virtual machine, where the end-to-end tests need the real session. No variable turns
  *                                    it off.
  * Needs src/vault/dbus.c linked. Checked by tests/privbus_test.sh. */
@@ -113,24 +113,28 @@ static inline void __attribute__((unused)) privbus_only(const char *name, int vm
     int fd = dbus_connect_session();
     if (fd < 0) privbus_stop(name, "no session bus: run it on a private one (dbus-run-session -- ...)");
     if (dbus_open(&c, fd, 3000)) privbus_stop(name, "this session bus doesn't answer");
+    DHdr h = { .type = DBUS_CALL, .path = "/org/freedesktop/DBus", .iface = "org.freedesktop.DBus", .member = "ListNames",
+               .dest = "org.freedesktop.DBus" };
     DBuf body;
     dw_init(&body);
-    dw_str(&body, "org.freedesktop.portal.Desktop");
-    DHdr h = { .type = DBUS_CALL, .path = "/org/freedesktop/DBus", .iface = "org.freedesktop.DBus", .member = "NameHasOwner",
-               .dest = "org.freedesktop.DBus", .sig = "s" };
-    DMsg m;
     uint32_t s = dbus_send(&c, &h, &body);
     dw_free(&body);
-    int owned = 1;                                              /* no answer: as if it had one */
-    int got = s ? dbus_wait_reply(&c, s, &m, 3000) : -1;
-    if (got >= 0) {
+    DMsg m;
+    int theirs = 1, got = s ? dbus_wait_reply(&c, s, &m, 3000) : -1;       /* no list to read: as if it were theirs */
+    if (got == 1 && m.sig && !strcmp(m.sig, "as")) {
         DRd r;
         dr_init(&r, &m);
-        if (got == 1) owned = dr_bool(&r);
-        dbus_msg_free(&m);
+        size_t end = dr_arr(&r, 4);
+        theirs = 0;
+        while (!r.err && dr_more(&r, end)) {
+            const char *n = dr_str(&r, NULL);
+            if (n && (!strcmp(n, "org.freedesktop.portal.Desktop") || !strcmp(n, "org.freedesktop.Notifications") || !strcmp(n, "org.freedesktop.systemd1"))) theirs = 1;
+        }
+        if (r.err) theirs = 1;
     }
+    if (got >= 0) dbus_msg_free(&m);
     dbus_close(&c);
-    if (owned) privbus_stop(name, "a desktop already serves this bus (org.freedesktop.portal.Desktop has an owner)");
+    if (theirs) privbus_stop(name, "a desktop is on this bus (its portal, its notifications or systemd)");
 }
 
 #endif

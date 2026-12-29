@@ -5,7 +5,7 @@
 # /run/user/<uid>/bus and at another path. A monitor on that bus writes down all that reaches it.
 #   - a test that starts its own bus: nothing arrives, not even a connection;
 #   - a tool that needs the bus it is given: it ends with 2 and says why. Given the session's path it never connects; given
-#     another, all it asks is whether the portal has an owner;
+#     another, all it asks is who is on it;
 #   - what needs a real session: it ends with 2 outside a virtual machine.
 # And a check over the sources, so that a new test that speaks on a session bus can't be added without the guard.
 # All in bubblewrap with an empty /run/user/<uid>, so the real desktop's bus can't be reached even if the guard fails.
@@ -58,7 +58,7 @@ done; done
 refuses() {   # WHAT WHERE CMD...
     n=$1 w=$2; shift 2
     mark; env "$(env_of $w)" timeout 5 "$@" >"$D/out" 2>&1; c=$?; sleep 0.2; got=$(new)
-    case $w in other) extra=$(echo "$got" | sed 's/[0-9]* "member":"\(Hello\|NameHasOwner\|NameAcquired\|NameLost\|NameOwnerChanged\)"//g' | tr -d ' ') ;; *) extra=$got ;; esac
+    case $w in other) extra=$(echo "$got" | sed 's/[0-9]* "member":"\(Hello\|ListNames\|NameAcquired\|NameLost\|NameOwnerChanged\)"//g' | tr -d ' ') ;; *) extra=$got ;; esac
     if [ $c = 2 ] && grep -q 'stopped before doing anything' "$D/out" && [ -z "$extra" ]; then ok "$n ($w): refused"
     else bad "$n ($w): exit $c, the desktop got:$got"; tail -3 "$D/out"; fi
 }
