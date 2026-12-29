@@ -32,7 +32,7 @@ export const fileshare = {
 const LOOK_EVERY = 15000;
 const told = new Set();
 let started = false, before = null;
-const openPage = () => wm.open('settings', { args: { section: 'sharing' } });
+const openPage = () => wm.open('settings', { args: { section: 'sharing', page: 'folders' } });
 function look() {
   const p = pausedBy(fileshare.live());
   if (!p) { before = null; return; }

@@ -672,7 +672,7 @@ Not hardware pages, listed here so this document points to them:
   separate Themes page is gone (an old link to it opens Appearance). The two LordOS themes are now
   called **Flow** (menu bar and Dock) and **Classic** (taskbar and start menu); the choice
   is kept (`THEMES-GUIDE.md`).
-- **Sharing → Advanced: root over SSH**, off by default, administrators only, every change confirmed
+- **Sharing → Administrator → Advanced: root over SSH**, off by default, administrators only, every change confirmed
   with the administrator's own password (`REMOTE.md`, "Root over SSH").
 - **Privacy → Blocklists** and the **Deny silently** firewall mode, plus the optional network item in
   the menu bar (`FIREWALL.md`, "Blocklists" and "The modes"; `MONITOR.md`).

@@ -306,6 +306,11 @@ EOF
     else skip "portal-gs-test" "dbus-daemon"; fi
     if have dbus-daemon; then run "portal-cast-test (ScreenCast restore token, Screenshot, FileChooser lending)" build/portal-cast-test
     else skip "portal-cast-test" "dbus-daemon"; fi
+    if ! have dbus-daemon; then skip "portal-id-test" "dbus-daemon"
+    elif [ ! -x /usr/lib/systemd/systemd-socket-proxyd ]; then skip "portal-id-test" "systemd-socket-proxyd (systemd)"
+    else run "portal-id-test (which program asks for the screen, with real processes over a private bus)" build/portal-id-test; fi
+    if have dbus-daemon; then run "portal-away-test (the screen asked for around a lock, a console and a user switch, with the session's own code)" build/portal-away-test
+    else skip "portal-away-test" "dbus-daemon"; fi
     if have dbus-daemon; then run "portal-open-test (OpenURI.OpenFile, FileManager1 and lord-open over a private bus)" build/portal-open-test
     else skip "portal-open-test" "dbus-daemon"; fi
     if have dbus-daemon; then run "webalive-test (a web app that hangs is started again, over a private bus)" build/webalive-test
@@ -1175,6 +1180,7 @@ EOF
     if have node; then run "ai-store-test (sdk/aistore.js, Settings → Artificial intelligence)" node tests/ai_store_test.mjs; else skip "ai-store-test" node; fi
     if have node; then run "upscale-model-test (sdk/upscalemodel.js, Files' ✨ Alma and Quick actions menu)" node tests/upscale_model_test.mjs; else skip "upscale-model-test" node; fi
     if have node; then run "settings-search-test (apps/settings/searchmodel.js: AI by its functions, every page by its row labels, in every language)" node tests/settings_search_test.mjs; else skip "settings-search-test" node; fi
+    if have node; then run "settings-menu-test (apps/settings/menumodel.js: the menus' rows, icons and names in every language, and every link to one)" node tests/settings_menu_test.mjs; fi
     if have node; then run "hands-page-model-test (apps/settings/handspagemodel.js: Hands' pages, the page a link opens, the page a search opens, in every language)" node tests/hands_page_model_test.mjs; fi
     if have node; then run "hands-skills-model-test (apps/settings/handspagemodel.js: Skills → Installed and Available: the apps listed, titles, sentences, the declaration and the export name, in every language)" node tests/hands_skills_model_test.mjs; fi
     if have node; then run "locale-dates-test (no toLocaleString() without a locale in apps, sdk, themes)" node tests/locale_dates_test.mjs; else skip "locale-dates-test" node; fi

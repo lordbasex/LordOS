@@ -4,8 +4,8 @@
   "name": "Settings",
   "description": "General, appearance, network, sound, language, keyboard, updates and themes",
   "size": [
-    880,
-    600
+    1000,
+    700
   ],
   "dock": true,
   "permissions": [

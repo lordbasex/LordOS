@@ -1045,6 +1045,7 @@
   "theme.notAllowed": "{call} no està disponible per als temes de la comunitat",
   "theme.noHost": "Falta la part de LordOS de l'estil d'escriptori",
   "hands.refused": "Només tu pots fer això: mai l'entrada d'un agent d'IA",
+  "portal.viewer": "Això només es pot respondre a l’ordinador mateix, no des d’una connexió remota",
   "install.diskTooManyParts": "Aquest disc té massa particions perquè l’instal·lador les pugui llistar",
   "install.warningNotAcknowledged": "Els avisos del disc han canviat o no s'han llegit tots: torna a cercar discos i llegeix-los un per un",
   "cloud.parentDown": "S’està esperant el compte on és aquesta carpeta xifrada.",

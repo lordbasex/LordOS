@@ -50,12 +50,20 @@ const StPkg *status_find(const Status *s, const char *name, size_t n);
  * folders, cached until the info folder's modification time changes (dpkg replaces a .list by renaming
  * it there); bounded: DPKG_OWNER_MAX_LISTS lists, DPKG_OWNER_MAX_ENTRIES entries, lines up to 4 KiB.
  * out gets the package name without its architecture. 0 if found, -1 otherwise. */
+#ifndef DPKG_INFO                /* (tests have their own) */
 #define DPKG_INFO "/var/lib/dpkg/info"
+#endif
 #define DPKG_OWNER_MAX_LISTS 50000
 #define DPKG_OWNER_MAX_ENTRIES 20000
 int dpkg_owner(const char *info, const char *path, char *out, size_t n);
-/* On any thread: reads the lists now, for the dpkg_owner calls that follow (which then don't, unless they changed). */
-void dpkg_owner_warm(const char *info);
+/* 1 when that installed package brought that file (its list, <info>/<pkg>[:<arch>].list, read now), 0 otherwise. path: as
+ * the system resolves it (/usr/bin/x also for a list that still says /bin/x). */
+int dpkg_brought(const char *info, const char *pkg, const char *path);
+/* On any thread: reads the lists now, for the dpkg_owner calls that follow (which then don't, unless they changed). 0, or -1
+ * they can't be read. */
+int  dpkg_owner_warm(const char *info);
+/* On the interface's thread: 1 when dpkg_owner would answer now without reading the lists. */
+int  dpkg_owner_ready(const char *info);
 
 /* dpkg's native architecture (amd64, arm64…), according to the machine. */
 const char *pkg_native_arch(void);

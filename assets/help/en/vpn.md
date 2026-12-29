@@ -6,7 +6,7 @@ keywords: vpn, wireguard, openvpn, ipsec, ikev2, pptp, openconnect, anyconnect, 
 ---
 # VPN
 
-In [Settings → Network](settings:network), the **VPN** row:
+In [Settings → Network](settings:network/vpn), the **VPN** row:
 
 - **Import** a configuration: **WireGuard** (`.conf`), **OpenVPN** (`.ovpn`, with its certificates
   next to it), **IPsec/IKEv2**, **PPTP**, and optionally **OpenConnect** (AnyConnect) and

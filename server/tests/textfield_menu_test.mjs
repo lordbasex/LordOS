@@ -31,7 +31,7 @@ if (!esbuild) { console.log('needs node_modules (esbuild)'); process.exit(1); }
 
 // A stub lord: nodes, their parents and texts (and which were taken out of the tree), a clipboard and a primary selection, the English shell catalog, every character 10 px wide; any
 // other native call is a no-op.
-const shellEn = readFileSync(path.join(root, 'assets', 'locales', 'en', 'shell.json'), 'utf8');
+const textsEn = Object.fromEntries(['shell', 'privacy'].map((ns) => [ns, readFileSync(path.join(root, 'assets', 'locales', 'en', `${ns}.json`), 'utf8')]));
 const MOCK = `globalThis.__lordTest = (() => {
   const styles = new Map(), parents = new Map(), texts = new Map(), removed = new Set(), clip = { text: '' }, prim = { text: '' };
   let nextId = 1;
@@ -52,7 +52,7 @@ const MOCK = `globalThis.__lordTest = (() => {
     primary: { get: () => prim.text, set: (s) => { prim.text = s; return true; } },
     ime: new Proxy({}, { get: () => noop }),
     text: { direction: () => 'ltr' },
-    locale: { languages: () => ['en'], get: () => 'en', catalog: (lang, ns) => (lang === 'en' && ns === 'shell' ? ${JSON.stringify(shellEn)} : null) },
+    locale: { languages: () => ['en'], get: () => 'en', catalog: (lang, ns) => (lang === 'en' && (${JSON.stringify(textsEn)})[ns] || null) },
     settings: { load: () => '{}' },
   };
   globalThis.lord = new Proxy(base, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' ? noop : undefined) });

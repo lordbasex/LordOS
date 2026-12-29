@@ -78,6 +78,9 @@
 #include "remote/sharewire.h"
 #include "osk.h"
 #include "sec/restrict.h"
+#include "sec/launchid.h"
+#include "sec/castperm.h"
+#include "sec/viewerinput.h"
 #include "fw/rules.h"
 #include "remote/proto.h"
 #include "tp/tp.h"
@@ -186,7 +189,7 @@ extern int paint_profile;
 #define MAX_BUTTONS 16
 #define LOGOUT_CLOSE_MS 3000             /* how long the apps get to close at the end of a session */
 
-typedef struct { int down, button, agent; } ButtonEvent;   /* agent: delivered for a Hands agent (hands_button) */
+typedef struct { int down, button, agent, viewer; } ButtonEvent;   /* agent: delivered for a Hands agent (hands_button); viewer: a remote viewer's (remote_button) */
 
 /* Drag measurement (docs/WINDOWS.md): with a button held and the pointer moving, the frames
  * and the work of each one are counted (pointer JS + layout + paint + present). On
@@ -691,7 +694,11 @@ static void dispatch_pointer(Server *s) {
     if (om != s->over_media) { s->over_media = om; s->cursor_dirty = 1; }
     if (s->moved && !grabbing) js_pointer("move", id, x, y, 0);
     for (int i = 0; i < s->nbuttons; i++)          /* sobre un menú, solo los "up" (terminan arrastres) */
-        if ((over != 2 && !swallowed) || !s->buttons[i].down) js_pointer(s->buttons[i].down ? "down" : "up", id, x, y, s->buttons[i].button);
+        if ((over != 2 && !swallowed) || !s->buttons[i].down) {
+            viewer_deliver(s->buttons[i].viewer);
+            js_pointer(s->buttons[i].down ? "down" : "up", id, x, y, s->buttons[i].button);
+            viewer_deliver(0);
+        }
     wl_drop_release_done();                 /* a Linux app's files dropped at this release: claimed by now, or cancelled */
     if (s->wheel && over != 2) js_pointer("wheel", id, x, y, s->wheel);
     if (dstat.held && s->moved) {
@@ -810,16 +817,17 @@ static void remote_pointer(int fx, int fy) {
     remote_settle(s);
 }
 
-static void remote_button(int button, int down) {
+static void remote_press(int button, int down, int viewer) {
     Server *s = remote_server;
     if (cube_guard_input(CUBE_IN_REMOTE)) return;
     hands_person_input();                   /* a viewer at the remote desktop is a person too (hands.h) */
     hands_reclaim(s);
-    if (down) hands_person_press();
+    if (down) { hands_person_press(); viewer_press(viewer); }
     if (ptrlock_button(button, down)) return;
-    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 0 };
+    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 0, viewer };
     remote_settle(s);
 }
+static void remote_button(int button, int down) { remote_press(button, down, 1); }
 
 static void remote_wheel(int steps) {
     Server *s = remote_server;
@@ -876,12 +884,12 @@ static int viewers_none(void) { return !session_watched(); }
 static int person_here(void) { return viewers_none() && !hands_agent_owns_input(); }
 static int secfield_usable(void) { return secfield_local_keyboard && viewers_none(); }
 
-static void remote_key(int code, int value) {
+static void remote_type(int code, int value, int viewer) {
     Server *s = remote_server;
     if (cube_guard_input(CUBE_IN_REMOTE)) return;
     hands_person_input();                   /* a viewer at the remote desktop is a person too (hands.h) */
     if (hands_person_enter_held(code, value)) return;     /* an Enter on what an agent lit (hands.h) */
-    if (value == 1) hands_person_press();
+    if (value == 1) { hands_person_press(); viewer_press(viewer); }
     if (prompt_blocks_injected(value)) return;           /* an authentication prompt takes only this computer's keys */
     if (value == 1 && code >= KEY_Q && code <= KEY_M && !remote_typed) { remote_typed = 1; keyboards_check(s); }
     if (code == KEY_LEFTCTRL || code == KEY_RIGHTCTRL) s->ctrl = value != 0;
@@ -890,6 +898,7 @@ static void remote_key(int code, int value) {
     if (code == KEY_LEFTMETA || code == KEY_RIGHTMETA || code == KEY_LEFTALT || code == KEY_RIGHTALT) mods_injected = value != 0;
     js_key(code, value);
 }
+static void remote_key(int code, int value) { remote_type(code, value, 1); }
 static void remote_clip(const char *text, unsigned len) { term_set_clipboard(text, len); }
 static void remote_clients(const char *json) { js_remote_event(json); }
 static void full_damage(Server *s) {
@@ -1196,7 +1205,7 @@ static void hands_button(int button, int down) {
     Server *s = remote_server;
     if (cube_guard_input(CUBE_IN_AGENT)) return;
     brokersrv_hands_touch();                /* isolated apps say their boxes again before the next action (hands_place) */
-    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 1 };
+    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 1, 0 };
     remote_settle(s);
 }
 static void hands_wheel(int dx, int dy) {
@@ -1873,6 +1882,7 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         /* their Enter on a result an agent's typing lit, and that an agent never runs: held back, not theirs yet */
         if (ev->type == EV_KEY && hands_person_enter_held(ev->code, ev->value)) return;
         if (ev->type == EV_KEY && ev->value == 1) hands_person_press();   /* a real click or key: theirs again (not motion) */
+        if (ev->type == EV_KEY && ev->value == 1) viewer_press(0);        /* of this computer (sec/viewerinput.h) */
         if (ev->type == EV_KEY && ev->value == 1) cube_guard_person_press(now_ms());   /* a snapshot may follow (cube/guard.h) */
         /* their pointer, back where they left it (after hands_person_input: an agent's drag let go where it was) */
         if (ev->type != EV_KEY || ev->code >= BTN_MISC) hands_reclaim(s);
@@ -2004,7 +2014,7 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         if (button >= 0 && ev->value != 2 && ptrlock_button(button, ev->value == 1)) break;
         if (button == 0 && ev->value == 1) cube_trigger_press(s);    /* a press on the shell's cube trigger */
         if (button >= 0 && ev->value != 2 && s->nbuttons < MAX_BUTTONS)
-            s->buttons[s->nbuttons++] = (ButtonEvent){ ev->value == 1, button, 0 };
+            s->buttons[s->nbuttons++] = (ButtonEvent){ ev->value == 1, button, 0, 0 };
         else if (ev->code < BTN_MISC) {
             if (pkagent_key(ev->code, ev->value)) break;   /* before JavaScript, input methods and apps */
             if (secfield_key(ev->code, ev->value)) break;  /* a secret field: its text never reaches JavaScript (secret/secfield.h) */
@@ -2078,7 +2088,7 @@ static void tablet_mouse_button(Server *s, int button, int down) {
     if (button < 0 || ((tab_emul >> button) & 1) == (unsigned)(down != 0)) return;
     if (down) tab_emul |= 1u << button; else tab_emul &= ~(1u << button);
     if (ptrlock_button(button, down)) return;
-    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 0 };
+    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 0, 0 };
 }
 static void tablet_pen(Server *s, const InputDevice *d, const TabFrame *f) {
     static const InputDevice none = { .fd = -1 };
@@ -2193,7 +2203,9 @@ static void remote_button(int button, int down);
 static void remote_wheel(int steps);
 static void test_pointer(int x, int y) { remote_pointer(x, y); }
 /* a modifier key only (testhooks.c checks the code), as the remote desktop types it: the window drag modifier's test */
-static void test_key(int code, int value) { remote_key(code, value); }
+static void test_key(int code, int value) { remote_type(code, value, 0); }
+/* the hooks stand for the person at the computer ("btn"); "vbtn" is remote_button, a viewer's */
+static void test_button(int button, int down) { remote_press(button, down, 0); }
 /* "own T C V" (testhooks.h): this computer's own keyboard and mouse, one evdev event through on_input as a real one's */
 static void test_own(unsigned type, unsigned code, int value) {
     static const InputDevice d = { .fd = -1, .name = "LordOS test keyboard and mouse" };
@@ -2331,7 +2343,7 @@ static void tp_button(int button, int down) {
     Server *s = remote_server;
     if (down && button == 0) cube_trigger_press(s);     /* a touchpad's own tap or click (not the remote desktop's) */
     if (ptrlock_button(button, down)) return;
-    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 0 };
+    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 0, 0 };
 }
 static void tp_position(double *x, double *y, int *w, int *h) {
     Server *s = remote_server;
@@ -4201,6 +4213,14 @@ static void drop_seen_archives(void) {
     if (pthread_create(&t, NULL, drop_archives, p)) free(p); else pthread_detach(t);
 }
 
+/* a program the launcher just started (apps.h): kept, when it can be told apart by it (sec/launchid.h) */
+static void app_launched(int pidfd, const char *id, int system_entry, const char *argv0, const char *prog) {
+    int may = launchid_may(system_entry, argv0, prog, environ);
+    if (may) launchid_add(pidfd, id, prog);
+    else close(pidfd);
+    if (may == LAUNCHID_SCRIPT) castperm_ready();       /* its package is looked up when it asks */
+}
+
 int main(int argc, char **argv) {
     bss_no_huge_pages();
     wdog_crash_hooks(LORD_VERSION " (" LORD_BUILD ")");     /* a crash leaves its C stack in the log (wdog.h) */
@@ -4431,6 +4451,7 @@ int main(int argc, char **argv) {
     if (ok && !s.greeter && getenv("HOME") && session_user && js_cloud_start(getenv("HOME"))) fprintf(stderr, "lord-server: no Cloud\n");
     if (ok && snd_start()) fprintf(stderr, "lord-server: no PipeWire for now (sound); it retries on its own\n");
     wave_source(snd_spectrum_now());            /* <SoundWave> nodes draw the sound client's spectrum */
+    if (ok && !s.greeter) apps_on_launched = app_launched;
     if (ok && !s.greeter) portal_start();   /* dark mode, accent and buttons for GTK/GNOME/Qt (ui/portal.c) */
     if (ok && !s.greeter) sni_start();      /* the tray icons of Linux apps (ui/sni.c) */
     if (ok && !s.greeter) term_restore();   /* shells still alive from the previous start */
@@ -4474,8 +4495,8 @@ int main(int argc, char **argv) {
                                           share_point_protected, share_restricted, share_displays_of, remote_refresh };
     if (ok && !s.greeter && share_start(&share_host)) fprintf(stderr, "lord-server: no screen-sharing API (socket)\n");
 #ifdef LORD_TEST_HOOKS
-    static const TestHooks test_host = { test_pointer, remote_button, remote_wheel, test_tablet, test_tablet_event, wl_test_xwl, drmlease_fake_card, test_key,
-                                         test_frame, test_painted, test_where, test_displays, test_theme, wl_test_droid, test_own, test_watch };
+    static const TestHooks test_host = { test_pointer, test_button, remote_wheel, test_tablet, test_tablet_event, wl_test_xwl, drmlease_fake_card, test_key,
+                                         test_frame, test_painted, test_where, test_displays, test_theme, wl_test_droid, test_own, test_watch, remote_button };
     if (ok && test_hooks && testhooks_start(&test_host)) fprintf(stderr, "lord-server: no test hooks socket\n");
 #endif
     char current[sizeof ui.theme_request];
@@ -4831,6 +4852,9 @@ int main(int argc, char **argv) {
         /* sharing a screen or a window with a Linux app (the ScreenCast portal): its frames, after this render's damage */
         cast_pointer(s.cx, s.cy);
         cast_tick();
+        portal_tick();
+        double ptd = portal_timeout();
+        if (ptd >= 0 && (delay < 0 || ptd < delay)) delay = ptd;
         double cad = cast_timeout();
         if (cad >= 0 && (delay < 0 || cad < delay)) delay = cad;
         int bcw = bkclisrv_timeout_ms();                /* a lordos-backup peer whose time runs out */

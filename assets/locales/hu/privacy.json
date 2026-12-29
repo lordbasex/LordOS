@@ -19,6 +19,7 @@
   "allowShort": "Engedélyez",
   "askShort": "Kérdez",
   "denyShort": "Tilt",
+  "eachTime": "Választás minden alkalommal",
   "inUse.camera": "A kamera használatban",
   "inUse.microphone": "A mikrofon használatban",
   "perm.camera": "Kamera",

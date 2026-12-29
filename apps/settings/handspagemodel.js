@@ -1,26 +1,12 @@
 // handspagemodel.js — Settings → Artificial intelligence → Hands, its pure part (2026-12-04; node-tested by
-// server/tests/hands_page_model_test.mjs). Hands' settings are one short page per entry of its own column
+// server/tests/hands_page_model_test.mjs). Hands' settings are one short page per row of the menu's last group
 // (HandsPage.jsx), each a place of the AI section (subpage.js): "hands/claude", "hands/alma", "hands/other",
 // "hands/installed", "hands/available", "hands/settings", "hands/audit". A bare "hands" (the Hands card, an older link)
 // is turned into one of them where it is opened, never stored: the mouse's Back would otherwise walk into it again.
 import { skillsOf, skillHow, declaredSkills } from '../../sdk/almaskills.js';
 
-// The column, in its order: [group, pages]. A group's title is a text key, null for the agents' own names.
-export const HANDS_NAV = Object.freeze([
-  ['agents', Object.freeze(['claude', 'alma', 'other'])],
-  ['skills', Object.freeze(['installed', 'available'])],
-  ['general', Object.freeze(['settings', 'audit'])],
-]);
-export const HANDS_PAGES = Object.freeze(HANDS_NAV.flatMap(([, pages]) => pages));
-// Skills' two pages (docs/HANDS.md "Its settings"): their title names the group too, "Skills · Installed"
-export const HANDS_SKILL_PAGES = Object.freeze(['installed', 'available']);
-// what each page is called: a text key (the agents' names and the trail's title are the ones the page always had)
-export const HANDS_LABEL = Object.freeze({
-  claude: 'hands.settings.agentClaude', alma: 'hands.settings.agentAlma', other: 'hands.settings.agentOther',
-  installed: 'settings.aiStore.filter.installed', available: 'hands.nav.available',
-  settings: 'store.sub.settings', audit: 'hands.settings.auditTitle',
-});
-export const HANDS_GROUP = Object.freeze({ agents: 'hands.nav.agents', skills: 'hands.nav.skills', general: 'settings.section.general' });
+// The pages, in the menu's order (menumodel.js MENUS.ai, its last group: "hands/<page>")
+export const HANDS_PAGES = Object.freeze(['claude', 'alma', 'other', 'installed', 'available', 'settings', 'audit']);
 
 export const isHandsPlace = (sub) => sub === 'hands' || (typeof sub === 'string' && sub.startsWith('hands/'));
 // the page a place names, or null (a bare "hands", an unknown page, another place)
@@ -59,16 +45,6 @@ export const handsResolve = (sub, status, opts) => handsPlace(handsPageOf(sub) |
 // (lockable false) only the level in force is enabled, as before.
 export function handsLevelOptions(levels, agent, current, lockable) {
   return levels.map((l) => [l, (!lockable && l !== current) || (agent === 'alma' && l === 'full' && l !== current)]);
-}
-
-// Settings' search (searchmodel.js): the Hands page a query belongs to, or null. words: { page: text } of what each page
-// shows, own: the AI section's own text (without Hands' pages). A query the AI page itself answers opens that page, as
-// before; one found only in Hands' pages opens the first of them, in the column's order.
-export function handsSearchPage(query, words, own, fold = (s) => String(s || '').toLowerCase()) {
-  const q = fold(String(query || '').trim());
-  if (!q || fold(own).includes(q)) return null;
-  for (const p of HANDS_PAGES) if (words[p] && fold(words[p]).includes(q)) return p;
-  return null;
 }
 
 // ---- Skills (docs/HANDS.md "App skills"): what the installed apps declare, as the page lists it ----

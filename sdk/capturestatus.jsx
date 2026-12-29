@@ -285,7 +285,7 @@ function Panel({ rows, th, room, onClose, onStudio, onMic }) {
       {studio ? <StudioEntry th={th} glyph="camera" label={t('studio.open')} onClick={onStudio} /> : null}
       {mic ? <MicEntry th={th} onClick={onMic} /> : null}
       <View style={{ height: 1, backgroundColor: th.separator }} />
-      <View onClick={() => { onClose(); wm.open('settings', { args: { section: 'privacy', nonce: Date.now() } }); }} focusable accessibilityLabel={t('shell.capture.settings')}>
+      <View onClick={() => { onClose(); wm.open('settings', { args: { section: 'privacy', page: rows.some((r) => r.camera) ? 'camera' : 'microphone', nonce: Date.now() } }); }} focusable accessibilityLabel={t('shell.capture.settings')}>
         <Text style={{ fontSize: 12, color: th.accent, textAlign: 'start' }}>{t('shell.capture.settings')}</Text>
       </View>
     </View>

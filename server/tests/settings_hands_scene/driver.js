@@ -1,12 +1,12 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh settings_hands_scene (2026-12-04): Settings →
-// Artificial intelligence → Hands, a column of its own and one short page per entry (apps/settings/HandsPage.jsx),
+// Artificial intelligence → Hands: its rows in the section's menu (docs/SETTINGS-MENUS.md) and one short page per row (apps/settings/HandsPage.jsx),
 // over a made-up status (pre.js: no agent is connected, the session's own Hands stays off, nothing is confirmed).
 // It walks every page (Claude Code, Alma, Other programs, Skills → Installed with its cards, the chosen app's table,
 // "View the declaration" and "Export…" into the private home's Downloads, Available, General → Settings and Audit trail), checks that each control is there and asks lord-server for what it asked before (the grant's confirm
 // with the levels and "Let Alma use this computer", Stop, Resume, agent motion, the allowed apps, the trail's settings,
-// Clear, Open in Logs, Copy, Ask Alma to act…), the column's badges and its side, the links that open a page ("hands",
+// Clear, Open in Logs, Copy, Ask Alma to act…), the menu's words and its side, the links that open a page ("hands",
 // "hands/alma", paused, a connected agent), the page remembered while the window is open, a search that opens the page
-// with the row, Esc, the narrow window's chips, and that an agent reads none of it at any level. A screenshot of each
+// with the row, Esc, the narrow window, and that an agent reads none of it at any level. A screenshot of each
 // page; run it with every style, dark and light, and in Arabic for right to left. Lines start with "APP-SCENE".
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk');
@@ -69,14 +69,12 @@
   const open = async (page, ms = 1100) => { sdk.wm.open('settings', { args: { section: 'ai', ...(page ? { page } : {}), nonce: Date.now() + Math.random() } }); await sleep(ms); };
   const close = async () => { const w = win(); if (w) sdk.wm.close(w.id); await sleep(500); };
   const size = async (w, h) => { const s = win(); if (s) { sdk.wm.resize(s.id, w, h); sdk.wm.center(s.id); } await sleep(700); };
-  // the page shown: its name is the title over the page (the column says it too)
-  const title = (page) => { const k = { claude: 'hands.settings.agentClaude', alma: 'hands.settings.agentAlma', other: 'hands.settings.agentOther', settings: 'store.sub.settings', audit: 'hands.settings.auditTitle' }[page];
-    const want = k ? tr(k) : `${tr('hands.nav.skills')} · ${tr(page === 'installed' ? 'settings.aiStore.filter.installed' : 'hands.nav.available')}`;
-    const w = win();
-    return textIds(want).find((id) => { const b = box(id); return b && w && b[3] >= 20 && b[1] > w.y + 70; }) || null; };
+  // the page shown: the section's and the row's name in the title bar (the menu says the row's too)
+  const LABEL = { claude: 'hands.settings.agentClaude', alma: 'hands.settings.agentAlma', other: 'hands.settings.agentOther', installed: 'settings.menu.skillsInstalled', available: 'settings.menu.skillsAvailable', settings: 'settings.menu.handsSettings', audit: 'hands.settings.auditTitle' };
+  const title = (page) => { const w = win(); return textIds(`${tr('settings.section.ai')} · ${tr(LABEL[page])}`).find((id) => { const b = box(id); return b && w && b[1] < w.y + 80; }) || null; };
   const on = (page) => !!title(page);
-  // an entry of the column: its label in the column (the narrow box at the sidebar's side)
-  const entry = (label) => textIds(label).find((id) => { const r = up(id, 1), b = r && box(r); return b && b[2] >= 205 && b[2] <= 214 && b[3] <= 30; }) || null;
+  // a row of the menu's column, by its label (248 wide, 10 of room at each side)
+  const entry = (label) => textIds(label).find((id) => { const r = up(id, 1), b = r && box(r); return b && b[2] >= 225 && b[2] <= 230 && b[3] <= 30; }) || null;
   // the Hands card of "What Alma can do" (Alma's chain of pieces says "Hands" too)
   const handsCard = () => textIds(tr('hands.name')).find((id) => { const b = box(up(id, 2)); return b && b[3] >= 100; }) || null;
   const go = async (label) => { const ok = click(entry(label)); await sleep(500); return ok; };
@@ -84,7 +82,10 @@
   const skilled = () => sdk.listApps().filter((a) => a.system && Array.isArray(a.skills) && a.skills.length).map((a) => ({ id: a.id, name: sdk.appName(a) || a.name, skills: a.skills }))
     .sort((x, y) => x.name.localeCompare(y.name));
   const skillName = (k) => { const l = sdk.locale.get().lang; const p = ((k.say[l] || [])[0] || (k.say[l.split('-')[0]] || [])[0] || k.say.en[0]).trim(); const c = [...p][0]; return c.toUpperCase() + p.slice(c.length); };
-  const pageBox = (page) => { const t0 = title(page); return t0 ? box(up(t0, 2)) : null; };
+  // the page's own words, from the first to the last one, past the fold too (beside the two columns, under the title)
+  const pageHeight = (page) => { const w = win(); if (!title(page)) return -1; let a = Infinity, z = 0;
+    for (const raw of P.texts.keys()) { const id = P.parent.get(raw), b = id && box(id); if (b && b[1] > w.y + 88 && b[1] < w.y + w.h * 4 && (rtl ? b[0] + b[2] < w.x + w.w - 468 && b[0] > w.x : b[0] > w.x + 468 && b[0] < w.x + w.w)) { a = Math.min(a, b[1]); z = Math.max(z, b[1] + b[3]); } }
+    return z ? Math.round(z - a) : -1; };
   // what an agent would read of the Settings window, at the highest level too
   const agentReads = (full) => { try { return String(JSON.parse(globalThis.__lordHands('read', JSON.stringify({ window: win().id, open: !!full }))).text || ''); } catch (e) { return `failed: ${e.message}`; } };
 
@@ -103,15 +104,14 @@
     step('the Hands card: General → Settings by default', on('settings') && has('hands.settings.toggle'));
     // the column
     {
-      const names = ['hands.settings.agentClaude', 'hands.settings.agentAlma', 'hands.settings.agentOther', 'settings.aiStore.filter.installed', 'hands.nav.available', 'store.sub.settings', 'hands.settings.auditTitle'];
-      step('the column: back, Hands and its line', !!entry(tr('settings.section.ai')) && has('hands.nav.sub') && textIds(tr('hands.name')).length >= 1);
-      step('the column: Agents, Skills, General', has('hands.nav.agents') && has('hands.nav.skills') && textIds(tr('settings.section.general')).length >= 2);
-      step('the column: its seven entries', names.every((k) => !!entry(tr(k))), names.filter((k) => !entry(tr(k))).join(','));
-      step('the column: Claude Code not connected, Alma local, how many apps declare skills, no other count', has('shell.cc.notConnected') && has('hands.nav.local') && !textId('1')
-        && skilled().length >= 6 && textIds(sdk.formatNumber(skilled().length, 0)).some((id) => { const b = box(up(id, 1)); return b && b[2] <= 214; }), String(skilled().length));
+      const names = Object.values(LABEL);
+      step('the menu: the overview first, and Hands\' own group', !!entry(tr('sysinfo.tab.overview')) && has('settings.menu.hands'));
+      step('the menu: its seven rows', names.every((k) => !!entry(tr(k))), names.filter((k) => !entry(tr(k))).join(','));
+      step('the menu: Claude Code not connected, Alma local, how many apps declare skills, no other count', has('shell.cc.notConnected') && has('hands.nav.local') && !textId('1')
+        && skilled().length >= 6 && textIds(sdk.formatNumber(skilled().length, 0)).some((id) => { const b = box(up(id, 1)); return b && b[2] <= 230; }), String(skilled().length));
       const cb = box(up(entry(tr('hands.settings.auditTitle')), 1)), tb = box(title('settings')), sb = box(textId(tr('settings.section.sound')));
       step(`the column is ${rtl ? 'right of the page and left of the sidebar' : 'between the sidebar and the page'}`, !!cb && !!tb && !!sb && (rtl ? cb[0] > tb[0] && cb[0] < sb[0] : cb[0] < tb[0] && cb[0] > sb[0]), `${sb && sb[0]} ${cb && cb[0]} ${tb && tb[0]}`);
-      step('the column is 232 wide', !!cb && Math.abs(cb[2] - 212) <= 1, cb ? String(cb[2]) : '');
+      step('the column is 248 wide', !!cb && Math.abs(cb[2] - 228) <= 1, cb ? String(cb[2]) : '');
     }
     // ---- 2. General → Settings: the switch, motion, the apps, what agents type ----
     step('Settings: the switch, agent motion, only these apps, record what agents type', has('hands.settings.toggle') && has('hands.settings.what') && has('hands.settings.motionTitle')
@@ -149,7 +149,7 @@
     click(rowEnd(tr('hands.settings.toggle')));
     await sleep(400);
     await press(tr('contacts.ok'));
-    step('Settings: OK asks confirm(off, the levels, Alma)', JSON.stringify(last('confirm')) === '["confirm",false,"approve","approve","readonly",true]', JSON.stringify(last('confirm')));
+    step('Settings: OK asks confirm(off, the levels, Alma)', JSON.stringify(last('confirm')) === '["confirm",false,"approve","approve","readonly",true,false,false]', JSON.stringify(last('confirm')));
     await press(tr('shell.dialog.cancel'));
 
     // ---- 3. Audit trail ----
@@ -178,15 +178,14 @@
     }
 
     // ---- 4. remembered while the window is open ----
-    click(entry(tr('settings.section.ai')));
-    await sleep(700);
-    step('the column\'s back row goes to the AI page', has('settings.aiStore.alma.title') && !has('hands.nav.sub'));
+    await go(tr('sysinfo.tab.overview'));
+    step('the menu\'s first row goes to the AI page', has('settings.aiStore.alma.title') && !Object.keys(LABEL).some(on));
     click(handsCard());
     await sleep(800);
     step('the Hands card comes back to Audit trail', on('audit'));
     click(textId(tr('settings.section.sound')));
     await sleep(700);
-    step('another section: no Hands column', !has('hands.nav.sub') && !has('hands.nav.agents'));
+    step('another section: no menu of AI\'s', !has('settings.menu.hands') && !entry(tr('hands.settings.auditTitle')));
     await open('hands');
     step('a link to Hands comes back to Audit trail too', on('audit'));
 
@@ -197,7 +196,7 @@
       const meta = (a) => `${tr('hands.settings.actions', { count: a.skills.length })} · ${tr('hands.skills.fromLordos')}`;
       const anyText = (part) => [...P.texts.values()].some((x) => x.includes(part));
       await size(1280, 880);
-      await go(tr('settings.aiStore.filter.installed'));
+      await go(tr('settings.menu.skillsInstalled'));
       step('Skills → Installed: its page and a card per app that declares skills', on('installed') && has('hands.page.installed') && apps.length >= 6
         && apps.every((a) => textIds(a.name, true).length >= 1 && textIds(a.skills.map(skillName).join(' · '), true).length === 1) && apps.every((a) => textIds(meta(a), true).length >= 1), apps.map((a) => a.id).join(','));
       step('Installed: the first app\'s actions: Action, How Alma does it, Type, Who uses it', hasAny('hands.skills.colAction') && hasAny('hands.skills.colHow') && hasAny('hands.skills.colType') && hasAny('hands.skills.colWho')
@@ -250,7 +249,7 @@
         const seen = secret.filter((x) => text.includes(x));
         step(`Installed: an agent${full ? ' at Full control' : ''} reads none of it`, text.includes(tr('settings.section.sound')) && !seen.length, seen.join(' | ') || `${text.length} chars`);
       }
-      await go(tr('hands.nav.available'));
+      await go(tr('settings.menu.skillsAvailable'));
       const without = sdk.listApps().filter((a) => a.system && !apps.some((x) => x.id === a.id)).map((a) => sdk.appName(a) || a.name);
       step('Skills → Available: what is to come, and LordOS\'s apps that declare none on purpose, by name, with why', on('available') && has('hands.skills.more') && hasAny('hands.skills.without') && hasAny('hands.skills.withoutWhy') && without.length > 0
         && without.every((nm) => textIds(nm, true).length >= 1) && !hasAny('hands.skills.view') && !hasAny('hands.skills.export') && !anyText(` · ${tr('hands.skills.fromLordos')}`), `${without.length} ${without.filter((nm) => !textIds(nm, true).length).join('|')}`);
@@ -289,12 +288,12 @@
       && has('hands.alma.ceiling', { level: tr('hands.level.approve'), max: sdk.formatNumber(12, 0) }) && has('sentinela.settings.model') && !!textId(modelName) && has('writing.settings.openBrain') && has('hands.settings.almaOpen'));
     await press(tr('hands.level.full'));
     await press(tr('contacts.ok'));
-    step('Alma: Full control can\'t be chosen; OK asks confirm(on, other, claude full, alma as it was, Alma on)', JSON.stringify(last('confirm')) === '["confirm",true,"approve","full","readonly",true]', JSON.stringify(last('confirm')));
+    step('Alma: Full control can\'t be chosen; OK asks confirm(on, other, claude full, alma as it was, Alma on)', JSON.stringify(last('confirm')) === '["confirm",true,"approve","full","readonly",true,false,false]', JSON.stringify(last('confirm')));
     await press(tr('hands.level.approve'));
     click(rowEnd(tr('hands.settings.almaUse')));
     await sleep(350);
     await press(tr('contacts.ok'));
-    step('Alma: Ask me and the switch off ask confirm(…, alma approve, Alma off)', JSON.stringify(last('confirm')) === '["confirm",true,"approve","full","approve",false]', JSON.stringify(last('confirm')));
+    step('Alma: Ask me and the switch off ask confirm(…, alma approve, Alma off)', JSON.stringify(last('confirm')) === '["confirm",true,"approve","full","approve",false,false,false]', JSON.stringify(last('confirm')));
     await press(tr('shell.dialog.cancel'));
     step('Alma: Cancel forgets every change', !has('hands.settings.confirmTitle'));
     await shot('alma');
@@ -303,7 +302,7 @@
     sdk.closeAlmaPanel();
     await sleep(300);
     await press(tr('writing.settings.openBrain'), 900);
-    step('Alma: Open Brain opens the Brain\'s page', has('settings.aiStore.brainNote') && !has('hands.nav.sub'));
+    step('Alma: Open Brain opens the Brain\'s page', has('settings.aiStore.brainNote') && !Object.keys(LABEL).some(on));
     await open('hands/alma');
     step('a link to hands/alma opens Alma\'s page', on('alma'));
 
@@ -316,17 +315,16 @@
     P.calls.length = 0;
     await press(tr('hands.level.readonly'));
     await press(tr('contacts.ok'));
-    step('Other programs: Read only asks confirm(on, other readonly, …)', JSON.stringify(last('confirm')) === '["confirm",true,"readonly","approve","readonly",true]', JSON.stringify(last('confirm')));
+    step('Other programs: Read only asks confirm(on, other readonly, …)', JSON.stringify(last('confirm')) === '["confirm",true,"readonly","approve","readonly",true,false,false]', JSON.stringify(last('confirm')));
     await press(tr('shell.dialog.cancel'));
 
     // ---- 8. no long scroll: each page fits the window (Settings has the list of apps and may scroll a little) ----
     {
       const w = win();
       const hs = {};
-      for (const [p, k] of [['claude', 'hands.settings.agentClaude'], ['alma', 'hands.settings.agentAlma'], ['other', 'hands.settings.agentOther'], ['audit', 'hands.settings.auditTitle'], ['settings', 'store.sub.settings']]) {
+      for (const [p, k] of [['claude', 'hands.settings.agentClaude'], ['alma', 'hands.settings.agentAlma'], ['other', 'hands.settings.agentOther'], ['audit', 'hands.settings.auditTitle'], ['settings', 'settings.menu.handsSettings']]) {
         await go(tr(k));
-        const b = pageBox(p);
-        hs[p] = b ? Math.round(b[3]) : -1;
+        hs[p] = pageHeight(p);
       }
       const room = w.h - 48 - 40;
       step('the pages are short', ['claude', 'alma', 'other', 'audit'].every((p) => hs[p] > 0 && hs[p] <= room) && hs.settings > 0 && hs.settings <= room * 2, `${JSON.stringify(hs)} room ${room}`);
@@ -336,7 +334,7 @@
     await go(tr('hands.settings.agentClaude'));
     for (const full of [false, true]) {
       const text = agentReads(full);
-      const secret = [tr('hands.nav.sub'), tr('hands.nav.agents'), tr('hands.nav.skills'), tr('hands.settings.agentAlma'), tr('hands.settings.agentOther'), tr('hands.settings.auditTitle'), tr('hands.settings.levelsTitle'), tr('hands.level.full'), tr('hands.settings.howTitle'), 'lordos-mcp', '/usr/bin/claude', tr('hands.banner.stop'), tr('hands.page.claude')];
+      const secret = [tr('settings.menu.hands'), tr('settings.menu.skillsInstalled'), tr('settings.menu.handsSettings'), tr('hands.settings.agentAlma'), tr('hands.settings.agentOther'), tr('hands.settings.auditTitle'), tr('hands.settings.levelsTitle'), tr('hands.level.full'), tr('hands.settings.howTitle'), 'lordos-mcp', '/usr/bin/claude', tr('hands.banner.stop'), tr('hands.page.claude')];
       const seen = secret.filter((s) => text.includes(s));
       step(`an agent${full ? ' at Full control' : ''} reads the sidebar and nothing of Hands' pages or column`, text.includes(tr('settings.section.sound')) && !seen.length, seen.join(' | ') || `${text.length} chars`);
     }
@@ -382,7 +380,11 @@
     // ---- 12. Esc, and a search that opens the page with the row ----
     key('Escape', 1);
     await sleep(700);
-    step('Esc goes back to the AI page', has('settings.aiStore.alma.title') && !has('hands.nav.sub'));
+    key('ArrowUp', 103);
+    await sleep(200);
+    key('Enter', 28);
+    await sleep(600);
+    step('Esc puts the keyboard back on the menu, on the page\'s row: ↑ and Enter open the one above', on('available'));
     // the field keeps what was typed: its own clear button empties it
     const clearSearch = async () => { click(textIds('✕').find((id) => inSide(box(id)))); await sleep(450); };
     for (const [q, page] of [[tr('hands.settings.auditDays'), 'audit'], [tr('hands.settings.motionTitle'), 'settings'], [tr('hands.settings.howTitle'), 'claude']]) {
@@ -406,24 +408,30 @@
       await sleep(500);
       key('Enter', 28);
       await sleep(800);
-      step('a search the AI page answers opens the AI page', has('settings.aiStore.alma.title') && !has('hands.nav.sub'));
+      step('a search the AI page answers opens the AI page', has('settings.aiStore.alma.title') && !Object.keys(LABEL).some(on));
       await clearSearch();
     }
 
-    // ---- 13. a narrow window: the column becomes chips over the page ----
+    // ---- 13. a narrow window: the menu is the section's first page, and "‹" the way back ----
     await open('hands/claude');
     await size(760, 620);
-    step('narrow: no column, the same entries as chips, the way back', on('claude') && !has('hands.nav.sub') && !!textId(`${rtl ? '›' : '‹'} ${tr('settings.section.ai')}`)
-      && !!textId(tr('hands.settings.auditTitle')) && !!textId(`${tr('hands.nav.skills')} · ${tr('hands.nav.available')}`));
-    await shot('narrow-chips');
-    click(textId(`${tr('hands.nav.skills')} · ${tr('settings.aiStore.filter.installed')}`));
-    await sleep(600);
+    const backId = () => textIds(rtl ? '›' : '‹').find((id) => box(id)[1] < win().y + 80) || null;
+    step('narrow: the page alone, with the way back', on('claude') && !entry(tr('hands.settings.auditTitle')) && !!backId());
+    await shot('narrow-page');
+    await open('hands/installed');
     step('narrow: Installed is a block per action, no table', hasAny('hands.skills.colHow') && !hasAny('hands.skills.colAction') && !hasAny('hands.skills.colType') && hasAny('hands.skills.view'));
     await shot('narrow-skills-installed');
+    click(backId());
+    await sleep(600);
+    step('narrow: "‹" shows the menu, Hands\' rows last', !backId() && hasAny('settings.menu.hands') && Object.values(LABEL).every((k) => hasAny(k)));
+    { const text = agentReads(true); step('narrow: an agent reads AI\'s rows and none of Hands\'', text.includes(tr('settings.aiStore.cap.voice')) && !text.includes(tr('hands.settings.auditTitle')) && !text.includes(tr('settings.menu.skillsInstalled')) && !text.includes(tr('settings.menu.hands')), `${text.length} chars`); }
+    // (not Voice's row: in Arabic Sound, in the main column, has the same name)
+    { const id = textId(tr('sentinela.name')); for (let i = 0; i < 14; i++) { const b = box(id); ev('wheel', id, b[0] + 5, win().y + 300, -4); await sleep(20); } await sleep(300); }
+    await shot('narrow-menu-end');
     click(textId(tr('hands.settings.auditTitle')));
     await sleep(500);
-    step('narrow: a chip opens its page', on('audit'));
-    { const text = agentReads(true); step('narrow: an agent reads none of the chips', !text.includes(tr('hands.settings.auditTitle')) && !text.includes(tr('hands.nav.skills')) && text.length > 20, `${text.length} chars`); }
+    step('narrow: a row opens its page', on('audit'), JSON.stringify(textIds(tr('hands.settings.auditTitle'), true).map(box)));
+    await shot('narrow-row');
     log('done');
   })();
 })();

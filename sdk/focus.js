@@ -161,6 +161,19 @@ export function agentRefused(n) {
   return agentKey() && (!n || n.deleted || deniedUp(n));
 }
 
+// The keyboard focus put on a node of the area that has the keys, with its ring, by a control of a list that is one Tab
+// stop (sdk/settingsmenu.jsx: the arrows, and Escape in a page back to the row that opened it). false when it can't take
+// it: hidden, disabled, behind a sheet, another window's, or an AI agent's key and the node is out of its reach (the
+// agent's Tab goes past such a node; its arrows stop before it).
+export function focusTo(n) {
+  if (!n || !canFocus(n) || hiddenUp(n) || agentRefused(n)) return false;
+  const a = area();
+  if (!a || !within(n, a.root) || behindModal(n, a.root)) return false;
+  setState(a.root, focusAfter(stateOf(a.root), { type: 'tab', to: n }));
+  reveal(n, a.root);
+  return true;
+}
+
 // Before the listeners: the focused node's keys. true takes the key.
 function before(e) {
   if (e.forwarded || dialogStack.owner() !== null || text.owner() !== null) return false;

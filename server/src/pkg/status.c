@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <sys/utsname.h>
 #include <time.h>
 
@@ -361,29 +362,45 @@ static int own_build(OwnTab *o, const char *info) {
     return 0;
 }
 
-static int own_load(const char *info) {
+static time_t keep_until;                   /* a worker's table is good for a moment even if dpkg is writing its lists */
+static time_t own_take(void) {              /* the worker's table, if there is one; the time now */
     pthread_mutex_lock(&own_lk);
     OwnTab *w = own_new;
     own_new = NULL;
     pthread_mutex_unlock(&own_lk);
-    static time_t keep_until;               /* a worker's table is good for a moment even if dpkg is writing its lists */
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     if (w) { own_free(&own); own = *w; free(w); keep_until = t.tv_sec + 3; }
-    if (own.loaded && t.tv_sec < keep_until && !strcmp(own.info, info)) return 0;
+    return t.tv_sec;
+}
+
+static int own_load(const char *info) {
+    time_t now = own_take();
+    if (now < keep_until && own.loaded && !strcmp(own.info, info)) return 0;
     keep_until = 0;
     return own_build(&own, info);           /* nothing to do when it is of the folder as it is now */
 }
 
-void dpkg_owner_warm(const char *info) {
+int dpkg_owner_ready(const char *info) {
+    time_t now = own_take();
+    struct stat st;
+    if (!info || !own.loaded || strcmp(own.info, info)) return 0;
+    if (now < keep_until) return 1;
+    if (stat(info, &st) || own.mtime != st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec) return 0;
+    keep_until = now + 3;                   /* what follows asks without reading, though dpkg starts now */
+    return 1;
+}
+
+int dpkg_owner_warm(const char *info) {
     OwnTab *w = calloc(1, sizeof *w);
-    if (!w) return;
-    if (!info || own_build(w, info)) { own_free(w); free(w); return; }
+    if (!w) return -1;
+    if (!info || own_build(w, info)) { own_free(w); free(w); return -1; }
     pthread_mutex_lock(&own_lk);
     OwnTab *old = own_new;
     own_new = w;
     pthread_mutex_unlock(&own_lk);
     if (old) { own_free(old); free(old); }
+    return 0;
 }
 
 int dpkg_owner(const char *info, const char *path, char *out, size_t n) {
@@ -393,4 +410,41 @@ int dpkg_owner(const char *info, const char *path, char *out, size_t n) {
     if (!e || strlen(e->pkg) >= n) return -1;
     snprintf(out, n, "%s", e->pkg);
     return 0;
+}
+
+static int list_has(const char *file, const char *path) {
+    FILE *f = fopen(file, "re");
+    if (!f) return 0;
+    const char *old = !strncmp(path, "/usr/", 5) ? path + 4 : path;       /* before /bin became a link to /usr/bin */
+    char *line = NULL;
+    size_t cap = 0;
+    ssize_t l;
+    int yes = 0;
+    while (!yes && (l = getline(&line, &cap, f)) > 0) {
+        if (line[l - 1] == '\n') line[l - 1] = 0;
+        yes = !strcmp(line, path) || !strcmp(line, old);
+    }
+    free(line);
+    fclose(f);
+    return yes;
+}
+
+int dpkg_brought(const char *info, const char *pkg, const char *path) {
+    if (!info || !pkg || !path || path[0] != '/' || !path[1] || !deb_valid_name(pkg, strlen(pkg))) return 0;
+    char file[1024];
+    if (snprintf(file, sizeof file, "%s/%s.list", info, pkg) >= (int)sizeof file) return 0;
+    if (!access(file, F_OK)) return list_has(file, path);
+    /* one that can be installed for several architectures has it in its name */
+    DIR *d = opendir(info);
+    if (!d) return 0;
+    struct dirent *de;
+    size_t n = strlen(pkg);
+    int yes = 0;
+    while (!yes && (de = readdir(d))) {
+        size_t l = strlen(de->d_name);
+        if (l < n + 6 || strncmp(de->d_name, pkg, n) || de->d_name[n] != ':' || strcmp(de->d_name + l - 5, ".list")) continue;
+        if (snprintf(file, sizeof file, "%s/%s", info, de->d_name) < (int)sizeof file) yes = list_has(file, path);
+    }
+    closedir(d);
+    return yes;
 }

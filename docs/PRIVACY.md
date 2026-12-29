@@ -517,10 +517,14 @@ own windows (`share_key_protected`), as for any protected window. See "Protected
 
 ### Settings → Privacy
 
-A page in the TangoOS-style groups, "Privacy & Security": it lists each permission
-with its apps and an Allow / Ask / Deny control (`apps/settings/Privacy.jsx`). The **Monitor** adds
-its own section (see connections per app, locate them on the map) through
-`registerPrivacySection({ id, order, Component })` from `@lordos/sdk`, without touching the page.
+A menu with a row per thing an app can reach (docs/SETTINGS-MENUS.md): Screen, Camera, Microphone, Files and folders,
+Clipboard, Remote control, Keyboard shortcuts, Open other apps, USB devices, Bluetooth, Virtual reality (once a program
+asked), Network, Network rules, Blocklists, Network activity, Notifications, Icon by the clock, When you're away and
+History. A row says how many apps it lists, and has an orange dot while the camera or the microphone is in use; its page
+lists those apps with an Allow / Ask / Deny control (`apps/settings/Privacy.jsx`). Another app or notice opens a row with
+`wm.open('settings', { args: { section: 'privacy', page: 'camera' } })`. The **Monitor** puts its sections in Network,
+Network rules, Blocklists and Network activity through `registerPrivacySection({ id, row, Component })` from
+`@lordos/sdk`, without touching the page; without `row`, a section gets a row of its own (`group`, `icon`, `label`).
 
 ![Settings → Privacy](privacy-settings.png)
 
@@ -988,13 +992,19 @@ No Linux app can copy the screen on its own: the compositor offers no capture pr
 *ask* through `org.freedesktop.portal.ScreenCast`, which lord-server serves itself (`server/src/ui/portal.c`, no
 `xdg-desktop-portal`). The consent rules:
 
+- **One question about the program, once** (0.8.10.6, in development): "Allow Google Chrome to share your screen?". It is kept under
+  Settings → Privacy, Screen Recording, as "Choose each time" or "Don't allow". Only for a program LordOS can tell for sure
+  ([LINUX-APP-PERMISSIONS.md](LINUX-APP-PERMISSIONS.md) 2.3). Yes shows nothing by itself. No holds for the program however it was started, for
+  screenshots too, and ends what it shares.
+- **Only the person at the computer answers.** Someone who looks at the session from another place, or an AI agent, sees the question and the chooser and can't
+  answer (0.8.10.6, in development). While the session is locked every request is refused. A program that was cancelled three times in a minute waits a minute.
 - **A chooser for every share.** `Start` shows LordOS's own chooser (the displays and the open windows, each with a live
-  picture); nothing is shared until the person presses Share, and Cancel answers 1. A choice is never written down. It is
+  picture); nothing is shared until the person clicks one (and presses Share when the app asked for several), and Cancel answers 1. A choice is never written down. It is
   remembered for seconds and once, in memory, because browsers ask twice for one share: for the app LordOS verified, or,
   for a program it can't tell (since 0.8.10.6, in development), for the very connection the person answered and no other
   program. Stop, a lock or a user switch forget it (docs/WAYLAND.md, "One question for one share").
 - **Only a checked name.** The chooser names the app asking only by an identity LordOS checked (the app id of its
-  launcher's scope), never `/proc/<pid>/comm`; a process it can't identify is "An unknown program", with a warning.
+  launcher's scope, or the very process the launcher started), never `/proc/<pid>/comm`; a process it can't identify is "An unknown program", with a warning.
 - **The indicator first.** The screen-sharing indicator shows a pill with Stop for each session, and no frame is sent
   until that pill is on screen. Stop, a lock, a user switch, the shared window closing or the app leaving ends it.
 - **Protected windows stay hidden** (the protected fill), as in Screenshots: the frames are painted again in capture mode.

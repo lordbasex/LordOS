@@ -242,7 +242,7 @@ export function SidebarItem({ label, selected, onClick, icon, detail, indent = 0
 
 export function SectionTitle({ children }) {
   const t = useTheme();
-  return <Text style={{ fontSize: 11, fontWeight: 600, color: t.textDim, marginLeft: 10, marginTop: 10, marginBottom: 4 }}>{children}</Text>;
+  return <Text style={{ fontSize: 11, fontWeight: 600, color: t.textDim, marginHorizontal: 10, marginTop: 10, marginBottom: 4, textAlign: 'start' }}>{children}</Text>;
 }
 
 // Container with mouse-wheel / touchpad scrolling and an overlay scroll bar (sdk/scrollbar.js,

@@ -27,7 +27,7 @@ import { ocrLangs, cleanText } from './ocr.js';
 import { Editor } from './editor.jsx';
 import { APP, recording, recent, bar, options, setOptions, addRecent } from './state.js';
 import { isRecordMode } from './toolbarmodel.js';
-import { saveDirFor, barStops, stepStop, keepRect, restoreRect, hitHandle, adjustRect, handlePoints, printKeyLabel, refusal, barKeysAfter } from './toolbarmodel.js';
+import { saveDirFor, barStops, stepStop, keepRect, restoreRect, hitHandle, adjustRect, handlePoints, printKeyLabel, refusal, refusalRow, barKeysAfter } from './toolbarmodel.js';
 import { ShotSettings } from './Settings.jsx';
 import { Toolbar, barFrame, menuRows, selectable } from './toolbar.jsx';
 
@@ -155,7 +155,7 @@ function refused(err) {
   const why = refusal(err);
   const body = errorText(err || { code: why.code, params: { app: tr('apps.screenshots') } });
   const banner = notify({ app: APP, label: tr('apps.screenshots'), title: tr('screenshots.refused'), body,
-    actions: !why.permission ? [] : [{ id: 'privacy', label: tr('screenshots.refused.open'), run: () => wm.open('settings', { args: { section: 'privacy', nonce: Date.now() } }) }] });
+    actions: !why.permission ? [] : [{ id: 'privacy', label: tr('screenshots.refused.open'), run: () => wm.open('settings', { args: { section: 'privacy', page: refusalRow(why.code), nonce: Date.now() } }) }] });
   if (!banner || dndActive() || appNotifyPrefs(APP).style === 'none') toast.set(body);
 }
 async function allowed(ask, off) {

@@ -235,6 +235,44 @@ int main(void) {
         CHECK(csm_token_drop(&t, NULL) == 1 && csm_token_take(&t, key, ta, 1001, got, sizeof got) == -1);
     }
 
+    /* ---- a program that insists ---- */
+    CsInsist in;
+    int tell;
+    memset(&in, 0, sizeof in);
+    csm_insist_cancel(&in, "", 1000);
+    csm_insist_cancel(&in, "", 20000);
+    CHECK(!csm_insist_wait(&in, "", 20001, &tell) && !tell);
+    csm_insist_cancel(&in, "", 60000);                          /* the third in a minute */
+    CHECK(csm_insist_wait(&in, "", 60001, &tell) && tell && csm_insist_wait(&in, "", 119999, &tell) && !tell);     /* said once */
+    CHECK(!csm_insist_wait(&in, "desktop:a", 60001, &tell));    /* nobody else */
+    CHECK(!csm_insist_wait(&in, "", 120000, &tell));            /* a minute, no more */
+    csm_insist_cancel(&in, "", 120001);
+    CHECK(!csm_insist_wait(&in, "", 120002, &tell));            /* and it counts from none again */
+    memset(&in, 0, sizeof in);
+    for (int i = 0; i < 10; i++) csm_insist_cancel(&in, "a", i * 30000.0 + 1);
+    CHECK(!csm_insist_wait(&in, "a", 270002, &tell));           /* two in any minute: never */
+    memset(&in, 0, sizeof in);
+    csm_insist_cancel(&in, "a", 1); csm_insist_cancel(&in, "a", 2);
+    csm_insist_picked(&in, "a");
+    csm_insist_cancel(&in, "a", 3); csm_insist_cancel(&in, "a", 4);
+    CHECK(!csm_insist_wait(&in, "a", 5, &tell));                /* a choice in between: the count starts again */
+    memset(&in, 0, sizeof in);
+    for (int i = 0; i < 3; i++) csm_insist_cancel(&in, "held", 10);
+    char nm[16];
+    for (int i = 0; i < 100; i++) { snprintf(nm, sizeof nm, "x%d", i); csm_insist_cancel(&in, nm, 20); }
+    CHECK(in.n == CSM_INSIST_MAX && csm_insist_wait(&in, "held", 30, &tell));   /* many others don't free one that waits */
+    /* one that takes its own chooser away: a moment, a minute the third time, never said, and nobody without a name */
+    memset(&in, 0, sizeof in);
+    csm_insist_closed(&in, "pid:7", 1000);
+    CHECK(csm_insist_wait(&in, "pid:7", 1001, &tell) && !tell && csm_insist_wait(&in, "pid:7", 999 + CSM_CLOSED_MS, &tell) && !tell);
+    CHECK(!csm_insist_wait(&in, "pid:7", 1000 + CSM_CLOSED_MS, &tell) && !csm_insist_wait(&in, "pid:8", 1001, &tell));
+    csm_insist_closed(&in, "pid:7", 10000); csm_insist_closed(&in, "pid:7", 20000);
+    CHECK(csm_insist_wait(&in, "pid:7", 19999 + CSM_INSIST_MS, &tell) && !tell && !csm_insist_wait(&in, "pid:7", 20000 + CSM_INSIST_MS, &tell));
+    csm_insist_closed(&in, "", 1); csm_insist_closed(&in, NULL, 1);
+    CHECK(!csm_insist_wait(&in, "", 2, &tell));
+    csm_insist_cancel(&in, NULL, 30); csm_insist_picked(&in, NULL);
+    CHECK(!csm_insist_wait(&in, NULL, 30, &tell));
+
     printf("castsm-test: %d/%d\n", ok, ok + bad);
     return bad ? 1 : 0;
 }

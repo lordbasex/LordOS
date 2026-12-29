@@ -19,7 +19,7 @@
 //   order: 10
 //   keywords: alarm, timer
 //   ---
-// Special links in the text: [Open Settings → Network](settings:network), [Files](app:files)
+// Special links in the text: [Open Settings → Network](settings:network), [a row of its menu](settings:sharing/folders), [Files](app:files)
 // and [another article](help:spotlight). Search indexes the articles (registerSpotlightSource).
 // They are read by lord.help (server/src/ui/js_help.c), only from LordOS's assets/help folder.
 import { locale, t } from './i18n.js';
@@ -129,7 +129,7 @@ export const help = {
   link(url) {
     const u = String(url || '');
     let m;
-    if ((m = /^settings:([a-z]+)$/.exec(u))) { wm.open('settings', { args: { section: m[1] } }); return true; }
+    if ((m = /^settings:([a-z]+)(?:\/([a-z]+))?$/.exec(u))) { wm.open('settings', { args: { section: m[1], ...(m[2] ? { page: m[2] } : {}), nonce: Date.now() } }); return true; }
     if ((m = /^app:([a-z0-9-]+)$/.exec(u))) { if (getApp(m[1])) wm.open(m[1]); return true; }
     if ((m = /^help:([a-z0-9-]+)$/.exec(u))) { help.open(m[1]); return true; }
     return false;

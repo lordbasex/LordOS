@@ -26,7 +26,8 @@ import { t, appName } from './i18n.js';
 const DOTS = 18, HOT = 3;
 const WHOLE = 440;   // a narrower pop-up would cut the automatic one's name; MicCard's "In use now" has it whole then
 const nameOf = (app) => appName(getApp(app));
-const openPrivacy = () => wm.open('settings', { args: { section: 'privacy', nonce: Date.now() } });
+// row: 'microphone' or 'camera', the row of Settings → Privacy with that permission
+const openPrivacy = (row) => wm.open('settings', { args: { section: 'privacy', page: row, nonce: Date.now() } });
 
 function Note({ children, warn }) {
   const th = useTheme();
@@ -40,7 +41,7 @@ function Note({ children, warn }) {
 const Action = ({ label, onClick, small }) => (
   <View style={{ alignSelf: 'flex-start' }}>{small ? <Button small label={label} onClick={onClick} /> : <PillButton label={label} onClick={onClick} />}</View>
 );
-const Denied = ({ text, small }) => <><Note warn>{text}</Note><Action small={small} label={t('screenshots.refused.open')} onClick={openPrivacy} /></>;
+const Denied = ({ text, small, row }) => <><Note warn>{text}</Note><Action small={small} label={t('screenshots.refused.open')} onClick={() => openPrivacy(row)} /></>;
 
 // A microphone's level. app: the app it is for: nothing is heard before the person allows that app the microphone, and
 // lord-server checks it too; without it (Settings → Sound) it is the computer's own. It stops with its window, and while
@@ -70,7 +71,7 @@ export function LevelMeter({ name, app, small }) {
 function Level({ app, now, small, children }) {
   useStore(permsRev);
   const may = perms.get(app, 'microphone');
-  if (may === 'deny') return <Denied small={small} text={t('sources.deniedMic', { app: nameOf(app) })} />;
+  if (may === 'deny') return <Denied small={small} row="microphone" text={t('sources.deniedMic', { app: nameOf(app) })} />;
   if (may !== 'allow') return <><Note>{t('sources.askNote', { app: nameOf(app) })}</Note><Action small={small} label={t('sources.try')} onClick={() => requestPermission(app, 'microphone')} /></>;
   return <><LevelMeter name={now.id} app={app} small={small} />{children}</>;
 }
@@ -162,7 +163,7 @@ export function CameraCard({ app, cams, value, name, onChange, label, media, msg
         {s.missing && s.now ? <Note warn>{t('sources.goneCam', { name: s.name, now: s.now.label })}</Note> : null}
         {cams && !s.list.length ? <Note>{t('camera.noneHint')}</Note> : null}
       </SettingsRow>
-      {denied ? <SettingsRow label={t('sources.preview')} last><Denied text={t('sources.deniedCam', { app: nameOf(app) })} /></SettingsRow> : s.now ? (
+      {denied ? <SettingsRow label={t('sources.preview')} last><Denied row="camera" text={t('sources.deniedCam', { app: nameOf(app) })} /></SettingsRow> : s.now ? (
         <SettingsRow label={t('sources.preview')} last>
           <View style={{ width: pw, height: Math.round(pw * 9 / 16), borderRadius: 10, overflow: 'hidden', backgroundColor: '#000', alignItems: 'center', justifyContent: 'center', direction: 'ltr' }}>
             {media && !say ? <MediaView media={media} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} /> : null}

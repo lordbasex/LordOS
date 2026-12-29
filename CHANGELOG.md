@@ -35,6 +35,44 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Make It Smaller,** in the menu of a closed safe: a new one beside it with the same password and keys, as long as what it holds, and every file compared. The old one is only read, and
     only the person deletes it. Cancel, a sleep or a sign-out stops it at any moment, and nothing half made is left.
 
+- **Programs ask once to share the screen.** The first time Google Chrome, or another Linux program, wants to share the screen, LordOS asks only about the program:
+  "Allow Google Chrome to share your screen?", yes or no, with its name and icon. After that the person only chooses what to show.
+  - **The whole name.** The question and the chooser say "OBS Studio", and the menu bar no longer calls OBS "Studio" (it says "OBS"). A web app has its own name and icon there.
+  - **One click to choose.** "Which screen do you want to show?", with a picture of each: a click shares it, with no second button. Two monitors side by side are called left and right.
+    A click in the first moments isn't taken, because it was meant for what was under it, and the list stays still while it is open. A program that asks for several things at once keeps the Share button.
+  - **"Don't allow" is kept, and said.** The program is refused from then on, also its screenshots, however it was started, and what it was sharing ends. A notice says why it can't share, with a button to change it.
+    If the answer can't be written down, it holds until the session ends and that is said.
+  - **Only you answer.** Someone connected from another computer sees the question and can't answer it, nor can an AI agent. With the session locked every request is refused. A program that insists after
+    three cancelled choosers in a minute waits a minute, and a notice says so. One that takes its own request away and asks again at once waits two seconds, without making the others wait.
+  - **Settings → Privacy, Screen Recording,** lists those programs: Choose each time, or Don't allow.
+  - **Which program it is, for sure.** LordOS keeps a handle of the very process it started from the Dock, the launcher or a link, and compares it with the one the session bus names. Chrome was
+    "an unknown program" until now because it leaves the place LordOS knew it by. One started from a terminal, one with an entry in the home folder and one that is a script (Python apps, Steam)
+    are still unknown: each request shows the chooser with its warning, and no permission is kept for them. A Flatpak app is known by its sandbox.
+  - **What it isn't.** Allowing never shows anything by itself, the chooser is always there. The limits, such as a program that changed Chrome's own files in the home folder, are in docs/LINUX-APP-PERMISSIONS.md.
+  - Tried with Google Chrome 159 in a virtual machine with two monitors: opened from the Dock and from a terminal, refused while it shared, its file replaced while it ran, a second Chrome started with
+    debugging options, and a monitor plugged in and out during a share. Also with Chromium 156, Firefox ESR 153 and OBS Studio 30.2, a viewer of the remote desktop that clicks Allow, three cancelled choosers, and the screen locked with the question up. Not tried on a Raspberry Pi, nor with Zoom.
+  - Tests: `build/launchid-test`, `build/castperm-test`, `build/portal-cast-test`, `build/portal-id-test` (real processes over a private bus, and a thousand requests), `build/portal-away-test` (around a lock, a console and a user switch), `build/castsm-test`, `build/viewerinput-test`,
+    `tests/screencast_browser.py` (a real Chrome, fourteen cases), `tests/screencast_model_test.mjs`, `tests/screencast_scene.mjs`, `tests/privacy_model_test.mjs`.
+
+### Changed
+
+- **Settings: one menu for the pages inside a section** (docs/SETTINGS-MENUS.md). Each section with pages of its own showed them in its own way: a column
+  for Hands, "‹ Artificial intelligence" over the other pages of AI, and Privacy with all its sections one under another. Now it is one menu, like the
+  Store's: named groups, an icon per row, a count or a word at the end, and a dot for what is in use.
+  - **Privacy** has a row per thing an app can reach, such as Screen, Camera, Microphone, Files and folders or Network, with how many apps each one lists; the
+    camera's and the microphone's have an orange dot while something uses them. What each app is allowed and how it is saved are the same as before.
+  - **Artificial intelligence** has Writing, Sentinela, what Alma can do, and Hands' pages, in one menu. Hands' rows stay out of an AI agent's reach, by mouse
+    and by keyboard, whatever the window's width; it reads none of them.
+  - **Cloud** has a row per account, with its colour and its state, and three for all of them: On this computer, Speed and pauses, and Service and rclone. **Network** has
+    Wi-Fi with the network it is on, a row per cable or bridge, and VPN; Wi-Fi's own address and settings are under its networks. **Sharing** is split in Remote
+    desktop, Terminal and Files, with a green dot on what is turned on and how many are connected. The mouse's back button works in the three.
+  - **The main column** has its icons in one colour and a name over each of its four groups. The icons are LordOS's own (`assets/symbols`, 67).
+  - **With the keyboard:** Tab goes to the menu once, ↑ ↓ Home End move, Enter opens, and Escape in a page goes back to the menu. In a narrow window the menu
+    is the section's first page, with "‹" to go back to it. The mouse's back button goes through the rows visited.
+  - **Notices, buttons and Settings' search open the exact row:** "Blocklists…" in the menu bar opens Privacy › Blocklists, and searching for "camera" opens Privacy
+    › Camera. "Folder sharing is paused" opens Sharing › Shared folders, and a blocked address, Who can connect.
+  - **Settings opens at 1000 × 700** when the display has room (it was 880 × 600). A size that the person left is kept.
+
 ### Fixed
 
 - **The Dock no longer shows up on the other monitor.** With two monitors side by side, the Dock on the edge between them and a window full screen, the whole Dock
@@ -56,6 +94,22 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **A click on an app that is deactivated or not installed always gets an answer,** a short text on the screen when the Store's notifications are
   denied, without banners or under Do Not Disturb. Before, nothing happened.
   - Tests of these three: `tests/updates_test.mjs`, `tests/alarms_ring_scene.mjs`, `tests/optional_apps_scene.mjs`.
+- **Sharing the screen from Google Chrome or Chromium asks once.** In a call (Google Meet, for example), LordOS's chooser opened twice for one share of the
+  screen, and three times when Chrome's own dialog passed by its Window tab.
+  - **Why.** Chrome shares once to show a preview in its dialog, closes it when Share is pressed and asks again a moment later. LordOS already remembered the choice for such a
+    second request, but only for an app it can verify, and Chrome moves its main process out of the place LordOS verifies it by, so for LordOS it is an unknown program.
+  - **What changed.** What the person chose is remembered for a few seconds and only once for a program LordOS can't verify too: only for the same connection of that program to the session bus, only for the
+    same screen or window, for 30 seconds from the choice and at most 5 once the preview is closed. Another program can't use it. Stop, a lock, a user switch and the program leaving
+    forget it, "No screen capture" is checked first, and the indicator shows the share as always.
+  - **The same times for every program.** An app LordOS can verify (a Flatpak browser, OBS) had 10 seconds from the choice; it now has the same 30, and at most 5 once it
+    closes that share.
+  - **What still asks.** Each of the tabs of Chrome's dialog that is opened (Window, Entire Screen) and "Choose a different screen" ask, because there is something else to choose; and
+    Share asks again when more than 30 seconds went by.
+  - Tests: `build/castsm-test`, `build/portal-cast-test`; with a real browser in a headless session of its own, `tests/screencast_browser.py`.
+- **LordOS's own tests can't reach the desktop they are run on.** Started by hand without a private session bus, a test's requests (a screen share, a file dialog, notifications)
+  went to the running desktop. The tests that speak on a session bus now start one of their own whatever they are given; the tools that need the bus they are given stop at once when it is the
+  session's or a desktop already serves it; what needs a real session runs only in a virtual machine; and `make` and `tests/run_suites.sh` drop the session from the environment. Nothing turns it
+  off (`tests/privbus.h`, `tests/privbus.sh`); `tests/privbus_test.sh` checks each one against a stand-in for the desktop, and that no new test comes without it.
 - **A newer kernel no longer stops updates on a computer with LordOS Studio's camera.** The camera that Linux apps see uses Debian's
   `v4l2loopback-dkms`, which is built again for each kernel. Debian 13's version builds up to Linux 6.15 but not on 6.16 or later. Installing
   Debian's backports kernel (7.3 now) ended half done, and then no update could be installed. This affected every version of
@@ -102,6 +156,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   root's and nobody else can open it. It is still there with the hidden items. Only at the top of a safe, and only when it is root's: a folder of your own with that name is
   shown, and so is the one of any other disk (`apps/files/lostfound.js`; tests in `safes_files_scene`).
 
+- **Settings → Privacy with an Android app that had asked for the camera** didn't open: its page failed. It shows the app's row now.
+- **"Mode" in Privacy's network access** left its text one letter wide in a small window. Its buttons go under the text now.
+- **Passwords: the link from a kept VPN password to Settings** opened no page. It opens Network › VPN.
 - **Half a second after a window opens, what moves no longer skips frames.** A video or an animation could stop for an instant then, more on a slow
   computer: a frame came 47 ms late in one of eight tries on a test computer. LordOS was noting down where the window was and what was open, and told
   some 90 parts of the desktop (the menus, the cube, the keyboard, the widgets…) that the settings had changed, though none of them shows either. Now they aren't told.

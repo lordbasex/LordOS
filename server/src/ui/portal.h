@@ -11,6 +11,8 @@ int  portal_start(void);                /* after dropping privileges; 0 if it ow
 int  portal_fd(void);                   /* for poll; -1 if absent */
 int  portal_wants_write(void);          /* there are unsent messages (POLLOUT) */
 void portal_dispatch(void);
+void portal_tick(void);                 /* the main loop, after portal_dispatch: requests that wait to know who asks */
+double portal_timeout(void);            /* ms until portal_tick has work, -1 none */
 /* The answer to a file dialog: n paths, or 0 if it was cancelled. */
 void portal_file_chosen(int id, const char *const *paths, int n);
 /* The shell's answer to an OpenURI request (lord.portal.opened): 0 opened, 1 cancelled, 2 refused. */
@@ -48,6 +50,10 @@ int  portal_shortcuts_forget(const char *app);
 /* ScreenCast. From the shell: the person's picks in the chooser (n = 0: Cancel), the indicator on screen, its Stop, and a
  * picture of a source for the chooser while it is up (a media id, 0 none). */
 void portal_cast_chosen(int id, const CastSource *src, int n);
+/* The answer to the first question about a program ("first" in the event): kept; allow lets the same request go on to the
+ * chooser, deny ends it. portal_cast_perm: app's "screen" permission changed in Settings: a refused one stops sharing now. */
+int  portal_cast_allow(int id, int allow);     /* 1, or 0 when the answer couldn't be saved (it holds until the session ends) */
+void portal_cast_perm(const char *app);
 void portal_cast_shown(int id);
 void portal_cast_stop(int id);
 int  portal_cast_thumb(int id, const CastSource *src);

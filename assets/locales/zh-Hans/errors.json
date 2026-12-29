@@ -1044,6 +1044,7 @@
   "theme.notAllowed": "社区主题无法使用 {call}",
   "theme.noHost": "缺少桌面风格的 LordOS 部分",
   "hands.refused": "只有你本人可以执行此操作：AI 代理的输入永远不行",
+  "portal.viewer": "只有在这台电脑前的人才能回答，远程连接不行",
   "install.diskTooManyParts": "此磁盘的分区过多，安装程序无法列出",
   "install.warningNotAcknowledged": "磁盘的警告已变化或未全部阅读：请重新搜索磁盘并逐条阅读",
   "cloud.parentDown": "正在等待此加密文件夹所在的账户。",

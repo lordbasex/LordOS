@@ -1044,6 +1044,7 @@
   "theme.notAllowed": "社群主題無法使用 {call}",
   "theme.noHost": "缺少桌面風格的 LordOS 部分",
   "hands.refused": "只有你本人可以執行此操作：AI 代理的輸入永遠不行",
+  "portal.viewer": "只有在這部電腦前的人才能回答，遠端連線不行",
   "install.diskTooManyParts": "此磁碟的分割區過多，安裝程式無法列出",
   "install.warningNotAcknowledged": "磁碟的警告已變更或未全部閱讀：請重新搜尋磁碟並逐條閱讀",
   "cloud.parentDown": "正在等待這個加密資料夾所在的帳號。",

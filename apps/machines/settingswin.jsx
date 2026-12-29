@@ -859,7 +859,7 @@ function Input() {
     <Section>
       <Row label={tr('machines.set.input.release')} value="❖Esc" note={tr('machines.set.input.releaseNote')} />
       <Row label={tr('machines.set.input.shortcuts')} value={tr(`machines.set.input.perm.${st === 'allow' ? 'allow' : st === 'deny' ? 'deny' : 'ask'}`)} note={tr('machines.set.input.shortcutsNote')}>
-        <View style={{ alignSelf: 'flex-start' }}><Btn label={tr('machines.set.input.privacy')} onClick={() => wm.open('settings', { args: { section: 'privacy', nonce: Date.now() } })} /></View>
+        <View style={{ alignSelf: 'flex-start' }}><Btn label={tr('machines.set.input.privacy')} onClick={() => wm.open('settings', { args: { section: 'privacy', page: 'shortcuts', nonce: Date.now() } })} /></View>
       </Row>
       <Row label={tr('machines.set.input.mouse')} last note={tr('machines.set.input.mouseNote')} />
     </Section>

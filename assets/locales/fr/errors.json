@@ -1045,6 +1045,7 @@
   "theme.notAllowed": "{call} n'est pas disponible pour les thèmes de la communauté",
   "theme.noHost": "La partie LordOS du style de bureau est manquante",
   "hands.refused": "Vous seul pouvez faire cela : jamais la saisie d'un agent d'IA",
+  "portal.viewer": "Seule une personne devant l’ordinateur peut répondre à cette question, pas une connexion à distance",
   "install.diskTooManyParts": "Ce disque a trop de partitions pour que l’installateur puisse les lister",
   "install.warningNotAcknowledged": "Les avertissements du disque ont changé ou n'ont pas tous été lus : recherchez à nouveau les disques et lisez chacun d'eux",
   "cloud.parentDown": "En attente du compte qui contient ce dossier chiffré.",

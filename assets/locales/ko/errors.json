@@ -1044,6 +1044,7 @@
   "theme.notAllowed": "{call}은(는) 커뮤니티 테마에서 사용할 수 없습니다",
   "theme.noHost": "데스크톱 스타일의 LordOS 부분이 없습니다",
   "hands.refused": "이 작업은 본인만 할 수 있습니다. AI 에이전트의 입력으로는 할 수 없습니다",
+  "portal.viewer": "이 질문에는 이 컴퓨터 앞에 있는 사람만 답할 수 있습니다. 원격 연결로는 답할 수 없습니다",
   "install.diskTooManyParts": "이 디스크는 파티션이 너무 많아 설치 프로그램이 표시할 수 없습니다",
   "install.warningNotAcknowledged": "디스크 경고가 바뀌었거나 모두 읽지 않았습니다: 디스크를 다시 찾고 하나씩 읽으세요",
   "cloud.parentDown": "이 암호화된 폴더가 있는 계정을 기다리는 중입니다.",

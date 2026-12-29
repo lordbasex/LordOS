@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { privacyApps, permChoices } = await import(path.join(here, '../../apps/settings/privacymodel.js'));
+const { privacyApps, permChoices, rowChoices, isLinuxScreen } = await import(path.join(here, '../../apps/settings/privacymodel.js'));
 
 let n = 0, bad = 0;
 const eq = (name, got, want) => {
@@ -35,6 +35,13 @@ eq('nothing: nothing', privacyApps('screen'), []);
 eq('a permission that starts allowed: Allow or Don\'t Allow', permChoices('allow'), ['allow', 'deny']);
 eq('any other: Allow, Ask, Don\'t Allow', permChoices('ask'), ['allow', 'ask', 'deny']);
 eq('no answer: the three', permChoices(undefined), ['allow', 'ask', 'deny']);
+
+const each = [['allow', 'privacy.eachTime'], ['deny', 'privacy.deny']];
+eq('a Linux program sharing the screen: choose each time, or no', rowChoices('desktop:google-chrome', 'screen', 'ask'), each);
+eq('a Flatpak app too', rowChoices('flatpak:org.mozilla.firefox', 'screen'), each);
+eq('a LordOS app keeps its three', rowChoices('photos', 'screen', 'ask').map(([k]) => k), ['allow', 'ask', 'deny']);
+eq('another permission keeps its three', rowChoices('desktop:google-chrome', 'shortcuts').map(([k]) => k), ['allow', 'ask', 'deny']);
+eq('no other identity is one', ['program:/usr/bin/x', 'desktop:', 'desktop:../x', 'desktop:a/b', '', null].filter((id) => isLinuxScreen(id, 'screen')), []);
 
 console.log(bad ? `privacy-model: ${bad} of ${n} failed` : `privacy-model: ${n} checks passed`);
 process.exit(bad ? 1 : 0);

@@ -35,14 +35,15 @@ export function Icon({ size }) { return <MonitorIcon size={size} />; }
 // Series colors (TangoOS's)
 export const C = { mem: '#8b5cf6', system: '#5b4bc4', cache: '#c4b5fd', rx: '#22c55e', tx: '#f97316', read: '#2f7cf6', write: '#ec4899' };
 
-// Settings → Privacy → Monitor (the page belongs to another module: registered if it exists).
-if (typeof sdk.registerPrivacySection === 'function') sdk.registerPrivacySection({ id: 'monitor', order: 10, Component: MonitorPrivacy });
+// Settings → Privacy → Network activity (the page belongs to another module: registered if it exists). row: the row of
+// that page's menu that draws it (sdk/privacy.js registerPrivacySection).
+if (typeof sdk.registerPrivacySection === 'function') sdk.registerPrivacySection({ id: 'monitor', row: 'activity', order: 10, Component: MonitorPrivacy });
 // … and "App network": trusted and restricted apps (lord.fw, docs/FIREWALL.md)
-if (typeof sdk.registerPrivacySection === 'function') sdk.registerPrivacySection({ id: 'firewall', order: 11, Component: FirewallPrivacy });
+if (typeof sdk.registerPrivacySection === 'function') sdk.registerPrivacySection({ id: 'firewall', row: 'network', order: 11, Component: FirewallPrivacy });
 // … and the rules of each app: domains, addresses and networks, with the app's default
-if (typeof sdk.registerPrivacySection === 'function') sdk.registerPrivacySection({ id: 'fwrules', order: 12, Component: FirewallRulesPrivacy });
+if (typeof sdk.registerPrivacySection === 'function') sdk.registerPrivacySection({ id: 'fwrules', row: 'rules', order: 12, Component: FirewallRulesPrivacy });
 // … and (0.8.5) the subscribed blocklists (docs/FIREWALL.md, "Blocklists")
-if (typeof sdk.registerPrivacySection === 'function') sdk.registerPrivacySection({ id: 'blocklists', order: 13, Component: BlocklistsPrivacy });
+if (typeof sdk.registerPrivacySection === 'function') sdk.registerPrivacySection({ id: 'blocklists', row: 'blocklists', order: 13, Component: BlocklistsPrivacy });
 
 // ---- formats ----
 export const fmt = {

@@ -340,6 +340,9 @@ and the shell's.
 - **Apps that want Tab** call `e.preventDefault()` in their key handler: the Terminal (the shell completes), the Text
   Editor (it indents), a virtual machine's screen and console, the remote desktop, the Databases completion list, the
   Imager's own focus and the Overview do. Tab moves the focus only after every listener had the key.
+- **A menu of rows that is one Tab stop** (`SettingsMenu`, docs/SETTINGS-MENUS.md): the row the keys are on is `focusable`, the
+  others `focusable="keys"`: `focusTo` (sdk/focus.js) and a press reach them, Tab goes past them. The focus is the row's own, so
+  what an AI agent's key may do is asked of that row. ↑ ↓ Home End move, Enter and Space open.
 - **Lists and tables** (`List`, `Table` in `sdk/lists.jsx`, 0.8.8.8): one Tab stop, and a press on a row gives it
   the keys too, without the ring (`focusOnPress`). ↑ ↓, Home, End, Page Up and Page Down choose a row; with
   `multiple`, Shift and a move or a press extend a range from the anchor, Ctrl (⌘) and a press toggle a row, Ctrl and
@@ -418,4 +421,6 @@ Check every pass on the VM with:
 
 ## Pending (engine)
 
-- No vector icon set: icons are font glyphs (see above).
+- Most icons are font glyphs (see above). LordOS's own one-colour set, `assets/symbols/<name>-symbolic.svg` (24 × 24, line 1.8,
+  round ends), is drawn by lord-media with the colour asked for: `SymbolIcon` in `sdk/settingsmenu.jsx`. Settings' menus use it
+  (docs/SETTINGS-MENUS.md); the rest of the desktop can move to it.

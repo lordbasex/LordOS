@@ -1044,6 +1044,7 @@
   "theme.notAllowed": "{call} không dùng được cho chủ đề cộng đồng",
   "theme.noHost": "Thiếu phần LordOS của kiểu màn hình nền",
   "hands.refused": "Chỉ bạn mới làm được việc này: không bao giờ là thao tác của tác tử AI",
+  "portal.viewer": "Chỉ người đang ngồi tại chính máy tính này mới trả lời được, không phải qua kết nối từ xa",
   "install.diskTooManyParts": "Ổ đĩa này có quá nhiều phân vùng để trình cài đặt liệt kê",
   "install.warningNotAcknowledged": "Cảnh báo của ổ đĩa đã thay đổi hoặc chưa được đọc hết: hãy tìm ổ đĩa lại và đọc từng cảnh báo",
   "cloud.parentDown": "Đang chờ tài khoản chứa thư mục mã hóa này.",

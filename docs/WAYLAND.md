@@ -1617,13 +1617,28 @@ sandboxed helper `lord-screencast`, the only binary that links `libpipewire-0.3`
   whose Linux build asks for RemoteDesktop and ScreenCast together finds no portal for it, so it never calls
   `CreateSession` and LordOS never shows the chooser: what such a host sends is its own fallback. Checked on VM 127:
   `AvailableSourceTypes` reads 3 and `RemoteDesktop.AvailableDeviceTypes` is an unknown interface.
-- **The chooser** (`sdk/screencast.jsx`, `sdk/screencastmodel.js`): `Start` asks the bus which process called
-  (`GetConnectionUnixProcessID`, the socket's credentials), and the system layer shows the app's name (only an
-  identity LordOS verified: the app id of its launcher's scope, `appid_of_pid`; a process it can't tell is "An unknown
+- **The first question** (0.8.10.6, in development; `server/src/sec/castperm.h`, docs/LINUX-APP-PERMISSIONS.md). A program LordOS can tell
+  is asked about once: "Allow Google Chrome to share your screen?", with no list and no picture (`portal-cast` with `first`, answered by
+  `lord.portal.castAllow`, the person's only). The answer is the permission `screen` of `desktop:<id>` or `flatpak:<id>` in `permisos.json`,
+  changed in Settings → Privacy. Yes only opens the chooser below, every time. No answers the program at once, ends what it shares, covers
+  its screenshots, and is said in a notice (`portal-cast-refused`). A no also reaches the same program started another way: by the program
+  of the refused app's entry, and by the files its Debian package brought (`dpkg_brought`). One that can't be written down holds until the session ends, and says so.
+- **Who may answer** (0.8.10.6, in development): the person at the computer. `lord.portal.castAllow`, a choice in `cast`, `shot` and `color` are refused to an agent
+  (`HANDS_GUARD`) and to a remote viewer (`portal.viewer`; `server/src/sec/viewerinput.h`), who may only cancel; `lord.portal.castMay()` says it beforehand, so that the
+  chooser stays up and tells why. A click counts after 600 ms on screen without another (`castGuardOk`). Locked or away, `Start` and a screenshot get response 2
+  at once, and a chooser that was up closes. After three cancelled choosers in a minute the program gets response 1 with nothing on screen for a minute, said once
+  (`CsInsist` in `castsm.h`; `portal-cast-refused` with `many`). A program that closes its own request while its chooser is up waits by itself, by process (`csm_insist_closed`: 2 s, a minute the third time).
+  A console asked for with Ctrl+Alt+Fn makes the session "away" when the monitor goes (`RP_UNDISPLAY`), not before. When `dpkg`'s lists have to be read to answer, a thread does it and the request waits (`castperm_ready`, `portal_tick`).
+- **Which program** (`server/src/sec/launchid.h`): the app of its launcher's scope or, since 0.8.10.6 (in development), the very process
+  the launcher started, kept as a pidfd and compared with the bus's (`GetConnectionCredentials`, `ProcessFD`). So Chrome, which leaves its scope, has its name.
+  A scope names a Flatpak app or a LordOS web app; any other program is told apart by its process or is "An unknown program". The pidfd is checked before and after the scope is read.
+- **The chooser** (`sdk/screencast.jsx`, `sdk/screencastmodel.js`): `Start` asks the bus which process called, and the system layer shows the
+  app's name (only an identity LordOS verified, as above; a process it can't tell is "An unknown
   program" with a warning, never its `/proc/<pid>/comm`, which any process sets), the displays and the open windows
-  (not minimized), each with a picture of it
+  (not minimized; those of the moment it opened, one that closes since stays dimmed), each with a picture of it
   now (`lord.portal.castThumb`, only while that chooser is up; painted in capture mode, so a protected window is
-  black there too). Nothing is shared until the person picks and presses Share; Cancel answers response 1 and the app
+  black there too). Nothing is shared until the person picks: a click on a picture shares it, and Share
+  is there only for a program that asked for several sources; Cancel answers response 1 and the app
   may `Start` again. An app with "no screen capture" (Firewall, `restrict_blocks(FW_R_NO_SCREEN)`) gets response 2
   with no question. It fails closed, as the PipeWire guard does (`csm_gate`): a sender LordOS can't identify also gets
   response 2 while any app with "no screen capture" runs (it may be that app, out of its scope), and the chooser with

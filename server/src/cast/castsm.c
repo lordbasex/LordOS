@@ -220,3 +220,52 @@ int csm_token_drop(CastSm *m, const char *who) {
     }
     return n;
 }
+
+/* ---- a program that insists ---- */
+static int insist_find(const CsInsist *c, const char *who) {
+    for (int i = 0; i < c->n; i++) if (!strcmp(c->o[i].who, who)) return i;
+    return -1;
+}
+
+static void insist_drop(CsInsist *c, int i) { memmove(&c->o[i], &c->o[i + 1], sizeof c->o[0] * (size_t)(--c->n - i)); }
+
+void csm_insist_cancel(CsInsist *c, const char *who, double now) {
+    if (!who || strlen(who) >= CSM_WHO_MAX) return;
+    int i = insist_find(c, who);
+    if (i < 0) {
+        if (c->n == CSM_INSIST_MAX) {       /* one that isn't waiting goes first */
+            int k = 0;
+            while (k < c->n && now < c->o[k].until) k++;
+            insist_drop(c, k < c->n ? k : 0);
+        }
+        i = c->n++;
+        memset(&c->o[i], 0, sizeof c->o[i]);
+        snprintf(c->o[i].who, sizeof c->o[i].who, "%s", who);
+    }
+    CsInsistOne *o = &c->o[i];
+    int n = 0;
+    for (int k = 0; k < o->n; k++) if (now - o->at[k] < CSM_INSIST_MS) o->at[n++] = o->at[k];
+    o->n = n;
+    if (o->n == CSM_INSIST_N - 1) { o->n = 0; o->until = now + CSM_INSIST_MS; o->told = 0; }
+    else o->at[o->n++] = now;
+}
+
+void csm_insist_closed(CsInsist *c, const char *who, double now) {
+    if (!who || !who[0]) return;
+    csm_insist_cancel(c, who, now);
+    int i = insist_find(c, who);
+    if (i < 0) return;
+    if (c->o[i].until < now + CSM_CLOSED_MS) c->o[i].until = now + CSM_CLOSED_MS;
+    c->o[i].told = 1;
+}
+
+void csm_insist_picked(CsInsist *c, const char *who) { int i = who ? insist_find(c, who) : -1; if (i >= 0) insist_drop(c, i); }
+
+int csm_insist_wait(CsInsist *c, const char *who, double now, int *tell) {
+    int i = who ? insist_find(c, who) : -1;
+    *tell = 0;
+    if (i < 0 || !(now < c->o[i].until)) return 0;
+    *tell = !c->o[i].told;
+    c->o[i].told = 1;
+    return 1;
+}

@@ -129,8 +129,8 @@ eq('no ports', forwardedRules(undefined), []);
   eq('an unknown word is not a name', [ifManagerName({ manager: '<b>x' }), ifManagerName({ manager: 'toString' }), ifManagedHint({ manager: '__proto__' })], ['systemd-networkd', 'systemd-networkd', 'systemManaged']);
   const { readFileSync } = await import('node:fs');
   const pane = readFileSync(new URL('../../apps/settings/Network.jsx', import.meta.url), 'utf8');
-  // #350: every manager now has the hand-over button, on the interface's tab and on the Wi-Fi tab for a held radio
-  eq('Settings offers the hand-over for every system interface', /\{sys \? \(\s*<Section title=\{tr\('network\.config'\)\} footer=\{tr\(`network\.\$\{managedHint\(i\)\}`/.test(pane) && !/heldBy/.test(pane), true);
+  // #350: every manager now has the hand-over button, on the interface's page and on the Wi-Fi one for a held radio
+  eq('Settings offers the hand-over for every system interface', /\{sys && under \? null : sys \? \(\s*<Section title=\{tr\('network\.config'\)\} footer=\{tr\(`network\.\$\{managedHint\(i\)\}`/.test(pane) && !/heldBy/.test(pane), true);
   eq('the Wi-Fi tab has the hand-over for a held radio', /if \(held\) \{[\s\S]*?run\(setMsg, 'net-manage', held\.name\)/.test(pane), true);
   for (const l of ['en', 'es', 'pt']) {
     const e = JSON.parse(readFileSync(new URL(`../../assets/locales/${l}/errors.json`, import.meta.url), 'utf8'));

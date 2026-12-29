@@ -1045,6 +1045,7 @@
   "theme.notAllowed": "{call} não está disponível para temas da comunidade",
   "theme.noHost": "Falta a parte do LordOS do estilo de área de trabalho",
   "hands.refused": "Só você pode fazer isto: nunca a entrada de um agente de IA",
+  "portal.viewer": "Isto só pode ser respondido no próprio computador, não por uma conexão remota",
   "install.diskTooManyParts": "Este disco tem partições demais para o instalador listá-las",
   "install.warningNotAcknowledged": "Os avisos do disco mudaram ou não foram todos lidos: procure os discos de novo e leia cada um",
   "cloud.parentDown": "Esperando a conta em que esta pasta criptografada está.",

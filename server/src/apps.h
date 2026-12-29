@@ -43,6 +43,10 @@ void apps_status_icon(const char *name, char *out, size_t n);
 /* Launches the app with that id: only one from the list above, with its Exec line, without arguments
  * from the caller and without a shell. 0 if the process started. A terminal app is refused here. */
 int apps_launch(const char *id);
+/* Told of every program the launcher started itself (not a Flatpak app, nor one in a view of its own): its pidfd, which it
+ * takes over, its desktop id, whether the entry is the system's, the Exec line's program as written and as found. Set by
+ * main.c (sec/launchid.h); NULL: nothing is told. */
+extern void (*apps_on_launched)(int pidfd, const char *id, int system_entry, const char *argv0, const char *prog);
 /* A terminal app (terminal = 1 in the list): nothing is run. Its Exec line is parsed as apps_launch
  * does (field codes removed, no caller arguments, no file) and kept in a one-shot slot
  * (term/termapp.h); token (at least TERMAPP_TOKEN_HEX + 1 bytes) gets the slot's token, which the
@@ -132,6 +136,8 @@ int apps_window_names(const char *desktop_id, const char *app_id);
  * for lord.pkg.ownerOfApp (which package brought it). The id is validated and looked up as the launcher
  * does; the caller never gives a path. 0 if found. */
 int apps_system_file(const char *id, char *out, size_t n);
+/* The program that system entry starts: its Exec line's, found and resolved as the launcher would. 0, or -1. */
+int apps_system_program(const char *id, char *out, size_t n);
 /* lord.apps.launchProfile (approved by the maintainer 2026-11-24): a Chromium-family browser of apps.c's fixed table,
  * from its system .desktop only, with one argv element "--profile-directory=<profile>" built here; profile must
  * pass apps_profile_name_ok and be a key of profile.info_cache in that browser's own Local State (no link, a regular

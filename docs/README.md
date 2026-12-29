@@ -17,6 +17,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [ROADMAP.md](ROADMAP.md) | Milestones, what is done and what comes next |
 | [DESKTOP-PARITY.md](DESKTOP-PARITY.md) | What KDE Plasma and GNOME have that LordOS still lacks, in phases by priority, with what needs approval |
 | [DESIGN.md](DESIGN.md) | Design guide for LordOS apps |
+| [SETTINGS-MENUS.md](SETTINGS-MENUS.md) | One menu, with icons and groups, for the pages inside Settings (Privacy, AI, Cloud, Network, Sharing): the rows, how to add one, AI agents, the tests. In development, for 0.8.10.6 |
 | [LORDOS-BRAND.md](LORDOS-BRAND.md) | Logo, colours, typography and the Alma mascot |
 
 ## Install and build
@@ -75,6 +76,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | Document | What it covers |
 |---|---|
 | [PRIVACY.md](PRIVACY.md) | App isolation, permissions, and what is isolated today |
+| [LINUX-APP-PERMISSIONS.md](LINUX-APP-PERMISSIONS.md) | The first question for the screen, the microphone and the camera of a Linux program: what LordOS can enforce, how the program is told apart, stages (approved, not built yet) |
 | [FIREWALL.md](FIREWALL.md) | Per-app firewall, restrictions, domain rules and blocklists (0.8.5) |
 | [SIGNING.md](SIGNING.md) | Package signing, trust levels and release signing |
 | [IMMUTABLE.md](IMMUTABLE.md) | Design study: an immutable edition with A/B system images (0.8.2, experimental prototype) |

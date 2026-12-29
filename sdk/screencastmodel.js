@@ -11,7 +11,11 @@
 //   castSources(picked, choices, frameOf)  what lord.portal.cast gets, in the order picked: { display } for a screen,
 //                                          { node, also } for a window (frameOf(id) → { node, also }); a window whose
 //                                          frame is gone meanwhile is left out, so it can't share something else
+//   castOneClick(req)                      a click on a picture shares it at once: one source asked for, not a screenshot
+//   castScreenLabel(screens, index)        'whole' the only display, 'left' or 'right' of two side by side, else '' (its own name)
 //   castAskerName(who, { linux, flatpak }) the asking app's name from lord-server's verified identity
+//   castGuardOk(shown, prev, press)        whether a click may answer: CAST_GUARD_MS in sight and with no other click before it
+//   castNoticeDue(said, who, now)          whether the notice about a refused app is due (CAST_SAID_MS each), and keeps it in said
 //   castWindowOf(choice, windows)          the live window of a choice (for its app's name)
 
 export const CAST_MAX = 4;              // CAST_MAX_STREAMS in server/src/cast/castproto.h
@@ -55,6 +59,33 @@ export function castChoices(req, displays, windows) {
   const screens = !req?.monitor ? [] : (displays || []).map((d, index) => ({ key: `d:${d.id}`, display: d.id, name: d.name || '', index }));
   const list = !req?.window ? [] : (windows || []).filter((w) => w && w.id && !w.minimized && !String(w.instance || '').includes('overlay'));
   return { screens, windows: list.slice().reverse().map((w) => ({ key: `w:${w.id}`, id: w.id, title: w.title || '', app: w.app || '' })) };
+}
+
+export const castOneClick = (req) => !!req && !req.multiple && !req.shot;
+// A click counts when the question or the chooser had been in sight, and no other click had come, for this long before it:
+// one of a row of quick clicks was meant for what was under it. shown: when it was drawn (Infinity: not yet); prev and press:
+// the press before and this click's own.
+export const CAST_GUARD_MS = 600;
+export const castGuardOk = (shown, prev, press) => press - Math.max(shown, prev) >= CAST_GUARD_MS;
+
+// A program that was refused asks again and again (Chrome with every tab of its dialog): one notice in this long, for each.
+export const CAST_SAID_MS = 15000;
+export function castNoticeDue(said, who, now) {
+  for (const [k, at] of said) if (now - at >= CAST_SAID_MS) said.delete(k);
+  if (said.has(who)) return false;
+  if (said.size >= 64) said.delete(said.keys().next().value);
+  said.set(who, now);
+  return true;
+}
+
+export function castScreenLabel(displays, index) {
+  const list = displays || [];
+  if (list.length === 1) return 'whole';
+  if (list.length !== 2 || !list[index]) return '';
+  const a = list[index], b = list[1 - index];
+  const over = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  if (!(over > 0)) return '';                                  // one above the other
+  return a.x + a.w <= b.x ? 'left' : b.x + b.w <= a.x ? 'right' : '';
 }
 
 export function castToggle(picked, key, multiple) {

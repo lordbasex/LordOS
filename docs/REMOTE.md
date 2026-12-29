@@ -14,7 +14,7 @@ The port is **5673**, which spells "LORD" on a phone keypad.
   background.
 - **If the session was already open:** it's resumed (including one somebody left on the monitor
   before switching users).
-- **It's off by default.** It's turned on and off in Settings → Sharing → «Remote Desktop», as on
+- **It's off by default.** It's turned on and off in Settings → Sharing → Remote desktop → Access, as on
   popular desktop systems.
 - **Video:** the screen arrives as WebRTC video with sound, and still areas are then made sharp
   with lossless PNG tiles. It is the only way: a browser without WebRTC gets a page that says so,
@@ -812,7 +812,7 @@ the internet, use a VPN instead of opening the port.
 
 ## Root over SSH (advanced, 0.8.5)
 
-Off by default. Settings → Sharing → **Advanced: root over SSH** offers three modes: **Off** (the shipped
+Off by default. Settings → Sharing → Administrator → **Advanced: root over SSH** offers three modes: **Off** (the shipped
 `10-lordos.conf` keeps `PermitRootLogin no`), **Keys only** (`PermitRootLogin prohibit-password`) and
 **Key or password** (`PermitRootLogin yes`), written as `/etc/ssh/sshd_config.d/05-lordos-root.conf`
 (sshd keeps the first value it reads, and 05 comes first), checked with `sshd -t` and reloaded. Root's

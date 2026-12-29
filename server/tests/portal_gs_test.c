@@ -43,6 +43,13 @@ void cast_end(int id) { (void)id; }
 int cast_remote(int id, uint32_t req) { (void)id; (void)req; return -1; }
 void cast_shown(int id) { (void)id; }
 int cast_thumb(const CastSource *src, int max) { (void)src; (void)max; return 0; }
+/* a Linux program's own yes or no (sec/castperm.h), not under test here */
+int castperm_tell(int pid, int pidfd, const char *scope, char *out, size_t n) { (void)pid; (void)pidfd; (void)scope; if (n) out[0] = 0; return 0; }
+int castperm_get(const char *who) { (void)who; return 0; }
+int castperm_any_no(void) { return 0; }
+int castperm_ready(void) { return 1; }
+int castperm_set(const char *who, int state) { (void)who; (void)state; return 0; }
+int castperm_denied(const char *who, int sure, int pid, char *out, size_t n) { (void)who; (void)sure; (void)pid; if (n) out[0] = 0; return 0; }
 /* lending to Flatpak apps (fplend.c, its own tests): nobody here is one */
 int fplend_lend(unsigned pid, const char *path, int kind, char *out, size_t n) { (void)pid; (void)path; (void)kind; (void)out; (void)n; return 1; }
 /* the Screenshot portal's pictures (portalshot.c; tests/portal_cast_test.c covers the portal's side) */
