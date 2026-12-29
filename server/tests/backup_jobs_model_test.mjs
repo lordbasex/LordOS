@@ -174,7 +174,7 @@ eq('the whole fixture in turn: each problem once', (() => { const t = session([.
 
 // "Copy now"
 const ask = (a) => (m, prev) => askedFor(m, prev, a);
-// the phases that aren't copying, Stop, and what was stopped (docs/BACKUP-JOBS.md 16.6)
+// the phases that aren't copying, Stop, and what was stopped (docs/SYSTEM.md "On-disk layout")
 {
   const c = structuredClone(cases.busy), mine = c.status.jobs.flatMap((j) => j.dests).find((d) => d.state === 'running');
   const see = (more, own) => { Object.assign(mine.progress, more); Object.assign(mine, own); return backupView(c.status, c.config, { now: NOW }); };

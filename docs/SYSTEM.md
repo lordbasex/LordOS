@@ -470,7 +470,8 @@ The pictures are of 0.8.10.4, before the jobs.
 <destination>/LordOS-Backups/<host>-<user>/            the first job; each other one in <host>-<user>~<job id>/, with a job.json
 ├── 2026-10-17-235656/        a snapshot: the whole home folder, as it was
 ├── 2026-10-18-001432/        what did not change is a hard link to the previous one
-├── .inprogress-<stamp>/      the run in progress (renamed when it finishes)
+├── .inprogress-<stamp>/      the run in progress, or one that was interrupted: at most one (renamed when it finishes)
+├── .deleting-<stamp>/        what is being deleted, or waits for it: in no list, and gone after the next backup
 └── encryption.json           only if the destination is encrypted: salt and key check
 ```
 
@@ -492,9 +493,19 @@ The pictures are of 0.8.10.4, before the jobs.
   Each file is first written to `<name>.bkpart~` and renamed, so a final name is always a complete
   file. A file with holes has its size before its data, so it is put on the disk (`fsync`) before its final name; without that, after a
   power cut the next run would take one full of zeros for complete.
-- **Interrupted runs** (power off, unplugged disk, "Stop"): the next run uses the leftover
-  `.inprogress` as another link source (what was already copied is not copied again) and then
-  deletes it. A file that changes while being copied is copied again (up to 3 times).
+- **Interrupted runs** (power off, unplugged disk, "Stop"): the next run **goes on in the same folder**, under its own name: what is
+  there and hasn't changed stays, what changed is copied again, and what is no longer in the home, or is excluded now, is taken out. So stops never leave
+  more than one folder, and a start after ten of them is no longer than after one. (Until 0.8.10.5 it was a source of links that was
+  then deleted: each stop and start left another tree of links.) What somebody else could have put in that folder is never written through: a
+  folder that is a link is replaced, and a file is never opened to write under a name that exists. A file that changes while being copied is
+  copied again (up to 3 times).
+- **What is old goes after the copy**, never before it: leftovers of other runs only change their name to `.deleting-…` at the start,
+  and are deleted once the new backup is made. The one exception is a disk without room, where they are the first to go.
+- **Stop and Pause answer at each file**, and at each megabyte of a large one, in every phase of a run: looking at the disk, counting, copying, waiting for the
+  disk to save, deleting what is old (`progress.phase` in the status: `start`, `count`, `copy`, `save`, `clean`; `progress.stopping` and each
+  destination's `stopping`). A run that is stopped while it deletes what is old is a good backup: it was made already. Two things can't be
+  cut: one call that the disk is slow to answer, and the last `syncfs`, and the window says so. A backup that the person
+  stopped isn't due until its next time, counted from the stop, also after starting the computer again (`stopped` in `backup-state.json`).
 - **Symbolic links** are stored as links (their text) and never followed. The walk uses `lstat`
   and opens with `O_NOFOLLOW`; it does not cross into other filesystems (a disk mounted inside the
   home folder) and skips fifos, sockets and devices.

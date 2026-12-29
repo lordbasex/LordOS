@@ -6,7 +6,7 @@
 cd "$(dirname "$0")/.." || exit 1
 command -v bwrap >/dev/null && [ -x build/lordos-backup ] || { echo "skipped: needs bwrap and build/lordos-backup"; exit 77; }
 make -s build/slowcalls-preload.so || exit 1
-exec bwrap --dev-bind / / --tmpfs /run --tmpfs /media --dir /media/scene/Respaldo --size $((512 << 20)) --tmpfs /media/scene/Respaldo \
-    --unsetenv LORDOS_SESSIOND --unsetenv DBUS_SESSION_BUS_ADDRESS --unsetenv XDG_RUNTIME_DIR --setenv SUDO_USER scene --setenv SCENE_DISKS Respaldo \
+exec bwrap --dev-bind / / --tmpfs /run --tmpfs /media --dir /media/scene/Respaldo --size $((3 << 30)) --tmpfs /media/scene/Respaldo \
+    --unsetenv LORDOS_SESSIOND --unsetenv DBUS_SESSION_BUS_ADDRESS --unsetenv XDG_RUNTIME_DIR --setenv SUDO_USER scene --setenv USER scene --setenv SCENE_DISKS Respaldo \
     --setenv SCENE_SIZE "${SCENE_SIZE:-1300x860}" --setenv SCENE_TIMEOUT "${SCENE_TIMEOUT:-400}" --setenv SCENE_WAIT "${SCENE_WAIT:-390}" --setenv SCENE_PRELOAD build/slowcalls-preload.so \
     sh tests/app_scene_headless.sh backup_stop_scene "$@"

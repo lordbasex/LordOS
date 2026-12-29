@@ -5,6 +5,7 @@
 // backupjobsmodel.js (backupView, which gives this one when there is only one).
 //
 //   backupItemState(settings, status, appThere)   { shown, mode: 'idle'|'running'|'paused'|'busy'|'error', badge, motion, pct }
+//   isCopying(status or destination)             its percentage means something: not while it counts, cleans or saves
 //   phaseOf(status or destination)               what a backup is doing besides copying: 'checking' (its disk, before it begins),
 //                                                'counting', 'cleaning', 'saving', or 'stopping' once Stop was pressed; else null
 //   backupMenu(status)                            { lines: [{ key, vars, when? }], action: { kind: 'now'|'stop', disabled } }
@@ -34,6 +35,8 @@ export function phaseOf(x) {
   if (x.stopping || p.stopping) return 'stopping';
   return x.state === 'running' ? PHASES[p.phase] || null : null;
 }
+// Whether it is copying, so that how much of it is done means something (also while it is paused)
+export const isCopying = (x) => !PHASES[((x && x.progress) || {}).phase];
 // The person stopped the last one, and there has been no good one since
 export const wasStopped = (x) => !!x && !!x.last && x.last.ok === -1 && num(x.last.when) > num(x.lastOk);
 
@@ -85,7 +88,7 @@ export function backupMenu(st) {
   const phase = phaseOf(st);
   if (phase === 'stopping') {
     lines.push({ key: 'backup.card.stopping' });
-    if ((st.progress || {}).phase === 'save') lines.push({ key: 'backup.card.stoppingSave' });
+    if ((st.progress || {}).phase === 'save') lines.push({ key: 'backup.card.saving' });
     return { lines, action: { kind: 'stop', disabled: true } };
   }
   if (state === 'running' || state === 'paused') {

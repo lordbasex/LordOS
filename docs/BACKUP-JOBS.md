@@ -598,6 +598,20 @@ made with.
   had the disk could have changed it. An encrypted one brings `encrypt` and `sealed` with it.
 - Two computers with one disk see each other's. So it is said in full only when a destination has no backups of its own, or began in the
   last day, as a job that was made again has; else it is a line, "Other backups on this disk…".
+- **The same computer installed again, and two with the same name.** The first job's folder is only the computer's and the user's names, and nothing in it says
+  which computer made it. What happens when a first job is set up on a disk that already has that folder:
+
+  | The backups in it | What the new system does |
+  |---|---|
+  | In the clear | **It goes on in that folder**, without asking. The old backups are listed as its own, what didn't change is linked from the last one, the old ones are thinned with the new ones, and one that was interrupted is gone on with, until it is the home of now |
+  | Encrypted with a passphrase (0.8.10.4) | The same, but nothing is written until that passphrase is given |
+  | With a key set (`….v2`), and this computer has joined it | It goes on there |
+  | With a key set that this computer isn't in | Never written in: the new ones go to a folder of their own beside it (`<host>-<user>~<destination id>.v2`), and the old one is only for restoring (BACKUP-KEYS.md 7) |
+
+  For the same computer that is what one wants. **For two different ones with the same host and user name**, which is likely with the name the installer
+  proposes, the first two rows are one history of two homes, as it has been since the first LordOS: each backup is whole and right, but the list has
+  those of both, and the thinning keeps the newest of each day whoever made it, so days of one can go because of the other. Two at once don't happen (`flock`).
+  No file is lost from the newest backup of all. What would end it is a mark of the computer in the folder, and a question when it is another's: not built.
 - The last backup of what there was is never thinned out by those that come after (`from`). `job.json` keeps the folder's id.
 - An older LordOS, with the same home, has no `dest` while the first job's first destination has a `folder`.
 
@@ -935,7 +949,7 @@ stays in the backups that have it.
 
 | When | Then |
 |---|---|
-| **Stop** | That worker's own flag. The rest don't notice. The window says *Stopping…* until it ends: at the next file or the next 8 MB |
+| **Stop** | That worker's own flag. The rest don't notice. The window says *Stopping…* until it ends: at the next file or the next megabyte (SYSTEM.md, "On-disk layout") |
 | **Restore, and its group is copying** | That backup steps aside (16.4) and goes on afterwards |
 | **Restore, and the three are busy with others** | The one that started last steps aside. A restore never waits for a backup |
 | **Pause, battery** | Each worker waits by itself in its `checkpoint`. A paused one keeps its place and its group; one asked for in another destination still goes |
