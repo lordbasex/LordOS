@@ -71,8 +71,15 @@ int  bst_file(BkStore *s, const char *rel, const struct stat *st, int fd, BstTic
 void bst_undo(BkStore *s);                          /* the last bst_file that answered 0 isn't in it */
 /* The last copy of rel (a file) goes on in this one. When it was made, or 0: there is none */
 time_t bst_keep(BkStore *s, const char *rel, uint64_t *size);
-/* The same for all that is under the folder rel. want: 0 leaves that one out, and what is in it; did: for each one, size -1 for a folder */
+/* The same for all that is under the folder rel. want: 0 leaves that one out, and what is in it; did: for each one, size -1 for a folder, -2 for one
+ * whose pieces aren't there any more: that one isn't in it */
 int  bst_keep_under(BkStore *s, const char *rel, int (*want)(void *ud, const char *rel, int dir), void (*did)(void *ud, const char *rel, int64_t size), void *ud);
+/* The folder rel itself, as the last backup had it (part: as an interrupted run had), before what is under it. 1; 0: it isn't there */
+int  bst_keep_top(BkStore *s, const char *rel, int part);
+/* bst_keep_under from what an interrupted run had copied, which may be only a part of it */
+int  bst_keep_part(BkStore *s, const char *rel, int (*want)(void *ud, const char *rel, int dir), void (*did)(void *ud, const char *rel, int64_t size), void *ud);
+/* What this backup says of its places (places.json), to be told while it is closed: beside the index in the home. notable: also after it isn't the last */
+void bst_say(BkStore *s, const char *text, int notable);
 uint64_t bst_wrote(const BkStore *s);               /* bytes on the destination so far */
 /* Room, by deleting the oldest backups (never the newest, never what this one uses). How many went */
 int  bst_room(BkStore *s, time_t now, uint64_t need, const char *const *stay, int nstay, const char *keep_id);
@@ -94,6 +101,11 @@ int  bst_thin(int mfd, const BkSealed *k, time_t now, uint64_t need, const char 
 uint64_t bst_used(int mfd);
 /* as bk_last_as, of the backups this computer made: from the home, for the list is closed */
 int  bst_last_as(const BkSealed *k, const char *rel);
+/* Did the last backup of this computer (last) have each folder of rels? had: 1 with something in it that isn't lost+found, 2 with nothing, 0 no. The answer:
+ * 1; -1: this computer has made backups there, and what its last one had isn't known. had is all zeros when it is called. No key is needed */
+int  bst_had(int mfd, const BkSealed *k, const char *const *rels, int n, int *had, char last[BK_ID_LEN]);
+/* What this computer noted down of a backup's places (engine.h bk_places_said), without opening it: a hint. -1: nothing is noted down of that one */
+int  bst_places_hint(const BkSealed *k, const char *id, BkSaid *out, int max);
 /* Every piece of every backup against its hash, without any key. What is wrong isn't used again: the next backup copies it from the home. between != 0
  * stops. How many are wrong or missing, -1 stopped or it can't be read */
 long bst_check(int mfd, const BkSealed *k, int (*between)(void *ud, uint64_t bytes), void *ud, uint64_t *pieces);

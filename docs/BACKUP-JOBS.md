@@ -966,7 +966,7 @@ extern const char *bkp_sys, *bkp_mounts, *bkp_uuids;                            
     const BkSrc *srcs; int nsrcs;                                                            /* the job's outside sources */
     int (*src_there)(BkRun *r, int i);                                                       /* is srcs[i] still what was opened? asked after reading it, never before */
     BkPlace places[BK_PLACES];                                                               /* output, one for each of srcs */
-typedef struct { int n, fd, carry, empty; dev_t dev; const char *file, *name, *path; time_t copied; } BkSrc;
+typedef struct { int n, fd, carry, empty; dev_t dev; const char *file, *name, *path; } BkSrc;
 typedef struct { int state, why; time_t copied; uint64_t files, bytes, errors; } BkPlace;
 /* in BkRestore: where each place is now, by this computer's settings; and, output, the ones that had nowhere to go */
     const BkPlaceTo *to; int nto;
@@ -1044,8 +1044,12 @@ folder with nothing in it, its last copy had something, and `empty` doesn't say 
 - **Except when there is no last copy.** Then what an interrupted backup had stays, and is told as a part: a first copy that takes ten hours would
   otherwise begin from nothing each time that its disk is taken away.
 - **If nothing was read,** neither of the home nor of a place, there is no backup: `backup.placeAway`. What was half done stays for the next run.
-- **Since when** comes from the caller, which remembers `copied` for each place and destination in `backup-state.json`. If it doesn't know,
-  no date is said, never one read from the disk.
+- **Since when.** Each backup says it of itself: in `places.json`, `"state"` and `"copied"` for each place that wasn't copied in that same backup. A
+  place that is kept again takes the date of the backup that it is taken from. So it can be told in the list, in the window and when restoring,
+  also of an old backup and on another computer: "Code is from the backup of 3 January". It is only for a person to read: a date that is after its own
+  backup isn't believed, and where to write never comes from there.
+- **A backup with a place that wasn't copied isn't the last complete one.** `lastOk` stays where it was.
+- **It never decides alone that an empty folder is right,** however many times it finds it so. 17.4's answer is the only way, and a new file in it.
 - **Thinning.** While a place isn't being copied, the last backup that has it isn't deleted, whatever its age and however little room there is.
 - **A machine** may be the place itself (`…/Work.lordvm`): `name` tells it. `LordOS-Backups`, by whatever capitals, is never entered inside a place.
 
@@ -1063,7 +1067,11 @@ restored, whatever else is in its folder: a disk may have been changed by others
 | **What the last backup had isn't known** (the index was lost) | `all_again` asks, as today. If it goes on, a place that is away can't be kept: `BKS_LEFT`, and nothing is thinned out until the index is made again, because which backup has it isn't known |
 | **Had it anything?** | `bst_had`, from the index, without beginning a backup |
 | **`places.json`** | A file of the list like the rest, encrypted. Its date is made from its text, so that an hour in which no place changed doesn't write its segment again |
+| **Since when** | `places.json` is encrypted, and a copy that runs by itself can't read the last one. So its text is also kept beside the index, in the person's home (`~/.local/share/lordos/backup/`, 0700, in no backup), for the last backup and for each earlier one that has something to say. The list tells it from there without opening them. **It is a hint:** once a backup is open, what its signed list says is what counts. It is as lasting as the index: without it nothing can be kept either |
+| **To get out of an index that was lost** | One backup with every disk there: all is copied again, the index is new, and thinning goes on. Or open the backups once (`bst_reindex`) |
 | **`roots`** | Gets each place, `.lordos-places/<n>`, also when the job takes the whole home, so that thinning knows which backup has it |
 | **A disk that goes away in the middle** | What was finished gets its name (`bst_stop`), and the second time begins from it (`bst_begin`) |
 
-What it shows to whoever has the disk: nothing more than before. How many places there are, their names and paths are in the encrypted list.
+**What it shows to whoever has the disk: nothing more than before.** How many places there are, their names, their paths, which ones weren't copied
+and since when are only in the encrypted list, and signed with it, so nobody can turn "not copied" into "copied". In the format with a passphrase
+`places.json` is encrypted as any file of it, not signed; the names of the files are in clear there, as always in that format.

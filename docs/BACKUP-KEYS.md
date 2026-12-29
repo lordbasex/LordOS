@@ -30,7 +30,8 @@ backups/<id>.use           which backup it is and which pieces it uses, signed. 
 ```
 
 It still shows, to whoever has the disk: the computer's and the user's name, how many jobs there are, when each backup was made, about how much is new in
-each, and how many ways open it and of which kind. Not the names of files, folders, jobs or keys.
+each, and how many ways open it and of which kind. Not the names of files, folders, jobs or keys, nor of the folders on other disks that a job takes, how
+many they are, or whether one of them couldn't be copied ([BACKUP-JOBS.md](BACKUP-JOBS.md) 17.10).
 
 ## 3. A backup
 

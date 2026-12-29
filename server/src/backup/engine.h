@@ -46,6 +46,29 @@
 #define BK_SAFES 8                      /* open safes named in the status (SAFE_OPEN_MAX can be open at once) */
 #define BK_SAFE_MIN (1 << 20)           /* no safe's file is smaller (safedm.h safedm_range_ok): smaller ones aren't asked for */
 
+/* Outside sources (docs/BACKUP-JOBS.md 17, AGENTS.md "Backups with jobs"): folders and files that aren't in the home. Each one is
+ * .lordos-places/<n>/ in the backup, one more name at the top of the home, where it sorts. With marks (incl), theirs are
+ * ".lordos-places/<n>" and what is under it. The home's own .lordos-places is never copied. */
+#define BK_PLACES_DIR ".lordos-places"
+#define BK_PLACES 64                    /* jobs.h BKJ_SOURCES */
+typedef struct {
+    int n;                              /* 1 and up, each once; never another folder's (jobs.h BkjSource) */
+    int fd;                             /* what was opened and checked (place.h BkpOpen), O_PATH: only it is read. Not used with carry */
+    int carry;                          /* it isn't there, or can't be used now: its last copy goes on in this backup */
+    int empty;                          /* the person said that it is right for it to be empty */
+    dev_t dev;                          /* the walk stays in it */
+    const char *file;                   /* the source is a file, fd is it, and this is its name. NULL: a folder */
+    const char *name, *path;            /* for whoever reads places.json; and a folder NAME.lordvm is a machine */
+} BkSrc;
+enum { BKS_OUT, BKS_COPIED, BKS_KEPT, BKS_PART, BKS_LEFT, BKS_NONE };   /* not for this destination; read to its end; its last copy; what an interrupted run
+                                         * had of it, never whole; its last copy is in an earlier backup (no links here); there is no copy of it */
+enum { BKY_NO, BKY_AWAY, BKY_LOST, BKY_EMPTY };         /* why it isn't BKS_COPIED: carry; it went away while it was read; it has nothing, and its last copy had */
+typedef struct {
+    int state, why;
+    time_t copied;                      /* when what this backup (or, BKS_LEFT, an earlier one) has of it was read from it. 0: never whole, or it isn't known */
+    uint64_t files, bytes, errors;      /* errors: what of it couldn't be read. Its last copy is kept, if there is one */
+} BkPlace;
+
 typedef struct BkRun BkRun;
 /* getting ready; counting what there is; copying; deleting old backups and what was left of others; the disk is saving it, which nobody can cut short */
 enum { BKP_START, BKP_COUNT, BKP_COPY, BKP_CLEAN, BKP_SAVE };
@@ -95,7 +118,12 @@ struct BkRun {
     const char *const *keep;            /* as bk_thin's: for the backups deleted to make room */
     int nkeep;
     const char *keep_id;
-    int thin_later;                     /* the old backups aren't thinned out at the end: bk_thin is the caller's to call */
+    int thin_later;                     /* the old backups aren't thinned out at the end: bk_thin is the caller's to call, with bk_places_keep's in keep */
+    const BkSrc *srcs;                  /* the outside sources; at most BK_PLACES */
+    int nsrcs;
+    /* Is srcs[i] still what was opened, its disk there? Asked after it was read, and before anything is taken for gone: a disk that was pulled out may
+     * say that a folder is empty. May be NULL: then only its descriptor is asked */
+    int (*src_there)(BkRun *r, int i);
     /* output */
     int phase;                          /* what it is doing now: BKP_… */
     uint64_t total_files, total_bytes;  /* from the initial count */
@@ -108,6 +136,7 @@ struct BkRun {
     struct { char name[BK_VM_NAME]; time_t copied; } safes[BK_SAFES];      /* copied: when that copy was made; 0: there is none */
     uint64_t missing;                   /* incl entries that aren't there: not an error */
     char missing_names[BK_MISSING][256];/* the first ones */
+    BkPlace places[BK_PLACES];          /* one for each of srcs. Also when nothing was read: -1, backup.placeAway */
     char id[BK_ID_LEN];                 /* snapshot created */
     char error[256];
 };
@@ -127,6 +156,19 @@ int  bk_lock(int fd);
  * leaves what is still so, puts right the rest, and takes away what isn't in the home any more. So a backup that is stopped many times is one
  * folder, never several to delete. Whatever else was left there only gets another name (.deleting-…), and goes after the copy, never before it. */
 int  bk_snapshot(BkRun *r, time_t now);
+
+/* What a backup says of its outside sources (.lordos-places/places.json): for a person to read, and nothing else. It is the disk's word: never
+ * where to write. state: BKS_COPIED, KEPT, PART, LEFT or NONE; copied as in BkPlace (BKS_COPIED: the backup's own time), 0 for one after it. A name or a
+ * path with control characters isn't taken, nor is a text that isn't all as it should be. How many; 0: none, or it can't be read. key: of an encrypted
+ * destination, or NULL. view: of the new kind, open (what is signed; while it is closed there is store.h bst_places_hint), and then machine and key aren't used */
+struct BkView;
+typedef struct { int n, state; time_t copied; char name[256], path[PATH_MAX]; } BkSaid;
+int  bk_places_said(const char *machine, const char *id, const uint8_t *key, struct BkView *view, BkSaid *out, int max);
+int  bk_places_parse(const char *text, size_t len, time_t at, BkSaid *out, int max);     /* at: the backup's time */
+/* ".lordos-places/<n>": of a mark, of what is restored */
+void bk_place_rel(int n, char out[32]);
+/* the ones whose last copy isn't in the backup just made: for bk_thin's keep, which then has to be called with them. How many of out */
+int  bk_places_keep(const BkRun *r, char (*out)[32], int max);
 
 /* Complete snapshots of this machine, oldest first. Returns the count. */
 int  bk_list(const char *machine, char (*ids)[BK_ID_LEN], int max);
@@ -151,6 +193,10 @@ int  bk_delete(const char *machine, const char *id);
 /* Deletes what interrupted runs left (never a backup): before the folder is encrypted. 0; -1: something of it is still there */
 int  bk_drop_partial(const char *machine);
 
+/* Where an outside source is now, by this computer's settings and never by what a disk says: base (it is there), or base/as, made if
+ * it isn't. file: the source is a file; only that one is restored, to base/file. A place that isn't given is never restored */
+typedef struct { int n; const char *base, *as, *file; dev_t dev; ino_t ino; } BkPlaceTo;    /* ino != 0: base is still that folder, or nothing is written */
+
 #define BK_NAMED 16                     /* files named in a restore's answer */
 /* Restores rel ("" = everything) from a snapshot into base/rel (base: normally home).
  * replace = 0: if the target exists and differs, the restored copy goes next to it as
@@ -166,6 +212,9 @@ typedef struct {
     char names[BK_NAMED][256];          /* the first of the empty ones, relative to what was restored */
     volatile int *cancel;
     const uint8_t *key;                 /* to decrypt (encrypted destination), or NULL */
+    const BkPlaceTo *to;                /* for .lordos-places/<n>/…, which isn't of base. That one alone and not in to: -1, backup.placeAway */
+    int nto;
+    int left[BK_PLACES], nleft;         /* restoring everything: the places that this backup has and to doesn't, or that couldn't be opened */
     struct BkView *view;                /* a backup of the new kind, open (store.h): machine isn't used, and its links are restored, for they are signed. Or NULL */
     char error[256];
 } BkRestore;
