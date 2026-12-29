@@ -1136,7 +1136,14 @@ changes (`build/safe-admin-test`, on a real image). `-y` is never used. Getting 
 
 **Turned off until then (2026-12-28).** The code is in LordOS and one constant, `SAFE_GROWS` in `server/src/safe/safe.h`, keeps it off: a new safe has its whole size from the start, as in 0.8.10.5, `SAFE_SHRINK` is refused before lord-vault or
 root are asked for anything, and `lord.safe.grows` tells the desktop to show neither. A safe that grows and is already there opens, grows and closes with it off too: refusing it would leave its files out of reach. So do the closing when a stick is
-pulled out, the damaged safe left alone and the rescue (6.3), which are for every safe. `build/safe-srv-test` tries both, and `build/safe-e2e` makes growing safes unless its environment has `SAFE_GROWS=0`. When the 40 below are done it becomes 1.
+pulled out, the damaged safe left alone and the rescue (6.3), which are for every safe. `build/safe-srv-test` tries both, and `build/safe-e2e` makes growing safes unless its environment has `SAFE_GROWS=0`. It becomes 1 when all of this is done:
+
+- the 40 cuts below;
+- `tests/safe_grow_e2e.sh` on every file system with nothing failed. On 2026-12-28 a save of 1 MB made right after lord-server started, in a safe that
+  was left open and full, got "no space left", because the safe hadn't been looked at yet. Such a save now waits for that first look, 2.5 seconds at most
+  (`safegrow_room`); `build/safe-grow-test` tries it, and that script has to pass with it;
+- `tests/safe_e2e.sh` with growing safes and nothing failed. The same day it found that closing asked the safe's folder how much is free, and that a program
+  mounted over the folder which doesn't answer kept the close waiting. The folder is asked only if the mount that is reached is the safe's own (`safelist_room`).
 
 Before any of section 18 is shipped, a power cut has to lose nothing that had been saved: while a safe grows, and while Make It Smaller works beside it. Three ways to try it, that prove different things, and are counted apart:
 
@@ -1162,7 +1169,8 @@ and says which ones are missing. It says when to pull and what to do next, check
 Those are simulated. **Of the 40 by hand, none has been done yet.**
 
 **Virtual cuts (2026-12-24 and 25).** The same script in a virtual machine, with a virtual USB stick of 16 GB (`tests/powercut/lossy_stick.py`) that keeps what is written in its memory until it is told to flush. They are a rehearsal, and count for none of
-the 40. Every file that had been saved was whole in all of them.
+the 40. Every file that had been saved was whole in all of them. Again on 2026-12-28, with the code as it was joined for 0.8.10.6: 26 cuts, 24 of them counted (exFAT, FAT32 and
+ext4; 4 growing and 4 made smaller on each), every file whole; none fell while the file was getting longer.
 
 | | Cuts | With unflushed writes lost | The stick had to be repaired before the safe opened |
 |---|---|---|---|
