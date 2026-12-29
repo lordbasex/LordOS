@@ -502,6 +502,21 @@ static void one_call(void) {
     }
 }
 
+/* QEMU asks a new listener for its properties and waits for the answer before its first call (its proxies load them): by then
+ * the listener's side of the D-Bus handshake is over. sd-bus drops a connection that brings a descriptor any earlier (-EIO),
+ * so without this a helper that a busy computer kept waiting there lost the whole run. 0 when each has answered */
+static int on_props(sd_bus_message *m, void *u, sd_bus_error *e) { (void)m; (void)e; --*(int *)u; return 0; }
+static int ask_props(void) {
+    static int left;
+    struct { sd_bus *b; const char *path, *iface; } l[] = {
+        { L, LISTENER, "org.qemu.Display1.Listener" }, { AO, AOUT, "org.qemu.Display1.AudioOutListener" }, { AI, AIN, "org.qemu.Display1.AudioInListener" } };
+    left = 0;
+    for (int i = 0; i < 3; i++)
+        if (l[i].b && sd_bus_call_method_async(l[i].b, NULL, NULL, l[i].path, "org.freedesktop.DBus.Properties", "GetAll", on_props, &left, "s", l[i].iface) >= 0) left++;
+    for (long long t = now_ms() + 30000; left && !gone && now_ms() < t;) pump(5);
+    return left || gone;
+}
+
 /* one run; last: a slow call is a failure now. Returns how many calls passed QEMU's timeout */
 static int run(const char *helper, int idx, int ncall, int props, int last) {
     printf("run %d: %s console, %d calls\n", idx, props ? "hostile" : "plain", ncall);
@@ -545,6 +560,7 @@ static int run(const char *helper, int idx, int ncall, int props, int last) {
     AO = audio_buses.out; AI = audio_buses.in;
     check(ready && L && AO && (AI || props), "it registered its listener and the sound listeners QEMU took, and said it's ready");
     if (!ready || !L) { kill(pid, SIGKILL); waitpid(pid, NULL, 0); return 0; }
+    check(!ask_props(), "each listener gave its properties, as QEMU asks before anything else");
 
     for (int i = 0; i < ncall && !gone; i++) {
         one_call();

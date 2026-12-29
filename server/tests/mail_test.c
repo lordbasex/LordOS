@@ -551,7 +551,8 @@ static void tput(TBuf *b, const char *d, size_t n) {
     b->n += n;
     b->p[b->n] = 0;
 }
-static double now_s(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9; }
+/* this thread's own CPU time: the sanitizer only computes, and a wall clock also counts the turns of the other jobs of a busy machine */
+static double cpu_s(void) { struct timespec ts; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts); return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9; }
 
 /* 0.8.10, the conformance pass: the message's own <style> sheets (a closed subset, bounded), floats, rowspan, the
  * border sides, margins with auto, text-transform, list markers, <hr>'s attributes, height:auto on pictures, Outlook's
@@ -621,11 +622,11 @@ static void test_html_conformance(void) {
         tput(&b, "<style>", 7);
         for (int i = 0; i < 20000; i++) { char r[64]; int k = snprintf(r, sizeof r, ".c%d{color:#%06x}", i, i); tput(&b, r, (size_t)k); }
         tput(&b, "</style><p class=\"c1 c511 c19999\">many</p>", 43);
-        double t0 = now_s();
+        double t0 = cpu_s();
         j = html_sanitize(b.p, b.n, &n, &st, NULL, NULL);
         CHECK(j && json_ok(j, n) && strstr(j, "many") && !strstr(j, "#004e1f"));          /* rule 19999 was never kept */
         CHECK(j && strstr(j, "\"c\":\"#0001ff\""));                                       /* rule 511 was */
-        CHECK(now_s() - t0 < 2.0 * test_time_scale());
+        CHECK(cpu_s() - t0 < 2.0 * test_time_scale());
         free(j);
         free(b.p);
     }
@@ -635,10 +636,10 @@ static void test_html_conformance(void) {
         for (int i = 0; i < 60000; i++) tput(&b, "p{color:#123456;margin:0}\n        ", 34);    /* about 2 MB */
         tput(&b, "</style>", 8);
         for (int i = 0; i < 3000; i++) tput(&b, "<p class=\"a b c\">x</p>", 22);
-        double t0 = now_s();
+        double t0 = cpu_s();
         j = html_sanitize(b.p, b.n, &n, &st, NULL, NULL);
         CHECK(j && json_ok(j, n) && strstr(j, "#123456"));
-        CHECK(now_s() - t0 < 3.0 * test_time_scale());
+        CHECK(cpu_s() - t0 < 3.0 * test_time_scale());
         free(j);
         free(b.p);
     }
@@ -650,10 +651,10 @@ static void test_html_conformance(void) {
         tput(&b, "</style><u><i><s>", 17);
         for (int i = 0; i < 300000; i++) tput(&b, "<b class=\"k1\">y</b>", 20);
         tput(&b, "<p>END-OF-DOC</p>", 17);
-        double t0 = now_s();
+        double t0 = cpu_s();
         j = html_sanitize(b.p, b.n, &n, &st, NULL, NULL);
         CHECK(j && json_ok(j, n) && strstr(j, "#700001") && (strstr(j, "END-OF-DOC") || st.truncated));
-        CHECK(now_s() - t0 < 4.0 * test_time_scale());
+        CHECK(cpu_s() - t0 < 4.0 * test_time_scale());
         free(j);
         free(b.p);
     }

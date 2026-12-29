@@ -80,6 +80,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Tests: `mail-test` and `vmdisplay-fuzz` no longer fail because the computer is busy.** The sanitizer's bounds are of its own CPU time; and the
+  invented QEMU asks each listener for its properties before anything else, as the real one does: sd-bus drops a connection that brings a
+  descriptor before its handshake is over, so a helper kept waiting right there lost the whole run.
 - **The Dock no longer shows up on the other monitor.** With two monitors side by side, the Dock on the edge between them and a window full screen, the whole Dock
   was drawn on the other monitor, beside its own edge, when it was set never to hide. Now it is just hidden, and comes back when the pointer rests on its own edge.
   - The same with every way of hiding it, also while it slides: before, part of it crossed to the other monitor for an instant each time it went or came back.
