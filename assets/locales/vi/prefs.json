@@ -60,6 +60,7 @@
   "defaults.automaticPlain": "Tự động",
   "defaults.cat.browser": "Trình duyệt web",
   "defaults.cat.calendar": "Lịch",
+  "defaults.cat.vault": "Mật khẩu",
   "defaults.cat.images": "Hình ảnh",
   "defaults.cat.mail": "Email",
   "defaults.cat.music": "Nhạc",

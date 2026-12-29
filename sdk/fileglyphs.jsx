@@ -73,6 +73,19 @@ export function NewFolderGlyph({ size = 22 }) {
   );
 }
 
+// a key above the band: a file of passwords
+function KeyOnPage({ s, color }) {
+  const r = s * 0.24, w = Math.max(1, s * 0.05), top = s * 0.18, left = s * 0.13;
+  return (
+    <View style={{ position: 'absolute', direction: 'ltr', left, top, width: s * 0.48, height: r }}>
+      <View style={{ position: 'absolute', left: 0, top: 0, width: r, height: r, borderRadius: r / 2, border: `${w}px solid ${color}` }} />
+      <View style={{ position: 'absolute', left: r - w / 2, top: (r - w) / 2, width: s * 0.48 - r, height: w, backgroundColor: color }} />
+      <View style={{ position: 'absolute', left: s * 0.32, top: r / 2, width: w, height: s * 0.09, backgroundColor: color }} />
+      <View style={{ position: 'absolute', left: s * 0.42, top: r / 2, width: w, height: s * 0.07, backgroundColor: color }} />
+    </View>
+  );
+}
+
 export function DocGlyph({ size: s, kind, ext, dark }) {
   const band = KIND_COLOR[kind] || KIND_COLOR.other;
   return (
@@ -82,6 +95,7 @@ export function DocGlyph({ size: s, kind, ext, dark }) {
         {s >= 32 && ['text', 'code', 'doc'].includes(kind) && [0.22, 0.34, 0.46].map((y) => (
           <View key={y} style={{ position: 'absolute', left: s * 0.12, right: s * 0.12, top: s * y, height: Math.max(1, s * 0.025), backgroundColor: '#c4c4cc' }} />
         ))}
+        {kind === 'vault' ? <KeyOnPage s={s} color={band} /> : null}
         <View style={{ width: '100%', height: s * 0.3, backgroundColor: band, alignItems: 'center', justifyContent: 'center' }}>
           {s >= 28 && ext ? <Text style={{ fontSize: Math.max(7, s * 0.17), fontWeight: 700, color: '#fff' }}>{ext.slice(0, 4).toUpperCase()}</Text> : null}
         </View>

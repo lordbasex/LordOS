@@ -17,13 +17,22 @@ static pthread_mutex_t tmu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t tcv = PTHREAD_COND_INITIALIZER;
 static int finger;                      /* it was touched */
 static uint8_t made[32];
+/* the key: a PIN of its own (or none), its tries, and whether it wants the PIN even to say whose a credential is */
+static const char *key_pin;
+static int tries = 8, always, asked;
 static void wait_finger(void) { pthread_mutex_lock(&tmu); while (!finger) pthread_cond_wait(&tcv, &tmu); pthread_mutex_unlock(&tmu); }
 int fido_hmac_secret(int fd, const char *rp, const char *pin, const uint8_t *cred, size_t cl, const uint8_t salt[32], uint8_t out[32], int ms, FidoStatusCb cb, void *ud) {
-    (void)fd; (void)pin; (void)ms; (void)cb; (void)ud;
+    (void)fd; (void)ms; (void)cb; (void)ud;
+    if (pin && (!key_pin || strcmp(pin, key_pin))) { tries--; return FIDO_ERR_PIN_INVALID; }      /* before it looks whose the credential is, as a key does */
     if (strcmp(rp, FIDO_RP_ID) || cl != sizeof made || memcmp(cred, made, cl)) return FIDO_ERR_NO_CREDENTIAL;      /* Passwords' own, never a safe's */
     wait_finger();
     crypto_blake2b_keyed(out, 32, made, 32, salt, 32);
     return FIDO_OK;
+}
+int fido_has_credential(int fd, const char *rp, const uint8_t *cred, size_t cl) {
+    (void)fd;
+    asked++;
+    return always ? FIDO_ERR_PIN_REQUIRED : !strcmp(rp, FIDO_RP_ID) && cl == sizeof made && !memcmp(cred, made, cl);
 }
 int fido_make_credential(int fd, const char *rp, const char *pin, uint8_t *cred, size_t *cl, int ms, FidoStatusCb cb, void *ud) {
     (void)fd; (void)pin; (void)ms; (void)cb; (void)ud;
@@ -36,7 +45,7 @@ int fido_make_credential(int fd, const char *rp, const char *pin, uint8_t *cred,
 }
 int fido_get_info(int fd, FidoInfo *info) { (void)fd; (void)info; return FIDO_ERR_IO; }      /* (these two: only safevault.c) */
 void fido_cancel(int fd) { (void)fd; }
-const char *fido_strerror(int e) { return e == FIDO_ERR_NO_CREDENTIAL ? "no-credential" : "error"; }
+const char *fido_strerror(int e) { return e == FIDO_ERR_NO_CREDENTIAL ? "no-credential" : e == FIDO_ERR_PIN_INVALID ? "pin-invalid" : "error"; }
 
 static int peer;
 static char last[8192];
@@ -128,6 +137,31 @@ int main(void) {
     vault_lock(&vaults[V_MAIN]);
     start("{\"op\":\"unlock\",\"method\":\"fido\"}");
     ok(good(touch()), "opens with that key");
+    vault_lock(&vaults[V_MAIN]);
+    unlinkat(vault_dirfd, "contrasenas.lvault", 0);
+    unlinkat(vault_dirfd, "contrasenas.lvault.bak", 0);
+    /* a vault whose key has a PIN: another key that is plugged in isn't given it, and keeps its tries */
+    key_pin = "4821";
+    start("{\"op\":\"create\",\"method\":\"fido\",\"pin\":\"4821\"}");
+    ok(good(touch()), "a vault made with a key and its PIN");
+    vault_lock(&vaults[V_MAIN]);
+    uint8_t mine[32];
+    memcpy(mine, made, 32);
+    for (int i = 0; i < 9; i++) {
+        vc_random(made, 32); key_pin = "7777";
+        start("{\"op\":\"unlock\",\"method\":\"fido\",\"pin\":\"4821\"}");
+        ok(strstr(touch(), "no-credential") && tries == 8, "another key: it isn't this vault's, and it loses no try");
+    }
+    memcpy(made, mine, 32); key_pin = "4821"; asked = 0;
+    start("{\"op\":\"unlock\",\"method\":\"fido\",\"pin\":\"1111\"}");
+    ok(strstr(touch(), "pin-invalid") && tries == 7 && asked == 1, "this one, with a wrong PIN: said, and one try");
+    start("{\"op\":\"unlock\",\"method\":\"fido\",\"pin\":\"4821\"}");
+    ok(good(touch()) && tries == 7, "with its PIN it opens");
+    vault_lock(&vaults[V_MAIN]);
+    always = 1;
+    start("{\"op\":\"unlock\",\"method\":\"fido\",\"pin\":\"4821\"}");
+    ok(good(touch()), "one that always wants its PIN opens too");
+    always = 0; key_pin = NULL;
     vault_lock(&vaults[V_MAIN]);
     unlinkat(vault_dirfd, "contrasenas.lvault", 0);
     unlinkat(vault_dirfd, "contrasenas.lvault.bak", 0);

@@ -4,6 +4,7 @@
  * auto-lock, and that the process memory is protected (VmFlags "dd" = MADV_DONTDUMP,
  * "lo" = mlock; Dumpable 0). Uses a temporary HOME; does not touch the D-Bus bus.
  * Run with `make build/vault-e2e && build/vault-e2e` (needs build/lord-vault next to it). */
+#include "test_home.h"
 #include "vault/vclient.h"
 #include "vault/vjson.h"
 #include "vault/vwire.h"
@@ -118,10 +119,10 @@ int __real_socketpair(int d, int t, int p, int sv[2]);
 static int sp_calls, sp_fail;
 int __wrap_socketpair(int d, int t, int p, int sv[2]) { if (++sp_calls == sp_fail) { errno = EMFILE; return -1; } return __real_socketpair(d, t, p, sv); }
 static void no_place_socket(void) {
-    char h[] = "/var/tmp/vault-e2e-place-XXXXXX", c[2048];
+    char *h = test_home("vault-e2e-place"), c[2048];
     int st = 1;
     fflush(stdout);
-    pid_t p = mkdtemp(h) ? fork() : -1;
+    pid_t p = h ? fork() : -1;
     if (!p) {
         setenv("HOME", h, 1);
         snprintf(c, sizeof c, "mkdir -p '%s/.local/share/lordos/vault' '%s/Elsewhere' && chmod 700 '%s/.local/share/lordos/vault' && printf 'a vault' > '%s/Elsewhere/v.kdbx' && printf 'lordos-vault-place 1\nkind kdbx\npath %s/Elsewhere/v.kdbx\n' > '%s/.local/share/lordos/vault/place' && chmod 600 '%s/.local/share/lordos/vault/place'", h, h, h, h, h, h, h);
@@ -239,8 +240,10 @@ static void adopt_two(const char *home) {
 }
 
 int main(void) {
-    char home[] = "/var/tmp/vault-e2e-pw-116-XXXXXX";          /* not /tmp: a .kdbx is refused in memory */
-    if (!mkdtemp(home)) return 1;
+    char home[180];                                       /* not /tmp: a .kdbx is refused in memory */
+    const char *made = test_home("vault-e2e-pw-116");
+    if (!made || strlen(made) >= sizeof home) return 1;
+    snprintf(home, sizeof home, "%s", made);
     setenv("HOME", home, 1);
     setenv("XDG_RUNTIME_DIR", "/nonexistent", 1);
     unsetenv("DBUS_SESSION_BUS_ADDRESS");

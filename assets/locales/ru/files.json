@@ -474,5 +474,7 @@
   "undo.why.notInTrash": "«{name}» больше нет в Корзине.",
   "undo.partial": "Часть шагов уже была выполнена; ничего не перезаписано.",
   "kind.safe": "Сейф",
-  "group.kind.safe": "Сейфы"
+  "group.kind.safe": "Сейфы",
+  "kind.vault": "Хранилище паролей",
+  "group.kind.vault": "Хранилища паролей"
 }

@@ -920,10 +920,14 @@ int kdbx_composite(const char *password, const uint8_t *keyfile, size_t kflen, u
     return give_err(composite(password, keyfile, kflen, comp, &l), &l, err, errn);
 }
 
+void (*kdbx_turn)(int on);
 int kdbx_transform(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32], uint8_t out[32], char *err, size_t errn) {
     ImpList l;
     memset(&l, 0, sizeof l);
-    return give_err(transform_v4(kdf, kdflen, comp, out, &l), &l, err, errn);
+    if (kdbx_turn) kdbx_turn(1);
+    int r = transform_v4(kdf, kdflen, comp, out, &l);
+    if (kdbx_turn) kdbx_turn(0);
+    return give_err(r, &l, err, errn);
 }
 
 int kdbx_read_raw(const uint8_t *d, size_t len, const uint8_t comp[32], const uint8_t *known, KdbxRaw *r, char *err, size_t errn) {

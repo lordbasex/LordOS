@@ -1138,6 +1138,7 @@ static void flatpak_folders(FilesPlan *p, const char *id) {
 
 /* A Flatpak app may have the whole home, or every disk, by its own manifest: the folder where the person keeps the Passwords vault
  * isn't in its view. 0, or -1: it can't be closed, and the app isn't started. */
+_Static_assert(SANDBOX_HIDE_MAX == FSOPS_VAULTS, "a folder for each vault");
 static int flatpak_hide(FilesPlan *p) {
     int n = fsops_vault_cover(p->home, p->hidden);
     for (int i = 0; i < n; i++) p->cfg.hide[i] = p->hidden[i];

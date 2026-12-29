@@ -1,5 +1,6 @@
 /* vplace.c — see vplace.h. */
 #include "vplace.h"
+#include "vlist.h"
 #include "vwire.h"
 #include "../fsops.h"
 #include "../pkg/crypto.h"
@@ -49,22 +50,52 @@ int vplace_test_noswap;
 
 /* vault: whose it is, 32 hex digits lord-vault reads inside it once it opens; "" until then. What is kept here of a vault is in
  * v-<that>, and nowhere else */
-typedef struct { char kind[8]; char path[PATH_MAX]; char disk[PATH_MAX]; char vault[33]; } Where;          /* disk: its mount point when it isn't the home's */
-static struct {
+typedef struct { char kind[8]; char path[PATH_MAX]; char disk[PATH_MAX]; char vault[33]; int in; } Where;          /* disk: its mount point when it isn't the home's. in: that identity is in the file (the others' only) */
+typedef struct {
     Where now, old;             /* now.path "" : the default vault. old: the one before a conversion, until the person deletes it */
     long long old_date;
-} R;
+} Record;
 static char g_home[PATH_MAX], g_user[80], g_dir[PATH_MAX];       /* g_dir: ~/.local/share/lordos/vault */
 static int ready;
-static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
-static uint8_t seen[32];                                         /* the version lord-vault last read or wrote */
-static int have_seen;
-static int buf_fd = -1;                                          /* the memory file lord-vault is filling */
-static void (*notify_fn)(const char *json);
-static int wake_fd = -1, running;
-static pthread_t srv_thread;
 
-typedef struct { unsigned token; int existing, made, suggested; time_t at; char path[PATH_MAX]; uint8_t sha[32]; } Cand;
+#define KEPT_LIST 64
+
+/* One of the person's vaults (docs/PASSWORDS-VAULTS.md; AGENTS.md "Several vaults", V1). vps[0] is the principal, the one of
+ * always, whose record is "place"; the others' are in the list ("vaults", vlist.h), and each has its folder, others/<no>.
+ * Each is served by its own thread, so a slow disk only makes its own vault wait; V is the one this thread is about. */
+typedef struct {
+    int used, serving;                                           /* serving: threads that still use it */
+    int fresh;                                                   /* being added: not in the list until it is used */
+    unsigned no;
+    pthread_mutex_t mu;
+    Record r;
+    uint8_t seen[32];                                            /* the version lord-vault last read or wrote */
+    int have_seen;
+    uint8_t staged[32];                                          /* see save() */
+    int have_staged;
+    int buf_fd;                                                  /* the memory file lord-vault is filling */
+    int wake_fd, running;
+    int record_bad;                                              /* there is a record and it can't be read, or isn't one: where the vault is isn't known */
+    _Atomic int same;                                            /* the number of the vault of the list this one was found to be a copy of, or -1 */
+    VItem it;                                                    /* fresh: its name, colour and icon */
+    /* room for the answers and the lists of kept versions of the thread that serves it. Never _Thread_local: every thread of
+     * lord-server pays for that with its own stack */
+    char kept[4][KEPT_LIST][280], nm[2 * PATH_MAX], od[2 * PATH_MAX + 200], dk[PATH_MAX];
+} Vp;
+static Vp vps[VLIST_MAX] = { { .used = 1, .mu = PTHREAD_MUTEX_INITIALIZER, .buf_fd = -1, .wake_fd = -1, .same = -1 } };
+static _Thread_local Vp *V = &vps[0];
+#define R (V->r)
+static void (*notify_fn)(const char *json);                      /* the principal's lord-vault */
+static void (*_Atomic notify_of_fn)(unsigned no, const char *json);      /* another's */
+
+/* The list. list.v[0] is the principal, as "place" has it; on the disk from the second on. lmu: after a vault's own mu, never
+ * before, and nothing slow is done with it held but writing the list itself */
+static VList list;
+static pthread_mutex_t lmu = PTHREAD_MUTEX_INITIALIZER;
+static char list_home[PATH_MAX];                                 /* whose it is: read once for each home */
+static void (*list_fn)(void);
+
+typedef struct { unsigned token; int existing, made, suggested, offered; unsigned long nth; time_t at; char path[PATH_MAX]; uint8_t sha[32]; } Cand;
 static Cand cands[6];
 static pthread_mutex_t cmu = PTHREAD_MUTEX_INITIALIZER;            /* cands alone: the desktop adds one while the thread waits for a disk */
 
@@ -162,14 +193,15 @@ static int mount_of(const char *path, char *point, size_t pn, char *fs, size_t f
 
 /* ---- the record ---- */
 
-static int record_bad;                                       /* there is a record and it can't be read, or isn't one: where the vault is isn't known */
 static void protect(void) {
-    if (record_bad) return;                                  /* what was protected stays so */
+    if (V->record_bad) return;                               /* what was protected stays so */
+    if (V->no) { fsops_protect_vault(V->no, R.now.path); return; }
     fsops_protect_file(FSOPS_PF_VAULT, R.now.path);
     fsops_protect_file(FSOPS_PF_VAULT_OLD, R.old.path);
 }
 
 static int vault_ok(const char *v) { return strlen(v) == 32 && strspn(v, "0123456789abcdef") == 32; }
+_Static_assert(VLIST_MAX - 1 == FSOPS_PF_COUNT - FSOPS_PF_VAULT_MORE, "a protected file for each vault");
 static int path_ok(const char *p) {
     if (p[0] != '/' || strlen(p) >= PATH_MAX - 64) return 0;
     for (; *p; p++) if ((unsigned char)*p < 0x20 || *p == 0x7f) return 0;
@@ -179,19 +211,19 @@ static int path_ok(const char *p) {
 static void record_read(void) {
     char p[PATH_MAX];
     memset(&R, 0, sizeof R);
-    record_bad = 0;
+    V->record_bad = 0;
     if (joined(p, sizeof p, g_dir, "place")) return;
     int fd = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
     struct stat st;
     static char b[4 * PATH_MAX + 512];
-    if (fd < 0) { record_bad = errno != ENOENT; return; }
-    record_bad = 1;
+    if (fd < 0) { V->record_bad = errno != ENOENT; return; }
+    V->record_bad = 1;
     ssize_t n = fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_uid != geteuid() || st.st_size >= (off_t)sizeof b ? -1 : read(fd, b, sizeof b - 1);
     close(fd);
     if (n <= 0) return;
     b[n] = 0;
     if (strncmp(b, "lordos-vault-place 1\n", 21)) return;
-    record_bad = 0;
+    V->record_bad = 0;
     for (char *s = b + 21, *e; (e = strchr(s, '\n')); s = e + 1) {
         *e = 0;
         char *v = strchr(s, ' ');
@@ -207,8 +239,8 @@ static void record_read(void) {
     }
 }
 
-/* the whole record, new, then one rename: the moment a vault changes place */
-static int record_write(void) {
+/* the principal's whole record, new, then one rename: the moment a vault changes place */
+static int place_write(void) {
     char p[PATH_MAX], t[PATH_MAX];
     if (joined(p, sizeof p, g_dir, "place") || joined(t, sizeof t, g_dir, "place.tmp")) return -1;
     if (!R.now.path[0] && !R.old.path[0]) { STEP("record-gone"); return unlink(p) && errno != ENOENT ? -1 : 0; }
@@ -231,6 +263,145 @@ static int record_write(void) {
     int d = open(g_dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (d >= 0) { fsync(d); close(d); }
     return 0;
+}
+
+/* ---- the list ---- */
+
+/* LordOS's folder of the vaults: where every other one is reached from. ~/.local may be a link of the person's; from here on none is
+ * followed, one component at a time: another vault's lord-vault writes in others/<no>, and what it leaves there is only its own */
+static int base_open(void) { return open(g_dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC); }
+/* name in at, a folder of ours; made if it isn't there. at is closed. -1: errno */
+static int down(int at, const char *name, int make) {
+    struct stat st;
+    if (at < 0) return -1;
+    if (make) mkdirat(at, name, 0700);
+    int fd = openat(at, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), e = errno;
+    if (fd >= 0 && (fstat(fd, &st) || st.st_uid != geteuid())) { close(fd); fd = -1; e = EACCES; }
+    close(at);
+    errno = e;
+    return fd;
+}
+/* a vault's folder: this one for the principal, others/<no> for each other */
+static int vault_dir(unsigned no, int make) {
+    char n[16];
+    snprintf(n, sizeof n, "%u", no);
+    return no ? down(down(base_open(), "others", make), n, make) : base_open();
+}
+static void own_name(const char *vault, char out[36]) { snprintf(out, 36, "v-%.32s", vault); }
+
+/* root group hash and whether the identity is in the file, from what lord-vault keeps of a vault (vkdbx.c copy_write). 0 */
+static int ways_head(unsigned no, const char *vault, int *id_in, uint8_t root[16]) {
+    char n[36];
+    uint8_t b[26];
+    own_name(vault, n);
+    int d = down(vault_dir(no, 0), n, 0), fd = d >= 0 ? openat(d, "ways", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) : -1;
+    if (d >= 0) close(d);
+    int ok = fd >= 0 && read(fd, b, sizeof b) == (ssize_t)sizeof b && !memcmp(b, "LORDWAY2", 8);
+    if (fd >= 0) close(fd);
+    if (ok) { *id_in = b[9]; memcpy(root, b + 10, 16); }
+    return ok ? 0 : -1;
+}
+/* With lmu held: the vault of the list that this is, other than no: the same file, whatever its name; the same identity; or, when
+ * one of the two hasn't an identity in its file, the same root group. Its number, or -1 */
+static int listed(const char *path, const char *vault, int id_in, const uint8_t *root, unsigned no) {
+    struct stat a, b;
+    int there = path && path[0] && !stat(path, &a);
+    for (int i = 0; i < list.n; i++) {
+        const VItem *v = &list.v[i];
+        if (v->no == no) continue;
+        if (path && path[0] && v->path[0] && (!strcmp(v->path, path) || (there && !stat(v->path, &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino))) return (int)v->no;
+        if (vault && vault[0] && !strcmp(v->vault, vault)) return (int)v->no;
+        int in = 0;
+        uint8_t r[16];
+        if (root && v->vault[0] && !ways_head(v->no, v->vault, &in, r) && !(in && id_in) && !memcmp(r, root, 16)) return (int)v->no;
+    }
+    return -1;
+}
+
+static int list_file(const char *name, VList *to) {          /* 0 read; 1 there is none; -1 there is, and it isn't a list */
+    char p[PATH_MAX];
+    struct stat st;
+    if (joined(p, sizeof p, g_dir, name)) return -1;
+    int fd = open(p, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC), r = -1;
+    if (fd < 0) return errno == ENOENT ? 1 : -1;
+    if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == geteuid() && st.st_size > 0 && st.st_size <= (off_t)VLIST_TEXT) {
+        char *b = malloc((size_t)st.st_size);
+        size_t at = 0;
+        for (ssize_t n; b && at < (size_t)st.st_size && (n = read(fd, b + at, (size_t)st.st_size - at)) != 0;) { if (n < 0) { if (errno == EINTR) continue; break; } at += (size_t)n; }
+        if (b && at == (size_t)st.st_size) r = vlist_parse(to, b, at);
+        free(b);
+    }
+    close(fd);
+    return r;
+}
+
+/* With lmu held: the whole list, new, then one rename, with the one before beside it. With only the principal there is no list. */
+static int list_write(void) {
+    char p[PATH_MAX], t[PATH_MAX], o[PATH_MAX];
+    if (joined(p, sizeof p, g_dir, "vaults") || joined(t, sizeof t, g_dir, "vaults.tmp") || joined(o, sizeof o, g_dir, "vaults.old")) return -1;
+    char *b = malloc(VLIST_TEXT);
+    int n = b ? vlist_text(&list, b, VLIST_TEXT) : -1;
+    unlink(t);
+    int fd = n > 0 ? open(t, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600) : -1;
+    int bad = fd < 0 || write_all(fd, b, (size_t)n) || fsync(fd);
+    if (fd >= 0) close(fd);
+    free(b);
+    STEP("list-written");
+    if (bad) { unlink(t); return -1; }
+    unlink(o);
+    if (link(p, o)) { /* there was none, or this disk has no hard links: only the new one, then */ }
+    STEP("list-kept");
+    if (rename(t, p)) { unlink(t); return -1; }
+    STEP("list-renamed");
+    if (list.n < 2) { unlink(o); unlink(p); STEP("list-gone"); }      /* what it was before the second one */
+    int d = open(g_dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (d >= 0) { fsync(d); close(d); }
+    return 0;
+}
+
+static void item_where(VItem *v, const Where *w) {
+    snprintf(v->kind, sizeof v->kind, "%s", w->path[0] ? w->kind : "lvault");
+    snprintf(v->path, sizeof v->path, "%s", w->path);
+    snprintf(v->disk, sizeof v->disk, "%s", w->path[0] ? w->disk : "");
+    snprintf(v->vault, sizeof v->vault, "%s", w->path[0] ? w->vault : "");
+    v->in = w->in;
+}
+static void where_item(Where *w, const VItem *v) {
+    memset(w, 0, sizeof *w);
+    if (!v->path[0]) return;
+    snprintf(w->kind, sizeof w->kind, "%s", v->kind);
+    snprintf(w->path, sizeof w->path, "%s", v->path);
+    snprintf(w->disk, sizeof w->disk, "%s", v->disk);
+    snprintf(w->vault, sizeof w->vault, "%s", v->vault);
+    w->in = v->in;
+}
+/* the principal's name, colour and icon until somebody says others */
+static void first_look(VItem *v) {
+    if (!v->name[0]) vlist_name_of_file(v->path[0] ? v->path : "Passwords", v->name);
+    if (!v->color[0]) snprintf(v->color, sizeof v->color, "%s", vlist_color_for(0));
+    if (!v->icon[0]) snprintf(v->icon, sizeof v->icon, "%s", vlist_icon_or("person"));
+}
+
+/* where this thread's vault is, written. The principal's: "place", and the list follows it (if that fails, the next start puts it
+ * right: settle). Another's: the list, which it enters now if it was being added. 0, or -1 and it isn't */
+static int record_write(void) {
+    int r = 0, told = 0;
+    if (!V->no && place_write()) return -1;
+    pthread_mutex_lock(&lmu);
+    VItem *v = vlist_find(&list, V->no), was;
+    int n = list.n;
+    if (v) was = *v;
+    else if (V->no && V->fresh && n > 0 && n < VLIST_MAX) { v = &list.v[list.n++]; *v = V->it; v->no = V->no; }
+    if (!v) r = V->no ? -1 : 0;
+    else if (R.now.path[0] || !V->no) {
+        item_where(v, &R.now);
+        first_look(&list.v[0]);
+        if (list.n > 1) r = list_write();
+        if (r && V->no) { if (n < list.n) list.n = n; else *v = was; } else { V->fresh = 0; r = 0; told = 1; }
+    } else r = -1;
+    pthread_mutex_unlock(&lmu);
+    if (told && list_fn) list_fn();
+    return r;
 }
 
 /* ---- which places ---- */
@@ -322,13 +493,21 @@ static unsigned cand_new(const char *real, int existing, int suggested, unsigned
     unsigned t = 0;
     while (!t) { if (getrandom(&t, sizeof t, 0) != sizeof t) return 0; t &= 0x3fffffff; }
     pthread_mutex_lock(&cmu);
-    Cand *c = &cands[0];
-    for (int i = 0; i < 6; i++) if (!cands[i].token || cands[i].at < c->at) { c = &cands[i]; if (!c->token) break; }
+    /* a free one; else the oldest proposed while a name is typed (one for each letter); else the oldest */
+    static unsigned long nth;
+    Cand *c = NULL;
+    for (int i = 0; i < 6; i++) {
+        Cand *k = &cands[i];
+        if (!k->token) { c = k; break; }
+        int mere = k->suggested && !k->made, was = c && c->suggested && !c->made;
+        if (!c || mere > was || (mere == was && k->nth < c->nth)) c = k;
+    }
     memset(c, 0, sizeof *c);
     c->token = t;
     c->existing = existing;
     c->suggested = suggested;
     c->at = time(NULL);
+    c->nth = ++nth;
     snprintf(c->path, sizeof c->path, "%s", real);
     pthread_mutex_unlock(&cmu);
     if (json) {
@@ -339,20 +518,58 @@ static unsigned cand_new(const char *real, int existing, int suggested, unsigned
     return t;
 }
 
-unsigned vplace_candidate(const char *path, int existing, const char **why, char *json, size_t jn) {
-    char real[PATH_MAX];
-    unsigned w = 0;
-    const char *e = ready ? vplace_check(path, existing, real, sizeof real, &w) : "io";
-    if (e) { *why = e; return 0; }
-    unsigned t = cand_new(real, existing, 0, w, json, jn);
-    *why = t ? NULL : "io";
-    return t;
-}
-
+static unsigned candidate(const char *path, int existing, int offered, const char **why, char *json, size_t jn);
+static char loose[PATH_MAX];                               /* the last one refused for being loose in the home (vplace_bring) */
 static int plain(const char *s) {
     if (!s || !s[0] || s[0] == '.' || strlen(s) > 120 || strchr(s, '/')) return 0;
     for (; *s; s++) if ((unsigned char)*s < 0x20 || *s == 0x7f) return 0;
     return 1;
+}
+
+unsigned vplace_candidate(const char *path, int existing, const char **why, char *json, size_t jn) { return candidate(path, existing, 0, why, json, jn); }
+/* offered: opened from outside. The dialog's loose file isn't forgotten because of it */
+static unsigned candidate(const char *path, int existing, int offered, const char **why, char *json, size_t jn) {
+    char real[PATH_MAX];
+    unsigned w = 0;
+    const char *e = ready ? vplace_check(path, existing, real, sizeof real, &w) : "io";
+    pthread_mutex_lock(&cmu);
+    if (!offered) snprintf(loose, sizeof loose, "%s", e && existing && !strcmp(e, "home") ? path : "");
+    pthread_mutex_unlock(&cmu);
+    if (e) { *why = e; return 0; }
+    unsigned t = cand_new(real, existing, 0, w, json, jn);
+    pthread_mutex_lock(&cmu);
+    for (int i = 0; i < 6; i++) if (t && cands[i].token == t) cands[i].offered = offered;
+    pthread_mutex_unlock(&cmu);
+    *why = t ? NULL : "io";
+    return t;
+}
+
+/* the file the person has just chosen, loose in the home: moved to its folder as it is, never over another (docs/PASSWORDS-VAULTS.md 5) */
+unsigned vplace_bring(const char *folder, const char **why, char *json, size_t jn) {
+    char from[PATH_MAX], dir[PATH_MAX], to[PATH_MAX], real[PATH_MAX];
+    unsigned char b[8] = { 0 };
+    static const unsigned char sig[8] = { 0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5 };
+    struct stat st, s2;
+    pthread_mutex_lock(&cmu);
+    snprintf(from, sizeof from, "%s", loose);
+    loose[0] = 0;
+    pthread_mutex_unlock(&cmu);
+    *why = "gone";
+    if (!from[0] || !realpath(from, real)) return 0;
+    char *base = strrchr(real, '/');
+    *why = "name";
+    if (!base || !plain(folder) || !plain(base + 1) || joined(dir, sizeof dir, g_home, folder) || joined(to, sizeof to, dir, base + 1)) return 0;
+    *why = "notfile";
+    int fd = open(real, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    int ours = fd >= 0 && !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == geteuid() && read(fd, b, 8) == 8 && !memcmp(b, sig, 8);
+    if (fd >= 0) close(fd);
+    if (!ours) return 0;
+    *why = "io";
+    if (mkdir(dir, 0700) && errno != EEXIST) return 0;
+    if (renameat2(AT_FDCWD, real, AT_FDCWD, to, RENAME_NOREPLACE)) { *why = errno == EEXIST ? "exists" : "io"; return 0; }
+    unsigned t = !lstat(to, &s2) && s2.st_ino == st.st_ino && s2.st_dev == st.st_dev ? vplace_candidate(to, 1, why, json, jn) : 0;
+    if (!t) renameat2(AT_FDCWD, to, AT_FDCWD, real, RENAME_NOREPLACE);       /* that folder can't hold it: back where it was */
+    return t;
 }
 
 unsigned vplace_suggested(const char *folder, const char *name, const char **why, char *json, size_t jn) {
@@ -377,6 +594,8 @@ unsigned vplace_suggested(const char *folder, const char *name, const char **why
 }
 
 /* a copy of the place with this number; cand_put writes back what a request changed (token 0: it was used) */
+static _Atomic int away;                                   /* vplace_set_alone */
+void vplace_set_alone(int yes) { away = !yes; }
 static int cand_get(double token, Cand *out) {
     int hit = 0;
     pthread_mutex_lock(&cmu);
@@ -416,7 +635,6 @@ static int open_file(int dfd, const char *name) {
 
 /* The last versions of a vault, in its own folder here, v-<vault>/kept: <time, 13 digits>-<name>. The newest is the vault as it
  * was last read or saved here, so it is what "open the last copy" opens. A vault that hasn't said who it is keeps none. */
-#define KEPT_LIST 64
 static int kept_list(DIR *d, char v[KEPT_LIST][280]) {
     int n = 0;
     for (struct dirent *e; d && (e = readdir(d));) if (e->d_name[0] != '.' && strlen(e->d_name) > 14 && e->d_name[13] == '-' && n < KEPT_LIST) snprintf(v[n++], 280, "%.279s", e->d_name);
@@ -424,16 +642,16 @@ static int kept_list(DIR *d, char v[KEPT_LIST][280]) {
     return n;
 }
 /* its folder, made if make; kept: the one inside */
-static int own_dir(const Where *w, int kept, int make, char *dir, size_t n) {
-    char v[PATH_MAX];
-    if (!w->vault[0] || snprintf(v, sizeof v, "%s/v-%s", g_dir, w->vault) >= (int)sizeof v || snprintf(dir, n, "%s%s", v, kept ? "/kept" : "") >= (int)n) return -1;
-    if (make) { mkdir(v, 0700); if (kept) mkdir(dir, 0700); }
-    int fd = open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+static int own_dir(const Where *w, int kept, int make) {
+    char n[36];
+    if (!vault_ok(w->vault)) return -1;
+    own_name(w->vault, n);
+    int fd = down(vault_dir(V->no, make), n, make);
+    if (kept) fd = down(fd, "kept", make);
     return fd;
 }
 static DIR *kept_open(const Where *w, int make) {
-    char dir[PATH_MAX];
-    int fd = own_dir(w, 1, make, dir, sizeof dir);
+    int fd = own_dir(w, 1, make);
     DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
     if (!d && fd >= 0) close(fd);
     return d;
@@ -441,7 +659,7 @@ static DIR *kept_open(const Where *w, int make) {
 
 /* the newest one (at 0), or the one before it (1)…: its descriptor, or -1 */
 static int kept_at(const Where *w, int at) {
-    static char v[KEPT_LIST][280];
+    char (*v)[280] = V->kept[0];
     DIR *d = kept_open(w, 0);
     int n = kept_list(d, v), fd = at >= 0 && at < n ? open_file(dirfd(d), v[n - 1 - at]) : -1;
     if (d) closedir(d);
@@ -451,7 +669,7 @@ static int kept_newest(const Where *w) { return kept_at(w, 0); }
 
 /* The newest one stays until the person takes it out, apart from the last ones: it may be nowhere else ("later-…") */
 static void kept_apart(const Where *w) {
-    static char v[KEPT_LIST][280];
+    char (*v)[280] = V->kept[1];
     DIR *d = kept_open(w, 0);
     int n = kept_list(d, v);
     char p[300];
@@ -471,7 +689,7 @@ static int kept_later(const Where *w) {
 
 /* a version with these contents is among the kept ones, and isn't the newest: somebody put an old one back */
 static int kept_older(const Where *w, const uint8_t sha[32], int pin) {
-    static char v[KEPT_LIST][280];
+    char (*v)[280] = V->kept[2];
     DIR *d = kept_open(w, 0);
     int n = kept_list(d, v), older = 0;
     for (int i = n - 1; i >= 0; i--) {
@@ -488,7 +706,7 @@ static int kept_older(const Where *w, const uint8_t sha[32], int pin) {
 
 /* fd's contents kept as the newest, unless they already are; and then the oldest go, over VPLACE_KEPT */
 static void keep(const Where *w, int fd) {
-    static char v[KEPT_LIST][280];
+    char (*v)[280] = V->kept[3];
     char p[300];
     uint8_t h[32], o[32];
     DIR *d = sha_fd(fd, h) ? NULL : kept_open(w, 1);
@@ -537,25 +755,29 @@ static void keep_at(const Where *w, int dfd, const char *name) { int fd = open_f
 /* lord-vault says whose the vault here is, once it has opened it: its folder is there from then on, with the file's name, for
  * the person to know it by */
 static int vault_is(Where *w, const char *id) {
-    char dir[PATH_MAX];
     if (!vault_ok(id)) return -1;
+    Where is = *w;
     int fresh = strcmp(w->vault, id) != 0;
-    memcpy(w->vault, id, 33);
-    int fd = own_dir(w, 0, 1, dir, sizeof dir);
+    memcpy(is.vault, id, 33);
+    int fd = own_dir(&is, 0, 1);
     if (fd < 0) return -1;
-    int f = openat(fd, "name", O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+    memcpy(w->vault, id, 33);
+    int f = openat(fd, "name", O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0600);
     if (f >= 0) { write_all(f, base_of(w->path), strlen(base_of(w->path))); close(f); }
     close(fd);
     return fresh;
 }
+/* One of the others is whose it was from the day it was added. Its identity changes once at most: when the file had none, and what
+ * it was given here gives way to the one another computer had put in it (vkdbx.c adopt_id). in: lord-vault read it in the file */
+static int whose_ok(const Where *w, const char *id, int in) { return !V->no || !w->vault[0] || !strcmp(w->vault, id) || (in && !w->in); }
 
 /* ---- the temporary file ----
  * It is ours until the moment the two names are swapped; from then on it is what was there: the version we knew, or one another
  * program had just written, which goes back at once. If both of us are killed in between, that version is only there. So before
  * swapping, v-<vault>/swap says what is being written and over what, and a temporary that is neither is never removed. */
 static int swap_note(const Where *w, const uint8_t now[32], const uint8_t was[32]) {
-    char dir[PATH_MAX], t[2 * 65 + 2], a[65], b[65];
-    int fd = own_dir(w, 0, 1, dir, sizeof dir), bad = 1;
+    char t[2 * 65 + 2], a[65], b[65];
+    int fd = own_dir(w, 0, 1), bad = 1;
     if (fd < 0) return w->vault[0] ? -1 : 0;                 /* one that hasn't said who it is yet: nothing of anybody's is in the file but ours */
     if (!now) bad = unlinkat(fd, "swap", 0) && errno != ENOENT;
     else {
@@ -596,13 +818,13 @@ static int swap_names(int dfd, const char *a, const char *b);
  * another program had just written; and otherwise left beside, as "<name>.1.kdbx": of the vault's family, so no app touches it
  * (fsops.c), and the person is told of it ("beside" in where_json). 0 when there is none any more. */
 static int tmp_settle(const Where *w, int dfd) {
-    char dir[PATH_MAX], tmp[300], t[140] = "", seen_as[320];
+    char tmp[300], t[140] = "", seen_as[320];
     uint8_t now[32], was[32], h[32], c[32];
     const char *name = base_of(w->path);
     struct stat st;
     snprintf(tmp, sizeof tmp, "%.255s" TMP_SUFFIX, name);
     if (fstatat(dfd, tmp, &st, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT ? 0 : -1;
-    int o = own_dir(w, 0, 0, dir, sizeof dir), f = o >= 0 ? openat(o, "swap", O_RDONLY | O_NOFOLLOW | O_CLOEXEC) : -1;
+    int o = own_dir(w, 0, 0), f = o >= 0 ? openat(o, "swap", O_RDONLY | O_NOFOLLOW | O_CLOEXEC) : -1;
     ssize_t n = f >= 0 ? read(f, t, sizeof t - 1) : -1;
     if (f >= 0) close(f);
     if (o >= 0) close(o);
@@ -639,7 +861,7 @@ static int write_tmp(int dfd, const char *tmp, size_t size, const char **why) {
     int o = openat(dfd, tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
     if (o < 0) { *why = io_word(errno); return -1; }
     STEP("tmp-made");
-    void *m = size ? mmap(NULL, size, PROT_READ, MAP_PRIVATE, buf_fd, 0) : NULL;
+    void *m = size ? mmap(NULL, size, PROT_READ, MAP_PRIVATE, V->buf_fd, 0) : NULL;
     int bad = !size || m == MAP_FAILED;
     for (size_t at = 0; !bad && at < size;) {
         size_t n = size - at > (1u << 20) ? 1u << 20 : size - at;
@@ -663,7 +885,7 @@ static int same_file(int a, int fd) {                      /* a is closed */
     if (a >= 0) close(a);
     return r;
 }
-static int known(int fd) { uint8_t h[32]; return have_seen && !sha_fd(fd, h) && !memcmp(h, seen, 32); }
+static int known(int fd) { uint8_t h[32]; return V->have_seen && !sha_fd(fd, h) && !memcmp(h, V->seen, 32); }
 
 /* Saves over the vault. 0; 1 changed by another program (*theirs: its bytes); -1 *why. again: the person said to put it
  * back where it was taken from.
@@ -671,8 +893,6 @@ static int known(int fd) { uint8_t h[32]; return have_seen && !sha_fd(fd, h) && 
  * takes the place of the one there: SV_STAGE writes the new file beside and stops; SV_COMMIT does the rest, with that same
  * file. Between the two, the vault is the one of before. */
 enum { SV_WHOLE, SV_STAGE, SV_COMMIT };
-static uint8_t staged[32];
-static int have_staged;
 static int save(const Where *w, size_t size, const uint8_t sha[32], int again, int part, int *theirs, const char **why) {
     char tmp[300];
     const char *name = base_of(w->path), *ds = disk_state(w);
@@ -703,8 +923,8 @@ static int save(const Where *w, size_t size, const uint8_t sha[32], int again, i
         if (t < 0) { *why = "io"; goto out; }
         posix_fadvise(t, 0, 0, POSIX_FADV_DONTNEED);         /* read from the disk, as far as the system can be told */
         *theirs = t;
-        memcpy(staged, sha, 32);
-        have_staged = 1;
+        memcpy(V->staged, sha, 32);
+        V->have_staged = 1;
         r = 0;
         goto out;
     }
@@ -713,7 +933,7 @@ static int save(const Where *w, size_t size, const uint8_t sha[32], int again, i
             struct stat st;
             if (errno == EEXIST || !fstatat(dfd, name, &st, AT_SYMLINK_NOFOLLOW) || renameat(dfd, tmp, dfd, name)) { *why = "io"; unlinkat(dfd, tmp, 0); goto out; }
         }
-    } else if (swap_note(w, sha, seen)) { *why = "io"; unlinkat(dfd, tmp, 0); goto out; }
+    } else if (swap_note(w, sha, V->seen)) { *why = "io"; unlinkat(dfd, tmp, 0); goto out; }
     else if (!no_exchange(dfd) && !swap_names(dfd, tmp, name)) {
         STEP("swapped");
         int out = open_file(dfd, tmp);                       /* what was there a moment ago */
@@ -742,8 +962,8 @@ static int save(const Where *w, size_t size, const uint8_t sha[32], int again, i
     }
     name_synced(dfd, name);                                  /* cur, the version before, is still open */
     STEP("saved");
-    memcpy(seen, sha, 32);
-    have_seen = 1;
+    memcpy(V->seen, sha, 32);
+    V->have_seen = 1;
     keep_at(w, dfd, name);
     STEP("new-kept");
     r = 0;
@@ -800,10 +1020,10 @@ static const char *take_buf(const JDoc *d, size_t *size, uint8_t sha[32]) {
     struct stat st;
     uint8_t want[32], sig[8];
     const char *h = str(d, "sha");
-    if (buf_fd < 0 || strlen(h) != 64 || hex_decode(h, want, 32)) return "bad-request";
-    if (fcntl(buf_fd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_WRITE | F_SEAL_SEAL)) return "bad-request";
-    if (fstat(buf_fd, &st) || st.st_size < 64 || st.st_size > (off_t)VPLACE_MAX || (double)st.st_size != num(d, "size")) return "bad-request";
-    if (sha_fd(buf_fd, sha) || memcmp(sha, want, 32) || pread(buf_fd, sig, 8, 0) != 8) return "bad-request";
+    if (V->buf_fd < 0 || strlen(h) != 64 || hex_decode(h, want, 32)) return "bad-request";
+    if (fcntl(V->buf_fd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_WRITE | F_SEAL_SEAL)) return "bad-request";
+    if (fstat(V->buf_fd, &st) || st.st_size < 64 || st.st_size > (off_t)VPLACE_MAX || (double)st.st_size != num(d, "size")) return "bad-request";
+    if (sha_fd(V->buf_fd, sha) || memcmp(sha, want, 32) || pread(V->buf_fd, sig, 8, 0) != 8) return "bad-request";
     /* a vault and nothing else: KDBX, or .lvault */
     if (memcmp(sig, "\x03\xd9\xa2\x9a\x67\xfb\x4b\xb5", 8) && memcmp(sig, "LORDVLT\x1a", 8)) return "bad-request";
     *size = (size_t)st.st_size;
@@ -838,20 +1058,20 @@ static void beside(const Where *w, char *out, size_t n) {
 }
 
 static void where_json(char *out, size_t n) {
-    static char nm[2 * PATH_MAX], od[2 * PATH_MAX + 200], dk[PATH_MAX];
+    char *nm = V->nm, *od = V->od, *dk = V->dk;
     char m1[128];
     snprintf(m1, sizeof m1, "/media/%s", g_user);
     od[0] = 0;
     if (R.old.path[0]) {
         char def[PATH_MAX];
         default_path(def, sizeof def);
-        names_json(R.old.path, nm, sizeof nm);
-        snprintf(od, sizeof od, ",\"old\":{\"kind\":\"%s\",\"date\":%lld,\"state\":\"%s\",\"own\":%s,%s}", R.old.kind, R.old_date, state_of(&R.old),
+        names_json(R.old.path, nm, sizeof V->nm);
+        snprintf(od, sizeof V->od, ",\"old\":{\"kind\":\"%s\",\"date\":%lld,\"state\":\"%s\",\"own\":%s,%s}", R.old.kind, R.old_date, state_of(&R.old),
                  !strcmp(def, R.old.path) ? "true" : "false", nm);
     }
     if (!R.now.path[0]) { snprintf(out, n, "{\"ok\":true,\"state\":\"none\"%s}", od); return; }
-    names_json(R.now.path, nm, sizeof nm);
-    jstr(dk, sizeof dk, R.now.disk[0] ? base_of(R.now.disk) : "");
+    names_json(R.now.path, nm, sizeof V->nm);
+    jstr(dk, sizeof V->dk, R.now.disk[0] ? base_of(R.now.disk) : "");
     char bs[300], bj[700], bm[760] = "";
     beside(&R.now, bs, sizeof bs);
     jstr(bj, sizeof bj, bs);
@@ -861,18 +1081,160 @@ static void where_json(char *out, size_t n) {
 }
 
 static void answer(char *rep, size_t n, const char *why) { if (why) snprintf(rep, n, "{\"error\":\"%s\"}", why); else snprintf(rep, n, "{\"ok\":true}"); }
-static void wake(void) { if (wake_fd >= 0) { uint64_t one = 1; ssize_t r = write(wake_fd, &one, sizeof one); (void)r; } }
+static void wake_close(Vp *v) { if (v->wake_fd >= 0) close(v->wake_fd); v->wake_fd = -1; }       /* the number doesn't stay: it is somebody else's next */
+static void wake(void) { if (V->wake_fd >= 0) { uint64_t one = 1; ssize_t r = write(V->wake_fd, &one, sizeof one); (void)r; } }
 
+static int several(void) { pthread_mutex_lock(&lmu); int n = list.n; pthread_mutex_unlock(&lmu); return n > 1; }
+/* with several vaults: is the one with this identity in the list already, as another one? */
+static int another(const char *id) {
+    if (!vault_ok(id)) return 0;
+    pthread_mutex_lock(&lmu);
+    int n = list.n > 1 || V->no ? listed(NULL, id, 0, NULL, V->no) : -1;
+    pthread_mutex_unlock(&lmu);
+    if (n >= 0) V->same = n;
+    return n >= 0;
+}
+
+static int dup_cloexec(int fd) { return fd < 0 ? -1 : fcntl(fd, F_DUPFD_CLOEXEC, 3); }
+/* ---- what is kept of a vault, from the principal's folder to its own ----
+ * "Open Another…" with one vault leaves v-<identity>/ beside the principal's, with changes that may be waiting. Once that vault is
+ * one of the list it goes to others/<no>/: in one rename; and if there is one there already (it was in the list, and an earlier
+ * version opened it), file by file: what waits and the copies take names nobody has, the lists of what was taken away are put
+ * together, and of the rest the one from here, which is later, stays. Doing it twice is the same as once. */
+static int bring_file(int from, int to, const char *n) {
+    char t[300];
+    struct stat st;
+    if (!strcmp(n, "forget") || !strcmp(n, "mail")) {        /* both, one after the other */
+        size_t rec = n[0] == 'f' ? 16 : 17;
+        uint8_t b[17 * 128];
+        ssize_t got = 0;
+        for (int k = 0; k < 2; k++) {
+            int f = openat(k ? from : to, n, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+            ssize_t g = f >= 0 ? read(f, b + got, sizeof b - (size_t)got) : 0;
+            if (f >= 0) close(f);
+            if (g < 0 || got + g == (ssize_t)sizeof b) return -1;
+            got += g - g % (ssize_t)rec;
+        }
+        unlinkat(to, ".list", 0);
+        int f = openat(to, ".list", O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+        int bad = f < 0 || write_all(f, b, (size_t)got) || fsync(f);
+        if (f >= 0) close(f);
+        return bad || renameat(to, ".list", to, n) || fsync(to) || unlinkat(from, n, 0) ? -1 : 0;
+    }
+    if (!strcmp(n, "swap") && !fstatat(to, n, &st, AT_SYMLINK_NOFOLLOW)) return unlinkat(from, n, 0);
+    if (!strncmp(n, "pending", 7)) {
+        snprintf(t, sizeof t, "pending.kdbx");
+        for (int i = 1; i < 1000 && syscall(SYS_renameat2, from, n, to, t, RENAME_NOREPLACE); i++) { if (errno != EEXIST) return -1; snprintf(t, sizeof t, "pending-%d.kdbx", i); }
+        return !fstatat(from, n, &st, AT_SYMLINK_NOFOLLOW) ? -1 : 0;
+    }
+    return renameat(from, n, to, n);                         /* a kept copy's name says when it was: the same name is the same one */
+}
+static int bring(const char *id) {
+    char n[36];
+    struct stat st;
+    if (!V->no || !vault_ok(id)) return 0;
+    own_name(id, n);
+    int from = base_open(), to = vault_dir(V->no, 1), bad = from < 0 || to < 0;
+    if (bad) goto out;
+    if (fstatat(from, n, &st, AT_SYMLINK_NOFOLLOW)) { bad = errno != ENOENT; goto out; }
+    if (!S_ISDIR(st.st_mode)) { bad = 1; goto out; }
+    if (!syscall(SYS_renameat2, from, n, to, n, RENAME_NOREPLACE)) { STEP("brought"); goto out; }
+    if (errno != EEXIST && errno != ENOTEMPTY) { bad = 1; goto out; }
+    for (int k = 0; k < 2 && !bad; k++) {                    /* its copies, and then the folder itself */
+        int f = down(dup_cloexec(from), n, 0), t = down(dup_cloexec(to), n, 1), up = k ? dup_cloexec(from) : dup_cloexec(f);
+        if (!k) { f = down(f, "kept", 0); int e = errno; t = down(t, "kept", 1); errno = e; }
+        if (f < 0) { bad = k || errno != ENOENT || t < 0; if (t >= 0) close(t); if (up >= 0) close(up); continue; }
+        DIR *d = t >= 0 ? fdopendir(f) : NULL;
+        if (!d) { close(f); if (t >= 0) close(t); if (up >= 0) close(up); bad = 1; continue; }
+        for (struct dirent *e; !bad && (e = readdir(d));) {
+            if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || (k && !strcmp(e->d_name, "kept"))) continue;
+            bad = bring_file(f, t, e->d_name) != 0;
+            STEP("brought-one");
+        }
+        fsync(t);
+        closedir(d);
+        close(t);
+        if (!bad) bad = unlinkat(up, k ? n : "kept", AT_REMOVEDIR) != 0;
+        if (up >= 0) close(up);
+    }
+out:
+    if (from >= 0) close(from);
+    if (to >= 0) close(to);
+    return bad ? -1 : 0;
+}
+
+/* {"op":"who","vault":…,"in":…,"root":…}: another vault than the principal, just decrypted: before lord-vault looks for anything kept
+ * of it. "copy": it is one of the list already (section 7), and it isn't opened as another */
+static void op_who(const JDoc *d, char *rep, size_t rn) {
+    const char *id = str(d, "vault"), *rh = str(d, "root");
+    const JVal *in = json_get(d->root, "in");
+    uint8_t root[16];
+    int id_in = in && in->type == J_BOOL && in->num != 0;
+    if (!vault_ok(id) || strlen(rh) != 32 || hex_decode(rh, root, 16)) { answer(rep, rn, "bad-request"); return; }
+    pthread_mutex_lock(&lmu);
+    int n = listed(NULL, id, id_in, root, V->no);
+    pthread_mutex_unlock(&lmu);
+    V->same = n;
+    answer(rep, rn, n >= 0 ? "copy" : bring(id) ? "io" : NULL);
+}
+
+/* is something kept under that identity in a folder that isn't this vault's: the principal's, or another's, listed or not */
+static int kept_elsewhere(const char *id) {
+    char n[36];
+    struct stat st;
+    own_name(id, n);
+    int b = base_open(), hit = b < 0 || !fstatat(b, n, &st, AT_SYMLINK_NOFOLLOW) || errno != ENOENT;
+    int o = hit ? -1 : openat(b, "others", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (!hit && o < 0) hit = errno != ENOENT;
+    if (b >= 0) close(b);
+    DIR *d = o >= 0 ? fdopendir(o) : NULL;
+    if (o >= 0 && !d) { close(o); return 1; }
+    for (struct dirent *e; d && !hit && (e = readdir(d));) {
+        char p[300];
+        if (e->d_name[0] == '.' || (unsigned)atoi(e->d_name) == V->no) continue;
+        snprintf(p, sizeof p, "%s/%s", e->d_name, n);
+        hit = !fstatat(dirfd(d), p, &st, AT_SYMLINK_NOFOLLOW);
+    }
+    if (d) closedir(d);
+    return hit;
+}
+/* the versions kept under the identity it was given here, to the one its file says (whose_ok). The rest of that folder is lord-vault's,
+ * which has moved it already (vkdbx.c carry_own). Cut anywhere, doing it again goes on */
+static int kept_follow(const char *was, const char *id) {
+    char a[36], b[36];
+    own_name(was, a);
+    own_name(id, b);
+    int up = down(vault_dir(V->no, 0), a, 0), e = errno, f = down(dup_cloexec(up), "kept", 0), bad = 0;
+    if (up < 0) return e == ENOENT ? 0 : -1;
+    if (f < 0) { bad = errno != ENOENT; close(up); return bad ? -1 : 0; }
+    int t = down(down(vault_dir(V->no, 1), b, 1), "kept", 1);
+    DIR *d = t >= 0 ? fdopendir(f) : NULL;
+    if (!d) { close(f); if (t >= 0) close(t); close(up); return -1; }
+    for (struct dirent *n; !bad && (n = readdir(d));) {
+        if (!strcmp(n->d_name, ".") || !strcmp(n->d_name, "..")) continue;
+        bad = renameat(dirfd(d), n->d_name, t, n->d_name) != 0;      /* its name says when it was: the same name is the same version */
+        STEP("kept-one");
+    }
+    bad = bad || fsync(t);
+    closedir(d);
+    close(t);
+    if (!bad) unlinkat(up, "kept", AT_REMOVEDIR);
+    close(up);
+    return bad ? -1 : 0;
+}
+
+static int says_in(const JDoc *d) { const JVal *v = json_get(d->root, "in"); return v && v->type == J_BOOL && v->num != 0; }
 static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
     const char *op = str(d, "op"), *why = NULL;
     size_t size = 0;
     uint8_t sha[32];
-    if (record_bad) { record_read(); protect(); }
-    if (record_bad) {                                        /* said, never taken for "in the usual place"; the person may still open a file (check, use) */
+    if (V->record_bad) { record_read(); protect(); }
+    if (V->record_bad) {                                        /* said, never taken for "in the usual place"; the person may still open a file (check, use) */
         if (!strcmp(op, "where")) { snprintf(rep, rn, "{\"ok\":true,\"state\":\"unknown\"}"); return; }
         if (strcmp(op, "check") && strcmp(op, "use")) { answer(rep, rn, "io"); return; }
     }
     if (!strcmp(op, "where")) { where_json(rep, rn); return; }
+    if (!strcmp(op, "who")) { op_who(d, rep, rn); return; }
     if (!strcmp(op, "read")) {
         /* the vault, or the one before ("old") */
         const Where *w = json_get(d->root, "old") ? &R.old : &R.now;
@@ -886,14 +1248,14 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         why = w->path[0] ? disk_state(w) : "none";
         if (!why[0]) {
             dfd = open_parent(w->path);
-            if (dfd >= 0 && w == &R.now && !have_staged && !json_get(d->root, "peek")) tmp_settle(w, dfd);
+            if (dfd >= 0 && w == &R.now && !V->have_staged && !json_get(d->root, "peek")) tmp_settle(w, dfd);
             fd = dfd >= 0 ? open_file(dfd, base_of(w->path)) : -1;
             why = fd >= 0 ? NULL : errno == EACCES ? "readonly" : "missing";
         }
         /* "peek": only to look at it. lord-vault doesn't take it in, so it isn't the version it knows, and a save goes on
          * noticing that it changed */
         if (fd >= 0 && w == &R.now && !json_get(d->root, "peek")) {
-            if (sha_fd(fd, seen)) why = "io"; else { have_seen = 1; older = kept_older(w, seen, 0); }
+            if (sha_fd(fd, V->seen)) why = "io"; else { V->have_seen = 1; older = kept_older(w, V->seen, 0); }
         }
         if (dfd >= 0) close(dfd);
         if (why) { if (fd >= 0) close(fd); answer(rep, rn, why); return; }
@@ -905,9 +1267,14 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         int dfd = R.now.path[0] && !disk_state(&R.now)[0] ? open_parent(R.now.path) : -1, fd = dfd >= 0 ? open_file(dfd, base_of(R.now.path)) : -1;
         /* it opened, and it is this vault: another one may have been put in that place */
         const char *id = str(d, "vault");
+        int in = says_in(d), moves = V->no && R.now.vault[0] && vault_ok(id) && strcmp(R.now.vault, id);
+        why = !R.now.path[0] ? NULL : another(id) ? "copy" : !whose_ok(&R.now, id, in) || (moves && kept_elsewhere(id)) ? "other" : moves && kept_follow(R.now.vault, id) ? "io" : NULL;
+        if (why) { if (fd >= 0) close(fd); if (dfd >= 0) close(dfd); answer(rep, rn, why); return; }
+        Where was = R.now;
         int fresh = R.now.path[0] ? vault_is(&R.now, id) : -1;
-        if (fresh > 0 && record_write()) fresh = -1;
-        if (fresh >= 0 && fd >= 0 && known(fd)) { if (json_get(d->root, "apart") && !same_file(kept_newest(&R.now), fd)) kept_apart(&R.now); kept_older(&R.now, seen, 1); keep(&R.now, fd); }
+        if (fresh >= 0 && V->no && in && !R.now.in) fresh = R.now.in = 1;
+        if (fresh > 0 && record_write()) { R.now = was; fresh = -1; }
+        if (fresh >= 0 && fd >= 0 && known(fd)) { if (json_get(d->root, "apart") && !same_file(kept_newest(&R.now), fd)) kept_apart(&R.now); kept_older(&R.now, V->seen, 1); keep(&R.now, fd); }
         if (fd >= 0) close(fd);
         if (dfd >= 0) close(dfd);
         answer(rep, rn, fresh < 0 ? "io" : NULL);
@@ -923,17 +1290,17 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         if (fd >= 0) close(fd);
         /* they are in our folder, so the vault's disk isn't needed; but not one goes until the version of now is among them */
         uint8_t h[32];
-        fd = have_seen && R.now.path[0] ? kept_newest(&R.now) : -1;
-        int left = fd >= 0 && !sha_fd(fd, h) && !memcmp(h, seen, 32) ? kept_only(&R.now, seen) : -1;
+        fd = V->have_seen && R.now.path[0] ? kept_newest(&R.now) : -1;
+        int left = fd >= 0 && !sha_fd(fd, h) && !memcmp(h, V->seen, 32) ? kept_only(&R.now, V->seen) : -1;
         if (fd >= 0) close(fd);
         if (dfd >= 0) close(dfd);
         if (left < 0) answer(rep, rn, "missing"); else snprintf(rep, rn, "{\"ok\":true,\"left\":%d}", left);
         return;
     }
     if (!strcmp(op, "buf")) {
-        if (buf_fd >= 0) close(buf_fd);
-        buf_fd = memfd_create("lordos-vault", MFD_CLOEXEC | MFD_ALLOW_SEALING);
-        if (buf_fd >= 0) *outfd = fcntl(buf_fd, F_DUPFD_CLOEXEC, 3);
+        if (V->buf_fd >= 0) close(V->buf_fd);
+        V->buf_fd = memfd_create("lordos-vault", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+        if (V->buf_fd >= 0) *outfd = fcntl(V->buf_fd, F_DUPFD_CLOEXEC, 3);
         answer(rep, rn, *outfd >= 0 ? NULL : "io");
         return;
     }
@@ -943,7 +1310,7 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         if (!R.now.path[0]) why = "none";
         else if (!(why = take_buf(d, &size, sha))) r = save(&R.now, size, sha, ag && ag->type == J_BOOL && ag->num != 0, SV_WHOLE, &theirs, &why);
         if (r == 1) {                                        /* lord-vault merges what is there now, and that is what it will know */
-            if (sha_fd(theirs, seen)) { close(theirs); answer(rep, rn, "io"); return; }
+            if (sha_fd(theirs, V->seen)) { close(theirs); answer(rep, rn, "io"); return; }
             *outfd = theirs;
             snprintf(rep, rn, "{\"ok\":true,\"changed\":true}");
             return;
@@ -956,15 +1323,15 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         if (!R.now.path[0]) why = "none";
         else if (op[0] == 'u') {
             char tmp[300];
-            int dfd = have_staged && !disk_state(&R.now)[0] ? open_parent(R.now.path) : -1;
+            int dfd = V->have_staged && !disk_state(&R.now)[0] ? open_parent(R.now.path) : -1;
             snprintf(tmp, sizeof tmp, "%.255s" TMP_SUFFIX, base_of(R.now.path));
             if (dfd >= 0) { unlinkat(dfd, tmp, 0); close(dfd); }
-            r = have_staged = 0;
-        } else if (part == SV_STAGE) { have_staged = 0; if (!(why = take_buf(d, &size, sha))) r = save(&R.now, size, sha, 0, part, &theirs, &why); }
-        else if (!have_staged) why = "gone";
-        else { memcpy(sha, staged, 32); have_staged = 0; r = save(&R.now, 0, sha, 0, part, &theirs, &why); }
+            r = V->have_staged = 0;
+        } else if (part == SV_STAGE) { V->have_staged = 0; if (!(why = take_buf(d, &size, sha))) r = save(&R.now, size, sha, 0, part, &theirs, &why); }
+        else if (!V->have_staged) why = "gone";
+        else { memcpy(sha, V->staged, 32); V->have_staged = 0; r = save(&R.now, 0, sha, 0, part, &theirs, &why); }
         if (r == 1) {
-            if (sha_fd(theirs, seen)) { close(theirs); answer(rep, rn, "io"); return; }
+            if (sha_fd(theirs, V->seen)) { close(theirs); answer(rep, rn, "io"); return; }
             *outfd = theirs;
             snprintf(rep, rn, "{\"ok\":true,\"changed\":true}");
             return;
@@ -973,9 +1340,10 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         answer(rep, rn, r ? (why ? why : "io") : NULL);
         return;
     }
-    static Cand cc;                                          /* with mu held */
+    static _Thread_local Cand cc;
     Cand *c = cand_get(num(d, "to"), &cc) ? &cc : NULL;
     unsigned tok = c ? c->token : 0;
+    if (c && c->offered && away) { answer(rep, rn, "remote"); return; }       /* a file opened from outside: nothing is done with it but by the person, here */
     if (!strcmp(op, "new")) {
         if (!c || c->existing || c->made) why = "gone";
         else if (!(why = take_buf(d, &size, sha)) && !make_new(c, size, sha, &why)) cand_put(tok, c);
@@ -1005,14 +1373,27 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         if ((why = vplace_check(c->path, 1, real, sizeof real, NULL)) || strcmp(real, c->path)) { answer(rep, rn, why ? why : "gone"); return; }
         Where was = R.now, old = R.old;
         long long od = R.old_date;
-        int had_default = !was.path[0];
+        const char *id = str(d, "vault");
+        if (another(id)) { answer(rep, rn, "copy"); return; }
+        if (V->no) {
+            /* another vault than the principal: a .kdbx, and the same one from the day it was added */
+            if (strcmp(kind, "kdbx")) { answer(rep, rn, "lvault-main"); return; }
+            if (!whose_ok(&was, id, 0)) { answer(rep, rn, "other"); return; }
+            if (!strcmp(before, "old")) before = "leave";
+        } else if (several() && was.vault[0] && strcmp(was.vault, id) && strcmp(was.kind, "lvault")) { answer(rep, rn, "other"); return; }      /* with several, the principal isn't changed for another: that one is added */
+        pthread_mutex_lock(&lmu);
+        int dup = V->no || list.n > 1 ? listed(c->path, NULL, 0, NULL, V->no) : -1;
+        pthread_mutex_unlock(&lmu);
+        if (dup >= 0) { V->same = dup; answer(rep, rn, "copy"); return; }
+        int had_default = !was.path[0] && !V->no;
         if (had_default) { set_where(&was, "lvault", ""); default_path(was.path, sizeof was.path); }
         struct stat st;
-        int had = !lstat(was.path, &st);
+        int had = was.path[0] && !lstat(was.path, &st);
         if (!strcmp(before, "old") && had && !R.old.path[0]) {   /* one from before that waits is never forgotten */
             R.old = was; R.old_date = (long long)time(NULL); }
         set_where(&R.now, kind, c->path);
         if (vault_is(&R.now, str(d, "vault")) < 0) { R.now = was; if (had_default) memset(&R.now, 0, sizeof R.now); R.old = old; R.old_date = od; answer(rep, rn, "bad-request"); return; }
+        R.now.in = V->no && (was.in || says_in(d));
         if (record_write()) { R.now = was; R.old = old; R.old_date = od; if (had_default) memset(&R.now, 0, sizeof R.now); answer(rep, rn, "io"); return; }
         protect();
         STEP("used");
@@ -1038,8 +1419,8 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
             if (fd >= 0) close(fd);
             if (dfd >= 0) close(dfd);
         }
-        memcpy(seen, c->sha, 32);
-        have_seen = 1;
+        memcpy(V->seen, c->sha, 32);
+        V->have_seen = 1;
         c->token = 0;
         cand_put(tok, c);
         if (!rep[0]) answer(rep, rn, NULL);
@@ -1056,7 +1437,7 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         if (!strcmp(R.now.path, def)) memset(&R.now, 0, sizeof R.now);
         if (record_write()) { R.now = was; R.old = old; answer(rep, rn, "io"); return; }
         protect();
-        have_seen = 0;
+        V->have_seen = 0;
         STEP("back");
         answer(rep, rn, NULL);
         wake();
@@ -1089,9 +1470,9 @@ void vplace_handle(const char *json, size_t len, char *rep, size_t rn, int *outf
     *outfd = -1;
     if (!ready || json_parse(json, len, &d, NULL, 0)) { answer(rep, rn, "bad-request"); return; }
     if (!d.root || d.root->type != J_OBJ) { json_free(&d); answer(rep, rn, "bad-request"); return; }
-    pthread_mutex_lock(&mu);
+    pthread_mutex_lock(&V->mu);
     handle(&d, rep, rn, outfd);
-    pthread_mutex_unlock(&mu);
+    pthread_mutex_unlock(&V->mu);
     json_free(&d);
 }
 
@@ -1101,12 +1482,17 @@ typedef struct { int ino, wd; char dir[PATH_MAX]; char state[16]; double due;  d
 
 static double mono(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6; }
 
+static void tell(const char *json) {
+    void (*of)(unsigned, const char *) = notify_of_fn;
+    if (V->no) { if (of) of(V->no, json); } else if (notify_fn) notify_fn(json);
+}
+
 /* looks at the vault again: its folder watched, its state told when it changes */
 static void watch_look(Watch *w, int told) {
     char dir[PATH_MAX] = "", st[16] = "none";
-    pthread_mutex_lock(&mu);
+    pthread_mutex_lock(&V->mu);
     if (R.now.path[0]) { parent_of(R.now.path, dir, sizeof dir); snprintf(st, sizeof st, "%s", state_of(&R.now)); }
-    pthread_mutex_unlock(&mu);
+    pthread_mutex_unlock(&V->mu);
     /* the folder of that name may be another one: a disk mounted over the one that was being looked at */
     struct stat at = { .st_ino = 0 };
     if (dir[0]) (void)!stat(dir, &at);
@@ -1121,7 +1507,7 @@ static void watch_look(Watch *w, int told) {
     }
     if (strcmp(st, w->state)) {
         snprintf(w->state, sizeof w->state, "%s", st);
-        if (told && notify_fn) { char j[96]; snprintf(j, sizeof j, "{\"op\":\"place-state\",\"state\":\"%s\"}", st); notify_fn(j); }
+        if (told) { char j[96]; snprintf(j, sizeof j, "{\"op\":\"place-state\",\"state\":\"%s\"}", st); tell(j); }
     }
 }
 
@@ -1129,24 +1515,28 @@ static void watch_look(Watch *w, int told) {
 static void watch_due(Watch *w) {
     int changed = 0;
     w->due = 0;
-    pthread_mutex_lock(&mu);
+    pthread_mutex_lock(&V->mu);
     if (R.now.path[0] && !disk_state(&R.now)[0]) {
         int dfd = open_parent(R.now.path), fd = dfd >= 0 ? open_file(dfd, base_of(R.now.path)) : -1;
-        changed = fd >= 0 && have_seen && !known(fd);
+        changed = fd >= 0 && V->have_seen && !known(fd);
         if (fd >= 0) close(fd);
         if (dfd >= 0) close(dfd);
     }
-    pthread_mutex_unlock(&mu);
-    if (changed && notify_fn) notify_fn("{\"op\":\"place-changed\"}");
+    pthread_mutex_unlock(&V->mu);
+    if (changed) tell("{\"op\":\"place-changed\"}");
 }
 
+#define REP_MAX (4 * PATH_MAX + 600)
+typedef struct { int s; Vp *v; } Served;
 static void *serve(void *arg) {
-    int s = (int)(intptr_t)arg;
+    int s = ((Served *)arg)->s;
+    V = ((Served *)arg)->v;
+    free(arg);
     Watch w = { .ino = inotify_init1(IN_CLOEXEC | IN_NONBLOCK), .wd = -1 };
-    static char rep[4 * PATH_MAX + 600];
+    char *rep = malloc(REP_MAX);                             /* its own: the thread of the one before may still be answering */
     watch_look(&w, 0);
-    for (;;) {
-        struct pollfd p[3] = { { s, POLLIN, 0 }, { w.ino, POLLIN, 0 }, { wake_fd, POLLIN, 0 } };
+    while (rep) {
+        struct pollfd p[3] = { { s, POLLIN, 0 }, { w.ino, POLLIN, 0 }, { V->wake_fd, POLLIN, 0 } };
         double now = mono();
         int wait = w.due ? (w.due > now ? (int)(w.due - now) + 1 : 0) : 2000;     /* a disk that comes and goes: looked for every 2 s */
         if (poll(p, 3, wait) < 0 && errno != EINTR) break;
@@ -1154,19 +1544,19 @@ static void *serve(void *arg) {
             VMsg m;
             if (vw_recv(s, &m, &vw_malloc)) break;           /* lord-vault is gone: so is this thread */
             int out = -1;
-            vplace_handle(m.json ? m.json : "", m.json ? m.len : 0, rep, sizeof rep, &out);
+            vplace_handle(m.json ? m.json : "", m.json ? m.len : 0, rep, REP_MAX, &out);
             int r = vw_send(s, VW_REP, m.id, rep, strlen(rep), &out, out >= 0 ? 1 : 0);
             if (out >= 0) close(out);
             vw_msg_free(&m, &vw_malloc);
             if (r) break;
         }
-        if (p[2].revents) { uint64_t v; ssize_t r = read(wake_fd, &v, sizeof v); (void)r; if (!running) break; }
+        if (p[2].revents) { uint64_t v; ssize_t r = read(V->wake_fd, &v, sizeof v); (void)r; if (!V->running) break; }
         if (p[1].revents) {
             char b[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
             char name[300] = "";
-            pthread_mutex_lock(&mu);
+            pthread_mutex_lock(&V->mu);
             snprintf(name, sizeof name, "%.299s", base_of(R.now.path));
-            pthread_mutex_unlock(&mu);
+            pthread_mutex_unlock(&V->mu);
             for (ssize_t n; (n = read(w.ino, b, sizeof b)) > 0;) for (char *q = b; q < b + n;) {
                 const struct inotify_event *e = (const struct inotify_event *)q;
                 if (e->mask & (IN_IGNORED | IN_DELETE_SELF | IN_MOVE_SELF | IN_UNMOUNT)) { if (e->wd == w.wd) w.wd = -1; }
@@ -1177,40 +1567,448 @@ static void *serve(void *arg) {
         if (w.due && mono() >= w.due) watch_due(&w);
         watch_look(&w, 1);
     }
+    free(rep);
     if (w.ino >= 0) close(w.ino);
     close(s);
+    pthread_mutex_lock(&V->mu);
+    /* the next lord-vault may have its thread already: what is there is that one's */
+    if (!--V->serving) { if (V->buf_fd >= 0) close(V->buf_fd); V->buf_fd = -1; }
+    pthread_mutex_unlock(&V->mu);
     return NULL;
 }
 
-int vplace_serve(int sock) {
-    if (!ready) { close(sock); return -1; }
-    pthread_mutex_lock(&mu);
-    have_seen = 0;                                           /* a lord-vault just started knows nothing */
-    running = 1;
-    pthread_mutex_unlock(&mu);
-    pthread_attr_t a;
-    pthread_attr_init(&a);
-    pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
-    int r = pthread_create(&srv_thread, &a, serve, (void *)(intptr_t)sock);
-    pthread_attr_destroy(&a);
-    if (r) close(sock);
+static Vp *vp_of(unsigned no) { for (int i = 0; i < VLIST_MAX; i++) if (vps[i].used && vps[i].no == no) return &vps[i]; return NULL; }
+
+int vplace_serve_of(unsigned no, int sock) {
+    pthread_mutex_lock(&lmu);
+    Vp *v = ready ? vp_of(no) : NULL;
+    pthread_mutex_unlock(&lmu);
+    Served *a = v ? malloc(sizeof *a) : NULL;
+    if (!a) { close(sock); return -1; }
+    a->s = sock;
+    a->v = v;
+    pthread_mutex_lock(&v->mu);
+    v->have_seen = 0;                                        /* a lord-vault just started knows nothing */
+    v->have_staged = 0;
+    v->running = 1;
+    v->serving++;
+    pthread_mutex_unlock(&v->mu);
+    pthread_t t;
+    pthread_attr_t at;
+    pthread_attr_init(&at);
+    pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+    int r = pthread_create(&t, &at, serve, a);
+    pthread_attr_destroy(&at);
+    if (r) { free(a); close(sock); pthread_mutex_lock(&v->mu); v->serving--; pthread_mutex_unlock(&v->mu); }
     return r ? -1 : 0;
+}
+int vplace_serve(int sock) { return vplace_serve_of(0, sock); }
+
+/* ---- the list, for lord-server's own thread (vclient.c, ui/js_vault.c) ----
+ * It never looks at a disk: what each vault's place is like is found out by a thread, while somebody is looking (looker). */
+
+static char states[VLIST_MAX][12];                           /* by place in vps; "": not known yet. lmu */
+static int look_fd = -1;
+static _Atomic long long asked;                              /* when the list was last asked for */
+
+static void *looker(void *arg) {
+    (void)arg;
+    for (;;) {
+        struct pollfd p = { look_fd, POLLIN, 0 };
+        int idle = (long long)time(NULL) - asked > 5;
+        if (poll(&p, 1, idle ? -1 : 2000) > 0) { uint64_t x; ssize_t r = read(look_fd, &x, sizeof x); (void)r; }
+        int changed = 0;
+        for (int i = 0; i < VLIST_MAX; i++) {
+            Where w;
+            pthread_mutex_lock(&lmu);
+            const VItem *it = vps[i].used ? vlist_find(&list, vps[i].no) : NULL;
+            if (it) where_item(&w, it);
+            pthread_mutex_unlock(&lmu);
+            const char *s = !it ? "" : !w.path[0] ? "ok" : state_of(&w);
+            pthread_mutex_lock(&lmu);
+            if (strcmp(states[i], s)) { snprintf(states[i], sizeof states[i], "%s", s); changed = 1; }
+            pthread_mutex_unlock(&lmu);
+        }
+        if (changed && list_fn) list_fn();
+    }
+    return NULL;
+}
+static void look_soon(void) {
+    asked = (long long)time(NULL);
+    if (look_fd < 0) {
+        look_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+        pthread_t t;
+        if (look_fd < 0 || pthread_create(&t, NULL, looker, NULL)) return;
+        pthread_detach(t);
+    }
+    uint64_t one = 1;
+    ssize_t r = write(look_fd, &one, sizeof one);
+    (void)r;
+}
+
+int vplace_count(void) { pthread_mutex_lock(&lmu); int n = list.n; pthread_mutex_unlock(&lmu); return n; }
+void vplace_set_notify(void (*fn)(unsigned no, const char *json)) { notify_of_fn = fn; }
+void vplace_set_list(void (*fn)(void)) { list_fn = fn; }
+
+/* "more" says what else goes with each: whether it is open (vclient.c) */
+char *vplace_list_json(void (*more)(unsigned no, char *out, size_t n)) {
+    size_t cap = VLIST_MAX * (4 * PATH_MAX + 2048) + 128, o = 0;
+    char *b = malloc(cap);
+    static char nm[2 * PATH_MAX], dk[PATH_MAX], na[6 * VLIST_NAME];
+    if (!b) return NULL;
+    look_soon();
+    pthread_mutex_lock(&lmu);
+    o += (size_t)snprintf(b, cap, "{\"max\":%d,\"save\":%u,\"vaults\":[", VLIST_MAX, list.save);
+    for (int i = 0; i < list.n; i++) {
+        const VItem *v = &list.v[i];
+        const Vp *p = vp_of(v->no);
+        char m[96] = "", m1[128];
+        jstr(na, sizeof na, v->name);
+        jstr(dk, sizeof dk, v->disk[0] ? base_of(v->disk) : "");
+        if (v->path[0]) names_json(v->path, nm, sizeof nm); else snprintf(nm, sizeof nm, "\"file\":\"\",\"folder\":\"\"");
+        memcpy(nm, "\"file\"", 6);                           /* names_json says "name", which here is the vault's */
+        snprintf(m1, sizeof m1, "/media/%s", g_user);
+        if (more) more(v->no, m, sizeof m);
+        o += (size_t)snprintf(b + o, cap - o, "%s{\"no\":%u,\"title\":\"%s\",\"color\":\"%s\",\"icon\":\"%s\",\"typed\":%s,\"used\":%lld,\"kind\":\"%s\",\"state\":\"%s\",\"disk\":\"%s\",\"removable\":%s,%s%s}",
+                              i ? "," : "", v->no, na, v->color, v->icon, v->typed ? "true" : "false", v->used, v->kind, p ? states[p - vps] : "", dk,
+                              under(v->path, m1) || !strncmp(v->path, "/run/media/", 11) ? "true" : "false", nm, m);
+    }
+    pthread_mutex_unlock(&lmu);
+    snprintf(b + o, cap - o, "]}");
+    return b;
+}
+
+/* what it is, by its first bytes: NULL when it begins as a .kdbx */
+static const char *begins(const char *path) {
+    uint8_t b[12];
+    struct stat st;
+    int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY);
+    if (fd < 0) return errno == ENOENT ? "gone" : "io";
+    ssize_t n = fstat(fd, &st) || !S_ISREG(st.st_mode) ? -1 : pread(fd, b, sizeof b, 0);
+    close(fd);
+    if (n < 0) return "io";
+    if (!n) return "empty";
+    if (n < (ssize_t)sizeof b || memcmp(b, "\x03\xd9\xa2\x9a", 4)) return "notvault";
+    if (!memcmp(b + 4, "\x65\xfb\x4b\xb5", 4)) return "kdb1";
+    return memcmp(b + 4, "\x67\xfb\x4b\xb5", 4) ? "notvault" : NULL;
+}
+void vplace_offer(const char *path, char *json, size_t jn) {
+    char real[PATH_MAX], nm[600];
+    const char *why = NULL;
+    if (!ready || !path || !path_ok(path)) why = "name";
+    else if (!realpath(path, real)) why = "gone";
+    else {
+        pthread_mutex_lock(&lmu);
+        int n = listed(real, NULL, 0, NULL, VPLACE_NONE);
+        pthread_mutex_unlock(&lmu);
+        if (n >= 0) { snprintf(json, jn, "{\"listed\":%d}", n); return; }
+        /* the place first: a file that is only in the cloud isn't brought here to look at it */
+        unsigned w = 0;
+        char to[PATH_MAX];
+        why = vplace_check(real, 1, to, sizeof to, &w);
+        const char *is = !why || !strcmp(why, "home") ? begins(real) : NULL;
+        if (is) why = is;
+        else if (!why) {                                     /* one loose in the home is only told so: vplace_bring is for the one chosen in the dialog */
+            if (candidate(real, 1, 1, &why, json, jn)) return;
+        }
+    }
+    jstr(nm, sizeof nm, path && path_ok(path) ? base_of(path) : "");
+    snprintf(json, jn, "{\"why\":\"%s\",\"name\":\"%s\"}", why ? why : "io", nm);
+}
+int vplace_same(unsigned token) {
+    Cand c;
+    if (!cand_get(token, &c)) return -1;
+    pthread_mutex_lock(&lmu);
+    int n = listed(c.path, NULL, 0, NULL, VPLACE_NONE);
+    pthread_mutex_unlock(&lmu);
+    return n;
+}
+
+/* a number no vault has, nor any folder of one that was taken out of the list and left its copies */
+static unsigned free_no(void) {
+    unsigned n = list.next > 1 ? list.next : 1, got = 0;
+    char p[16];
+    struct stat st;
+    int o = down(base_open(), "others", 1);
+    for (; o >= 0 && !got && n < 1000000; n++) {
+        snprintf(p, sizeof p, "%u", n);
+        if (!vp_of(n) && !vlist_find(&list, n) && fstatat(o, p, &st, AT_SYMLINK_NOFOLLOW) && errno == ENOENT) got = n;
+    }
+    if (o >= 0) close(o);
+    return got;
+}
+/* ---- whose a number's folder is ----
+ * The list may be an old one that somebody put back, or have been lost: its number says nothing by itself, and what is kept of a vault may be
+ * nowhere else. The folder says whose it is, by the v-<identity> in it. */
+enum { FOLDER_NONE, FOLDER_BARE, FOLDER_OWN, FOLDER_OTHERS };        /* not there; nobody's name in it; this vault's; only another's */
+static int folder_of(unsigned no, const char *id) {
+    char own[36];
+    struct dirent *e;
+    int fd = vault_dir(no, 0), r = FOLDER_BARE;
+    if (fd < 0) return errno == ENOENT ? FOLDER_NONE : FOLDER_OTHERS;      /* what can't be looked at isn't this one's */
+    DIR *d = fdopendir(fd);
+    if (!d) { close(fd); return FOLDER_OTHERS; }
+    own_name(id, own);
+    while (r != FOLDER_OWN && (e = readdir(d))) if (!strncmp(e->d_name, "v-", 2)) r = vault_ok(id) && !strcmp(e->d_name, own) ? FOLDER_OWN : FOLDER_OTHERS;
+    closedir(d);
+    return r;
+}
+/* the number of the folder where this vault's things are, if it is nobody else's in the list; the last one it had. 0: none */
+static unsigned folder_with(const char *id) {
+    unsigned got = 0;
+    int o = vault_ok(id) ? down(base_open(), "others", 0) : -1;
+    DIR *d = o >= 0 ? fdopendir(o) : NULL;
+    if (o >= 0 && !d) close(o);
+    for (struct dirent *e; d && (e = readdir(d));) {
+        char *end;
+        unsigned long n = strtoul(e->d_name, &end, 10);
+        if (e->d_name[0] < '1' || e->d_name[0] > '9' || *end || n >= 1000000000 || n <= got) continue;
+        if (!vlist_find(&list, (unsigned)n) && folder_of((unsigned)n, id) == FOLDER_OWN) got = (unsigned)n;
+    }
+    if (d) closedir(d);
+    return got;
+}
+/* Each vault of the list with a folder that isn't another's: the one its things are in, or a new one. fresh: the place in the list of one that has just
+ * entered it, whose number nobody had looked at. 1: some number changed */
+static int folders_right(int fresh) {
+    int changed = 0;
+    for (int i = 1; i < list.n; i++) {
+        VItem *it = &list.v[i];
+        int is = folder_of(it->no, it->vault);
+        if (is == FOLDER_OWN) continue;
+        unsigned no = folder_with(it->vault);
+        if (!no && (is == FOLDER_NONE || (is == FOLDER_BARE && i != fresh))) continue;
+        if (!no) no = free_no();
+        if (!no) continue;
+        if (list.save == it->no) list.save = no;
+        it->no = no;
+        if (list.next <= no) list.next = no + 1;
+        changed = 1;
+    }
+    return changed;
+}
+static int look_ok(const char *name, const char *color, const char *icon, char nm[VLIST_NAME]) { return vlist_name(name, nm) && vlist_color_ok(color) && vlist_icon_ok(icon); }
+
+int vplace_new(const char *name, const char *color, const char *icon) {
+    char nm[VLIST_NAME];
+    int r = -1;
+    if (!ready || !look_ok(name, color, icon, nm)) return -1;
+    pthread_mutex_lock(&lmu);
+    Vp *v = NULL;
+    int n = 0;
+    for (int i = 0; i < VLIST_MAX; i++) { n += vps[i].used; if (!v && i && !vps[i].used && !vps[i].serving) v = &vps[i]; }
+    unsigned no = v && n < VLIST_MAX ? free_no() : 0;
+    if (!no) { pthread_mutex_unlock(&lmu); return n >= VLIST_MAX ? VPLACE_FULL : -1; }
+    wake_close(v);                                           /* of the one that was in this place */
+    memset(v, 0, sizeof *v);
+    pthread_mutex_init(&v->mu, NULL);
+    v->no = no;
+    v->fresh = 1;
+    v->buf_fd = -1;
+    v->same = -1;
+    v->wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+    v->it.typed = 1;
+    memcpy(v->it.name, nm, sizeof v->it.name);
+    snprintf(v->it.color, sizeof v->it.color, "%s", color);
+    snprintf(v->it.icon, sizeof v->it.icon, "%s", icon);
+    int fd = vault_dir(no, 1);
+    if (fd >= 0) { close(fd); v->used = 1; if (list.next <= no) list.next = no + 1; r = (int)no; }
+    else wake_close(v);
+    pthread_mutex_unlock(&lmu);
+    return r;
+}
+
+/* a folder of ours and all in it, two levels: what lord-vault and this file make */
+static void folder_gone(int at, const char *name, int depth) {
+    int fd = openat(at, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
+    if (!d) { if (fd >= 0) close(fd); return; }
+    for (struct dirent *e; (e = readdir(d));) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        if (unlinkat(fd, e->d_name, 0) && (errno == EISDIR || errno == EPERM) && depth) folder_gone(fd, e->d_name, depth - 1);
+    }
+    closedir(d);
+    unlinkat(at, name, AT_REMOVEDIR);
+}
+
+/* What is kept of a vault that goes: its own, and the number's folder once nothing of another's is in it */
+static void versions_gone(int others, unsigned no, const char *vault) {
+    char p[36], n[16];
+    struct dirent *e;
+    snprintf(n, sizeof n, "%u", no);
+    int fd = down(dup_cloexec(others), n, 0), theirs = 0;
+    DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
+    if (!d) { if (fd >= 0) close(fd); return; }
+    if (vault_ok(vault)) { own_name(vault, p); folder_gone(dirfd(d), p, 1); unlinkat(dirfd(d), p, 0); }      /* (a link: itself, and not what it leads to) */
+    while ((e = readdir(d))) theirs |= !strncmp(e->d_name, "v-", 2) && unlinkat(dirfd(d), e->d_name, AT_REMOVEDIR) && errno != ENOENT;      /* one with nothing in it is nobody's */
+    closedir(d);
+    if (!theirs) folder_gone(others, n, 2);
+}
+
+/* Out of the list; its file stays where it is. versions: what is kept of it here goes too. Its lord-vault has ended already
+ * (vclient.c). "waiting": it has changes that aren't in the file */
+const char *vplace_remove(unsigned no, int versions) {
+    char p[36];
+    if (!no || !ready) return "main";
+    pthread_mutex_lock(&lmu);
+    Vp *v = vp_of(no);
+    if (!v) { pthread_mutex_unlock(&lmu); return "not-found"; }
+    VItem *it = vlist_find(&list, no);
+    int fresh = !it, bad = 0;
+    char whose[33];
+    snprintf(whose, sizeof whose, "%s", it ? it->vault : "");
+    if (it && it->vault[0]) {
+        own_name(it->vault, p);
+        int fd = down(vault_dir(no, 0), p, 0);
+        DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
+        if (fd >= 0 && !d) close(fd);
+        for (struct dirent *e; d && (e = readdir(d));) bad |= !strncmp(e->d_name, "pending", 7);
+        if (d) closedir(d);
+        if (bad) { pthread_mutex_unlock(&lmu); return "waiting"; }
+    }
+    if (it) {
+        static VList was;
+        was = list;
+        vlist_drop(&list, no);
+        if (list.save == no) list.save = 0;
+        if (list_write()) { list = was; pthread_mutex_unlock(&lmu); return "io"; }
+    }
+    int o = down(base_open(), "others", 0);
+    snprintf(p, sizeof p, "%u", no);
+    if (o >= 0 && fresh) folder_gone(o, p, 2);               /* made for it when it was begun (vplace_new) */
+    else if (o >= 0 && versions) versions_gone(o, no, whose);
+    else if (o >= 0) unlinkat(o, p, AT_REMOVEDIR);           /* nothing in it: nothing to keep */
+    if (o >= 0) close(o);
+    fsops_protect_vault(no, "");
+    v->used = v->running = 0;
+    if (v->wake_fd >= 0) { uint64_t one = 1; ssize_t r = write(v->wake_fd, &one, sizeof one); (void)r; }
+    states[v - vps][0] = 0;
+    pthread_mutex_unlock(&lmu);
+    if (list_fn) list_fn();
+    return NULL;
+}
+
+int vplace_set(unsigned no, const char *name, const char *color, const char *icon, int typed) {
+    char nm[VLIST_NAME];
+    int r = -1;
+    if (!look_ok(name, color, icon, nm)) return -1;
+    pthread_mutex_lock(&lmu);
+    VItem *v = vlist_find(&list, no);
+    Vp *p = vp_of(no);
+    if (!v && p && p->fresh) v = &p->it;
+    if (v) {
+        VItem was = *v;
+        memcpy(v->name, nm, sizeof v->name);
+        snprintf(v->color, sizeof v->color, "%s", color);
+        snprintf(v->icon, sizeof v->icon, "%s", icon);
+        v->typed = typed;
+        r = list.n > 1 && v != &p->it ? list_write() : 0;
+        if (r) *v = was;
+    }
+    pthread_mutex_unlock(&lmu);
+    if (!r && list_fn) list_fn();
+    return r;
+}
+void vplace_used(unsigned no) {
+    pthread_mutex_lock(&lmu);
+    VItem *v = vlist_find(&list, no);
+    long long now = (long long)time(NULL);
+    if (v && list.n > 1 && v->used != now) { for (int i = 0; i < list.n; i++) if (list.v[i].used >= now) now = list.v[i].used + 1; v->used = now; list_write(); }
+    pthread_mutex_unlock(&lmu);
+}
+int vplace_known(unsigned no) { pthread_mutex_lock(&lmu); Vp *v = vp_of(no); int r = v != NULL; pthread_mutex_unlock(&lmu); return r; }
+int vplace_is_fresh(unsigned no) { pthread_mutex_lock(&lmu); Vp *v = vp_of(no); int r = v && v->fresh; pthread_mutex_unlock(&lmu); return r; }
+int vplace_copy_of(unsigned no) { pthread_mutex_lock(&lmu); Vp *v = vp_of(no); int r = v ? v->same : -1; pthread_mutex_unlock(&lmu); return r; }
+int vplace_folder(unsigned no) {
+    pthread_mutex_lock(&lmu);
+    int fd = no && vp_of(no) ? vault_dir(no, 1) : -1;
+    pthread_mutex_unlock(&lmu);
+    return fd;
+}
+
+/* With V->mu and lmu held, before any lord-vault of this session: the list, and "place" against it (vlist_settle) */
+static void settle(void) {
+    char p[PATH_MAX], def[PATH_MAX];
+    struct stat st;
+    static VList got;
+    for (int i = 1; i < VLIST_MAX; i++) { vps[i].used = 0; wake_close(&vps[i]); }
+    memset(&list, 0, sizeof list);
+    memset(states, 0, sizeof states);
+    int a = list_file("vaults", &got), b = a ? list_file("vaults.old", &got) : 1;
+    if (a < 0 && b) { char t[PATH_MAX]; if (!joined(p, sizeof p, g_dir, "vaults") && !joined(t, sizeof t, g_dir, "vaults.bad")) rename(p, t); }      /* kept, for whoever has to look at it */
+    if (!a || !b) list = got;
+    if (!list.n) {                                           /* one vault: what is in memory is written when there is a second one */
+        list.n = 1;
+        list.next = 1;
+        item_where(&list.v[0], &R.now);
+        first_look(&list.v[0]);
+        return;
+    }
+    int other = -1, wrote = a != 0, had = list.n;
+    if (!V->record_bad) {
+        default_path(def, sizeof def);
+        VPlaceIs now = { R.now.kind, R.now.path, R.now.disk, R.now.vault }, old = { R.old.kind, R.old.path, R.old.disk, R.old.vault };
+        static VList was;
+        was = list;
+        int r = vlist_settle(&list, &now, &old, def, !lstat(def, &st), &other);
+        if (r == VLS_BACK) {
+            Record keep = R;
+            where_item(&R.now, &list.v[0]);
+            if (R.old.path[0] && !strcmp(R.old.path, R.now.path)) { memset(&R.old, 0, sizeof R.old); R.old_date = 0; }
+            if (place_write()) { R = keep; list = was; }     /* as it was: the next start tries again */
+        }
+        wrote |= memcmp(&was, &list, sizeof list) != 0;
+    }
+    wrote |= folders_right(list.n > had ? other : -1);
+    if (wrote) list_write();
+    unsigned nos[VLIST_MAX];
+    Vp *me = V;
+    for (int i = 1; i < list.n; i++) {
+        Vp *v = &vps[i];
+        memset(v, 0, sizeof *v);
+        pthread_mutex_init(&v->mu, NULL);
+        v->no = list.v[i].no;
+        v->buf_fd = v->wake_fd = -1;
+        v->same = -1;
+        where_item(&v->r.now, &list.v[i]);
+        int fd = vault_dir(v->no, 1);
+        if (fd >= 0) close(fd);
+        v->wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+        v->used = 1;
+        V = v;
+        bring(v->r.now.vault);
+        protect();
+        V = me;
+        nos[i - 1] = v->no;
+    }
+    fsops_protect_vaults_only(nos, list.n - 1);              /* once each of these is */
 }
 
 int vplace_init(const char *home, const char *user, void (*notify)(const char *json)) {
     char h[PATH_MAX];
     if (!home || !realpath(home, h)) return -1;
-    pthread_mutex_lock(&mu);
+    V = &vps[0];
+    pthread_mutex_lock(&V->mu);
     snprintf(g_home, sizeof g_home, "%s", h);
     snprintf(g_user, sizeof g_user, "%s", user && user[0] ? user : "-");
-    if (joined(g_dir, sizeof g_dir, g_home, ".local/share/lordos/vault")) { pthread_mutex_unlock(&mu); return -1; }
+    if (joined(g_dir, sizeof g_dir, g_home, ".local/share/lordos/vault")) { pthread_mutex_unlock(&V->mu); return -1; }
     notify_fn = notify;
-    if (wake_fd < 0) wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+    static int once;
+    if (!once) for (int i = once = 1; i < VLIST_MAX; i++) vps[i].buf_fd = vps[i].wake_fd = -1;       /* 0 is somebody's descriptor */
+    if (V->wake_fd < 0) V->wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
     record_read();
+    /* the list, once: the principal's lord-vault may be started again with the others at work */
+    pthread_mutex_lock(&lmu);
+    if (strcmp(list_home, g_home)) { snprintf(list_home, sizeof list_home, "%s", g_home); settle(); }
+    pthread_mutex_unlock(&lmu);
     protect();
     ready = 1;
-    pthread_mutex_unlock(&mu);
+    pthread_mutex_unlock(&V->mu);
     return 0;
 }
 
-void vplace_stop(void) { running = 0; wake(); }
+void vplace_stop(void) { for (int i = 0; i < VLIST_MAX; i++) if (vps[i].used) { V = &vps[i]; V->running = 0; wake(); } V = &vps[0]; }
+#ifdef VPLACE_TEST
+void vplace_test_again(void) { list_home[0] = 0; }           /* as if the session started now */
+void vplace_test_as(unsigned no) { Vp *v = vp_of(no); V = v ? v : &vps[0]; }
+#endif

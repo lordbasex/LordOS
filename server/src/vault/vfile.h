@@ -28,6 +28,8 @@
 #define VF_HDR_FIXED 56
 #define VF_MAX_BODY (256u << 20)
 #define VF_MAX_ATT  (64u << 20)
+extern uint64_t vf_max_atts;       /* all the attachments of a vault together: 512 MiB. More isn't written (vault_save) */
+extern uint64_t vf_max_read;       /* the largest file that is opened: 2 GiB. Until 0.8.10.5 nothing limited what was written, and one over 768 MiB wasn't opened again */
 
 enum { VS_PASSWORD = 1, VS_KEYFILE, VS_PASSKEY, VS_FIDO2, VS_RECOVERY, VS_SESSION };
 enum { VK_ARGON2ID = 1, VK_BLAKE2B = 2 };
@@ -39,6 +41,7 @@ enum {
     VF_EREADONLY = -9,     /* a last copy, or a file this version can't write back whole */
     VF_ECHANGED = -10,     /* an .lvault in a folder of the person's, changed by another program: nothing was written */
     VF_EEXIST = -12,       /* there is a vault already */
+    VF_ETOOBIG = -13,      /* what is to be saved couldn't be opened again: it isn't written */
     VF_ERANDOM = -14,      /* the system gave no random bytes: no key, salt or nonce is made of what was in memory */
     VF_ENOTSAVED = -11,    /* its disk isn't there, or it can't be written now */
 };

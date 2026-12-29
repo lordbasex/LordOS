@@ -60,6 +60,7 @@
   "defaults.automaticPlain": "自動",
   "defaults.cat.browser": "Web ブラウザ",
   "defaults.cat.calendar": "カレンダー",
+  "defaults.cat.vault": "パスワード",
   "defaults.cat.images": "画像",
   "defaults.cat.mail": "メール",
   "defaults.cat.music": "音楽",

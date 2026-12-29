@@ -63,6 +63,21 @@ New files are KDBX 4.1 with AES-256 and Argon2id. In our tests four other progra
 
 Mail's private keys stay in a small vault of LordOS's own, so they aren't in the `.kdbx`: if you take only that file to another computer, export those keys apart.
 
+## Several vaults (in development)
+
+One for you, one for work, one for the family: each is a file of its own, with its own password and its own keys.
+
+- **Each opens and locks by itself,** and up to eight can be open at once. *Lock All* locks them together.
+- **Add one you already have.** A `.kdbx` made with another program is opened where it is, and adding it doesn't change a byte of it.
+- **If you have one vault, nothing changes:** you see the others only when you add one.
+- **Name, colour and icon** are chosen in *Settings of the Vaults…*, in the menu over the search. With the vault open they go in its file, so other programs show the name and your other computers follow. Just adding a vault or looking at it writes nothing.
+- **Kept apart inside too.** Each open vault is a process of its own that can't reach another's folder or the session's keyring.
+- **Removing one from the list never deletes its file.**
+- **Double-click a `.kdbx`** and Passwords opens: with that vault if it is in the list, or asking whether to add it, and with what name. Adding it changes nothing in the file. Settings → Default Apps can give these files to another program.
+- **Move an item to another vault,** or copy it, with its attachments, history, one-time codes and passkeys. It leaves the first vault only after the other has saved it and read it back, so an interruption can leave it in both, never in none.
+
+A real security key in two vaults hasn't been tried yet.
+
 ## The system keyring
 
 - **Opened at login.** `lord-sessiond` checks your login password, then hands it once to `lord-vault` to open the session keyring, and wipes its copy.

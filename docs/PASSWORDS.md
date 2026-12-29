@@ -159,6 +159,10 @@ trailer  "LVLTEND\0" | u64 total_len
   version, replaced atomically); `renameat` the new file over `name`; `fsync` the folder. At every
   moment there is a complete vault on disk. This works inside Landlock because everything happens
   within the one folder `lord-vault` received as an fd.
+- **What can't be opened again isn't written** (`vault_save`). The list of items is read back from the bytes about to be saved, and the
+  attachments of one vault add up to 512 MiB at most (`vf_max_atts`): over that a new one is refused before it is in the item. Until
+  0.8.10.5 nothing limited that sum, and a file over 768 MiB wasn't opened again; now up to 2 GiB are (`vf_max_read`), and a vault that
+  is over the limit can be saved with fewer attachments, never with more. Tests: `build/vault-roundtrip-test`.
 - **Argon2id cost** is stored per slot and tuned per machine (`vf_calibrate`): it measures one
   pass at 64 MiB, then picks memory (19–256 MiB, at most 1/8 of RAM) and passes for ~0.7 s.
   "Settings → Preferences → Measure" shows what this machine would use; changing the password
@@ -181,6 +185,17 @@ and a table of every operation that removes or overwrites a file. In short:
 - `fsops_vault` recognises the file by what it is, not only by its path, and every gate asks it.
 - The session keyring (`login.lvault`) and Mail's private keys stay in `.lvault` files in our folder.
 
+## Several vaults (in development)
+
+[PASSWORDS-VAULTS.md](PASSWORDS-VAULTS.md) has all of it. In short:
+
+- The first vault is the one of always: its process also has the session keyring, the Secret Service, Mail's keys and the safes. Each other
+  open vault is one more `lord-vault`, started by `vclient.c`, with its own folder (`…/vault/others/<number>/`), its own file's
+  bytes and nothing else. Up to 16 in the list (`vlist.c`), 8 open.
+- Passwords asks with `lord.vault.vaults(verb, …)` (`BOP_VAULTS`, `sec/brokervaults.c`) and gets a channel for each; every request, answer and
+  event says which vault it is for (`{ vault: no }`, left out for the first one).
+- One key derivation at a time among all of them, and one of them with the security key at a time.
+
 ## Unlocking
 
 1. **Master password** (Argon2id).
@@ -188,7 +203,9 @@ and a table of every operation that removes or overwrites a file. In short:
    own client (`src/vault/ctap2.c`: CTAPHID framing, CBOR, getInfo, clientPIN protocol 1 with our
    own P-256 ECDH, makeCredential and getAssertion with hmac-secret). Enrolling asks for two
    touches (create the credential, then derive). If the key has a PIN, the slot remembers that a
-   PIN was used (CTAP 2.1 keys return different secrets with and without user verification).
+   PIN was used (CTAP 2.1 keys return different secrets with and without user verification). Before
+   a PIN is sent, the key is asked whether the credential is its own (`fido_has_credential`, no touch and no PIN): another
+   key would take it for a wrong PIN of its own and lose one of its eight tries.
 3. **Key file**: 64 random bytes written to a path the user picks, typically a USB stick under
    `/media/$USER`; any existing file of at least 32 bytes also works (hashed with BLAKE2b).
 4. **Password + key file** (two factors). Adding it removes the password-only slot (the UI warns).
@@ -524,6 +541,12 @@ What was tried with each program: [PASSWORDS-COMPAT.md](PASSWORDS-COMPAT.md). Ex
 and needs an explicit confirmation; export to `.lvault` writes an encrypted copy with the same
 slots.
 
+**What an import leaves out is said** (`left_add` in `vault.c`, `LeftOut` in `apps/passwords/Settings.jsx`). An item takes 256 fields, texts of
+1 MB, a title of 1024 bytes and 64 attachments of up to 64 MB. What is over a limit stays out, the rest of the item comes in, and the answer has `left`:
+up to 100 lines with the item's name, what (`item`, `fields`, `files`), how many and why (`many`, `big`, `long`, `broken`, or `own`: a secret or a key
+of Mail's, only useful in the vault it is in), and the totals of all of them. Bitwarden's *linked* fields hold no value of their own (they point to another
+field) and aren't counted. Deleted items and earlier versions are never imported, from any format, and the sheet says it beforehand.
+
 ## Templates and categories
 
 Built-in categories, each with a field template (`apps/passwords/templates.js`): General,
@@ -598,6 +621,9 @@ Not part of `make test` because they need the real helper or root:
   recovery key, password + key file, import/export, keyring ownership and sharing, screen lock
   closing Passwords but not the keyring, `NoNewPrivs`/`Seccomp` set, and the app channel from
   `vc_attach_app()`: requests over its own socket and the lock event reaching it).
+- `build/vaults-e2e` and `build/probe/vaults-e2e`: several real `lord-vault` processes, and what each can reach under its sandbox. These two
+  are in `make test`.
+- `tests/vault_upgrade.sh OLD_TREE`: an older version's own `lord-vault` and this one in turns over the same home, every byte compared.
 - App mode by hand on VM 116: the app process unlocks, reveals, copies (pasted in the Terminal,
   empty again after 30 s), attaches a file through the powerbox, locks, and its window is black in
   a LordOS screenshot.
@@ -633,6 +659,7 @@ whose only verification is built in (fingerprint) are not implemented/tested.
 | `server/src/vault/vimport.c`, `kdbx.c`, `csvp.c`, `xmlmini.c` | importers |
 | `server/src/vault/kdbxw.c` | KDBX 4.1 writer |
 | `server/src/vault/kdbxmap.c`, `kways.c`, `vkdbx.c`, `vplace.c` | the vault as a `.kdbx`: items and merging, ways to open, the open vault, where it is and saving ([PASSWORDS-KDBX.md](PASSWORDS-KDBX.md)) |
+| `server/src/vault/vlist.c`, `server/src/sec/brokervaults.c` | the list of vaults, and what Passwords can ask for them ([PASSWORDS-VAULTS.md](PASSWORDS-VAULTS.md)) |
 | `server/src/vault/vclient.c`, `server/src/ui/js_vault.c` | lord-server side, `lord.vault` (shell and app mode) |
 | `server/src/app/appspawn.c`, `appclient.c` | system package lookup, the vault channel for the app, window size from the manifest |
 | `server/src/sec/brokersrv.c`, `server/src/ui/js_broker.c` | `BOP_VAULT_FIDO`, `BOP_CLIP_SECRET` |

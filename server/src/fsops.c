@@ -61,19 +61,50 @@ static int pathf(char *out, size_t n, const char *fmt, ...) {
     return r;
 }
 
+/* numbers for the paths of a list that isn't as lord-server writes it: no vault has them */
+#define VAULT_ODD 0x80000000u
+static int vault_set(unsigned no, const char *real, int said);
 static char home[PATH_MAX], media1[PATH_MAX], media2[PATH_MAX], remote_root[PATH_MAX];
 
-/* Where the Passwords vault is (vault/vplace.c's record: "path …", "old-path …"), for the processes that aren't
- * lord-server and share these rules. lord-server's own changes go through fsops_protect_file. */
-static void vault_place(void) {
-    char p[PATH_MAX + 64], b[4 * PATH_MAX + 512];
+/* a text of the vault's folder, whole ("" when it isn't there; NULL: it is, and it can't be read): freed by the caller */
+static char *vault_text(const char *name, size_t max) {
+    char p[PATH_MAX + 64];
     struct stat st;
-    pathf(p, sizeof p, "%s%s", home, "/.local/share/lordos/vault/place");
+    pathf(p, sizeof p, "%s%s/%s", home, VAULT_DIR, name);
+    errno = ENOENT;
     int fd = home[0] ? open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK) : -1;
-    ssize_t n = fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode) ? -1 : read(fd, b, sizeof b - 1);
-    if (fd >= 0) close(fd);
+    if (fd < 0) return errno == ENOENT || errno == ENOTDIR ? calloc(1, 1) : NULL;
+    size_t at = 0, cap = !fstat(fd, &st) && S_ISREG(st.st_mode) && (size_t)st.st_size < max ? (size_t)st.st_size : 0;
+    char *b = cap || (S_ISREG(st.st_mode) && !st.st_size) ? malloc(cap + 1) : NULL;
+    for (ssize_t n; b && at < cap && (n = read(fd, b + at, cap - at)) != 0;) { if (n < 0) { if (errno == EINTR) continue; free(b); b = NULL; break; } at += (size_t)n; }
+    close(fd);
+    if (b) b[at] = 0;
+    return b;
+}
+
+/* Where the Passwords vaults are, for the processes that aren't lord-server and share these rules (vault/vplace.c's record,
+ * "path …", "old-path …"; and the list of several, vault/vlist.h, "path …" of each). lord-server's own changes go through
+ * fsops_protect_file and fsops_protect_vault.
+ *   lord-server comes here again with the vaults in use (another theme): what it says of each vault is what counts, so of the list only
+ * those it hasn't said anything of are taken. What can't be read takes no protection off. */
+static void vault_place(int other_home) {
+    if (other_home) fsops_protect_vaults_only(NULL, 0);
+    char *l = vault_text("vaults", FSOPS_VAULTS * (2 * PATH_MAX + 512)), *b = vault_text("place", 4 * PATH_MAX + 512);
+    unsigned no = 0, had[FSOPS_VAULTS];
+    int nh = 0, first = 0;
+    /* any "path" there is protected, whether the list is well written or not: too much is no harm. The principal's is in "place" */
+    for (char *s = l ? l : (char *)"", *e; (e = strchr(s, '\n')); s = e + 1) {
+        *e = 0;
+        if (!strncmp(s, "vault ", 6) && strspn(s + 6, "0123456789") == strlen(s + 6) && strlen(s + 6) < 10) { no = (unsigned)atoi(s + 6); first = !no; }
+        if (first || strncmp(s, "path /", 6)) continue;
+        int twice = !no;
+        for (int i = 0; i < nh; i++) twice |= had[i] == no;
+        if (nh < FSOPS_VAULTS && !twice) had[nh++] = no;
+        vault_set(twice ? VAULT_ODD : no, s + 5, 1);
+    }
+    free(l);
+    if (!b || (!b[0] && !other_home)) { free(b); return; }
     const char *now = "", *old = "";
-    b[n > 0 ? n : 0] = 0;
     for (char *s = b, *e; (e = strchr(s, '\n')); s = e + 1) {
         *e = 0;
         if (!strncmp(s, "path /", 6)) now = s + 5;
@@ -81,15 +112,17 @@ static void vault_place(void) {
     }
     fsops_protect_file(FSOPS_PF_VAULT, now);                 /* set once each: another thread never sees it empty in between */
     fsops_protect_file(FSOPS_PF_VAULT_OLD, old);
+    free(b);
 }
 
 static void vault_forget(void);
 void fsops_init(const char *h, const char *user) {
+    int other = strcmp(home, h) != 0;
     pathf(home, sizeof home, "%s", h);
     pathf(remote_root, sizeof remote_root, "%s/.local/share/lordos/remote", home);
     pathf(media1, sizeof media1, "/media/%s", user && *user ? user : "-");
     pathf(media2, sizeof media2, "/run/media/%s", user && *user ? user : "-");
-    vault_place();
+    vault_place(other);
     vault_forget();
 }
 
@@ -105,6 +138,8 @@ const char *fsops_home(void) { return home; }
 static char pbuf[FSOPS_PF_COUNT][2][PATH_MAX];
 static _Atomic int pcur[FSOPS_PF_COUNT];
 #define PFILE(i) (pbuf[i][pcur[i]])
+#define VFILE(k) PFILE(FSOPS_PF_VAULT + (k))             /* the vaults' own: the principal, the one from before, and the others' */
+static _Atomic int nvf;                                  /* one more than the last of those in use: with one vault nothing more is looked at than it takes */
 
 static int family_match(const char *real, const char *file) {
     size_t n = strlen(file);
@@ -137,7 +172,7 @@ typedef struct { dev_t dev; ino_t ino; } Id;
 typedef struct { char path[PATH_MAX]; Id up[VAULT_UP]; int n, there, fold; uint64_t mnt; } Place;
 /* the file, and the one from before: itself (file), the folder it is in and the ones above (in) */
 typedef struct { Place in; Id file; int has; char name[NAME_MAX + 1]; } Filed;
-static struct { Place now, open; Filed f[2]; int lost, openfd, looked; unsigned tick; double at; } vault = { .openfd = -1 };
+static struct { Place now, open; Filed f[FSOPS_VAULTS]; int lost, openfd, looked; unsigned tick; double at; } vault = { .openfd = -1 };
 static pthread_mutex_t vmu = PTHREAD_MUTEX_INITIALIZER;
 /* the mounts that decide whether a path is on a server: every network one, and what is mounted under them. Read again only
  * when the kernel says that the mounts changed */
@@ -329,11 +364,12 @@ static void vault_look(void) {
             if (!vault.open.there || !id_same(&self, &vault.open.up[0])) { vault.open.up[0] = self; vault.open.n = vault.open.there = 1; vault.open.mnt = 0; }
         }
     }
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < FSOPS_VAULTS; k++) {
         Filed *f = &vault.f[k];
+        if (k >= nvf && !f->in.path[0]) continue;
         char d[PATH_MAX];
         struct stat st;
-        pathf(d, sizeof d, "%s", PFILE(k ? FSOPS_PF_VAULT_OLD : FSOPS_PF_VAULT));
+        pathf(d, sizeof d, "%s", VFILE(k));
         f->has = d[0] && !stat(d, &st) && S_ISREG(st.st_mode);
         if (f->has) { f->file.dev = st.st_dev; f->file.ino = st.st_ino; }
         char *s = strrchr(d, '/');
@@ -412,22 +448,27 @@ int fsops_vault(const char *real) {
     char p[PATH_MAX + 64];
     if (!real || !home[0]) return 0;
     pathf(p, sizeof p, "%s%s", home, VAULT_DIR);
-    if (fsprotect_under(real, p) || family_match(real, PFILE(FSOPS_PF_VAULT)) || family_match(real, PFILE(FSOPS_PF_VAULT_OLD))) return 1;
+    if (fsprotect_under(real, p)) return 1;
+    int nf = nvf;
+    for (int k = 0; k < nf; k++) if (family_match(real, VFILE(k))) return 1;
     if (TEST_MODE == 1) return 0;
 
-    Spot w[2], file[2], in[2];
+    Spot w[2], file[FSOPS_VAULTS], in[FSOPS_VAULTS];
     pthread_mutex_lock(&vmu);
     vault_look();
     unsigned now = vault.tick;
     int hit = 0, any = 0, remote = on_server(real);
     for (int k = 0; k < 2; k++) {
         const Place *v = k ? &vault.open : &vault.now;
-        const Filed *f = &vault.f[k];
         hit |= v->path[0] && fsprotect_under(real, v->path);
         w[k] = (Spot){ v->up[0], v->mnt, v->there, v->fold };
+        any |= v->there;
+    }
+    for (int k = 0; k < nf; k++) {
+        const Filed *f = &vault.f[k];
         file[k] = (Spot){ .id = f->file, .there = f->has };
         in[k] = (Spot){ .id = f->in.up[0], .there = f->in.there };
-        any |= v->there || f->has || f->in.there;
+        any |= f->has || f->in.there;
     }
     for (const char *s = real; vault.lost && !hit && (s = strstr(s, "/lordos/vault")); s++) hit = !s[13] || s[13] == '/';
     pthread_mutex_unlock(&vmu);
@@ -435,7 +476,8 @@ int fsops_vault(const char *real) {
 
     Id me;
     int there = !look_at(AT_FDCWD, real, &me, NULL);
-    for (int k = 0; k < 2 && there; k++) if ((w[k].there && id_same(&me, &w[k].id)) || (file[k].there && id_same(&me, &file[k].id))) return 1;
+    for (int k = 0; k < 2 && there; k++) if (w[k].there && id_same(&me, &w[k].id)) return 1;
+    for (int k = 0; k < nf && there; k++) if (file[k].there && id_same(&me, &file[k].id)) return 1;
     const char *b = strrchr(real, '/');
     size_t l = b ? (size_t)(b - real) : 0;
     if (!b || l >= sizeof last) return 0;
@@ -447,7 +489,7 @@ int fsops_vault(const char *real) {
         last_in = dir_in_vault(last, w, &last_id);
     }
     if (last_in) return 1;
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < nf; k++) {
         if (!in[k].there || !id_same(&last_id, &in[k].id)) continue;
         pthread_mutex_lock(&vmu);
         hit |= vault.f[k].name[0] && family_name(b + 1, vault.f[k].name, vault.f[k].in.fold);
@@ -471,8 +513,8 @@ int fsops_vault_holds(const char *real) {
     Id me;
     if (!real || !home[0]) return 0;
     pathf(p, sizeof p, "%s%s", home, VAULT_DIR);
-    const char *t[3] = { p, PFILE(FSOPS_PF_VAULT), PFILE(FSOPS_PF_VAULT_OLD) };
-    for (int i = 0; i < 3; i++) if (t[i][0] && strcmp(t[i], real) && (fsprotect_under(t[i], real) || !strcmp(real, "/"))) return 1;
+    int nf = nvf;
+    for (int i = -1; i < nf; i++) { const char *t = i < 0 ? p : VFILE(i); if (t[0] && strcmp(t, real) && (fsprotect_under(t, real) || !strcmp(real, "/"))) return 1; }
     if (TEST_MODE == 1) return 0;
     int there, hit = 0;
     what_is(real, &me, &there);
@@ -481,7 +523,7 @@ int fsops_vault_holds(const char *real) {
         hit = w[k]->path[0] && strcmp(w[k]->path, real) && fsprotect_under(w[k]->path, real);
         for (int i = w[k]->there; i < w[k]->n && !hit && there; i++) hit = id_same(&me, &w[k]->up[i]);
     }
-    for (int k = 0; k < 2 && !hit && there; k++) for (int i = 0; i < vault.f[k].in.n && !hit; i++) hit = id_same(&me, &vault.f[k].in.up[i]);
+    for (int k = 0; k < nf && !hit && there; k++) for (int i = 0; i < vault.f[k].in.n && !hit; i++) hit = id_same(&me, &vault.f[k].in.up[i]);
     if (vault.lost && !hit) { size_t l = strlen(real); hit = l >= 7 && !strcmp(real + l - 7, "/lordos"); }
     pthread_mutex_unlock(&vmu);
     return hit;
@@ -491,9 +533,10 @@ int fsops_vault_file_in(const char *real) {
     Id me;
     int there, hit = 0;
     if (!real || !home[0]) return 0;
-    for (int k = 0; k < 2; k++) { const char *p = PFILE(k ? FSOPS_PF_VAULT_OLD : FSOPS_PF_VAULT); if (p[0] && (family_match(real, p) || fsprotect_under(p, real) || !strcmp(real, "/"))) return 1; }
+    int nf = nvf;
+    for (int k = 0; k < nf; k++) { const char *p = VFILE(k); if (p[0] && (family_match(real, p) || fsprotect_under(p, real) || !strcmp(real, "/"))) return 1; }
     what_is(real, &me, &there);
-    for (int k = 0; k < 2 && !hit && there; k++) {
+    for (int k = 0; k < nf && !hit && there; k++) {
         hit = vault.f[k].has && id_same(&me, &vault.f[k].file);
         for (int i = 0; i < vault.f[k].in.n && !hit; i++) hit = id_same(&me, &vault.f[k].in.up[i]);
     }
@@ -501,17 +544,20 @@ int fsops_vault_file_in(const char *real) {
     return hit;
 }
 
-int fsops_vault_cover(const char *h, char out[2][4096]) {
+int fsops_vault_cover(const char *h, char (*out)[4096]) {
     int n = 0;
-    for (int k = 0; k < 2; k++) {
-        const char *v = PFILE(k ? FSOPS_PF_VAULT_OLD : FSOPS_PF_VAULT), *s = strrchr(v, '/');
+    for (int k = 0, nf = nvf; k < nf; k++) {
+        const char *v = VFILE(k), *s = strrchr(v, '/');
         if (!v[0]) continue;
         size_t l = s ? (size_t)(s - v) : 0;
         if (v[0] != '/' || !l || l >= 4096) return -1;
         memcpy(out[n], v, l);
         out[n][l] = 0;
         if (fsprotect_under(h, out[n])) return -1;                 /* the home, or what holds it: it can't be closed */
-        if (!n || strcmp(out[0], out[n])) n++;
+        int in = 0;                                                /* once each, and not one inside another: closing that one is enough */
+        for (int i = 0; i < n && !in; i++) in = fsprotect_under(out[n], out[i]);
+        for (int i = 0; i < n && !in; i++) if (fsprotect_under(out[i], out[n])) { memmove(out[i], out[n], 4096); in = 1; for (int j = i + 1; j < n; j++) if (fsprotect_under(out[j], out[i])) { memmove(out[j], out[--n], 4096); j--; } }
+        n += !in;
     }
     return n;
 }
@@ -540,12 +586,51 @@ int fsops_readable(const char *real) {
     return 1;
 }
 
-void fsops_protect_file(int slot, const char *real) {
-    if (slot < 0 || slot >= FSOPS_PF_COUNT) return;
+/* The files' slots are written with pfm held. Whose each of the other vaults' is: its number, 0 when it is free. */
+static pthread_mutex_t pfm = PTHREAD_MUTEX_INITIALIZER;
+static unsigned pfno[FSOPS_PF_COUNT - FSOPS_PF_VAULT_MORE];
+static void slot_set(int slot, const char *real) {
     char *b = pbuf[slot][!pcur[slot]];
-    if (!real || snprintf(b, PATH_MAX, "%s", real) >= PATH_MAX) b[0] = 0;
-    pcur[slot] = !pcur[slot];
-    if (slot == FSOPS_PF_VAULT || slot == FSOPS_PF_VAULT_OLD) vault_forget();
+    if (!real || strlen(real) >= PATH_MAX) real = "";
+    if (strcmp(PFILE(slot), real)) { memcpy(b, real, strlen(real) + 1); pcur[slot] = !pcur[slot]; }
+    if (slot >= FSOPS_PF_VAULT) {
+        int n = 0;
+        for (int k = 0; k < FSOPS_VAULTS; k++) if (VFILE(k)[0]) n = k + 1;
+        nvf = n;
+        vault_forget();
+    }
+}
+void fsops_protect_file(int slot, const char *real) {
+    if (slot < 0 || slot >= FSOPS_PF_VAULT_MORE) return;
+    pthread_mutex_lock(&pfm);
+    slot_set(slot, real);
+    pthread_mutex_unlock(&pfm);
+}
+static int slot_of(unsigned no) { for (int i = 0; i < FSOPS_PF_COUNT - FSOPS_PF_VAULT_MORE; i++) if (pfno[i] == no) return i; return -1; }
+/* said: by the list on the disk, which is taken only when there is nothing here of that vault */
+static int vault_set(unsigned no, const char *real, int said) {
+    int gone = !real || !real[0], odd = no >= VAULT_ODD, have = 0;
+    pthread_mutex_lock(&pfm);
+    int i = odd ? -1 : slot_of(no);
+    if (said) have = i >= 0;
+    for (int k = 0; odd && k < FSOPS_PF_COUNT - FSOPS_PF_VAULT_MORE; k++) { have |= pfno[k] && !strcmp(PFILE(FSOPS_PF_VAULT_MORE + k), real); if (pfno[k] >= no) no = pfno[k] + 1; }
+    if (i < 0 && !gone && !have) {
+        i = slot_of(0);
+        for (int k = 0; i < 0 && !odd && k < FSOPS_PF_COUNT - FSOPS_PF_VAULT_MORE; k++) if (pfno[k] >= VAULT_ODD) i = k;      /* one of the list goes before what an odd text said */
+    }
+    if (i >= 0 && !have) { slot_set(FSOPS_PF_VAULT_MORE + i, gone ? "" : real); pfno[i] = gone ? 0 : no; }
+    pthread_mutex_unlock(&pfm);
+    return i < 0 && !gone && !have ? -1 : 0;
+}
+int fsops_protect_vault(unsigned no, const char *real) { return no && no < VAULT_ODD ? vault_set(no, real, 0) : -1; }
+void fsops_protect_vaults_only(const unsigned *no, int n) {
+    pthread_mutex_lock(&pfm);
+    for (int i = 0; i < FSOPS_PF_COUNT - FSOPS_PF_VAULT_MORE; i++) {
+        int is = !pfno[i];
+        for (int k = 0; k < n; k++) is |= pfno[i] == no[k];
+        if (!is) { slot_set(FSOPS_PF_VAULT_MORE + i, ""); pfno[i] = 0; }
+    }
+    pthread_mutex_unlock(&pfm);
 }
 
 /* real is one of the protected files or of its family */

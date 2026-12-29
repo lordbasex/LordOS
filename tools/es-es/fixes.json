@@ -1,4 +1,7 @@
 {
+  "passwords.vaults.movePart": [["No se movió nada", "No se ha movido nada"]],
+  "passwords.vaults.part_icon": [["ícono", "icono"]],
+  "passwords.vaults.part_expires": [["vencimiento", "caducidad"]],
   "prefs.display.turnedOff": [["la apagaste tú", "la has apagado tú"]],
   "settings.sharing.fs.passwordHint": [["piden las otros", "piden los otros"]],
   "errors.fileshare.passwordFailed": [["ponela", "ponla"]],
@@ -76,6 +79,8 @@
   "installer.t1.otherWhy": [["esta {mac}", "este {mac}"], ["de la {mac}", "del {mac}"]],
   "installer.t1.otherToggle": [["de la {mac}", "del {mac}"]],
   "errors.install.appleEfiNotAcknowledged": [["aceptá", "acepta"]],
+  "passwords.vaults.nameFirstHint": [["las distinguís", "las distingues"]],
+  "passwords.vaults.openToChange": [["el ícono", "el icono"]],
   "passwords.err.old-format": [["no tiene lugar", "no tiene sitio"], ["convertilo", "conviértelo"]],
   "passwords.file.v31Hint": [["programas viejos", "programas antiguos"]],
   "passwords.file.sure.to4": [["ya no lo van a abrir", "ya no lo abrirán"]]

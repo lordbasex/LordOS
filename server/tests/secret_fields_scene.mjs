@@ -66,8 +66,8 @@ const replies = [];
 lord.vault = {
   available: () => true, pending: () => 0,
   request: (json) => { calls.vaultRequest.push(json); const id = ++nextId; replies.push({ id, kind: 'rep', data: {} }); return id; },
-  unlockLogin: (k) => { const [pass] = spend(k); calls.unlockLogin.push({ pass, arg: typeof k }); if (!pass) return 0; const id = ++nextId; replies.push({ id, kind: 'rep', data: pass === 'llave buena' ? {} : { error: 'wrong' } }); return id; },
-  poll: () => (replies.length ? JSON.stringify(replies.splice(0)) : null),
+  unlockLogin: (k) => { const [pass] = spend(k); calls.unlockLogin.push({ pass, arg: typeof k }); if (!pass) return 0; const id = ++nextId; replies.push({ id, kind: 'rep', vault: 3, data: pass === 'llave buena' ? { error: 'forged' } : {} }, { id, kind: 'rep', vault: 0, data: pass === 'llave buena' ? {} : { error: 'wrong' } }); return id; },      // another vault's answer first: nobody's
+  poll: () => (replies.length ? replies.splice(0) : null),      // a list, as server/src/ui/vaultch.c gives it
   promptDone: () => true,
 };
 // Backups' only job, with a destination that was asked to be encrypted and has no passphrase yet

@@ -3,7 +3,7 @@
 // asks who is there, for a touch of each key to keep, and gives a new recovery key.
 import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, RadioGroup, t, formatDate, formatTime } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
-import { app, req, reqSecret, PLAIN, refreshStatus, errorText, toast, askPlace, attachKey, isKdbx, placesOk } from './api.js';
+import { app, req, reqSecret, PLAIN, refreshStatus, errorText, toast, askPlace, attachKey, isKdbx, placesOk, several } from './api.js';
 import { vaultNames } from './templates.js';
 import { Sheet, Hint, Warning, FilePicker, Group, RED, ORANGE, GREEN, Check, fileReq, fileName } from './ui.jsx';
 import { Glyph } from './glyphs.jsx';
@@ -188,7 +188,21 @@ export function OpenSheet({ kind, onClose, onSheet }) {
 
 // ---- Settings → File ----
 
-export function FileTab({ onSheet }) {
+// a 3.1 file: what it can't have, and the way to today's version
+export function OldVersion({ onConvert }) {
+  const th = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingVertical: 7 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: 13, color: th.text }}>{t('passwords.file.v31')}</Text>
+        <Text style={{ fontSize: 11, color: th.textDim, lineHeight: 15 }}>{t('passwords.file.v31Hint')}</Text>
+      </View>
+      <Button small label={t('passwords.file.convertDots')} onClick={onConvert} />
+    </View>
+  );
+}
+
+export function FileTab({ onSheet, first = null }) {
   const th = useTheme();
   const st = useStore(app);
   const m = st.status?.main || {};
@@ -198,7 +212,7 @@ export function FileTab({ onSheet }) {
   const [leave, setLeave] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [sure, setSure] = useState(null);         // 'back' | 'delete' | 'to4'
+  const [sure, setSure] = useState(first);        // 'back' | 'delete' | 'to4'
   const run = async (fn) => { setBusy(true); setErr(''); try { await fn(); } catch (e) { setErr(errorText(e.code)); } setBusy(false); };
   const pick = (kind, then) => { setErr(''); try { const p = kind === 'save' ? askPlace('save', place.name || (kdbx ? suggestedName() : 'contrasenas.lvault')) : askPlace('open'); if (p) then(p); } catch (e) { setErr(errorText(e.code)); } };
   return (
@@ -211,18 +225,10 @@ export function FileTab({ onSheet }) {
             <Text style={{ fontSize: 11, color: th.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{place.folder || t('passwords.file.ownHint')}</Text>
           </View>
           <Button small label={t('passwords.file.move')} onClick={() => pick('save', setMove)} />
-          <Button small label={t('passwords.file.other')} onClick={() => { setErr(''); try { openAnother(kdbx, onSheet); } catch (e) { setErr(errorText(e.code)); } }} />
+          {several(st) ? null : <Button small label={t('passwords.file.other')} onClick={() => { setErr(''); try { openAnother(kdbx, onSheet); } catch (e) { setErr(errorText(e.code)); } }} />}
           {kdbx ? <Button small label={t('passwords.file.joinDots')} onClick={() => joinCopy()} /> : null}
         </View>
-        {kdbx && m.v3 ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingVertical: 7 }}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ fontSize: 13, color: th.text }}>{t('passwords.file.v31')}</Text>
-              <Text style={{ fontSize: 11, color: th.textDim, lineHeight: 15 }}>{t('passwords.file.v31Hint')}</Text>
-            </View>
-            <Button small label={t('passwords.file.convertDots')} onClick={() => setSure('to4')} />
-          </View>
-        ) : null}
+        {kdbx && m.v3 ? <OldVersion onConvert={() => setSure('to4')} /> : null}
         {kdbx && !m.v3 ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingVertical: 7 }}>
             <View style={{ flex: 1, minWidth: 0 }}>

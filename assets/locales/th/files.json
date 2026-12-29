@@ -458,5 +458,7 @@
   "undo.why.notInTrash": "“{name}” ไม่ได้อยู่ในถังขยะแล้ว",
   "undo.partial": "บางขั้นตอนทำไปแล้ว ไม่มีสิ่งใดถูกเขียนทับ",
   "kind.safe": "ตู้เซฟ",
-  "group.kind.safe": "ตู้เซฟ"
+  "group.kind.safe": "ตู้เซฟ",
+  "kind.vault": "ตู้นิรภัยรหัสผ่าน",
+  "group.kind.vault": "ตู้นิรภัยรหัสผ่าน"
 }

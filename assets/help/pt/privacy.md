@@ -28,3 +28,5 @@ O Senhas guarda o seu cofre na pasta do LordOS. Se você quer que outros gerenci
 Arquivo → Converter…** no Senhas: ele cria um arquivo `.kdbx` padrão na pasta que você escolher e compara cada item. O cofre de
 antes fica até você apagá-lo. Se outro programa ou outro computador muda o arquivo, o Senhas junta as mudanças, e pergunta quando
 os dois lados mudaram o mesmo item.
+Um clique duplo em um `.kdbx` o abre no Senhas, ou pergunta se você quer adicioná-lo à lista; isso não muda nada no arquivo.
+Em **Ajustes → Apps padrão** você escolhe outro programa para eles.

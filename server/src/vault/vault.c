@@ -13,6 +13,8 @@
  * (≈0.5–1 s) runs in the loop, except a safe's, which has its own thread (safevault.c). */
 #include "vault_int.h"
 #include "vkdbx.h"
+#include "vmove.h"
+#include "kdbx.h"
 #include "smem.h"
 #include "vcrypto.h"
 #include "vgen.h"
@@ -34,11 +36,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/prctl.h>
 #include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+#ifdef VAULT_PROBE
+#include <spawn.h>
+#include <sys/un.h>
+#endif
 #include <time.h>
 #include <unistd.h>
 
@@ -54,6 +61,21 @@ static Chan chans[MAX_CHANS];
 static int nchans;
 static unsigned next_serial = 1;
 static int fido_fd = -1;
+int vault_other;                       /* vkdbx.h */
+
+/* One lord-vault derives a key at a time (docs/PASSWORDS-VAULTS.md 10): each takes hundreds of MiB, and several could start at once.
+ * The turn is the kernel's lock on an empty file that nobody can write, open here on its own: when a process ends, its turn does.
+ * One that keeps it is waited for 15 s and no more: a vault's process can't stop another's. */
+static int turn_fd = -1;
+static void kdf_turn(int on) {
+    static pthread_mutex_t tmu = PTHREAD_MUTEX_INITIALIZER;
+    static int n;                      /* this process's threads at it: one turn for all of them */
+    if (turn_fd < 0) return;
+    pthread_mutex_lock(&tmu);
+    if (!on) { if (!--n) flock(turn_fd, LOCK_UN); }
+    else if (!n++) for (int i = 0; i < 300 && flock(turn_fd, LOCK_EX | LOCK_NB) && (errno == EWOULDBLOCK || errno == EINTR); i++) nanosleep(&(struct timespec){ 0, 50000000 }, NULL);
+    pthread_mutex_unlock(&tmu);
+}
 static char fido_name[128];
 static int debug;
 
@@ -154,6 +176,7 @@ void vault_probe(Vault *v) {
     if (v == &vaults[V_MAIN]) {
         if (vp_where()) { kd_probe(v); return; }
         if (vp_unknown) { v->exists = -1; return; }          /* where it is can't be known now: it isn't that there is none */
+        if (vault_other) return;                             /* being added: it has no file yet, and no .lvault is ever its */
     }
     int fd = openat(vault_dirfd, v->file, O_RDONLY | O_CLOEXEC);
     if (fd < 0) {
@@ -164,7 +187,7 @@ void vault_probe(Vault *v) {
     }
     v->exists = -1;
     size_t len;
-    uint8_t *d = read_fd_all(fd, VF_MAX_BODY + (512u << 20), &len, 0);
+    uint8_t *d = read_fd_all(fd, vf_max_read, &len, 0);
     close(fd);
     if (!d) return;
     if (vf_parse(d, len, &v->h) == VF_OK) v->exists = 1;
@@ -172,6 +195,7 @@ void vault_probe(Vault *v) {
 }
 
 void vault_release(Vault *v) {
+    if (v == &vaults[V_MAIN]) vmove_forget();                /* locked, closed or changed for another: an item on its way isn't of the next one */
     v->gen++;
     kd_lock(v);
     vm_free(&v->m);
@@ -228,6 +252,7 @@ int vault_unlock_with(Vault *v, int type, const VFactors *f, char *err, size_t e
         if (!r) vault_event("unlocked", (int)(v - vaults));
         return r;
     }
+    if (vault_other) { close(fd); snprintf(err, errn, "lvault-main"); return -1; }
     if (vault_load_lvault(v, fd, type, f, err, errn)) return -1;
     if (v == &vaults[V_MAIN] && vp_opened(v, err, errn)) { vault_release(v); return -1; }
     if (v == &vaults[V_MAIN]) vp_good(v);
@@ -239,7 +264,7 @@ int vault_unlock_with(Vault *v, int type, const VFactors *f, char *err, size_t e
 /* an .lvault from its bytes: fd is taken, and stays open for its attachments */
 int vault_load_lvault(Vault *v, int fd, int type, const VFactors *f, char *err, size_t errn) {
     size_t len;
-    uint8_t *d = read_fd_all(fd, VF_MAX_BODY + (512u << 20), &len, 0);
+    uint8_t *d = read_fd_all(fd, vf_max_read, &len, 0);
     if (!d) { close(fd); snprintf(err, errn, "io"); return -1; }
     VHeader h;
     int r = vf_parse(d, len, &h);
@@ -284,6 +309,22 @@ int vault_load_lvault(Vault *v, int fd, int type, const VFactors *f, char *err, 
     return 0;
 }
 
+/* What the attachments of an .lvault add up to. more: some that are about to come. Over the limit, only if it isn't more than now: one
+ * that is already over it can be made smaller */
+static uint64_t atts_now(const Vault *v) { uint64_t s = 0; for (int i = 0; i < v->h.natts; i++) s += v->h.atts[i].len; return s; }
+int vault_room(const Vault *v, uint64_t more) {
+    uint64_t s = more;
+    for (int i = 0; i < v->m.n; i++) for (int a = 0; a < v->m.e[i]->natt; a++) s += v->m.e[i]->att[a].size;
+    return v->k || s <= vf_max_atts;
+}
+/* What is about to be written is read here first: a list of items that vm_load refuses would be a vault that doesn't open again */
+static int reads_back(const char *plain, size_t n) {
+    unsigned was = sm_failures();
+    VModel m;
+    if (vm_load(&m, plain, n)) return sm_failures() != was ? VF_ENOMEM : VF_ETOOBIG;
+    vm_free(&m);
+    return VF_OK;
+}
 int vault_save(Vault *v) {
     v->took = 0;
     if (!v->unlocked) return VF_EIO;
@@ -312,6 +353,10 @@ int vault_save(Vault *v) {
             if (found) no++;
         }
     }
+    uint64_t sum = 0;
+    for (int i = 0; i < no; i++) sum += outs[i].len;
+    int why = no > 100000 || (sum > vf_max_atts && sum > atts_now(v)) ? VF_ETOOBIG : reads_back(plain, plen);
+    if (outs && why != VF_OK) { free(outs); sm_free(plain); return why; }
     int placed = v == &vaults[V_MAIN] && v->placed;
     int r = !outs ? VF_ENOMEM : placed ? vp_lvault_save(v, (const uint8_t *)plain, plen, outs, no) : vf_save(vault_dirfd, v->file, &v->h, v->vk, (const uint8_t *)plain, plen, outs, no);
     free(outs);
@@ -323,7 +368,7 @@ int vault_save(Vault *v) {
     else fd = openat(vault_dirfd, v->file, O_RDONLY | O_CLOEXEC);
     if (fd >= 0) {
         size_t len;
-        uint8_t *d = read_fd_all(fd, VF_MAX_BODY + (512u << 20), &len, 0);
+        uint8_t *d = read_fd_all(fd, vf_max_read, &len, 0);
         VHeader h;
         int got = d && vf_parse(d, len, &h) == VF_OK;
         if (got && placed && (h.counter != v->h.counter || h.saved != v->h.saved)) { vf_header_free(&h); got = 0; }      /* another program's already: the next save finds out */
@@ -423,8 +468,12 @@ static void fido_status(void *ud, int st) {
     if (st == FIDO_ST_TOUCH && !fido_touch_note) { fido_touch_note = 1; char b = 't'; if (write(fpipe[1], &b, 1) < 0) { /* */ } }
 }
 
+#define FJ_HELD (-1000)                  /* another vault's process is asking the key something */
 static void *fido_thread(void *arg) {
     (void)arg;
+    int held = 0;
+    for (int i = 0; (held = flock(fj.fd, LOCK_EX | LOCK_NB) && errno == EWOULDBLOCK) && i < 20; i++) nanosleep(&(struct timespec){ 0, 50000000 }, NULL);
+    if (held) { fj.err = FJ_HELD; goto end; }
     const char *pin = fj.pin[0] ? fj.pin : NULL;
     if (fj.kind == FJ_UNLOCK || fj.kind == FJ_KEEP) {
         fj.err = FIDO_ERR_NO_CREDENTIAL;
@@ -433,6 +482,9 @@ static void *fido_thread(void *arg) {
             VSlot *s = &v->h.slots[i];
             if (s->type != VS_FIDO2) continue;
             fj.slot_tried = i;
+            /* A PIN is only for the key it was typed for: another one takes it for a wrong one of its own, and has eight tries. One that
+             * always wants its PIN doesn't say whose it is: that one goes on */
+            if (s->fido_pin && pin && !fido_has_credential(fj.fd, FIDO_RP_ID, s->cred, s->cred_len)) { fj.err = FIDO_ERR_NO_CREDENTIAL; continue; }
             fj.err = fido_hmac_secret(fj.fd, FIDO_RP_ID, s->fido_pin ? pin : NULL, s->cred, s->cred_len, s->hmac_salt, fj.secret, 30000, fido_status, NULL);
             if (fj.err == FIDO_OK || (fj.err != FIDO_ERR_NO_CREDENTIAL)) break;
         }
@@ -444,6 +496,8 @@ static void *fido_thread(void *arg) {
             fj.err = vc_random(fj.hmac_salt, 32) ? FIDO_ERR_IO : fido_hmac_secret(fj.fd, FIDO_RP_ID, pin, fj.cred, fj.cred_len, fj.hmac_salt, fj.secret, 30000, fido_status, NULL);
         }
     }
+    flock(fj.fd, LOCK_UN);
+end:;
     char b = 'd';
     if (write(fpipe[1], &b, 1) < 0) { /* */ }
     return NULL;
@@ -478,6 +532,7 @@ static void fido_done(void) {
     Chan *c = vault_chan_by_serial(fj.chan);
     if (!c) goto out;                                       /* the app that asked was closed */
     if (v->gen != fj.vgen || va_gen() != fj.agen) { reply_err(c, fj.id, "cancelled"); goto out; }
+    if (fj.err == FJ_HELD) { reply_err(c, fj.id, "busy"); goto out; }
     if (fj.err != FIDO_OK) { char e[64]; snprintf(e, sizeof e, "fido-%s", fido_code(fj.err)); reply_err(c, fj.id, e); goto out; }
     VFactors f = { .fido = fj.secret };
     if (fj.kind == FJ_UNLOCK) {
@@ -645,6 +700,7 @@ static void op_create(Chan *c, uint32_t id, const Vj *j, const VMsg *m) {
     Vault *v = &vaults[vi];
     /* where the person chose, as a .kdbx (vkdbx.c): the place and the rest were said before ("prepare") */
     int placed = vi == V_MAIN && (va_armed() == VA_CREATE || va_armed() == VA_CONVERT);
+    if (vault_other && !placed) { reply_err(c, id, "denied"); return; }
     if (!placed || !v->unlocked) vault_probe(v);
     if (v->exists && va_armed() != VA_CONVERT) { reply_err(c, id, "exists"); return; }
     char method[16] = "";
@@ -1135,6 +1191,8 @@ static int att_add_bytes(Vault *v, VEntry *e, const char *name, const char *mime
     return 0;
 }
 
+int vault_att_add(Vault *v, VEntry *e, const char *name, const char *mime, const uint8_t *data, size_t len) { return att_add_bytes(v, e, name, mime, data, len); }
+
 static void op_att(Chan *c, uint32_t id, Vault *v, const char *op, const Vj *j, const VMsg *m) {
     char eid[40] = "", aid[40] = "";
     vj_getsbuf(j, 0, "id", eid, sizeof eid);
@@ -1146,6 +1204,7 @@ static void op_att(Chan *c, uint32_t id, Vault *v, const char *op, const Vj *j, 
         size_t len;
         uint8_t *d = read_stream(m->fds[0], VF_MAX_ATT, &len);
         if (!d) { reply_err(c, id, "too-big"); return; }
+        if (!vault_room(v, len)) { sm_free(d); reply_err(c, id, "too-big"); return; }      /* before it is in the item: nothing else could be saved with it there */
         char *name = vj_gets(j, 0, "name"), *mime = vj_gets(j, 0, "mime");
         int r = att_add_bytes(v, e, name, mime, d, len);
         sm_free(d); sm_free(name); sm_free(mime);
@@ -1288,7 +1347,47 @@ static void add_field(VjB *b, const char *k, const char *t, const char *l, const
     vb_close(b, '}');
 }
 
-static int import_list(Vault *v, ImpList *L, int *cats_added) {
+/* What an import leaves out, told to the person: by the item's name, how many and why. what: "item", "fields" or "files"; why: "many" (it holds
+ * no more), "big" (over VF_MAX_ATT), "long" (a text over what an item takes), "broken" (couldn't be read), "own" (an item that is only of use to the
+ * vault it is in). The first LEFT_MAX by name; all of them in the counts. */
+#define LEFT_MAX 100
+#define IMP_FIELDS 256                       /* what vm_upsert takes in an item */
+#define IMP_TEXT (1u << 20)
+#define IMP_TITLE 1024
+typedef struct { VjB b; int n, more, items, fields, files, same; } Left;
+static void left_init(Left *l) { memset(l, 0, sizeof *l); vb_init(&l->b); vb_open(&l->b, '['); }
+static void left_add(Left *l, const char *name, const char *what, const char *why, int n) {
+    if (n < 1) return;
+    *(what[0] == 'i' ? &l->items : !strcmp(what, "files") ? &l->files : &l->fields) += n;
+    if (l->n >= LEFT_MAX) { l->more++; return; }
+    char t[200];
+    size_t k = name ? strlen(name) : 0;
+    if (k >= sizeof t) for (k = sizeof t - 1; k && ((unsigned char)name[k] & 0xc0) == 0x80; k--) {}
+    memcpy(t, name ? name : "", k);
+    t[k] = 0;
+    l->n++;
+    vb_sep(&l->b);
+    vb_open(&l->b, '{');
+    vb_ks(&l->b, "name", t);
+    vb_ks(&l->b, "what", what);
+    vb_ks(&l->b, "why", why);
+    vb_ki(&l->b, "n", n);
+    vb_close(&l->b, '}');
+}
+static void left_put(VjB *b, Left *l) {
+    vb_close(&l->b, ']');
+    if (l->n) {
+        vb_ki(b, "leftItems", l->items); vb_ki(b, "leftFields", l->fields); vb_ki(b, "leftFiles", l->files); vb_ki(b, "leftMore", l->more);
+        if (!l->b.oom) { vb_key(b, "left"); vb_raw(b, l->b.p); }
+    }
+    if (l->same) vb_ki(b, "same", l->same);
+    vb_free(&l->b);
+}
+static void left_file(Left *l, const char *name, const VEntry *e, uint64_t len, int bad) {
+    if (bad) left_add(l, name, "files", len > VF_MAX_ATT ? "big" : e->natt >= 64 ? "many" : "broken", 1);
+}
+
+static int import_list(Vault *v, ImpList *L, int *cats_added, Left *left) {
     GroupMap *gm = NULL;
     int ngm = 0, count = 0;
     for (int i = 0; i < L->ngroups; i++) group_cat(v, &gm, &ngm, L->groups[i], cats_added);
@@ -1296,12 +1395,16 @@ static int import_list(Vault *v, ImpList *L, int *cats_added) {
         ImpEntry *ie = &L->v[i];
         const char *cat = group_cat(v, &gm, &ngm, ie->group, cats_added);
         if (!cat) cat = kind_cat(ie);
+        const char *name = ie->title && ie->title[0] ? ie->title : (ie->url ? ie->url : "");
+        int nf = 0, many = 0, lng = 0;
         VjB b;
+        if (strlen(name) > IMP_TITLE) { left_add(left, name, "item", "long", 1); continue; }
         vb_init(&b);
         vb_open(&b, '{');
         vb_ks(&b, "cat", cat);
-        vb_ks(&b, "title", ie->title && ie->title[0] ? ie->title : (ie->url ? ie->url : ""));
-        if (ie->notes) vb_ks(&b, "notes", ie->notes);
+        vb_ks(&b, "title", name);
+        if (ie->notes && strlen(ie->notes) > IMP_TEXT) lng++;
+        else if (ie->notes) vb_ks(&b, "notes", ie->notes);
         vb_kb(&b, "fav", ie->favorite);
         if (ie->created) vb_kn(&b, "created", (double)ie->created);
         if (ie->modified) vb_kn(&b, "modified", (double)ie->modified);
@@ -1311,11 +1414,15 @@ static int import_list(Vault *v, ImpList *L, int *cats_added) {
         vb_close(&b, ']');
         vb_key(&b, "f");
         vb_open(&b, '[');
-        add_field(&b, "username", "text", NULL, ie->username);
-        add_field(&b, "password", "hidden", NULL, ie->password);
-        add_field(&b, "url", "url", NULL, ie->url);
-        for (int u = 0; u < ie->nurls; u++) add_field(&b, "url", "url", NULL, ie->urls[u]);
-        add_field(&b, "totp", "totp", NULL, ie->otp);
+#define FIELD(k, t, l, val) do { const char *x_ = val; if (x_ && x_[0]) { if (strlen(x_) > IMP_TEXT) lng++; else if (nf >= IMP_FIELDS) many++; else { nf++; add_field(&b, k, t, l, x_); } } } while (0)
+        FIELD("username", "text", NULL, ie->username);
+        FIELD("password", "hidden", NULL, ie->password);
+        FIELD("url", "url", NULL, ie->url);
+        int code = ie->otp && ie->otp[0];                    /* its place is kept: of what an item has, it is what can't be typed again */
+        nf += code;
+        for (int u = 0; u < ie->nurls; u++) FIELD("url", "url", NULL, ie->urls[u]);
+        nf -= code;
+        FIELD("totp", "totp", NULL, ie->otp);
         for (int f = 0; f < ie->nfields; f++) {
             static const char *tn[] = { "text", "hidden", "url", "date", "number", "totp" };
             const ImpField *fi = &ie->fields[f];
@@ -1327,8 +1434,9 @@ static int import_list(Vault *v, ImpList *L, int *cats_added) {
             static const char *keys[] = { "holder", "number", "expiry", "cvv", "pin", "brand", "email", "phone", "address", "ssid", "security",
                                           "host", "port", "server", "account", "service", "product", "license", "document", NULL };
             for (int q = 0; keys[q]; q++) if (fi->key && !strcmp(fi->key, keys[q])) known = keys[q];
-            add_field(&b, known ? known : key, tn[ty], known ? NULL : fi->key, fi->value);
+            FIELD(known ? known : key, tn[ty], known ? NULL : fi->key, fi->value);
         }
+#undef FIELD
         vb_close(&b, ']');
         vb_close(&b, '}');
         Vj j;
@@ -1339,7 +1447,14 @@ static int import_list(Vault *v, ImpList *L, int *cats_added) {
             vj_free(&j);
         }
         vb_free(&b);
-        for (int a = 0; e && a < ie->natts; a++) att_add_bytes(v, e, ie->atts[a].name, NULL, ie->atts[a].data, ie->atts[a].len);
+        if (!e) { left_add(left, name, "item", "broken", 1); continue; }
+        left_add(left, name, "fields", "many", many);
+        left_add(left, name, "fields", "long", lng);
+        int big = 0, over = 0, bad = 0;
+        for (int a = 0; a < ie->natts; a++) if (att_add_bytes(v, e, ie->atts[a].name, NULL, ie->atts[a].data, ie->atts[a].len)) *(ie->atts[a].len > VF_MAX_ATT ? &big : e->natt >= 64 ? &over : &bad) += 1;
+        left_add(left, name, "files", "big", big);
+        left_add(left, name, "files", "many", over);
+        left_add(left, name, "files", "broken", bad);
     }
     free(gm);
     return count;
@@ -1368,11 +1483,16 @@ static void op_import(Chan *c, uint32_t id, Vault *v, const Vj *j, const VMsg *m
     double ms = now_ms() - t0;
     sm_free(d); sm_free(pw); sm_free(kf);
     if (r) { char e[200]; snprintf(e, sizeof e, "%s", L.err[0] ? L.err : "corrupt"); imp_free(&L); reply_err(c, id, e); return; }
+    uint64_t more = 0;
+    for (int i = 0; i < L.n; i++) for (int a = 0; a < L.v[i].natts; a++) more += L.v[i].atts[a].len;
+    if (more && !vault_room(v, more)) { imp_free(&L); reply_err(c, id, "too-big"); return; }
     int added = 0;
-    int count = import_list(v, &L, &added);
+    Left left;
+    left_init(&left);
+    int count = import_list(v, &L, &added, &left);
     imp_free(&L);
     int sr = vault_save(v);
-    if (sr != VF_OK) { reply_err(c, id, vf_strerror(sr)); return; }
+    if (sr != VF_OK) { vb_free(&left.b); reply_err(c, id, vf_strerror(sr)); return; }
     static const char *kn[] = { "unknown", "kdbx", "keepassxc-csv", "bitwarden-json", "bitwarden-csv", "chrome-csv", "firefox-csv", "apple-csv", "lordos-csv" };
     VjB b;
     vb_init(&b);
@@ -1382,6 +1502,7 @@ static void op_import(Chan *c, uint32_t id, Vault *v, const Vj *j, const VMsg *m
     vb_ki(&b, "cats", added);
     vb_ks(&b, "format", kind >= 0 && kind <= IMP_LORD_CSV ? kn[kind] : "?");
     vb_kn(&b, "ms", round(ms));
+    left_put(&b, &left);
     vb_close(&b, '}');
     reply(c, id, &b);
     vault_event("changed", (int)(v - vaults));
@@ -1492,30 +1613,41 @@ static void op_import_vault(Chan *c, uint32_t id, Vault *v, const Vj *j, const V
     sm_free(plain);
     if (r != VF_OK) { sm_wipe(vk, 32); sm_free(d); vf_header_free(&h); reply_err(c, id, r == VF_EBADKEY || r == VF_ENOSLOT ? "bad-key" : vf_strerror(r)); return; }
     int count = 0;
+    Left left;
+    uint64_t more = 0;
+    for (int i = 0; i < om.n; i++) if (!vm_find(&v->m, om.e[i]->id)) for (int a = 0; a < om.e[i]->natt; a++) more += om.e[i]->att[a].size;
+    if (more && !vault_room(v, more)) { vm_free(&om); sm_wipe(vk, 32); sm_free(d); vf_header_free(&h); reply_err(c, id, "too-big"); return; }
+    left_init(&left);
     for (int i = 0; i < om.n; i++) {
         VEntry *e = om.e[i];
-        if (vm_find(&v->m, e->id) || e->sealed || e->mailkey) continue;  /* already there (same entry), a sealed item, a Mail key */
+        if (e->trash) continue;                                          /* deleted: as from every other format */
+        if (vm_find(&v->m, e->id)) { left.same++; continue; }            /* already there (same entry) */
+        if (e->sealed || e->mailkey) { left_add(&left, e->title, "item", "own", 1); continue; }
         VjB b; vb_init(&b);
         vm_entry_json(&b, e, 1, 0);
         Vj ej; VEntry *ne = NULL; char err[64];
         if (!b.oom && !vj_parse(&ej, b.p, b.n)) { if (!vm_upsert(&v->m, &ej, 0, &ne, err, sizeof err)) count++; vj_free(&ej); }
         vb_free(&b);
-        for (int a = 0; ne && a < e->natt; a++)
-            for (int p = 0; p < h.natts; p++) {
+        if (!ne) { left_add(&left, e->title, "item", "broken", 1); continue; }
+        for (int a = 0; a < e->natt; a++) {
+            int bad = 1;
+            for (int p = 0; p < h.natts && bad; p++) {
                 if (memcmp(h.atts[p].id, e->att[a].id, 16) || h.atts[p].off + h.atts[p].len > len) continue;
                 uint8_t *pt = sm_alloc(h.atts[p].len + 1);
                 if (pt && vf_att_open(vk, h.vault_id, e->att[a].id, d + h.atts[p].off, h.atts[p].len, e->att[a].nonce, e->att[a].mac, pt) == VF_OK)
-                    att_add_bytes(v, ne, e->att[a].name, e->att[a].mime, pt, h.atts[p].len);
+                    bad = att_add_bytes(v, ne, e->att[a].name, e->att[a].mime, pt, h.atts[p].len) != 0;
                 sm_free(pt);
             }
+            left_file(&left, e->title, ne, e->att[a].size, bad);
+        }
     }
     vm_free(&om);
     sm_wipe(vk, 32);
     sm_free(d);
     vf_header_free(&h);
     r = vault_save(v);
-    if (r != VF_OK) { reply_err(c, id, vf_strerror(r)); return; }
-    VjB b; vb_init(&b); vb_open(&b, '{'); vb_kb(&b, "ok", 1); vb_ki(&b, "count", count); vb_close(&b, '}');
+    if (r != VF_OK) { vb_free(&left.b); reply_err(c, id, vf_strerror(r)); return; }
+    VjB b; vb_init(&b); vb_open(&b, '{'); vb_kb(&b, "ok", 1); vb_ki(&b, "count", count); left_put(&b, &left); vb_close(&b, '}');
     reply(c, id, &b);
     vault_event("changed", (int)(v - vaults));
 }
@@ -1644,6 +1776,7 @@ static void op_slot(Chan *c, uint32_t id, Vault *v, const char *op, const Vj *j,
 static void handle_request(Chan *c, VMsg *m, int own) {
     Vj j;
     va_tick();
+    vmove_tick();
     if (vj_parse(&j, m->json, m->len) || vj_type(&j, 0) != VJ_OBJ) { vj_free(&j); reply_err(c, m->id, "bad-json"); return; }
     char op[32] = "";
     vj_getsbuf(&j, 0, "op", op, sizeof op);
@@ -1651,7 +1784,33 @@ static void handle_request(Chan *c, VMsg *m, int own) {
     int vi = vault_of(&j);
     Vault *v = &vaults[vi];
     if (debug > 1) fprintf(stderr, "lord-vault: op %s (%s)\n", op, vi == V_MAIN ? "main" : "login");
-    if (!strcmp(op, "status")) { vault_probe(&vaults[V_MAIN]); if (!vaults[V_LOGIN].unlocked) vault_probe(&vaults[V_LOGIN]); VjB b; vb_init(&b); status_json(&b); reply(c, id, &b); }
+    /* the session keyring, Mail's keys and the safes are the principal's process's alone */
+    if (vault_other && (vi != V_MAIN || own || !strncmp(op, "kr-", 3) || !strncmp(op, "mailkey-", 8) || !strncmp(op, "safe-", 5))) reply_err(c, id, "denied");
+#ifdef VAULT_PROBE
+    /* tests/vaults_e2e.c, never built into what is installed: what this process reaches under its own sandbox */
+    else if (!strcmp(op, "probe")) {
+        char how[16] = "", *p = vj_gets(&j, 0, "path");
+        int yes = 0;
+        vj_getsbuf(&j, 0, "how", how, sizeof how);
+        if (!p) { /* */ }
+        else if (!strcmp(how, "connect")) {
+            struct sockaddr_un sa = { .sun_family = AF_UNIX };
+            snprintf(sa.sun_path, sizeof sa.sun_path, "%s", p);
+            int s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+            yes = s >= 0 && !connect(s, (struct sockaddr *)&sa, sizeof sa);
+            if (s >= 0) close(s);
+        } else if (!strcmp(how, "run")) { char *av[] = { p, NULL }; pid_t k; yes = !posix_spawn(&k, p, NULL, NULL, av, av + 1); }
+        else {
+            int f = openat(!strcmp(how, "beside") ? vault_dirfd : AT_FDCWD, p, !strcmp(how, "write") ? O_WRONLY | O_CREAT | O_CLOEXEC : O_RDONLY | O_CLOEXEC, 0600);
+            yes = f >= 0;
+            if (f >= 0) close(f);
+        }
+        sm_free(p);
+        VjB b; vb_init(&b); vb_open(&b, '{'); vb_kb(&b, "ok", 1); vb_kb(&b, "reached", yes); vb_close(&b, '}');
+        reply(c, id, &b);
+    }
+#endif
+    else if (!strcmp(op, "status")) { vault_probe(&vaults[V_MAIN]); if (!vaults[V_LOGIN].unlocked && !vault_other) vault_probe(&vaults[V_LOGIN]); VjB b; vb_init(&b); status_json(&b); reply(c, id, &b); }
     else if (!strcmp(op, "create")) op_create(c, id, &j, m);
     else if (!strcmp(op, "unlock")) op_unlock(c, id, &j, m);
     else if (!strcmp(op, "lock")) { vault_lock(v); reply_ok(c, id); }
@@ -1681,6 +1840,7 @@ static void handle_request(Chan *c, VMsg *m, int own) {
     else if (safevault_handle(c, id, op, &j, m, own)) { /* safe-* */ }
     else if (!strcmp(op, "qr")) op_qr(c, id, v, &j);
     else if (!need_unlocked(c, id, v)) { /* replied "locked" */ }
+    else if (vmove_handle(c, id, op, &j, v)) { /* an item to another vault, or from one: answered */ }
     else if (!strcmp(op, "list")) op_list(c, id, v);
     else if (!strcmp(op, "get")) {
         char eid[40] = "";
@@ -1825,12 +1985,17 @@ static void handle_ctl(Chan *c, VMsg *m) {
         vault_lock(&vaults[V_MAIN]);
         if (!strcmp(why, "logout")) vault_lock(&vaults[V_LOGIN]);
         reply_ok(c, m->id);
+    } else if (!strcmp(op, "move-pipe")) {
+        vmove_pipe(&j, m);
+        reply_ok(c, m->id);
     } else if (!strcmp(op, "place-changed") || !strcmp(op, "place-state")) {
         char st[16] = "";
         vj_getsbuf(&j, 0, "state", st, sizeof st);
         if (fj.busy) place_due = 1;                 /* a key is being touched: afterwards */
         else kd_place_event(op, st);
         reply_ok(c, m->id);
+    } else if (vault_other && strcmp(op, "fido-device")) {
+        reply_err(c, m->id, "denied");              /* from here on, only the security key is also for another vault's process */
     } else if (!strcmp(op, "session-password")) {
         char *p = vj_gets(&j, 0, "password");
         if (p) keyring_session_password(p);
@@ -1867,6 +2032,8 @@ int vault_test_busy(void) { return fj.busy; }
 void vault_test_request(VMsg *m) {
     if (nchans < 2) return;
     handle_request(&chans[1], m, 0);
+    struct pollfd pf[2];
+    for (int i = 0, k; i < 1000 && (k = vmove_fds(pf)) > 0 && poll(pf, (nfds_t)k, 0) > 0; i++) vmove_ready(pf, k);
     if (!vault_test_async) vault_test_wait();
 }
 void vault_test_close(void) { if (nchans > 1) { close(chans[1].fd); nchans = 1; } }
@@ -1880,12 +2047,26 @@ static void lockdown(void) {
 #ifdef SYS_mlock2
                                SYS_mlock2,
 #endif
-                               SYS_fsync, SYS_fdatasync, -1 };
+                               SYS_fsync, SYS_fdatasync, SYS_flock, -1 };
     int rw[2] = { vault_dirfd, -1 };
     static const char *ro[] = { NULL };
-    SandboxHelperCfg cfg = { .name = "lordos-vault", .ro_paths = ro, .extra_syscalls = sys, .mem_max_mb = 1024, .rw_dir_fds = rw, .ro_dir_fds = NULL };
+    char name[20] = "lordos-vault";
+    if (vault_other) snprintf(name, sizeof name, "lordos-vault-%d", vault_other);
+    SandboxHelperCfg cfg = { .name = name, .ro_paths = ro, .extra_syscalls = sys, .mem_max_mb = 1024, .rw_dir_fds = rw, .ro_dir_fds = NULL };
     int mask = sandbox_apply_helper(&cfg);
     if (debug) fprintf(stderr, "lord-vault[%d]: caja=%#x\n", getpid(), (unsigned)mask);
+}
+
+void vault_hear_system(void) {
+    for (int i = 0; i < nchans; i++) if (chans[i].role == ROLE_SYSTEM) {
+        VMsg m;
+        while (vw_feed(chans[i].fd, &chans[i].rx, &m, &smalloc) == 1) {          /* its end is the main loop's to see */
+            if (m.kind == VW_CTL) handle_ctl(&chans[i], &m);
+            else if (m.kind == VW_REQ || m.kind == VW_SREQ) handle_request(&chans[i], &m, m.kind == VW_SREQ);
+            vw_msg_free(&m, &smalloc);
+        }
+        return;
+    }
 }
 
 int main(void) {
@@ -1906,12 +2087,16 @@ int main(void) {
     /* {"op":"init","bus":…,"place":…,"first":…}: the session's bus, and the socket for the vault's own file (vkdbx.h), in that order. "place":
      * false: this lord-server keeps every vault in the folder. Fewer than it says (too many files open), or neither said: we
      * don't know where the vault is, and end; the next request starts another */
-    int bus = m.json && strstr(m.json, "\"bus\":true"), place = m.json && strstr(m.json, "\"place\":true");
+    /* "other": this is one of the others' (vkdbx.h): its place among those open, for a memory limit of its own. "turn": last, the file whose lock is the turn to derive a key */
+    int bus = m.json && strstr(m.json, "\"bus\":true"), place = m.json && strstr(m.json, "\"place\":true"), turn = m.json && strstr(m.json, "\"turn\":true");
+    const char *oth = m.json ? strstr(m.json, "\"other\":") : NULL;
+    if (oth) vault_other = oth[8] >= '1' && oth[8] <= '9' ? oth[8] - '0' : 9;
     vault_no_place = m.json && strstr(m.json, "\"place\":false");
     if (!m.json || !strstr(m.json, "\"first\":true")) kd_not_first();        /* another one ran in this session, or nobody says */
-    if (m.nfds != 1 + bus + place || (!place && !vault_no_place)) { fprintf(stderr, "lord-vault: started without all it needs\n"); return 1; }
+    if (m.nfds != 1 + bus + place + turn || (!place && !vault_no_place) || (vault_other && (bus || !place))) { fprintf(stderr, "lord-vault: started without all it needs\n"); return 1; }
     if (place) { vault_place_fd = m.fds[1 + bus]; m.fds[1 + bus] = -1; }
     if (bus) { busfd = m.fds[1]; m.fds[1] = -1; }
+    if (turn) { turn_fd = m.fds[1 + bus + place]; m.fds[1 + bus + place] = -1; kdbx_turn = kdf_turn; }
     uint32_t init_id = m.id;
     vw_msg_free(&m, &smalloc);
     /* 2) confine ourselves before touching a vault */
@@ -1923,12 +2108,12 @@ int main(void) {
     chans[0].role = ROLE_SYSTEM;
     chans[0].serial = next_serial++;
     nchans = 1;
-    for (int i = 0; i < V_COUNT; i++) vault_probe(&vaults[i]);
+    for (int i = 0; i < (vault_other ? 1 : V_COUNT); i++) vault_probe(&vaults[i]);
     if (busfd >= 0) keyring_start_bus(busfd);
     reply_ok(&chans[0], init_id);
     /* 3) loop */
     for (;;) {
-        struct pollfd pf[MAX_CHANS + 3];
+        struct pollfd pf[MAX_CHANS + 5];
         int n = 0;
         for (int i = 0; i < nchans; i++) { pf[n].fd = chans[i].fd; pf[n].events = POLLIN; n++; }
         pf[n].fd = fpipe[0]; pf[n].events = POLLIN; n++;
@@ -1936,6 +2121,8 @@ int main(void) {
         if (bfd >= 0) { pf[n].fd = bfd; pf[n].events = POLLIN | (keyring_bus_wants_out() ? POLLOUT : 0); n++; }
         int sfi = safevault_fd() >= 0 ? n : -1;
         if (sfi >= 0) { pf[n].fd = safevault_fd(); pf[n].events = POLLIN; n++; }
+        int mvi = n;                                         /* an item on its way to another vault, or from one (vmove.c) */
+        n += vmove_fds(pf + n);
         int r = poll(pf, (nfds_t)n, 1000);
         if (r < 0 && errno != EINTR) break;
         /* auto-lock */
@@ -1944,7 +2131,7 @@ int main(void) {
             if (debug) fprintf(stderr, "lord-vault: automatic lock\n");
             vault_lock(mv);
         }
-        if (r <= 0) continue;
+        if (r <= 0) { vmove_tick(); continue; }
         if (sfi >= 0 && (pf[sfi].revents & POLLIN)) safevault_dispatch();
         int k = 0;
         for (int i = 0; i < nchans; i++, k++) {
@@ -1978,7 +2165,8 @@ int main(void) {
             }
         }
         k++;
-        if (bfd >= 0 && k < n && k != sfi && (pf[k].revents & (POLLIN | POLLOUT | POLLHUP | POLLERR))) keyring_bus_dispatch();
+        if (bfd >= 0 && k < mvi && k != sfi && (pf[k].revents & (POLLIN | POLLOUT | POLLHUP | POLLERR))) keyring_bus_dispatch();
+        vmove_ready(pf + mvi, n - mvi);                      /* last: a lock that came with it goes first */
     }
     return 0;
 }

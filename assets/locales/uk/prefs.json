@@ -60,6 +60,7 @@
   "defaults.automaticPlain": "Автоматично",
   "defaults.cat.browser": "Вебраузер",
   "defaults.cat.calendar": "Календар",
+  "defaults.cat.vault": "Паролі",
   "defaults.cat.images": "Зображення",
   "defaults.cat.mail": "Електронна пошта",
   "defaults.cat.music": "Музика",

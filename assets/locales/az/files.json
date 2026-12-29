@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "“{name}” artıq Zibil qutusunda deyil.",
   "undo.partial": "Onun bəzi addımları artıq yerinə yetirilmişdi; heç nə üzərinə yazılmadı.",
   "kind.safe": "Seyf",
-  "group.kind.safe": "Seyflər"
+  "group.kind.safe": "Seyflər",
+  "kind.vault": "Parol seyfi",
+  "group.kind.vault": "Parol seyfləri"
 }

@@ -458,5 +458,7 @@
   "undo.why.notInTrash": "“{name}” tiada lagi dalam Tong Sampah.",
   "undo.partial": "Sebahagian langkahnya sudah dibuat; tiada apa yang ditimpa.",
   "kind.safe": "Peti Besi",
-  "group.kind.safe": "Peti Besi"
+  "group.kind.safe": "Peti Besi",
+  "kind.vault": "Bilik kebal kata laluan",
+  "group.kind.vault": "Bilik kebal kata laluan"
 }

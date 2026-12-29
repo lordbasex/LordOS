@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "“{name}” artık Çöp Kutusunda değil.",
   "undo.partial": "Adımlarından bazıları zaten yapılmıştı; hiçbir şeyin üzerine yazılmadı.",
   "kind.safe": "Kasa",
-  "group.kind.safe": "Kasalar"
+  "group.kind.safe": "Kasalar",
+  "kind.vault": "Parola kasası",
+  "group.kind.vault": "Parola kasaları"
 }

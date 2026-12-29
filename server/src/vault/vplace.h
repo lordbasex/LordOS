@@ -1,7 +1,8 @@
 /* vplace.h — where the Passwords vault is, and saving it there (docs/PASSWORDS-KDBX.md, sections 6 to 9; AGENTS.md
  * "Passwords on a .kdbx", K1, K2, K3, K6; approved by the maintainer on 2026-12-23).
  *
- * lord-server's side. It keeps ONE file, the vault, where the person chose. It never has its key: lord-vault hands over
+ * lord-server's side. It keeps the file of each vault of the person's list (docs/PASSWORDS-VAULTS.md; one, usually, and at most
+ * 16), where they chose. It never has its key: lord-vault hands over
  * bytes already encrypted in a memory file, and gets the file's bytes as a descriptor. lord-vault never learns to open a
  * folder.
  *
@@ -37,6 +38,32 @@ int  vplace_serve(int sock);
  * answer's in *outfd (or -1). rep: the answer's JSON. */
 void vplace_handle(const char *json, size_t len, char *rep, size_t rcap, int *outfd);
 
+
+/* ---- several vaults (docs/PASSWORDS-VAULTS.md; AGENTS.md "Several vaults", V1 and V3) ----
+ * The principal is number 0 and all of the above is about it. The others are in ~/.local/share/lordos/vault/vaults (vlist.h),
+ * which exists only while there is one, and each has its folder, vault/others/<no>. Except vplace_serve_of's thread, all of this
+ * is for lord-server's own thread and doesn't wait for a disk. */
+#define VPLACE_NONE (~0u)
+#define VPLACE_FULL (-2)
+int   vplace_count(void);                                    /* vaults in the list: 1, the principal alone */
+/* {"max":16,"save":no,"vaults":[{"no","title","color","icon","typed","used","kind","state","disk","removable","file","folder"…}]}
+ * (malloc). more: what else goes with each (",\"open\":true") */
+char *vplace_list_json(void (*more)(unsigned no, char *out, size_t n));
+void  vplace_set_notify(void (*fn)(unsigned no, const char *json));      /* as notify, for another vault's lord-vault */
+void  vplace_set_list(void (*fn)(void));                     /* the list, or a vault's place, changed. From any thread */
+/* A vault being added: its number, VPLACE_FULL or -1. It has no file until its lord-vault opens one, or makes it ("use"), and only
+ * then does it enter the list */
+int   vplace_new(const char *name, const char *color, const char *icon);
+int   vplace_same(unsigned token);                           /* the vault of the list that has the file just chosen, or -1 */
+int   vplace_copy_of(unsigned no);                           /* what "copy" was about: the vault that it turned out to be, or -1 */
+int   vplace_known(unsigned no);
+int   vplace_is_fresh(unsigned no);
+int   vplace_folder(unsigned no);                            /* its folder, open: what its lord-vault gets */
+int   vplace_serve_of(unsigned no, int sock);
+int   vplace_set(unsigned no, const char *name, const char *color, const char *icon, int typed);
+void  vplace_used(unsigned no);
+const char *vplace_remove(unsigned no, int versions);        /* NULL, or why not: "main", "waiting", "io", "not-found" */
+
 /* Why a place can't be used, as a code for the interface (place.<code> in the catalogs), or NULL when it can. existing:
  * the file must be there (a vault the person has) or must not (a new one). real: the path to use. */
 const char *vplace_check(const char *path, int existing, char *real, size_t n, unsigned *warn);
@@ -47,13 +74,23 @@ void vplace_set_safe(int (*fn)(const char *dir));
 void vplace_set_shared(int (*fn)(const char *dir));
 /* The place the person just chose, checked: its number (> 0), or 0 with *why. It is good for 15 minutes and one use. */
 unsigned vplace_candidate(const char *path, int existing, const char **why, char *json, size_t jn);
+/* A file opened from outside Passwords (double click, xdg-open; V7 of docs/PASSWORDS-VAULTS.md 11): what it is, for a question that only
+ * the person answers. One of: {"listed":n}; {"token":…,"name":…,"folder":…,…} as vplace_candidate, for a file that begins as a .kdbx in
+ * a place one can be; or {"why":code,"name":…}. No more than its first 12 bytes are read, nothing is written and nothing is logged. */
+void vplace_offer(const char *path, char *json, size_t jn);
+/* the main loop says each time around whether the person is the one at this computer (no viewer, no screen share, no agent acting): only then is
+ * anything done with a file offered. Read by each vault's thread */
+void vplace_set_alone(int yes);
 /* <home>/<folder>/<name>: the suggested place. Both are plain names; the folder is made when it is used. */
+unsigned vplace_bring(const char *folder, const char **why, char *json, size_t jn);    /* the last file refused for being loose in the home, moved to that folder of it */
 unsigned vplace_suggested(const char *folder, const char *name, const char **why, char *json, size_t jn);
 
 #ifdef VPLACE_TEST
 extern void (*vplace_step)(const char *where);          /* called between every two things that touch the disk */
 extern const char *vplace_test_fs;                      /* the file system name to believe */
 extern int vplace_test_noswap;                          /* as a file system that can't swap two names */
+void vplace_test_again(void);
+void vplace_test_as(unsigned no);                       /* whose vplace_handle is, in this thread */
 #endif
 
 #endif

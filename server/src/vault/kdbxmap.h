@@ -28,6 +28,13 @@ int  kmap_store(KdbxDoc *d, const VModel *m, int64_t now);
 int  kmap_fit(VModel *m);
 /* the same for the name of e's attachment i, among the ones before it */
 int  kmap_fit_att(VEntry *e, int i);
+/* How a vault looks in the list of several (docs/PASSWORDS-VAULTS.md 4): its name is the file's own (DatabaseName); the colour and the
+ * icon go in the settings' JSON, with how many times it was changed here: when two versions are merged, the one changed more times
+ * stays. color, icon: "" when it doesn't say. kmap_look_put: the settings with these, in smem, or NULL. */
+typedef struct { char color[8], icon[16]; int times; } KLook;
+void kmap_look(const char *meta, KLook *l);
+char *kmap_look_put(const char *meta, const KLook *l);
+
 /* {"f":{"holder":"Titular",…},"c":{"cards":"Tarjetas",…}}: kept in the file if it has none. */
 int  kmap_names(KdbxDoc *d, const char *json);
 
@@ -36,6 +43,20 @@ int  kmap_names(KdbxDoc *d, const char *json);
  * otpauth:// address that says the same are the same. */
 typedef const uint8_t *(*KmapGet)(void *ctx, const VAtt *a, size_t *len, void **drop);      /* drop: sm_free it after */
 int  kmap_same(const VModel *a, KmapGet ga, void *ca, const VModel *b, KmapGet gb, void *cb, char *where, size_t n);
+
+/* ---- one item to another vault (vmove.c) ---- */
+
+/* Items id[] of from, whole (their past, attachments, picture, and what another program put in them), into to, as as[]. Each goes in the
+ * category it was in: one everybody has, or the person's with the same name; else "general". make: to is the parcel on its way, and
+ * the person's categories are made in it. 0; or -1 with to as it was, but for a category it may have got. */
+int  kmap_bring(KdbxDoc *to, const KdbxDoc *from, const uint8_t (*id)[16], const uint8_t (*as)[16], int n, int make, int64_t now);
+/* What the document has of that item and Passwords' model of it doesn't (a passkey, another program's fields and settings, its picture…),
+ * so an .lvault can't hold it: 16 bytes of all of it, zeros if there is nothing, and what kinds of thing. 0, or -1 */
+enum { KMAP_PASSKEY = 1, KMAP_FIELDS = 2, KMAP_ICON = 4, KMAP_EXPIRES = 8, KMAP_PAST = 16, KMAP_OTHER = 32 };
+int  kmap_rest(const KdbxDoc *d, const uint8_t id[16], uint8_t out[16], unsigned *what);
+/* What an item holds, in 16 bytes, with a key; neither its id nor its category. rest: kmap_rest's of its document; NULL: it is in an
+ * .lvault, that has nothing else. Two sides of a move know by it that they have the same, all of it. -1: an attachment can't be read */
+int  kmap_sum(const uint8_t key[32], const VEntry *e, const uint8_t rest[16], KmapGet get, void *ctx, uint8_t out[16]);
 
 /* ---- merging ---- */
 

@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "„{name}“ вече не е в Кошчето.",
   "undo.partial": "Някои от стъпките вече бяха изпълнени; нищо не беше презаписано.",
   "kind.safe": "Сейф",
-  "group.kind.safe": "Сейфове"
+  "group.kind.safe": "Сейфове",
+  "kind.vault": "Трезор с пароли",
+  "group.kind.vault": "Трезори с пароли"
 }

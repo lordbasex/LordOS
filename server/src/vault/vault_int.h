@@ -73,6 +73,7 @@ int  mailkeys_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m,
 void mailkeys_done(const Vj *j, VMsg *m);             /* lord-server's VW_CTL "mailpriv-done" */
 int  system_event_fds(const char *json, const int *fds, int nfds);
 Chan *vault_chan_by_serial(unsigned serial);
+int  vault_room(const Vault *v, uint64_t more);             /* whether an .lvault can take that many bytes of attachments more */
 uint8_t *vault_read_fd(int fd, size_t max, size_t *len);   /* a regular file or memfd, into the secrets arena */
 
 #endif

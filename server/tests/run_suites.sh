@@ -358,6 +358,7 @@ EOF
     run "install-plan-test" build/install-plan-test
     # the firewall rule sheet's parser (sdk/fwrule.js) against the same cases as build/fwdest-test
     if have node; then run "remotecert-test (sdk/remotecert.js)" node tests/remotecert_test.mjs; fi
+    if have node; then run "vaultwire-test (sdk/vaultwire.js: an answer only from the vault that was asked)" node tests/vaultwire_test.mjs; fi
     if have node; then run "flatpak-folders-model-test (sdk/flatpakfoldersmodel.js)" node tests/flatpak_folders_model_test.mjs; fi
     if have node; then run "wl-input-gate-test (what goes to an Android window)" node tests/wl_input_gate_test.mjs; fi
     if have node; then run "android-share-model-test (sdk/androidsharemodel.js)" node tests/android_share_model_test.mjs; fi
@@ -2434,6 +2435,15 @@ case $? in
     77) skip "luks2-cryptsetup" "cryptsetup (cryptsetup-bin)" ;;
     *) bad "luks2-cryptsetup (tests/luks2_cryptsetup.sh)" ;;
 esac
+# several vaults at once with the real lord-vault, and what another vault's process can reach (docs/PASSWORDS-VAULTS.md 10 and 11)
+for t in build/vaults-e2e build/probe/vaults-e2e; do
+    timeout -k 5 600 $t >"$T/out" 2>&1
+    case $? in
+        0) ok "$t" ;;
+        77) skip "$t" "build/lord-vault" ;;
+        *) bad "$t"; tail -20 "$T/out" ;;
+    esac
+done
 # a safe's requests against the real lord-vault, with the software security key (the pretend root and kernel: build/safe-admin-test
 # and build/safe-srv-test, in their own rules; the real ones: tests/safe_e2e.sh, in a virtual machine)
 timeout -k 5 300 build/safe-vault-e2e >"$T/out" 2>&1

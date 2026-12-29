@@ -67,6 +67,21 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **Camera says so when the camera goes away.** With a camera that was taken off, or whose driver gave it up, Camera could stay on the last
   picture and keep a processor busy. It now says that the camera stopped working. LordOS Studio and the camera for Android go back to their
   card, as they did with one that was unplugged. Found with a made-up camera in a virtual machine.
+- **Passwords opened twice while it was starting is one window.** Opening it again before its window was there, as two files at once do, started
+  a second one. And in its first screen, in a window narrower than 720 points, the ways to open a file no longer go beyond the edges.
+- **Passwords: importing says what it left out.** An item takes up to 256 fields, 64 attachments of up to 64 MB each, and texts of up to 1 MB. Until now an
+  item with more fields than that, and any attachment over the limits, didn't come in and nothing said so. Now the item comes in with what fits,
+  its one-time code always among it, and the sheet lists what stayed out: each item's name, how many fields or attachments, and why. The same when joining a
+  copy of a vault (`.lvault`), which also says how many items were already there. Items that were in that copy's trash no longer come back as if
+  they hadn't been deleted. And the sheet says before starting that deleted items and earlier versions of an item aren't imported.
+- **Passwords: a vault with too many attachments no longer stops opening.** In LordOS's earlier format (`.lvault`), each attachment has a limit but
+  all of them together had none when saving. With more than about 768 MB of them the vault was saved, and after it was locked it didn't open
+  again. Now the attachments of one vault can add up to 512 MB. One more says it is too big and isn't added, and everything else goes on being saved.
+  A vault this happened to opens with this version: take attachments out until they are under 512 MB. Nothing in it is lost. And
+  LordOS reads the list of items back before writing it, so what couldn't be opened again is never saved. A `.kdbx` never had this fault.
+- **Passwords: the wrong security key no longer loses a try of its PIN.** In a vault that opens with a key and its PIN, plugging in another
+  key sent it that PIN. The key took it for a wrong one of its own and used up one of its eight tries. Now the key is asked first
+  whether it is this vault's, which needs no touch and no PIN, and if it isn't it is never given the PIN.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
   open files 0.3 s after any program opens or closes one, and every 3 s while it is in use, a video call for example. It did so on the thread that
   draws: 26 ms each time on a fast desktop with some 800 processes. It has a thread of its own now; what the indicator shows is the
@@ -240,6 +255,40 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     driver that there was.
   - The files of other projects that LordOS changes say so, with the date, and the packages have the patches.
 
+- **Several vaults in Passwords** (docs/PASSWORDS-VAULTS.md). *File → Add a Vault…* makes a new one, opens a `.kdbx` there is
+  already, or imports into a new one. Each is a file of its own, with its own password, keys and auto-lock clock.
+  - **At the start** there is a button for each, with its name, colour and icon, and whether it is open, locked, or its disk or
+    file isn't there. Arrows, Return, a digit or typing its name open one. In the window, a pop-up over the search goes from one to
+    another, and *Lock All* (❖⇧L) locks them together. Up to 16 in the list and 8 open at once.
+  - **With one vault nothing changes**: the menu item is all there is to see, nothing new is written, and its file isn't touched.
+    Going back to 0.8.10.5 and coming again was tried with that version's own programs, with `.kdbx` and `.lvault` vaults.
+  - **Adding a file changes nothing in it.** One loose in the home folder can be moved, as it is, to the vaults' folder. The same file
+    twice opens the one listed. *Remove from the List…* never deletes the file.
+  - **Inside**, each open vault is a `lord-vault` process of its own that can't reach another's folder, the session keyring or the bus.
+    Hands, Alma and other apps get nothing, not even a name.
+  - **Each vault's settings.** *Settings of the Vaults…*, in the pop-up over the search, has the name, colour and icon of each, and a button for its own settings
+    (keys, file, preferences). With the vault open, name, colour and icon go in its file, where the other programs show the name, and other computers with the
+    same file follow. With it locked, the row says to open it first. Only that writes them: seeing or adding a vault never does.
+  - **A 3.1 file says why** it can't have a security key or a recovery key, with *Convert…* beside it.
+  - A security key for several vaults is added in each, with its own touch; taking it out of one does nothing in another.
+  - Fixed on the way: in a narrow window, the row with the ways to unlock was wider than the window.
+  - **Files knows a `.kdbx`:** its own icon and kind (*Password vault*), and a double click no longer opens it in TextEdit but in
+    Passwords (below).
+  - **Move an item to another vault.** *Move to Another Vault…*, in the item and in the right-click menu of the list; Ctrl or Shift picks
+    several. It can be moved or copied, and a locked vault is opened right there with its own password. Its attachments, history,
+    one-time codes and passkeys go with it. It is deleted from the first only after the other has saved it and read it back. If
+    something cuts it halfway it may be in both, never in none, and Passwords says so. It also says when the other vault asks for less.
+    A vault in LordOS's earlier format can't hold a passkey, an icon or another program's data: Passwords says which before moving
+    anything, and offers a copy without them.
+  - **A file that is a copy of a vault in the list** is recognised when adding it, and Passwords offers to join it instead.
+  - A real security key in two vaults hasn't been tried.
+- **A double click on a `.kdbx` opens it in Passwords.** From Files, the desktop, a search, *Open With* or a Linux program. If that vault is
+  in the list, it comes to the front. If not, Passwords asks whether to add it, with a name (the file's, to begin with), where it is,
+  and that adding it changes nothing in it. It is added only when its own password or key opens it. An empty or damaged file, one in the older
+  `.kdb` format or one in a place a vault can't be in says why.
+  - **Settings → Default Apps → Passwords** chooses what opens these files: Passwords, also with another password manager installed, or that one.
+  - Opening a file only asks. A program, an AI agent or someone who sees the screen from another computer can't answer, and
+    Passwords never gets the file's path.
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
   Android has a "Network" row with the same advice.

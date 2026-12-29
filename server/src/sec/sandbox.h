@@ -152,7 +152,7 @@ int sandbox_exec_companion(const SandboxCompanionCfg *cfg);
  * privileges. Doesn't allocate (safe after fork). 0 applied, -1 not (kernel without Landlock:
  * the caller decides). */
 #define SANDBOX_FILES_MAX 48
-#define SANDBOX_HIDE_MAX 2
+#define SANDBOX_HIDE_MAX 17                       /* the folders of the person's Passwords vaults (fsops.h FSOPS_VAULTS) */
 typedef struct {
     const char *home;
     const char *runtime_dir;

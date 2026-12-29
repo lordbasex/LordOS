@@ -60,6 +60,7 @@
   "defaults.automaticPlain": "Kiotomatiki",
   "defaults.cat.browser": "Kivinjari",
   "defaults.cat.calendar": "Kalenda",
+  "defaults.cat.vault": "Manenosiri",
   "defaults.cat.images": "Picha",
   "defaults.cat.mail": "Barua pepe",
   "defaults.cat.music": "Muziki",

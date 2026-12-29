@@ -11,6 +11,7 @@ static int fails, total;
 static void check_(int ok, const char *what, const char *where) { total++; if (!ok) { fails++; printf("FAIL: %s: %s\n", where, what); } }
 #define ok(c, w, at) check_(!!(c), w, at)
 
+int fido_has_credential(int fd, const char *rp, const uint8_t *cred, size_t cl) { (void)fd; (void)rp; (void)cred; (void)cl; return FIDO_ERR_IO; }
 int fido_hmac_secret(int fd, const char *rp, const char *pin, const uint8_t *cred, size_t cl, const uint8_t salt[32], uint8_t out[32], int ms, FidoStatusCb cb, void *ud) { (void)fd; (void)rp; (void)pin; (void)cred; (void)cl; (void)salt; (void)out; (void)ms; (void)cb; (void)ud; return FIDO_ERR_IO; }
 int fido_make_credential(int fd, const char *rp, const char *pin, uint8_t *cred, size_t *cl, int ms, FidoStatusCb cb, void *ud) { (void)fd; (void)rp; (void)pin; (void)cred; (void)cl; (void)ms; (void)cb; (void)ud; return FIDO_ERR_IO; }
 int fido_get_info(int fd, FidoInfo *info) { (void)fd; (void)info; return FIDO_ERR_IO; }      /* (these two: only safevault.c) */
@@ -109,6 +110,207 @@ static int read_file(int fd, const char *pw, VModel *m, char att[64]) {
     return 0;
 }
 
+/* what couldn't be opened again isn't written, however it got in: the file on the disk is the one there was, and it opens. The limits
+ * are the real ones, but for the attachments' (100 KB here, 512 MB there) */
+static void sha_of(const char *f, uint8_t h[32]) { size_t n = 0; int fd = openat(vault_dirfd, f, O_RDONLY | O_CLOEXEC); uint8_t *d = fd >= 0 ? read_fd_all(fd, vf_max_read, &n, 0) : NULL; if (d) crypto_blake2b(h, 32, d, n); else memset(h, 0, 32); free(d); if (fd >= 0) close(fd); }
+static const char *attach(const char *id, size_t n) {
+    static uint8_t b[60 << 10];
+    char j[200];
+    int fd = memfd_create("a", MFD_CLOEXEC);
+    if (write(fd, b, n) != (ssize_t)n || lseek(fd, 0, SEEK_SET)) return "";
+    snprintf(j, sizeof j, "{\"op\":\"att-add\",\"id\":\"%s\",\"name\":\"a\"}", id);
+    const char *r = ask(j, fd);
+    close(fd);
+    return r;
+}
+static const char OPEN[] = "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"p\"}";
+static int imported(const char *text, const char *name) {      /* a file of another program; its answer is in last */
+    char j[200];
+    int fd = memfd_create("i", MFD_CLOEXEC);
+    if (write(fd, text, strlen(text)) != (ssize_t)strlen(text) || lseek(fd, 0, SEEK_SET)) return 0;
+    snprintf(j, sizeof j, "{\"op\":\"import\",\"name\":\"%s\"}", name);
+    int r = good(ask(j, fd));
+    close(fd);
+    return r;
+}
+static void limits(void) {
+    static const char at[] = "limits";
+    Vault *v = &vaults[V_MAIN];
+    char id[2][64] = { "", "" }, j[300];
+    uint8_t h1[32], h2[32];
+    uint64_t real = vf_max_atts;
+    ok(good(ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"p\",\"targetMs\":100}", -1)), "a vault", at);
+    for (int i = 0; i < 2; i++) {
+        ok(good(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"one\",\"f\":[]}}", -1)), "an item", at);
+        const char *r = strstr(last, "\"id\":\"");
+        if (r) snprintf(id[i], sizeof id[i], "%.32s", r + 6);
+    }
+    /* the editor and importing: more fields than an item can have, by one */
+    VjB b;
+    for (int n = 256; n <= 1000; n += n == 256 ? 1 : n == 257 ? 256 : 487) {
+        vb_init(&b);
+        vb_raw(&b, "{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"many\",\"f\":[");
+        for (int i = 0; i < n; i++) { snprintf(j, sizeof j, "%s{\"k\":\"c%d\",\"t\":\"text\",\"v\":\"x\"}", i ? "," : "", i + 1); vb_raw(&b, j); }
+        vb_raw(&b, "]}}");
+        sha_of("contrasenas.lvault", h1);
+        ok(good(ask(b.p, -1)) == (n <= 256), "the editor takes up to 256 fields", at);
+        sha_of("contrasenas.lvault", h2);
+        ok(!memcmp(h1, h2, 32) == (n > 256), "and writes nothing with more", at);
+        vb_free(&b);
+        vb_init(&b);
+        vb_raw(&b, "{\"items\":[{\"type\":1,\"name\":\"many\",\"login\":{\"username\":\"u\",\"password\":\"p\"},\"fields\":[");
+        for (int i = 0; i < n; i++) { snprintf(j, sizeof j, "%s{\"name\":\"n%d\",\"value\":\"x\",\"type\":0}", i ? "," : "", i); vb_raw(&b, j); }
+        vb_raw(&b, "]}]}");
+        ok(imported(b.p, "bitwarden.json"), "an import with that many", at);
+        vb_free(&b);
+        vault_lock(v);
+        ok(good(ask(OPEN, -1)), "it opens again", at);
+    }
+    /* a list of items that can't be read, however it came to be in memory */
+    VEntry *e = vm_find(&v->m, id[0]);
+    VField *was = e->f;
+    e->f = sm_alloc(sizeof(VField) * 513);
+    e->nf = 513;
+    for (int i = 0; i < 513; i++) e->f[i] = (VField){ sm_strdup("c1"), sm_strdup("text"), NULL, sm_strdup("x") };
+    sm_free(was);
+    sha_of("contrasenas.lvault", h1);
+    ok(vault_save(v) == VF_ETOOBIG, "513 fields: refused", at);
+    sha_of("contrasenas.lvault", h2);
+    ok(!memcmp(h1, h2, 32), "and the file is the one there was", at);
+    vault_lock(v);
+    ok(good(ask(OPEN, -1)), "which opens", at);
+    /* attachments that add up to too much */
+    vf_max_atts = 100 << 10;
+    ok(good(attach(id[0], 60 << 10)), "an attachment", at);
+    sha_of("contrasenas.lvault", h1);
+    ok(strstr(attach(id[1], 60 << 10), "too-big") && !vm_find(&v->m, id[1])->natt, "another, over the limit: said, and it isn't in the item", at);
+    sha_of("contrasenas.lvault", h2);
+    ok(!memcmp(h1, h2, 32) && good(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"later\",\"f\":[]}}", -1)), "nothing of it is written, and what comes later is", at);
+    /* one that a version until 0.8.10.5 made too big: it opens, can be made smaller, and never bigger */
+    vf_max_atts = 1 << 20;
+    ok(good(attach(id[1], 60 << 10)) && good(attach(id[1], 50 << 10)), "too big, as before", at);
+    vf_max_atts = 100 << 10;
+    vault_lock(v);
+    ok(good(ask(OPEN, -1)) && vm_find(&v->m, id[1])->natt == 2, "it opens", at);
+    ok(strstr(attach(id[0], 1), "too-big") != NULL, "nothing more goes in", at);
+    ok(good(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"a note\",\"f\":[]}}", -1)), "an item without attachments, yes", at);
+    for (int k = 0; k < 2; k++) {
+        char aid[40];
+        for (int i = 0; i < 16; i++) snprintf(aid + 2 * i, 3, "%02x", vm_find(&v->m, id[1])->att[0].id[i]);
+        snprintf(j, sizeof j, "{\"op\":\"att-del\",\"id\":\"%s\",\"att\":\"%s\"}", id[1], aid);
+        ok(good(ask(j, -1)), k ? "and the other" : "one is taken out, still over the limit", at);
+    }
+    ok(good(attach(id[0], 1)), "and there is room again", at);
+    vault_lock(v);
+    ok(good(ask(OPEN, -1)), "it opens", at);
+    vf_max_atts = real;
+    vault_lock(v);
+    unlinkat(vault_dirfd, "contrasenas.lvault", 0);
+    unlinkat(vault_dirfd, "contrasenas.lvault.bak", 0);
+    v->exists = 0;
+}
+
+/* ---- what an import leaves out is said: by the item's name, how many and why; and the rest of the item comes in ---- */
+static void drop_vault(Vault *v) { vault_lock(v); unlinkat(vault_dirfd, "contrasenas.lvault", 0); unlinkat(vault_dirfd, "contrasenas.lvault.bak", 0); v->exists = 0; }
+static VEntry *called(Vault *v, const char *title) { for (int i = 0; i < v->m.n; i++) if (!strcmp(v->m.e[i]->title, title)) return v->m.e[i]; return NULL; }
+static int says(const char *name, const char *what, const char *why, int n) {
+    char b[400];
+    snprintf(b, sizeof b, "{\"name\":\"%s\",\"what\":\"%s\",\"why\":\"%s\",\"n\":%d}", name, what, why, n);
+    return strstr(last, b) != NULL;
+}
+static void imports(void) {
+    static const char at[] = "importing", NEW[] = "{\"op\":\"create\",\"method\":\"password\",\"password\":\"p\",\"targetMs\":100}";
+    Vault *v = &vaults[V_MAIN];
+    ok(good(ask(NEW, -1)), "created", at);
+    /* a file of another program */
+    VjB b;
+    vb_init(&b);
+    vb_raw(&b, "{\"encrypted\":false,\"folders\":[],\"items\":[{\"type\":1,\"name\":\"plain\",\"login\":{\"username\":\"u\",\"password\":\"p\"}},"
+               "{\"type\":1,\"name\":\"many fields\",\"login\":{\"username\":\"u\",\"password\":\"p\",\"totp\":\"JBSWY3DPEHPK3PXP\"},\"fields\":[");
+    for (int i = 0; i < 300; i++) { char f[80]; snprintf(f, sizeof f, "%s{\"name\":\"n%d\",\"value\":\"v%d\",\"type\":0}", i ? "," : "", i, i); vb_raw(&b, f); }
+    vb_raw(&b, "]},{\"type\":1,\"name\":\"many addresses\",\"login\":{\"password\":\"p\",\"totp\":\"JBSWY3DPEHPK3PXP\",\"uris\":[");
+    for (int i = 0; i < 300; i++) { char f[80]; snprintf(f, sizeof f, "%s{\"uri\":\"https://s%d.test\"}", i ? "," : "", i); vb_raw(&b, f); }
+    char *l = calloc(1, (1 << 20) + 10);
+    memset(l, 'x', (1 << 20) + 1);
+    vb_raw(&b, "]}},{\"type\":1,\"name\":\"long texts\",\"notes\":\"");
+    vb_raw(&b, l);
+    vb_raw(&b, "\",\"login\":{\"username\":\"u\",\"password\":\"p\"},\"fields\":[{\"name\":\"f\",\"value\":\"");
+    vb_raw(&b, l);
+    vb_raw(&b, "\",\"type\":0}]},{\"type\":1,\"name\":\"T");
+    l[1100] = 0;
+    vb_raw(&b, l);
+    vb_raw(&b, "\",\"login\":{\"username\":\"u\"}}]}");
+    int fd = memfd_create("i", 0);
+    ok(write(fd, b.p, b.n) == (ssize_t)b.n && !lseek(fd, 0, SEEK_SET), "a file", at);
+    vb_free(&b);
+    ok(good(ask("{\"op\":\"import\",\"name\":\"x.json\"}", fd)) && strstr(last, "\"count\":4,"), "four items of five", at);
+    ok(says("many fields", "fields", "many", 47) && says("many addresses", "fields", "many", 46) && says("long texts", "fields", "long", 2), "the fields that didn't fit, by the item's name", at);
+    ok(strstr(last, "\"name\":\"Txxx") && strstr(last, "\"what\":\"item\",\"why\":\"long\",\"n\":1}") && !strstr(last, "\"name\":\"plain\""), "and the item, and nothing of the one that came whole", at);
+    ok(strstr(last, "\"leftItems\":1,\"leftFields\":95,\"leftFiles\":0,\"leftMore\":0"), "the counts", at);
+    VEntry *e = called(v, "many fields"), *a = called(v, "many addresses"), *t = called(v, "long texts");
+    ok(e && e->nf == 256 && a && a->nf == 256 && vm_field_type(e, "totp") && vm_field_type(a, "totp") && t && !strcmp(vm_field(t, "password"), "p"), "what fits is there, the code too", at);
+    /* attachments: too big, too many (a file of another program: here, as its reader gives it) */
+    ImpList L;
+    Left left;
+    memset(&L, 0, sizeof L);
+    ImpEntry *ie = imp_add(&L);
+    int added = 0;
+    ie->title = sm_strdup("many files");
+    ie->atts = sm_alloc(sizeof(ImpAttach) * 70);
+    for (ie->natts = 0; ie->natts < 70; ie->natts++) {
+        ImpAttach *x = &ie->atts[ie->natts];
+        x->len = ie->natts ? 3 : VF_MAX_ATT + 1;
+        x->name = sm_strdup("f");
+        x->data = sm_alloc(x->len);
+    }
+    left_init(&left);
+    ok(import_list(v, &L, &added, &left) == 1 && left.files == 6 && left.n == 2, "one too big and five too many", at);
+    vb_free(&left.b);
+    imp_free(&L);
+    ok((e = called(v, "many files")) && e->natt == 64, "and 64 are there", at);
+    /* more than a hundred names */
+    left_init(&left);
+    for (int i = 0; i < 150; i++) left_add(&left, "\xc3\xb1", "item", "broken", 1);
+    VjB o;
+    vb_init(&o);
+    vb_open(&o, '{');
+    left_put(&o, &left);
+    vb_close(&o, '}');
+    Vj j;
+    ok(!vj_parse(&j, o.p, o.n) && j.t[vj_get(&j, 0, "left")].count == 100 && vj_getn(&j, 0, "leftMore", 0) == 50 && vj_getn(&j, 0, "leftItems", 0) == 150, "a hundred by name, all of them counted", at);
+    vj_free(&j);
+    vb_free(&o);
+    drop_vault(v);
+    /* a copy of another of LordOS's vaults */
+    ok(good(ask(NEW, -1)), "another", at);
+    vm_free(&v->m);
+    vb_init(&b);
+    items(&b);
+    ok(!vm_load(&v->m, b.p, b.n), "with every kind of item", at);
+    vb_free(&b);
+    int all = v->m.n, own = 0;
+    for (int i = v->m.n - 1; i >= 0; i--) if (v->m.e[i]->trash) all--; else own += v->m.e[i]->sealed || v->m.e[i]->mailkey;
+    ok(all < v->m.n, "one of them deleted: it doesn't come back", at);
+    fd = memfd_create("e", 0);
+    ok(good(ask("{\"op\":\"export-vault\"}", dup(fd))) && own > 0 && own < all, "exported", at);
+    drop_vault(v);
+    ok(good(ask(NEW, -1)), "a third", at);
+    char w[80];
+    for (int i = 0; i < 2; i++) {
+        lseek(fd, 0, SEEK_SET);
+        ok(good(ask("{\"op\":\"import-vault\",\"password\":\"p\"}", dup(fd))), "joined", at);
+        snprintf(w, sizeof w, "\"count\":%d", i ? 0 : all - own);
+        ok(strstr(last, w) != NULL, "what is the person's", at);
+        snprintf(w, sizeof w, "\"same\":%d", all - own);
+        ok(!strstr(last, w) == !i, "and the second time, that they were here", at);
+        snprintf(w, sizeof w, "\"leftItems\":%d,", own);
+        ok(strstr(last, w) && strstr(last, "\"why\":\"own\""), "what only its own vault can use is said", at);
+    }
+    close(fd);
+    drop_vault(v);
+    free(l);
+}
+
 int main(void) {
     char d[] = "build/vault-round-XXXXXX", id[64] = "", rec[64] = "", j[400], a[64];
     int s[2];
@@ -192,6 +394,8 @@ int main(void) {
     vm_free(&want);
     unlinkat(vault_dirfd, "contrasenas.lvault", 0);
     unlinkat(vault_dirfd, "contrasenas.lvault.bak", 0);
+    limits();
+    imports();
     rmdir(d);
     (void)rec;
     printf("vault-roundtrip-test: %d/%d\n", total - fails, total);

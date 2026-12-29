@@ -63,6 +63,8 @@ int  fido_make_credential(int fd, const char *rp, const char *pin, uint8_t *cred
 /* hmac-secret of that credential, made for rp, with salt (asks for a touch): out = HMAC-SHA256(CredRandom, salt). */
 int  fido_hmac_secret(int fd, const char *rp, const char *pin, const uint8_t *cred, size_t cred_len,
                       const uint8_t salt[32], uint8_t out[32], int timeout_ms, FidoStatusCb cb, void *ud);
+/* Whether that credential is this key's, with no touch and no PIN ("up": false): 1, 0, or a FIDO_ERR_* when it doesn't say */
+int  fido_has_credential(int fd, const char *rp, const uint8_t *cred, size_t cred_len);
 /* Aborts a wait in progress (from another thread): sends CTAPHID_CANCEL. */
 void fido_cancel(int fd);
 const char *fido_strerror(int err);    /* short code in English: "timeout", "pin-required"… */

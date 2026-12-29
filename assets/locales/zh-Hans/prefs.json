@@ -60,6 +60,7 @@
   "defaults.automaticPlain": "自动",
   "defaults.cat.browser": "网页浏览器",
   "defaults.cat.calendar": "日历",
+  "defaults.cat.vault": "密码",
   "defaults.cat.images": "图像",
   "defaults.cat.mail": "电子邮件",
   "defaults.cat.music": "音乐",

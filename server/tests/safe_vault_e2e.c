@@ -2,6 +2,7 @@
  * lord-server uses: making one, opening it with a password, a security key (the repository's software one), its recovery key and
  * Passwords, the ways to open changing, and what is refused. The volume key is only ever in the pipe. No root and no kernel
  * device: what happens to the key after the pipe is tests/safe_e2e.sh's, in a virtual machine. */
+#include "test_home.h"
 #include "vault/luks2.h"
 #include "vault/vclient.h"
 #include "vault/vplace.h"
@@ -254,8 +255,10 @@ static void on_kdbx(const char *home, off_t size) {
 }
 
 int main(void) {
-    char home[] = "/var/tmp/lordos-safe-e2e-XXXXXX";      /* not /tmp: a .kdbx is refused in memory */
-    if (!mkdtemp(home)) return 1;
+    char home[180];                                  /* not /tmp: a .kdbx is refused in memory */
+    const char *made = test_home("lordos-safe-e2e");
+    if (!made || strlen(made) >= sizeof home) return 1;
+    snprintf(home, sizeof home, "%s", made);
     setenv("HOME", home, 1);
     unsetenv("DBUS_SESSION_BUS_ADDRESS");
     unsetenv("XDG_RUNTIME_DIR");
@@ -542,7 +545,7 @@ int main(void) {
     check(!strstr(all, hex), "the volume key was in an answer");
     printf("safe-vault-e2e: %d checks, %d failed\n", total, fails);
     vc_lock_all("logout");
-    char cmd[64];
+    char cmd[260];
     snprintf(cmd, sizeof cmd, "find '%s' -depth -delete", home);
     if (system(cmd)) { /* a leftover in /tmp */ }
     return fails != 0;

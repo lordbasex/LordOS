@@ -466,5 +466,7 @@
   "undo.why.notInTrash": "“{name}” ya no está en la Papelera.",
   "undo.partial": "Algunos de sus pasos ya se habían hecho; no se sobrescribió nada.",
   "kind.safe": "Caja fuerte",
-  "group.kind.safe": "Cajas fuertes"
+  "group.kind.safe": "Cajas fuertes",
+  "kind.vault": "Bóveda de contraseñas",
+  "group.kind.vault": "Bóvedas de contraseñas"
 }

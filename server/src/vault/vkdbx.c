@@ -4,6 +4,7 @@
 #include "kways.h"
 #include "smem.h"
 #include "vcrypto.h"
+#include "vlist.h"
 #include "../pkg/crypto.h"
 
 #include <dirent.h>
@@ -205,6 +206,7 @@ typedef struct {
     int later;                                           /* VA_COPY: the version that was the last when an older one was put back */
     int leave;                                           /* the vault before stays where it is, forgotten */
     char *names, *title;
+    KLook look;
     char slot[17];                                       /* VA_CHANGE: the way being taken off, or "" */
     KWKeep g[KWAYS_MAX]; uint8_t gid[KWAYS_MAX][8]; char gl[KWAYS_MAX][64]; int ng;     /* the ways that were proved, to keep */
 } Armed;
@@ -643,6 +645,7 @@ static void mail_load(Kd *k, VModel *m) {
  * can't be read is never written over. */
 static int mail_save(Kd *k, const VModel *m) {
     int have = 0, main = -1;
+    if (vault_other) return 0;                           /* Mail's keys are the principal's */
     for (int i = 0; i < m->n; i++) have |= m->e[i]->mailkey;
     for (int i = 0; i < k->nmf && main < 0; i++) if (k->mf[i].here && !k->mf[i].bad) main = i;
     if (k->mail_bad && main < 0) return have ? -1 : 0;
@@ -915,6 +918,7 @@ int vp_source(Vault *v, int *fd, int *kdbx, char *err, size_t errn) {
         else if (strstr(rep, "\"older\":true")) v->placed = 2;
     } else {
         if (v == &vaults[V_MAIN] && vp_unknown) { snprintf(err, errn, "io"); return -1; }
+        if (vault_other) { snprintf(err, errn, "not-found"); return -1; }
         *fd = openat(vault_dirfd, v->file, O_RDONLY | O_CLOEXEC);
         if (*fd < 0) { snprintf(err, errn, "%s", errno == ENOENT ? "not-found" : "io"); return -1; }
         return 0;
@@ -962,9 +966,9 @@ static int doc_write(Kd *k, const Opens *o, uint8_t **b, size_t *n, char *err, s
 }
 
 /* apart: the last version of before is set apart, for the person to open */
-static int good_id(const char *id, int apart) { char j[96], rep[256], e[64]; snprintf(j, sizeof j, "{\"op\":\"good\",\"vault\":\"%s\"%s}", id, apart ? ",\"apart\":true" : ""); return rpc(j, NULL, rep, sizeof rep, e, sizeof e); }
+static int good_id(const char *id, int in, int apart) { char j[112], rep[256], e[64]; snprintf(j, sizeof j, "{\"op\":\"good\",\"vault\":\"%s\"%s%s}", id, in ? ",\"in\":true" : "", apart ? ",\"apart\":true" : ""); return rpc(j, NULL, rep, sizeof rep, e, sizeof e); }
 /* an .lvault says who it is in its header */
-void vp_good(Vault *v) { char id[33]; hexs(v->h.vault_id, 16, id); if (v->placed && !v->k) good_id(id, 0); }
+void vp_good(Vault *v) { char id[33]; hexs(v->h.vault_id, 16, id); if (v->placed && !v->k) good_id(id, 0, 0); }
 
 /* f is, untouched, a save ours came after: a backup put back, or an earlier copy that a service wrote again. (vplace knows the last few
  * by their bytes; this, any of the last 64 saves.) It may be on purpose, so it isn't undone: it is told, with a button to join the later one */
@@ -1182,7 +1186,7 @@ static int good_as(Kd *k, int apart, char (*pn)[80], int np) {
     k->untold = 1;
     k->apart |= apart;
     if (k->from[0] && carry_own(k, k->from, pn, np)) return -1;
-    if (good_id(k->id, k->apart)) return -1;
+    if (good_id(k->id, k->id_in, k->apart)) return -1;
     if (k->from[0]) unlinkat(vault_dirfd, own_path(k->from, "ways", p, sizeof p), 0);
     k->from[0] = 0;
     k->untold = k->apart = 0;
@@ -1672,6 +1676,16 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
         else if (vc_random(x, 16)) r = -1;
         else hexs(x, 16, k->id);
     }
+    /* one of several: lord-server says whether it is one of the list already (a copy, which isn't opened as another vault), and brings
+     * what was kept of it when it was opened as the only one. Before anything of that is looked for */
+    if (!r && vault_other && armed != VA_COPY) {
+        char q[160], rep[256], rh[33];
+        uint8_t rt[16];
+        root_of(&nd, rt);
+        hexs(rt, 16, rh);
+        snprintf(q, sizeof q, "{\"op\":\"who\",\"vault\":\"%s\",\"in\":%s,\"root\":\"%s\"}", k->id, k->id_in ? "true" : "false", rh);
+        r = rpc(q, NULL, rep, sizeof rep, err, errn);
+    }
     /* what was left waiting of this vault, one or several: each goes in, or stays where it is and it is said */
     char pn[32][80];
     int np = !r && armed != VA_COPY ? pending_names(k->id, pn, 32) : 0;
@@ -1868,6 +1882,27 @@ int kd_att_add(Vault *v, VEntry *e, VAtt *a, const uint8_t *data, size_t len) {
     return 0;
 }
 
+/* ---- items that come from another vault, or go to one (vmove.c) ---- */
+const KdbxDoc *kd_doc(const Vault *v) { return &v->k->d; }
+int kd_fixed(const Vault *v) { return v->k && v->k->ro; }
+int kd_waits(const Vault *v) { return v->k && (v->k->waiting || v->k->behind || v->k->older); }
+int kd_in_place(Vault *v) { return in_the_file(v); }
+void kd_id(const Vault *v, char id[33]) { memcpy(id, v->k->id, 33); }
+/* Into the open vault, not saved yet. 0; -1: nothing changed */
+int kd_bring(Vault *v, const KdbxDoc *from, const uint8_t (*id)[16], const uint8_t (*as)[16], int n) {
+    Kd *k = v->k;
+    VModel m;
+    if (k->ro || kmap_bring(&k->d, from, id, as, n, 0, now_s())) return -1;
+    if (model_of(k, &k->d, &m)) { kd_unbring(v, as, n); return -1; }
+    vm_free(&v->m);
+    v->m = m;
+    v->m.dirty = 1;
+    return 0;
+}
+void kd_unbring(Vault *v, const uint8_t (*as)[16], int n) {
+    for (int i = 0; i < n; i++) { XNode *x = kdbxw_find(&v->k->d, "Entry", as[i]); if (x) kdbxw_drop(x); }
+}
+
 int kd_export(Vault *v, int fd) {
     uint8_t *b = NULL;
     size_t n = 0;
@@ -1883,7 +1918,7 @@ int kd_export(Vault *v, int fd) {
 
 /* 64 MiB, so that a phone can; as many passes as take about ms here, 3 at least */
 static void kdf_for(KdbxKdf *k, int ms, int mib) {
-#ifdef VKDBX_TEST
+#if defined VKDBX_TEST || defined VAULT_PROBE              /* never in what is installed: tests that open thousands of them */
     (void)ms;
     *k = (KdbxKdf){ KDBX_KDF_AES, (uint64_t)mib, 0, 1 };
     return;
@@ -2030,7 +2065,7 @@ void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, cons
         }
     } else {
         vm_init(&m);
-        m.meta = sm_strdup("{\"autolock\":300,\"clip\":30}");
+        m.meta = kmap_look_put("{\"autolock\":300,\"clip\":30}", &arm->look);
         m.cats = sm_strdup("[]");
         m.tags = sm_strdup("[]");
         if (!m.meta || !m.cats || !m.tags) goto fail;
@@ -2496,6 +2531,10 @@ static void op_prepare(Chan *c, uint32_t id, const Vj *j, Vault *v) {
     arm->later = vj_getb(j, 0, "later", 0);
     arm->names = vj_gets(j, 0, "names");
     arm->title = vj_gets(j, 0, "title");
+    vj_getsbuf(j, 0, "color", arm->look.color, sizeof arm->look.color);
+    vj_getsbuf(j, 0, "icon", arm->look.icon, sizeof arm->look.icon);
+    if (!vlist_color_ok(arm->look.color)) arm->look.color[0] = 0;
+    if (!vlist_icon_ok(arm->look.icon)) arm->look.icon[0] = 0;
     vj_getsbuf(j, 0, "slot", arm->slot, sizeof arm->slot);
     VjB b;
     vb_init(&b);
@@ -2592,7 +2631,7 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
     Kd *k = v->k;
     if (v != &vaults[V_MAIN]) return 0;
     if (!strcmp(op, "prepare")) { op_prepare(c, id, j, v); return 1; }
-    static const char *const mine[] = { "place-move", "place-join", "place-back", "old-delete", "merge-list", "merge-choose", "place-again", "vault-kdf", "vault-to4", "place-accept", "recovery-seen", NULL };
+    static const char *const mine[] = { "place-move", "place-join", "place-back", "old-delete", "merge-list", "merge-choose", "place-again", "vault-kdf", "vault-to4", "vault-look", "place-accept", "recovery-seen", NULL };
     int m = 0;
     for (int i = 0; mine[i]; i++) m |= !strcmp(op, mine[i]);
     if (!m) return 0;
@@ -2644,6 +2683,28 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
         int r = o ? change_keys(v, o, 0, NULL, 0, err, sizeof err) : -1;
         slots_now(v);
         if (r) reply_err(c, id, err); else reply_ok(c, id);
+    } else if (!strcmp(op, "vault-look")) {              /* its name, colour and icon, in the file (docs/PASSWORDS-VAULTS.md 4) */
+        char raw[256] = "", name[VLIST_NAME];
+        KLook l, n = { .color = "" };
+        if (k->ro) { reply_err(c, id, "read-only"); return 1; }
+        vj_getsbuf(j, 0, "title", raw, sizeof raw);
+        vj_getsbuf(j, 0, "color", n.color, sizeof n.color);
+        vj_getsbuf(j, 0, "icon", n.icon, sizeof n.icon);
+        if (!vlist_name(raw, name) || !vlist_color_ok(n.color) || !vlist_icon_ok(n.icon)) { reply_err(c, id, "bad-json"); return 1; }
+        kmap_look(v->m.meta, &l);
+        XNode *m = kdbxw_meta(&k->d);
+        int same = !strcmp(name, xml_text(xml_child(m, "DatabaseName")));
+        if (same && !strcmp(l.color, n.color) && !strcmp(l.icon, n.icon)) { reply_ok(c, id); return 1; }
+        n.times = l.times + 1;
+        char *meta = kmap_look_put(v->m.meta ? v->m.meta : "{}", &n);
+        if (!meta || (!same && (kdbxw_child_set(m, "DatabaseName", name) || kdbxw_time_set(m, "DatabaseNameChanged", now_s())))) { sm_free(meta); reply_err(c, id, "memory"); return 1; }
+        sm_free(v->m.meta);
+        v->m.meta = meta;
+        v->m.dirty = 1;
+        int r = vault_save(v);
+        if (r != VF_OK) { reply_err(c, id, vf_strerror(r)); return 1; }
+        reply_ok(c, id);
+        vault_event("changed", V_MAIN);
     } else if (!strcmp(op, "merge-list")) {
         static const char *const kn[] = { "", "both", "deleted-there", "deleted-here" };
         VjB b;
@@ -2740,6 +2801,12 @@ void kd_status(VjB *b, Vault *v) {
     if (!k) return;
     static const char *const mn[] = { "password", "passkey", "keyfile", "recovery" };
     vb_ks(b, "mainKey", mn[k->o->main]);
+    char name[VLIST_NAME];
+    KLook l;
+    kmap_look(v->m.meta, &l);
+    if (vlist_name(xml_text(xml_child(kdbxw_meta(&k->d), "DatabaseName")), name)) vb_ks(b, "title", name);
+    if (vlist_color_ok(l.color)) vb_ks(b, "color", l.color);
+    if (l.icon[0] && vlist_icon_ok(l.icon)) vb_ks(b, "icon", l.icon);
     if (k->ro) vb_ks(b, "readOnly", k->why_ro);
     if (k->waiting) vb_ks(b, "waiting", k->why);
     if (k->older) vb_kb(b, "older", 1);

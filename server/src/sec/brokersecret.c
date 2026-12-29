@@ -27,12 +27,13 @@
  *   caps | usable             → 1 | 0
  *   use\0<verb>\0<fields>\0<rid>\0<json>  (+ files)   the one use of the fields named: a verb of the CLOSED table in
  *                               secret/secuse_app.c, for this app. <fields>: "name=handle,…"; <rid>: the app's own
- *                               lord-vault request id (vault verbs: the answer comes to the app on its vault channel
+ *                               lord-vault request id, and "@no" for another vault's (one whose channel it has) (vault verbs: the answer comes to the app on its vault channel
  *                               under it), else 0; <json>: the plain members the verb allows. → 1 sent | mismatch (a
  *                               repeat differs) | for mail.auth and mail.reauth, the keyring's answer (as BOP_KEYRING)
  * add, focus of a field, paste and use are the person's doing: refused while an AI agent's input is the last input
  * (but mail.reauth for the same account: lord-maild given the password already kept for it). */
 #include "broker_int.h"
+#include "brokervaults.h"
 #include "../secret/secfield.h"
 #include "../secret/seccheck.h"
 #include "../secret/secuse_app.h"
@@ -107,7 +108,7 @@ typedef struct {
     const SuaArgs *a;
     int conn, fd, sent, replied;
     uint32_t reqid, rid;
-    unsigned tag;
+    unsigned tag, no;                   /* the app's channel, and the vault it is to (0: the first) */
     int idx[SUA_FIELDS], n;             /* the verb's secret each taken field is */
     int *fds, nfds;
 } Use;
@@ -121,7 +122,7 @@ static void use_vault(Use *u, const char *const *text, const size_t *bytes) {
             ctl[cn] = 0;
             int give[4], ng = 0;
             for (int i = 0; i < u->nfds && ng < 4 && ng < u->v->fds; i++) if (u->fds[i] >= 0) { give[ng++] = u->fds[i]; u->fds[i] = -1; }
-            u->sent = !vc_app_request(ctl, give, ng);            /* takes the files */
+            u->sent = !vc_app_request_of(u->no, ctl, give, ng);            /* takes the files */
         }
     }
     if (req) { explicit_bzero(req, SUA_REQ_MAX); free(req); }
@@ -180,6 +181,10 @@ static void use(int conn, int fd, uint32_t reqid, const char *app, int pid, unsi
     int plain_reauth = parsed && v->dest == SUA_MAIL_REAUTH && !n && !sua_arg(&args, "toAcct");
     if ((hands_delivering() || hands_agent_owns_input()) && !plain_reauth) { SPEND(); say(fd, reqid, BST_ERROR, "hands.refused"); return; }
     if (!parsed || !mine) { SPEND(); say(fd, reqid, BST_ERROR, "sys.badArgument"); return; }
+    char rid_b[12] = "";
+    const char *at = strchr(rid_s, '@');
+    int other = at ? handle_of(at + 1) : 0;
+    if (at && at - rid_s < (long)sizeof rid_b) { memcpy(rid_b, rid_s, (size_t)(at - rid_s)); rid_s = rid_b; }
     int rid = handle_of(rid_s);
     if (v->dest == SUA_MAIL_REAUTH) {
         const char *acct = sua_arg(&args, "acct"), *user = sua_arg(&args, "user"), *to = sua_arg(&args, "toAcct");
@@ -189,6 +194,7 @@ static void use(int conn, int fd, uint32_t reqid, const char *app, int pid, unsi
             say(fd, reqid, BST_ERROR, "sys.badArgument");
         return;
     }
+    if (at && (v->dest != SUA_VAULT || other <= 0 || !brokervaults_has(conn, (unsigned)other, &tag))) tag = 0;
     if (v->dest == SUA_VAULT && (!tag || rid <= 0)) { SPEND(); say(fd, reqid, BST_DENIED, ""); return; }
     /* a password typed twice: the repeat must be given with it and hold the same text (compared here, where it is) */
     for (int i = 0; i < SUA_FIELDS && v->secret[i].name; i++) {
@@ -198,7 +204,7 @@ static void use(int conn, int fd, uint32_t reqid, const char *app, int pid, unsi
         if (of < 0 || (!h[of] && !h[i])) continue;
         if (!h[of] || !h[i] || secfield_same_as(pid, h[of], h[i]) != 1) { SPEND(); say(fd, reqid, BST_OK, "mismatch"); return; }
     }
-    Use u = { .v = v, .a = &args, .conn = conn, .fd = fd, .reqid = reqid, .rid = (uint32_t)rid, .tag = tag, .n = n, .fds = fds, .nfds = nfds };
+    Use u = { .v = v, .a = &args, .conn = conn, .fd = fd, .reqid = reqid, .rid = (uint32_t)rid, .tag = tag, .no = (unsigned)other, .n = n, .fds = fds, .nfds = nfds };
     memcpy(u.idx, idx, sizeof idx);
     if (n) secfield_take_all_as(pid, take, n, use_taken, &u);
     SPEND();

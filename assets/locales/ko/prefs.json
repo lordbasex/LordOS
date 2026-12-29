@@ -60,6 +60,7 @@
   "defaults.automaticPlain": "자동",
   "defaults.cat.browser": "웹 브라우저",
   "defaults.cat.calendar": "캘린더",
+  "defaults.cat.vault": "암호",
   "defaults.cat.images": "이미지",
   "defaults.cat.mail": "이메일",
   "defaults.cat.music": "음악",

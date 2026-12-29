@@ -6,6 +6,7 @@
 #include "js_broker.h"
 #include "js_brokersecret.h"
 #include "js_brokersafe.h"
+#include "js_vault.h"
 #include "../sec/broker.h"
 #include "../sec/perms.h"
 #include "../sec/json.h"
@@ -164,6 +165,7 @@ static void dispatch_event(const char *buf, size_t n) {
     if (!strcmp(kind, "cam")) { js_brokercam_event(json, jl); return; }     /* camera frames (js_brokercam.c) */
     if (!strcmp(kind, "mail")) { js_brokermail_chunk(json, jl); return; }  /* lord-maild replies (js_brokermail.c) */
     if (!strcmp(kind, "safes")) { js_brokersafe_rows(json, jl); return; }   /* the safes' list changed (js_brokersafe.c) */
+    if (!strcmp(kind, "vaults")) { js_vault_list(json, jl); return; }       /* the person's vaults (js_vault.c) */
     if (!strcmp(kind, "secret")) { js_brokersecret_event(json, jl); return; }   /* a secret field of this app (js_brokersecret.c) */
     if (!strcmp(kind, "keyboard")) { apply_keyboard(json, jl); return; }
     if (!strcmp(kind, "state")) {                    /* resincronizar: teclado acá, el resto a JS */
@@ -368,9 +370,10 @@ static JSValue f_clip_status(JSContext *c, JSValueConst t, int argc, JSValueCons
 
 /* For js_vault.c (Passwords in app mode): lord-server opens the FIDO2 key for lord-vault after the
  * `usb` permission. 0 and the device name, or -1 with err ("denied", "no-device"…). */
-int js_broker_vault_fido(char *name, size_t n, char *err, size_t en) {
-    int st = BST_ERROR; char *out = NULL; uint32_t len = 0;
-    int r = rpc(BOP_VAULT_FIDO, NULL, 0, &st, &out, &len);
+int js_broker_vault_fido(unsigned vault, char *name, size_t n, char *err, size_t en) {
+    int st = BST_ERROR; char *out = NULL, v[16]; uint32_t len = 0;
+    snprintf(v, sizeof v, "%u", vault);
+    int r = rpc(BOP_VAULT_FIDO, vault ? v : NULL, vault ? (uint32_t)strlen(v) : 0, &st, &out, &len);
     if (!r && st == BST_OK) { snprintf(name, n, "%.*s", (int)len, out ? out : ""); free(out); return 0; }
     /* denied by the permission, or by a firewall restriction (a code line, "fw.restricted.usb …") */
     snprintf(err, en, "%s", st == BST_DENIED ? (out && len && lerr_is(out) ? "fido-restricted" : "fido-denied") : out && len ? out : "no-device");

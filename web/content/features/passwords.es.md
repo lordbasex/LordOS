@@ -63,6 +63,21 @@ Los archivos nuevos son KDBX 4.1 con AES-256 y Argon2id. En nuestras pruebas los
 
 Las claves privadas de Correo quedan en una bóveda chica propia de LordOS, así que no están en el `.kdbx`: si te llevás solo ese archivo a otra computadora, exportá esas claves aparte.
 
+## Varias bóvedas (en desarrollo)
+
+Una tuya, una del trabajo, una de la familia: cada una es un archivo aparte, con su propia contraseña y sus propias llaves.
+
+- **Cada una se abre y se bloquea por su lado,** y puede haber hasta ocho abiertas a la vez. *Bloquear todas* las bloquea juntas.
+- **Agregá una que ya tengas.** Un `.kdbx` hecho con otro programa se abre donde está, y agregarlo no le cambia ni un byte.
+- **Si tenés una sola bóveda, no cambia nada:** las demás aparecen solo cuando agregás una.
+- **El nombre, el color y el ícono** se eligen en *Ajustes de las bóvedas…*, en el menú de arriba de la búsqueda. Con la bóveda abierta van en su archivo: los otros programas muestran el nombre y tus otras computadoras lo siguen. Solo agregar una bóveda o mirarla no escribe nada.
+- **Separadas también por dentro.** Cada bóveda abierta es un proceso aparte que no llega a la carpeta de otra ni al llavero de la sesión.
+- **Quitar una de la lista nunca borra su archivo.**
+- **Hacé doble clic en un `.kdbx`** y se abre Contraseñas: con esa bóveda si ya está en la lista, o preguntándote si querés agregarla y con qué nombre. Agregarla no cambia nada del archivo. En Ajustes → Apps por defecto podés darle estos archivos a otro programa.
+- **Mové una entrada a otra bóveda,** o copiala, con sus adjuntos, su historial, sus códigos de un solo uso y sus llaves de acceso. Sale de la primera solo después de que la otra la guardó y la volvió a leer: un corte en el medio puede dejarla en las dos, nunca en ninguna.
+
+Todavía no se probó una llave de seguridad real en dos bóvedas.
+
 ## El llavero del sistema
 
 - **Se abre al ingresar.** `lord-sessiond` verifica tu contraseña de ingreso, se la pasa una sola vez a `lord-vault` para abrir el llavero de la sesión y borra su copia.

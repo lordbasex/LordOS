@@ -2,6 +2,7 @@
  * are taken, saving over a file another program changed, moving, converting, going back; a kill at every step of each;
  * the protection of the file (fsops.c); and the thread with the folder's watch. Nothing here is a real vault: files that
  * begin like one. */
+#include "test_home.h"
 #include "vault/vplace.h"
 #include "vault/vwire.h"
 #include "fsops.h"
@@ -552,8 +553,8 @@ static void test_thread(void) {
 }
 
 int main(void) {
-    char t[] = "/var/tmp/vplace-test-XXXXXX";
-    if (!mkdtemp(t) || !realpath(t, home)) return 1;
+    const char *t = test_home("vplace-test");
+    if (!t || !realpath(t, home)) return 1;
     test_places();
     test_requests();
     test_save();

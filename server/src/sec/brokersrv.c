@@ -7,6 +7,7 @@
 #include "../term/term.h"
 #include "broker_int.h"
 #include "brokersafe.h"
+#include "brokervaults.h"
 #include "perms.h"
 #include "restrict.h"
 #include "../fw/rules.h"
@@ -260,6 +261,7 @@ void brokersrv_tick(void) {
     brokercam_tick();
     brokerkr_tick();
     brokermail_tick();
+    brokervaults_tick();
     clip_secret_tick();
     char kb[512];
     keyboard_json(kb, sizeof kb);
@@ -421,6 +423,7 @@ int brokersrv_count(void) { int n = 0; for (int i = 0; i < MAX_APPS; i++) n += a
 
 static void drop(AppConn *a) {
     brokercam_conn_closed((int)(a - apps));
+    brokervaults_conn_closed((int)(a - apps));
     brokersecret_conn_closed((int)(a - apps), a->pid);     /* its secret fields are wiped */
     brokerkr_conn_closed((int)(a - apps));
     brokermail_conn_closed((int)(a - apps));
@@ -894,8 +897,10 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
         if (!a->vault) { send_reply(fd, h->reqid, BST_DENIED, NULL, 0); break; }
         if (deny_restricted(fd, h->reqid, a->id, FW_R_NO_USB)) break;
         if (perm_get(a->id, PERM_USB) != PERM_ALLOW) { send_reply(fd, h->reqid, BST_DENIED, NULL, 0); break; }
-        char name[128] = "";
-        int r = vc_fido_attach(name, sizeof name);
+        char name[128] = "", *end = NULL;
+        unsigned long no = h->len ? strtoul(payload, &end, 10) : 0;       /* another vault: only one whose channel it was given */
+        if (h->len && (*end || !brokervaults_has((int)(a - apps), (unsigned)no, NULL))) { send_reply(fd, h->reqid, BST_DENIED, NULL, 0); break; }
+        int r = vc_fido_attach_of((unsigned)no, name, sizeof name);
         if (r) send_reply(fd, h->reqid, BST_ERROR, r == -1 ? "no-device" : "no-access", r == -1 ? 9 : 9);
         else send_reply(fd, h->reqid, BST_OK, name, (uint32_t)strlen(name));
         break;
@@ -943,6 +948,11 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
     case BOP_SPELL:
     case BOP_WRITING:
         brokerspell_handle((int)(a - apps), fd, h->reqid, (int)h->op, payload, h->len);
+        break;
+    case BOP_VAULTS:
+        if (!a->vault) { send_reply(fd, h->reqid, BST_DENIED, NULL, 0); break; }
+        if (deny_restricted(fd, h->reqid, a->id, FW_R_NO_FILES)) break;
+        brokervaults_handle((int)(a - apps), fd, h->reqid, payload, h->len);
         break;
     case BOP_SAFE:
         brokersafe_handle((int)(a - apps), fd, h->reqid, payload, h->len);

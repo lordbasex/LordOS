@@ -28,6 +28,8 @@ eq('xlsx kind', kindOf(f('a.xlsx')), 'doc');
 eq('zip.001 kind', kindOf(f('DOCUMENTS.zip.001')), 'archive');
 eq('z02 kind', kindOf(f('x.z02')), 'archive');
 eq('a numbered text file is not', kindOf(f('notes.txt.001')), 'other');
+eq('kdbx type', mimeOf(f('Home.KDBX')), 'application/x-keepass2');
+eq('kdbx is not text', isTextual(f('Home.kdbx')), false);
 eq('xlsx type', mimeOf(f('Book 2.XLSX')), XLSX);
 eq('docx type', mimeOf(f('a.docx')), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 eq('ods type', mimeOf(f('a.ods')), 'application/vnd.oasis.opendocument.spreadsheet');
@@ -42,7 +44,7 @@ const EXTS = {
   audio: ['mp3', 'ogg', 'oga', 'opus', 'flac', 'wav', 'm4a', 'aac', 'wma', 'mid', 'midi'],
   video: ['mp4', 'mkv', 'webm', 'avi', 'mov', 'm4v', 'wmv', 'flv', 'mpg', 'mpeg', 'ogv'],
   archive: ['zip', 'gz', 'tgz', 'xz', 'bz2', 'zst', '7z', 'rar', 'tar', 'iso', 'img', 'dmg', 'lz', 'lzma'],
-  pdf: ['pdf'], deb: ['deb'],
+  pdf: ['pdf'], deb: ['deb'], vault: ['kdbx'],
 };
 for (const [kind, list] of Object.entries(EXTS)) for (const ext of list) {
   eq(`.${ext} is ${kind}`, kindOf(f(`x.${ext}`)), kind);

@@ -23,7 +23,7 @@ import { locale, appName, t, tOptional, tEnglish, direction } from './i18n.js';
 import { appSearchScore, foldText, launcherKeywords } from './appsearchmodel.js';
 import { errorText } from './errors.js';
 import { notify } from './notify.js';
-import { launchIsolated, tellNoLaunch } from './isolatedlaunch.js';
+import { launchIsolated, isStarting, tellNoLaunch } from './isolatedlaunch.js';
 import { sortByName } from './collate.js';
 import { iconSrc } from './iconsrc.js';
 import { listApps, wm, windows, appRegistry, getApp as registryApp, openAllowed, setTransientNamer, agentLaunchRefused } from './windows.js';
@@ -343,6 +343,7 @@ export function launchApp(id) {
     const running = windows.get().filter((w) => w.args?.pkg && w.args?.appId === id);
     if (running.length) { wm.focus(running[running.length - 1].id); return true; }
     if (globalThis.__lordTiming && lord.now) console.log(`timing: ${id} isolated launch at ${lord.now().toFixed(1)} ms (monotonic)`);
+    if (app.singleWindow && isStarting(id)) return true;
     const r = launchIsolated(id);
     if (r !== 'no') return r === 'started';
   }

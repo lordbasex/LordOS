@@ -474,5 +474,7 @@
   "undo.why.notInTrash": "„{name}” nu mai este în Coșul de gunoi.",
   "undo.partial": "Unii dintre pași fuseseră deja făcuți; nimic nu a fost suprascris.",
   "kind.safe": "Seif",
-  "group.kind.safe": "Seifuri"
+  "group.kind.safe": "Seifuri",
+  "kind.vault": "Seif cu parole",
+  "group.kind.vault": "Seifuri cu parole"
 }

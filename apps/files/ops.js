@@ -1,6 +1,6 @@
 // ops.js — what the Files windows share: the file clipboard and copy jobs in progress (the SDK's, sdk/fileops.js, shared
 // with the desktop's icons), color tags and opening files with the right app.
-import { bundleFor, createStore, fs, wm, launchApp, archive, defaultOpenerId, nativeOf, appsOff, openersAvailable, offerActivate,
+import { bundleFor, createStore, fs, wm, launchApp, archive, defaultOpenerId, nativeOf, openVaultFile, isVaultFile, appsOff, openersAvailable, offerActivate,
   openProvidersFor, suggestedProviderFor, defaultProviderFor, openHintsFor, openWithFlatpak, namesSafe, safeGate, onFileMoved,
   fsVersion, bumpFiles as bump, fileClipboard, copyFiles, cutFiles, canPasteFiles as canPaste, freeName, fileJobState as jobState,
   fileJobsWaiting as jobsWaiting, fileJobErrors as jobErrors, fileJobBar as jobBarOf, cancelFileJob as cancelJob, transferFiles as transfer,
@@ -75,6 +75,8 @@ function openersOf(e, linuxApps, t) {
   // media (M9): images in Photos; audio and video in the Player (the defaults)
   if (k === 'image') all.push({ id: 'photos', label: t('apps.photos'), run: () => wm.open('photos', { new: true, args: { path: e.path } }) });
   if (k === 'audio' || k === 'video') all.push({ id: 'player', label: t('apps.player'), run: () => wm.open('player', { args: { path: e.path } }) });
+  // a file of passwords: Passwords asks whether to add it (sdk/vaultopen.js). One of KeePass 1 too, to say why it can't
+  if (isVaultFile(e.name) && !fs.isRemote(e.path)) all.push({ id: 'passwords', label: t('apps.passwords'), run: () => openVaultFile(e.path) });
   if (isTextual(e) || (k === 'other' && !isProgram(e) && !isForeignProgram(e))) all.push({ id: 'editor', label: t('apps.editor'), run: () => wm.open('editor', { args: { path: e.path } }) });
   // the system's MIME database's type first (lord.mime.guess), then Files' own table: an app that
   // declares either one opens the file (issue #49: an .xlsx had no type of its own here, so WPS and

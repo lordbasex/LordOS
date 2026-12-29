@@ -60,6 +60,7 @@
   "defaults.automaticPlain": "Automaattinen",
   "defaults.cat.browser": "Verkkoselain",
   "defaults.cat.calendar": "Kalenteri",
+  "defaults.cat.vault": "Salasanat",
   "defaults.cat.images": "Kuvat",
   "defaults.cat.mail": "Sähköposti",
   "defaults.cat.music": "Musiikki",

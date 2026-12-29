@@ -17,7 +17,7 @@ function nameOf(desktopId, list, apps) {
 
 const LOOK = {
   browser: ['◎', '#0a84ff'], mail: ['✉', '#30a0ff'], music: ['♪', '#ff375f'], video: ['▶', '#bf5af2'], images: ['▣', '#ff9f0a'],
-  pdf: ['⎙', '#ff453a'], text: ['✎', '#8e8e93'], terminal: ['>_', '#2c2c2e'], calendar: ['▦', '#ff3b30'],
+  pdf: ['⎙', '#ff453a'], text: ['✎', '#8e8e93'], terminal: ['>_', '#2c2c2e'], calendar: ['▦', '#ff3b30'], vault: ['•••', '#8e8e93'],
 };
 
 export function DefaultAppsSettings() {

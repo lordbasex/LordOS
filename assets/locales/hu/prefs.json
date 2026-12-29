@@ -60,6 +60,7 @@
   "defaults.automaticPlain": "Automatikus",
   "defaults.cat.browser": "Webböngésző",
   "defaults.cat.calendar": "Naptár",
+  "defaults.cat.vault": "Jelszavak",
   "defaults.cat.images": "Képek",
   "defaults.cat.mail": "E-mail",
   "defaults.cat.music": "Zene",
