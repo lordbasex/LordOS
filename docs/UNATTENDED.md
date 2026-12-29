@@ -141,8 +141,8 @@ On any other computer `erase_apple_efi = yes` stops the install: the file was wr
 ## A computer with a 32-bit EFI
 
 In development ([ISO.md](ISO.md), "64-bit computers with a 32-bit EFI"). Nothing goes in the file for it. In modes `free` and `manual`, when the EFI
-partition that is kept already has another system's `EFI/BOOT`, the log has a `WARNING` before the install and again at its end: such a computer
-may start only that, and not LordOS. The install goes on, since nobody is there to be asked. `dry_run = yes` shows it with nothing written.
+partition that is kept already has another system's `EFI/BOOT`, or can't be read, the install stops before anything is written: LordOS can start only from there on
+such a computer, and it doesn't touch another system's files. `dry_run = yes` says the same. `mode = erase` has no such limit.
 
 ## A disk with Windows (`accept_warnings`)
 

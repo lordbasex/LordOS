@@ -664,8 +664,8 @@ passes as always. That machine had no `mkfs` or system image, so none of those i
 
 ### 64-bit computers with a 32-bit EFI
 
-In development, not in a release yet. **Tested in virtual machines only, not on a real one of these computers. With more than 2 GB of memory, many
-starts stopped there with a kernel panic, and that isn't solved** (below, "Starts that stop").
+In development, not in a release yet. **Tested in virtual machines only, not on a real one of these computers.** With more than 2 GB of memory
+Debian's kernel stopped there in many starts. LordOS avoids it with a kernel option, `efi=noruntime`, on these computers only (below, "Starts that stop").
 
 **This is not support for 32-bit computers.** LordOS needs a 64-bit processor and has no 32-bit version, and none of its own programs is
 32-bit. Some computers have a 64-bit processor whose firmware (EFI) is 32-bit, and that firmware starts only a 32-bit loader. The ISO
@@ -695,17 +695,19 @@ doesn't start on them and won't.
 | On the EFI partition | `EFI/BOOT/BOOTIA32.EFI`, and `EFI/LordOS/grubia32.efi` when installing beside another system | `BOOTX64.EFI`, `grubx64.efi` |
 | GRUB's package | `grub-efi-ia32`, with `grub-efi-ia32-bin` and `grub-efi-ia32-unsigned`, installed with `dpkg` from the ISO's folder `/usr/lib/lordos/installer/grub` | `grub-pc` or `grub-efi-amd64`, as always; the three files stay on the ISO and aren't installed |
 | GRUB's picture, beside another system | GRUB's own choice of driver: the EFI of these Macs has UGA, and GOP alone would leave no picture | only the firmware's GOP (`GRUB_VIDEO_BACKEND=efi_gop`), as always |
-| A failing `efibootmgr` | goes on when this install's loader is also in `EFI/BOOT`, which starts by itself | stops the install, as always |
-| `EFI/BOOT` already there, beside another system | an earlier LordOS's marked copy is brought up to date; another system's isn't touched, and the installer says that LordOS may not start (below) | not touched, as always |
+| Linux's options | `efi=noruntime`, on every entry of the ISO's menu and in the installed system's `/etc/default/grub` | none more, as always |
+| The firmware's boot entry | never added, and the installer doesn't promise it: LordOS starts from `EFI/BOOT` | added beside another system; if it can't be, the install stops, as always |
+| `EFI/BOOT` already there, beside another system | an earlier LordOS's marked copy is brought up to date; with another system's, the install is refused before anything is written (below) | not touched, as always |
 | The three packages missing from the ISO | the install is refused before anything is written, and says so | not looked for |
 
-- **The kernel:** `CONFIG_EFI_MIXED=y` in Debian's 6.12 and in the backports kernel, so the 64-bit kernel answers a 32-bit EFI. The menu is the same.
+- **The kernel:** `CONFIG_EFI_MIXED=y` in Debian's 6.12 and in the backports kernel, so the 64-bit kernel can start from a 32-bit EFI. The menu is the same.
 - **What is on the ISO:** besides `EFI/BOOT/BOOTX64.EFI`, as always, `grub-mkrescue` writes `EFI/BOOT/BOOTIA32.EFI` and a second copy of it,
   `EFI/BOOT/boot.efi`, both in the ISO and on its EFI partition, and GRUB's 32-bit modules in `/boot/grub/i386-efi`. The three packages below
   are inside the system's image. Read in the finished test ISO.
-- **`EFI/BOOT` beside another system:** this firmware may start only what is there, whatever its entries say. When the EFI partition you keep
-  already has another system's, LordOS leaves it alone, as everywhere, and the summary says before anything is written that this computer
-  may not start LordOS by itself. The last page says it again, and also when the copy itself couldn't be written. The other system keeps starting.
+- **`EFI/BOOT` beside another system:** LordOS can't add an entry to this firmware (below), so `EFI/BOOT` is the only place it starts from. When the
+  EFI partition you keep already has another system's files there, LordOS doesn't touch them, as everywhere, and so it can't be installed beside
+  that system: the summary says so and nothing is written. The same when that partition can't be read. Installing on the whole disk works, and so
+  does formatting that partition in Advanced; both erase what the other system starts from. If the copy fails during the install, the install fails and is undone.
 - **Updates:** GRUB's package is an ordinary one, so its updates run `grub-install` for the right target, and a new kernel only runs
   `update-grub`. While the firmware is a 32-bit EFI, LordOS's package engine doesn't take `grub-efi-ia32` out for another package: not for one that
   conflicts with it, such as `grub-efi-amd64`, not for a `.deb` file you open, and not as an unused dependency. The loader on the disk would
@@ -714,7 +716,7 @@ doesn't start on them and won't.
   firmware it is a package like the rest.
 - **Secure Boot** is off, as for all of LordOS. Debian signs no 32-bit loader for this architecture.
 - **The ISO grows** by about 4.8 MB (0.3 %): 2.7 MB of loader and modules, and 2.1 MB for the three packages.
-- **Code:** `server/src/pkg/efi32.h` (the one place that reads the firmware's size), `grub_efi`, `efi_boot` and `boot_entry_needed`
+- **Code:** `server/src/pkg/efi32.h` (the one place that reads the firmware's size), `grub_efi`, `efi_boot`, `efi32_boot_check` and `grub_defaults`
   (`server/src/install/install.c`), `server/src/pkg/efifallback.c`, `keeps_ia32_boot`, `ia32_boot_holds` and `plan_file_hits_ia32_boot`
   (`server/src/pkg/resolve.c`), `tools/iso/build.sh`, `mkrescue-xorriso.sh` and `check-loaders.sh`.
 
@@ -760,29 +762,70 @@ is their code: their own tests were too slow to finish under emulation.
 
 #### Starts that stop
 
-**Open problem, found on 29 December 2026.** In the virtual machine with a 32-bit UEFI, Debian's kernel often stops within its first second, with a
-black screen: "kernel tried to execute NX-protected page", then a panic. It happens when the kernel first calls the firmware (`SetVirtualAddressMap`):
-the page the firmware returns to isn't executable. Turning the computer off and on may be enough, because the kernel draws its place in memory at each start. An
-installed system has the same problem, as it is the same kernel.
+**What happened.** In the virtual machine with a 32-bit UEFI and more than 2 GB, Debian's kernel often stopped within its first second, with a black
+screen. It died in its first call to the firmware (`SetVirtualAddressMap`), in some starts and not in others. Found on 29 December 2026 by counting starts.
 
-A small disc with only GRUB and the kernel, started again and again (QEMU with KVM, 2 CPUs):
+**Why: two faults in Linux, and the place it draws.** The kernel puts itself at a random place in memory at each start (KASLR). In all the starts whose
+place we read, that place decided whether it lived:
 
-| Kernel, memory, processor | Firmware | Stopped |
-|---|---|---|
-| 6.12, 2 GB, Core 2 Duo | 32-bit | 0 of 40 |
-| 6.12, 2.5 GB, Core 2 Duo | 32-bit | 2 of 21 |
-| 6.12, 3 GB, Core 2 Duo | 32-bit | 31 of 77 |
-| 6.12, 4 GB, Core 2 Duo | 32-bit | 17 of 39 |
-| 6.12, 8 GB, Core 2 Duo | 32-bit | 10 of 17 |
-| 6.12, 3 GB, Nehalem | 32-bit | 17 of 39 |
-| 7.3 from backports, 4 GB, Core 2 Duo | 32-bit | 6 of 9 |
-| 6.12, 3 GB, Core 2 Duo, with `efi=noruntime` | 32-bit | 0 of 37 |
-| 6.12, 3 GB, Core 2 Duo, with `nokaslr` | 32-bit | 0 of 36 |
-| 6.12, 3 GB, Core 2 Duo | 64-bit | 0 of 37 |
+1. **Above 4 GB it dies.** To call a 32-bit firmware, `__efi64_thunk` gives it a 32-bit address to come back to. From a kernel above 4 GB that
+   address loses its upper half, and the processor lands in ordinary memory. Linux's EFI stub never places a kernel there with a 32-bit firmware,
+   but GRUB's 32-bit loader can't start a 64-bit kernel through the stub ("non-native image not supported" in its `loader/efi/linux.c`) and uses the older way, whose
+   `arch/x86/boot/compressed/kaslr.c` has no such limit.
+2. **On a processor without 1 GB pages** (`pdpe1gb`; no Core 2 has it), **memory above 2 GB is mapped wrongly for the firmware**, when one stretch of free memory
+   runs from below 1 GB to above 2 GB. `populate_pud()` in `arch/x86/mm/pat/set_memory.c` leaves out what the stretch has above 2 GB, and writes it over the map
+   of the same place 1 GB lower. A kernel above 2 GB has no stack during the call, and one in the overwritten part runs other bytes than its own. Both die.
 
-0 of 40 doesn't show that 2 GB is safe, only that it is rarer there. We don't know the cause inside the kernel, nor whether the firmware of a real Mac brings it out.
-Neither option is on the ISO: `efi=noruntime` leaves the system without the firmware's variables, so the installer can't add a boot entry and only `EFI/BOOT`
-starts it; `nokaslr` turns off a protection of the kernel, and why it helps isn't known.
+| Memory, processor | Kernel below 1 GB | In the overwritten part | From there to 2 GB | 2 to 4 GB | Above 4 GB |
+|---|---|---|---|---|---|
+| 2.5 GB, Core 2 Duo | 12 lived | **6 of 6 died** | 11 lived | **7 of 7 died** | |
+| 3 GB, all below 4 GB, Core 2 Duo | 11 lived | **10 of 10 died** | 1 lived | **9 of 9 died** | |
+| the same two, `pdpe1gb` added | all lived | all lived | all lived | all lived | |
+| 3 GB, 1 of them above 4 GB, Core 2 Duo | 32 lived, anywhere below 2 GB | | | | **23 of 23 died** |
+
+The overwritten part goes from 1 GB to 1 GB below the stretch's end: to 1.41 GB in the first row, to 1.91 GB in the second. No start went against this.
+The row with `pdpe1gb` tests the explanation: only that changed, and 0 of 37 died instead of 32 of 67.
+
+**Known upstream.** The second fault was described with a patch in March 2020
+([Arvind Sankar, "x86/mm/pat: Handle no-GBPAGES case correctly in populate_pud"](https://lkml.iu.edu/2003.0/03483.html)); the EFI maintainer
+[couldn't reproduce it](https://lkml.iu.edu/hypermail/linux/kernel/2003.0/04694.html), with a map that had 1 GB pages. That function is the same, byte for byte, in 6.12.122, 7.3.8
+and 7.4-rc7. The first fault is in the three too: none of their `kaslr.c` has a limit for a 32-bit firmware. Debian's patches to 6.12.122 and 7.3.8 touch neither file. We found no fix in Linux, and no report to Debian.
+
+**Is it only the virtual machine?** Nothing in either fault is about the firmware's own code. Debian's 32-bit UEFI of 2020 and of 2022 stop too (5 of 16 and 7 of 19), but
+they are older versions of the same firmware. A [published memory map](https://lkml.iu.edu/hypermail/linux/kernel/0906.1/01926.html) of a MacBook with a Core 2 T7400 and 4 GB has the shape the second fault needs: one stretch from 1 MB to 3.04 GB, and
+nothing above 4 GB. That map is the BIOS one, not the EFI's own list, so it shows that the fault is likely there, not that it happens. **Whether a real Mac stops, nobody has seen.** The first fault needs
+memory above 4 GB, which among these Macs, as far as we know, only the Mac Pro and the Xserve can have.
+
+**What LordOS does: `efi=noruntime`, on a 32-bit EFI only.** Linux then never calls the firmware once it runs, so neither fault can act.
+
+- **On the ISO,** the menu adds it when GRUB says it is the 32-bit EFI one (`$grub_platform` is `efi` and `$grub_cpu` is `i386`), to every entry. GRUB knows
+  it from its own build, so no 64-bit EFI and no BIOS can get it.
+- **On the installed system,** the installer's root side writes it in `GRUB_CMDLINE_LINUX` in `/etc/default/grub`, by the same rule as everything else here. That is where
+  `update-grub` reads it at each kernel update, for the recovery entries too.
+- **Why not `nokaslr`:** it also avoids the panic, by a fixed place low in memory. But it takes a protection away from the kernel, and the wrong map of the second fault stays, for
+  every later call to the firmware. No other option of Linux is narrower: none limits only where the kernel goes, and none fixes the map.
+
+**What it costs.** The system can't read or change the firmware's variables:
+
+- **No boot entry of LordOS's.** It starts from `EFI/BOOT`. `efibootmgr` says "EFI variables are not supported on this system".
+- **No restart into the firmware's settings from the system** (`systemctl reboot --firmware-setup`). LordOS has no button for it on any computer. The boot menu's own
+  "UEFI Firmware Settings" doesn't depend on the option, since GRUB asks before Linux starts; it shows only if the firmware offers it.
+- **No firmware updates through `fwupd`'s UEFI way.** LordOS doesn't include `fwupd`.
+- **The clock works as before:** Linux reads and sets the computer's own clock chip (`rtc_cmos`), not the firmware's.
+- **Turning off and restarting** go through ACPI, as on other PCs. Some tablets of 2013 to 2015 without ordinary ACPI power control turn off through the firmware
+  (`efi_poweroff_required`); there the screen may stay on after turning off, and the power button has to be held. Not tried.
+
+**Other systems' entries:** another Linux that LordOS's boot menu offers starts with its own options, so it can stop as described here.
+
+**When it can go:** when both `populate_pud()` and `kaslr.c` are fixed in the kernel Debian ships, and the counts below say so without the option. A system installed with it keeps it until someone takes it
+out of `/etc/default/grub`, so removing it will need a migration.
+
+**Counted.** The live system from the ISO's first entry, and the installed one, started again and again with no key pressed. A start counts only when the picture on the
+screen is the desktop. QEMU with KVM, 2 CPUs, a Core 2 Duo without 1 GB pages:
+
+@@TABLE@@
+Before the option, with a small disc that has only GRUB and the kernel (stopped, of the starts counted): 0 of 40 with 2 GB, 13 of 36 with 2.5 GB, 31 of 77 with 3 GB, 17 of 39 with 4 GB, 10 of 17 with
+8 GB; 6 of 9 with kernel 7.3.8 and 4 GB; 0 of 37 with a 64-bit UEFI and 3 GB.
 
 #### For owners: trying it
 
@@ -793,9 +836,8 @@ Nobody in the project has one of these computers. If you do, this is what helps.
    use a tool that copies the files instead of the image.
 2. **Start from it.** Turn the Mac on holding **Option (Alt)** and choose the orange disk, "EFI Boot". The menu of LordOS appears.
    If two icons appear for the stick, try both, and tell us which one works: one of them may be the loader for 64-bit Macs.
-3. **If the screen stays black or freezes** after the menu, start again once or twice: some starts stop by chance ("Starts that stop", above). If it goes on, press
-   `e` on the first entry, add `efi=noruntime` at the end of the line that begins with `linux`, and press F10, and tell us if that changed it. If not, start again, press `e` on the first entry, add `nomodeset` at the end of the line that begins with
-   `linux`, and press F10. LordOS's desktop doesn't start that way, because it needs the graphics driver, but the text it leaves says what failed: photograph it.
+3. **If the screen stays black or freezes** after the menu, start again once or twice and tell us how many times of how many: it shouldn't depend on luck any more ("Starts that
+   stop", above). If it goes on, press `e` on the first entry, add `nomodeset` at the end of the line that begins with `linux`, and press F10. LordOS's desktop doesn't start that way, because it needs the graphics driver, but the text it leaves says what failed: photograph it.
 4. **Look before installing:** picture, keyboard, trackpad, Wi-Fi, sound. Install only on a disk you can lose, and only when started from the stick.
    **After installing**, if the Mac doesn't start LordOS by itself, hold Option at power-on and choose its disk. Tell us which of the two happened.
 5. **Tell us** in an issue ([github.com/lordbasex/LordOS/issues](https://github.com/lordbasex/LordOS/issues)), whether it worked or not:
@@ -835,9 +877,9 @@ Sources, read on 2026-12-28 and 2026-12-29:
 
 #### Tests
 
-On 29 December 2026, in QEMU with 2 CPUs and 2 GB, a Core 2 Duo processor model and Debian's `ovmf-ia32`. Each start in this table was tried once or a few times, and
-**with 2 GB only**: with more memory many stop (above, "Starts that stop"). The ISO was made from 0.8.10.3-beta's system with
-the new installer and loaders in it, not with a whole `build.sh`, which is still to be done.
+On 29 December 2026, in QEMU with 2 CPUs, a Core 2 Duo processor model and Debian's `ovmf-ia32`. How many starts reach the desktop is counted above
+("Starts that stop"); this table is about what is installed, each case tried once or a few times. The ISO was made from 0.8.10.3-beta's system with
+the new installer, menu and loaders in it, not with a whole `build.sh`, which is still to be done.
 
 | | 32-bit UEFI | 64-bit UEFI | BIOS |
 |---|---|---|---|
@@ -846,18 +888,24 @@ the new installer and loaders in it, not with a whole `build.sh`, which is still
 | The new ISO as a USB stick | live desktop | starts, and installs | starts, and installs |
 | Unattended install, whole disk | `grub-efi-ia32`, `BOOTIA32.EFI` | `grub-efi-amd64`, `BOOTX64.EFI` | `grub-pc` |
 | Any 32-bit loader on the disk | yes | none, nor its packages | none, nor its packages |
+| `efi=noruntime` in the live system's command line | yes, on every entry of the menu | no | no |
+| `efi=noruntime` in the installed `/etc/default/grub` and boot menu | yes, on every entry, the recovery ones too | nowhere | nowhere |
+| The command line of the installed system's first start, from its journal | with the option | without it | without it |
 | Starts from the disk, with empty firmware variables | yes, to the desktop | yes, to the desktop | yes, to the desktop |
+| The kernel's package configured again, after taking the option out of the boot menu's file | the option is back on every entry | not repeated | not repeated |
 | GRUB's package installed again, after deleting its loaders | writes them back | not repeated | not repeated |
 | Kernel 7.3.8 from backports, and a restart | starts with it | not repeated | not repeated |
 
-**Beside another system** (32-bit UEFI, a disk with an EFI partition that has an `EFI/APPLE` folder, a 6 GB partition of another type and free space):
-LordOS went into the free space with `EFI/LordOS/grubia32.efi`, the marked copy `EFI/BOOT/BOOTIA32.EFI` and a firmware entry. The
-other partition's bytes and `EFI/APPLE` stayed the same. With empty firmware variables it starts through the marked copy, to the
-desktop. The video choice was corrected after that install; the same setting was then put on that disk by hand, and it started again.
+**Beside another system** (32-bit UEFI, a disk with an EFI partition that has an `EFI/APPLE` folder, a partition of another type and free space; installed
+with 3 and with 4 GB, unattended). LordOS went into the free space with the option in its boot menu, `EFI/LordOS/grubia32.efi` and the marked copy
+`EFI/BOOT/BOOTIA32.EFI`, and no firmware entry; `EFI/APPLE` stayed the same. An earlier LordOS's marked copy, on a second disk, was brought up to date. @@MACSTART@@
 
-**`EFI/BOOT` already there** (the same kind of disk, the corrected installer, unattended, a dry run and then the real install). With another system's
-`BOOTIA32.EFI`: the dry run and the install both print the warning, and that file stayed the same, byte for byte. With an earlier LordOS's marked copy: no warning, and it
-became the new loader, with the marker brought up to date. Both installs ended well with `grub-efi-ia32` and the firmware entry; the two disks weren't started afterwards.
+**Another system's `EFI/BOOT`** (the same kind of disk, with another `BOOTIA32.EFI` there): the dry run and the real install were both refused with the same
+sentence, and the whole disk had the same SHA-256 afterwards.
+
+@@UPDATES@@
+
+**Restarting and turning off** from the live system with the option: @@POWER@@
 
 - **Other computers, what was compared:** the boot step's real commands. The installer's lines of before this change and today's ran under the
   same test recorder in 13 cases of a 64-bit EFI and one of BIOS (whole disk, free space, manual keeping and formatting the EFI partition, `EFI/BOOT` there or not, a failing
@@ -865,11 +913,11 @@ became the new loader, with the marker brought up to date. Both installs ended w
   keeps those lists. The other BIOS lines, beside another system, didn't change; that was checked by reading them.
 - **What says little:** the summary's list of writes was also the same in 216 cases. That list doesn't show which GRUB is installed, the
   firmware entry's arguments or the packages, so it could hardly have changed.
-- **Automatic:** `build/install-plan-test` (the commands on both kinds of EFI, the refusal, the warnings), `build/grubmeta-test`,
+- **Automatic:** `build/install-plan-test` (the commands on both kinds of EFI, the kernel's option, the refusals), `build/grubmeta-test`,
   `build/efifallback-test`, `build/pkg-test` (the package engine's rules, on both firmwares), `build/autoinstall-test`,
   `server/tests/installer_disk_model_test.mjs`, and `server/tests/pkg_local_ia32_test.sh` (the real action for a `.deb` file, with a pretend `dpkg`). Each new rule was broken on purpose, and a test noticed every time.
 - **Not run end to end:** no ISO has come out of a whole `build.sh` with this. The package engine's rules have only their tests; in the virtual machine the
-  updates were done with `dpkg`. The wizard's warning was tested as a model and in its bundle, not seen on a screen.
+  updates were done with `dpkg`. The wizard's refusal was tested in the installer's root side, which the unattended install shares, not seen on the wizard's screen.
 - **Only a real one can tell:** whether its firmware shows the stick and then starts the installed disk by itself, whether its graphics card gives a picture when started through EFI, its Wi-Fi, sound,
   camera, trackpad and sleep, and whether it really is as slow as expected.
 
