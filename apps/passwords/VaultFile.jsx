@@ -104,7 +104,11 @@ export function VaultBars({ onSheet }) {
   if (m.waysStale) out.push(<Bar key="ws" text={t('passwords.file.waysStale')}><Button small label={t('passwords.file.renew')} onClick={() => onSheet('ways', { what: 'renew' })} /></Bar>);
   else if (m.recoveryNew) out.push(<Bar key="rn" text={t('passwords.file.recoveryNew')}><Button small label={t('safes.cfg.recovery.new')} onClick={() => onSheet('ways', { what: 'recovery' })} /></Bar>);
   if (m.waysLost) out.push(<Bar key="wl" text={t('passwords.file.waysLost')} />);
-  if (m.unmerged || m.strays) out.push(<Bar key="um" text={m.strays ? t('passwords.file.strays', { name: m.strays[0].name, date: formatDate(new Date(m.strays[0].date * 1000)) }) : t('passwords.file.unmerged')} />);
+  // changes kept of a file that never said who it is, with this one's origin: this vault or a copy of it, and only the person knows
+  const kin = m.strays?.find((x) => x.kin);
+  const stray = m.strays?.find((x) => !x.kin);
+  if (kin) out.push(<Bar key="kn" text={t('passwords.file.kin', { name: kin.name, date: formatDate(new Date(kin.date * 1000)) })}><Button small label={t('passwords.file.join')} onClick={() => joinCopy({ kin: kin.kin })} /></Bar>);
+  if (m.unmerged || stray) out.push(<Bar key="um" text={stray ? t('passwords.file.strays', { name: stray.name, date: formatDate(new Date(stray.date * 1000)) }) : t('passwords.file.unmerged')} />);
   if (m.leftover) out.push(<Bar key="lf" text={m.leftover < 0 ? t('passwords.file.leftUnknown') : t('passwords.file.leftover', { count: m.leftover })} />);
   if (m.mailkeysBad) out.push(<Bar key="mk" text={t('passwords.file.mailkeysBad')} />);
   if (m.mailkeysLost) out.push(<Bar key="ml" text={t('passwords.file.mailkeysLost')} />);
@@ -114,9 +118,9 @@ export function VaultBars({ onSheet }) {
 // another copy of the vault, that the person picks: what it has goes in this one, and the copy stays as it is
 export async function joinCopy(what) {
   try {
-    const p = what?.later ? null : askPlace('open');
-    if (!what?.later && !p) return;
-    const r = await req('place-join', p ? { to: p.token } : { later: true });
+    const p = what ? null : askPlace('open');
+    if (!what && !p) return;
+    const r = await req('place-join', p ? { to: p.token } : what);
     toast(t(r.nothing ? 'passwords.file.joinNothing' : 'passwords.file.joined'));
     await refreshStatus();
   } catch (e) { toast(errorText(e.code), 'warn'); }
