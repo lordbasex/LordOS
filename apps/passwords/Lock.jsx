@@ -267,6 +267,8 @@ export function CreateView() {
     } catch (e) { setErr(e.code === 'mismatch' ? t('passwords.create.mismatch') : errorText(e.code)); pw.clear(); pw2.clear(); pin.clear(); app.set((s) => ({ ...s, hold: false })); refreshStatus(); }
     setBusy(false);
   };
+  const kinds = ['password', 'fido', 'keyfile', 'passkey'].map((m) => [m, t(`passwords.method.${m}`)]);
+  const pickKind = (m) => { setMethod(m); setErr(''); };
   return (
     <Shell wide picker={picking && <FilePicker save suggest="passwords.key" title={t('passwords.create.chooseKeyPath')} onClose={() => setPicking(false)}
         onPick={(p) => { setKeyPath(p); setPicking(false); }} />}>
@@ -274,9 +276,9 @@ export function CreateView() {
       {places && <PlaceChoice place={place} error={placeErr} onPlace={setPlace} onOpen={setOpen} />}
       <View style={{ gap: 8, marginTop: 4 }}>
         <Label>{t('passwords.create.how')}</Label>
-        <View style={{ alignItems: 'center' }}><Segmented appearance="neutral" value={method} onChange={(m) => { setMethod(m); setErr(''); }} options={[
-          ['password', t('passwords.method.password')], ['fido', t('passwords.method.fido')],
-          ['keyfile', t('passwords.method.keyfile')], ['passkey', t('passwords.method.passkey')]]} /></View>
+        <View style={{ alignItems: 'center' }}>{narrow
+          ? <Dropdown value={method} options={kinds} onChange={pickKind} width={320} />
+          : <Segmented appearance="neutral" options={kinds} value={method} onChange={pickKind} />}</View>
         <Hint>{t(`passwords.create.about.${method}`)}</Hint>
       </View>
       {needPw && (

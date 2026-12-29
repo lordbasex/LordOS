@@ -7,7 +7,7 @@
 //  18 converting it
 //  25 an item to another vault   26 opening it there       27 it asks for less           28 it waits for its file
 //  30 what its format can't hold
-//  31 a file opened from outside   32 the next one, which is damaged   33 narrow, with a long name   34 with no vault yet   35 with only the one of always
+//  31 a file opened from outside   32 the next one, which is damaged   33 narrow, with a long name   34 with no vault yet, 36 after Cancel   35 with only the one of always
 // The wide window first; the ones that change with a narrow one again as 21…
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk'), rt = globalThis.__lordos.require('@lordos/runtime');
@@ -347,5 +347,13 @@
     await shot(34, 'with no vault yet');
     await press(P('cancel'));
     await wait('Cancel: the welcome screen as always', () => !has(W('offerTitle')) && !has(W('offerAdd')));
+    await frame(640);
+    await sleep(600);
+    inWindow('narrow: the welcome screen is inside the window');
+    await shot(36, 'narrow: the welcome screen');
+    offer({ ...file, token: 74 });
+    await wait('narrow: and it asks there too', () => has(W('offerAdd')));
+    inWindow('narrow: the question on the welcome screen is inside the window');
+    await shot(37, 'narrow: with no vault yet');
   })().catch((e) => log(`error missing (${e && e.message})`)).then(() => log('done'));
 })();
