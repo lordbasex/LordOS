@@ -1164,5 +1164,15 @@
   "fileshare.networkUnknown": "O compartilhamento de pastas não pode ser ativado aqui: nenhum roteador foi encontrado, então esta rede não poderia ser reconhecida depois.",
   "fileshare.placeShared": "Essa pasta está aberta a outros computadores (Ajustes → Compartilhar). Escolha uma que não esteja compartilhada.",
   "fileshare.networkChanged": "Este computador agora está em outra rede, não na que aparecia. Veja o nome dela e tente de novo.",
-  "termconf.shared": "O arquivo de configuração do Terminal estava em uma pasta aberta a outros computadores (Ajustes → Compartilhar). O Terminal voltou à própria cópia, no lugar padrão."
+  "termconf.shared": "O arquivo de configuração do Terminal estava em uma pasta aberta a outros computadores (Ajustes → Compartilhar). O Terminal voltou à própria cópia, no lugar padrão.",
+  "backup.placeAway": "O disco dela não está conectado",
+  "backup.diskNoId": "Esse disco não tem identificador, então o LordOS não conseguiria distingui-lo de outro. Formate-o em Discos ou escolha outro",
+  "backup.sourceHasHome": "Sua pasta pessoal está dentro dela, ou é ela mesma. Para isso, escolha Pessoal",
+  "backup.sourceNotYours": "Não é sua: é de outra pessoa ou do sistema",
+  "backup.sourceNotLocal": "Não está em um disco deste computador: é uma pasta da rede ou da nuvem",
+  "backup.sourceSystem": "É uma pasta do sistema, que já vem com o LordOS",
+  "backup.sourceInSafe": "Está dentro de um cofre aberto. O cofre é copiado inteiro, fechado",
+  "backup.sourceIsBackup": "É uma pasta de cópias de segurança",
+  "backup.sourceElsewhere": "Está na sua pasta pessoal, ou um link leva a outro lugar",
+  "backup.destNotYours": "Essa pasta não é sua, ou outras pessoas podem escrever nela. Escolha uma pasta sua nesse disco"
 }

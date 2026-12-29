@@ -5,7 +5,7 @@ import {
   weekdayName, direction, backup, spacing, typeScale, fs, disks,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { choicesOf, madeBy, placeOf, baseName, lastDays, onHomeDisk, sameItem, isBefore } from './model.js';
+import { choicesOf, madeBy, placeOf, baseName, lastDays, onHomeDisk, sameItem, isBefore, placeOfRel, placeIn, placeName } from './model.js';
 
 // ---- words ----
 export const RED = '#e5534b';
@@ -43,9 +43,14 @@ export const count = (key, n) => tr(key, { count: formatNumber(n, 0), plural: n 
 export const listOf = (names, max = 3) => (names.length > max ? `${names.slice(0, max).join(', ')} ${tr('backup.andMore', { count: formatNumber(names.length - max, 0) })}` : names.join(', '));
 
 export const jobName = (job) => job?.name || tr('backup.job.personal');
-export const relName = (rel) => (rel ? rel.split('/').join(direction() === 'rtl' ? ' ‹ ' : ' › ') : tr('backup.home'));
+// sources: the job's, for the name of what is on another disk (".lordos-places/<n>/…")
+export function relName(rel, sources) {
+  const p = placeOfRel(rel), s = p && placeIn(sources, p.n);
+  return rel ? (s ? [placeName(s), ...p.rest.split('/').filter(Boolean)] : rel.split('/')).join(direction() === 'rtl' ? ' ‹ ' : ' › ') : tr('backup.home');
+}
+export const onDisk = (path, vols, home) => tr('backup.source.onDisk', { disk: apart(placeOf(path, vols, home).name), path: apart(path) });
 // a row of the tree: a source by its whole path, what is in it by its name
-export const baseLabel = (rel, depth) => (depth ? baseName(rel) : relName(rel));
+export const baseLabel = (rel, depth, sources) => (depth ? baseName(rel) : relName(rel, sources));
 export function destName(path, vols, home) {
   const p = placeOf(path, vols, home);
   return p.rel ? `${p.name} ${direction() === 'rtl' ? '‹' : '›'} ${p.rel}` : p.name;
@@ -285,10 +290,13 @@ export function useVolumes(isCloud) {
     let all = [], mounts = [];
     try { all = disks.list(); mounts = lord.fs.mounts?.() || []; } catch (e) { /* not told */ }
     const parts = (d) => (d.partitions?.length ? d.partitions : [d]);
-    return vols.filter((v) => v.path !== home && v.path !== '/' && !isCloud(v, home)).map((v) => {
+    // the ones that the system connects by itself (/etc/fstab: /mnt, /srv), which lord.fs doesn't list. What can be done with a folder of them, lord-server says
+    const own = all.filter((d) => !d.system || parts(d).length > 1).flatMap((d) => parts(d).map((p) => ({ d, p }))).filter(({ p }) => /^\/(mnt|srv|data|media\/[^/]+)(\/|$)/.test(p.mountpoint || '') && !vols.some((v) => v.path === p.mountpoint))
+      .map(({ d, p }) => ({ path: p.mountpoint, name: p.label || baseName(p.mountpoint), fs: p.fstype || '', total: p.fssize || 0, free: p.avail || 0, fixed: true, homeDisk: !!d.system, external: false }));
+    return [...vols.filter((v) => v.path !== home && v.path !== '/' && !isCloud(v, home)).map((v) => {
       const d = all.find((x) => parts(x).some((p) => p.mountpoint === v.path));
       return { ...v, homeDisk: onHomeDisk(all, v.path, home, mounts), external: d ? !!d.removable && !d.system : null };
-    });
+    }), ...own];
   }, [vols]);
   return { vols: list, home };
 }
@@ -374,7 +382,7 @@ export function useSave(st, find = null) {
     done.current = null;
     setWait(null);
     if (find) opened.current = find(backup.config({ jobs: true })) ?? null;       // refused: it is what it was, not what was sent
-    setError(r.errors.map((e) => tr('backup.refused', { name: apart(e.source ? relName(e.path) : baseName(e.path)), error: errText(e.error) })).join('\n'));
+    setError(r.errors.map((e) => tr('backup.refused', { name: apart(e.source && !e.path.startsWith('/') ? relName(e.path) : baseName(e.path) || e.path), error: errText(e.error) })).join('\n'));
   };
   const save = (change, { job: id = '', asked = [], onMade, onDone } = {}) => {
     setError('');

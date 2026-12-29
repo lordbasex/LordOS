@@ -1164,5 +1164,15 @@
   "fileshare.networkUnknown": "Acá no se puede activar compartir carpetas: no se encontró un router, así que después no se podría reconocer esta red.",
   "fileshare.placeShared": "Esa carpeta está abierta a otras computadoras (Ajustes → Compartir). Elegí una que no esté compartida.",
   "fileshare.networkChanged": "Esta computadora ahora está en otra red, no en la que se mostraba. Mirá el nombre y probá de nuevo.",
-  "termconf.shared": "El archivo de configuración de la Terminal estaba en una carpeta abierta a otras computadoras (Ajustes → Compartir). La Terminal volvió a su propia copia, en el lugar predeterminado."
+  "termconf.shared": "El archivo de configuración de la Terminal estaba en una carpeta abierta a otras computadoras (Ajustes → Compartir). La Terminal volvió a su propia copia, en el lugar predeterminado.",
+  "backup.placeAway": "Su disco no está conectado",
+  "backup.diskNoId": "Ese disco no tiene identificador, así que LordOS no podría distinguirlo de otro. Formatealo en Discos, o elegí otro",
+  "backup.sourceHasHome": "Tiene adentro tu carpeta personal, o es ella misma. Para eso, elegí Personal",
+  "backup.sourceNotYours": "No es tuya: es de otra persona o del sistema",
+  "backup.sourceNotLocal": "No está en un disco de esta computadora: es una carpeta de la red o de la nube",
+  "backup.sourceSystem": "Es una carpeta del sistema, que ya viene con LordOS",
+  "backup.sourceInSafe": "Está dentro de una caja fuerte abierta. La caja fuerte se copia entera, cerrada",
+  "backup.sourceIsBackup": "Es una carpeta de copias de seguridad",
+  "backup.sourceElsewhere": "Está en tu carpeta personal, o un enlace lleva a otro lugar",
+  "backup.destNotYours": "Esa carpeta no es tuya, u otras personas pueden escribir en ella. Elegí una carpeta tuya de ese disco"
 }

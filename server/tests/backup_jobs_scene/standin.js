@@ -9,7 +9,10 @@ export function installSafeStandin() {
   lord.backup = b.api;
   const home = lord.fs.home();
   const rel = (p) => (p === home ? '' : p.startsWith(`${home}/`) ? p.slice(home.length + 1) : null);
-  const list = (p) => (HOME_TREE[rel(p)] || (p.startsWith('/media/ana') ? [{ name: 'Old backups', dir: true, size: 0, mtime: 1798300000 }] : [])).map((e) => ({ ...e }));
+  const list = (p) => (HOME_TREE[rel(p)] || b.out.list[p] || (p.startsWith('/media/ana') ? [{ name: 'Old backups', dir: true, size: 0, mtime: 1798300000 }] : [])).map((e) => ({ ...e }));
+  // what is outside the home, by its whole path (the driver's set `outside`)
+  const out = b.out = { list: {}, size: {} };
+  Object.assign(b, { tree: HOME_TREE, sizes: SIZES, disks: DISKS, volumes: VOLUMES, files });
   let n = 9e8;
   const later = (v, ms) => { const id = ++n; setTimeout(() => globalThis.__lordFsReply(id, v), ms); return id; };
   const real = { read: lord.fs.read, stat: lord.fs.stat };
@@ -18,7 +21,7 @@ export function installSafeStandin() {
     free: () => ({ total: 1e12, free: 3e11 }), freeAsync: () => later({ total: 1e12, free: 3e11 }, 5),
     listAsync: (p) => later({ entries: list(p) }, 20), statAsync: (p) => later({ stat: { dir: !/\.\w+$/.test(p), size: 0, mtime: 0, writable: true } }, 5),
     stat: (p) => (p === home || rel(p) === null ? { dir: true, size: 0, mtime: 0, writable: true } : real.stat(p)),
-    duAsync: (p) => { const s = SIZES[rel(p)]; return later({ size: s ? s[0] : 1e6, complete: s ? s[1] : true }, 30); }, du: () => ({ size: 1e6, complete: true }),
+    duAsync: (p) => { const s = SIZES[rel(p)] || b.out.size[p]; return later({ size: s ? s[0] : 1e6, complete: s ? s[1] : true }, 30); }, du: () => ({ size: 1e6, complete: true }),
   });
   lord.disks = { ...(lord.disks || {}), list: () => JSON.parse(JSON.stringify(DISKS)), watch: () => {}, tools: () => ({}) };
   globalThis.__appScene.b = b;

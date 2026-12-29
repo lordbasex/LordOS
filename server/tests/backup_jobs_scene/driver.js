@@ -86,6 +86,67 @@
       b.load('one'); await sleep(300); { const l = b.st.jobs[0].dests[0].last; b.set('3f0a91c2', { state: 'failed', last: { ...l, ok: 0, error: 'backup.sourceChanged path=Documents,%20Pictures' } }); } await sleep(300); await shot('a folder to copy that is a link now');
       b.load('one'); await sleep(300); await click('⋯'); await click(t('backup.removeJob.menu')); await shot('removing a job');
     },
+    // folders and files of other disks (docs/BACKUP-JOBS.md 17), in the words of a person who writes in Spanish
+    async outside() {
+      const D = (name) => ({ name, dir: true, size: 0, mtime: 1798400000 }), F = (name, size) => ({ name, dir: false, size, mtime: 1798300000 });
+      const now = Math.round(Date.now() / 1000), day = 86400, clean = (o) => { for (const k of Object.keys(o)) delete o[k]; };
+      clean(b.tree); clean(b.sizes); clean(b.files);
+      Object.assign(b.tree, { '': [D('Documentos'), D('Descargas'), D('Imágenes'), D('Videos'), F('presupuesto.ods', 348160), D('.config')], Documentos: [D('Clientes'), D('Facturas'), F('contrato.odt', 49152)] });
+      Object.assign(b.sizes, { '': [2.32e11, true], Documentos: [6.2e9, true], 'Documentos/Clientes': [2.1e9, true], 'Documentos/Facturas': [1.3e9, true] });
+      Object.assign(b.out.list, { '/': [D('home'), D('mnt'), D('srv')], '/srv': [D('datos')], '/mnt': [D('archivo')], '/srv/datos': [D('Código'), D('Música'), D('Copias de Ana'), F('contabilidad.ods', 812000)],
+        '/srv/datos/Código': [D('app'), D('sitio'), D('pruebas'), F('LEEME.md', 2048)], '/mnt/archivo': [D('Fotos'), D('Escaneos')], '/mnt/archivo/Fotos': [D('2025'), D('2026')] });
+      Object.assign(b.out.size, { '/srv/datos/Código': [4.1e10, true], '/srv/datos/Código/app': [2.2e10, true], '/srv/datos/Código/sitio': [1.4e10, true], '/srv/datos/Código/pruebas': [5e9, true], '/srv/datos/Código/LEEME.md': [2048, true],
+        '/mnt/archivo/Fotos': [1.86e11, true], '/srv/datos/contabilidad.ods': [812000, true] });
+      b.volumes.splice(0, 9, { path: '/media/ana/Respaldo', name: 'Respaldo', fs: 'ext4', total: 8e12, free: 3.9e12 }, { path: '/media/ana/Viaje', name: 'Viaje', fs: 'ext4', total: 1e12, free: 5.35e11 });
+      const part = (m, label, size, free) => ({ mountpoint: m, label, fstype: 'ext4', fssize: size, avail: free });
+      b.disks.splice(0, 9, { name: 'nvme0n1', system: true, removable: false, transport: 'nvme', partitions: [{ mountpoint: '/' }] },
+        { name: 'sda', system: false, removable: false, transport: 'sata', partitions: [part('/srv/datos', 'Datos', 4e12, 1.7e12)] }, { name: 'sdb', system: false, removable: false, transport: 'sata', partitions: [part('/mnt/archivo', 'Archivo', 2e12, 6.1e11)] },
+        { name: 'sdc', system: false, removable: true, transport: 'usb', partitions: [{ mountpoint: '/media/ana/Respaldo' }] }, { name: 'sdd', system: false, removable: true, transport: 'usb', partitions: [{ mountpoint: '/media/ana/Viaje' }] });
+      const place = (n, path, more) => ({ n: 41870000 + n, path, uuid: 'x', sub: 'x', ...more });
+      const CODE = place(1, '/srv/datos/Código'), PHOTOS = place(2, '/mnt/archivo/Fotos'), BOOK = place(3, '/srv/datos/contabilidad.ods', { file: true });
+      const cd = (id, path, more) => ({ id, path, include: null, interval: 'daily', at: null, encrypt: false, ...more });
+      const st = (id, more = {}) => ({ ...b.st.jobs[0].dests[0], id, state: 'idle', why: '', available: true, checking: false, progress: null, late: false, encrypted: false, locked: false, next: now + 5400, ...more });
+      const last = (when, more) => ({ ...b.st.jobs[0].dests[0].last, when, ok: 1, errors: 0, files: 48210, bytes: 8.5e7, error: '', missing: [], safesOpen: [], ...more });
+      const has = (p, more) => ({ n: p.n, state: 'copied', why: '', copied: now - 1500, error: '', ...more });
+      const full = (more) => st('3f0a91c2', { free: 3.9e12, total: 8e12, lastOk: now - 1500, count: 23, oldest: now - 41 * day, last: last(now - 1500), places: [CODE, PHOTOS, BOOK].map((p) => has(p)), ...more });
+      const load = async (dests, sources = ['Documentos/Clientes', CODE, PHOTOS, BOOK]) => {
+        b.load('one');
+        b.edit((c) => ({ ...c, jobs: [{ ...c.jobs[0], sources: [''], exclude: [], dests: [cd('77c1b0e4', '/media/ana/Viaje')] },
+          { id: '9b1d22f7', name: 'Trabajo', icon: 'code', sources, exclude: [`.lordos-places/${CODE.n}/pruebas`], dests: dests.map((d) => cd(d.id, d.id === '3f0a91c2' ? '/media/ana/Respaldo' : '/srv/datos/Copias de Ana', d.id === '3f0a91c2' ? { interval: 'hourly' } : { uuid: 'x', at: '21:30' })) }] }));
+        b.patch({ jobs: [{ id: '00000000', dests: [st('77c1b0e4', { free: 5.35e11, total: 1e12, lastOk: now - 7200, count: 31, last: last(now - 7200) })] }, { id: '9b1d22f7', dests }] });
+        await sleep(500); await job('Trabajo');
+      };
+      const second = st('b83e02d9', { free: 1.7e12, total: 4e12, lastOk: now - 11 * 3600, count: 9, oldest: now - 9 * day, last: last(now - 11 * 3600), places: [CODE, PHOTOS, BOOK].map((p) => has(p, { copied: now - 11 * 3600 })) });
+      await load([full(), second]); await shot('page: folders of other disks');
+      await click(t('backup.change'), 0); await shot('sheet: what is copied');
+      await click(t('backup.sheet.addOutside')); await shot('the file dialog on another disk');
+      sdk.wm.open('backup'); await click(t('shell.dialog.cancel'), 'new');
+      // refused, each in its words
+      const NO = ['sourceNotLocal', 'sourceNotYours', 'sourceHasHome', 'sourceSystem', 'sourceInSafe', 'sourceIsBackup', 'diskNoId', 'sourceElsewhere'];
+      await click(t('backup.cancel'), 'new');
+      const gone = { state: 'kept', why: 'away', copied: now - 3 * day };
+      await load([full({ lastOk: now - 3 * day, places: [has(CODE), has(PHOTOS, gone), has(BOOK)] }), { ...second, state: 'idle' }]); await shot('page: one of its disks is not connected');
+      await load([full({ lastOk: now - 3 * day, places: [has(CODE, { state: 'kept', why: 'empty', copied: now - 3 * day }), has(PHOTOS), has(BOOK)] }), second]); await shot('page: a folder that is empty now');
+      await load([full({ last: last(now - 1500, { machinesStarted: ['Pruebas'] }) }), second]); await shot('page: a machine turned on while it was copied');
+      await load([full({ state: 'nosource', lastOk: now - 3 * day, last: last(now - 3 * day) })], [CODE, PHOTOS]); await shot('page: none of its disks is there');
+      await load([full()]);
+      await click(t('backup.dests.add')); await click('Datos', 'new'); await shot('destination: a disk that the system connects');
+      await click(t('backup.sheet.add')); b.answer((p) => (p === '/srv/datos' ? 'backup.destNotYours' : '')); await sleep(300); await shot('destination: refused');
+      await click(t('backup.sheet.some')); await sleep(900); await mark('Código'); await mark('Clientes'); await sleep(300); await shot('destination: what of it is copied there');
+      await click(t('backup.cancel'), 'new');
+      // each refusal in the sheet, as lord-server would say it
+      await click(t('backup.change'), 0);
+      for (const k of NO.slice(0, 1)) { await shot(`refusal ${k}`); }
+      await click(t('backup.cancel'), 'new');
+      // restoring: at the top of the backup, what was on other disks has its own rows
+      const was = (p, name, more) => ({ name: `.lordos-places/${p.n}`, dir: !p.file, size: p.file ? 812000 : 0, mtime: now - 3 * day, place: { n: p.n, name, path: p.path, state: 'copied', copied: now - 1500, away: false, ...more } });
+      Object.assign(b.files, { '': [D('Documentos'), was(CODE, 'Código'), was(PHOTOS, 'Fotos', { state: 'kept', copied: now - 3 * day, away: true }), was(BOOK, 'contabilidad.ods')],
+        [`.lordos-places/${CODE.n}`]: [D('app'), D('sitio'), F('LEEME.md', 2048)] });
+      await load([full({ lastOk: now - 3 * day, places: [has(CODE), has(PHOTOS, gone), has(BOOK)] }), second]);
+      await tab('Restore'); await job('Trabajo'); await sleep(500); await click('Fotos', 'new'); await shot('restore: what was on other disks');
+      await click(t('backup.restoreItem', { name: 'Fotos' })); await shot('restore: its disk is not connected');
+      await click(t('shell.dialog.cancel'), 'new');
+    },
     async sheets() {
       b.load('one'); await sleep(350);
       await click(t('backup.newJob'));

@@ -1164,5 +1164,15 @@
   "fileshare.networkUnknown": "Folder sharing can't be turned on here: no router was found, so this network can't be recognized later.",
   "fileshare.placeShared": "That folder is open to other computers (Settings → Sharing). Choose one that isn’t shared.",
   "fileshare.networkChanged": "This computer is now on a different network from the one shown. Check its name and try again.",
-  "termconf.shared": "The Terminal’s configuration file was in a folder that other computers can open (Settings → Sharing). The Terminal has gone back to its own copy, in the default place."
+  "termconf.shared": "The Terminal’s configuration file was in a folder that other computers can open (Settings → Sharing). The Terminal has gone back to its own copy, in the default place.",
+  "backup.placeAway": "Its disk isn't connected",
+  "backup.diskNoId": "That disk has no identifier, so LordOS couldn't tell it from another one. Format it in Disks, or choose another",
+  "backup.sourceHasHome": "Your home folder is inside it, or it is your home folder. For that, choose Personal",
+  "backup.sourceNotYours": "It isn't yours: it belongs to another person or to the system",
+  "backup.sourceNotLocal": "It isn't on a disk of this computer: it is a network or cloud folder",
+  "backup.sourceSystem": "It is one of the system's folders, and it comes with LordOS",
+  "backup.sourceInSafe": "It is inside a safe that is open. The safe is copied whole, closed",
+  "backup.sourceIsBackup": "It is a folder of backups",
+  "backup.sourceElsewhere": "It is in your home folder, or a link leads somewhere else",
+  "backup.destNotYours": "That folder isn't yours, or other people can write in it. Choose a folder of yours on that disk"
 }

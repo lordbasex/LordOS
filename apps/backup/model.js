@@ -1,7 +1,8 @@
 // model.js — Backups' window without a screen: what each destination of a job says (docs/BACKUP-JOBS.md 7.2, 16.5), the
 // changes that are sent to lord.backup.configure, the marks of the tree of what a destination takes, and (#200) what a
-// folder chosen in the file dialog, or typed, becomes as a source or an exclusion. Jobs copy from the home folder only (16),
-// so each is kept relative to it ("Videos/Large"), as lord-server stores it (bk_rel_valid: no empty, "." or ".." element).
+// folder chosen in the file dialog, or typed, becomes as a source or an exclusion. What is in the home folder is kept
+// relative to it ("Videos/Large"), as lord-server stores it (bk_rel_valid: no empty, "." or ".." element); a source on another disk is
+// { n, path, empty } (17.1), and what is in it ".lordos-places/<n>/…", in the marks and the exclusions as in the backup.
 // node server/tests/backup_model_test.mjs
 import { isCopying, phaseOf, wasStopped } from '../../sdk/backupstatusmodel.js';
 export { isCopying, phaseOf };
@@ -41,6 +42,36 @@ export function lastDays(sec, now) {
   return n >= 1 && n <= 6;
 }
 
+// ---- what isn't in the home (17) ----
+export const PLACES = '.lordos-places';
+export const isPlace = (s) => !!s && typeof s === 'object';
+export const relOf = (s) => (isPlace(s) ? `${PLACES}/${s.n}` : s);
+// ".lordos-places/12/a/b" → { n: 12, rest: 'a/b' }, or null
+export const placeOfRel = (rel) => { const m = /^\.lordos-places\/(\d+)(?:\/(.*))?$/.exec(String(rel ?? '')); return m ? { n: +m[1], rest: m[2] || '' } : null; };
+export const placeIn = (sources, n) => (sources || []).find((s) => isPlace(s) && s.n === n) || null;
+export const placeName = (s) => (s ? s.name || baseName(s.path) || s.path : '');
+// Where a path of a job is on this computer
+export function diskPath(rel, sources, home) {
+  const p = placeOfRel(rel);
+  if (!p) return rel ? `${home}/${rel}` : home;
+  const s = placeIn(sources, p.n);
+  return s ? (p.rest ? `${s.path}/${p.rest}` : s.path) : '';
+}
+// A new one gets a number of this window's own, under a million, which lord-server changes for the one that it draws
+export function addPlace(list, path) {
+  if (list.some((s) => isPlace(s) && trim(s.path) === trim(path))) return list;
+  const n = list.reduce((m, s) => (isPlace(s) && s.n < 1e6 ? Math.max(m, s.n) : m), 0) + 1;
+  return [...list, { n, path: trim(path) }];
+}
+// What the last backup of a destination says of the places that it didn't copy: [{ source, state, why, error, copied }]
+export const placesLeft = (d, job) => (Array.isArray(d?.places) ? d.places : []).filter((p) => p.why).map((p) => ({ ...p, source: placeIn(job?.sources, p.n) })).filter((p) => p.source);
+// …and of a job, for the row of each place: the worst of its destinations. n → 'empty' | 'refused' | 'away'
+export function placeTrouble(job, st) {
+  const rank = { away: 1, lost: 1, refused: 2, empty: 3 }, m = new Map();
+  for (const c of job?.dests || []) for (const p of placesLeft(statusOf(st, job.id, c.id), job)) if ((rank[p.why] || 0) > (rank[m.get(p.n)?.why] || 0)) m.set(p.n, p);
+  return m;
+}
+
 // input: an absolute path (the dialog's), "~/…" or a path relative to the home folder (typed).
 // → null (nothing typed) | { rel } | { error } with error a backup.* key:
 //   excludeOutside  not inside the home folder (or written with "." or ".."), so not something Backups copies
@@ -72,7 +103,7 @@ export const addExclusion = (list, rel) => {
 // folder shown (rel), or null at the top (Restore All has its own button and confirmation). Names that can't be a
 // path's element ("", ".", "..", with "/") are dropped: lord-server refuses them anyway.
 export const MAX_RESTORE = 64;
-const okName = (n) => typeof n === 'string' && n !== '' && n !== '.' && n !== '..' && !n.includes('/');
+const okName = (n) => typeof n === 'string' && n !== '' && n !== '.' && n !== '..' && (!n.includes('/') || /^\.lordos-places\/\d+$/.test(n));      // (what was on another disk is one thing of the list)
 export function restoreTarget(rel, picked) {
   const base = String(rel || '');
   const names = [...new Set((Array.isArray(picked) ? picked : []).filter(okName))];
@@ -144,6 +175,7 @@ export function destView(c, d, st, now) {
     case 'refused': return v('refused', 'bad');
     default:
   }
+  if (placesLeft(d, c?.job).some((p) => p.why === 'empty')) return v('asks', 'warn');
   if (d.checking) return v('checking', 'off');
   if (d.state === 'nodest' || d.available === false) {
     const days = d.seen > 0 ? Math.floor((now - d.seen) / 86400) : 0;
@@ -153,10 +185,11 @@ export function destView(c, d, st, now) {
   if (needsSetup(c, d)) return v('setup', 'warn', { setup: true });
   if (d.state === 'locked' || d.locked) return v('locked', 'warn');
   if (d.state === 'failed') return FULL.includes(d.last?.error) ? v('full', 'bad') : v('failed', 'bad');
+  if (d.state === 'nosource') return v('nosource', 'warn');
   if (wasStopped(d)) return v('stopped', 'off');
   if (!d.lastOk) return v('never', 'off');
   if (d.late) return v('late', 'warn');
-  if (d.last && d.last.when && (d.last.errors > 0 || (d.last.missing || []).length)) return v('partial', 'warn');
+  if (d.last && d.last.when && (d.last.errors > 0 || (d.last.missing || []).length || placesLeft(d, c?.job).length)) return v('partial', 'warn');
   return v('ok', 'ok');
 }
 
@@ -284,17 +317,27 @@ export function parseAt(s) {
 }
 export const validJobName = (s) => { const n = [...String(s ?? '').trim()]; return n.length >= 1 && n.length <= LIMITS.name && !n.some((ch) => ch < ' ' || (ch >= '\u007f' && ch < '\u00a0')); };
 
-// A chosen or typed source: as an exclusion, but the home folder itself is one ({ rel: '' })
+// A chosen source: as an exclusion, but the home folder itself is one ({ rel: '' }), and so is what isn't in it ({ path }):
+// lord-server looks at it, and says why when it can't be copied
 export function sourceFor(input, home) {
-  const r = exclusionFor(input, home);
+  const r = exclusionFor(input, home), s = String(input ?? '').trim();
   if (r && r.error === 'backup.excludeHome') return { rel: '' };
-  return r && r.error ? { error: 'backup.sourceOutside' } : r;
+  if (!r || !r.error) return r;
+  return s.startsWith('/') && !s.split('/').some((p) => p === '.' || p === '..') ? { path: trim(s) } : { error: 'backup.sourceOutside' };
 }
-const under = (rel, dir) => rel === dir || dir === '' || rel.startsWith(`${dir}/`);
+// What isn't copied, chosen in the dialog or typed: of the home, or of one of the job's places
+export function leaveOut(input, home, sources) {
+  const p = trim(String(input ?? '').trim());
+  const s = (sources || []).find((x) => isPlace(x) && p !== trim(x.path) && within(p, x.path));
+  if (!s || p.split('/').some((e) => e === '.' || e === '..')) return exclusionFor(input, home);
+  return { rel: `${relOf(s)}/${p.slice(trim(s.path).length).replace(/^\/+/, '')}` };
+}
+// ('' is the home, and no place is in it)
+const under = (rel, dir) => rel === dir || (dir === '' ? !placeOfRel(rel) : rel.startsWith(`${dir}/`));
 // one inside another adds nothing: kept once, by the outer one (lord-server drops it too)
 export function addSource(list, rel) {
-  if (list.some((s) => under(rel, s))) return list;
-  return [...list.filter((s) => !under(s, rel)), rel];
+  if (list.some((s) => !isPlace(s) && under(rel, s))) return list;
+  return [...list.filter((s) => isPlace(s) || !under(s, rel)), rel];
 }
 
 // ---- the marks of the tree: what a destination takes of its job (16.2 include) ----

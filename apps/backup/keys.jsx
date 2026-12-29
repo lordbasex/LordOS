@@ -3,7 +3,7 @@
 // is here, and what opens the backups never is. Every sheet is the person's own at this computer: an agent never sees it (handsDeny), nor a remote viewer.
 import { View, Button, DenyView, LockGlyph, SecurityKey, RecoveryKeyView, Segmented, useSecurityKey, useKeyEntry, usePassword, samePasswords, securityKeyModel, safeParts, safes, watchKeys, useTheme, Spinner, Text, backup, formatBytes, formatDate, t as tr } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { jobOf, statusOf, totalOf } from './model.js';
+import { jobOf, statusOf, totalOf, relOf } from './model.js';
 import * as K from './keysmodel.js';
 import { Row, Label, Caption, Note, Box, Item, LinkButton, Card, Columns, Sheet, BigButton, Problem, Working, apart, thrown, jobName, destName } from './parts.jsx';
 import { useSizes, totalText } from './tree.jsx';
@@ -270,8 +270,8 @@ export function KeysSheet({ st, area, set: s, covered, later, onDo, onDone }) {
 // From the encryption with a passphrase for each session, or none, to this one: what it costs, and what is left as it is
 export function MoveSheet({ st, cfg, vols, home, area, job: id, dest, covered, problem, busy, onGo, onOther, onLess, onOld, onCancel }) {
   const job = jobOf(cfg, id), c = job?.dests.find((d) => d.id === dest), d = statusOf(st, id, dest);
-  const list = c?.include || job?.sources || [];
-  const sizes = useSizes(home, useMemo(() => [...list], [list.join('\n')]));
+  const list = c?.include || (job?.sources || []).map(relOf);
+  const sizes = useSizes(home, useMemo(() => [...list], [list.join('\n')]), job?.sources);
   if (!c) return null;
   const name = apart(destName(c.path, vols, home));
   const total = totalOf(list, sizes), vol = vols.find((v) => c.path === v.path || c.path.startsWith(`${v.path}/`)), free = d?.free || vol?.free || 0;

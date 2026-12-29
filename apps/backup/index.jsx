@@ -165,7 +165,7 @@ export default function Backup() {
         </View>
       ) : null}
       {!st || !cfg ? <EmptyState icon={<Icon size={56} />} title={tr(st ? 'backup.reading' : 'backup.unavailable')} />
-        : tab === 'jobs' ? <Jobs {...shared} job={job} onChoose={setChosen} onSheet={setSheet} onAsk={setAsk} onError={setErr} onBeside={beside} onRestore={(id) => { setChosen(id); setTab('restore'); }} icon={<Icon size={56} />} />
+        : tab === 'jobs' ? <Jobs {...shared} job={job} onChoose={setChosen} onSheet={setSheet} onAsk={setAsk} onPick={setPicker} onError={setErr} onBeside={beside} onRestore={(id) => { setChosen(id); setTab('restore'); }} icon={<Icon size={56} />} />
           : tab === 'restore' ? <Restore {...shared} job={job} onChoose={setChosen} onBeside={beside} onSheet={setSheet} onAsk={setAsk} icon={<Icon size={56} />} />
             : <Settings {...shared} onSaved={refresh} />}
       {sheet?.kind === 'job' ? <JobSheet {...shared} {...sheet} covered={!!picker} onNext={(draft) => setSheet({ kind: 'dest', draft })} onDone={close} onCancel={close} /> : null}
@@ -193,8 +193,8 @@ export default function Backup() {
       {/* the file dialog over whatever asked for it. Cloud accounts aren't offered (#208), and an agent never picks (Hands) */}
       {picker ? (
         <View onMouseDown={(e) => e.stopPropagation?.()} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 70, backgroundColor: 'rgba(0,0,0,0.3)' }}>
-          {picker.files ? <FilePicker mode="open" multiple cloud={false} finalPick title={picker.title} start={picker.start || ''} onClose={() => setPicker(null)} onPick={picked} />
-            : <FilePicker mode="folder" cloud={false} finalPick title={picker.title} start={picker.start || ''} onClose={() => setPicker(null)} onPick={picked} />}
+          {picker.files ? <FilePicker mode="open" multiple cloud={false} computer={!!picker.computer} finalPick title={picker.title} start={picker.start || ''} onClose={() => setPicker(null)} onPick={picked} />
+            : <FilePicker mode="folder" cloud={false} computer={!!picker.computer} finalPick title={picker.title} start={picker.start || ''} onClose={() => setPicker(null)} onPick={picked} />}
         </View>
       ) : null}
     </View>

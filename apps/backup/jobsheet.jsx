@@ -1,13 +1,14 @@
 // jobsheet.jsx — what a job copies: a new one (what it starts from, then where to: destsheet.jsx, and only there is it saved)
 // or the one that is there; and its name.
-import { View, Button, TextInput, backup, t as tr } from '@lordos/sdk';
+import { View, Button, TextInput, backup, useTheme, t as tr } from '@lordos/sdk';
 import { useState } from 'react';
-import { putJob, putDest, takeBack, jobOf, sourceFor, exclusionFor, addSource, addExclusion, keepMarks, validJobName, LIMITS } from './model.js';
-import { Row, Label, Caption, Note, Box, Item, LinkButton, Card, Columns, Sheet, BigButton, twoColumns, Working, JobGlyph, FolderGlyph, useSave, jobName, relName, destName, apart } from './parts.jsx';
+import { putJob, putDest, takeBack, jobOf, sourceFor, leaveOut, addSource, addPlace, addExclusion, isPlace, relOf, placeName, keepMarks, validJobName, LIMITS } from './model.js';
+import { Row, Label, Caption, Note, Box, Item, LinkButton, Card, Columns, Sheet, BigButton, twoColumns, Working, JobGlyph, FolderGlyph, FileGlyph, useSave, jobName, relName, onDisk, destName, apart } from './parts.jsx';
 
 const KINDS = [['home', 'home'], ['code', 'code'], ['pick', 'folder']];
 
 export function JobSheet({ st, cfg, vols, home, area, job, draft, covered, onPick, onNext, onDone, onCancel }) {
+  const th = useTheme();
   const old = job ? jobOf(cfg, job) : null;
   const from = draft || old;
   const [kind, setKind] = useState(from ? (from.sources.includes('') ? 'home' : from.icon === 'code' ? 'code' : 'pick') : 'home');
@@ -17,21 +18,22 @@ export function JobSheet({ st, cfg, vols, home, area, job, draft, covered, onPic
   const [typed, setTyped] = useState('');
   const [err, setErr] = useState('');
   const s = useSave(st, old ? (c) => jobOf(c, job) : null);
-  const list = kind === 'home' ? [''] : sources;
+  const places = sources.filter(isPlace), inHome = sources.filter((x) => !isPlace(x));
+  const list = kind === 'home' ? ['', ...places] : sources;
   const take = (paths, fn) => {
     setErr('');
-    for (const p of paths) { const r = fn(p); if (r && r.error) { setErr(tr(r.error === 'backup.sourceOutside' ? 'backup.sheet.onlyHome' : r.error)); return; } }
+    for (const p of paths) { const r = fn(p); if (r && r.error) { setErr(tr(r.error)); return; } }
   };
   const addSources = (paths) => take(paths, (p) => {
     const r = sourceFor(p, home);
     if (!r || r.error) return r;
     if (r.rel === '') { setKind('home'); return null; }
     if (sources.length >= LIMITS.sources) return { error: 'backup.sheet.tooMany' };
-    setSources((l) => addSource(l, r.rel));
+    setSources((l) => (r.path ? addPlace(l, r.path) : addSource(l, r.rel)));
     return null;
   });
   const addOut = (paths) => take(paths, (p) => {
-    const r = exclusionFor(p, home);
+    const r = leaveOut(p, home, list);
     if (!r || r.error) return r;
     if (exclude.length >= LIMITS.excludes) return { error: 'backup.sheet.tooMany' };
     setExclude((l) => addExclusion(l, r.rel));
@@ -39,7 +41,7 @@ export function JobSheet({ st, cfg, vols, home, area, job, draft, covered, onPic
   });
   const outTyped = () => { if (typed.trim()) { addOut([typed]); setTyped(''); } };
   // what each destination had chosen, over the new sources: one left with nothing would copy nothing, or all of it
-  const left = (old?.dests || []).map((d) => ({ d, inc: keepMarks(d.include, list) }));
+  const left = (old?.dests || []).map((d) => ({ d, inc: keepMarks(d.include, list.map(relOf)) }));
   const go = () => {
     setErr('');
     if (!list.length) { setErr(tr('backup.sheet.noSource')); return; }
@@ -51,7 +53,7 @@ export function JobSheet({ st, cfg, vols, home, area, job, draft, covered, onPic
     }
     const none = left.find((x) => x.inc && !x.inc.length);
     if (none) { setErr(tr('backup.sheet.marksGone', { name: apart(destName(none.d.path, vols, home)) })); return; }
-    const fresh = list.filter((x) => !old.sources.includes(x)).map((path) => ({ path, source: true }));
+    const fresh = list.filter((x) => !old.sources.some((y) => relOf(y) === relOf(x))).map((x) => ({ path: isPlace(x) ? x.path : x, source: true }));
     s.save((c) => left.reduce((k, x) => (x.inc ? putDest(k, job, x.d.id, { include: x.inc }) : k),
       putJob(c, job, { sources: list, exclude, icon: kind === 'home' ? 'home' : old.icon === 'home' ? 'folder' : old.icon })), { job, asked: fresh, onDone });
   };
@@ -61,7 +63,9 @@ export function JobSheet({ st, cfg, vols, home, area, job, draft, covered, onPic
     onCancel();
   };
   const cols = twoColumns(area) ? 2 : 1;
-  const pick = (files) => onPick({ files, title: tr(files ? 'backup.sheet.pickFiles' : 'backup.sheet.pickFolder'), start: home, onPick: addSources });
+  const off = (x) => <Button final={false} label={tr('backup.remove')} onClick={() => setSources((l) => l.filter((y) => relOf(y) !== relOf(x)))} />;
+  const outside = () => onPick({ title: tr('backup.sheet.pickFolder'), start: vols.find((v) => v.fixed)?.path || '/', computer: true, onPick: addSources });
+  const pick = (files) => onPick({ computer: true, files, title: tr(files ? 'backup.sheet.pickFiles' : 'backup.sheet.pickFolder'), start: home, onPick: addSources });
   const kinds = old ? KINDS.filter(([k]) => k !== 'code') : KINDS;
   const chosen = old && kind === 'code' ? 'pick' : kind;
   return (
@@ -83,19 +87,21 @@ export function JobSheet({ st, cfg, vols, home, area, job, draft, covered, onPic
           ) : null}
           <View style={{ gap: 6 }}>
             <Caption>{tr('backup.sheet.what')}</Caption>
-            {kind === 'home' ? <Box>{[<Item key="h" icon={<JobGlyph icon="home" size={22} />} title={tr('backup.home')} detail={tr('backup.sheet.homeAll')} />]}</Box> : (
-              <Box>{[...sources.map((x) => <Item key={x} icon={<FolderGlyph />} title={apart(relName(x))} detail={tr('backup.sheet.inHome')} end={<Button final={false} label={tr('backup.remove')} onClick={() => setSources((l) => l.filter((y) => y !== x))} />} />),
-                <View key="+" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 8, paddingVertical: 8 }}>
-                  <LinkButton label={tr('backup.sheet.addFolder')} onClick={() => pick(false)} /><LinkButton label={tr('backup.sheet.addFiles')} onClick={() => pick(true)} />
-                </View>]}</Box>
-            )}
+            <Box>{[...(kind === 'home' ? [<Item key="h" icon={<JobGlyph icon="home" size={22} />} title={tr('backup.home')} detail={tr('backup.sheet.homeAll')} />]
+              : inHome.map((x) => <Item key={x} icon={<FolderGlyph />} title={apart(relName(x))} detail={tr('backup.sheet.inHome')} end={off(x)} />)),
+              ...places.map((x) => <Item key={`n${x.n}`} icon={x.file ? <FileGlyph color={th.textDim} /> : <FolderGlyph />} title={apart(placeName(x))} detail={onDisk(x.path, vols, home)} end={off(x)} />),
+              <View key="+" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 8, paddingVertical: 8 }}>
+                {kind === 'home' ? null : [<LinkButton key="d" label={tr('backup.sheet.addFolder')} onClick={() => pick(false)} />, <LinkButton key="f" label={tr('backup.sheet.addFiles')} onClick={() => pick(true)} />]}
+                <LinkButton label={tr('backup.sheet.addOutside')} onClick={outside} />
+              </View>]}</Box>
+            {places.length ? <Label dim size={12}>{tr('backup.sheet.outsideIs')}</Label> : null}
           </View>
         </View>
         <View style={{ gap: 14 }}>
           <View style={{ gap: 6 }}>
             <Caption>{tr('backup.sheet.not')}</Caption>
             <Box>{[...exclude.map((x) => <Row key={x} style={{ minHeight: 40, paddingHorizontal: 14, gap: 12 }}>
-              <FolderGlyph color="#8e8e93" size={17} /><Label one style={{ flex: 1, minWidth: 0 }}>{apart(relName(x))}</Label>
+              <FolderGlyph color="#8e8e93" size={17} /><Label one style={{ flex: 1, minWidth: 0 }}>{apart(relName(x, list))}</Label>
               <Button small final={false} label={tr('backup.remove')} onClick={() => setExclude((l) => l.filter((y) => y !== x))} /></Row>),
             <Row key="+" style={{ paddingHorizontal: 12, paddingVertical: 10, gap: 8 }}>
               <TextInput value={typed} onChange={(v) => { setTyped(v); setErr(''); }} placeholder={tr('backup.excludePlaceholder')} style={{ flex: 1, minWidth: 0 }} onSubmit={outTyped} />

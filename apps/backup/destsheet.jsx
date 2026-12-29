@@ -3,7 +3,7 @@
 // until it says yes the sheet stays open with everything as it was typed. draft: a new job (jobsheet.jsx) saved with it.
 import { View, Button, Segmented, TextInput, DenyView, usePassword, backup, formatBytes, t as tr } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { jobOf, statusOf, putJob, putDest, dropDest, takeBack, includeOf, keepMarks, parseAt, totalOf, LIMITS } from './model.js';
+import { jobOf, statusOf, putJob, putDest, dropDest, takeBack, includeOf, keepMarks, parseAt, totalOf, isPlace, relOf, LIMITS } from './model.js';
 import { Row, Label, Caption, Note, Box, Pick, LinkButton, Card, Columns, Sheet, BigButton, twoColumns, Working, FolderGlyph, DriveGlyph, useSave, jobName, destName, apart, errText, thrown, listOf } from './parts.jsx';
 import { NewPass, passProblem, sendPass } from './protect.jsx';
 import * as K from './keysmodel.js';
@@ -16,6 +16,7 @@ const NO_LINKS = ['vfat', 'exfat', 'msdos', 'ntfs', 'ntfs3', 'fuseblk'];
 export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, enc, beside, covered, onPick, onAsk, onKeys, onBack, onDone, onCancel }) {
   const owner = draft || jobOf(cfg, job) || { sources: [], exclude: [], dests: [], name: '' };
   const old = dest ? owner.dests.find((d) => d.id === dest) || null : null;
+  const rels = owner.sources.map(relOf);
   const kept = draft?.dest || old;                            // what was chosen already (the way back from the first sheet)
   const [path, setPath] = useState(kept?.path || beside?.path || '');
   const [other, setOther] = useState(kept && !vols.some((v) => v.path === kept.path) ? kept.path : beside && !vols.some((v) => v.path === beside.path) ? beside.path : '');
@@ -23,7 +24,7 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, enc, be
   const [every, setEvery] = useState(kept?.interval || 'daily');
   const [at, setAt] = useState(kept?.at || '');
   const [some, setSome] = useState(!!kept?.include);
-  const [marks, setMarks] = useState(kept?.include ? keepMarks(kept.include, owner.sources) : []);
+  const [marks, setMarks] = useState(kept?.include ? keepMarks(kept.include, rels) : []);
   const [secret, setSecret] = useState(!!enc);
   const a = usePassword(), b = usePassword();
   const keyed = backup.keys.available(), mine = K.ownSet(st);     // how encrypted backups open: with a key set. Without one yet, it is made first
@@ -34,8 +35,8 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, enc, be
   // A sheet goes on with it, or takes it back, and touches no other destination: not one with the same path either
   const made = useRef(draft?.made || null);
   const [shown, setShown] = useState([]);
-  const want = useMemo(() => [...new Set(some ? [...marks, ...shown] : owner.sources)], [some, marks, shown]);
-  const sizes = useSizes(home, want);
+  const want = useMemo(() => [...new Set(some ? [...marks, ...shown] : rels)], [some, marks, shown]);
+  const sizes = useSizes(home, want, owner.sources);
 
   const jobId = job || draft?.job || s.job || '';
   const live = jobOf(cfg, jobId);
@@ -54,7 +55,7 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, enc, be
     const set = (typeof made_ === 'string' && made_) || mine?.id || '';
     setErr('');
     const time = every === 'daily' || every === 'weekly' ? parseAt(at) : null;
-    const inc = some ? includeOf(marks, owner.sources) : null;
+    const inc = some ? includeOf(marks, rels) : null;
     const bad = !path ? tr('backup.sheet.noPlace') : taken(path) ? tr('backup.sheet.taken') : time === undefined ? tr('backup.sheet.badTime') : inc && !inc.length ? tr('backup.sheet.noMarks')
       : inc && inc.length > LIMITS.marks ? tr('backup.sheet.manyMarks') : secret && !keyed ? passProblem(a, b) : '';
     if (bad) { setErr(bad); return; }
@@ -68,7 +69,7 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, enc, be
     };
     s.save(change, {
       job: jobId && live ? jobId : '',
-      asked: [...(!old || old.path !== path ? [{ path, source: false }] : []), ...(draft ? draft.sources.map((x) => ({ path: x, source: true })) : [])],
+      asked: [...(!old || old.path !== path ? [{ path, source: false }] : []), ...(draft ? draft.sources.map((x) => ({ path: isPlace(x) ? x.path : x, source: true })) : [])],
       onMade: (m) => { if (!old && (m.dest || m.newJob)) made.current = { ...m, newJob: m.newJob || !!made.current?.newJob }; },
       onDone: (id) => {
         if (!secret || old || keyed) { onDone(draft ? id : ''); return; }
@@ -93,7 +94,7 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, enc, be
   const pieces = old ? K.hasKeys(old, statusOf(st, job, dest)) : secret && keyed;      // what didn't change isn't copied again, whatever the disk's format
   const format = (v) => [NO_LINKS.includes(v.fs) && !pieces ? tr('backup.sheet.noLinks') : '', v.fs === 'exfat' ? tr('backup.sheet.exfat') : ''].filter(Boolean).join('\n') || null;
   const vol = vols.find((v) => path === v.path || path.startsWith(`${v.path}/`));
-  const total = totalOf(some ? marks : owner.sources, sizes);
+  const total = totalOf(some ? marks : rels, sizes);
   const free = vol?.free;
   const fits = total && free > 0 ? (total.size > free ? 'no' : total.more ? '' : 'yes') : '';
   const wide = twoColumns(area);
@@ -110,14 +111,14 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, enc, be
       <Caption>{tr('backup.sheet.where')}</Caption>
       <Box>{[...vols.map((v) => (
         <Pick key={v.path} disabled={taken(v.path)} on={path === v.path} onClick={() => { setErr(''); setPath(v.path); }} icon={<DriveGlyph />} title={v.name || v.path}
-          detail={taken(v.path) ? tr('backup.sheet.taken') : tr('backup.free', { free: formatBytes(v.free || 0), total: formatBytes(v.total || 0) })}
+          detail={taken(v.path) ? tr('backup.sheet.taken') : [tr('backup.free', { free: formatBytes(v.free || 0), total: formatBytes(v.total || 0) }), v.fixed ? tr('backup.sheet.fixed') : ''].filter(Boolean).join(' · ')}
           warn={v.homeDisk ? tr('backup.sheet.sameDisk') : format(v)} />
       )),
       other ? <Pick key={other} on={path === other} onClick={() => { setErr(''); setPath(other); }} icon={<FolderGlyph />} title={apart(destName(other, vols, home))} detail={apart(other)} /> : null,
       !vols.length && !other ? <Row key="0" style={{ minHeight: 44, paddingHorizontal: 14 }}><Label dim size={12}>{tr('backup.sheet.noDisks')}</Label></Row> : null,
       typing === null ? (
         <View key="+" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 8 }}>
-          <LinkButton label={tr('backup.sheet.otherFolder')} onClick={() => onPick({ title: tr('backup.pickDest'), start: path || '', onPick: ([p]) => usePath(p) })} />
+          <LinkButton label={tr('backup.sheet.otherFolder')} onClick={() => onPick({ title: tr('backup.pickDest'), start: path || '', computer: true, onPick: ([p]) => usePath(p) })} />
           <LinkButton label={tr('backup.typePath')} onClick={() => setTyping('')} />
         </View>
       ) : (
@@ -126,6 +127,7 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, enc, be
           <Button final={false} label={tr('backup.sheet.usePath')} onClick={() => typing.trim() && usePath(typing.trim())} />
         </Row>
       )]}</Box>
+      {vol?.fixed && (!old || path !== old.path) ? <Note tone="busy">{tr('backup.sheet.onlyOurs')}</Note> : null}
       {near ? <Note tone="busy">{tr('backup.keys.rescue.beside', { name: apart(near.name) })}</Note> : null}
       {old && path !== old.path ? <Note tone="warn">{tr('backup.sheet.moved', { name: apart(destName(old.path, vols, home)) })}</Note> : null}
     </View>

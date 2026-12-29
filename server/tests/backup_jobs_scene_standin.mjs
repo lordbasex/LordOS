@@ -18,7 +18,11 @@ export function shifted(st, by) {
 
 // what server/src/backup/jobs.c bkj_parse asks of a configure: every field (only id, version and icon may be missing)
 const relOk = (s) => typeof s === 'string' && !s.startsWith('/') && !s.endsWith('/') && !s.split('/').some((p, i, l) => p === '..' || p === '.' || (!p && l.length > 1));
-const inside = (p, d) => d === '' || p === d || p.startsWith(`${d}/`);
+const inside = (p, d) => p === d || (d === '' ? !p.startsWith('.lordos-places/') : p.startsWith(`${d}/`));
+// a source on another disk (17.1): { n, path, empty }, and what is in it ".lordos-places/<n>/…"
+const isPlace = (s) => !!s && typeof s === 'object';
+const relOf = (s) => (isPlace(s) ? `.lordos-places/${s.n}` : s);
+const srcOk = (s) => (isPlace(s) ? Number.isInteger(s.n) && s.n > 0 && typeof s.path === 'string' && s.path[0] === '/' && relOk(s.path.slice(1)) : relOk(s));
 export function wireCheck(c) {
   const no = (code) => { throw new Error(`backup.${code}`); };
   const id = (o) => { if ('id' in o && !/^[0-9a-f]{8}$/.test(o.id)) no('badConfig'); };
@@ -31,7 +35,7 @@ export function wireCheck(c) {
     const src = [...j.sources, ...(j.pending || [])];
     if (!src.length) no('badConfig');
     if (src.length > 64 || j.dests.length > 8) no('tooManyJobs');
-    if (!src.every(relOk)) no('badPath');
+    if (!src.every(srcOk)) no('badPath');
     if (j.exclude.length > 56) no('tooManyExclusions');
     if (!j.exclude.every((x) => relOk(x) && x)) no('badExclusion');
     for (const d of j.dests) {
@@ -44,7 +48,7 @@ export function wireCheck(c) {
       if (d.include === null) continue;
       if (!Array.isArray(d.include) || (!d.include.length && !d.id)) no('badConfig');
       if (d.include.length > 256) no('tooManyJobs');
-      if (!d.include.every((m) => relOk(m) && src.some((s) => inside(m, s)))) no('badPath');
+      if (!d.include.every((m) => relOk(m) && src.some((s) => inside(m, relOf(s))))) no('badPath');
     }
   }
 }
@@ -89,7 +93,13 @@ export function makeBackup(cases, name, { push = () => {}, now = FIXTURE_NOW, fi
         if (j.id !== '00000000' && !String(j.name || '').trim()) throw new Error('backup.badName');
         if (new Set(j.dests.map((d) => `${d.path}${d.keys ? '.v2' : ''}`)).size !== j.dests.length) throw new Error('backup.destTwice');
         j.id = j.id || id();
-        for (const s of j.sources) if (!was || !was.sources.includes(s)) choices.push({ job: j.id, path: s, source: true, pending: true, ok: false, error: '' });
+        // one of another disk that is new gets its number here, and what was said of it goes with it
+        for (const s of j.sources.filter((x) => isPlace(x) && x.n < 1e6)) {
+          const from = relOf(s); s.n = 1000000 + ++n;
+          const to = (l) => l && l.map((x) => (inside(x, from) ? relOf(s) + x.slice(from.length) : x));
+          j.exclude = to(j.exclude); for (const d of j.dests) d.include = to(d.include);
+        }
+        for (const s of j.sources) if (!was || !was.sources.some((x) => relOf(x) === relOf(s))) choices.push({ job: j.id, path: isPlace(s) ? s.path : s, source: true, pending: true, ok: false, error: '' });
         for (const d of j.dests) { const w = was?.dests.find((x) => x.id === d.id); d.id = d.id || id(); if (!w || w.path !== d.path || w.folder !== d.folder) { d.pending = true; choices.push({ job: j.id, path: d.path, source: false, pending: true, ok: false, error: '' }); } }
       }
       undo = copy(old);
@@ -118,7 +128,7 @@ export function makeBackup(cases, name, { push = () => {}, now = FIXTURE_NOW, fi
     answer: (refuse = () => '') => {
       const ch = st.choices.map((c) => { const e = c.pending ? refuse(c.path) : c.error; return c.pending ? { ...c, pending: false, ok: !e, error: e } : c; });
       const gone = (j, p, source) => ch.some((c) => c.job === j && c.path === p && c.source === source && !c.ok);
-      cfg = { ...cfg, jobs: cfg.jobs.map((j) => ({ ...j, sources: j.sources.filter((s) => !gone(j.id, s, true)), dests: j.dests.map((d) => (gone(j.id, d.path, false) && undo?.jobs.flatMap((x) => x.dests).find((x) => x.id === d.id && x.path === d.path)) || d).filter((d) => !d.pending || !gone(j.id, d.path, false)).map(({ pending, ...d }) => d) })).filter((j) => j.sources.length) };
+      cfg = { ...cfg, jobs: cfg.jobs.map((j) => ({ ...j, sources: j.sources.filter((s) => !gone(j.id, isPlace(s) ? s.path : s, true)), dests: j.dests.map((d) => (gone(j.id, d.path, false) && undo?.jobs.flatMap((x) => x.dests).find((x) => x.id === d.id && x.path === d.path)) || d).filter((d) => !d.pending || !gone(j.id, d.path, false)).map(({ pending, ...d }) => d) })).filter((j) => j.sources.length) };
       st = { ...st, choices: ch, jobs: cfg.jobs.map((j) => ({ id: j.id, dests: j.dests.map((d) => { const x = st.jobs.flatMap((y) => y.dests).find((y) => y.id === d.id); return x.checking && ch.some((c) => c.path === d.path) ? has(d) : x; }) })) };
       st.found = (st.found || []).filter((f) => !cfg.jobs.some((j) => j.dests.some((d) => d.folder === f.folder)));
       push(copy(st));

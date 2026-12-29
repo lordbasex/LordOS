@@ -3,12 +3,12 @@
 // model.js destView.
 import { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Button, Dropdown, MenuButton, ProgressBar, LockGlyph, useTheme, backup, formatBytes, formatDate, formatNumber, t as tr } from '@lordos/sdk';
-import { destView, isCopying, phaseOf, onlyRestores, statusOf, jobRisk, openSafes, wrongFiles, needsSetup, asksPlain, foundAt, foundFirst, dropJob, takesNoMore, LIMITS } from './model.js';
+import { destView, isCopying, phaseOf, onlyRestores, statusOf, jobRisk, openSafes, wrongFiles, needsSetup, asksPlain, foundAt, foundFirst, dropJob, takesNoMore, isPlace, relOf, placeName, placesLeft, placeTrouble, addPlace, putJob, jobOf, LIMITS } from './model.js';
 import * as K from './keysmodel.js';
 import { modeLine } from './keys.jsx';
 import {
-  Row, Label, Caption, Dot, Badge, Note, Box, Item, LinkButton, Columns, JobGlyph, FolderGlyph, DriveGlyph, tint, when, lastWas, cap, apart, errText, thrown, count, listOf,
-  jobName, relName, destName, destTitle, schedule, lineOf, nowSec,
+  Row, Label, Caption, Dot, Badge, Note, Box, Item, LinkButton, Columns, JobGlyph, FolderGlyph, FileGlyph, DriveGlyph, tint, when, lastWas, cap, apart, errText, thrown, count, listOf,
+  jobName, relName, onDisk, destName, destTitle, schedule, lineOf, nowSec,
 } from './parts.jsx';
 
 const idTime = (id) => {
@@ -25,7 +25,7 @@ function JobCard({ job, st, vols, home, on, onClick }) {
       style={{ borderRadius: th.groupRadius, padding: 12, gap: 7, backgroundColor: on ? tint(th, 0.26) : th.mode === 'dark' ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.035)', border: `1px solid ${on ? th.accent : 'transparent'}` }}>
       <Row style={{ gap: 9 }}><JobGlyph icon={job.icon} /><Label size={14} weight={600} one style={{ flex: 1, minWidth: 0 }}>{jobName(job)}</Label></Row>
       {job.dests.map((c) => {
-        const d = statusOf(st, job.id, c.id), v = destView(c, d, st, nowSec());
+        const d = statusOf(st, job.id, c.id), v = destView({ ...c, job }, d, st, nowSec());
         return <Row key={c.id} style={{ gap: 8 }}><Dot tone={v.tone} /><Label size={12} one={v.key !== 'stopped'} style={{ flex: 1, minWidth: 0 }}>{tr('backup.line.of', { name: apart(destTitle(job, c, vols, home)), what: lineOf(v, d) })}</Label></Row>;
       })}
       {risk === 'none' || risk === 'one' ? <Row style={{ gap: 8 }}><Dot tone="off" /><Label dim size={12} one style={{ flex: 1, minWidth: 0 }}>{tr(`backup.risk.${risk}Line`)}</Label></Row> : null}
@@ -68,12 +68,20 @@ function Now({ d, v }) {
   );
 }
 
+// What the last backup of a destination has of a folder that it didn't copy, and since when
+function placeNote(p) {
+  const name = apart(placeName(p.source)), at = p.copied ? when(p.copied) : '';
+  const why = p.why === 'refused' ? tr('backup.place.refused', { name, error: errText(p.error) }) : tr(`backup.place.${p.why === 'empty' ? 'emptied' : p.why}`, { name });
+  return `${why} ${tr(`backup.place.${(p.state === 'kept' || p.state === 'left') && !at ? 'part' : p.state}`, { when: at })}`;
+}
+
 function DestCard({ job, c, st, vols, home, onSheet, act }) {
   const th = useTheme();
-  const d = statusOf(st, job.id, c.id), v = destView(c, d, st, nowSec()), at = { job: job.id, dest: c.id };
+  const d = statusOf(st, job.id, c.id), v = destView({ ...c, job }, d, st, nowSec()), at = { job: job.id, dest: c.id };
   const vol = vols.find((x) => c.path === x.path || c.path.startsWith(`${x.path}/`));
   const name = destTitle(job, c, vols, home), last = d?.last, bad = wrongFiles(d?.check), stopping = phaseOf(d) === 'stopping',
     going = d && ((['running', 'paused'].includes(d.state) && !!d.progress) || stopping);
+  const less = last?.ok === 1 && last.when > (d.lastOk || 0) && placesLeft(d, job).length > 0;       // the last one lacks something that isn't there now
   const kind = vol?.external ? tr('backup.card.external') : '';
   const room = d?.available && d.total > 0 ? tr('backup.card.free', { free: formatBytes(d.free) }) : '';
   const notes = [];
@@ -87,10 +95,13 @@ function DestCard({ job, c, st, vols, home, onSheet, act }) {
   const see = () => onSheet({ kind: 'found', job: job.id, dest: c.id });
   if (first) add('busy', tr('backup.found.note'), tr('backup.found.title', { name: apart(name) }), <Button small final={false} label={tr('backup.found.see')} onClick={see} />);
   if (v.key === 'away') add(v.tone === 'warn' ? 'warn' : 'busy', tr(c.interval === 'manual' || st.off ? 'backup.card.awayManual' : 'backup.card.away'));
+  if (v.key === 'nosource') add('warn', tr('backup.card.nosource'));
   if (v.key === 'late') add('warn', tr('backup.card.late'));
   if (d?.sameDisk) add('warn', tr('backup.card.sameDisk'));
   if (last?.when && !going) {
-    if ((last.missing || []).length) add('warn', tr('backup.card.missing', { list: listOf(last.missing.map((m) => apart(relName(m)))) }));
+    for (const p of placesLeft(d, job)) add('warn', placeNote(p));
+    for (const m of last.machinesStarted || []) add('warn', tr('backup.place.machine', { name: apart(m) }));
+    if ((last.missing || []).length) add('warn', tr('backup.card.missing', { list: listOf(last.missing.map((m) => apart(relName(m, job.sources)))) }));
     if (last.errors > 0 && v.key !== 'failed') add('warn', count('backup.card.errors', last.errors));
     if (last.machinesBusy > 0) add('busy', tr('backup.machinesBusy', { count: last.machinesBusy }));
     for (const s of openSafes(last)) add('warn', tr(s.key, { name: apart(s.name), when: s.copied ? when(s.copied) : '' }));
@@ -107,19 +118,20 @@ function DestCard({ job, c, st, vols, home, onSheet, act }) {
   return (
     <View style={{ flex: 1, borderRadius: th.groupRadius, padding: 16, gap: 8, backgroundColor: th.mode === 'dark' ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.028)', border: `1px solid ${th.separator}` }}>
       <Row style={{ gap: 12, marginBottom: 2 }}>
-        {vol || /^\/(run\/)?media\//.test(c.path) ? <DriveGlyph on={!!d?.available} /> : <FolderGlyph />}
+        {vol || c.uuid || /^\/(run\/)?media\//.test(c.path) ? <DriveGlyph on={!!d?.available} /> : <FolderGlyph />}
         <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
           <Label weight={600} one>{name}</Label>
           {room || kind ? <Label dim size={12} one>{[room, kind].filter(Boolean).join(' · ')}</Label> : null}
         </View>
         <Badge tone={v.tone}>{tr(`backup.state.${v.key}`)}</Badge>
       </Row>
-      <Field name={tr('backup.card.what')} strong>{c.include && !c.include.length ? tr('backup.sheet.noneYet') : c.include ? tr('backup.card.some', { list: listOf(c.include.map((x) => apart(relName(x))), 2) }) : tr('backup.card.all')}</Field>
+      <Field name={tr('backup.card.what')} strong>{c.include && !c.include.length ? tr('backup.sheet.noneYet') : c.include ? tr('backup.card.some', { list: listOf(c.include.map((x) => apart(relName(x, job.sources))), 2) }) : tr('backup.card.all')}</Field>
       <Field name={tr('backup.card.every')} strong>{schedule(c)}</Field>
       {going ? (
         <Now d={d} v={v} />
       ) : null}
-      {d ? <Field name={tr('backup.card.last')}>{d.lastOk ? cap(when(d.lastOk)) + (last?.ok && last.when === d.lastOk ? ` · ${tr('backup.card.new', { size: formatBytes(last.bytes) })}` : '') : tr('backup.card.noneYet')}</Field> : null}
+      {less ? <Field name={tr('backup.card.last')}>{tr('backup.card.incomplete', { when: cap(when(last.when)) })}</Field> : null}
+      {d ? <Field name={tr(less ? 'backup.card.lastFull' : 'backup.card.last')}>{d.lastOk ? cap(when(d.lastOk)) + (last?.ok && last.when === d.lastOk ? ` · ${tr('backup.card.new', { size: formatBytes(last.bytes) })}` : '') : tr('backup.card.noneYet')}</Field> : null}
       {d?.next > nowSec() && c.interval !== 'manual' && !going && !st.off ? <Field name={tr('backup.card.next')}>{cap(when(d.next))}</Field> : null}
       {d?.count > 0 ? <Field name={tr('backup.card.versions')}>{d.oldest ? tr('backup.card.since', { count: formatNumber(d.count, 0), when: formatDate(new Date(d.oldest * 1000), 'short') }) : formatNumber(d.count, 0)}</Field> : null}
       <Field name={tr('backup.card.encrypted')}>{keyed ? (set ? tr('backup.keys.card.yes', { how: modeLine(set.mode) }) : tr('backup.checking')) : enc && !plain ? tr(needsSetup(c, d) ? 'backup.card.encSetup' : 'backup.card.encYes') : d?.checking ? tr('backup.checking') : tr('backup.card.encNo')}</Field>
@@ -168,7 +180,7 @@ function OnlyPage({ job, st, vols, home, onAsk, onBeside, onRestore }) {
       </Row>
       <Note tone="busy" title={tr('backup.state.only')}>{tr('backup.keys.rescue.only')}</Note>
       <Box>{job.dests.map((c) => {
-        const d = statusOf(st, job.id, c.id), v = destView(c, d, st, nowSec());
+        const d = statusOf(st, job.id, c.id), v = destView({ ...c, job }, d, st, nowSec());
         return <Item key={c.id} icon={<DriveGlyph on={!!d?.available} />} title={apart(destName(c.path, vols, home))}
           detail={[v.key === 'only' ? '' : lineOf(v, d), d?.count > 0 ? count('backup.count', d.count) : '', d?.lastOk ? lastWas(d.lastOk) : ''].filter(Boolean).join(' · ')}
           end={<Button final={false} primary label={tr('backup.keys.rescue.see')} onClick={() => onRestore(job.id)} />} />;
@@ -178,19 +190,37 @@ function OnlyPage({ job, st, vols, home, onAsk, onBeside, onRestore }) {
   );
 }
 
-function JobPage({ job, cfg, st, vols, home, cols, onSheet, onAsk, onError }) {
+function JobPage({ job, cfg, st, vols, home, cols, onSheet, onAsk, onPick, onError }) {
+  const th = useTheme();
   const act = (fn) => { onError(''); try { fn(); } catch (e) { onError(thrown(e)); } };
   const whole = job.sources.includes(''), risk = jobRisk(job, st);
   const files = Math.max(0, ...job.dests.filter((c) => !c.include).map((c) => { const l = statusOf(st, job.id, c.id)?.last; return l?.when && l.ok === 1 ? l.files : 0; }));
-  const out = job.exclude.length ? tr('backup.source.without', { list: listOf(job.exclude.map((x) => apart(relName(x)))) }) : whole ? tr('backup.source.noCache') : '';
+  const out = job.exclude.length ? tr('backup.source.without', { list: listOf(job.exclude.map((x) => apart(relName(x, job.sources)))) }) : whole ? tr('backup.source.noCache') : '';
   const edit = <Button final={false} label={tr('backup.change')} onClick={() => onSheet({ kind: 'job', job: job.id })} />;
   const full = job.dests.length >= LIMITS.dests;
   const ask = () => onAsk({ title: tr('backup.removeJob.title', { name: apart(jobName(job)) }), detail: tr('backup.removeJob.body'), ok: tr('backup.removeJob.ok'), run: () => backup.configure(dropJob(backup.config({ jobs: true }), job.id)) });
+  const trouble = placeTrouble(job, st), places = job.sources.filter(isPlace), inHome = job.sources.filter((x) => !isPlace(x));
+  const badge = (n) => { const p = trouble.get(n); return p ? <Badge tone="warn">{tr(`backup.place.badge.${p.why === 'lost' ? 'away' : p.why}`)}</Badge> : null; };
+  const place = (x, i) => <Item key={`n${x.n}`} icon={x.file ? <FileGlyph color={th.textDim} /> : <FolderGlyph />} title={apart(placeName(x))} detail={onDisk(x.path, vols, home)} end={i ? badge(x.n) : <Row>{badge(x.n)}{edit}</Row>} />;
+  const waits = (job.pending || []).map((x) => <Item key={`p${relOf(x)}`} icon={<FolderGlyph color="#8e8e93" />} title={apart(isPlace(x) ? placeName(x) : relName(x))} detail={tr('backup.source.checking')} />);
   const rows = whole
-    ? [<Item key="home" icon={<JobGlyph icon="home" size={22} />} title={tr('backup.home')} detail={[files ? count('backup.source.files', files) : '', out].filter(Boolean).join(' · ')} end={edit} />]
-    : [...job.sources.map((s, i) => <Item key={s} icon={<FolderGlyph />} title={apart(relName(s))} detail={i ? '' : [files ? count('backup.source.filesAll', files) : '', out].filter(Boolean).join(' · ')} end={i ? null : edit} />),
-      ...(job.pending || []).map((s) => <Item key={`p${s}`} icon={<FolderGlyph color="#8e8e93" />} title={apart(relName(s))} detail={tr('backup.source.checking')} />),
+    ? [<Item key="home" icon={<JobGlyph icon="home" size={22} />} title={tr('backup.home')} detail={[files && !places.length ? count('backup.source.files', files) : '', out].filter(Boolean).join(' · ')} end={edit} />, ...places.map((x) => place(x, 1)), ...waits]
+    : [...inHome.map((s, i) => <Item key={s} icon={<FolderGlyph />} title={apart(relName(s))} detail={i ? '' : [files ? count('backup.source.filesAll', files) : '', out].filter(Boolean).join(' · ')} end={i ? null : edit} />),
+      ...places.map((x, i) => place(x, inHome.length + i)), ...waits,
       <View key="+" style={{ paddingHorizontal: 8, paddingVertical: 8, flexDirection: 'row' }}><LinkButton label={tr('backup.sheet.addFolder')} onClick={() => onSheet({ kind: 'job', job: job.id })} /></View>];
+  // A folder that had files and has none now: only the person knows whether that is right (17.4)
+  const change = (fn) => act(() => { const c = backup.config({ jobs: true }), j = jobOf(c, job.id); backup.configure(putJob(c, job.id, { sources: fn(j.sources) })); });
+  const asks = places.filter((x) => trouble.get(x.n)?.why === 'empty').map((x) => {
+    const less = (l) => l.filter((y) => relOf(y) !== relOf(x)), p = trouble.get(x.n);
+    return (
+      <Note key={x.n} tone="warn" title={tr('backup.place.ask', { name: apart(placeName(x)) })} action={[
+        <Button key="m" small final={false} label={tr('backup.place.moved')} onClick={() => onPick({ title: tr('backup.sheet.pickFolder'), start: x.path, computer: true, onPick: ([to]) => change((l) => addPlace(less(l), to)) })} />,
+        <Button key="e" small final label={tr('backup.place.right')} onClick={() => change((l) => l.map((y) => (relOf(y) === relOf(x) ? { ...y, empty: true } : y)))} />,
+        job.sources.length > 1 ? <Button key="r" small final={false} label={tr('backup.place.remove')} onClick={() => change(less)} /> : null]}>
+        {tr('backup.place.askIs', { when: when(p.copied) })}
+      </Note>
+    );
+  });
   return (
     <View style={{ gap: 18 }}>
       <Row style={{ gap: 10 }}>
@@ -200,7 +230,7 @@ function JobPage({ job, cfg, st, vols, home, cols, onSheet, onAsk, onError }) {
         <Button final label={tr('backup.nowJob')} disabled={!job.dests.length} onClick={() => act(() => backup.runNow({ job: job.id }))} />
         <MenuButton title={tr('backup.more')} items={[{ label: tr('backup.removeJob.menu'), destructive: true, final: false, onClick: ask }]} />
       </Row>
-      <View style={{ gap: 7 }}><Caption>{tr('backup.source.title')}</Caption><Box>{rows}</Box></View>
+      <View style={{ gap: 7 }}><Caption>{tr('backup.source.title')}</Caption><Box>{rows}</Box>{asks}</View>
       <View style={{ gap: 7 }}>
         <Caption>{tr('backup.dests.title')}</Caption>
         {job.dests.length ? <Columns cols={cols}>{job.dests.map((c) => <DestCard key={c.id} job={job} c={c} st={st} vols={vols} home={home} onSheet={onSheet} act={act} />)}</Columns>
@@ -216,7 +246,7 @@ function JobPage({ job, cfg, st, vols, home, cols, onSheet, onAsk, onError }) {
   );
 }
 
-export function Jobs({ st, cfg, vols, home, width, job, onChoose, onSheet, onAsk, onError, onBeside, onRestore, icon }) {
+export function Jobs({ st, cfg, vols, home, width, job, onChoose, onSheet, onAsk, onPick, onError, onBeside, onRestore, icon }) {
   const th = useTheme();
   const small = width < 760, side = width >= 1080 ? 300 : 260, room = (small ? width : width - side) - (small ? 28 : 48);
   const full = cfg.jobs.length >= LIMITS.jobs;
@@ -231,7 +261,7 @@ export function Jobs({ st, cfg, vols, home, width, job, onChoose, onSheet, onAsk
   const page = (
     <ScrollView resetKey={job.id} style={{ flex: 1, minWidth: 0 }}>
       <View style={{ paddingHorizontal: small ? 14 : 24, paddingVertical: 18 }}>
-        {onlyRestores(job) ? <OnlyPage job={job} st={st} vols={vols} home={home} onAsk={onAsk} onBeside={onBeside} onRestore={onRestore} /> : <JobPage job={job} cfg={cfg} st={st} vols={vols} home={home} cols={room >= 620 ? 2 : 1} onSheet={onSheet} onAsk={onAsk} onError={onError} />}
+        {onlyRestores(job) ? <OnlyPage job={job} st={st} vols={vols} home={home} onAsk={onAsk} onBeside={onBeside} onRestore={onRestore} /> : <JobPage job={job} cfg={cfg} st={st} vols={vols} home={home} cols={room >= 620 ? 2 : 1} onSheet={onSheet} onAsk={onAsk} onPick={onPick} onError={onError} />}
       </View>
     </ScrollView>
   );
