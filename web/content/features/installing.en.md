@@ -32,7 +32,7 @@ Also since 0.8.10.1, disks partitioned with **cfdisk, fdisk or sfdisk** are acce
 
 Some computers have a 64-bit processor and a 32-bit EFI, the firmware that starts them: eleven Intel Macs from 2006 to 2008 (iMac5,1, 5,2 and 6,1, MacBook2,1, MacBookPro2,1 and 2,2, MacPro1,1 and 2,1, Macmini2,1, MacBookAir1,1 and Xserve1,1) and some PCs and tablets. The current ISO doesn't start on them.
 
-In the next version, the ISO also carries GRUB's 32-bit loader, which starts the same 64-bit LordOS, and the installer puts that loader on those computers and keeps it up to date. On every other computer, nothing changes. **This is not a 32-bit version:** LordOS needs a 64-bit processor, and there isn't and won't be one for 32-bit processors or programs of its own for them.
+In the next version, the ISO also carries GRUB's 32-bit loader, which starts the same 64-bit LordOS, and the installer puts that loader on those computers and keeps it up to date. If you install beside another system whose startup files are already where that firmware looks, the installer leaves them alone and tells you first that LordOS may not start by itself. On every other computer, nothing changes. **This is not a 32-bit version:** LordOS needs a 64-bit processor, and there isn't and won't be one for 32-bit processors or programs of its own for them.
 
 It was tried in virtual machines, not on a real one of these computers yet. If you have one, [the guide for owners](https://github.com/lordbasex/LordOS/blob/main/docs/ISO.md) says how to try it from a USB stick and what to tell us.
 

@@ -32,7 +32,7 @@ Também desde a 0.8.10.1 são aceitos os discos particionados com **cfdisk, fdis
 
 Alguns computadores têm um processador de 64 bits e um EFI de 32 bits, o firmware que os inicia: onze Macs com Intel de 2006 a 2008 (iMac5,1, 5,2 e 6,1, MacBook2,1, MacBookPro2,1 e 2,2, MacPro1,1 e 2,1, Macmini2,1, MacBookAir1,1 e Xserve1,1) e alguns PCs e tablets. A ISO atual não inicia neles.
 
-Na próxima versão, a ISO também traz o carregador de 32 bits do GRUB, que inicia o mesmo LordOS de 64 bits, e o instalador coloca esse carregador nesses computadores e o mantém atualizado. Em todos os outros nada muda. **Não é uma versão de 32 bits:** o LordOS precisa de um processador de 64 bits, e não há nem haverá uma para processadores de 32 bits, nem programas próprios de 32 bits.
+Na próxima versão, a ISO também traz o carregador de 32 bits do GRUB, que inicia o mesmo LordOS de 64 bits, e o instalador coloca esse carregador nesses computadores e o mantém atualizado. Se você instalar ao lado de outro sistema que já tem os arquivos de inicialização onde esse firmware procura, o instalador não mexe neles e avisa antes que o LordOS talvez não inicie sozinho. Em todos os outros nada muda. **Não é uma versão de 32 bits:** o LordOS precisa de um processador de 64 bits, e não há nem haverá uma para processadores de 32 bits, nem programas próprios de 32 bits.
 
 Foi testado em máquinas virtuais, ainda não num desses computadores de verdade. Se você tem um, [o guia para donos](https://github.com/lordbasex/LordOS/blob/main/docs/ISO.md) (em inglês) diz como testar a partir de um pendrive e o que nos contar.
 

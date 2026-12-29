@@ -668,8 +668,7 @@ In development, not in a release yet. **Tested in virtual machines only, not on 
 
 **This is not support for 32-bit computers.** LordOS needs a 64-bit processor and has no 32-bit version, and none of its own programs is
 32-bit. Some computers have a 64-bit processor whose firmware (EFI) is 32-bit, and that firmware starts only a 32-bit loader. The ISO
-carries one more file for them: GRUB's 32-bit EFI loader, from Debian. It starts the same 64-bit kernel and the same 64-bit system as on any
-other computer.
+also carries that loader, GRUB's from Debian. It starts the same 64-bit kernel and the same 64-bit system as on any other computer.
 
 | Computer | Year |
 |---|---|
@@ -695,21 +694,33 @@ doesn't start on them and won't.
 | On the EFI partition | `EFI/BOOT/BOOTIA32.EFI`, and `EFI/LordOS/grubia32.efi` when installing beside another system | `BOOTX64.EFI`, `grubx64.efi` |
 | GRUB's package | `grub-efi-ia32`, with `grub-efi-ia32-bin` and `grub-efi-ia32-unsigned`, installed with `dpkg` from the ISO's folder `/usr/lib/lordos/installer/grub` | `grub-pc` or `grub-efi-amd64`, as always; the three files stay on the ISO and aren't installed |
 | GRUB's picture, beside another system | GRUB's own choice of driver: the EFI of these Macs has UGA, and GOP alone would leave no picture | only the firmware's GOP (`GRUB_VIDEO_BACKEND=efi_gop`), as always |
-| A failing `efibootmgr` | goes on when our loader is also in `EFI/BOOT`, which starts by itself | stops the install, as always |
+| A failing `efibootmgr` | goes on when this install's loader is also in `EFI/BOOT`, which starts by itself | stops the install, as always |
+| `EFI/BOOT` already there, beside another system | an earlier LordOS's marked copy is brought up to date; another system's isn't touched, and the installer says that LordOS may not start (below) | not touched, as always |
+| The three packages missing from the ISO | the install is refused before anything is written, and says so | not looked for |
 
 - **The kernel:** `CONFIG_EFI_MIXED=y` in Debian's 6.12 and in the backports kernel, so the 64-bit kernel answers a 32-bit EFI. The menu is the same.
+- **What is on the ISO:** besides `EFI/BOOT/BOOTX64.EFI`, as always, `grub-mkrescue` writes `EFI/BOOT/BOOTIA32.EFI` and a second copy of it,
+  `EFI/BOOT/boot.efi`, both in the ISO and on its EFI partition, and GRUB's 32-bit modules in `/boot/grub/i386-efi`. The three packages below
+  are inside the system's image. Read in the finished test ISO.
+- **`EFI/BOOT` beside another system:** this firmware may start only what is there, whatever its entries say. When the EFI partition you keep
+  already has another system's, LordOS leaves it alone, as everywhere, and the summary says before anything is written that this computer
+  may not start LordOS by itself. The last page says it again, and also when the copy itself couldn't be written. The other system keeps starting.
 - **Updates:** GRUB's package is an ordinary one, so its updates run `grub-install` for the right target, and a new kernel only runs
-  `update-grub`. The package engine never removes `grub-efi-ia32` because another package conflicts with it: a program that brings in
-  `grub-efi-amd64` is refused on these computers, instead of leaving them without a loader. Removing it by its own name still works. `apt` in a
-  terminal follows Debian's rules, not these.
+  `update-grub`. While the firmware is a 32-bit EFI, LordOS's package engine doesn't take `grub-efi-ia32` out for another package: not for one that
+  conflicts with it, such as `grub-efi-amd64`, not for a `.deb` file you open, and not as an unused dependency. The loader on the disk would
+  stay, but it would get no more updates. An update that can't go in beside it waits, and the others go in. Removing it by its own name still
+  works; removing what it depends on is refused. `apt` and `dpkg` in a terminal follow Debian's rules, not these. On a computer with any other
+  firmware it is a package like the rest.
 - **Secure Boot** is off, as for all of LordOS. Debian signs no 32-bit loader for this architecture.
 - **The ISO grows** by about 4.8 MB (0.3 %): 2.7 MB of loader and modules, and 2.1 MB for the three packages.
-- **Code:** `fp_efi32` (`server/src/install/freepart.c`), `grub_efi` and `install_grub_ia32` (`install.c`), `server/src/pkg/efifallback.c`,
-  `keeps_ia32_boot` (`server/src/pkg/resolve.c`), `tools/iso/build.sh`.
+- **Code:** `server/src/pkg/efi32.h` (the one place that reads the firmware's size), `grub_efi`, `efi_boot` and `boot_entry_needed`
+  (`server/src/install/install.c`), `server/src/pkg/efifallback.c`, `keeps_ia32_boot`, `ia32_boot_holds` and `plan_file_hits_ia32_boot`
+  (`server/src/pkg/resolve.c`), `tools/iso/build.sh`, `mkrescue-xorriso.sh` and `check-loaders.sh`.
 
 **64-bit Macs start the same file as before.** With both loaders, `grub-mkrescue` would replace the ISO's `System/Library/CoreServices/boot.efi`
-by a file that holds both. `tools/iso/mkrescue-xorriso.sh` puts the plain 64-bit loader back there, as in every earlier ISO. The 32-bit Macs use the EFI
-partition.
+by a file that holds both. `tools/iso/mkrescue-xorriso.sh` puts the plain 64-bit loader back there, as in every earlier ISO, and
+`tools/iso/check-loaders.sh` compares the two in the finished ISO, or the build stops. The 32-bit Macs use the EFI partition, which 64-bit Macs
+also see, now with two more files in `EFI/BOOT` beside `BOOTX64.EFI`. We haven't tried this ISO on a real Mac, of either kind.
 
 #### What these computers need
 
@@ -815,13 +826,18 @@ LordOS went into the free space with `EFI/LordOS/grubia32.efi`, the marked copy 
 other partition's bytes and `EFI/APPLE` stayed the same. With empty firmware variables it starts through the marked copy, to the
 desktop. The video choice was corrected after that install; the same setting was then put on that disk by hand, and it started again.
 
-- **Other computers:** the lists of writes of the installer before and after this change are the same, byte for byte: 216 cases (four kinds of
-  disk name, UEFI and BIOS, three swap sizes, nine plans), 1,688 writes. `build/install-plan-test` also checks that twelve wrong contents of
-  `fw_platform_size` give the usual list, and that a BIOS start never reads it.
-- **Automatic:** `build/install-plan-test`, `build/grubmeta-test`, `build/efifallback-test`, `build/pkg-test`, `build/autoinstall-test`.
-- **Not run end to end:** the package engine's part (never removing `grub-efi-ia32` by a conflict, refreshing the marked copy) has its own tests;
-  in the virtual machine the updates were done with `dpkg`. The comparison of the lists of writes was a program made for that day, not kept in the
-  repository; what stays there is the check of `fw_platform_size`.
+- **Other computers, what was compared:** the boot step's real commands. The installer's lines of before this change and today's ran under the
+  same test recorder in 13 cases of a 64-bit EFI and one of BIOS (whole disk, free space, manual keeping and formatting the EFI partition, `EFI/BOOT` there or not, a failing
+  `grub-install`, `grub-mkconfig`, copy or `efibootmgr`): the same programs, arguments, answers for GRUB's package, messages and errors. `build/install-plan-test`
+  keeps those lists. The other BIOS lines, beside another system, didn't change; that was checked by reading them.
+- **What says little:** the summary's list of writes was also the same in 216 cases. That list doesn't show which GRUB is installed, the
+  firmware entry's arguments or the packages, so it could hardly have changed.
+- **Automatic:** `build/install-plan-test` (the commands on both kinds of EFI, the refusal, the warnings), `build/grubmeta-test`,
+  `build/efifallback-test`, `build/pkg-test` (the package engine's rules, on both firmwares), `build/autoinstall-test`,
+  `server/tests/installer_disk_model_test.mjs`, and `server/tests/pkg_local_ia32_test.sh` (the real action for a `.deb` file, with a pretend `dpkg`). Each new rule was broken on purpose, and a test noticed every time.
+- **Not run end to end:** no ISO has come out of a whole `build.sh` with this. The package engine's rules have only those tests; in the virtual machine the
+  updates were done with `dpkg`. The runs in the table were made before the last corrections (an `EFI/BOOT` that already exists, the warnings,
+  the updates that wait).
 - **Only a real one can tell:** whether its firmware shows the stick and then starts the installed disk by itself, whether its graphics card gives a picture when started through EFI, its Wi-Fi, sound,
   camera, trackpad and sleep, and whether it really is as slow as expected.
 

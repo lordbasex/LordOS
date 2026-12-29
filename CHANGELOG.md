@@ -118,12 +118,20 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   MacBook2,1, MacBookPro2,1 and 2,2, MacPro1,1 and 2,1, Macmini2,1, MacBookAir1,1, Xserve1,1, and some PCs and tablets. Tested in virtual
   machines, **not on a real one of these computers**: the document has a guide for their owners, with what to send us.
   - **It is not 32-bit support.** The processor has to be 64-bit, and the system is the same 64-bit one. LordOS has no version for 32-bit
-    processors and no 32-bit programs of its own. What is new is one file on the ISO, GRUB's 32-bit loader from Debian, which those
-    computers' firmware needs to start the 64-bit kernel.
+    processors and no 32-bit programs of its own. What is new on the ISO is GRUB's 32-bit loader from Debian, which those computers'
+    firmware needs to start the 64-bit kernel.
   - **The installer** puts that loader on the disk (`EFI/BOOT/BOOTIA32.EFI`) and installs its package, `grub-efi-ia32`, so GRUB's updates reach
-    it. Its root side decides, from what the kernel says of the firmware; the wizard has nothing new. The package engine never takes that
-    package out because another one conflicts with it.
-  - **Nothing changes on any other computer:** the installer's list of writes is the same, byte for byte, in the 216 cases compared.
+    it. Its root side decides, from what the kernel says of the firmware. If the ISO lacks those packages, it says so and writes nothing.
+  - **Beside another system,** that firmware may start only what is in `EFI/BOOT`. If another system's files are there, they stay, and the
+    summary says before anything is written that this computer may not start LordOS by itself; the last page says it again, and also if
+    LordOS's copy couldn't be written. An earlier LordOS's copy is brought up to date.
+  - **Updates:** while the firmware is a 32-bit EFI, the package engine doesn't take `grub-efi-ia32` out for another package, for a `.deb` file or as
+    an unused dependency. An update that can't go in beside it waits, and the rest go in. By its own name it can be removed.
+  - **Any other computer installs as before.** The boot step's commands of before and now were run under the same recorder in 13 cases of a
+    64-bit EFI, and are the same; the BIOS ones didn't change. The summary's list of writes was also equal in 216 cases, but it doesn't
+    show those commands, so it says little.
+  - **No whole `build.sh` has been run with this yet:** the ISO tested was 0.8.10.3's with the new parts put in. The builder now checks the
+    finished ISO's loaders, and that the one of 64-bit Macs is the same as always (`tools/iso/check-loaders.sh`).
   - **The ISO grows by about 4.8 MB** (0.3 %). To build it, `grub-efi-ia32-bin` is needed.
   - `lordos-issue` says "firmware: UEFI, 32-bit" on them.
 - **The installer warns before it turns off the Touch Bar and the camera of four laptops.** On MacBookPro13,2, 13,3, 14,2 and 14,3 the Touch
