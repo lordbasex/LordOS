@@ -7,7 +7,7 @@
 //  18 converting it
 //  25 an item to another vault   26 opening it there       27 it asks for less           28 it waits for its file
 //  30 what its format can't hold
-//  31 a file opened from outside   32 the next one, which is damaged   33 narrow, with a long name   34 with no vault yet, 36 after Cancel   35 with only the one of always
+//  31 a file opened from outside   32 the next one, which is damaged   33 narrow, with a long name   34 with no vault yet, 36 after Cancel   38 what an import left out, 39 narrow   35 with only the one of always
 // The wide window first; the ones that change with a narrow one again as 21…
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk'), rt = globalThis.__lordos.require('@lordos/runtime');
@@ -240,7 +240,7 @@
     await wait('another one waits for its turn', () => has(W('offerTitle')) && !has(W('offer_notvault')));
     click(ids('Old passwords').pop(), 20);
     await key(107, 'End');
-    for (let i = 0; i < 9; i++) await key(14, 'Backspace');
+    for (let i = 0; i < 'Old passwords'.length; i++) await key(14, 'Backspace');
     await type(W('name'), 'Work');
     await type(W('filePassword'), 'demo-demo-1');
     await press(W('offerAdd'));
@@ -270,6 +270,27 @@
     await shot(33, 'narrow: a file from outside');
     inWindow('narrow: the question is inside the window');
     await press(P('cancel'));
+    await frame(1080);
+    // importing: what doesn't come in is said, by its name (its answer is lord-vault's own: server/tests/vault_roundtrip_test.c)
+    await frame(1080);
+    const pick = lord.broker?.pick;
+    if (!lord.broker) lord.broker = {};
+    lord.broker.pick = () => ({ fd: 90, name: 'Exported.json' });
+    V.answers.import = () => ({ ok: true, count: 412, cats: 3, same: 2, format: 'bitwarden-json', leftItems: 1, leftFields: 49, leftFiles: 3, leftMore: 0, left: [
+      { name: 'Router', what: 'fields', why: 'many', n: 47 }, { name: 'House papers', what: 'files', why: 'big', n: 3 }, { name: 'Old\u202e notes', what: 'fields', why: 'long', n: 2 }, { name: 'A page saved as a title', what: 'item', why: 'long', n: 1 }] });
+    await press(P('menu.file'));
+    await press(P('menu.import'));
+    await wait('importing: what never comes is said first', () => has(P('imp.notBrought')));
+    await press(P('imp.choose'));
+    await wait('chosen', () => has('Exported.json'));
+    await press(P('imp.button'), true);
+    await wait('what was left out, by name, with why', () => has(P('imp.left')) && has('Router') && has('House papers') && all().some((x) => x.includes(P('imp.why.many'))) && all().some((x) => x.includes(P('imp.why.big'))) && has(P('imp.leftStay')) && all().some((x) => x === 'Old notes'));
+    await shot(38, 'importing: what was left out');
+    await frame(480);
+    inWindow('narrow: what was left out is inside the window');
+    await shot(39, 'narrow: what was left out');
+    await press(P('close'));
+    lord.broker.pick = pick;
     await frame(1080);
     V.vaults = V.vaults.filter((v) => v.title !== 'Old passwords');
     V.changed();

@@ -300,7 +300,7 @@ export const ordered = (s = app.get()) => [...s.vaults].sort((a, b) => { const i
 export function lockAll() { try { vaultCall('lock'); } catch (e) { req('lock').catch(() => {}); } if (several()) choose(); }
 // A .kdbx opened from outside Passwords (sdk/vaultopen.js): what lord-server says it is. One question at a time; the same file twice is
 // one question. A file's name is somebody else's text: bounded, and without what could reorder it
-const shown = (s, n) => [...String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g, '')].slice(0, n).join('');
+export const shown = (s, n) => [...String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g, '')].slice(0, n).join('');
 const heard = new Set();                       // each one is asked about once: the last ones come again with the next
 export const offers = (list) => { if (Array.isArray(list)) for (const o of list.slice(-5)) offered(o); };
 function offered(o) {
