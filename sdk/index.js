@@ -367,6 +367,7 @@ export { saveErrorKey as pimSaveErrorKey } from './pimlockmodel.js';   // QA RC2
 export { FilePicker } from './filepicker.jsx';
 import { PortalFilePrompt } from './filepicker.jsx';
 import { ScreenCastPrompt, ShotOverlay } from './screencast.jsx';
+export { castAppName } from './screencast.jsx';
 import { VoicePlayer, VoiceSavePrompt } from './voiceplayer.jsx';
 import { LiveSpeechPanel } from './livespeech.jsx';
 export { openFileWithApps, openUrl, revealPath, openFolder, openCalendarApp, openGuidePage } from './sysopen.js';   // opening files/apps for the isolated system apps

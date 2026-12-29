@@ -572,7 +572,21 @@ function shotPath() {
   try { fsMkdir(dir); } catch (e) { /* already there */ }
   return shotFreeName(dir, t('screenshots.fileName', { date: shotStamp(new Date()) }), (p) => { try { fsStat(p); return true; } catch (e) { return false; } });
 }
-castNames({ app: castAsker, window: windowAppName, shotPath });
+// the person chose Don't Allow for this program: said once per try (Chrome asks again with every tab of its dialog)
+let castSaid = { who: '', at: 0 };
+function castRefused(who) {
+  const now = Date.now();
+  if (castSaid.who === who && now - castSaid.at < 15000) return;
+  castSaid = { who, at: now };
+  const app = castAsker({ who });
+  notify({ label: app, icon: castIcon(who), title: t('shell.cast.refusedTitle', { app }), body: t('shell.cast.refusedBody', { choice: t('privacy.deny') }),
+    actions: [{ id: 'settings', label: t('shell.cast.refusedChange'), run: () => wm.open('settings', { args: { section: 'privacy', page: 'screen', nonce: Date.now() } }) }] });
+}
+function castIcon(who) {
+  const w = String(who || '');
+  return (w.startsWith('desktop:') ? linuxAppFor(w.slice(8)) : w.startsWith('flatpak:') ? flatpakAppFor(w.slice(8)) : null)?.Icon || null;
+}
+castNames({ app: castAsker, window: windowAppName, shotPath, icon: castIcon, refused: castRefused });
 
 // lord-server's list of what Linux apps capture, named as the ScreenCast chooser names an app; with no app, LordOS's own
 // listening (sys "lordos": the sound level meter, the sound wave), the sound system's own processes (sys "sound") or the program's executable (exe), '' and neither an unknown program
@@ -970,7 +984,7 @@ globalThis.__lordHw = (kind, data) => {
     case 'portal-open': portalOpen(data); break;
     case 'portal-open-gone': portalOpens.set(portalOpens.get().filter((x) => x.id !== data?.id)); break;
     case 'portal-shortcuts': case 'portal-shortcuts-gone': case 'portal-shortcuts-changed': globalShortcutsEvent(kind, data); break;
-    case 'portal-cast': case 'portal-cast-gone': case 'portal-casts': castEvent(kind, data); break;   // ScreenCast (screencast.jsx)
+    case 'portal-cast': case 'portal-cast-gone': case 'portal-casts': case 'portal-cast-refused': castEvent(kind, data); break;   // ScreenCast (screencast.jsx)
     case 'portal-shot': case 'portal-shot-gone': case 'portal-shot-taken': castEvent(kind, data); break;   // Screenshot (screencast.jsx)
     // what Linux apps capture through PipeWire (server/src/sec/pwguard.c): the capture indicator (capturestatus.jsx)
     case 'capture-use': linuxCapture.set(captureUseList(data)); break;

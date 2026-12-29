@@ -5,7 +5,9 @@
 // (lord.portal.castThumb, only while this chooser is up), and the name of the app asking: only one lord-server verified
 // (`who`, its launcher's scope), else "an unknown program" with a warning, never the name a process gives itself, which
 // any process can set (portal.c sends none). Nothing is shared until the
-// person picks and presses Share; Cancel answers the app "cancelled". What the app may be offered comes from
+// person picks: one click on a picture shares it (several asked for: Share); Cancel answers the app "cancelled". The
+// first time a program lord-server can tell asks (`first`, server/src/sec/castperm.h), only a yes or a no about the
+// program, with no list and no picture; Don't Allow is kept and changed in Settings > Privacy. What the app may be offered comes from
 // lord-server (screens, windows, one or several: sdk/screencastmodel.js). While it shares, the
 // capture indicator by the clock (sdk/capturestatus.jsx) shows it with its Stop, and lord-server sends no frame until it is on
 // screen (lord.portal.castShown).
@@ -18,7 +20,7 @@
 // the overlay, a click picks the point. The picture is taken only once the chooser and the overlay are gone (an effect
 // after the commit that removed them), so neither is in it. Then the indicator says the app took it (shotTaken).
 //   useStore(shotTaken)  → [{ key, name, color, at }]: the indicator's rows of the last few seconds
-import { createElement as h, useEffect, useState } from 'react';
+import { createElement as h, useEffect, useRef, useState } from 'react';
 import { View, Text, MediaView, mainBox, screen, addListener } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { settings } from './settings.js';
@@ -26,7 +28,7 @@ import { useTheme } from './theme.js';
 import { t } from './i18n.js';
 import { ScrollView } from './components.jsx';
 import { windows, wm } from './windows.js';
-import { castChoices, castToggle, castSources, castWindowOf, castWhoName, shotSource, shotDisplayAt, shotDragRect, shotArea, shotPills, SHOT_PILL_MS } from './screencastmodel.js';
+import { castOneClick, castScreenLabel, CAST_GUARD_MS, castChoices, castToggle, castSources, castWindowOf, castWhoName, shotSource, shotDisplayAt, shotDragRect, shotArea, shotPills, SHOT_PILL_MS } from './screencastmodel.js';
 
 const api = () => typeof lord !== 'undefined' && lord.portal && typeof lord.portal.cast === 'function';
 const castAsk = createStore(null);      // { id, monitor, window, multiple, who, shot? }
@@ -37,7 +39,7 @@ export const shotTaken = createStore([]);
 
 // The names: the app's (from its verified id, `who`; '' when lord-server couldn't tell) and a window's app.
 // sdk/hardware.jsx hands them over from sdk/apps.js, which loads the whole app registry this file has no need of.
-let names = { app: () => '', window: () => '', shotPath: () => null };
+let names = { app: () => '', window: () => '', shotPath: () => null, icon: () => null, refused: () => {} };
 export function castNames(n) { names = { ...names, ...n }; }
 const verified = (p) => (typeof p?.who === 'string' && p.who ? names.app(p) : '');
 // The chooser names only `who` (verified); the indicator (castAppName) also what lord-server told from the kernel without a
@@ -48,6 +50,7 @@ export const castAppName = (p) => castWhoName(p, { app: (who) => names.app({ who
 // hw events from portal.c (sdk/hardware.jsx passes them on)
 export function castEvent(kind, data) {
   if (kind === 'portal-cast') castAsk.set(data && data.id ? data : null);
+  else if (kind === 'portal-cast-refused') { if (data?.who) names.refused(data.who); }
   else if (kind === 'portal-cast-gone') { if (castAsk.get()?.id === data?.id) castAsk.set(null); }
   else if (kind === 'portal-casts') castRuns.set(Array.isArray(data) ? data.map((r) => ({ ...r, name: castAppName(r) })) : []);
   else if (kind === 'portal-shot') {
@@ -88,6 +91,13 @@ function answer(id, sources) {
   if (api()) lord.portal.cast(id, sources);
 }
 
+// the first question's answer: yes, and the same request goes on to its chooser; no, and it ends
+function allow(req, yes) {
+  castAsk.set(yes ? { ...req, first: false } : null);
+  if (api()) lord.portal.castAllow(req.id, yes);
+  if (!yes) names.refused(req.who);
+}
+
 const frameOf = (id) => ({ node: wm.frameNode(id), also: wm.sheetNodes(id) });
 
 function tokens() {
@@ -97,8 +107,9 @@ function tokens() {
 }
 
 function Card({ thumb, label, sub, picked, onClick, th }) {
-  return h(View, { onClick, style: { width: 164, gap: 6, padding: 6, borderRadius: 10, alignItems: 'center',
-    border: `2px solid ${picked ? th.accent : 'transparent'}`, backgroundColor: picked ? `${th.accent}22` : 'transparent' } },
+  const [over, setOver] = useState(false);
+  return h(View, { onClick, onMouseEnter: () => setOver(true), onMouseLeave: () => setOver(false), style: { width: 164, gap: 6, padding: 6, borderRadius: 10, alignItems: 'center',
+    border: `2px solid ${picked || over ? th.accent : 'transparent'}`, backgroundColor: picked || over ? `${th.accent}22` : 'transparent' } },
   h(View, { style: { width: 148, height: 92, borderRadius: 6, overflow: 'hidden', alignItems: 'center', justifyContent: 'center',
     backgroundColor: th.mode === 'light' ? 'rgba(0,0,0,0.06)' : 'rgba(0,0,0,0.35)' } },
   thumb ? h(MediaView, { media: thumb, style: { width: 148, height: 92 } }) : null),
@@ -113,6 +124,21 @@ function Button({ label, primary, disabled, onClick, th }) {
   h(Text, { style: { fontSize: 13, fontWeight: 500, color: primary ? '#fff' : th.text } }, label));
 }
 
+function FirstAsk({ req, th }) {
+  const app = verified(req);
+  const Icon = names.icon(req.who);
+  return h(View, { style: { position: 'absolute', ...mainBox(), alignItems: 'center', justifyContent: 'flex-start', backgroundColor: 'rgba(0,0,0,0.35)', zIndex: 100000 } },
+    h(View, { style: { marginTop: 120, width: 340, borderRadius: 14, padding: 20, gap: 12, alignItems: 'center',
+      backgroundColor: th.windowBg, border: `1px solid ${th.separator}`, boxShadow: '0 20px 60px rgba(0,0,0,0.45)' } },
+    Icon ? h(Icon, { size: 52 }) : null,
+    h(Text, { style: { alignSelf: 'stretch', fontSize: 15, fontWeight: 700, color: th.text, textAlign: 'center', lineHeight: 1.35 } }, t('shell.cast.first', { app })),
+    h(Text, { style: { alignSelf: 'stretch', fontSize: 12, color: th.text, textAlign: 'center', lineHeight: 1.4 } }, t('shell.cast.firstBody')),
+    h(Text, { style: { alignSelf: 'stretch', fontSize: 11, color: th.textDim, textAlign: 'center', lineHeight: 1.4 } }, t('privacy.ask.where')),
+    h(View, { style: { flexDirection: 'row', gap: 10, marginTop: 4, alignSelf: 'stretch' } },
+      h(Button, { th, label: t('privacy.deny'), onClick: () => allow(req, false) }),
+      h(Button, { th, primary: true, label: t('privacy.allow'), onClick: () => allow(req, true) }))));
+}
+
 export function ScreenCastPrompt() {
   const req = useStore(castAsk);
   const list = useStore(windows);
@@ -120,12 +146,15 @@ export function ScreenCastPrompt() {
   const [picked, setPicked] = useState([]);
   const [thumbs, setThumbs] = useState({});
   const id = req ? req.id : 0;
+  const first = !!req?.first;
+  const since = useRef(0);
   // a window the theme draws with no frame node can't be painted alone, so it isn't offered
   const choices = castChoices(req, screen.displays, list.filter((w) => wm.frameNode(w.id) > 0));
   // the pictures, once per chooser, closed with it
   useEffect(() => {
     setPicked([]);
-    if (!id || !api()) { setThumbs({}); return undefined; }
+    since.current = Date.now();
+    if (!id || first || !api()) { setThumbs({}); return undefined; }
     const got = {};
     for (const s of choices.screens) got[s.key] = lord.portal.castThumb(id, { display: s.display }) || 0;
     for (const w of choices.windows) {
@@ -135,10 +164,17 @@ export function ScreenCastPrompt() {
     setThumbs(got);
     // lord.media's ids, closed here (sdk/media.js would bring the players with it)
     return () => { for (const k of Object.keys(got)) if (got[k] && lord.media) lord.media.close(got[k]); };
-  }, [id]);
+  }, [id, first]);
   if (!req) return null;
+  if (first) return h(FirstAsk, { req, th });
   const app = verified(req);
-  const pick = (key) => setPicked((p) => castToggle(p, key, !!req.multiple && !req.shot));
+  const one = castOneClick(req);
+  const pick = (key) => (one ? shareOne(key) : setPicked((p) => castToggle(p, key, !!req.multiple && !req.shot)));
+  const shareOne = (key) => {
+    if (Date.now() - since.current < CAST_GUARD_MS) return;
+    const sources = castSources([key], choices, frameOf);
+    if (sources.length) answer(id, sources);
+  };
   const share = () => {
     if (req.shot) { const src = shotSource(picked, choices, frameOf); if (src) shotAnswer(id, src); return; }
     const sources = castSources(picked, choices, frameOf);
@@ -147,30 +183,38 @@ export function ScreenCastPrompt() {
   const cancel = () => (req.shot ? shotAnswer(id, null) : answer(id, null));
   const area = () => { castAsk.set(null); shotArea$.set({ id, color: false, who: req.who || '' }); };
   const section = (title, items) => [
-    h(Text, { key: `${title}-t`, style: { alignSelf: 'stretch', fontSize: 11, fontWeight: 700, color: th.textDim, textAlign: 'start', marginTop: 6 } }, title),
+    !title ? null : h(Text, { key: `${title}-t`, style: { alignSelf: 'stretch', fontSize: 11, fontWeight: 700, color: th.textDim, textAlign: 'start', marginTop: 6 } }, title),
     h(View, { key: `${title}-l`, style: { alignSelf: 'stretch', flexDirection: 'row', flexWrap: 'wrap', gap: 4 } }, items),
   ];
+  const screenLabel = (s) => {
+    const at = castScreenLabel(screen.displays, s.index);
+    return at === 'whole' ? t('shell.cast.whole') : at === 'left' ? t('shell.cast.left') : at === 'right' ? t('shell.cast.right') : s.name || t('shell.cast.screenN', { n: s.index + 1 });
+  };
+  const Icon = app ? names.icon(req.who) : null;
+  const both = req.monitor && req.window;
+  const ask = t(both ? 'shell.cast.pickAny' : req.window ? 'shell.cast.pickWindow' : 'shell.cast.pickScreen');
+  const title = req.shot ? (app ? t('shell.shot.title', { app }) : t('shell.shot.titleUnknown')) : one && app ? ask : app ? t('shell.cast.title', { app }) : t('shell.cast.titleUnknown');
+  const body = req.shot ? t('shell.shot.body') : one ? (app ? t('shell.cast.pickBody', { app }) : t('shell.cast.pickBodyUnknown')) : t('shell.cast.bodyMany');
   const screens = choices.screens.map((s) => h(Card, { key: s.key, th, thumb: thumbs[s.key], picked: picked.includes(s.key), onClick: () => pick(s.key),
-    label: s.name || t('shell.cast.screenN', { n: s.index + 1 }) }));
+    label: screenLabel(s) }));
   const wins = choices.windows.map((w) => h(Card, { key: w.key, th, thumb: thumbs[w.key], picked: picked.includes(w.key), onClick: () => pick(w.key),
     label: w.title || names.window(castWindowOf(w, windows.get())), sub: w.title ? names.window(castWindowOf(w, windows.get())) : '' }));
   return h(View, { style: { position: 'absolute', ...mainBox(), alignItems: 'center', justifyContent: 'flex-start', backgroundColor: 'rgba(0,0,0,0.3)', zIndex: 100000 } },
     h(View, { style: { marginTop: 70, width: 560, maxHeight: Math.max(320, mainBox().height - 140), borderRadius: 14, padding: 20, gap: 8, alignItems: 'center',
       backgroundColor: th.windowBg, border: `1px solid ${th.separator}`, boxShadow: '0 20px 60px rgba(0,0,0,0.45)' } },
-    h(Text, { style: { fontSize: 14, fontWeight: 700, color: th.text, textAlign: 'center' } },
-      req.shot ? (app ? t('shell.shot.title', { app }) : t('shell.shot.titleUnknown')) : app ? t('shell.cast.title', { app }) : t('shell.cast.titleUnknown')),
+    Icon ? h(Icon, { size: 36 }) : null,
+    h(Text, { style: { fontSize: 15, fontWeight: 700, color: th.text, textAlign: 'center' } }, title),
     app ? null : h(Text, { style: { alignSelf: 'stretch', fontSize: 12, fontWeight: 600, color: th.mode === 'light' ? '#b25000' : '#ff9f0a', textAlign: 'center', lineHeight: 1.4 } },
       t('shell.cast.unverified')),
-    h(Text, { style: { fontSize: 12, color: th.textDim, textAlign: 'center', lineHeight: 1.4 } },
-      t(req.shot ? 'shell.shot.body' : req.multiple ? 'shell.cast.bodyMany' : 'shell.cast.body')),
+    h(Text, { style: { fontSize: 12, color: th.textDim, textAlign: 'center', lineHeight: 1.4 } }, body),
     h(ScrollView, { style: { alignSelf: 'stretch', flexShrink: 1, maxHeight: Math.max(200, mainBox().height - 300) }, contentStyle: { gap: 4 } },
-      req.monitor ? section(t('shell.cast.screens'), screens) : null,
-      req.window ? section(t('shell.cast.windows'), wins.length ? wins
+      req.monitor ? section(both ? t('shell.cast.screens') : '', screens) : null,
+      req.window ? section(both ? t('shell.cast.windows') : '', wins.length ? wins
         : [h(Text, { key: 'none', style: { fontSize: 12, color: th.textDim, textAlign: 'start', paddingVertical: 8 } }, t('shell.cast.noWindows'))]) : null),
     h(View, { style: { flexDirection: 'row', gap: 10, marginTop: 8, alignSelf: 'stretch' } },
       h(Button, { th, label: t('shell.cast.cancel'), onClick: cancel }),
       req.shot ? h(Button, { th, label: t('shell.shot.area'), onClick: area }) : null,
-      h(Button, { th, primary: true, disabled: !picked.length, label: t(req.shot ? 'shell.shot.take' : 'shell.cast.share'), onClick: share }))));
+      one ? null : h(Button, { th, primary: true, disabled: !picked.length, label: t(req.shot ? 'shell.shot.take' : 'shell.cast.share'), onClick: share }))));
 }
 
 // Dragging an area for a screenshot, or clicking a point for a color: over the live screen, never in the picture (it

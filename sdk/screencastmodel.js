@@ -11,6 +11,8 @@
 //   castSources(picked, choices, frameOf)  what lord.portal.cast gets, in the order picked: { display } for a screen,
 //                                          { node, also } for a window (frameOf(id) → { node, also }); a window whose
 //                                          frame is gone meanwhile is left out, so it can't share something else
+//   castOneClick(req)                      a click on a picture shares it at once: one source asked for, not a screenshot
+//   castScreenLabel(screens, index)        'whole' the only display, 'left' or 'right' of two side by side, else '' (its own name)
 //   castAskerName(who, { linux, flatpak }) the asking app's name from lord-server's verified identity
 //   castWindowOf(choice, windows)          the live window of a choice (for its app's name)
 
@@ -55,6 +57,19 @@ export function castChoices(req, displays, windows) {
   const screens = !req?.monitor ? [] : (displays || []).map((d, index) => ({ key: `d:${d.id}`, display: d.id, name: d.name || '', index }));
   const list = !req?.window ? [] : (windows || []).filter((w) => w && w.id && !w.minimized && !String(w.instance || '').includes('overlay'));
   return { screens, windows: list.slice().reverse().map((w) => ({ key: `w:${w.id}`, id: w.id, title: w.title || '', app: w.app || '' })) };
+}
+
+export const castOneClick = (req) => !!req && !req.multiple && !req.shot;
+export const CAST_GUARD_MS = 600;       // clicks this soon after the chooser came up were meant for what was under it
+
+export function castScreenLabel(displays, index) {
+  const list = displays || [];
+  if (list.length === 1) return 'whole';
+  if (list.length !== 2 || !list[index]) return '';
+  const a = list[index], b = list[1 - index];
+  const over = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  if (!(over > 0)) return '';                                  // one above the other
+  return a.x + a.w <= b.x ? 'left' : b.x + b.w <= a.x ? 'right' : '';
 }
 
 export function castToggle(picked, key, multiple) {

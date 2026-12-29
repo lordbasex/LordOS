@@ -19,6 +19,7 @@
   "allowShort": "Allow",
   "askShort": "Ask",
   "denyShort": "Deny",
+  "eachTime": "Choose each time",
   "inUse.camera": "Camera in use",
   "inUse.microphone": "Microphone in use",
   "perm.camera": "Camera",

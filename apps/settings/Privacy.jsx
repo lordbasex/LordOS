@@ -1,10 +1,10 @@
 // Settings → Privacy — per-app permissions («Privacy & Security»). Lists each
 // permission with the apps that requested it and lets you revoke it. The Monitor adds its own section
 // through registerPrivacySection (see sdk/privacy.js); this page does not know about the Monitor.
-import { View, Text, useTheme, useLocale, Segmented, useStore, perms, permsRev, privacySections, useIndicators, share, shareRev, packages, appName, getApp, listApps, spacing, typeScale, shortcutsWho, shortcutsWhoText } from '@lordos/sdk';
+import { View, Text, useTheme, useLocale, Segmented, useStore, perms, permsRev, privacySections, useIndicators, share, shareRev, packages, appName, getApp, listApps, spacing, typeScale, shortcutsWho, shortcutsWhoText, castAppName } from '@lordos/sdk';
 import { Stack, Section, SettingRow, Badge, Note, StatusDot, tint } from './ui.jsx';
 import { HistorySection } from './History.jsx';
-import { privacyApps, permChoices } from './privacymodel.js';
+import { privacyApps, rowChoices, isLinuxScreen } from './privacymodel.js';
 
 // Small monochrome pictures for the permissions whose usual symbols are color emoji.
 function CameraGlyph() {
@@ -61,6 +61,7 @@ const BY_IDENTITY = new Set(['shortcuts', 'idle', 'vr']);
 
 // A decision's app as the person knows it: a LordOS app's name, or a Linux app's for "shortcuts", "idle" and "vr"
 function nameOf(id, perm) {
+  if (isLinuxScreen(id, perm)) return castAppName({ who: id });
   const who = BY_IDENTITY.has(perm) ? shortcutsWho(id) : null;
   if (who && who.kind !== 'lord') return linuxName(id, who);
   // the camera for Android apps (sdk/androidcam.js): the same switch as Settings → Android's
@@ -77,7 +78,6 @@ const PermBadge = ({ glyph: G, color }) => (typeof G === 'string' ? <Badge glyph
 // Apps that declared a permission (a package's or a built-in app's manifest) or already have a saved decision
 // (privacymodel.js; a built-in app is listed before it ever asked, GitHub #219).
 const appsFor = (perm, decisions) => privacyApps(perm, { packages: packages.list(), systemApps: listApps(), decisions, listed, nameOf });
-const LABEL = { allow: 'privacy.allowShort', ask: 'privacy.askShort', deny: 'privacy.denyShort' };
 
 function PermSection({ perm, glyph, color }) {
   const { t: tr } = useLocale();
@@ -90,7 +90,7 @@ function PermSection({ perm, glyph, color }) {
       {apps.map(([id, name]) => (
         <SettingRow key={id} label={name} hint={BY_IDENTITY.has(perm) ? shortcutsWhoText(id) || undefined : undefined}>
           <Segmented small final value={perms.get(id, perm)} onChange={(s) => perms.set(id, perm, s)}
-            options={permChoices(perms.builtinDefault(id, perm)).map((k) => [k, tr(LABEL[k])])} />
+            options={rowChoices(id, perm, perms.builtinDefault(id, perm)).map(([k, label]) => [k, tr(label)])} />
         </SettingRow>
       ))}
     </Section>
