@@ -9,6 +9,7 @@ import React from 'react';
 import * as rt from '@lordos/runtime';
 import { enableShellLayers } from '../../sdk/layers.js';
 import * as sdk from '@lordos/sdk';
+import { AppWindowContext } from '../../sdk/components.jsx';
 import { Compose } from '../../apps/mail/Compose.jsx';
 import { MailSettings } from '../../apps/mail/Settings.jsx';
 import { ScheduledList, useOutbox } from '../../apps/mail/Scheduled.jsx';
@@ -51,8 +52,17 @@ await flush();
 const reply = { acct: 'w1', kind: 'reply', to: [{ name: 'Nimbus Networks', email: 'team@nimbus.example' }], subject: 'Re: Migration proposal',
   quote: { head: 'On Monday Nimbus wrote:', text: 'Can we talk tomorrow?', quoted: true }, inReplyTo: '<m1@nimbus.example>', original: { acct: 'w1', folder: 'INBOX', uid: 1000 } };
 let key0 = 0;
+// One window at a time, each with an id of its own, and gone when the next one opens, as in LordOS. A rt.render() for each left
+// them all alive with the same id (2026-12-29): one that closed itself, 1.4 s after its message was scheduled, closed the window
+// being typed in, which made a recipient of half an address; and two that ask for the keys every 3 s wrote "Passwords is
+// locked" while another window was being looked at. On a busy computer both fell between two lines of this scene.
+let put;
+const Stage = () => { const [el, set] = React.useState(null); put = set; return el; };
+rt.render(h(Stage));
+await flush();
+const mount = (el) => put(h(AppWindowContext.Provider, { key: el.key, value: { id: `scene-${el.key}`, focused: true, args: null } }, el));
 const Win = ({ draft }) => h(rt.View, { style: { width: 1000, height: 700 } }, h(Compose, { draft }));
-const show = async (draft) => { rt.render(h(Win, { key: ++key0, draft })); await flush(); await flush(); };
+const show = async (draft) => { mount(h(Win, { key: ++key0, draft })); await flush(); await flush(); };
 await show(reply);
 
 // ---- From, signature ----
@@ -139,7 +149,7 @@ await show({ acct: 'w1', to: [], cc: [], subject: 'Cc only', options: { show: { 
 
 // ---- the Scheduled folder ----
 const Sched = () => { const o = useOutbox(); return h(rt.View, { style: { width: 700, height: 500 } }, h(ScheduledList, { outbox: o })); };
-rt.render(h(Sched, { key: ++key0 }));
+mount(h(Sched, { key: ++key0 }));
 await flush(); await flush();
 check('Scheduled: the message, its time and actions', shown('Dinner') && shown(mailEn['sched.edit']) && shown(mailEn['sched.sendNow']) && shown(mailEn['sched.cancel']));
 await clickText(mailEn['sched.cancel'], () => shown(tr('sched.cancelTitle', { subject: 'Dinner' })), -1);
@@ -149,7 +159,7 @@ await flush();
 check('Cancel removes it', !fake.outbox().some((x) => x.subject === 'Dinner'), JSON.stringify(fake.outbox()));
 
 // ---- Settings ----
-rt.render(h(rt.View, { key: ++key0, style: { width: 1000, height: 700 } }, h(MailSettings, { initial: 'composing' })));
+mount(h(rt.View, { key: ++key0, style: { width: 1000, height: 700 } }, h(MailSettings, { initial: 'composing' })));
 await flush();
 check('Settings lists Templates and Spelling & Languages', shown(mailEn['settings.section.templates']) && shown(mailEn['settings.section.spelling']));
 check('Composing: Undo send and the spelling warning', shown(mailEn['settings.undoSend']) && shown(mailEn['settings.warnSpelling']));
@@ -185,9 +195,8 @@ check('its link is the cleaned one, its remote picture keeps its address, the in
 check('the plain text alternative quotes it as before', s3 && /hanks/.test(s3.text) && /On Tuesday TechXpert wrote:\n> Rates from October\n> Market USD\n> Ecuador \$0\.0113/.test(s3.text), s3 && JSON.stringify(s3.text));
 check('Undo send keeps the original with the message (its src, for Edit)', s3 && s3.src && s3.src.orig && typeof s3.src.orig.tree === 'string' && JSON.parse(s3.src.orig.tree).blocks.length === 3 && s3.src.orig.head === 'On Tuesday TechXpert wrote:');
 // a scheduled message opened again (Edit) brings its original back
-const e0 = nodes('Ecuador').length;
 await show({ src: JSON.parse(JSON.stringify(s3.src)) });
-check('Edit of a held or scheduled message shows the original again', nodes('Ecuador').length === e0 + 1, `${nodes('Ecuador').length} ${e0}`);
+check('Edit of a held or scheduled message shows the original again', nodes('Ecuador').length === 1, `${nodes('Ecuador').length}`);
 // folded away, then taken out of the message (texts of the windows shown before stay in the test's table: counted)
 const count = (x) => nodes(x).length;
 const O = mailEn['compose.original'];
@@ -204,15 +213,13 @@ await clickText(mailEn['compose.plain'], () => count(O) < c0, -1);
 check('leaving HTML mode: the original becomes quoted text', count(O) === c0 - 1 && allText().includes('> Ecuador $0.0113'), `${count(O)} ${c0}`);
 setMailPref('compose', 'plain');
 await flush();
-c0 = count(O);
 await show({ ...replyHtml, body: `\n\nOn Tuesday TechXpert wrote:\n> Only as plain text` });
-check('a reply started in plain text is quoted as text', count(O) === c0 && allText().includes('> Only as plain text'));
+check('a reply started in plain text is quoted as text', !shown(O) && allText().includes('> Only as plain text'));
 setMailPref('compose', 'rich');
 await flush();
 // a message with no HTML is quoted in the editor, as before
-c0 = count(O); c1 = count('Can we talk tomorrow?');
 await show(reply);
-check('no HTML in the original: quoted in the editor as before', count(O) === c0 && count('Can we talk tomorrow?') > c1, `${count(O)} ${c0}`);
+check('no HTML in the original: quoted in the editor as before', !shown(O) && shown('Can we talk tomorrow?'), `${count(O)}`);
 
 // ---- a key that lost its private part (LordOS before 0.8.10.4 didn't save it) ----
 {
@@ -223,9 +230,9 @@ check('no HTML in the original: quoted in the editor as before', count(O) === c0
   fake.cryptoKeys.length = 0; fake.cryptoKeys.push(lostKey);
   setMailPref('undoSend', 0); setMailPref('signAll', true); setMailPref('encryptWhenAll', true); setMailPref('attachKey', true);
   await flush();
-  let c = count(LOST);
+  let c;
   await show(reply);
-  check('Compose says that the key was lost', count(LOST) === c + 1, `${count(LOST)} ${c}`);
+  check('Compose says that the key was lost', count(LOST) === 1, `${count(LOST)}`);
   let k = sends();
   c = count(LOST);
   await clickText(SEND, () => count(LOST) > c, -1);
@@ -236,10 +243,9 @@ check('no HTML in the original: quoted in the editor as before', count(O) === c0
   await press(pillE);
   await clickText(SEND, () => sends() > k, -1);
   check('both taken off by the person: it goes, with no key in it', sends() === k + 1 && !lastOp('send').crypto && !JSON.stringify(lastOp('send')).includes('TE9TVA'), `${sends()} ${k} ${JSON.stringify(lastOp('send')).slice(0, 300)}`);
-  rt.render(h(rt.View, { key: ++key0, style: { width: 1000, height: 700 } }, h(MailSettings, { initial: 'security' })));
-  c = count(mailEn['sec.state.ready']);
+  mount(h(rt.View, { key: ++key0, style: { width: 1000, height: 700 } }, h(MailSettings, { initial: 'security' })));
   await flush();
-  check('Settings → Security: not ready, said, and a new one can be made', count(mailEn['sec.state.ready']) === c && shown(LOST) && shown(mailEn['crypto.create']));
+  check('Settings → Security: not ready, said, and a new one can be made', !shown(mailEn['sec.state.ready']) && shown(LOST) && shown(mailEn['crypto.create']));
   // ---- Passwords is locked, as it does by itself after some minutes: the account's keys can't be read ----
   const LOCKED = mailEn['crypto.err.locked'];
   const whole = { ...lostKey, eid: 'W1', lost: false, pub: lostKey.pub.replace('TE9TVA==', 'V0hPTEU=') };
@@ -247,9 +253,8 @@ check('no HTML in the original: quoted in the editor as before', count(O) === c0
   setMailPref('attachKey', false);
   fake.fail.keys = 'locked'; fake.fail.knows = ['team@nimbus.example'];
   await flush();
-  c = count(LOCKED);
   await show(reply);
-  check('Passwords locked, set to sign and encrypt: said in the window', count(LOCKED) === c + 1, `${count(LOCKED)} ${c}`);
+  check('Passwords locked, set to sign and encrypt: said in the window', count(LOCKED) === 1, `${count(LOCKED)}`);
   k = sends(); c = count(LOCKED);
   await clickText(SEND, () => count(LOCKED) > c || sends() > k, -1);
   check('Send sends nothing in clear, and says why', sends() === k && count(LOCKED) > c, `${sends()} ${k}`);
@@ -269,16 +274,15 @@ check('no HTML in the original: quoted in the editor as before', count(O) === c0
   // there is a vault and it can't be read now (too many files open, its permissions): that isn't "there never was a key"
   const UNREAD = sdk.t('passwords.unlock.unreadable');
   fake.fail.keys = 'vault-unreadable';
-  await flush(); c = count(UNREAD); await show(reply);
+  await flush(); await show(reply);
   k = sends();
-  check('Passwords can\'t be read: said in the window', count(UNREAD) === c + 1, `${count(UNREAD)} ${c}`);
-  await clickText(SEND, () => sends() > k || count(UNREAD) > c + 1, -1);
-  check('and nothing is sent', sends() === k && count(UNREAD) > c + 1, `${sends()} ${k}`);
+  check('Passwords can\'t be read: said in the window', count(UNREAD) === 1, `${count(UNREAD)}`);
+  await clickText(SEND, () => sends() > k || count(UNREAD) > 1, -1);
+  check('and nothing is sent', sends() === k && count(UNREAD) > 1, `${sends()} ${k}`);
   const kept = ++key0;
-  c = count(UNREAD); let none = count(mailEn['sec.state.none']);
-  rt.render(h(rt.View, { key: kept, style: { width: 1000, height: 700 } }, h(MailSettings, { initial: 'security' })));
+  mount(h(rt.View, { key: kept, style: { width: 1000, height: 700 } }, h(MailSettings, { initial: 'security' })));
   await flush(); await flush();
-  check('Settings → Security says it too, never that the account has no key', shown(UNREAD) && count(mailEn['sec.state.none']) <= none, `${count(UNREAD)} ${c} ${count(mailEn['sec.state.none'])} ${none}`);
+  check('Settings → Security says it too, never that the account has no key', shown(UNREAD) && !shown(mailEn['sec.state.none']), `${count(UNREAD)} ${count(mailEn['sec.state.none'])}`);
   await show(reply);
   k = sends();
   await press(pillS); await press(pillE);
@@ -308,11 +312,10 @@ check('no HTML in the original: quoted in the editor as before', count(O) === c0
   setMailPref('signAll', false); setMailPref('encryptWhenAll', false);
   fake.fail.keys = 'locked';
   await flush();
-  c = count(LOCKED);
   await show(reply);
   k = sends();
   await clickText(SEND, () => sends() > k, -1);
-  check('with neither choice on, a locked Passwords changes nothing', sends() === k + 1 && count(LOCKED) === c && !lastOp('send').crypto);
+  check('with neither choice on, a locked Passwords changes nothing', sends() === k + 1 && !shown(LOCKED) && !lastOp('send').crypto, `${sends()} ${k} ${count(LOCKED)} ${JSON.stringify(lastOp('send').crypto)}`);
   setMailPref('signAll', true); setMailPref('encryptWhenAll', true);
   fake.fail.keys = 'no-vault';
   await flush();
@@ -331,7 +334,7 @@ check('no HTML in the original: quoted in the editor as before', count(O) === c0
 }
 
 // ---- Settings → Appearance ----
-rt.render(h(rt.View, { key: ++key0, style: { width: 1000, height: 700 } }, h(MailSettings, { initial: 'appearance' })));
+mount(h(rt.View, { key: ++key0, style: { width: 1000, height: 700 } }, h(MailSettings, { initial: 'appearance' })));
 await flush();
 check('Settings → Appearance with System, Light and Dark', shown(mailEn['settings.appearance']) && shown(mailEn['settings.appearance.system']) && shown(mailEn['settings.appearance.light']) && shown(mailEn['settings.appearance.dark']));
 await clickText(mailEn['settings.appearance.light'], () => mailPrefs.get().appearance === 'light', -1);
@@ -339,7 +342,7 @@ check('choosing Light is kept', mailPrefs.get().appearance === 'light', mailPref
 // the SDK's AppAppearance (what Mail's windows are wrapped in, index.jsx): the tokens a window draws with
 const Probe = ({ tag }) => { const th = sdk.useTheme(); return h(rt.Text, null, `${tag}:${th.mode}:${th.windowBg}:${th.accent}`); };
 const outer = sdk.DEFAULT_TOKENS;
-rt.render(h(rt.View, { key: ++key0 }, ['system', 'light', 'dark'].map((a) => h(sdk.AppAppearance, { key: a, appearance: a }, h(Probe, { tag: a })))));
+mount(h(rt.View, { key: ++key0 }, ['system', 'light', 'dark'].map((a) => h(sdk.AppAppearance, { key: a, appearance: a }, h(Probe, { tag: a })))));
 await flush();
 check('AppAppearance: system keeps the theme, light and dark draw in their own mode with the theme\'s accent',
   shown(`system:${outer.mode}:${outer.windowBg}:${outer.accent}`) && shown(`light:light:#ffffff:${outer.accent}`) && shown(`dark:dark:${outer.windowBg}:${outer.accent}`),
