@@ -6,6 +6,7 @@ import { kindOf } from './kinds.js';
 import { tagStore, tagsOf, commentOf } from './ops.js';
 import { archiveEntries } from './archive.js';
 import { SEARCH_CAP } from './remotedirs.js';
+import { isHidden, noteRootsNow } from './lostfound.js';
 
 export const sameLoc = (a, b) => a && b && a.type === b.type && a.path === b.path && a.color === b.color && a.query === b.query && a.root === b.root && (a.inner || '') === (b.inner || '');
 
@@ -13,12 +14,15 @@ export const sameLoc = (a, b) => a && b && a.type === b.type && a.path === b.pat
 const norm = (dir) => (e) => ({ ...e, path: `${dir === '/' ? '' : dir}/${e.name}` });
 
 // Entries of a place (unsorted). hidden: show the ones that start with a dot.
-export function loadEntries(loc, { hidden, launcherApps }) {
+// safeTop: the folder is the top of an open safe (lostfound.js).
+export function loadEntries(loc, { hidden, launcherApps, safeTop = false }) {
   switch (loc.type) {
     case 'dir': {
       // lord.fs.list stops at 5000 entries a folder and says so (`truncated`); Files lists folders with fs.listAsync
       const raw = lord.fs.list(loc.path);
-      const out = raw.filter((e) => hidden || !e.name.startsWith('.')).map(norm(loc.path));
+      const all = raw.map(norm(loc.path));
+      if (safeTop && !hidden) noteRootsNow(all);
+      const out = all.filter((e) => hidden || !isHidden(e, safeTop));
       out.capped = !!raw.truncated;
       return out;
     }

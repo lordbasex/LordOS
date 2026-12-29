@@ -36,7 +36,7 @@ const noop = () => {};
 // remote(dir): the last listing of a slow folder (Files' rdirs), or null for a local one. side: the active pane's side
 // (splitmodel.js), in the scroll key so a swap takes the kept offset again. scrollAt / onScrollAt: the offset its list
 // opens at and the callback for a scroll (scrollmemo.js, slot OTHER, #407).
-export function OtherPane({ pane, sel, dnd, hidden, launcherApps, foldersFirst, showExtensions, columns, contentW, cut, remote, emptyText, onActivate, statOf, side, scrollAt, onScrollAt }) {
+export function OtherPane({ pane, sel, dnd, hidden, safeTop = false, launcherApps, foldersFirst, showExtensions, columns, contentW, cut, remote, emptyText, onActivate, statOf, side, scrollAt, onScrollAt }) {
   const version = useStore(fsVersion);
   const tags = useStore(tagStore);
   const arcVer = useStore(archiveVersion);
@@ -48,8 +48,8 @@ export function OtherPane({ pane, sel, dnd, hidden, launcherApps, foldersFirst, 
     if (r) return (r.entries || []).filter((e) => hidden || !e.name.startsWith('.')).map((e) => ({ ...e, path: `${loc.path === '/' ? '' : loc.path}/${e.name}` }));
     // the Network page and a search are the active pane's own: shown empty here, with their name above
     if (loc.type === 'network' || loc.type === 'search') return [];
-    try { return loadEntries(loc, { hidden, launcherApps }); } catch (e) { return []; }
-  }, [loc.type, loc.path, loc.color, loc.inner, hidden, version, tags, arcVer, r && r.entries, launcherApps]);
+    try { return loadEntries(loc, { hidden, launcherApps, safeTop }); } catch (e) { return []; }
+  }, [loc.type, loc.path, loc.color, loc.inner, hidden, safeTop, version, tags, arcVer, r && r.entries, launcherApps]);
   const groups = useMemo(() => groupEntries(sortEntries(entries, sort, sortOpts), pane.group || 'none', tr), [entries, sort.by, sort.desc, foldersFirst, pane.group]);
   const selected = useMemo(() => new Set(sel || []), [sel]);
   const ctx = {
