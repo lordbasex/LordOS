@@ -835,6 +835,7 @@ int main(int argc, char **argv) {
     int opens = 0;
     for (int i = 0; i < 20; i++) { SAY("{\"v\":2,\"op\":\"open\"}"); opens += !strcmp(A, "{}"); }
     OK("so many windows", opens == WG_OPENS);
+    run(61);                                    /* lord-vault counts by its own clock */
     int copies = 0;
     s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2);
     wait_sheet(); answer("pick", id2, "", 0); hear(s, 20);
