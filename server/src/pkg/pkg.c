@@ -1540,14 +1540,15 @@ static void macwifi_journal_read(void) {
 }
 
 /* Takes the new packages out, configuration included (the driver's turns the free drivers off); dpkg's lock is held. How many
- * are still there: dpkg refuses what something else needs by now. */
+ * are still there: dpkg refuses what something else needs by now. One that was being unpacked when the power went is "very bad" to
+ * dpkg, which takes neither it nor what it needs out without that option; it is one of these, so it never worked here. */
 static int macwifi_purge(void) {
-    const char *argv[sizeof macwifi_new / sizeof *macwifi_new + 3] = { PKG_SYS "/usr/bin/dpkg", "--purge" };
-    int a = 2, left = 0;
+    const char *argv[sizeof macwifi_new / sizeof *macwifi_new + 4] = { PKG_SYS "/usr/bin/dpkg", "--force-remove-reinstreq", "--purge" };
+    int a = 3, left = 0;
     for (int i = 0; i < macwifi_nnew; i++) if (in_dpkg(macwifi_new[i])) argv[a++] = macwifi_new[i];
-    DpkgProgress rp = { 0, 0, 0, a - 2 };
-    if (a > 2) run_dpkg(argv, &rp);
-    for (int i = 2; i < a; i++) left += in_dpkg(argv[i]);
+    DpkgProgress rp = { 0, 0, 0, a - 3 };
+    if (a > 3) run_dpkg(argv, &rp);
+    for (int i = 3; i < a; i++) left += in_dpkg(argv[i]);
     return left;
 }
 
@@ -1596,7 +1597,7 @@ static void macwifi_uncache(const Idx *x, const Plan *p) {
     for (int i = 0; i < p->n; i++) if (p->items[i].rec >= 0) { char f[PATH_MAX]; deb_cache_name(x, p->items[i].rec, f, sizeof f); unlink(f); }
 }
 
-/* no package goes back to an older version */
+/* no package goes back to an older version: the resolver plans one only when the person's own APT pin says so */
 static int macwifi_older(const Plan *p) {
     for (int i = 0; i < p->n; i++) if (p->items[i].action == PA_UPGRADE && ver_cmp(p->items[i].version, p->items[i].old_version) < 0) return 1;
     return 0;
@@ -1638,7 +1639,7 @@ static int macwifi_install(const char *kernel, const char *hdr) {
     if (room >= 0 && room < need) { admin_err("macwifi.space", "mb", mb, NULL); goto out; }
     if (nn && !macwifi_store_open(&x, dir, sizeof dir)) {
         plan_make(&x, &st, names, nn, NULL, 0, &o, &p);
-        have = p.ok && p.n > 0 && !macwifi_older(&p);
+        have = p.ok && p.n > 0;
         for (int i = 0; have && i < p.n; i++)
             if (p.items[i].rec >= 0 && macwifi_store_copy(&x, p.items[i].rec)) have = 0;
         if (!have) {

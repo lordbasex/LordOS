@@ -679,7 +679,7 @@ whether they are on this disk or are downloaded.
    `linux-headers-amd64`, from the store or, when that can't do it, from Debian's index. **It is there, but not built for this
    kernel:** its package is never installed again, because that would take its module away from every kernel first; only
    `linux-headers-<running kernel>` is planned, and only when it is missing. A plan that would remove a package, or put an older
-   version of one in the place of a newer one, is refused.
+   version of one in the place of a newer one (an APT pin of 1000 or more asks for that), is refused.
 4. Checks each file's SHA-256 and installs with `dpkg`, like any other package. In a first installation an empty note for each kernel keeps
    DKMS from building inside the package's own configuration, where a failure would leave it half installed; `dkms-try`, which the
    trigger runs at the end of the same `dpkg`, builds it. With the driver already there, this kernel's notes are deleted and the action
@@ -693,7 +693,8 @@ whether they are on this disk or are downloaded.
 
 **After a power cut.** Just before `dpkg` starts, the names of the packages that are new go to `/var/lib/lordos/pkg/mac-wifi.new` (root's,
 0600), which is deleted when the action ends. The next run reads it: a first installation that left no `wl` on any kernel is taken out
-before starting afresh; otherwise its packages stay and are written down as dependencies. A file that isn't root's alone, or has
+before starting afresh (with dpkg's `--force-remove-reinstreq`: the package that was being unpacked when the power went is one dpkg
+refuses to remove otherwise); if the driver works on some kernel, they stay and are written down as dependencies. A file that isn't root's alone, or has
 anything but package names, is ignored.
 
 Removing it is `pkg-remove broadcom-sta-dkms --purge`: the file that turns the free drivers off is a configuration file, so

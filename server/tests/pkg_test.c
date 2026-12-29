@@ -1194,6 +1194,7 @@ static void test_kernel_drivers(const char *dir) {
         { "6.12.122+deb13-amd64", { "6.12.110+deb13-amd64/updates/dkms/wl.ko.xz" }, 5000, "10001", "the only one with the Wi-Fi driver" },
         { "6.12.122+deb13-amd64", { "6.12.100+deb13-amd64/updates/dkms/wl.ko", "6.12.110+deb13-amd64/updates/dkms/wl.ko.zst" }, 5000, "10001", "the newest of those with it" },
         { "6.12.122+deb13-amd64", { "6.12.110+deb13-amd64/updates/dkms/wl.ko.xz", "6.12.122+deb13-amd64/updates/dkms/wl.ko.xz" }, 5000, "11001", "the one in use has it too" },
+        { "6.12.100+deb13-amd64", { "6.12.100+deb13-amd64/updates/dkms/wl.ko.xz", "6.12.110+deb13-amd64/updates/dkms/wl.ko.xz" }, 5000, "01001", "the one in use has it: a newer one with it isn't needed" },
         { "6.12.122+deb13-amd64", { "6.12.100+deb13-amd64/updates/dkms/v4l2loopback.ko.xz", "6.12.110+deb13-amd64/updates/dkms/apfs.ko.xz" }, 5000, "00001", "each driver has its own" },
         { "6.12.122+deb13-amd64", { "6.12.110+deb13-amd64/updates/dkms/other.ko.xz" }, 5000, "11001", "another driver isn't LordOS's to follow" },
         { "6.12.122+deb13-amd64", { "6.12.110+deb13-amd64/updates/dkms/wl.ko.xz" }, 10, "10001", "also when /boot is short" },

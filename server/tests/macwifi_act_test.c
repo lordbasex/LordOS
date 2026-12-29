@@ -140,10 +140,11 @@ static const P all[] = {
 };
 #define NALL ((int)(sizeof all / sizeof *all))
 static void store(const P *p, int n) { mkdirs(PKG_SYS MACWIFI_STORE, 0755); put(PKG_SYS MACWIFI_STORE "/Packages", packages(p, n, PKG_SYS MACWIFI_STORE)); }
+static int debian_prio = 500;           /* 1000: the person's own pin, with which APT goes back to an older version */
 static void debian(const P *p, int n) {
     char err[200];
     IdxBuilder *b = idxb_new();
-    int s = idxb_source(b, "http://deb.test/debian", "trixie", "main", "trixie", "Debian", "Debian", 0, 0, 500);
+    int s = idxb_source(b, "http://deb.test/debian", "trixie", "main", "trixie", "Debian", "Debian", 0, 0, debian_prio);
     const char *t = packages(p, n, NULL);
     idxb_packages(b, s, t, strlen(t), "amd64");
     if (idxb_write(b, PKG_DIR, "amd64", err, sizeof err)) { printf("index: %s\n", err); exit(2); }
@@ -202,6 +203,8 @@ static const char fake_dpkg[] =
     "N=$R/var/lib/lordos/dkms; W=$R/lib/modules/" K "/updates/dkms; what=\n"
     "drop() { awk -v p=\"$1\" 'BEGIN { RS = \"\"; ORS = \"\\n\\n\" } $2 != p' $S > $S.n; mv $S.n $S; }\n"
     "[ ! -e $R/journal.log ] && [ -e $R/var/lib/lordos/pkg/mac-wifi.new ] && cp $R/var/lib/lordos/pkg/mac-wifi.new $R/journal.log\n"
+    /* what was being unpacked when the power went: dpkg takes neither it nor what it needs out, unless told so */
+    "case \"$*\" in *--force-remove-reinstreq*) ;; *--purge*) ! grep -q ' reinstreq ' $S || exit 1;; esac\n"
     "for a in \"$@\"; do case \"$a\" in --purge|--remove|--install|--configure) what=$a; continue;; -*) continue;; esac\n"
     "  case $what in\n"
     "  --install) b=${a##*/}; p=${b%%_*}; v=${b#*_}; [ \"$(head -c 4 \"$a\")\" = 'deb ' ] || echo \"BAD FILE $b\" >> $R/dpkg.log; echo '/.' > $I/$p.list\n"
@@ -209,7 +212,7 @@ static const char fake_dpkg[] =
     "    case $p in linux-headers-[0-9]*) mkdir -p $R/lib/modules/${p#linux-headers-}/build; echo > $R/lib/modules/${p#linux-headers-}/build/Makefile\n"
     "      [ $M != hook ] || echo '6.30.223.271-26 again' > $N/broadcom-sta--6.30.223.271--" K ";; esac\n"
     "    [ $p = " MACWIFI_PKG " ] || continue\n"
-    "    [ $M != power ] || { kill -9 $PPID; exit 1; }\n"
+    "    [ $M != power ] || { sed -i \"/^Package: $p\\$/{n;s/ok unpacked/reinstreq half-installed/}\" $S; kill -9 $PPID; exit 1; }\n"
     "    for n in $N/broadcom-sta--*; do [ -e \"$n\" ] || continue; echo \"${n##*/}\" >> $R/notes.log; unlink \"$n\"; done\n"
     "    case $M in ok) mkdir -p $W; echo ko > $W/wl.ko.xz;;\n"
     "    refused|busy|stuck) echo '6.30.223.271-26 build' > $N/broadcom-sta--6.30.223.271--" K ";;\n"
@@ -500,7 +503,12 @@ int main(void) {
     static const P oldstore[] = { { MACWIFI_PKG, "6.30.223.271-26", "dkms" }, { "dkms", "3.2.2-1", "libx (= 2.0-1)" }, { "libx", "2.0-1", "base" },
                                   { "linux-headers-" K, "6.12.122-1", "base" }, { "linux-headers-amd64", "6.12.122-1", "linux-headers-" K } };
     fresh(); installed(newlib, 3); store(oldstore, 5);
-    act("install"); CHECK(!strncmp(said, "ERR", 3) && !ran_dpkg(), "nor an older version of anything else");
+    act("install"); CHECK(!strncmp(said, "ERR", 3) && !ran_dpkg(), "nor an older version of anything else: %s", said);
+    static const P newmeta[] = { { "base", "1", "" }, { "lordos", "0.8.10.6", "base" }, { "linux-headers-amd64", "7.3.8-1~bpo13+1", "base" } };
+    fresh(); installed(newmeta, 3); SAYS("OK macwifi.restart");
+    CHECK(listed(MACWIFI_PKG) && strstr(slurp(PKG_SYS "/var/lib/dpkg/status"), "7.3.8-1~bpo13+1"), "a newer linux-headers-amd64 stays as it is, and the driver goes in: %s", ran_dpkg() ? "dpkg ran" : "no dpkg");
+    fresh(); gone(PKG_SYS MACWIFI_STORE); debian_prio = 1000; debian(all, NALL); debian_prio = 500; net = NET_OK; installed(newmeta, 3);
+    SAYS("ERR macwifi.conflict"); CHECK(!ran_dpkg(), "nor back to an older one, even with a pin of 1000");
 
     /* ---- a first installation that a power cut ended: known the next time ---- */
 #define NEW_ONES() (listed(MACWIFI_PKG) || listed("dkms") || listed("gcc") || listed("libx") || listed("linux-headers-" K) || listed("linux-headers-amd64"))
@@ -519,7 +527,9 @@ int main(void) {
     CUT(); mode("stuck"); act("install");
     CHECK(strstr(auto_list(), "\ngcc\n") && strstr(said, "macwifi.notUndone"), "what doesn't go is a dependency from then on: %s", auto_list());
     /* it was finished by somebody else, and works on a kernel: it isn't a first installation any more */
-    CUT(); put(ELSEWHERE, "ko"); put(MAKEFILE, ""); mode("refused"); act("install");
+    CUT(); put(ELSEWHERE, "ko"); put(MAKEFILE, ""); mode("refused");
+    CHECK(!system("sed -i 's/^Status: .*/Status: install ok installed/' " PKG_SYS "/var/lib/dpkg/status"), "sed");
+    act("install");
     CHECK(listed(MACWIFI_PKG) && listed("gcc") && !access(ELSEWHERE, F_OK) && !strstr(dpkg_log(), "--purge") && strstr(auto_list(), "\ngcc\n") && access(JOURNAL, F_OK), "a kernel has the driver: nothing is taken out");
     /* a journal that isn't root's, or isn't one, is never followed */
     static const char *const not_one[] = { "gcc\n--force-all\n" MACWIFI_PKG "\n", "../gcc\n" MACWIFI_PKG "\n", "gcc " MACWIFI_PKG "\n", "gcc\n" MACWIFI_PKG };
