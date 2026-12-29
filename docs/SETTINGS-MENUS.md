@@ -202,7 +202,7 @@ have their full names, because the "Skills" and "General" groups that explained 
 | For all | On this computer (`computer`), Speed and pauses (`speed`), Service and rclone (`info`): how it runs, its log, rclone's version and license |
 
 "Import" and "Add account" stay in the title bar, on the overview only (and on the menu of a narrow window): on another row
-they cut the title. An account's id is its row, so an account that was removed opens the overview. Its page measures its
+they cut the title. With less than 480 px of page, "Import" goes under the accounts. An account's id is its row, so an account that was removed opens the overview. Its page measures its
 own room (`apps/settings/pagewidth.js`): two columns from 632 px of page.
 
 ### Network

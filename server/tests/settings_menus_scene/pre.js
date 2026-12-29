@@ -5,14 +5,17 @@
 (function () {
   const texts = new Map(), parent = new Map();
   const wrap = (name, fn) => { const real = lord[name]; lord[name] = (...a) => { fn(...a); return real(...a); }; };
-  { const real = lord.createNode; lord.createNode = (...a) => { const id = real(...a); texts.delete(id); parent.delete(id); deny.delete(id); fields.delete(id); return id; }; }
+  { const real = lord.createNode; lord.createNode = (...a) => { const id = real(...a); texts.delete(id); parent.delete(id); deny.delete(id); fields.delete(id); cut?.delete(id); return id; }; }
   wrap('setText', (id, s) => texts.set(id, String(s)));
   wrap('appendChild', (p, c) => parent.set(c, p));
   wrap('insertBefore', (p, c) => parent.set(c, p));
   wrap('destroy', (id) => { texts.delete(id); parent.delete(id); });
   wrap('removeChild', (p, c) => { if (parent.get(c) === p) parent.delete(c); });
   const deny = new Map(), fields = new Set();
-  { const real = lord.setProp; lord.setProp = (id, k, v) => { if (k === 'handsDeny') deny.set(id, v); if (k === 'accessibilityRole' && v === 'textfield') fields.add(id); if (k === 'src' && typeof v === 'string') v = v.replace('asset:symbols/', `${lord.fs.home()}/.local/share/icons/menus/`); return k === 'protected' ? undefined : real(id, k, v); }; }
+  { const real = lord.setProp; lord.setProp = (id, k, v) => { if (k === 'handsDeny') deny.set(id, v); if (k === 'src' && typeof v === 'string') v = v.replace('asset:symbols/', `${lord.fs.home()}/.local/share/icons/menus/`); return k === 'protected' ? undefined : real(id, k, v); }; }
+  // the box of a text field's line, which cuts what is longer (sdk/components.jsx TextInput)
+  const cut = new Map();
+  wrap('setStyle', (id, k, v) => { if (k !== 'overflow' && k !== 'flexBasis') return; const c = cut.get(id) || {}; c[k] = v; cut.set(id, c); if (c.overflow === 'hidden' && c.flexBasis > 0) fields.add(id); else fields.delete(id); });
   const info = lord.system.info;
   lord.system.info = (...a) => ({ ...info(...a), user: 'alex', fullName: 'Alex Demo', hostname: 'demo-pc', host: 'demo-pc', admin: true });
   if (lord.users) lord.users.list = () => ({ users: [{ name: 'alex', full: 'Alex Demo', uid: 1000, admin: true, self: true, color: '', image: null }], autologin: '' });

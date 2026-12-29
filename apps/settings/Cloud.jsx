@@ -324,7 +324,7 @@ function Overview({ st }) {
   const { t: tr } = useLocale();
   const accs = st.accounts || [];
   const svc = st.service || {};
-  const slim = usePageWidth() < 632;
+  const room = usePageWidth(), slim = room < 632;
   return (
     <Stack gap={16}>
       {!accs.length ? (
@@ -351,6 +351,7 @@ function Overview({ st }) {
           {M.sortAccounts(accs).map((a, i) => <AccountRow key={a.id} a={a} accounts={accs} last={i === accs.length - 1} slim={slim} />)}
         </View>
       ) : null}
+      {room < BOTH_AT ? <Actions><Button small final={false} label={tr('cloud.crypt.import')} onClick={() => setView({ sheet: { kind: 'import' } })} /></Actions> : null}
     </Stack>
   );
 }
@@ -2152,12 +2153,15 @@ function ImportSheet({ st, sheet }) {
 // ---- the page ----
 
 // The title bar's button (Settings' header, beside "Cloud"), on the overview only.
+// both buttons where they leave room for the section's name; in a smaller window Import is under the accounts (Overview)
+const BOTH_AT = 480;
 export function CloudHeaderAction() {
   const { t: tr } = useLocale();
+  const both = usePageWidth() >= BOTH_AT;
   if (!cloud.available()) return null;
   return (
     <View style={{ flexDirection: 'row', gap: 8 }}>
-      <Button small final={false} label={tr('cloud.crypt.import')} onClick={() => setView({ sheet: { kind: 'import' } })} />
+      {both ? <Button small final={false} label={tr('cloud.crypt.import')} onClick={() => setView({ sheet: { kind: 'import' } })} /> : null}
       <Button primary small final={false} label={tr('cloud.addAccount')} onClick={() => setView({ sheet: { kind: 'add' } })} />
     </View>
   );

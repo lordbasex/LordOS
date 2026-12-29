@@ -57,7 +57,7 @@
     await sleep(1500);
     step('the section, off', shown(T('title')) && shown(T('toggle')));
     step('says that Samba is installed the first time', shown(T('hintInstall')));
-    step('nothing else while it is off', !shown(T('folders')) && !shown(T('passwords')));
+    step('nothing else while it is off (its name is the menu\'s row)', textIds(T('folders')).length === 1 && !shown(T('passwords')));
     await shot('off');
     const t = await toggle(T('toggle'));
     await sleep(2500);

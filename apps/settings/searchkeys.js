@@ -74,7 +74,7 @@ export const ROW_KEYS = {
     "history": ["settings.clipboard.clearAll","settings.dock.recents","settings.history.clear","settings.history.cleared","settings.history.search","settings.history.title"],
   },
   cloud: {
-    "overview": ["cloud.accounts","cloud.addAccount","cloud.allAccounts","cloud.empty.title","cloud.off.switch","cloud.service.log","cloud.service.restart","cloud.serviceDown.body","cloud.serviceDown.title","cloud.space.usedOf","cloud.space.usedOnly","cloud.unlock"],
+    "overview": ["cloud.accounts","cloud.addAccount","cloud.allAccounts","cloud.crypt.import","cloud.empty.title","cloud.off.switch","cloud.service.log","cloud.service.restart","cloud.serviceDown.body","cloud.serviceDown.title","cloud.space.usedOf","cloud.space.usedOnly","cloud.unlock"],
     "computer": ["cloud.freeBelow","cloud.freeUp","cloud.freed","cloud.never","cloud.onThisComputer"],
     "speed": ["cloud.bandwidth","cloud.bandwidthHint","cloud.downloadLimit","cloud.pauseOnBattery","cloud.pauseOnMetered","cloud.uploadLimit"],
     "service": ["cloud.about.license","cloud.about.licenseButton","cloud.about.title","cloud.about.version","cloud.service.log","cloud.service.private","cloud.service.restart","cloud.service.running","cloud.service.stopped","cloud.service.title","cloud.service.version"],
