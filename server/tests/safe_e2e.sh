@@ -175,7 +175,13 @@ has "and closes" "$(e $W "wait|300" "close|$WS" die)" done
 e $U "wait|800" "close|$S" die >/dev/null; gone "nobody's"
 
 echo "== the screen locks in the middle"
-o=$(e $U "begin|open|$S|password|$P" "wait|5" "moment|lock" "wait|4000" list die)
+# until root has the key it is cancelled; from there it opens and the lock closes it (safe.c). A computer that stops for a moment gives
+# the second, right as well: tried again, to see the first
+for i in 1 2 3 4 5; do
+    o=$(e $U "begin|open|$S|password|$P" "wait|5" "moment|lock" "wait|4000" list die)
+    case $o in *'list []'*) ;; *) break ;; esac
+    case $o in *'"why":"lock"'*) echo "      it was open already, and the lock closed it: once more" ;; *) break ;; esac
+done
 has "while the password was tried" "$o" '"code":"cancelled"'; has "and nothing is open" "$o" 'list []'
 gone "nothing"
 
