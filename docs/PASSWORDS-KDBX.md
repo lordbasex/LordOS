@@ -3,7 +3,8 @@
 **Status: built, in LordOS since 0.8.10.5.** The maintainer approved K1 to K6 and K9 on
 2026-12-23 (`AGENTS.md`, "Passwords on a `.kdbx`"); not K7, so Mail's private keys stay out of the file, and safes (K8) come
 later. Not tried yet with a real security key ([PASSWORDS-YUBIKEY-TEST.md](PASSWORDS-YUBIKEY-TEST.md)). Where this file and
-`AGENTS.md` differ, `AGENTS.md` wins. What was tried, and with what result, is in section 13.
+`AGENTS.md` differ, `AGENTS.md` wins. What was tried, and with what result, is in section 13. What works with which program, and
+what doesn't: [PASSWORDS-COMPAT.md](PASSWORDS-COMPAT.md).
 
 What was asked: the vault is a standard KeePass file (`.kdbx`); Passwords asks where to keep it; a vault can be moved to
 any folder later; and today's vault can be turned into a `.kdbx` and moved.
@@ -12,7 +13,7 @@ any folder later; and today's vault can be turned into a `.kdbx` and moved.
 
 | Question | Proposal |
 |---|---|
-| Format | KDBX 4.1. New files: AES-256, gzip, Argon2id. A file made elsewhere keeps its own settings |
+| Format | New files: KDBX 4.1, AES-256, gzip, Argon2id. A file made elsewhere keeps its version (3.1, 4.0 or 4.1), its cipher and the rest of its settings |
 | What opens it everywhere | The password, or password and key file. That is all KeePassXC needs |
 | Security key and recovery key | They stay. They are kept **in the file's own public part**, where KeePassXC ignores them and keeps them (section 4) |
 | Our item types | An entry KeePassXC can read, plus a small note of ours in its custom data (section 3) |
@@ -22,8 +23,9 @@ any folder later; and today's vault can be turned into a `.kdbx` and moved.
 | Session keyring (`login.lvault`) | Stays as it is (section 5) |
 
 Everything about KeePassXC here comes from its public documents or from running `keepassxc-cli` 2.7.10 (Debian 13) in a
-test VM. Its code was not read, and nothing of it is copied: it is GPL and LordOS is MIT. Sources are at the end, as
-[n].
+test VM. The writer (`kdbxw.c`) and the way items are kept in entries (`kdbxmap.c`) were made from those documents and by
+running that program, without reading its code: it is GPL and LordOS is MIT. The older reader, `kdbx.c`, names those programs'
+sources as a reference for the format; a comparison made on 2026-12-28 found no code copied from them. Sources are at the end, as [n].
 
 ## 2. The writer that exists
 
@@ -75,7 +77,7 @@ An entry it doesn't fully understand is still shown, and its unknown parts are n
 | Attachments | Binaries, same name |
 | History | The entry's history, with the date of each version. A file made here is set to keep 20 versions, as today. The file's own limits are respected: `HistoryMaxItems` (-1, no limit; 0, no history; absent, 20) and `HistoryMaxSize`. A version the person is being asked about is never cut. One that differs from the next only in what Passwords doesn't show isn't listed, and stays |
 | Created and changed | `Times` |
-| "Change every 90 days" | `Expires` with the date it falls due. KeePassXC shows entries about to expire [4] |
+| "Change every 90 days" | Only in `LordOS_Item`. An entry's own expiry date (`Expires`) is kept as it was, and isn't shown |
 | Which field is which (key, type, label, order), the category, archived, the days of the reminder, when the password was changed, attachment types | One custom data item, `LordOS_Item`, in JSON. **Never a value of the person's**: custom data isn't protected in other programs' memory [2] |
 
 What each kind of item looks like in KeePassXC:
@@ -97,7 +99,19 @@ What each kind of item looks like in KeePassXC:
 - If `LordOS_Item` is missing or can't be read, the item gets the category of its group and its attributes as plain
   fields.
 - **2FA codes in the older forms** (`TOTP Seed`/`TOTP Settings`, KeePass's `TimeOtp-…` [5], which KeePassXC reads since
-  2.7.10 [6]) are read, as the importer does today, and left as they are until the person changes the code.
+  2.7.10 [6]) are read, as the importer does, and left as they are until the person changes the code. The new one is written in
+  the form the entry had, unless that form can't say it (`TOTP Seed` with SHA-512): then it goes to `otp`, and the old one goes.
+  0.8.10.5 didn't do this: it wrote the code as `otp`, or as `Totp`, whenever anything in the item was edited, and the form the other
+  program reads was left only in the item's history. It is put back at the next save of the vault, in silence, and only if the
+  code of now is letter by letter the one LordOS would have made from that version: one the person changed stays.
+- **An edit writes only what was edited.** Names of attributes, those with nothing in them, their "protect in memory" and the
+  numbers of `KP2A_URL_…` stay as the other program left them. (0.8.10.5 wrote all of an item's attributes again.)
+- **An entry with the same name twice.** The format has one attribute of each name, but a program can write two. `keepassxc-cli`
+  2.7.10 doesn't open such a file; LordOS does, and shows each with its own value. What is done to one is done to that one. When
+  a field of the item is edited, the repeated names get a number ("Key", "Key 2"), so that no value is lost; the entry as it
+  was stays in its history. When the first one is deleted, the next has its name back. Two attachments with one name are left
+  as they are, and removing one removes that one. A file added with the name of one that is there goes beside it
+  ("scan (2).png"). (0.8.10.5 put it in its place.)
 - **Passkeys.** KeePassXC keeps them as entry attributes [4]. In 2.7.10 their names begin with `KPEX_PASSKEY_`
   (`…CREDENTIAL_ID`, `…PRIVATE_KEY_PEM`, `…RELYING_PARTY`, `…USERNAME`, `…USER_HANDLE`; seen in the program, its guide
   doesn't list them). LordOS has no passkeys. An item with them shows one line, "Passkey, made by another program";
@@ -116,7 +130,23 @@ With only LordOS and KeePassXC on the file, three small things:
    space and its real name goes in `LordOS_Item`.
 3. KeePassXC cuts an entry's history at the file's limits (20 versions, 6 MiB): large attachments use them up.
 
-XML comments and an attachment that no entry refers to are not kept. No program we tried writes either.
+XML comments are not kept. Of the programs tried only `pykeepass` had one, in the empty file it starts from, and none shows them.
+A file's contents that no entry refers to are kept if they came like that; those of an attachment taken off here go.
+
+### 3.5 A file in version 3.1
+
+It stays in 3.1. KeePass 2.57 always writes 4, whatever the file was; KeePassXC 2.7.10 keeps 3.1 until an entry has custom data, a
+previous group, or something else only 4 has, and then changes it without a word. So in a 3.1 file:
+
+- What Passwords keeps in an entry or a category (`LordOS_Item`, `LordOS_Category`, the group an item was in before the Trash) goes in
+  the custom data of the file, one line each, as `LordOS_In:<id>:<version>:<which>:<name>`. 3.1 has a place for it there, and the other programs keep
+  it. When the file is opened they are back in their places, and what is left of an entry that is gone is dropped.
+- **No security key and no recovery key:** their place is a part of the header that only 4 has.
+- **The password, the key file and the work can't be changed.** Settings → Vault file says that the file is in the 3.1 format and
+  offers *Convert…*, which says what it is for and asks first. It writes 4.1 with the same password; the last versions are kept (6.5),
+  so the 3.1 one is there. A conversion that fails at any step leaves the file in 3.1.
+
+A 4.0 file stays 4.0 unless it needs something of 4.1.
 
 **A safe's password** (`docs/ENCRYPTED-DISKS.md` 4.4), when the person chose to keep it in Passwords, is an ordinary item of the
 category *Safe*, with the safe's file and its identity as fields. It is converted, moved and taken back like the rest, and
@@ -399,7 +429,8 @@ what lets a message go without a signature. A disk that isn't there is a vault t
 KeePassXC, a phone or a synchronising service may write the file while Passwords has it open.
 
 **There is no lock file.** The request was "as KeePassXC does", but KeePassXC removed its own in 2.3.0 (2018) [8]
-(`keepassxc-cli` 2.7.10 leaves none beside an open file). KeePass 2 doesn't rely on one either: it checks at saving
+(`keepassxc-cli` 2.7.10 leaves none beside an open file; `kpcli` 3.8.1 makes `<file>.lock` and leaves it if it is killed. LordOS neither reads
+nor removes it). KeePass 2 doesn't rely on one either: it checks at saving
 time and offers to synchronise [9]. A lock file also travels with synchronisation and stays behind after a crash. So:
 watch, check before saving, and check again at the swap.
 
@@ -525,9 +556,8 @@ waiting for one isn't joined to the other's file: it stays in this computer's fo
 Then the recovery key, as now. The system's own file dialog picks the folder. Texts on screen don't name other products
 (`tools/brand-check.mjs`): they say `.kdbx` and "other password managers", and the names are for the documents.
 
-**A file I already have** is used where it is, with nothing changed until the first save. If it is version 3.1 it says
-that saving makes it 4.1. If it has something newer than 4.1, it opens to look only, unless the person accepts losing
-what LordOS doesn't know. Twofish and the first Argon2 aren't supported, as in the importer. If it asks for very little
+**A file I already have** is used where it is, with nothing changed until the first save. If it is version 3.1 it stays in it (3.5). If it has something newer than 4.1, it opens to look only, unless the person accepts losing
+what LordOS doesn't know. The first version of Argon2 (0x10) isn't supported: none of the programs tried writes it. If it asks for very little
 work to try a password, it offers to raise it.
 
 **Settings → Vault file → Move…**
@@ -698,7 +728,7 @@ which was first (15 of the 40,000 stories). Nothing of it is lost.
 **Observed in `keepassxc-cli` 2.7.10** (Debian 13): on a file whose cipher is ChaCha20, some of its own saves fail with "Cannot
 process 0 length data", and the file stays as it was. 4 of 4,000 `add` failed on a file made here with ChaCha20, and none of
 4,000 on the same file with AES-256; it was first seen in a file both programs were saving in turns. Its `db-create` makes
-AES-256 files; its user guide doesn't say which cipher is the default. Only the command line was tried, not its window. Its other
+AES-256 files; its user guide doesn't say which cipher is the default. Its window was tried for one edit and one change of the encryption. Its other
 refusal, "Database file has unmerged changes", is its own protection: it saw that the file had changed since it read it.
 
 A file someone sends, with its password, is hostile input. The security review of this code found two ways to make a small
@@ -707,7 +737,22 @@ inflated; what is inflated or copied out of a file has one limit for everything 
 fields are kept, outside and inside; and no attachment is searched for among all the others when opening. The importer that
 ships today had the first of these: a gzip of 65 KB with a limit of 1,000 bytes was refused, but after taking 134 MB.
 
-**Not tested:** KeePassXC's window (only its command line), KeePass 2, programs for phones, a real security key, a real
+On 2026-12-28, for 0.8.10.6, other people's files (the programs, versions and settings are in [PASSWORDS-COMPAT.md](PASSWORDS-COMPAT.md)):
+
+| Test | Result |
+|---|---|
+| Ours, with three ciphers, three derivations, compressed or not, in four programs, changed there and read back here | 18 of 18 in KeePassXC and `pykeepass`; the 12 without Twofish in KeePass 2 and `kdbxweb`, which don't have it |
+| `tests/kdbxw_cli.sh`, now with Twofish | 133 of 133 |
+| `build/kdbxw-test`: a 3.1 file that stays 3.1, notes in it that lie, contents that no entry uses, an empty password with a key file | 762 of 762 |
+| `build/kdbxmap-test`: what an edit leaves alone, one-time codes in every form, those that 0.8.10.5 moved, names there more than once | 5,622 of 5,622 |
+| `build/vkdbx-test same-name`: two more attachments with the name of the first | 14 of 14 |
+| `build/vkdbx-test`, parts `v3` (opening writes nothing; what other programs leave beside the file; saving, converting, a failure at each step) and `blank` | 74 of 74; 39 of 39 |
+| `build/twofish-test`: the authors' own vectors, on x86-64 and on ARM under `qemu-aarch64` | 24 of 24 |
+| `tests/kdbxmerge_cli.sh`, again, with `keepassxc-cli` 2.7.10 and `pykeepass` | 43 of 43 |
+| Fuzzing the writer and the reader, 3.1 with them, ASan and UBSan: 3 processes, 20 minutes each | 472,832 cases, no failure |
+| Fuzzing the merge, with contents that no entry uses on each side: 20 minutes | 9,408 cases, no failure |
+
+**Not tested:** KeePass 2's window, programs for phones, a real security key, a real
 disk (the cuts are of a virtual one, which doesn't lie about what it has written). Sharing entries between people (KeeShare), Auto-Type and passkeys of our own are not in this design.
 
 A real key is tried by hand: [PASSWORDS-YUBIKEY-TEST.md](PASSWORDS-YUBIKEY-TEST.md).

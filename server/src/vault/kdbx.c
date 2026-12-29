@@ -4,6 +4,7 @@
  * Kdbx4Reader, KeePass2RandomStream). Everything decrypted goes in the secrets arena. */
 #include "kdbx.h"
 #include "smem.h"
+#include "twofish.h"
 #include "vcrypto.h"
 #include "vjson.h"
 #include "vstb.h"
@@ -24,10 +25,11 @@ size_t kdbx_max_payload = 512u * 1024 * 1024;
 static const uint8_t SIG[8] = { 0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5 };
 static const uint8_t U_AES[16] = { 0x31,0xc1,0xf2,0xe6,0xbf,0x71,0x43,0x50,0xbe,0x58,0x05,0x21,0x6a,0xfc,0x5a,0xff };
 static const uint8_t U_CHACHA[16] = { 0xd6,0x03,0x8a,0x2b,0x8b,0x6f,0x4c,0xb5,0xa5,0x24,0x33,0x9a,0x31,0xdb,0xb5,0x9a };
+static const uint8_t U_TWOFISH[16] = { 0xad,0x68,0xf2,0x9f,0x57,0x6f,0x4b,0xb9,0xa3,0x6a,0xd4,0x7a,0xf9,0x65,0x34,0x6c };
 static const uint8_t U_ARGON2D[16] = { 0xef,0x63,0x6d,0xdf,0x8c,0x29,0x44,0x4b,0x91,0xf7,0xa9,0xa4,0x03,0xe3,0x0a,0x0c };
 static const uint8_t U_ARGON2ID[16] = { 0x9e,0x29,0x8b,0x19,0x56,0xdb,0x47,0x73,0xb2,0x3d,0xfc,0x3e,0xc6,0xf0,0xa1,0xe6 };
 static const uint8_t U_AESKDF[16] = { 0xc9,0xd9,0xf3,0x9a,0x62,0x8a,0x44,0x60,0xbf,0x74,0x0d,0x08,0xc1,0x8a,0x4f,0xea };
-/* KeePassXC also writes AES-KDF with this UUID ("KDBX 4") */
+/* another UUID of AES-KDF: read, never written. KeePassXC 2.7.10 writes the other one, also for what its window calls "AES-KDF (KDBX 4)" */
 static const uint8_t U_AESKDF4[16] = { 0x7c,0x02,0xbb,0x82,0x79,0xa7,0x4a,0xc0,0x92,0x7d,0x11,0x4a,0x00,0x64,0x82,0x38 };
 
 static uint32_t rd16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
@@ -159,6 +161,7 @@ void kdbx_stream_xor(KdbxStream *s, uint8_t *p, size_t n) {
 typedef struct {
     int major, minor;
     size_t hdr_end;
+    int alg;                            /* KDBX_AES256... */
     const uint8_t *cipher, *seed, *iv, *kdf, *tseed, *pskey, *start;
     size_t ivlen, kdflen, pskeylen;
     uint32_t comp, inner_id;
@@ -201,9 +204,9 @@ static int read_header(const uint8_t *d, size_t len, Hdr *h, ImpList *l) {
 done:
     if (!h->cipher || !h->seed || !h->iv) return fail(l, "corrupt");
     if (h->comp > 1) return fail(l, "corrupt");
-    if (memcmp(h->cipher, U_AES, 16) && memcmp(h->cipher, U_CHACHA, 16)) return fail(l, "unsupported-cipher");
-    if (!memcmp(h->cipher, U_AES, 16) && h->ivlen != 16) return fail(l, "corrupt");
-    if (!memcmp(h->cipher, U_CHACHA, 16) && h->ivlen != 12) return fail(l, "corrupt");
+    h->alg = !memcmp(h->cipher, U_AES, 16) ? KDBX_AES256 : !memcmp(h->cipher, U_CHACHA, 16) ? KDBX_CHACHA20 : !memcmp(h->cipher, U_TWOFISH, 16) ? KDBX_TWOFISH : -1;
+    if (h->alg < 0) return fail(l, "unsupported-cipher");
+    if (h->ivlen != (h->alg == KDBX_CHACHA20 ? 12 : 16)) return fail(l, "corrupt");
     if (h->major == 4 && !h->kdf) return fail(l, "corrupt");
     if (h->major == 3 && (!h->tseed || !h->have_rounds || !h->start || !h->pskey || !h->have_inner)) return fail(l, "corrupt");
     return 0;
@@ -393,7 +396,7 @@ static int composite(const char *password, const uint8_t *kf, size_t kflen, uint
     uint8_t h[32];
     int any = 0;
     sha256_init(&s);
-    if (password && (password[0] || !kf)) { sha256(password, strlen(password), h); sha256_update(&s, h, 32); any = 1; }
+    if (password) { sha256(password, strlen(password), h); sha256_update(&s, h, 32); any = 1; }
     if (kf) {
         if (kdbx_keyfile_key(kf, kflen, h)) { sm_wipe(&s, sizeof s); return fail(l, "bad-keyfile"); }
         sha256_update(&s, h, 32);
@@ -411,12 +414,12 @@ static uint8_t *decrypt(const Hdr *h, const uint8_t key[32], const uint8_t *ct, 
     *badpad = 0;
     uint8_t *out = sm_alloc(n ? n : 1);
     if (!out) return NULL;
-    if (!memcmp(h->cipher, U_CHACHA, 16)) {
+    if (h->alg == KDBX_CHACHA20) {
         crypto_chacha20_ietf(out, ct, n, key, h->iv, 0);
         *outlen = n;
         return out;
     }
-    if (aes256_cbc(0, key, h->iv, ct, out, n)) { sm_free(out); *badpad = 1; return NULL; }
+    if ((h->alg == KDBX_TWOFISH ? twofish256_cbc : aes256_cbc)(0, key, h->iv, ct, out, n)) { sm_free(out); *badpad = 1; return NULL; }
     long m = pkcs7_unpad(out, n);
     if (m < 0) { sm_free(out); *badpad = 1; return NULL; }
     *outlen = (size_t)m;
@@ -834,9 +837,11 @@ out:
     return rc;
 }
 
-static int read_v3(const uint8_t *d, size_t len, const Hdr *h, const uint8_t comp[32], ImpList *l, KdbxRaw *raw) {
+static int read_v3(const uint8_t *d, size_t len, const Hdr *h, const uint8_t comp[32], const uint8_t *known, ImpList *l, KdbxRaw *raw) {
     uint8_t tk[32], mk[32];
-    if (transform(h, comp, tk, l)) return -1;
+    if (known) memcpy(tk, known, 32);
+    else if (transform(h, comp, tk, l)) return -1;
+    if (raw) memcpy(raw->tk, tk, 32);
     Sha256 s2;
     sha256_init(&s2); sha256_update(&s2, h->seed, 32); sha256_update(&s2, tk, 32); sha256_final(&s2, mk);
     sm_wipe(tk, sizeof tk);
@@ -892,8 +897,14 @@ int kdbx_parse(const uint8_t *d, size_t len, const char *password, const uint8_t
     Hdr h;
     if (read_header(d, len, &h, l)) return -1;
     uint8_t comp[32];
-    if (composite(password, keyfile, kflen, comp, l)) return -1;
-    int rc = h.major == 4 ? read_v4(d, len, &h, comp, NULL, l, NULL) : read_v3(d, len, &h, comp, l, NULL);
+    /* nothing typed, with a key file: the key file alone, or it and an empty password, which is another key */
+    int blank = password && !*password && keyfile, rc = -1;
+    for (int i = 0; i <= blank && rc; i++) {
+        if (i && strcmp(l->err, "bad-password")) break;
+        if (composite(blank && !i ? NULL : password, keyfile, kflen, comp, l)) return -1;
+        rc = h.major == 4 ? read_v4(d, len, &h, comp, NULL, l, NULL) : read_v3(d, len, &h, comp, NULL, l, NULL);
+    }
+    if (!rc) l->err[0] = 0;
     sm_wipe(comp, sizeof comp);
     return rc;
 }
@@ -923,7 +934,7 @@ int kdbx_read_raw(const uint8_t *d, size_t len, const uint8_t comp[32], const ui
     if (read_header(d, len, &h, &l)) return give_err(-1, &l, err, errn);
     r->major = h.major;
     r->minor = h.minor;
-    r->cipher = memcmp(h.cipher, U_CHACHA, 16) ? KDBX_AES256 : KDBX_CHACHA20;
+    r->cipher = h.alg;
     r->gzip = h.comp == 1;
     r->rounds = h.rounds;
     int rc = 0;
@@ -939,7 +950,7 @@ int kdbx_read_raw(const uint8_t *d, size_t len, const uint8_t comp[32], const ui
             p += sz;
         }
     }
-    if (!rc) rc = h.major == 4 ? read_v4(d, len, &h, comp, known, &l, r) : read_v3(d, len, &h, comp, &l, r);
+    if (!rc) rc = h.major == 4 ? read_v4(d, len, &h, comp, known, &l, r) : read_v3(d, len, &h, comp, known, &l, r);
     if (rc) kdbx_raw_free(r);
     return give_err(rc, &l, err, errn);
 }

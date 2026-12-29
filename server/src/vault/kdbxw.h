@@ -1,4 +1,4 @@
-/* kdbxw.h — KeePass databases read, changed and written back: KDBX 4.1 (docs/PASSWORDS-KDBX.md).
+/* kdbxw.h — KeePass databases read, changed and written back: KDBX 3.1, 4.0 and 4.1 (docs/PASSWORDS-KDBX.md).
  *
  * Written from the published format, https://keepass.info/help/kb/kdbx.html and its KDBX_XML.xsd. The Passwords
  * vault as a .kdbx is built on it: kdbxmap.h turns the document into items and back, vkdbx.c opens and saves it.
@@ -13,7 +13,11 @@
  *   - Every write takes a new master seed, IV, KDF salt and inner key, as the format asks.
  *
  * Not kept, because the reader's tree doesn't hold them: XML comments and processing instructions, and white space
- * between elements. An attachment no entry refers to is dropped. A 3.1 file is written back as 4.1. */
+ * between elements. An attachment no entry refers to is dropped.
+ *
+ * A file goes on being of the version it was: programs that read only that one go on reading it. A 4.0 one becomes 4.1 when it gets
+ * something that only 4.1 has (an entry that remembers the group it came from), as with KeePass and KeePassXC. A 3.1 one only with
+ * kdbxw_to4, which is the person's to ask for. In memory every version is the same tree: 4.x's. */
 #ifndef LORD_VAULT_KDBXW_H
 #define LORD_VAULT_KDBXW_H
 
@@ -28,7 +32,7 @@ typedef struct { int alg; uint64_t iter, mem_kib; uint32_t lanes; } KdbxKdf;    
 /* What opening found that the caller may have to tell the person (KdbxDoc.notes) */
 enum {
     KDBXW_NEWER = 1,        /* a minor version above 4.1: something in it may be lost when it is written back */
-    KDBXW_WAS_V3 = 2,       /* a 3.1 file: written back as 4.1 */
+    KDBXW_WAS_V3 = 2,       /* a 3.1 file */
     KDBXW_CANT_WRITE = 4,   /* kdbxw_write would refuse it: text or names no strict XML reader takes, or nested too deep */
     KDBXW_LOST_REF = 8,     /* an attachment whose contents aren't in the file or can't be read: it stays, empty. Written
                              * over that file, what was there is gone */
@@ -43,10 +47,10 @@ typedef struct {
     KdbxBin *bins; int nbins;           /* Ref="n" in the tree is an index here */
     KdbxFld *outer; int nouter;
     KdbxFld *inner; int ninner;
-    int cipher, gzip;                   /* KDBX_CHACHA20 or KDBX_AES256 */
+    int cipher, gzip;                   /* KDBX_AES256, KDBX_CHACHA20 or KDBX_TWOFISH */
     KdbxKdf kdf;
     uint8_t *kdfx; size_t kdfxlen;      /* the KDF dictionary's items this code doesn't set, as they came */
-    int minor;                          /* of the file opened */
+    int major, minor;                   /* of the file opened; 3 or 4 is what it is written as */
     unsigned notes;
     uint8_t *tk;                        /* smem: what the KDF gave for the file last opened or written */
     KdbxReady *ready;                   /* the caller's, or NULL */
@@ -54,12 +58,15 @@ typedef struct {
 
 extern size_t kdbxw_max_plain;          /* contents before encrypting, attachments included: 256 MiB */
 
+/* From 3.1 to 4.1, at the next write. */
+void kdbxw_to4(KdbxDoc *d);
 /* An empty database with its root group. ChaCha20, gzip, Argon2id 64 MiB x 3, 4 lanes until the caller changes them. */
 int  kdbxw_new(KdbxDoc *d, const char *name, int64_t now);
 /* comp: kdbx_composite. err: kdbx_parse's codes. */
 int  kdbxw_open(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[32], char *err, size_t errn);
 void kdbxw_free(KdbxDoc *d);
-/* The file, in smem. It runs the KDF. err: "memory", "too-big", "too-deep", "bad-text", "bad-kdf", "random", "corrupt". */
+/* The file, in smem. It runs the KDF. err: "memory", "too-big", "too-deep", "bad-text", "bad-kdf", "random", "corrupt",
+ * "old-format": a 3.1 file with what only 4.x can hold (Argon2, public custom data). */
 int  kdbxw_write(KdbxDoc *d, const uint8_t comp[32], uint8_t **out, size_t *outlen, char *err, size_t errn);
 /* Runs the KDF for the next write. 0, or -1 (ok stays 0). A document with KDF items of its own (kdfx) can't use it. */
 int  kdbxw_ready(KdbxReady *r, const KdbxKdf *kdf, const uint8_t comp[32]);
@@ -82,7 +89,8 @@ int    kdbxw_child_set(XNode *n, const char *name, const char *text);  /* a simp
 
 /* Strings ("Title", "UserName", "Password", "URL", "Notes" or any other name). A value with characters XML can't carry is
  * stored protected, whatever prot says. */
-const char *kdbxw_str(const XNode *entry, const char *key, int *prot);  /* NULL if there is none */
+const char *kdbxw_str(const XNode *entry, const char *key, int *prot);  /* NULL if there is none. Of several, the first */
+const char *kdbxw_str_value(const XNode *string, int *prot);            /* of one <String> */
 int    kdbxw_str_set(XNode *entry, const char *key, const char *value, int prot);
 int    kdbxw_str_del(XNode *entry, const char *key);                    /* 1 if there was one */
 /* Tags of an entry or a group. One holding ';' or ',' is refused: other programs would split it. */
@@ -98,6 +106,8 @@ int    kdbxw_custom_set(XNode *n, const char *key, const char *value);
 int    kdbxw_attach(KdbxDoc *d, XNode *entry, const char *name, const uint8_t *data, size_t len, int prot);
 /* the same in two steps: the contents once, then their name in an entry. -1 on failure */
 int    kdbxw_bin(KdbxDoc *d, const uint8_t *data, size_t len, int prot);
+/* contents of src that no entry of it uses, as they came in its file: into d, once. -1: no memory */
+int    kdbxw_loose_into(KdbxDoc *d, const KdbxDoc *src);
 int    kdbxw_attach_bin(KdbxDoc *d, XNode *entry, const char *name, int bin);
 int    kdbxw_bin_of(const KdbxDoc *d, const XNode *binary);              /* of a <Binary> of an entry; -1 */
 int    kdbxw_detach(XNode *entry, const char *name);
