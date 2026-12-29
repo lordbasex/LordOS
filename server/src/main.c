@@ -91,6 +91,7 @@
 #include "wl/xwayland.h"
 #include "wl/drmlease.h"
 #include "vault/dbus.h"
+#include "vault/vplace.h"
 #include "media/media.h"
 #include "media/svgicon.h"
 #include "media/droidicon.h"
