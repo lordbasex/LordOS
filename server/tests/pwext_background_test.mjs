@@ -44,20 +44,20 @@ eq('or picks one of another address of the site', await pick(null), { user: 'ana
 eq('for that one time', ids(await menu()), ['e1:exact', 'e2:exact']);
 reset();
 m = await menu();
-eq('a button that wasn\'t there', await call({ t: 'fill', sheet: m.sheet, button: 'l9', what: 'login', actions: [] }, page()), { error: 'moved' });
+eq('a button that wasn\'t there', await call({ t: 'fill', sheet: m.sheet, button: 'l9', what: 'login', actions: [] }, page()), { error: 'gone' });
 for (const button of ['l0', 'pick']) {
   asked = lord().asked.length;
   m = await menu();
-  eq(`${button}: a page's sheet in another frame`, await call({ t: 'fill', sheet: m.sheet, button, actions: [] }, page(WWW, { frameId: 3 })), { error: 'moved' });
+  eq(`${button}: a page's sheet in another frame`, await call({ t: 'fill', sheet: m.sheet, button, actions: [] }, page(WWW, { frameId: 3 })), { error: 'gone' });
   m = await menu();
   eq(`${button}: or at another address`, await call({ t: 'fill', sheet: m.sheet, button, actions: [] }, page('https://evil.test')), { error: 'moved' });
   m = await menu();
   await call({ t: 'fill', sheet: m.sheet, button, actions: [] }, page());
-  eq(`${button}: one press for each`, await call({ t: 'fill', sheet: m.sheet, button, actions: [] }, page()), { error: 'moved' });
-  eq(`${button}: no sheet, nothing`, await call({ t: 'fill', button, actions: [] }, page()), { error: 'moved' });
+  eq(`${button}: one press for each`, await call({ t: 'fill', sheet: m.sheet, button, actions: [] }, page()), { error: 'gone' });
+  eq(`${button}: no sheet, nothing`, await call({ t: 'fill', button, actions: [] }, page()), { error: 'gone' });
   eq(`${button}: and LordOS asked no more than once`, lord().asked.length - asked, button === 'pick' ? 1 : 0);
 }
-eq('the language\'s own names are no buttons', await call({ t: 'fill', sheet: (await menu()).sheet, button: 'constructor', what: 'login', actions: [] }, page()), { error: 'moved' });
+eq('the language\'s own names are no buttons', await call({ t: 'fill', sheet: (await menu()).sheet, button: 'constructor', what: 'login', actions: [] }, page()), { error: 'gone' });
 
 const BAD = { 'to another site': ['https://collector.test/'], 'a harmless address in front': ['https://accounts.example.com/', 'javascript:void(0)', 'https://collector.test/'],
   'without encryption': ['http://www.example.com/'], 'more addresses than can be read': Array(70).fill('https://www.example.com/'), 'one too long': [`https://www.example.com/${'a'.repeat(9000)}`],

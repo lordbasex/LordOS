@@ -91,7 +91,8 @@ const fromPage = {
   // and pressed one: the page must still be what it was
   async fill(page, m) {
     const act = table.take(surface(page), m.sheet, m.button);
-    if (!act || act.origin !== page.origin || !same(act.verdict, judge(page, m)) || !same(act.actions, m.actions)) return { error: 'moved' };
+    if (!act) return { error: 'gone' };                      // pressed twice, or the browser stopped this program since: the menu is read again
+    if (act.origin !== page.origin || !same(act.verdict, judge(page, m)) || !same(act.actions, m.actions)) return { error: 'moved' };
     if (act.do === 'pick') {
       const r = await ask(api, 'pick', { origin: page.origin, what: act.what });
       return r.error ? { error: r.error } : values(page, { login: r.login, what: act.what });

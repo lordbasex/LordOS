@@ -67,8 +67,8 @@
     unavailable: 'errUnavailable', none: 'errNone', off: 'errOff', denied: 'errDenied', refused: 'errDenied', mismatch: 'errDenied', busy: 'errBusy', 'too-many': 'errMany', moved: 'errMoved', cancelled: 'errCancelled',
   };
   const oops = (e) => msg(why[e] || 'errUnavailable');
-  // it changed in LordOS while the menu was open (the vault locks by itself): the menu is read again, and it says so with what can be done
-  const SINCE = ['locked', 'pair', 'off'];
+  // it changed in LordOS while the menu was open (the vault locks by itself), or nobody remembers this one any more: the menu is read again, and it says so with what can be done
+  const SINCE = ['locked', 'pair', 'off', 'gone'];
   const openRow = { row: { icon: 'key', title: msg('openPasswords'), run: () => { send('open'); closeMenu(); } } };
 
   function closeMenu() { const m = menu; menu = null; m?.layer.close(); }
