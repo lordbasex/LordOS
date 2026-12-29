@@ -328,6 +328,7 @@ static int reads_back(const char *plain, size_t n) {
     return VF_OK;
 }
 int vault_save(Vault *v) {
+    v->took = 0;
     if (!v->unlocked) return VF_EIO;
     if (v->k) return kd_save(v);
     size_t plen;
@@ -546,13 +547,14 @@ static void key_reply(Chan *c, uint32_t id, const FidoInfo *k) {
     reply(c, id, &b);
 }
 
-/* The ways in, as they were: a change that couldn't be saved is undone, or the next save would write it after the person was told that it failed. An
- * .lvault's only: a .kdbx is changed in a copy of its own (vkdbx.c change_keys) */
+/* The ways in, as they were: a change that couldn't be saved is undone, or the next save would write it after the person was told that it failed. But not when the
+ * save found the file changed by another program and took it: its ways are the ones there are, and one of them may have been taken off there. An .lvault's
+ * only: a .kdbx is changed in a copy of its own (vkdbx.c change_keys). Nothing in them is more than what the file says to anyone */
 typedef struct { VSlot s[VF_MAX_SLOTS]; int n; } Ways;
 static void ways_now(const Vault *v, Ways *w) { memcpy(w->s, v->h.slots, sizeof w->s); w->n = v->h.nslots; }
 static int ways_save(Vault *v, const Ways *before) {
     int r = vault_save(v);
-    if (r != VF_OK) { memcpy(v->h.slots, before->s, sizeof before->s); v->h.nslots = before->n; }
+    if (r != VF_OK && !v->took) { memcpy(v->h.slots, before->s, sizeof before->s); v->h.nslots = before->n; }
     return r;
 }
 static void ways_drop(Vault *v, int type) {

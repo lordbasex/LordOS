@@ -2038,6 +2038,119 @@ static void end_touch(int key) {
     vault_test_wait();
     released = 0;
 }
+/* The .lvault of a folder of the person's, changed by another computer while a way in is being changed here: what was taken off there isn't put back, and
+ * what was asked for here isn't done, nor later */
+static void lv_write(const char *from, const char *to, const char *pw, int without, const char *title) {
+    size_t n = 0, pn = 0, dn = 0;
+    int fd = open(from, O_RDONLY), dir;
+    uint8_t *b = read_all(fd, &n), vk[32], *p = NULL;
+    char d[1400];
+    VHeader h;
+    VModel m;
+    ok(b && vf_parse(b, n, &h) == VF_OK && vf_open_slot(&h, VS_PASSWORD, &(VFactors){ .password = pw }, vk, NULL) == VF_OK && vf_read_body(b, n, &h, vk, &p, &pn) == VF_OK && !vm_load(&m, (const char *)p, pn), "the other computer opens it");
+    for (int i = 0; without && i < h.nslots; i++) if (h.slots[i].type == VS_FIDO2 && h.slots[i].cred[0] == without) { memmove(h.slots + i, h.slots + i + 1, sizeof(VSlot) * (size_t)(h.nslots - i - 1)); h.nslots--; break; }
+    if (title) { sm_free(m.e[0]->title); m.e[0]->title = sm_strdup(title); }
+    VAttOut o[8];
+    int no = 0;
+    for (int i = 0; i < h.natts && i < 8; i++, no++) {
+        memset(&o[no], 0, sizeof o[no]);
+        memcpy(o[no].id, h.atts[i].id, 16); memcpy(o[no].nonce, h.atts[i].nonce, 24); memcpy(o[no].mac, h.atts[i].mac, 16);
+        o[no].cipher = b + h.atts[i].off; o[no].len = h.atts[i].len;
+    }
+    char *s = vm_dump(&m, &dn);
+    snprintf(d, sizeof d, "%s", to);
+    char *base = strrchr(d, '/');
+    *base++ = 0;
+    dir = open(d, O_RDONLY | O_DIRECTORY);
+    ok(s && vf_save(dir, base, &h, vk, (const uint8_t *)s, dn, o, no) == VF_OK, "and saves it there");
+    close(dir); close(fd);
+    sm_free(s); sm_free(p); vm_free(&m); vf_header_free(&h); free(b);
+}
+#define LVD "Docs/there.lvault"
+static void test_lv_outside(void) {
+    static const char *const ch[] = { "a new recovery key", "another password", "a key added", "a key taken off", "a key file added" }, *const out[] = { "a key taken off there", "a file nobody can read", "another vault's file", "nothing" };
+    snprintf(ctx, sizeof ctx, "an .lvault changed elsewhere");
+    lv_template();
+    /* another vault, with the same password */
+    lv_up();
+    unlink(P(LV));
+    server_up();
+    char keep[48];
+    memcpy(keep, rec_lv, 48);
+    ok(good_(ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"old\",\"targetMs\":100}")) && good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"stranger\",\"f\":[]}}")), "another vault");
+    vault_lock(V);
+    sh("cp '%s' '%s/other.lvault'", P(LV), root);
+    for (int o = 0; o < 4; o++) for (int c = 0; c < 5; c++) {
+        char t[600], j[2048], id[40] = "";
+        const char *why;
+        snprintf(ctx, sizeof ctx, "%s, while: %s", ch[c], out[o]);
+        lv_up();
+        sh("cp '%s' '%s'", P(LV), P(LVD));
+        unlink(P(LV)); unlink(P(LV ".bak"));
+        server_up();
+        unsigned to = vplace_candidate(P(LVD), 1, &why, j, sizeof j);
+        ok(to && good_(askf("{\"op\":\"prepare\",\"what\":\"open\",\"to\":%u}", to)) && good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"old\"}")) && !V->k && V->placed && V->h.nslots == 5, "open, in its folder");
+        for (int i = 0; i < V->h.nslots; i++) if (V->h.slots[i].type == VS_FIDO2 && V->h.slots[i].cred[0] == 2) for (int k = 0; k < 8; k++) snprintf(id + 2 * k, 3, "%02x", V->h.slots[i].id[k]);
+        if (o == 0) lv_write(P(LVD), P(LVD), "old", 1, "theirs");
+        if (o == 1) sh("head -c 5000 /dev/urandom > '%s'", P(LVD));
+        if (o == 2) sh("cp '%s/other.lvault' '%s'", root, P(LVD));
+        plugged = 3;
+        const char *r = c == 0 ? ask("{\"op\":\"recovery-new\"}") : c == 1 ? ask("{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"new\",\"targetMs\":100}") : c == 2 ? ask("{\"op\":\"slot-add\",\"method\":\"fido\"}")
+            : c == 3 ? askf("{\"op\":\"slot-del\",\"slot\":\"%s\"}", id) : ask_fd("{\"op\":\"slot-add\",\"method\":\"keyfile\"}", file_fd("another key file, of more than sixteen bytes"));
+        if (o == 3) { ok(good_(r), "nobody touched it: done"); continue; }
+        if (o == 2) {                                        /* another vault: it isn't written over, by this change nor by the next one */
+            uint8_t a[32], b[32];
+            char f[PATH_MAX + 20];
+            snprintf(f, sizeof f, "%s/other.lvault", root);
+            sum_of(f, a);
+            ok(r[0] && !good_(r) && !strstr(r, "recovery\""), "it is said, and no recovery key is shown");
+            ok(V->h.nslots == 5 && !good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"later\",\"f\":[]}}")), "nor is a later change saved there");
+            sum_of(P(LVD), b);
+            ok(!memcmp(a, b, 32), "the other vault is as it was");
+            sh("cp '%s/%s' '%s'", tpl2, LV, P(LVD));
+            ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"last\",\"f\":[]}}")) && who_lv(P(LVD), t, sizeof t) == ALL_LV && strstr(t, "last;"), "ours is back: saved, for the same people");
+            continue;
+        }
+        ok(bad_(r, "changed-outside") && !strstr(r, "recovery\""), "it is said, and no recovery key is shown");
+        int want = o == 0 ? ALL_LV & ~KEY_A : ALL_LV;
+        ok(V->h.nslots == (o == 0 ? 4 : 5), "the ways there are now");
+        ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"later\",\"f\":[]}}")), "a later change is saved");
+        ok(who_lv(P(LVD), t, sizeof t) == want, "what was taken off there stays off, and what was asked for here isn't there");
+        ok(!!strstr(t, o == 0 ? "theirs;" : "one;") && !!strstr(t, "later;"), "with what the other one saved");
+        ok(good_(ask("{\"op\":\"recovery-new\"}")), "asked for again, it is done");
+        vault_lock(V);
+        ok(good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"old\"}")) && V->h.nslots == (o == 0 ? 4 : 5), "and it opens");
+    }
+    plugged = 0;
+    vault_lock(V);
+    memcpy(rec_lv, keep, 48);
+}
+
+/* The same for a .kdbx, with each change: the other computer took a key off, and that is what stays */
+static void test_key_off_outside(void) {
+    snprintf(ctx, sizeof ctx, "a key taken off elsewhere");
+    vault_up(); unlock_old();
+    p_del();
+    ok(good_(run(&changes[3])), "the other computer takes a key off");
+    vault_lock(V);
+    int less = who_file(P(FILE_), NULL, 0, NULL, NULL);
+    ok(!(less & (KEY_A | REC_OLD)) && (less & OLD_PW) && (less & KEY_B), "it doesn't open its file any more, nor does the recovery key of before");
+    sh("cp '%s' '%s/less.kdbx'", P(FILE_), root);
+    for (size_t i = 0; i < sizeof changes / sizeof *changes; i++) {
+        char t[600];
+        snprintf(ctx, sizeof ctx, "%s, while a key is taken off elsewhere", changes[i].name);
+        vault_up(); unlock_old(); changes[i].prep();
+        sh("cp '%s/less.kdbx' '%s'", root, P(FILE_));
+        const char *r = run(&changes[i]);
+        ok(r[0] && !good_(r) && !strstr(r, "recovery\""), "it isn't done, it is said, and no recovery key is shown");
+        ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"later\",\"f\":[]}}")), "a later change is saved");
+        int w = who_file(P(FILE_), t, sizeof t, NULL, NULL);
+        ok(w == less && strstr(t, "later;"), "what was taken off there stays off, and what was asked for here isn't there");
+        if (w != less) printf("    %s\n", who_s(w));
+    }
+    vault_lock(V);
+}
+
 static void test_lvault(int seed, int runs) {
     static const char *const nm[] = { "prepare create", "prepare convert", "prepare open", "cancel", "create with a key", "create with a password", "touch", "unplug", "unlock with a key", "unlock", "lock", "lock-all", "close and open the app", "status", "a key to keep", "prepare back", "create, converting" };
     uint8_t was[32], bak[32], h[32];
@@ -3259,7 +3372,7 @@ static void test_whole(void) {
 
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "both", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "move", "whole", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "both", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "move", "whole", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3", "lv-outside", "key" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -3309,6 +3422,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "move")) test_move();
     if (!strcmp(argv[1], "whole")) test_whole();
     if (!strcmp(argv[1], "same-name")) test_same_name();
+    if (!strcmp(argv[1], "lv-outside")) { test_lv_outside(); test_key_off_outside(); }
     if (!strncmp(argv[1], "lvault", 6)) test_lvault(argc > 2 ? atoi(argv[2]) : argv[1][6] ? argv[1][6] - '0' : 1, argc > 3 ? atoi(argv[3]) : 60);
     vault_lock(V);
     free(theirs);
