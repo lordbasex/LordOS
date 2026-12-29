@@ -75,6 +75,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | Document | What it covers |
 |---|---|
 | [PRIVACY.md](PRIVACY.md) | App isolation, permissions, and what is isolated today |
+| [LINUX-APP-PERMISSIONS.md](LINUX-APP-PERMISSIONS.md) | The first question for the screen, the microphone and the camera of a Linux program: what LordOS can enforce, how the program is told apart, stages (approved, not built yet) |
 | [FIREWALL.md](FIREWALL.md) | Per-app firewall, restrictions, domain rules and blocklists (0.8.5) |
 | [SIGNING.md](SIGNING.md) | Package signing, trust levels and release signing |
 | [IMMUTABLE.md](IMMUTABLE.md) | Design study: an immutable edition with A/B system images (0.8.2, experimental prototype) |
