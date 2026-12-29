@@ -7,7 +7,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { statusOf, restoreTarget, baseName, wrongIn, needsSetup, asksPlain, foundAt, placeOfRel, MAX_RESTORE } from './model.js';
 import * as K from './keysmodel.js';
-import { Row, Label, Caption, Note, Problem, RED, FolderGlyph, FileGlyph, when, cap, apart, errText, thrown, count, jobName, destName, destTitle, LinkButton } from './parts.jsx';
+import { Row, Label, Caption, Note, Problem, RED, FolderGlyph, FileGlyph, when, whenFull, cap, apart, errText, thrown, count, jobName, destName, destTitle, LinkButton } from './parts.jsx';
 
 const join = (rel, n) => (rel ? `${rel}/${n}` : n);
 const clip = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
@@ -191,7 +191,7 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, onPick, onBeside, icon 
                       {it.place ? (
                         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                           <Text style={{ fontSize: 13, color: on ? '#fff' : th.text, textAlign: 'start', ...clip }}>{apart(it.place.name)}</Text>
-                          <Text style={{ fontSize: 12, color: dimFg, textAlign: 'start', ...clip }}>{[tr('backup.restore.placeOf', { path: apart(it.place.path) }), it.place.state === 'kept' ? tr('backup.restore.placeKept', { when: when(it.place.copied) }) : ''].filter(Boolean).join(' · ')}</Text>
+                          <Text style={{ fontSize: 12, color: dimFg, textAlign: 'start', ...clip }}>{[tr('backup.restore.placeOf', { path: apart(it.place.path) }), it.place.state === 'kept' ? tr('backup.restore.placeKept', { when: whenFull(it.place.copied) }) : ''].filter(Boolean).join(' · ')}</Text>
                         </View>
                       ) : <Text style={{ flex: 1, minWidth: 0, fontSize: 13, color: on ? '#fff' : th.text, textAlign: 'start', ...clip }}>{it.name}</Text>}
                       <Text style={{ width: 80, fontSize: 12, color: dimFg, whiteSpace: 'nowrap', textAlign: 'end' }}>{it.dir ? '' : formatBytes(it.size)}</Text>

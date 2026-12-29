@@ -96,8 +96,8 @@ class Disk:
 
 # ---- lord-server, and its lord.backup from here: each order is a script that it runs
 DRIVER = r"""
-globalThis.__lordEvent = () => {};
-globalThis.__lordBackup = () => {};
+if (!globalThis.W) { globalThis.__lordEvent = () => {}; globalThis.__lordBackup = () => {}; }
+(function () {
 const B = lord.backup, DIR = '@DIR@';
 let n = 0;
 const st = (d) => B.status().jobs.flatMap((j) => j.dests).find((x) => x.id === d);
@@ -120,21 +120,25 @@ const go = async () => {
 };
 Object.assign(globalThis, { B, st, quiet, nap, until, run, list, back });
 go();
+})();
 """
 server, order = None, 0
 CMDS = HOME + "/orders"
 
 
-def start():
+def start(window=False):
     global server, order
     order = 0
     as_user("mkdir -p ~/orders ~/.config/lordos && find ~/orders -type f -delete")
     with open(W + "/theme.js", "w") as f:
+        if window:                          # Backups' own window, in the whole desktop
+            for p in ("server/tests/backup_jobs_scene/pre.js", "themes/default/theme.bundle.js", "server/tests/backup_outside_window.js"):
+                f.write(read(TREE + "/" + p) + "\n")
         f.write(DRIVER.replace("@DIR@", CMDS))
     os.chmod(W + "/theme.js", 0o644)
-    env = {"PATH": "/usr/bin:/bin", "HOME": HOME, "XDG_RUNTIME_DIR": "/run/user/%d" % U.pw_uid, "LANG": "C.UTF-8", "LORD_GPU": "0", "USER": USER}
+    env = {"PATH": "/usr/bin:/bin", "HOME": HOME, "XDG_RUNTIME_DIR": "/run/user/%d" % U.pw_uid, "LANG": "C.UTF-8", "LORD_GPU": "0", "LORD_HEADLESS_DRAW": "1", "USER": USER}
     server = subprocess.Popen(["runuser", "-u", USER, "--", "env", "-i"] + ["%s=%s" % kv for kv in env.items()] +
-                              [TREE + "/server/build/lord-server-test", "--headless", "800x600", "--theme", W + "/theme.js", "--fonts", "../assets/fonts", "--shell", "../assets/shell", "--user", USER],
+                              [TREE + "/server/build/lord-server-test", "--headless", "1280x900" if window else "800x600", "--theme", W + "/theme.js", "--fonts", "../assets/fonts", "--shell", "../assets/shell", "--user", USER],
                               cwd=TREE + "/server", stdout=open(W + "/server.log", "a"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
 
 
@@ -420,6 +424,52 @@ def t_again():
     ok(abs(s["lastOk"] - s0["lastOk"]) <= 2 and [(p["n"], p["state"], p["copied"]) for p in s["places"]] == [(p["n"], p["state"], p["copied"]) for p in s0["places"]], "the same is told: %s / %s" % (s0, s))
 
 
+def t_window():
+    """Backups' window, the real one, with the real lord.backup and those disks"""
+    stop()
+    as_user("mkdir -p ~/shots ~/Put && find ~/shots ~/Put -mindepth 1 -delete")
+    with open(HOME + "/.config/lordos/settings.json", "w") as f:
+        json.dump({"schema": 9, "desktopChosen": True, "welcomeShown": True, "firstStartDone": True, "language": "es", "languages": ["es"]}, f)
+    with open(HOME + "/.config/lordos/permisos.json", "w") as f:
+        json.dump({"version": 1, "apps": {"screenshots": {"screen": {"state": "allow", "when": 1}}}}, f)
+    sh("chown %s: %s/.config/lordos/*.json" % (USER, HOME))
+    photos.umount(20)
+    start(window=True)
+    def see(what, *texts):
+        for t in texts:
+            ok(js("return W.seen(W.t(%s))" % t) is True, "%s: %s isn't seen: %s" % (what, t, js("return W.all().join(' | ')")))
+        r = js("return W.shot('%s')" % what)
+        ok(r is True, "a picture of %s: %s" % (what, r))
+    ok(js("return W.open()") is True, "the window opens")
+    see("page", "'backup.job.personal'")
+    s = js("return run({ job: '00000000', dest: '%s' })" % state["d"])
+    ok(place(s, state["photos"]).get("why") == "away", "one is away: %s" % s)
+    see("away", "'backup.place.away', { name: 'photos' }")
+    js("await W.click(W.t('backup.tabRestore'), 0); await nap(1500); return 1")
+    see("restore", "'backup.restore.outside'")
+    js("await W.click('photos', 'new'); await W.click(W.t('backup.restoreItem', { name: 'photos' })); return 1")
+    see("nowhere", "'backup.restore.awayTitle', { name: 'photos' }")
+    js("await W.click(W.t('backup.restore.awayOk'), 'new'); await nap(800); return 1")
+    see("picker", "'backup.restore.pickInto', { name: 'photos' }")
+    js("await W.click('Put', 'new'); await W.click(W.t('shell.picker.chooseFolder'), 'new'); await until(() => B.status().restore.done && quiet()); await nap(600); return 1")
+    ok(js("return W.shot('put')") is True, "a picture of the end")
+    ok(read(HOME + "/Put/photos/2025/sea.jpg") == "sea\n", "it is where the person chose: " + inside(HOME + "/Put"))
+    photos.mount("/srv/photos")
+    # one more folder, chosen in the window: lord-server says which disk it is, and it is copied
+    as_user("mkdir -p %s/Data/Drawings && echo line > %s/Data/Drawings/a.svg" % (M, M))
+    js("await W.click(W.t('backup.tabJobs'), 0); await W.click(W.t('backup.change'), 0); await W.click(W.t('backup.sheet.addOutside'), 'new'); await nap(800); await W.click('Data', 'new'); await nap(600); return 1")
+    see("choose", "'shell.picker.chooseFolder'")
+    js("await W.click('Drawings', 'new'); await W.click(W.t('shell.picker.chooseFolder'), 'new'); await nap(600); return 1")
+    see("chosen", "'backup.sheet.outsideIs'")
+    js("await W.click(W.t('backup.sheet.save'), 'new'); await until(() => !B.status().choices.some((x) => x.pending)); await nap(600); return 1")
+    mine = [x for x in js("return B.config({ jobs: true }).jobs[0].sources") if isinstance(x, dict) and x["path"].endswith("/Drawings")]
+    ok(len(mine) == 1 and mine[0]["n"] >= 1000000, "it is in the job, with lord-server's number: %s" % mine)
+    see("added", "'backup.source.onDisk', { disk: 'Data', path: '%s/Data/Drawings' }" % M)
+    js("await W.click(W.t('backup.nowJob'), 0); await nap(300); await until(quiet); return 1")
+    at = newest(D2)
+    ok(mine and read("%s/.lordos-places/%d/a.svg" % (at, mine[0]["n"])) == "line\n", "and it is copied: %s" % js("return st('%s')" % state["d"]))
+
+
 def t_log():
     log = sh("cat %s/server.log; cat %s/.cache/lordos/*.log* %s/.cache/lordos/*/*.log* /var/log/lordos/%s/*.log 2>/dev/null; true" % (W, HOME, HOME, USER))
     mine = [x for x in log.split("\n") if "backup" in x]
@@ -434,7 +484,7 @@ def t_log():
 
 
 try:
-    for f in (t_choose, t_first, t_nobody_else, t_pulled, t_left_folder, t_restore, t_dest_away, t_dest_pulled, t_stop_eject, t_command, t_again, t_log):
+    for f in (t_choose, t_first, t_nobody_else, t_pulled, t_left_folder, t_restore, t_dest_away, t_dest_pulled, t_stop_eject, t_command, t_again, t_window, t_log):
         if ONLY and f.__name__ not in ("t_first",) and ONLY not in f.__name__:
             continue
         a, b, t0 = checks, fails, time.time()
