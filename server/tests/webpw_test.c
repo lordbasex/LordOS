@@ -3,7 +3,8 @@
 #include "../src/webpw/wpwire.h"
 #include "../src/webpw/wpgate.h"
 #include "../src/webpw/wppeer.h"
-#include "../src/webpw/wpmany.h"
+#include "../src/webpw/wplinks.h"
+#include "../src/webpw/wpone.h"
 #include "../src/sec/json.h"
 
 #include <stdint.h>
@@ -190,111 +191,181 @@ static void peer(void) {
     }
 }
 
-/* ---- the answers of several vaults (wpmany.h) ---- */
+/* ---- a vault's answer (wpone.h) ---- */
 #define E1 "11111111111111111111111111111111"
 #define E2 "22222222222222222222222222222222"
 #define ROW(id, u, k) "{\"id\":\"" id "\",\"title\":\"T\",\"user\":\"" u "\",\"host\":\"a.test\",\"kind\":\"" k "\",\"code\":false}"
 #define BR "0123456789abcdef"
 #define AT "https://a.test"
 static WvMem M;
-static WvPart part(unsigned no, unsigned gen, const char *s) {
-    WvPart p = { no, gen, NULL, s ? strlen(s) : 0 };
-    if (s) { p.rep = malloc(p.len + 1); memcpy(p.rep, s, p.len + 1); }
-    return p;
-}
-static void parts_free(WvPart *p, int k) { for (int i = 0; i < k; i++) { free(p[i].rep); p[i].rep = NULL; } }
+static WvRep rep(const char *s) { return (WvRep){ s, s ? strlen(s) : 0 }; }
 static int json_whole(const char *s, size_t l) { JDoc d; if (json_parse_depth(s, l, &d, NULL, 0, 6)) return 0; json_free(&d); return 1; }
 
 static unsigned next(unsigned *s) { *s = *s * 1103515245u + 12345u; return (*s >> 16) & 0x7fff; }
-static void many(void) {
+static void one(void) {
     static char o[60000], q[60100];
-    char eid[33], id[17];
-    unsigned no = 9, gen = 9, seen = 0;
-    int apart = 0, empty = 0;
+    char eid[33], has[WV_HAS][17];
+    int empty = 0;
+    WvRep p;
+    size_t l;
     memset(&M, 0, sizeof M);
-    /* the numbers given out */
-    char t1[33], t2[33];
-    snprintf(t1, sizeof t1, "%s", wv_tok(&M, 0, 0, E1));
-    snprintf(t2, sizeof t2, "%s", wv_tok(&M, 3, 5, E1));
-    OK("the same item in two vaults is two numbers", strcmp(t1, t2) && strcmp(t1, E1) && !strcmp(t1, wv_tok(&M, 0, 0, E1)));
-    OK("found", !wv_item(&M, t2, &no, &gen, eid) && no == 3 && gen == 5 && !strcmp(eid, E1));
-    OK("not the item's own", wv_item(&M, E1, &no, &gen, eid) == -1 && wv_item(&M, "", &no, &gen, eid) == -1);
-    OK("another opening is another number", strcmp(t2, wv_tok(&M, 3, 6, E1)) != 0);
-    OK("only an item's number", !wv_tok(&M, 1, 1, "../x") && !wv_tok(&M, 1, 1, ""));
-    for (int i = 0; i < 5000; i++) { char e[33]; snprintf(e, sizeof e, "%032x", i); if (!wv_tok(&M, 2, 1, e)) OK("given", 0); }
-    OK("one that asks for thousands loses its own, not another's", !wv_item(&M, t1, &no, &gen, eid) && !wv_item(&M, t2, &no, &gen, eid) && !strcmp(eid, E1) && M.nid == WV_OF + 3);
-    for (unsigned v = 10; v < 20; v++) for (int i = 0; i < 300; i++) { char e[33]; snprintf(e, sizeof e, "%032x", i); if (!wv_tok(&M, v, 1, e)) OK("given", 0); }
-    OK("and with all of it taken, the oldest", M.nid == WV_IDS && wv_item(&M, t1, &no, &gen, eid) == -1);
     /* a yes is of a browser, a vault, an opening, an item and a site */
     wv_yes(&M, BR, 3, 5, E1, AT);
     OK("said", wv_said(&M, BR, 3, 5, E1, AT) && wv_said(&M, BR, 3, 5, NULL, AT));
     OK("and no more than that", !wv_said(&M, "fedcba9876543210", 3, 5, E1, AT) && !wv_said(&M, BR, 4, 5, E1, AT) && !wv_said(&M, BR, 3, 6, E1, AT) && !wv_said(&M, BR, 3, 5, E2, AT) && !wv_said(&M, BR, 3, 5, E1, "https://b.test"));
-    /* answers */
-    WvPart p[3] = { part(0, 0, "{\"ok\":true,\"state\":\"allowed\",\"logins\":[" ROW(E1, "ana", "exact") "]}"), part(3, 5, "{\"ok\":true,\"state\":\"allowed\",\"logins\":[" ROW(E2, "malo", "exact") "," ROW(E1, "bien", "exact") "]}"), part(4, 7, NULL) };
-    size_t l = wv_logins(&M, p, 3, BR, AT, o, sizeof o);
-    OK("another vault's is told only when the person said yes to it", l && json_whole(o, l) && strstr(o, "ana") && strstr(o, "bien") && !strstr(o, "malo") && !strstr(o, "vault") && !strstr(o, E1));
-    parts_free(p, 3);
-    p[0] = part(3, 5, "{\"ok\":true,\"b\":\"" BR "\",\"state\":\"ready\",\"apart\":true}");
-    OK("hello", wv_hello(p, id, &apart) == 'r' && !strcmp(id, BR) && apart == 1 && wv_ok(p));
-    parts_free(p, 1);
+    const WvWho w = { &M, BR, AT, 3, 5 }, other = { &M, BR, AT, 0, 5 }, later = { &M, BR, AT, 3, 6 }, there = { &M, BR, "https://b.test", 3, 5 };
+    p = rep("{\"ok\":true,\"state\":\"allowed\",\"logins\":[" ROW(E2, "malo", "exact") "," ROW(E1, "bien", "exact") "]}");
+    l = wv_logins(&p, &w, o, sizeof o);
+    OK("only what the person said yes to is told", l && json_whole(o, l) && strstr(o, "bien") && !strstr(o, "malo") && !strstr(o, "vault"));
+    OK("not in another vault, another opening nor another site", wv_logins(&p, &other, o, sizeof o) && !strcmp(o, "{\"state\":\"ask\"}") && wv_logins(&p, &later, o, sizeof o) && !strcmp(o, "{\"state\":\"ask\"}") && wv_logins(&p, &there, o, sizeof o) && !strcmp(o, "{\"state\":\"ask\"}"));
+    p = rep("{\"ok\":true,\"state\":\"ready\"}");
+    OK("hello", wv_hello(&p) == 'r' && wv_ok(&p));
     static const char *const no_hello[] = { "", "{}", "[]", "{\"ok\":true}", "{\"state\":\"ready\"}", "{\"ok\":false,\"state\":\"ready\"}", "{\"ok\":\"true\",\"state\":\"ready\"}", "{\"ok\":true,\"state\":\"ready\"} x",
         "{\"ok\":true,\"state\":\"pair\",\"state\":\"ready\"}", "{\"ok\":true,\"x\":{\"state\":\"ready\"}}", "{\"ok\":true,\"x\":\"\\\"state\\\":\\\"ready\\\"\"}", "{\"ok\":true,\"state\":\"READY\"}", "{\"ok\":true,\"state\":[\"ready\"]}" };
-    for (size_t i = 0; i < sizeof no_hello / sizeof *no_hello; i++) { p[0] = part(3, 5, no_hello[i]); int k = wv_hello(p, id, &apart); OK(no_hello[i], k != 'r' && !id[0]); parts_free(p, 1); }
-    p[0] = part(3, 5, "{\"error\":\"your password is hunter2\"}");
-    OK("an error of its own making", !strcmp(wv_error(p), "failed")); parts_free(p, 1);
-    p[0] = part(3, 5, "{\"error\":\"ask\"}"); OK("a known one", !strcmp(wv_error(p), "ask")); parts_free(p, 1);
+    for (size_t i = 0; i < sizeof no_hello / sizeof *no_hello; i++) { p = rep(no_hello[i]); OK(no_hello[i], wv_hello(&p) != 'r'); }
+    p = rep("{\"error\":\"your password is hunter2\"}"); OK("an error of its own making", !strcmp(wv_error(&p), "failed"));
+    p = rep("{\"error\":\"ask\"}"); OK("a known one", !strcmp(wv_error(&p), "ask"));
+    /* which browsers it has: said only by a list read whole */
+    p = rep("{\"ok\":true,\"whole\":true,\"has\":[\"" BR "\",\"fedcba9876543210\"]}");
+    OK("the browsers it has", wv_has(&p, has) == 2 && !strcmp(has[0], BR) && !strcmp(has[1], "fedcba9876543210"));
+    p = rep("{\"ok\":true,\"whole\":true,\"has\":[]}"); OK("none", wv_has(&p, has) == 0);
+    static const char *const no_has[] = { "", "{}", "{\"error\":\"locked\"}", "{\"ok\":true,\"has\":[]}", "{\"ok\":true,\"whole\":false,\"has\":[]}", "{\"ok\":true,\"whole\":\"true\",\"has\":[]}", "{\"ok\":true,\"whole\":true}", "{\"ok\":true,\"whole\":true,\"has\":{}}",
+        "{\"ok\":true,\"whole\":true,\"has\":[1]}", "{\"ok\":true,\"whole\":true,\"has\":[\"" BR "\",\"X\"]}", "{\"ok\":true,\"whole\":true,\"has\":[\"" K64 "\"]}", "{\"whole\":true,\"has\":[]}", "{\"ok\":true,\"whole\":true,\"has\":[" };
+    for (size_t i = 0; i < sizeof no_has / sizeof *no_has; i++) { p = rep(no_has[i]); OK(no_has[i], wv_has(&p, has) == -1); }
+    l = (size_t)snprintf(q, sizeof q, "{\"ok\":true,\"whole\":true,\"has\":[");
+    for (int i = 0; i <= WV_HAS; i++) l += (size_t)snprintf(q + l, sizeof q - l, "%s\"%016x\"", i ? "," : "", i);
+    snprintf(q + l, sizeof q - l, "]}"); p = rep(q); OK("more than there can be", wv_has(&p, has) == -1);
     /* rows that aren't whole, or are too long */
     static const char *const bad_rows[] = { "{}", "1", "null", "\"x\"", ROW("x", "malo", "exact"), ROW(E2, "malo", "otro"), "{\"id\":\"" E2 "\",\"user\":\"malo\",\"kind\":\"exact\"}", "{\"id\":\"" E2 "\",\"user\":7,\"host\":\"a\",\"kind\":\"exact\"}" };
     for (size_t i = 0; i < sizeof bad_rows / sizeof *bad_rows; i++) {
         snprintf(q, sizeof q, "{\"ok\":true,\"logins\":[%s," ROW(E1, "bien", "site") "]}", bad_rows[i]);
-        p[0] = part(3, 5, q);
-        l = wv_offer(&M, p, 1, 0, o + 1, sizeof o - 2, &empty, &seen);
+        p = rep(q);
+        l = wv_offer(&p, 0, o + 1, sizeof o - 2, &empty);
         o[0] = '{'; strcpy(o + 1 + l, "}");
-        OK(bad_rows[i], l && json_whole(o, l + 2) && strstr(o, "bien") && !strstr(o, "malo") && !empty && seen == 1);
-        parts_free(p, 1);
+        OK(bad_rows[i], l && json_whole(o, l + 2) && strstr(o, "bien") && !strstr(o, "malo") && !empty);
     }
-    /* what it is called, and what it calls itself */
-    p[0] = part(3, 5, "{\"ok\":true,\"logins\":[{\"id\":\"" E1 "\",\"title\":\"a\\u202eb\\nc\\u200b\",\"user\":\"u\",\"host\":\"h\",\"kind\":\"exact\",\"vault\":0,\"x\":\"malo\"}],\"near\":{\"host\":\"z\"}}");
-    l = wv_offer(&M, p, 1, 0, o, sizeof o, &empty, &seen);
-    OK("the vault is the one it came from, and the text is plain", l && strstr(o, "\"title\":\"abc\"") && strstr(o, "\"vault\":3") && !strstr(o, "\"vault\":0") && !strstr(o, "malo") && !strstr(o, "near"));
-    parts_free(p, 1);
-    p[0] = part(3, 5, "{\"ok\":true,\"status\":\"same\"}"); p[1] = part(4, 7, "{\"ok\":true,\"status\":\"never\"}");
-    l = wv_check(&M, p, 1, BR, AT, o, sizeof o); OK("the same, once there was a yes", l && !strcmp(o, "{\"status\":\"same\"}"));
-    l = wv_check(&M, p, 1, BR, "https://b.test", o, sizeof o); OK("never without it", l && !strcmp(o, "{\"status\":\"ask\"}"));
-    l = wv_check(&M, p, 2, BR, "https://b.test", o, sizeof o); OK("never here, from any", l && !strcmp(o, "{\"status\":\"never\"}"));
-    l = wv_look(&M, p, 1, o, sizeof o, &empty, &seen); OK("same, with nothing to show, is a new one", l && !empty && strstr(o, "\"new\""));
-    parts_free(p, 2);
-    OK("no vault: nothing", (l = wv_logins(&M, p, 0, BR, AT, o, sizeof o)) && !strcmp(o, "{\"state\":\"ask\"}"));
-    OK("in a small place, nothing", !wv_site(&M, p, 0, BR, AT, o, 10));
+    p = rep("{\"ok\":true,\"logins\":[{\"id\":\"" E1 "\",\"title\":\"a\\u202eb\\nc\\u200b\",\"user\":\"u\",\"host\":\"h\",\"kind\":\"exact\",\"vault\":0,\"x\":\"malo\"}],\"near\":{\"host\":\"z\"}}");
+    l = wv_offer(&p, 0, o, sizeof o, &empty);
+    OK("the text is plain, and nothing else comes with it", l && strstr(o, "\"title\":\"abc\"") && !strstr(o, "vault") && !strstr(o, "malo") && !strstr(o, "near"));
+    p = rep("{\"ok\":true,\"status\":\"same\"}");
+    l = wv_check(&p, &w, o, sizeof o); OK("the same, once there was a yes", l && !strcmp(o, "{\"status\":\"same\"}"));
+    l = wv_check(&p, &there, o, sizeof o); OK("never without it", l && !strcmp(o, "{\"status\":\"ask\"}"));
+    l = wv_look(&p, o, sizeof o, &empty); OK("same, with nothing to show, is a new one", l && !empty && strstr(o, "\"new\""));
+    p = rep("{\"ok\":true,\"status\":\"never\"}");
+    l = wv_check(&p, &there, o, sizeof o); OK("never here", l && !strcmp(o, "{\"status\":\"never\"}"));
+    p = rep(NULL);
+    OK("no answer: nothing", wv_logins(&p, &w, o, sizeof o) && !strcmp(o, "{\"state\":\"ask\"}") && !wv_hello(&p) && !wv_ok(&p) && wv_has(&p, has) == -1);
+    OK("in a small place, nothing", !wv_site(&p, &w, o, 10));
 
     /* any bytes: what comes out is always whole JSON, or nothing */
-    static const char seed[] = "{\"ok\":true,\"state\":\"allowed\",\"status\":\"same\",\"b\":\"" BR "\",\"never\":false,\"each\":true,\"id\":\"" E1 "\",\"login\":" ROW(E1, "ana\\u202e", "exact") ",\"logins\":[" ROW(E1, "a\\\"b", "exact") "," ROW(E2, "\\u00f1\xc3\xb1", "site") "],\"matches\":[" ROW(E1, "x", "exact") "],\"near\":{\"host\":\"z.test\"}}";
+    static const char seed[] = "{\"ok\":true,\"state\":\"allowed\",\"status\":\"same\",\"whole\":true,\"has\":[\"" BR "\"],\"never\":false,\"each\":true,\"id\":\"" E1 "\",\"login\":" ROW(E1, "ana\\u202e", "exact") ",\"logins\":[" ROW(E1, "a\\\"b", "exact") "," ROW(E2, "\\u00f1\xc3\xb1", "site") "],\"matches\":[" ROW(E1, "x", "exact") "],\"near\":{\"host\":\"z.test\"}}";
     unsigned s = 12345;
     for (int k = 0; k < 60000; k++) {
         size_t sl = sizeof seed - 1, cap = next(&s) % 4 ? sizeof o - 2 : next(&s) % 700 + 1;
-        for (int i = 0; i < 2; i++) {
-            char *b = malloc(sl + 1);
-            memcpy(b, seed, sl + 1);
-            for (unsigned c = next(&s) % 5; c; c--) b[next(&s) % sl] = (char)(next(&s) % 3 ? (unsigned)"{}[]\",:\\0u"[next(&s) % 10] : next(&s));
-            p[i] = (WvPart){ i * 3u, i * 5u, b, next(&s) % 5 ? sl : next(&s) % sl };
-        }
-        size_t r[6] = { wv_site(&M, p, 2, BR, AT, o, cap), 0 };
-        int fine = !r[0] || json_whole(o, r[0]);
-        r[1] = wv_logins(&M, p, 2, BR, AT, o, cap); fine &= !r[1] || json_whole(o, r[1]);
-        r[2] = wv_check(&M, p, 2, BR, AT, o, cap);  fine &= !r[2] || json_whole(o, r[2]);
-        r[3] = wv_one(&M, p, E1, o, cap);           fine &= !r[3] || json_whole(o, r[3]);
-        r[4] = wv_offer(&M, p, 2, k & 1, o + 1, cap, &empty, &seen); if (r[4]) { o[0] = '{'; strcpy(o + 1 + r[4], "}"); fine &= json_whole(o, r[4] + 2); }
-        r[5] = wv_look(&M, p, 2, o + 1, cap, &empty, &seen); if (r[5]) { o[0] = '{'; strcpy(o + 1 + r[5], "}"); fine &= json_whole(o, r[5] + 2); }
-        wv_hello(&p[1], id, &apart); wv_error(&p[1]); wv_id(&p[1], eid);
+        char *b = malloc(sl + 1);
+        memcpy(b, seed, sl + 1);
+        for (unsigned c = next(&s) % 5; c; c--) b[next(&s) % sl] = (char)(next(&s) % 3 ? (unsigned)"{}[]\",:\\0u"[next(&s) % 10] : next(&s));
+        p = (WvRep){ b, next(&s) % 5 ? sl : next(&s) % sl };
+        size_t r = wv_site(&p, &w, o, cap);
+        int fine = !r || json_whole(o, r);
+        r = wv_logins(&p, &w, o, cap); fine &= !r || json_whole(o, r);
+        r = wv_check(&p, &w, o, cap);  fine &= !r || json_whole(o, r);
+        r = wv_one(&p, E1, o, cap);    fine &= !r || json_whole(o, r);
+        r = wv_offer(&p, k & 1, o + 1, cap, &empty); if (r) { o[0] = '{'; strcpy(o + 1 + r, "}"); fine &= json_whole(o, r + 2); }
+        r = wv_look(&p, o + 1, cap, &empty); if (r) { o[0] = '{'; strcpy(o + 1 + r, "}"); fine &= json_whole(o, r + 2); }
+        int h = wv_has(&p, has);
+        for (int i = 0; i < h; i++) fine &= strlen(has[i]) == 16 && strspn(has[i], "0123456789abcdef") == 16;
+        wv_hello(&p); wv_error(&p); wv_id(&p, eid);
         if (!fine) { OK("whole JSON", 0); printf("  %d\n", k); }
-        parts_free(p, 2);
+        free(b);
         if (bad > 20) return;
     }
     n++;
 }
 
+/* ---- which vault each browser uses (wplinks.h) ---- */
+#define MK1 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+#define MK2 "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+#define H1 K64
+#define H2 "ffffffff89abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+#define TOP "lordos-browsers 1\nmain " MK1 " lvault\n"
+#define L1 "link " H1 " " MK1 " 1700000000 Chrome\n"
+#define L2 "link " H2 " " MK2 " 1700000001 Firefox de casa\n"
+static WLinks W;
+static int lp(const char *s) { return wl_parse(&W, s, strlen(s)); }
+static void same_text(const char *s) { char b[WL_TEXT]; int k = lp(s) ? -1 : wl_text(&W, b, sizeof b); OK("read and written the same", k == (int)strlen(s) && !strcmp(b, s)); }
+static void links(void) {
+    static const WLinks none;
+    char nm[WL_NAME], h[65], mk[1][33] = { MK2 };
+    same_text(TOP L1 L2 "end\n");
+    OK("each with its vault", W.n == 2 && !strcmp(wl_find(&W, H1)->mark, MK1) && !strcmp(wl_find(&W, "ffffffff89abcdef")->name, "Firefox de casa") && wl_find(&W, H2)->at == 1700000001);
+    OK("by all of its hash, or by its number alone", !wl_find(&W, "0123456789abcdef0") && !wl_find(&W, "0123") && !wl_find(&W, "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdee"));
+    same_text(TOP "end\n");
+    same_text("lordos-browsers 1\nmain - -\nend\n");
+    same_text(TOP "link " H1 " gone 1 A\nlink " H2 " removed 2 B\nend\n");
+    OK("no longer linked, and why", !wl_find(&W, H1) && !strcmp(wl_line(&W, H1)->end, "gone") && !strcmp(wl_line(&W, H2)->end, "removed"));
+    static const char *const no[] = { "", "x", "lordos-browsers 1\n", "lordos-browsers 1\nend\n", "lordos-browsers 2\nmain - -\nend\n", TOP, TOP L1, TOP L1 "end", TOP L1 "end\nx", TOP L1 "end\n\n", "lordos-browsers 1\n" L1 "end\n", TOP TOP "end\n", TOP L1 L1 "end\n",
+        TOP "link " H1 " " MK2 " 1 A\n" L1 "end\n", TOP "link 0123456789abcdef " MK1 " 1 A\nend\n", TOP "link " H1 " MK 1 A\nend\n", TOP "link " H1 "  1 A\nend\n", TOP "link " H1 " " MK1 " -1 A\nend\n", TOP "link " H1 " " MK1 " x A\nend\n", TOP "link " H1 " " MK1 " 99999999999999999999 A\nend\n",
+        TOP "link " H1 " " MK1 " 1 \nend\n", TOP "link " H1 " " MK1 " 1\nend\n", TOP "link " H1 " " MK1 " 1 a\tb\nend\n", TOP "link " H1 " " MK1 " 1 \xe2\x80\xae" "a\nend\n", TOP "link " H1 " ours 1 A\nend\n", TOP "with " H1 "\nend\n", "lordos-browsers 1\nmain " MK1 " -\nend\n", "lordos-browsers 1\nmain - lvault\nend\n", "lordos-browsers 1\nmain " MK1 " /home\nend\n",
+        "{\"browsers\":[{\"id\":\"0123456789abcdef\",\"with\":[\"" MK1 "\"],\"apart\":true}]}" };        /* (the shape there was while this was made) */
+    for (size_t i = 0; i < sizeof no / sizeof *no; i++) { W.n = 1; OK(no[i], lp(no[i]) == -1 && !memcmp(&W, &none, sizeof W)); }
+    OK("with a zero in it", wl_parse(&W, TOP "end\n\0", sizeof(TOP "end\n")) == -1);
+
+    /* the names */
+    lp(TOP L1 L2 "end\n");
+    wl_name(&W, "Chrome", nm); OK("the second one", !strcmp(nm, "Chrome 2"));
+    wl_name(&W, "Firefox", nm); OK("the first one", !strcmp(nm, "Firefox"));
+    wl_hash("abc", h); OK("sha256", !strcmp(h, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+
+    /* the vaults change under them */
+    OK("nothing changed", !wl_settle(&W, "lvault", mk, 1) && wl_find(&W, H1) && wl_find(&W, H2));
+    OK("not known yet: nothing changes", !wl_settle(&W, "", mk, 1) && wl_find(&W, H1) && wl_find(&W, H2) && !strcmp(W.main, MK1));
+    OK("another vault taken out of the list", wl_settle(&W, "lvault", NULL, 0) == 1 && wl_find(&W, H1) && !wl_find(&W, H2) && !strcmp(wl_line(&W, H2)->end, "removed"));
+    lp(TOP L1 L2 "end\n");
+    OK("another first vault: its mark is new, and those of the one before end", wl_settle(&W, E1, mk, 1) == 1 && strcmp(W.main, MK1) && strlen(W.main) == 32 && !strcmp(W.whose, E1) && !strcmp(wl_line(&W, H1)->end, "other") && wl_find(&W, H2));
+    OK("and it isn't changed again", !wl_settle(&W, E1, mk, 1));
+    lp("lordos-browsers 1\nmain - -\n" L1 "end\n");
+    OK("a line with nobody's mark", wl_settle(&W, "", NULL, 0) == 1 && !wl_find(&W, H1));
+    lp(TOP L1 L2 "end\n");
+    wl_gone(wl_find(&W, H2)); OK("gone", !wl_find(&W, H2) && wl_find(&W, H1));
+    wl_drop(&W, wl_line(&W, H1)); OK("taken off", W.n == 1 && !wl_line(&W, H1) && wl_line(&W, H2));
+
+    /* full, and any bytes */
+    static char b[WL_TEXT + 512], t[WL_TEXT];
+    int l = snprintf(b, sizeof b, TOP);
+    for (int i = 0; i < WL_MAX; i++) l += snprintf(b + l, sizeof b - (size_t)l, "link %064x " MK1 " 9223372036854775807 %.63s\n", i * 0x1000, K64);
+    int at = l;
+    for (int i = 0; i < 2; i++) {
+        /* numbers that differ in their first 16 digits */
+        char *q = b; int k = 0;
+        while ((q = strstr(q, "\nlink "))) { char d[17]; snprintf(d, sizeof d, "%016x", k++); memcpy(q + 6, d, 16); q++; }
+        snprintf(b + at, sizeof b - (size_t)at, "end\n");
+    }
+    OK("full", !lp(b) && W.n == WL_MAX && wl_text(&W, t, sizeof t) > 0 && !strcmp(t, b));
+    snprintf(b + at, sizeof b - (size_t)at, L2 "end\n"); OK("and one more isn't", lp(b) == -1);
+    static const char seed[] = TOP L1 L2 "link 00" "23456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef gone 5 \xc3\xb1\nend\n";
+    unsigned s = 777;
+    int good = 0;
+    for (int k = 0; k < 60000; k++) {
+        size_t sl = sizeof seed - 1;
+        char *m = malloc(sl);
+        memcpy(m, seed, sl);
+        for (unsigned c = next(&s) % 4; c; c--) m[next(&s) % sl] = (char)(next(&s) % 3 ? (unsigned)"\n -0afgone\xe2"[next(&s) % 11] : next(&s));
+        if (!wl_parse(&W, m, next(&s) % 5 ? sl : next(&s) % sl)) {
+            int z = wl_text(&W, t, sizeof t);
+            WLinks was = W;
+            good++;
+            if (z <= 0 || lp(t) || memcmp(was.l, W.l, sizeof W.l)) { OK("what is read is what is written", 0); printf("  %.*s\n", (int)sl, m); }
+        } else if (memcmp(&W, &none, sizeof W)) OK("nothing of one that isn't whole", 0);
+        free(m);
+        if (bad > 20) return;
+    }
+    OK("some were", good > 1000);
+}
+
 int main(void) {
-    many();
+    one();
+    links();
     wire();
     gate();
     peer();

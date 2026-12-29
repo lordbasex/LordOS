@@ -18,7 +18,7 @@ build/webmatch-test: tests/webmatch_test.c src/vault/webmatch.c src/vault/webmat
 
 # what a browser may write, how often, and what is read of its process
 test: build/webpw-test
-build/webpw-test: tests/webpw_test.c src/webpw/wpwire.c src/webpw/wpgate.c src/webpw/wplinks.c src/webpw/wpone.c src/webpw/wppeer.c src/wl/dndgate.c src/wl/kbinhibit.c src/wl/keygrab.c src/sec/appid.c src/fw/rules.c src/fw/fwmap.c src/sec/json.c $(WEBPW_HDR)
+build/webpw-test: tests/webpw_test.c src/webpw/wpwire.c src/webpw/wpgate.c src/webpw/wplinks.c src/webpw/wpone.c src/webpw/wppeer.c src/pkg/crypto.c src/wl/dndgate.c src/wl/kbinhibit.c src/wl/keygrab.c src/sec/appid.c src/fw/rules.c src/fw/fwmap.c src/sec/json.c $(WEBPW_HDR)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WEBPW_SAN) $(WARN) -std=gnu11 -o $@ tests/webpw_test.c $(filter %.c,$(filter-out tests/%,$^))
 	./$@ || { rm -f $@; exit 1; }
@@ -40,7 +40,7 @@ build/webpw-evil/webpw-vaults-e2e: build/webpw-vaults-e2e build/lord-vault tests
 
 # programs of the same account at the socket, and one that stands in for it (run by tests/run_suites.sh)
 test: build/webpw-t/webpw-who
-WEBPW_WHO := src/webpw/wppeer.c src/wl/dndgate.c src/wl/kbinhibit.c src/wl/keygrab.c src/sec/appid.c src/fw/rules.c src/fw/fwmap.c src/sec/json.c
+WEBPW_WHO := src/webpw/wppeer.c src/pkg/crypto.c src/wl/dndgate.c src/wl/kbinhibit.c src/wl/keygrab.c src/sec/appid.c src/fw/rules.c src/fw/fwmap.c src/sec/json.c
 build/webpw-t/lord-pwproxy: src/webpw/pwproxy.c src/webpw/wpwire.h
 	@mkdir -p build/webpw-t
 	$(CC) -D_GNU_SOURCE -DWEBPW_TEST_BUILD $(CFLAGS) $(WARN) -std=gnu11 -static -o $@ src/webpw/pwproxy.c

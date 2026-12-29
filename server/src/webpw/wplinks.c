@@ -43,7 +43,7 @@ static char *word(char **p) {
     return w;
 }
 static int link_line(WLinks *w, char *p) {
-    char *h = word(&p), *m = h ? word(&p) : NULL, *at = m ? word(&p) : NULL, t[WL_NAME], *e;
+    char *h = word(&p), *m = h ? word(&p) : NULL, *at = m ? word(&p) : NULL, t[WL_NAME] = "", *e;
     if (!at || w->n == WL_MAX || !hexed(h, 64) || !wv_text(p, t, sizeof t) || !t[0] || wl_line(w, h)) return -1;
     WLink l = { .end = NULL };
     memcpy(l.hash, h, 65);
