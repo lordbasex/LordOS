@@ -154,24 +154,30 @@ int main(int argc, char **argv) {
     }
     if (!strcmp(c, "pound")) {                  /* read() and poll(), over and over, whatever happens to the camera */
         double end = now() + a;
-        long opens = 0, reads = 0, gone = 0, other = 0;
+        long opens = 0, reads = 0, gone = 0, busy = 0, back = 0, other = 0;
         while (now() < end) {
-            if ((fd = open(dev(), O_RDWR | (opens & 1 ? O_NONBLOCK : 0))) < 0) { usleep(500); continue; }
+            char d[] = "/dev/video0";           /* one that is still open keeps its number: the next is another */
+            for (fd = -1; fd < 0 && d[10] < '8'; d[10]++) fd = open(d, O_RDWR | (opens & 1 ? O_NONBLOCK : 0));
+            if (fd < 0) { usleep(200); continue; }
             opens++;
             static char x[1 << 20];
-            for (;;) {
+            for (int left = 40; now() < end;) {
                 struct pollfd p = { .fd = fd, .events = POLLIN };
-                int k = poll(&p, 1, 200);
-                ssize_t r = read(fd, x, sizeof x);
-                if (r >= 0) { reads++; if (now() > end) break; continue; }
-                if (errno == EAGAIN || errno == EINTR) { if (now() > end) break; continue; }
-                if (errno == ENODEV) { gone++; if (k > 0 && !(p.revents & (POLLHUP | POLLIN))) other++; } else other++;
-                break;
+                poll(&p, 1, left < 40 ? 0 : 200);
+                if (read(fd, x, sizeof x) >= 0) { reads++; if (left < 40) back++; continue; }
+                if (errno == EBUSY) { busy++; break; }              /* the other program is reading */
+                if (errno == EAGAIN || errno == EINTR) continue;
+                if (errno != ENODEV) { other++; break; }
+                /* gone: it must stay gone, however many times it is asked for again while the driver is being taken off */
+                if (left == 40) gone++;
+                if (!(p.revents & (POLLHUP | POLLERR)) && left < 38) other++;
+                if (!left--) break;
+                usleep(100);
             }
             close(fd);
         }
-        printf("%ld opens, %ld reads, %ld times it was gone, %ld other errors\n", opens, reads, gone, other);
-        return 0;
+        printf("%ld opens, %ld reads, %ld times it was gone, %ld busy, %ld came back, %ld other errors\n", opens, reads, gone, busy, back, other);
+        return back || other || !gone;
     }
     if (!strcmp(c, "dqwait")) {                 /* after a fault: does a waiting program get an answer? */
         begin(1280, 720);

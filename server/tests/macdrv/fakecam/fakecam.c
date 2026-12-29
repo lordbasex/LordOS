@@ -1,7 +1,7 @@
 /*
  * fakecam.c — a PCI device for QEMU that answers as the FaceTime HD chip (14e4:1570) of the Macs of 2013-2017 does, so that
  * the camera driver of drivers/mac/camera really runs in a virtual machine: registers, interrupts, the channels, frames
- * written by DMA, sleep. "early=on" sends interrupts all through the start. build.sh beside this file puts it in QEMU's source (GPL-2.0, as QEMU is).
+ * written by DMA, sleep. "early=on" sends interrupts while the driver reads the table of channels. build.sh beside this file puts it in QEMU's source (GPL-2.0, as QEMU is).
  *
  * Everything here comes from reading the driver (facetimehd, GPL-2.0), not from a Mac or from Apple's file: it proves what
  * the driver does with these answers, never that a camera works. "fault=<n>" gives a wrong answer on purpose (enum below).
@@ -132,17 +132,19 @@ static void frame(void *opaque) {
     }
     uint32_t addr = rd(s, s->held[0] + 8), at = (addr & 0x3fffffff), left = s->w * s->h * 2, off = 0;
     uint8_t page[4096];
+    uint32_t last = 0;
     while (left) {
         uint32_t slot = at >> 12, in = at & 4095, n = MIN(4096 - in, left);
         uint32_t pfn = slot < 4096 ? s->s2[(0x9000 + slot * 4) / 4] : 0;
         for (uint32_t i = 0; i < n; i++) page[i] = (off + i) & 1 ? 128 : (uint8_t)((off + i) / 2 % s->w + s->frame * 4);
         if (!pfn) { if (!s->page0++) SAY("DMA to page 0 (slot %u, %ux%u)\n", slot, s->w, s->h); }
+        else if (pfn == last) SAY("DMA to the driver's spare page\n");     /* a slot that is not in use */
         else pci_dma_write(&s->pdev, ((dma_addr_t)pfn << 12) + in, page, n);
-        at += n; off += n; left -= n;
+        last = pfn; at += n; off += n; left -= n;
     }
     s->frame++;
     if (s->fault == F_IRQ_STUCK && s->frame == 3) SAY("the interrupt is stuck now\n");
-    if (s->stale) { SAY("still writing frames after a stop\n"); s->stale = 0; }
+    if (s->stale) { SAY("writing frames after it was told to stop\n"); s->stale = 0; }
     give_back(s);
     if (s->fault == F_FLOOD && s->frame == 2) { SAY("flooding\n"); for (int i = 0; i < 8; i++) text(s, "fakecam: more\n"); }
     if (s->fault == F_FREE_BOGUS && s->frame == 2) tell(s, SHM, 0x3000040, 0, 0);
@@ -277,10 +279,10 @@ static void isp_write(void *o, hwaddr a, uint64_t v, unsigned n) {
     case 0x41024: if (!(s->fault == F_IRQ_STUCK && s->frame > 3)) s->status &= ~v; break;
     case 0x41004: s->enable = v; break;
     case 0x40004:                           /* the chip's processor: runs, or is halted */
-        if (v & 1) { timer_mod(s->wake, qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL) + 5); if (s->early) storm(s); }
+        if (v & 1) { timer_mod(s->wake, qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL) + 5); }
         else { s->running = s->streaming = false; timer_del(s->storm); }
         break;
-    case 0x41020: if (s->running) doorbell(s, v); else if (v & 0x10 && !s->queue && s->isp[0xc301c / 4]) table(s); break;
+    case 0x41020: if (s->running) doorbell(s, v); else if (v & 0x10 && !s->queue && s->isp[0xc301c / 4]) { table(s); if (s->early) storm(s); } break;
     case 0xc300c: if (v == 0x8042006) { s->isp[a / 4] = 0; s->running = true; SAY("running\n"); } break;
     }
 }

@@ -30,5 +30,5 @@ if [ ! -f build/build.ninja ]; then
     nice ./configure --target-list=x86_64-softmmu --without-default-features --enable-kvm --enable-slirp --enable-tcg --disable-docs --disable-install-blobs > "$F/configure.log" 2>&1
 fi
 nice ninja -C build -j"${JOBS:-4}" qemu-system-x86_64 > "$F/ninja.log" 2>&1 || { tail -20 "$F/ninja.log"; exit 1; }
-cp build/qemu-system-x86_64 "$F/"
+cp --remove-destination build/qemu-system-x86_64 "$F/"
 echo "$F/qemu-system-x86_64"

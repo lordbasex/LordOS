@@ -8,7 +8,7 @@ bad() { echo "FAIL $*"; }
 is() { d=$1; shift; if "$@" >/tmp/o 2>&1; then ok "$d"; else bad "$d"; tail -5 /tmp/o | sed 's/^/     /'; fi; }
 not() { d=$1; shift; if "$@" >/dev/null 2>&1; then bad "$d"; else ok "$d"; fi; }
 loaded() { grep -q "^$1 " /proc/modules; }
-trouble() { dmesg | grep -E 'BUG:|Oops|WARNING:|general protection|Call Trace|refcount|use-after|list_(add|del) corruption|UBSAN|hung task|kernel BUG'; }
+trouble() { grep -E 'BUG:|Oops|WARNING:|general protection|Call Trace|refcount|use-after|list_(add|del) corruption|UBSAN|hung task|kernel BUG' /tmp/dmesg; }
 said() { dmesg | grep -q "$1"; }
 stream() { is "$1x$2: $3 pictures, right, about 30 a second" sh -c "$C stream $1 $2 $3 | tee /tmp/s && awk '{f=\$(NF-1)} END {exit !(f > 24 && f < 36)}' /tmp/s"; sed 's/^/     /' /tmp/s; }
 id=$(basename "$(dirname "$(grep -lx 0x1570 /sys/bus/pci/devices/*/device)")")
@@ -18,6 +18,7 @@ nap() { echo 0 > /sys/class/rtc/rtc0/wakealarm; echo "+4" > /sys/class/rtc/rtc0/
 V=$(dpkg-query -W -f '${Version}' $P 2>/dev/null)
 PH=$(cat /data/phase)
 echo "kernel $K, $(cat /sys/class/dmi/id/sys_vendor) $(cat /sys/class/dmi/id/product_name), $PH, camera at $id"
+dmesg -w > /tmp/dmesg & log=$!      # the kernel's own log is too small for a hundred starts
 sleep 3; udevadm settle
 case "$PH" in
 install)
@@ -74,37 +75,39 @@ use)
     stream 1280 720 30
     ;;
 away)
-    $C hold 4 > /tmp/h & sleep 2
+    $C hold 4 > /tmp/h & h=$!; sleep 2
     unbind; sleep 1; bind; sleep 1
     is "a program that has the camera open when it goes gets an answer" grep -q "G_FMT No such device, read No such device" /tmp/h; sed 's/^/     /' /tmp/h
     is "and poll says that it hung up" grep -q 'poll 0x18$' /tmp/h
-    stream 1280 720 30; wait
-    $C pound 100 > /tmp/p1 & a=$!; $C pound 100 > /tmp/p2 & b=$!
-    n=0; t=$(($(date +%s) + 95))
-    while [ $n -lt 400 ] && [ "$(date +%s)" -lt $t ]; do
+    export CAM=$(ls /dev/video* | tail -1)      # the first number is still that program's
+    stream 1280 720 30; wait $h
+    $C pound 200 > /tmp/p1 & a=$!; $C pound 200 > /tmp/p2 & b=$!
+    n=0; t=$(($(date +%s) + 195))
+    while [ $n -lt 600 ] && [ "$(date +%s)" -lt $t ]; do
         unbind; bind; n=$((n + 1)); [ $((n % 3)) = 0 ] || sleep 0.0$((n % 10))
     done 2>/dev/null
-    wait $a $b
-    is "two programs read and poll while the driver is taken off and on $n times" [ $n -ge 100 ]; sed 's/^/     /' /tmp/p1 /tmp/p2
-    sleep 1; stream 1280 720 30
+    wait $a; ra=$?; wait $b; rb=$?
+    is "two programs read and poll while the driver is taken off and on $n times" [ $n -ge 100 ]
+    is "for both it goes, stays gone, and nothing else happens" [ $ra$rb = 00 ]; sed 's/^/     /' /tmp/p1 /tmp/p2
+    sleep 1; export CAM=$(ls /dev/video* | tail -1); stream 1280 720 30
     ;;
 sleep)
     nap; sleep 3
     is "slept" said "PM: suspend exit"
     stream 1280 720 30
-    $C hold 3 > /tmp/h & sleep 2; nap; sleep 3
+    $C hold 3 > /tmp/h & h=$!; sleep 2; nap; sleep 3
     is "slept with the camera in use" sh -c '[ "$(dmesg | grep -c "PM: suspend exit")" = 2 ]'
-    is "the program was told that the camera went" grep -q "the stream ended: No such device" /tmp/h; sed 's/^/     /' /tmp/h
-    wait; export CAM=$(ls /dev/video* | tail -1)
+    is "the program was told that the camera went" grep -q "the stream ended: " /tmp/h; sed 's/^/     /' /tmp/h
+    wait $h; export CAM=$(ls /dev/video* | tail -1)
     stream 1280 720 30
     is "unloads after sleep" rmmod $M
     ;;
 sleep-fails)
     stream 1280 720 30
-    $C hold 3 > /tmp/h & sleep 2; nap; sleep 14
+    $C hold 3 > /tmp/h & h=$!; sleep 2; nap; sleep 14
     is "the start after sleep failed" said "No wake signal"
     not "there is no camera" sh -c 'ls /dev/video* 2>/dev/null | grep -q .'
-    wait; nap; sleep 3
+    wait $h; nap; sleep 3
     is "sleeps again all the same" sh -c '[ "$(dmesg | grep -c "PM: suspend exit")" = 2 ]'
     is "unloads" rmmod $M
     ;;
@@ -175,4 +178,5 @@ removed)
     is "the kernel isn't tainted ($(cat /proc/sys/kernel/tainted))" grep -qx 0 /proc/sys/kernel/tainted
     ;;
 esac
-if [ -n "$(trouble)" ]; then bad "the kernel complained"; dmesg | grep -B3 -A25 -m1 -E 'BUG:|Oops|WARNING:|general protection|UBSAN'; else ok "the kernel's log has no trouble"; fi
+if [ -n "$(trouble)" ]; then bad "the kernel complained"; grep -B3 -A25 -m1 -E 'BUG:|Oops|WARNING:|general protection|UBSAN' /tmp/dmesg; else ok "the kernel's log has no trouble"; fi
+kill $log

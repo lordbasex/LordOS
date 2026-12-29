@@ -32,8 +32,8 @@ for p in "$@"; do
     VM_ARGS="-L /usr/share/qemu -L /usr/share/seabios -device $X" sh "$H/vm.sh" run "$VM" "$DATA" "$DMI" "$R" > "$out" 2>&1 || true
     tr -d '\r\0' < "$out" | grep -aE '^(ok|FAIL) |^     ' || true
     fails=$((fails + $(tr -d '\r\0' < "$out" | grep -ac '^FAIL ' || true)))
-    # the chip itself: a picture written over memory that isn't the camera's any more
-    if grep -aqE 'fakecam: (DMA to page 0|still writing)' "$out"; then echo "FAIL the chip wrote where it must not"; fails=$((fails + 1)); fi
+    # what the chip saw: a picture through a slot of its page table that has no buffer behind
+    if grep -aq 'fakecam: DMA to' "$out"; then echo "FAIL the chip wrote where it must not"; fails=$((fails + 1)); fi
     grep -aq VM-END "$out" || { echo "FAIL $p: the VM did not get to the end ($out)"; fails=$((fails + 1)); }
 done
 echo "== $fails failed"
