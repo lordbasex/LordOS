@@ -11,7 +11,7 @@ import { useSizes, totalText } from './tree.jsx';
 const x = (k, v) => tr(`backup.keys.${k}`, v);
 const { Secret, Strength, KeyGlyph } = safeParts;
 const PASS_MIN = 8;
-export const keyErr = (code) => { const c = K.codeOf(code); return c === 'unread' ? errText('backup.keysUnread') : c ? x(`err.${c}`) : ''; };
+export const keyErr = (code) => { const c = K.codeOf(code); return c === 'replaced' ? x('replaced.body') : c === 'unread' ? errText('backup.keysUnread') : c ? x(`err.${c}`) : ''; };
 const day = (sec) => (sec > 0 ? formatDate(new Date(sec * 1000), 'short') : '');
 export const modeLine = (mode) => x(`mode.${mode}.line`);
 
@@ -163,6 +163,7 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, 
   const [err, setErr] = useState('');
   const a = usePassword(), b = usePassword();
   const [goesIn, setGoesIn] = useState(false);                      // back in with the recovery key, which doesn't say the password: another one
+  const [yes, setYes] = useState(false);                            // joining with a way of opening that this computer had replaced: only when the person says so
   const wants = what === 'make' ? { key: K.needsKey(to), password: K.needsPassword(to) } : what === 'mode' && to ? K.modeWants(s, to) : { key: what === 'add', password: what === 'password' || goesIn };
   const proving = what !== 'make';
   const anyKey = wants.key || (proving && (!s || K.needsKey(s.mode)));
@@ -177,7 +178,8 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, 
   // one key for both: the one that confirms goes first, and the new one is asked for when it is its turn
   const second = wants.key && proving && K.needsKey(p.way);
   const reset = p.lost && what !== 'open' && s && K.needsPassword(s.mode) && what === 'recovery';
-  const ready = (!proving || p.ready) && (what !== 'mode' || !!to) && (what !== 'recovery' || !!seen) && (!wants.key || second || fresh.ready) && (!wants.password || (a.native && a.filled)) && !none;
+  const old = what === 'join' && !yes && (!!s?.replaced || q.code === 'replaced');
+  const ready = !old && (!proving || p.ready) && (what !== 'mode' || !!to) && (what !== 'recovery' || !!seen) && (!wants.key || second || fresh.ready) && (!wants.password || (a.native && a.filled)) && !none;
   // when one was left out, who is in it now is shown before it ends: as it was made, not as it was asked for
   const leaves = useRef(false), over = q.step === 'done' && leaves.current, end = () => onDone(q.op?.set || s?.id || ''), now = over ? K.setById(st, q.op?.set || s?.id) : null;
   useEffect(() => { if (q.step === 'done' && !over) end(); }, [q.step]);
@@ -188,7 +190,7 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, 
     setErr('');
     const pin = wants.key && !second ? fresh.take() : 0;
     const fields = { ...(proving ? p.fields() : null), ...(wants.password ? { password: a.take(), repeat: b.take() } : null), ...(pin > 0 ? { pin } : null) };
-    const ask = { what: ['make', 'open', 'join'].includes(what) ? what : 'change', set: s?.id || '', ...(path ? { path, folder } : job ? { job, dest } : null), ...(proving ? { proof: p.way } : null) };
+    const ask = { what: ['make', 'open', 'join'].includes(what) ? what : 'change', set: s?.id || '', ...(path ? { path, folder } : job ? { job, dest } : null), ...(proving ? { proof: p.way } : null), ...(yes ? { replaced: true } : null) };
     if (ask.what === 'change') Object.assign(ask, { change: what, seen: s.sha, ...(what === 'remove' ? { way } : null), ...(what === 'mode' ? { mode: to, withKey: wants.key } : null) });
     if (what === 'make') ask.mode = to;
     leaves.current = left.length > 0;
@@ -197,7 +199,7 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, 
   };
   const step = q.step, done = step === 'recovery';
   const other = step === 'error' && onOther ? K.changedAt(q.op) : null;
-  const told = !!other || (goesIn && q.code === 'password-needed');              // said in a note of its own
+  const told = !!other || (goesIn && q.code === 'password-needed') || q.code === 'replaced';            // said in a note of its own
   const problem = err || (step === 'error' && !told ? (q.code === 'key-out' && q.op?.way ? x('others.err', { name: keyName(s, q.op.way), why: keyErr(q.code) }) : keyErr(q.code)) : '');
   const cancel = () => { q.stop(); onCancel(); };
   const title = done ? x('rec.title') : x(`do.${what}`, { name: apart(name || '') });
@@ -213,6 +215,7 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, 
     what === 'open' && path ? <Note key="o" tone="busy">{x('do.openOther')}</Note> : null,
     what === 'join' ? <Note key="j" tone="busy">{x('do.joinWhy')}</Note> : null,
     other ? <Note key="c" tone="warn" action={<Button small final={false} label={x('do.openIt')} onClick={() => { q.stop(); onOther(other); }} />}>{x('err.changed')}</Note> : null,
+    old ? <Note key="u" tone="warn" action={<Button small final={false} label={x('replaced.ok')} onClick={() => { q.stop(); setYes(true); }} />}>{x('replaced.body')}</Note> : null,
     goesIn ? <Note key="g" tone="busy">{x('goesIn')}</Note> : null,
     proving ? <View key="p" style={{ gap: 8 }}>{what === 'open' || what === 'join' ? null : <Caption>{x('prove')}</Caption>}<Proof p={p} onSubmit={go} /></View> : null,
     wants.password ? <View key="n" style={{ gap: 8 }}><Caption>{x('newPassword')}</Caption><NewPassword a={a} b={b} onSubmit={go} autoFocus={what === 'make'} /></View> : null,

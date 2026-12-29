@@ -449,7 +449,8 @@ int bkf_mine_rest(int top, const char *hex, BkfMine *m) {
     char *s = whole(dir, "sign", 32, &n);
     int r = s && n == 32 ? 0 : !s && why_not(errno) == UNREAD ? BKF_UNREAD : -1, no = r == BKF_UNREAD ? 0 : known_read(dir, &k, of);
     if (no == UNREAD || (no == DAMAGED && known_keep(dir))) r = BKF_UNREAD;
-    for (int i = 0; r != BKF_UNREAD && i < k.nhad; i++) if (had_more(m, k.had[i])) r = BKF_UNREAD;
+    /* (the one that counted here isn't one that it replaced) */
+    for (int i = 0; r != BKF_UNREAD && i < k.nhad; i++) if (memcmp(k.had[i], of, 32) && had_more(m, k.had[i])) r = BKF_UNREAD;
     if (!r) memcpy(m->seed, s, 32);
     if (r != BKF_UNREAD) m->partial = 1;
     if (s) { explicit_bzero(s, n); free(s); }

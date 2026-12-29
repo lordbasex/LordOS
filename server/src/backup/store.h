@@ -85,8 +85,9 @@ typedef struct { char id[BK_ID_LEN]; uint64_t files, bytes, fresh; } BstOne;    
 /* The backups that a computer of the set signed, oldest first; *others: how many .use there are that none did, or that aren't whole. -1: it can't be read */
 int  bst_list(int mfd, const BkSealed *k, BstOne *out, int max, int *others);
 /* The ones that aren't whole, by their names: how many, at most max. While there is one, bst_thin deletes nothing, because it may use any piece; bst_delete takes it
- * away. A head that is cut is seen here; a damage after it, when bst_thin tried. *unsigned_: how many of them bst_list counts in *others */
-int  bst_damaged(int mfd, const BkSealed *k, char (*out)[BK_ID_LEN], int max, int *unsigned_);
+ * away. A head that is cut is seen here; a damage after it, when bst_thin tried. *newer: how many there are of a version that this LordOS doesn't know, which aren't damaged and stop bst_thin the same.
+ * *unsigned_: how many of both bst_list counts in *others */
+int  bst_damaged(int mfd, const BkSealed *k, char (*out)[BK_ID_LEN], int max, int *newer, int *unsigned_);
 int  bst_names(int mfd, char (*ids)[BK_ID_LEN], int max);                   /* the names there are, oldest first, whoever made them: nothing is trusted because of it. -1 */
 int  bst_last_id(int mfd, char id[BK_ID_LEN]);      /* the newest name there is, whoever signed it: the next one is after it. 0: none */
 int  bst_delete(int mfd, const BkSealed *k, const char *id);          /* its pieces go with the next bst_thin */

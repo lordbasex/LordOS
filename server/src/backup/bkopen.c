@@ -54,7 +54,7 @@ typedef struct { BkoUse u; Keys *keys; uint8_t seed[32], signers[BKF_SIGNERS][32
 /* what was typed, in locked memory */
 typedef struct { char proof_password[TEXT_MAX], proof_pin[TEXT_MAX], proof_recovery[TEXT_MAX], password[TEXT_MAX], pin[TEXT_MAX]; char req[BKF_MAX * 2 + TEXT_MAX * 14 + BKF_SIGNERS * (BKF_NAME * 6 + 100)]; } Typed;
 typedef struct Op {
-    int id, what, with_key, terminal, lost;
+    int id, what, with_key, terminal, lost, replaced;
     unsigned locks;
     char change[12], mode[12], proof[12], set[33], folder[4096], key_name[BKF_NAME], way[33], out[BKF_WAYS * 33 + 1], seen[65];
     Typed *t;
@@ -302,6 +302,19 @@ int bko_look(const char *hex, const BkfSet *v, int n, int *later, int *doubt) {
     }
     pthread_mutex_unlock(&mu);
     return mine && (here != 1 || old);
+}
+static int pick(const BkfMine *m, const BkfSet *v, int n, int *replaced) {
+    *replaced = 0;
+    for (int i = 0; i < n; i++) if (!memcmp(v[i].set, v[0].set, 16) && !bkf_had((void *)m, v[i].sha)) return i;
+    *replaced = 1;
+    return 0;
+}
+int bko_pick(const char *hex, const BkfSet *v, int n, int *replaced) {
+    BkfMine m;
+    memset(&m, 0, sizeof m);
+    int r = bko_unread(hex) || bkf_mine_rest(top, hex, &m) == BKF_UNREAD ? -1 : pick(&m, v, n, replaced);
+    bkf_mine_free(&m);
+    return r;
 }
 int bko_sha(const char *hex, uint8_t sha[32]) {
     pthread_mutex_lock(&mu);
@@ -708,19 +721,20 @@ static const char *do_join(Op *o) {
     if (n && k) {
         char hex[33];
         bkf_hex(v[0].set, hex);
-        why = bko_unread(hex) ? "unread" : bko_is(hex) ? "joined" : ask(o, "open", v[0].text, NULL, 0, k, &d);
+        /* There may be a folder of this set here that can't be used, whose key files are damaged. It says which ones this computer had: the highest one on the disk may
+         * be one that it replaced, with a password or a key that shouldn't open anything any more. The one to go on with is the highest that it never had */
+        int was = bko_unread(hex) ? BKF_UNREAD : bko_is(hex) ? 0 : bkf_mine_rest(top, hex, &o->m), old, use = pick(&o->m, v, n, &old);
+        why = was == BKF_UNREAD ? "unread" : bko_is(hex) ? "joined" : old && !o->replaced ? "replaced" : NULL;
+        if (!why) why = ask(o, "open", v[use].text, NULL, 0, k, &d);
         if (!why) {
             json_free(&d);
-            /* there may be a folder of this set here that can't be used: its key files are damaged. It goes on signing with the same key, when that is whole; when
-             * it isn't, the folder is put aside, and nothing of it is deleted */
-            int was = bkf_mine_rest(top, hex, &o->m);
+            /* it goes on signing with the same key as before, when that is whole; when it isn't, the folder is put aside, and nothing of it is deleted */
             char aside[80];
             snprintf(aside, sizeof aside, "%s.damaged-%lld", hex, (long long)time(NULL));
             o->m.partial |= o->lost;
-            if (was == BKF_UNREAD) why = "unread";
-            else if (was && bkc_random(o->m.seed, 32)) why = "failed";
-            else if (!(why = ask(o, "change", v[0].text, NULL, 0, NULL, &d))) {
-                if (learn(d.root, NULL, &o->m) || !among(k, o->m.s.pub) || remember(&o->m, v[0].sha)) why = "failed";
+            if (was && bkc_random(o->m.seed, 32)) why = "failed";
+            else if (!(why = ask(o, "change", v[use].text, NULL, 0, NULL, &d))) {
+                if (learn(d.root, NULL, &o->m) || !among(k, o->m.s.pub) || remember(&o->m, v[use].sha)) why = "failed";
                 json_free(&d);
                 if (!why && was == -1 && bkf_mine_aside(top, hex, aside)) why = "failed";
                 if (!why) {
@@ -911,6 +925,7 @@ int bko_ask(const BkoAsk *a) {
     o->with_key = a->with_key;
     o->terminal = a->terminal;
     o->lost = a->lost;
+    o->replaced = a->replaced;
     int m = word(o->mode, a->mode, modes), p = word(o->proof, a->proof, proofs), c = word(o->change, a->change, changes);
     snprintf(o->set, sizeof o->set, "%s", a->set ? a->set : "");
     snprintf(o->key_name, sizeof o->key_name, "%.*s", BKF_NAME - 1, a->key_name ? a->key_name : "");

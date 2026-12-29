@@ -15,6 +15,7 @@ int     bko_unread(const char *hex) { (void)hex; return 0; }
 BkoUse *bko_use(const char *hex, const char *job, const char *state, int open) { (void)hex; (void)job; (void)state; (void)open; errno = ENOENT; return NULL; }
 void    bko_done(BkoUse *u) { (void)u; }
 int     bko_put(const char *hex, int dir, int *others) { (void)hex; (void)dir; (void)others; errno = ENOENT; return -1; }
+int     bko_pick(const char *hex, const BkfSet *v, int n, int *replaced) { (void)hex; (void)v; (void)n; *replaced = 0; return 0; }
 int     bko_look(const char *hex, const BkfSet *v, int n, int *later, int *doubt) { (void)hex; (void)v; (void)n; *later = *doubt = -1; return 0; }
 int     bko_sha(const char *hex, uint8_t sha[32]) { (void)hex; (void)sha; return -1; }
 int     bko_ask(const BkoAsk *a) { (void)a; errno = EIO; return -1; }

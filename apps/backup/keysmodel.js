@@ -12,7 +12,7 @@ export const setById = (st, id) => (id ? sets(st).find((s) => s.id === id) || nu
 export const ownSet = (st) => sets(st).find((s) => s.mine) || null;
 // a destination of the kind that has them. c: it in the settings, d: in the status
 // a set on a disk that this computer doesn't know, with what it says it opens with (nobody signed it: it only tells what to ask for)
-export const laterOf = (s, d) => (d?.later && typeof d.later === 'object' ? { id: s?.id || '', open: 0, computers: [], ways: [], ...d.later } : null);
+export const laterOf = (s, d) => (d?.later && typeof d.later === 'object' ? { id: s?.id || '', open: 0, computers: [], ways: [], ...d.later, replaced: !!d.replaced } : null);
 // (one of another computer's is known by its disk until it is opened)
 export const setOf = (st, c, d) => setById(st, c?.keys || d?.keys) || (c?.keys || d?.keys ? laterOf({ id: c?.keys || d.keys }, d) : null);
 // this computer has it and isn't among the ones that may make backups with it: another one changed it without knowing of this one. Opening it puts it back in
@@ -21,6 +21,7 @@ export const leftOut = (s) => !!s?.mine && !!s.outside;
 export function folderNotes(d) {
   const r = [], bad = Array.isArray(d?.damaged) ? d.damaged : [];
   if (bad.length) r.push({ key: 'damaged', id: bad[0], more: bad.length - 1 });
+  if (d?.newer > 0) r.push({ key: 'newer' });                       // made by a newer LordOS: good, and nobody is told to delete them
   if (d?.older) r.push({ key: 'older' });
   if (d?.others > 0) r.push({ key: 'unsigned', count: d.others });
   return r;
@@ -83,5 +84,5 @@ export const opStep = (op, id) => (!op || (id && op.id !== id) ? 'none' : ['inse
 export const opBusy = (step) => ['insert', 'touch', 'work', 'saving'].includes(step);
 // The codes of a question (bkopen.h), each with its text: backup.keys.err.<code>. The person's own Cancel says nothing
 export const CODES = Object.freeze(['wrong', 'other-key', 'other-way', 'pin', 'pin-needed', 'pin-unset', 'pin-locked', 'no-key', 'no-touch', 'key-unsupported', 'key-needed', 'password-needed', 'not-set', 'newer', 'full',
-  'last-way', 'no-recovery', 'always-pin', 'key-out', 'busy', 'changed', 'no-room', 'joined', 'not-ours', 'in-window', 'unsure', 'unread', 'mismatch', 'short', 'afar', 'failed']);
+  'last-way', 'no-recovery', 'always-pin', 'key-out', 'busy', 'changed', 'no-room', 'joined', 'not-ours', 'in-window', 'unsure', 'unread', 'replaced', 'mismatch', 'short', 'afar', 'failed']);
 export const codeOf = (code) => (!code || code === 'cancelled' ? '' : CODES.includes(code) ? code : 'failed');

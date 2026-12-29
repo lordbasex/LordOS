@@ -46,6 +46,9 @@ int     bko_put(const char *hex, int dir, int *others);
  * computer and that this one doesn't know, or -1. *doubt: that of one from before what it has, when this computer lost part of its record of which ones it had
  * itself, or -1: it may be one that was replaced here, whose keys would open what was made until then */
 int     bko_look(const char *hex, const BkfSet *v, int n, int *later, int *doubt);
+/* a set that this computer hasn't: which of a disk's files (bkf_list, the highest first; n > 0) it would go on with. When its own copy was lost or damaged, what is
+ * left of it says which ones it replaced: they aren't taken. *replaced: there is no other one, and it is v[0]. -1: what is here can't be read now */
+int     bko_pick(const char *hex, const BkfSet *v, int n, int *replaced);
 int     bko_sha(const char *hex, uint8_t sha[32]);      /* of the file of now: what was put. 0 */
 
 /* ---- questions ---- */
@@ -57,6 +60,7 @@ typedef struct {
     const char *set;                    /* CHANGE and OPEN: which one. JOIN: "" */
     const char *folder;                 /* a folder of a disk whose key files are looked at too, or NULL. JOIN: that one's */
     int with_key;                       /* MODE: with one more security key */
+    int replaced;                       /* JOIN: the person said yes to one that was replaced on this computer (the answer "replaced") */
     int lost;                           /* JOIN: this computer was making backups there, so it had a copy of the set, and it is gone */
     int terminal;                       /* OPEN: asked for from one. Only with a password or the recovery key, and nothing is open until bko_accept */
     const char *key_name;

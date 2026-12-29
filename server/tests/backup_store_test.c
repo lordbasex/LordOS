@@ -123,6 +123,7 @@ static void tidy(const char *what) {
     CHECK(!bst_check(d, &k, NULL, NULL, NULL), "%s: the check without keys", what);
     close(d);
 }
+static int count_use(void) { char *o = out_of("ls $M/backups/*.use 2>/dev/null | wc -l"); int n = atoi(o); free(o); return n; }
 static void anew(void) { sh("chmod -R u+rwx . 2>/dev/null; find . -mindepth 1 -delete; mkdir home disk state old"); }
 static const char HOME_[] =
     "cd $H; mkdir -p Docs/deep/er 'Año nuevo' empty .config big a a-b; echo SECRETWORD > Docs/a; echo two > Docs/deep/b; echo three > a/x; echo four > a-b/x; echo five > a.txt; : > Docs/zero\n"
@@ -544,6 +545,47 @@ static void others(void) {
     close(d);
 }
 
+/* a backup that is damaged is told, stops the thinning and can be deleted; one that a newer LordOS made stops it too, and is never told as damaged */
+static void damaged(void) {
+    anew();
+    sh("mkdir -p $H/Docs; for i in $(seq 20); do echo $i > $H/Docs/f$i; done");
+    char id[4][BK_ID_LEN], bad[4][BK_ID_LEN];
+    for (int i = 0; i < 4; i++) { sh("echo %d > $H/Docs/new", i); good("one"); snprintf(id[i], BK_ID_LEN, "%s", R.id); now_ += 86400 * 40; }
+    int newer = -1, un = -1, d = dirfd_();
+    BkSealed k = key(0, 0);
+    /* how many there are, and what is said, after a thinning that would leave one of each month */
+#define SAID(want, nw, uns, ...) do { int left_ = bst_thin(d, &k, now_ + 86400 * 400, UINT64_MAX, NULL, 0, NULL); (void)left_; int n_ = bst_damaged(d, &k, bad, 4, &newer, &un); \
+        CHECK(n_ == (want) && newer == (nw) && un == (uns), "damaged %d, newer %d, unsigned %d", n_, newer, un); CHECK(count_use() == (__VA_ARGS__), "%d are left", count_use()); } while (0)
+    CHECK(bst_damaged(d, &k, bad, 4, &newer, &un) == 0 && !newer && !un, "none");
+    sh("cp -a $M/backups old/b; cp -a $M/data old/data");
+    static const struct { const char *how; int bad, newer, un; } C[] = {
+        { "truncate -s 9 $U", 1, 0, 1 },                                            /* its head, cut */
+        { ": > $U", 1, 0, 1 },
+        { "printf X | dd of=$U bs=1 seek=0 conv=notrunc status=none", 1, 0, 1 },
+        { "truncate -s -40 $U", 1, 0, 0 },                                          /* its end: the head is right and signed by one of ours */
+        { "sed -i '1s/^LordOS backup 2$/LordOS backup 3/' $U", 0, 1, 1 },
+        { "printf 'LordOS backup 17\\nwhatever comes then\\n' > $U", 0, 1, 1 },
+        { "printf 'LordOS backup 3\\n' > $U", 0, 1, 1 },
+        { "printf 'LordOS backup 2\\nand no more\\n' > $U", 1, 0, 1 },
+        { "printf 'LordOS backup x\\n' > $U", 1, 0, 1 },
+        { "printf 'LordOS backup 3' > $U", 1, 0, 1 },                               /* cut before its version ends */
+    };
+    for (size_t i = 0; i < sizeof C / sizeof *C; i++) {
+        close(d);
+        sh("find $M/backups $M/data -delete; cp -a old/b $M/backups; cp -a old/data $M/data; find state -name damaged -delete; U=$M/backups/%s.use; chmod u+w $U; %s", id[1], C[i].how);
+        d = dirfd_();
+        SAID(C[i].bad, C[i].newer, C[i].un, 4);
+        if (C[i].bad) CHECK(!strcmp(bad[0], id[1]), "%zu: which one: %s", i, bad[0]);
+        if (fails) { fprintf(stderr, "  case %zu: %s\n", i, C[i].how); break; }
+        if (!C[i].bad) continue;
+        /* deleted, there is no other one, and room is made again */
+        CHECK(!bst_delete(d, &k, id[1]), "%zu: it is deleted", i);
+        SAID(0, 0, 0, 1);
+        back(id[3], H, "the last one, after it");
+    }
+    close(d);
+}
+
 int main(int argc, char **argv) {
     signal(SIGPIPE, SIG_IGN);
     snprintf(T, sizeof T, "%s/lordos-bstore-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
@@ -558,6 +600,7 @@ int main(int argc, char **argv) {
     if (!*only || !strcmp(only, "trip")) trip();
     if (!*only || !strcmp(only, "forged")) forged();
     if (!*only || !strcmp(only, "others")) others();
+    if (!*only || !strcmp(only, "damaged")) damaged();
     if (!*only || !strcmp(only, "days")) for (unsigned s = 1; s <= (argc > 2 ? (unsigned)atoi(argv[2]) : 1u); s++) days(s);
     if (!*only || !strcmp(only, "cuts")) cuts(argc > 2 && *only ? atoi(argv[2]) : 7);
     if (!fails) { sh("chmod -R u+rwx ."); char c[700]; snprintf(c, sizeof c, "find '%s' -delete", T); if (system(c)) {} } else fprintf(stderr, "left in %s\n", T);

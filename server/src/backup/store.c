@@ -1393,21 +1393,29 @@ static void lists_sweep(int bdir) {
     closedir(d);
 }
 #define DAMAGED "damaged"               /* in the state: the ids of the .use that stopped the last bst_thin because they aren't whole */
-/* its head can't be read, whoever made it; and it isn't of a version that isn't known yet */
-static int head_bad(int bdir, const char *id, Use *u) {
+/* its first line says that it is of a version that this LordOS doesn't know: it isn't damaged, whatever is made of the rest, and nobody is told to delete it */
+static int other_version(int bdir, const char *id) {
     static const char L[] = "LordOS backup ";
-    char name[BK_ID_LEN + 8], b[sizeof L + 1];
+    char name[BK_ID_LEN + 8], b[sizeof L + 10];
     struct stat st;
-    errno = 0;
-    if (!use_peek(bdir, id, NULL, u) || (errno && errno != EBADMSG)) return 0;
     snprintf(name, sizeof name, "%s.use", id);
     int fd = plain(bdir, name, &st);
-    if (fd < 0) return 0;
-    ssize_t n = pread(fd, b, sizeof b, 0);
-    close(fd);
-    return n >= 0 && !(n == sizeof b && !memcmp(b, L, sizeof L - 1) && memcmp(b + sizeof L - 1, "2\n", 2));
+    ssize_t n = fd < 0 ? -1 : pread(fd, b, sizeof b - 1, 0);
+    if (fd >= 0) close(fd);
+    if (n < (ssize_t)sizeof L || memcmp(b, L, sizeof L - 1)) return 0;
+    b[n] = 0;
+    const char *v = b + sizeof L - 1;
+    size_t d = strspn(v, "0123456789");
+    return d && v[d] == '\n' && !(d == 1 && *v == '2');
 }
-int bst_damaged(int mfd, const BkSealed *k, char (*out)[BK_ID_LEN], int max, int *unsigned_) {
+enum { HEAD_BAD = 1, HEAD_OTHER };
+/* its head can't be read, whoever made it: damaged, or of another version. 0: it can, or not now */
+static int head_bad(int bdir, const char *id, Use *u) {
+    errno = 0;
+    if (!use_peek(bdir, id, NULL, u) || (errno && errno != EBADMSG)) return 0;
+    return other_version(bdir, id) ? HEAD_OTHER : HEAD_BAD;
+}
+int bst_damaged(int mfd, const BkSealed *k, char (*out)[BK_ID_LEN], int max, int *newer, int *unsigned_) {
     int bdir = sub(mfd, "backups", 0), n = 0;
     int st = k->state ? open(k->state, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) : -1;
     char (*ids)[BK_ID_LEN] = malloc(BK_MAX_SNAPS * sizeof *ids);
@@ -1415,13 +1423,14 @@ int bst_damaged(int mfd, const BkSealed *k, char (*out)[BK_ID_LEN], int max, int
     size_t len = 0;
     char *t = st >= 0 ? whole(st, DAMAGED, FILE_READ, &len) : NULL;
     int c = ids && u && bdir >= 0 ? use_ids(bdir, ids, BK_MAX_SNAPS) : 0;
-    *unsigned_ = 0;
+    *unsigned_ = *newer = 0;
     for (int i = 0; i < c; i++) {
         int head = head_bad(bdir, ids[i], u);
-        *unsigned_ += head;
+        *unsigned_ += head != 0;
+        *newer += head == HEAD_OTHER;
         char line[BK_ID_LEN + 1];
         snprintf(line, sizeof line, "%s\n", ids[i]);
-        if ((head || (t && strstr(t, line))) && n < max) memcpy(out[n++], ids[i], BK_ID_LEN);
+        if (head != HEAD_OTHER && (head || (t && strstr(t, line))) && n < max) memcpy(out[n++], ids[i], BK_ID_LEN);
     }
     free(t); free(u); free(ids);
     if (st >= 0) close(st);
@@ -1482,7 +1491,7 @@ static int thin(int mfd, int bdir, int data, const BkSealed *k, time_t now, uint
         errno = 0;
         char *b = use_file(bdir, v->ids[i], NULL, &v->u, &len);
         if (b && !use_pieces(b, len, &v->u, refs_more, &v->t2)) { free(b); continue; }
-        if (b ? errno != ENOMEM : errno == EBADMSG) addf(&dam, "%s\n", v->ids[i]);
+        if (b ? errno != ENOMEM : errno == EBADMSG && !other_version(bdir, v->ids[i])) addf(&dam, "%s\n", v->ids[i]);
         free(b);
         bad = 1;
     }
