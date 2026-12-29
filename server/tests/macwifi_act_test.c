@@ -605,6 +605,12 @@ int main(void) {
     CUT(); (void)!system("sed -i 's/^Status: .*/Status: install ok installed/' " DPKG_STATUS); debian(all, NALL); pkg_act_remove(&rq, MACWIFI_PKG " --purge --keep-orphans", strlen(MACWIFI_PKG) + 23);
     CHECK(access(JOURNAL, F_OK) && !listed(MACWIFI_PKG), "removed in the Store");
     CUT(); debian(all, NALL); net = NET_OK; said[0] = 0; pkg_act_remove(&rq, "gcc", 3); CHECK(!access(JOURNAL, F_OK), "another package is nothing to it: %s", said);
+    {   /* and a .deb that the person opens (pkg-install-deb's plan has only what it needs, its own name goes apart) */
+        Idx x; Status st; Plan e;
+        memset(&x, 0, sizeof x); memset(&st, 0, sizeof st); memset(&e, 0, sizeof e);
+        CUT(); apply_plan(&x, &st, &e, 0, "/nothing.deb", "gcc"); CHECK(!access(JOURNAL, F_OK), "another package's file is nothing to it");
+        CUT(); apply_plan(&x, &st, &e, 0, "/nothing.deb", MACWIFI_PKG); CHECK(access(JOURNAL, F_OK), "installed from its file");
+    }
     /* it was finished by somebody else, and works on a kernel: it isn't a first installation any more */
     CUT(); put(ELSEWHERE, "ko"); put(MAKEFILE, ""); mode("refused");
     CHECK(!system("sed -i 's/^Status: .*/Status: install ok installed/' " PKG_SYS "/var/lib/dpkg/status"), "sed");
