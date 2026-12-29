@@ -918,7 +918,7 @@ export default function Files() {
       (e) => setMsg(e.message));
   };
   const release = (r, path) => {
-    if (r.remote) { if (lan.disconnect(path)) { setVolumes(fs.volumes()); if (curDir && (curDir === path || curDir.startsWith(`${path}/`))) navigate(homeLoc()); } return; }
+    if (r.remote) { if (lan.disconnect(path)) { setVolumes(fs.volumes()); if (curDir && (curDir === path || curDir.startsWith(`${path}/`))) navigate(homeLoc()); } else setMsg(tr('errors.share.busy')); return; }
     admin.run(r.action, r.name, null, { quiet: true }).then(
       () => { setVolumes(fs.volumes()); setMsg(tr(r.action === 'disk-eject' ? 'disks.ejected' : 'disks.unmounted')); if (curDir && (curDir === path || curDir.startsWith(`${path}/`))) navigate(homeLoc()); },
       (e) => setMsg(e.message));

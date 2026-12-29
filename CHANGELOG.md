@@ -37,6 +37,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **The desktop froze when a shared folder's computer went to sleep** ([#698](https://github.com/lordbasex/LordOS/issues/698), docs/MAIN-THREAD.md, "A share that doesn't answer"). After browsing an SMB share,
+  going back to this computer's folders and clicking the share again with the other computer asleep, nothing moved until that computer woke up. Files draws a share's last listing at once, and for each picture in it
+  the desktop's own thread looked at the file's path, which waits in the kernel for the other computer (since 0.8.10.3). That was the one in the report; the same wait was possible from many other places.
+  - **Files says so.** "Trying to reach…" at once, with Cancel, and then that it can't be reached, with Try Again. It comes back by itself when the other computer does. What was in the folder isn't
+    offered meanwhile, as nothing in it could be opened. The Open and Save dialogs say the same, and a save there never replaces a file because nobody could tell whether it was there.
+  - **The desktop never waits for another computer** for more than 400 ms, and after the first time not even that: pictures, icons, the sidebar, opening, saving, dragging, the Trash, the watchers, the
+    Terminal's file, a machine's shared folders, printing, mail attachments, cloud kits and themes. The same for NFS, SFTP and the others of Connect to Server, and Cloud accounts. (A `.lpk` package opened from one: 2 s.)
+  - **Closing the window, disconnecting and signing out don't wait either.** A folder of Connect to Server that can't be ejected now says that it is in use; until now it said nothing.
+  - **What was given up on isn't done later.** A save, a new folder, a rename or a deletion that was refused because the other computer didn't answer isn't made when it wakes up, and a file is emptied only
+    once it is open and somebody still waits for it.
+  - **The Passwords vaults** on another disk are looked at in the same way; while that disk doesn't answer they stay as closed to apps as they were.
+  - A file's quarantine mark (one that a virtual machine sent) is also in what `lord.fs.statAsync` answers, as in `lord.fs.stat`.
 - **The Dock no longer shows up on the other monitor.** With two monitors side by side, the Dock on the edge between them and a window full screen, the whole Dock
   was drawn on the other monitor, beside its own edge, when it was set never to hide. Now it is just hidden, and comes back when the pointer rests on its own edge.
   - The same with every way of hiding it, also while it slides: before, part of it crossed to the other monitor for an instant each time it went or came back.

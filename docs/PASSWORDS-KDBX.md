@@ -344,7 +344,8 @@ folder and are merged when the disk is back.
 
 One function answers "is this the vault, or does it hold it?" (`fsops_vault`, `fsops_vault_holds`). It goes by what the
 file is (device and inode) and by its name, so a link, another name of the same file or `V.KDBX` on a FAT stick don't get
-past it. Every way to a file asks it:
+past it. A vault on another disk than the home folder's is looked at with a time limit (a USB stick that hangs, or a share mounted over it): with no
+answer, what was known of it goes on counting, and of a place never seen there everything on its disk is refused until it answers. Every way to a file asks it:
 
 | Way | What happens with the vault's file, its temporary, and LordOS's own vault folder |
 |---|---|

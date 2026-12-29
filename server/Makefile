@@ -1197,10 +1197,11 @@ build/fsasync-test: tests/fsasync_test.c src/fsasync.c src/fsasync.h src/fsops.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFSASYNC_TEST -o $@ tests/fsasync_test.c src/fsasync.c src/fsops.c -lpthread
 # a share whose computer goes to sleep (GitHub #698): a FUSE file system that stops answering, in a mount namespace of its own.
 # tests/run_suites.sh runs it with tests/fsfar.sh
+test: build/stuckfs build/fsfar-test
 build/stuckfs: tests/stuckfs.c
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/stuckfs.c
-build/fsfar-test: tests/fsfar_test.c src/fsasync.c src/fsasync.h src/fsops.c src/fsops.h src/fswatch.c src/fswatch.h
+build/fsfar-test: tests/fsfar_test.c tests/stuck_guard.h src/fsasync.c src/fsasync.h src/fsops.c src/fsops.h src/fswatch.c src/fswatch.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/fsfar_test.c src/fsasync.c src/fsops.c src/fswatch.c -lpthread
 # saving a file on a worker (docs/FILES.md "Saving"): a slow disk, a folder that changes under it, the end of the session. By hand with

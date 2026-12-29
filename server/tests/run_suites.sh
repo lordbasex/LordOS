@@ -311,6 +311,9 @@ EOF
     if have dbus-daemon; then run "webalive-test (a web app that hangs is started again, over a private bus)" build/webalive-test
     else skip "webalive-test" "dbus-daemon"; fi
     run "fsasync-test" build/fsasync-test
+    # a share whose computer went to sleep (GitHub #698), in namespaces of its own; about two minutes
+    sh tests/fsfar.sh >"$T/out" 2>&1; case $? in
+        0) ok "fsfar (a share that doesn't answer: tests/fsfar.sh)" ;; 77) skip "fsfar" "user namespaces and /dev/fuse" ;; *) bad "fsfar (tests/fsfar.sh)" ;; esac
     run "fssave-test (a save on a slow disk, ASan)" build/fssave-test
     run "speaksave-test (speech saved as a sound file)" build/speaksave-test
     if have setarch; then run "fssave-test (TSan)" setarch -R build/fssave-tsan; else skip "fssave-test (TSan)" "setarch"; fi
@@ -2297,6 +2300,13 @@ EOF
         0) ok "fs-slowsave-scene (tests/fs_slowsave_scene, headless lord-server)" ;;
         77) skip "fs-slowsave-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
         *) bad "fs-slowsave-scene (tests/fs_slowsave_scene, headless lord-server)" ;;
+    esac
+    # Files on a share whose computer goes to sleep, in the steps of GitHub #698, and the session's end with it asleep
+    TMPDIR="$T" sh tests/files_deadshare.sh "$T/scene" >"$T/out" 2>&1
+    case $? in
+        0) ok "files-deadshare-scene (tests/files_deadshare_scene, headless lord-server)" ;;
+        77) skip "files-deadshare-scene" "build/lord-server, themes/default/theme.bundle.js, user namespaces, /dev/fuse and dbus-run-session" ;;
+        *) bad "files-deadshare-scene (tests/files_deadshare_scene, headless lord-server)" ;;
     esac
     # a disk that never finishes: the log out ends all the same, and the next sign-in says that a file wasn't saved
     SLOW_DISK_MS=300000 SCENE_PRELOAD=build/slowdisk-preload.so SCENE_END=75 sh tests/app_scene_headless.sh fs_unsaved_scene "$T/scene" default en dark restart >"$T/out" 2>&1

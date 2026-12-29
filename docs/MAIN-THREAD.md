@@ -380,6 +380,41 @@ The rule it leaves: **a mutex the main thread takes guards memory, and nobody ho
 network or the log. A lowest-priority thread makes it worse: whoever it keeps waiting inherits its place in the queue.
 `tests/backup_disk_test.c` checks that rule on every call instead of measuring time, and can be copied for another module.
 
+## A share that doesn't answer (since 0.8.10.6)
+
+A path on another computer (an SMB or NFS share, a folder of Connect to Server, a Cloud account) can hold whoever touches it for as long as
+that computer stays silent: the kernel's own SMB and NFS clients for many seconds, though they are mounted soft, and a FUSE mount whose program
+is stuck for ever. GitHub #698 was that: Files draws the last listing of a share at once, for each picture in it lord-server looked at the
+path (`realpath`, to refuse Android's private icons, `media/droidicon.c`), and with the other computer asleep the whole desktop waited there. In a
+headless session with a share that sleeps for 10 s (`tests/files_deadshare.sh`) the desktop stood still 10,643 ms.
+
+So no call of the main thread touches such a path by itself. `server/src/fsops.c` has the calls that do (`fsfar_*`):
+
+- **Which paths are far is known without asking.** The mount table (`/proc/self/mountinfo`, read again only when the kernel says that it
+  changed) and the links on the way, followed by hand and stopping before the first name on a far mount (`fsfar_mount`).
+- **What touches one runs on a thread of its own** (`fsfar_call`; `fsfar_stat`, `fsfar_open`, `fsfar_realpath`, `fsfar_pread` and the others).
+  The main thread waits 400 ms for it at the most, one of `fsasync.c`'s workers for as long as the server lives. On this computer's own disks nothing
+  changes: the call is made in place.
+- **A mount that doesn't answer is remembered.** A call that lasts 1.5 s has the server asked; with no answer in 4 s the mount is down:
+  everybody who waited is let go, and whoever asks for something on it is refused at once (`share.notResponding`), with no thread made. It is
+  asked again every 3 s at most, when somebody wants something, so it comes back by itself.
+- **What was given up on changes nothing later.** The thread left behind goes on when the other computer wakes up. Right before it
+  creates, empties, replaces, renames or deletes something it looks whether somebody still waits (`fsfar_given_up`), and a file is emptied last,
+  once it is open, never by opening it. What the server had already been asked for can't be called back.
+- **No answer is never a yes.** A check of a path (is it protected, is it in a shared folder, does it exist) that gets no answer refuses. Only
+  "there is nothing by that name" (`fsfar_nothing_there`) lets a path go on as it was given.
+- **The Passwords vaults** are looked at in the same way: a place on another disk by a thread, 400 ms for all of them on the main thread. What was
+  known of a place goes on counting, and of one never seen there everything on its disk is refused until it answers.
+- **Ending the session** doesn't wait for them (`fsfar_end`). A process with a thread inside a FUSE request can't end, not even killed, so for a
+  mount of the person's own the request is aborted first.
+
+Files says "Trying to reach…" after a moment, with Cancel, and then that it can't be reached, with Try Again; it asks again every 5 s while that is
+on the screen. The Open and Save dialogs say the same.
+
+New code: a path that a person gives, or that comes from a listing, goes through `fsfar_*` or an Async call. Tests: `build/fsfar-test` and
+the others of `tests/fsfar.sh`, on a FUSE file system that goes to sleep (`tests/stuckfs.c`, in a namespace of its own), and
+`tests/files_deadshare.sh`, the steps of the report in a headless session.
+
 ## Saving on a slow disk (since 0.8.10.5)
 
 `lord.fs.write` and the other changes an app asks for (a new folder, a rename, the Trash) ran on the main thread. On a stick that a big copy
