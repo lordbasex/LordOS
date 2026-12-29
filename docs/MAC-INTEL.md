@@ -148,7 +148,7 @@ no public report of it. Three laptops counted under "optional package" also have
 | Mac | Chip | Graphics (driver) | Wi-Fi | Sound | Camera | Bluetooth | Keyboard, trackpad | Optional packages | Doesn't work, or a known doubt | Tried with LordOS? |
 |---|---|---|---|---|---|---|---|---|---|---|
 | MacBook Air 11"<br>`MacBookAir4,1` | Core i5-2467M | Intel HD 3000 (`i915`) | BCM43224 | yes | yes | yes | yes | — | — | No |
-| MacBook Air 13"<br>`MacBookAir4,2` | Core i5-2557M | Intel HD 3000 (`i915`) | BCM43224 | yes | yes | yes | yes | — | — | Reported by a user: works (#694) |
+| MacBook Air 13"<br>`MacBookAir4,2` | Core i5-2557M | Intel HD 3000 (`i915`) | BCM43224 | yes | yes | yes | yes | — | — | Reported by a user: works, with kernel 7.3.8 (#694) |
 | MacBook Pro 13"<br>`MacBookPro8,1` | Core i5-2415M … i7-2640M | Intel HD 3000 (`i915`) | BCM4331 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
 | MacBook Pro 15"<br>`MacBookPro8,2` | Core i7-2635QM … 2760QM | HD 3000 + Radeon HD 6490M–6770M (`i915` + `radeon`) | BCM4331 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
 | MacBook Pro 17"<br>`MacBookPro8,3` | Core i7-2720QM … 2860QM | HD 3000 + Radeon HD 6750M–6770M (`i915` + `radeon`) | BCM4331 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
@@ -310,7 +310,7 @@ that a Mac makes sound or a picture. [MAC-DRIVERS.md](MAC-DRIVERS.md) has the de
 a network cable, a USB network adapter or a phone with its USB cable at hand, in case the Wi-Fi doesn't work at once. The live system writes nothing on your disk until
 you install.
 
-Which group is yours? The tables say it under "Chip". On macOS, `ioreg -l -p IODeviceTree | grep firmware-abi` in Terminal says `EFI32` or `EFI64`.
+Which group is yours? The tables say it under "Chip".
 
 ### Most Macs: 64-bit EFI, no T1 or T2 chip
 
@@ -323,11 +323,11 @@ On `MacBookPro7,1` one person says that the Mac froze when the stick was plugged
 
 ### 2006 to 2008: 32-bit EFI
 
-The eleven models marked **32-bit EFI**. The released ISO doesn't start on them; the next one should. Use a USB stick and not a DVD: many of these Macs hang on it. The steps, and
+The eleven models marked **32-bit EFI**. The released ISO (0.8.10.3-beta's) doesn't start on them; the next one should. Use a USB stick and not a DVD: many of these Macs hang on it. The steps, and
 what to expect, are in [the guide](mac-intel/start-32-bit-efi.md). Tried in virtual machines only.
 
-Which models have a 32-bit EFI is the least certain fact on this page: the public lists disagree about some, such as the Mac mini of 2007. The
-command above settles it.
+Which models have a 32-bit EFI is the least certain fact on this page: the public lists disagree about some, such as the Mac mini of 2007. On a Mac
+that already runs a Linux started through EFI, `cat /sys/firmware/efi/fw_platform_size` answers `32` or `64`.
 
 ### 2016 and 2017 with a Touch Bar: T1 chip
 

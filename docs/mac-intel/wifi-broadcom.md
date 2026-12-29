@@ -28,7 +28,8 @@ cable is enough for you, you don't need this driver.
 
 ## Turning it off again
 
-**Store → For this computer → Remove Driver**, and restart. The Wi-Fi stops working, and everything else stays as it was.
+**Store → For this computer → Remove Driver**, and restart. The Wi-Fi stops working. What builds the driver stays on the disk, about 260 MB, because another
+driver may need it; removing `linux-headers-amd64` in the Store takes most of it away.
 
 ## If it fails
 

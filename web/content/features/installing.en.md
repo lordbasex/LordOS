@@ -30,7 +30,7 @@ Also since 0.8.10.1, disks partitioned with **cfdisk, fdisk or sfdisk** are acce
 
 ## Which Intel Macs (in development)
 
-The next version, after 0.8.10.5-beta, aims to work on most Intel Macs with a 64-bit processor, from 2006 to 2020 and without a T2 chip. **Nobody has tried most of them.** Of 115 models, we have tried none on a real Mac, users reported that LordOS works on three (MacBookAir4,2, MacBookPro11,4 and MacBookPro12,1), and one reported that a fourth, MacBookPro7,1, freezes when starting from the USB stick. The rest should work in part or in whole, going by their chips.
+The next version, after 0.8.10.5-beta, aims to work on most Intel Macs with a 64-bit processor, from 2006 to 2020 and without a T2 chip. **Nobody has tried most of them.** Of 115 models, we have tried none on a real Mac, users reported that LordOS works on three (MacBookAir4,2, #694; MacBookPro11,4, #136; MacBookPro12,1, #155), and one reported that a fourth, MacBookPro7,1, freezes when starting from the USB stick (#383). The rest should work in part or in whole, going by their chips.
 
 - To start: hold **Option** when you turn the Mac on and choose the USB stick.
 - Macs with a **T2 chip** (iMac Pro, and most models from 2018 on) are planned for later. Those with a Core Solo or Core Duo, of 2006, can't run LordOS.

@@ -24,8 +24,8 @@ The camera has a small program of its own, its firmware, and it belongs to Apple
 from your own Mac or from Apple. Whether you may use it depends on Apple's license.
 
 - Without it the package does nothing: the driver isn't even loaded, and the Mac works as before.
-- The package has a tool that checks the file and takes out what is needed. Today it knows only the files of macOS 10.12.6, and refuses any other, so
-  the one in a newer macOS won't do.
+- The package has a tool that checks the file and takes out what is needed. Today it knows only the files of macOS 10.12.6 and OS X 10.11.5, and refuses
+  any other, also those of a newer macOS. The one of 10.12.6 is better: the older one is reported to fail on the 12-inch MacBooks.
 - How to use it: [MAC-DRIVERS.md, "The file of Apple's"](../MAC-DRIVERS.md#the-file-of-apples).
 
 Please don't attach that file to an issue, and don't share links to it there.

@@ -1,6 +1,6 @@
 # Starting LordOS on a Mac with a 32-bit EFI
 
-**In development; the released ISO (0.8.10.5-beta) doesn't start on these Macs. Tried in virtual machines, not on a real Mac: we need people who try it.**
+**In development; the released ISO (0.8.10.3-beta's; the latest release, 0.8.10.5-beta, has none of its own) doesn't start on these Macs. Tried in virtual machines, not on a real Mac: we need people who try it.**
 
 ## Do I need it?
 

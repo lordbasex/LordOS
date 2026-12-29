@@ -30,7 +30,7 @@ También desde la 0.8.10.1 se aceptan los discos particionados con **cfdisk, fdi
 
 ## Qué Mac con Intel (en desarrollo)
 
-La próxima versión, después de la 0.8.10.5-beta, busca andar en la mayoría de las Mac con Intel y procesador de 64 bits, de 2006 a 2020 y sin chip T2. **La mayoría no la probó nadie.** De 115 modelos, nosotros no probamos ninguno en una Mac real; hubo quienes informaron que LordOS anda en tres (MacBookAir4,2, MacBookPro11,4 y MacBookPro12,1), y un informe dice que un cuarto, MacBookPro7,1, se congela al arrancar desde el pendrive. El resto debería andar en parte o del todo, según sus chips.
+La próxima versión, después de la 0.8.10.5-beta, busca andar en la mayoría de las Mac con Intel y procesador de 64 bits, de 2006 a 2020 y sin chip T2. **La mayoría no la probó nadie.** De 115 modelos, el proyecto no probó ninguno en una Mac real; hubo quienes informaron que LordOS anda en tres (MacBookAir4,2, #694; MacBookPro11,4, #136; MacBookPro12,1, #155), y un informe dice que un cuarto, MacBookPro7,1, se congela al arrancar desde el pendrive (#383). El resto debería andar en parte o del todo, según sus chips.
 
 - Para arrancar: mantené apretada **Option** al encender la Mac y elegí el pendrive.
 - Las Mac con **chip T2** (la iMac Pro y casi todas desde 2018) están planeadas para más adelante. Las que tienen un Core Solo o un Core Duo, de 2006, no pueden usar LordOS.
