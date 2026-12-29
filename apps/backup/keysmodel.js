@@ -15,6 +15,22 @@ export const ownSet = (st) => sets(st).find((s) => s.mine) || null;
 export const laterOf = (s, d) => (d?.later && typeof d.later === 'object' ? { id: s?.id || '', open: 0, computers: [], ways: [], ...d.later } : null);
 // (one of another computer's is known by its disk until it is opened)
 export const setOf = (st, c, d) => setById(st, c?.keys || d?.keys) || (c?.keys || d?.keys ? laterOf({ id: c?.keys || d.keys }, d) : null);
+// this computer has it and isn't among the ones that may make backups with it: another one changed it without knowing of this one. Opening it puts it back in
+export const leftOut = (s) => !!s?.mine && !!s.outside;
+// What a destination's folder has that the person has to know, first what stops something → [{ key, count?, id?, more? }]: key is a text of backup.keys.<key>
+export function folderNotes(d) {
+  const r = [], bad = Array.isArray(d?.damaged) ? d.damaged : [];
+  if (bad.length) r.push({ key: 'damaged', id: bad[0], more: bad.length - 1 });
+  if (d?.older) r.push({ key: 'older' });
+  if (d?.others > 0) r.push({ key: 'unsigned', count: d.others });
+  return r;
+}
+// "changed": where another computer's is, and how it opens, when lord-server found it on a disk → { path, folder, disk } or null
+export function changedAt(op) {
+  const w = String(op?.where || ''), at = w.lastIndexOf('/LordOS-Backups/');
+  if (op?.code !== 'changed' || at < 1 || !op.later || typeof op.later !== 'object') return null;
+  return { path: w.slice(0, at), folder: w.slice(at + 16), disk: { open: 0, computers: [], ...op.later } };
+}
 export const hasKeys = (c, d) => !!(c?.keys || d?.keys);
 export const isOpen = (s) => !!s && s.open > 0;
 export const minutesLeft = (s) => (isOpen(s) ? Math.max(1, Math.ceil(s.open / 60)) : 0);
@@ -67,5 +83,5 @@ export const opStep = (op, id) => (!op || (id && op.id !== id) ? 'none' : ['inse
 export const opBusy = (step) => ['insert', 'touch', 'work', 'saving'].includes(step);
 // The codes of a question (bkopen.h), each with its text: backup.keys.err.<code>. The person's own Cancel says nothing
 export const CODES = Object.freeze(['wrong', 'other-key', 'other-way', 'pin', 'pin-needed', 'pin-unset', 'pin-locked', 'no-key', 'no-touch', 'key-unsupported', 'key-needed', 'password-needed', 'not-set', 'newer', 'full',
-  'last-way', 'no-recovery', 'always-pin', 'key-out', 'busy', 'changed', 'no-room', 'joined', 'not-ours', 'mismatch', 'short', 'afar', 'failed']);
+  'last-way', 'no-recovery', 'always-pin', 'key-out', 'busy', 'changed', 'no-room', 'joined', 'not-ours', 'in-window', 'unsure', 'unread', 'mismatch', 'short', 'afar', 'failed']);
 export const codeOf = (code) => (!code || code === 'cancelled' ? '' : CODES.includes(code) ? code : 'failed');

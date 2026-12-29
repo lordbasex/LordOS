@@ -5,13 +5,13 @@ import { View, Button, DenyView, LockGlyph, SecurityKey, RecoveryKeyView, Segmen
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { jobOf, statusOf, totalOf } from './model.js';
 import * as K from './keysmodel.js';
-import { Row, Label, Caption, Note, Box, Item, LinkButton, Card, Columns, Sheet, BigButton, Problem, Working, apart, thrown, jobName, destName } from './parts.jsx';
+import { Row, Label, Caption, Note, Box, Item, LinkButton, Card, Columns, Sheet, BigButton, Problem, Working, apart, thrown, errText, jobName, destName } from './parts.jsx';
 import { useSizes, totalText } from './tree.jsx';
 
 const x = (k, v) => tr(`backup.keys.${k}`, v);
 const { Secret, Strength, KeyGlyph } = safeParts;
 const PASS_MIN = 8;
-export const keyErr = (code) => { const c = K.codeOf(code); return c ? x(`err.${c}`) : ''; };
+export const keyErr = (code) => { const c = K.codeOf(code); return c === 'unread' ? errText('backup.keysUnread') : c ? x(`err.${c}`) : ''; };
 const day = (sec) => (sec > 0 ? formatDate(new Date(sec * 1000), 'short') : '');
 export const modeLine = (mode) => x(`mode.${mode}.line`);
 
@@ -154,19 +154,22 @@ const Recovery = ({ op, onOk, onEnter }) => op.hidden ? <Problem>{x('err.afar')}
 
 // ---- the sheets ----
 // what: 'make' | 'open' | 'join' | 'add' | 'remove' | 'password' | 'mode' | 'recovery'. s: the set (none to make one; the disk's to open another computer's).
-// job, dest: whose disk is looked at too. onDone(set id)
-export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, name, covered, onDone, onCancel }) {
+// job, dest: whose disk is looked at too. onDone(set id). onOther({ path, folder, disk }): another computer changed it there, and that is opened first
+export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, name, covered, onOther, onDone, onCancel }) {
   const q = useKeyOp(st), th = useTheme();
   const [to, setTo] = useState(what === 'mode' ? '' : 'password');
   const [seen, setSeen] = useState('');                             // why another recovery key: 'lost' or 'seen'
   const [typed, setTyped] = useState(false);
   const [err, setErr] = useState('');
   const a = usePassword(), b = usePassword();
-  const wants = what === 'make' ? { key: K.needsKey(to), password: K.needsPassword(to) } : what === 'mode' && to ? K.modeWants(s, to) : { key: what === 'add', password: what === 'password' };
+  const [goesIn, setGoesIn] = useState(false);                      // back in with the recovery key, which doesn't say the password: another one
+  const wants = what === 'make' ? { key: K.needsKey(to), password: K.needsPassword(to) } : what === 'mode' && to ? K.modeWants(s, to) : { key: what === 'add', password: what === 'password' || goesIn };
   const proving = what !== 'make';
   const anyKey = wants.key || (proving && (!s || K.needsKey(s.mode)));
   const key = useSecurityKey({ on: anyKey, hold: q.busy, ask: keyAsk(), watch: watchKeys });
   const p = useProof(s, key, what === 'join');
+  useEffect(() => { if (what === 'open' && p.way === 'recovery' && q.code === 'password-needed') setGoesIn(true); }, [q.code]);
+  useEffect(() => { setGoesIn(false); }, [p.lost]);
   const fresh = useKeyEntry({ key, use: 'make' });
   const [out, setOut] = useState([]);                               // the keys that are left out, by their ids
   useEffect(() => { setOut([]); }, [s?.id, s?.sha]);
@@ -185,7 +188,7 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, 
     setErr('');
     const pin = wants.key && !second ? fresh.take() : 0;
     const fields = { ...(proving ? p.fields() : null), ...(wants.password ? { password: a.take(), repeat: b.take() } : null), ...(pin > 0 ? { pin } : null) };
-    const ask = { what: ['make', 'open', 'join'].includes(what) ? what : 'change', set: s?.id || '', ...(job ? { job, dest } : path ? { path, folder } : null), ...(proving ? { proof: p.way } : null) };
+    const ask = { what: ['make', 'open', 'join'].includes(what) ? what : 'change', set: s?.id || '', ...(path ? { path, folder } : job ? { job, dest } : null), ...(proving ? { proof: p.way } : null) };
     if (ask.what === 'change') Object.assign(ask, { change: what, seen: s.sha, ...(what === 'remove' ? { way } : null), ...(what === 'mode' ? { mode: to, withKey: wants.key } : null) });
     if (what === 'make') ask.mode = to;
     leaves.current = left.length > 0;
@@ -193,7 +196,9 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, 
     try { q.ask(ask, fields); } catch (e) { setErr(keyErr(String(e?.message || e).replace(/^backup\.keys\./, '')) || thrown(e)); }
   };
   const step = q.step, done = step === 'recovery';
-  const problem = err || (step === 'error' ? (q.code === 'key-out' && q.op?.way ? x('others.err', { name: keyName(s, q.op.way), why: keyErr(q.code) }) : keyErr(q.code)) : '');
+  const other = step === 'error' && onOther ? K.changedAt(q.op) : null;
+  const told = !!other || (goesIn && q.code === 'password-needed');              // said in a note of its own
+  const problem = err || (step === 'error' && !told ? (q.code === 'key-out' && q.op?.way ? x('others.err', { name: keyName(s, q.op.way), why: keyErr(q.code) }) : keyErr(q.code)) : '');
   const cancel = () => { q.stop(); onCancel(); };
   const title = done ? x('rec.title') : x(`do.${what}`, { name: apart(name || '') });
   const body = over ? [<View key="n" style={{ gap: 8 }}><Caption>{x('others.now')}</Caption>
@@ -207,6 +212,8 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, 
     what !== 'make' && K.asksLess(K.setById(st, s?.id), s) ? <Note key="l" tone="warn">{x('less', { what: modeLine(s.mode) })}</Note> : null,
     what === 'open' && path ? <Note key="o" tone="busy">{x('do.openOther')}</Note> : null,
     what === 'join' ? <Note key="j" tone="busy">{x('do.joinWhy')}</Note> : null,
+    other ? <Note key="c" tone="warn" action={<Button small final={false} label={x('do.openIt')} onClick={() => { q.stop(); onOther(other); }} />}>{x('err.changed')}</Note> : null,
+    goesIn ? <Note key="g" tone="busy">{x('goesIn')}</Note> : null,
     proving ? <View key="p" style={{ gap: 8 }}>{what === 'open' || what === 'join' ? null : <Caption>{x('prove')}</Caption>}<Proof p={p} onSubmit={go} /></View> : null,
     wants.password ? <View key="n" style={{ gap: 8 }}><Caption>{x('newPassword')}</Caption><NewPassword a={a} b={b} onSubmit={go} autoFocus={what === 'make'} /></View> : null,
     wants.key ? <View key="k" style={{ gap: 8 }}><Caption>{x('newKey')}</Caption>{second ? <Label dim size={12}>{x('newKeyAfter')}</Label> : <BackupKey e={fresh} both={K.needsPassword(to || s?.mode)} onSubmit={go} />}</View> : null,

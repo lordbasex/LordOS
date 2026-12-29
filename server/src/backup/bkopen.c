@@ -66,7 +66,7 @@ typedef struct Op {
     char code[48];
     int left;
     char at[33];                        /* the way that code is about */
-    char where[4096];                   /* CHANGE, "changed": the folder of a disk with what another computer changed */
+    char where[4096], there[BKF_WAYS * 40 + 100];           /* CHANGE, "changed": the folder of a disk with what another computer changed, and what it says it opens with */
     char recovery[48], done_set[33];
     int ready;                          /* m is what is to be saved, once the recovery key is noted */
     int opened;                         /* its keys were kept: there is nothing left to stop */
@@ -752,7 +752,19 @@ static int elsewhere(Op *o, BkfSet *found) {
         for (int i = 0; i < n; i++) if (hit < 0 && later_one(&o->m, &v[i]) && !bkf_apart(&o->m, v[i].sha)) { hit = k; *found = v[i]; } else bkf_free(&v[i]);
         free(v);
     }
-    if (hit >= 0) { pthread_mutex_lock(&mu); memcpy(where, at[hit], sizeof where); memcpy(o->where, where, sizeof where); pthread_mutex_unlock(&mu); }
+    if (hit >= 0) {
+        static const char *const kinds[] = { "", "password", "key", "both", "recovery" };
+        char t[sizeof o->there], hex[33];
+        bkf_hex(found->set, hex);
+        size_t k = (size_t)snprintf(t, sizeof t, "{\"id\":\"%s\",\"n\":%u,\"mode\":\"%s\",\"ways\":[", hex, found->n, kinds[found->mode]);
+        for (int i = 0; i < found->nw; i++) k += (size_t)snprintf(t + k, sizeof t - k, "%s{\"kind\":\"%s\",\"pin\":%s}", i ? "," : "", kinds[found->w[i].kind], found->w[i].pin ? "true" : "false");
+        snprintf(t + k, sizeof t - k, "]}");
+        pthread_mutex_lock(&mu);
+        memcpy(where, at[hit], sizeof where);
+        memcpy(o->where, where, sizeof where);
+        memcpy(o->there, t, sizeof t);
+        pthread_mutex_unlock(&mu);
+    }
     free(at);
     return hit >= 0;
 }
@@ -1004,7 +1016,7 @@ char *bko_op_json(void) {
     if (!s || !q) { free(s); free(q); return NULL; }
     pthread_mutex_lock(&mu);
     if (!op) snprintf(s, cap, "null");
-    else { json_quote(q, cap, op->where); snprintf(s, cap, "{\"id\":%d,\"st\":\"%s\",\"left\":%d,\"way\":\"%s\",\"code\":\"%s\",\"recovery\":\"%s\",\"set\":\"%s\",\"where\":%s}", op->id, op->st, op->left, op->at, op->code, op->ready ? op->recovery : "", op->done_set, q); }
+    else { json_quote(q, cap, op->where); snprintf(s, cap, "{\"id\":%d,\"st\":\"%s\",\"left\":%d,\"way\":\"%s\",\"code\":\"%s\",\"recovery\":\"%s\",\"set\":\"%s\",\"where\":%s,\"later\":%s}", op->id, op->st, op->left, op->at, op->code, op->ready ? op->recovery : "", op->done_set, q, op->there[0] ? op->there : "null"); }
     pthread_mutex_unlock(&mu);
     free(q);
     return s;
