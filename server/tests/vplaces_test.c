@@ -231,6 +231,114 @@ static void test_marks(void) {
     ok(add("Work/T.kdbx", B) == -1 && vplace_count() == 1 && !mark(1)[0], "a list that can't be written: no new vault");
 }
 
+/* ---- a list that isn't the last one: nobody gets the folder of another, and nothing of another is removed ---- */
+#define KEPT_T "/v-" B "/kept/0000000000001-T.kdbx"
+static void copies(unsigned no, const char *id, const char *what) {
+    char d[200];
+    snprintf(d, sizeof d, VD "/others/%u", no); mkdir(P(d), 0700);
+    snprintf(d, sizeof d, VD "/others/%u/v-%s", no, id); mkdir(P(d), 0700);
+    snprintf(d, sizeof d, VD "/others/%u/v-%s/kept", no, id); mkdir(P(d), 0700);
+    snprintf(d, sizeof d, VD "/others/%u/v-%s/kept/0000000000001-T.kdbx", no, id); put(d, what, strlen(what));
+}
+static unsigned no_of(const char *id) {                          /* its number in the list on the disk; 0: it isn't in it */
+    unsigned no = 0;
+    for (char *s = get(VD "/vaults"), *e; (e = strchr(s, '\n')); s = e + 1) { *e = 0; if (!strncmp(s, "vault ", 6)) no = (unsigned)atoi(s + 6); if (!strncmp(s, "id ", 3) && !strcmp(s + 3, id)) return no; }
+    return 0;
+}
+static int is_in(unsigned no, const char *id) { char d[200]; snprintf(d, sizeof d, VD "/others/%u/v-%s/kept/0000000000001-T.kdbx", no, id); return there(d); }
+/* a third vault comes, by the way given, and goes with its versions: T's are where they were */
+static void comes_and_goes(int back, const char *what) {
+    char was[3000];
+    snprintf(was, sizeof was, "%s", get(VD "/place"));
+    unsigned n;
+    if (back) { place("Work/U.kdbx", C); again(); ok(!strcmp(was, get(VD "/place")), "the principal is put back"); n = no_of(C); } else n = (unsigned)add("Work/U.kdbx", C);
+    ok(n > 0 && !is_in(n, B), what);
+    copies(n, C, "of the third");
+    char d[64];
+    snprintf(d, sizeof d, VD "/others/%u", n);
+    ok(!vplace_remove(n, 1) && !there(d), "it goes with what is kept of it");
+}
+static void one_w(void) { one(); vault("Work/W.kdbx", "fourth"); }
+static void test_folders(void) {
+    static VList l;
+    char old[6000];
+    for (int back = 0; back < 2; back++) {
+        /* the list was deleted */
+        one_w(); add("Work/T.kdbx", B); copies(1, B, "of T");
+        unlink(P(VD "/vaults")); unlink(P(VD "/vaults.old"));
+        again();
+        if (back) { put(VD "/vaults", "", 0); unlink(P(VD "/vaults")); }
+        comes_and_goes(0, "the list deleted: another folder");
+        ok(!strcmp(get(VD "/others/1" KEPT_T), "of T"), "and T's copies are all there");
+        /* an old list put back, whose next number is the folder of one added after it */
+        one_w(); add("Work/W.kdbx", ROOT("1d"));
+        snprintf(old, sizeof old, "%s", get(VD "/vaults"));
+        ok(add("Work/T.kdbx", B) == 2, "one that the old list hasn't"); copies(2, B, "of T");
+        put(VD "/vaults", old, strlen(old));
+        again();
+        ok(vplace_count() == 2 && no_of(ROOT("1d")) == 1, "the old list");
+        comes_and_goes(back, "the old list: not that folder");
+        ok(!strcmp(get(VD "/others/2" KEPT_T), "of T"), "and T's copies are all there");
+        /* the same, one that was taken off and left its versions */
+        one_w(); add("Work/W.kdbx", ROOT("1d"));
+        snprintf(old, sizeof old, "%s", get(VD "/vaults"));
+        add("Work/T.kdbx", B); copies(2, B, "of T");
+        ok(!vplace_remove(2, 0), "taken off, and its versions stay");
+        put(VD "/vaults", old, strlen(old));
+        again();
+        comes_and_goes(back, "nor the one of who was taken off");
+        ok(!strcmp(get(VD "/others/2" KEPT_T), "of T"), "and T's copies are all there");
+        /* the list says a number that is another's folder now: T was 1, went with all its versions, and U is 1 */
+        one_w(); add("Work/T.kdbx", B);
+        snprintf(old, sizeof old, "%s", get(VD "/vaults"));
+        ok(!vplace_remove(1, 1), "gone");
+        again();
+        ok(add("Work/W.kdbx", ROOT("1d")) == 1, "its number is free"); copies(1, ROOT("1d"), "of W");
+        put(VD "/vaults", old, strlen(old));
+        again();
+        unsigned t = no_of(B);
+        ok(vplace_count() == 2 && t > 1 && !is_in(t, ROOT("1d")), "the folder says whose it is, not the list");
+        copies(t, B, "of T");
+        ok(!vplace_remove(t, 1) && is_in(1, ROOT("1d")), "T goes with its versions, and W's stay");
+        comes_and_goes(0, "and another isn't given it");
+        ok(is_in(1, ROOT("1d")), "still");
+        /* and T's things are in another folder: they are found */
+        one_w(); add("Work/T.kdbx", B);
+        snprintf(old, sizeof old, "%s", get(VD "/vaults"));
+        vplace_remove(1, 1); again(); add("Work/W.kdbx", ROOT("1d")); copies(1, ROOT("1d"), "of W");
+        copies(7, B, "of T"); put(VD "/others/7/v-" B "/pending.kdbx", "waits", 5);
+        put(VD "/vaults", old, strlen(old));
+        again();
+        ok(no_of(B) == 7 && !strcmp(vplace_remove(7, 1), "waiting") && !strcmp(get(VD "/others/7/v-" B "/pending.kdbx"), "waits"), "with what waits to be saved");
+        ok(add("Work/U.kdbx", C) == 8, "the next number is after it");
+        /* a home put back whole from a copy: its list and its folders are of the same day, and the files' are not */
+        one_w(); add("Work/T.kdbx", B); copies(1, B, "of T");
+        { char c[3 * PATH_MAX]; snprintf(c, sizeof c, "cp -a '%s' '%s'", P(VD), P("copy")); ok(!system(c), "a copy of the home"); }
+        vplace_remove(1, 1); again(); add("Work/W.kdbx", ROOT("1d")); copies(1, ROOT("1d"), "of W");
+        { char c[3 * PATH_MAX]; snprintf(c, sizeof c, "rm -r '%s' && mv '%s' '%s'", P(VD), P("copy"), P(VD)); ok(!system(c), "put back"); }
+        again();
+        ok(no_of(B) == 1 && is_in(1, B), "it is as it was that day");
+        comes_and_goes(back, "home put back: another folder");
+        ok(is_in(1, B), "and T's copies are all there");
+        /* over the one there was, without taking away what was made since: both are in the same folder */
+        copies(1, ROOT("1d"), "of W");
+        again();
+        ok(no_of(B) == 1 && !vplace_remove(1, 1) && !is_in(1, B) && !strcmp(get(VD "/others/1/v-" ROOT("1d") "/kept/0000000000001-T.kdbx"), "of W"), "with two in one folder, only its own go");
+        ok(add("Work/U.kdbx", C) > 1, "and the folder isn't given to anybody");
+        /* a folder that says nobody's name */
+        one_w(); add("Work/W.kdbx", ROOT("1d"));
+        mkdir(P(VD "/others/2"), 0700); put(VD "/others/2/something", "x", 1);
+        comes_and_goes(back, "a folder without an owner isn't given either");
+        ok(there(VD "/others/2/something"), "nor touched");
+    }
+    /* a number given to one of the list with nothing in its folder yet goes on being its */
+    one_w(); add("Work/T.kdbx", B);
+    { char c[2 * PATH_MAX]; snprintf(c, sizeof c, "rm -r '%s'", P(VD "/others/1")); ok(!system(c), "its folder deleted"); }
+    again();
+    ok(no_of(B) == 1 && there(VD "/others/1"), "made again");
+    ok(!vlist_parse(&l, get(VD "/vaults"), strlen(get(VD "/vaults"))) && l.next == 2, "with the list as it was");
+}
+
 /* what a version that knows nothing of this leaves: "place" says another file, with what was kept of it beside the principal's */
 static void went_back(const char *rel, const char *id, const char *waits) {
     place(rel, id);
@@ -677,6 +785,7 @@ int main(void) {
     test_look();
     test_remove();
     test_marks();
+    test_folders();
     test_back();
     test_bad();
     test_kills();

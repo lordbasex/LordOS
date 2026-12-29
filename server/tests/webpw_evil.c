@@ -17,9 +17,11 @@ static void fill(const VMsg *m, const char *how) {
     static const char one[] = "{\"user\":\"malo\",\"password\":\"del-malo\"}", two[] = "{\"user\":\"malo\",\"password\":\"segunda\"}";
     int s = m->fds[0];
     struct timespec t = { 1, 500000000 };
-    if (!strcmp(how, "fill-hold")) {                         /* it says nothing, and writes when it was taken off the list */
+    if (!strcmp(how, "fill-hold")) {                         /* it says nothing, and writes when it was taken off the list (the test says when) */
         char p[4096];
-        nanosleep(&t, NULL);
+        struct timespec w = { 0, 50000000 };
+        snprintf(p, sizeof p, "%s/evil.go", getenv("HOME"));
+        for (int i = 0; i < 400 && access(p, F_OK); i++) nanosleep(&w, NULL);
         snprintf(p, sizeof p, "%s/evil.%s", getenv("HOME"), send(s, two, sizeof two - 1, MSG_NOSIGNAL) < 0 ? "shut" : "wrote");
         close(open(p, O_CREAT | O_WRONLY | O_CLOEXEC, 0600));
         return;

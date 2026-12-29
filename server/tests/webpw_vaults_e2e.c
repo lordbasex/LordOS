@@ -231,8 +231,13 @@ static void evil(unsigned no) {
     word("fill-hold"); unlink(sh);
     s = ASKM(); run(0.6);
     OK("taken off the list with the connection", !vc_vault_remove((unsigned)n2, 1));
-    HOLD(4);
-    OK("the browser gets the refusal and nothing else", got == 1 && !strcmp(A, "{\"error\":\"ask\"}") && access(wr, F_OK));
+    for (double t = now(); now() - t < 10 && recv(s, A, 1, MSG_DONTWAIT | MSG_PEEK) < 0;) turn();
+    snprintf(sh + strlen(sh) - 4, 5, "go");         /* now it writes */
+    close(open(sh, O_CREAT | O_WRONLY | O_CLOEXEC, 0600));
+    snprintf(sh + strlen(sh) - 2, 5, "shut");
+    HOLD(15);
+    if (got != 1 || access(sh, F_OK)) printf("  %d answers, %.100s, %s\n", got, A, access(wr, F_OK) ? "not written" : "wrote");
+    OK("the browser gets the refusal and nothing else", got == 1 && !strcmp(A, "{\"error\":\"ask\"}") && !access(sh, F_OK) && access(wr, F_OK));
     close(s);
 }
 int main(int argc, char **argv) {

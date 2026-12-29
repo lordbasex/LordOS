@@ -1749,6 +1749,56 @@ static unsigned free_no(void) {
     if (o >= 0) close(o);
     return got;
 }
+/* ---- whose a number's folder is ----
+ * The list may be an old one that somebody put back, or have been lost: its number says nothing by itself, and what is kept of a vault may be
+ * nowhere else. The folder says whose it is, by the v-<identity> in it. */
+enum { FOLDER_NONE, FOLDER_BARE, FOLDER_OWN, FOLDER_OTHERS };        /* not there; nobody's name in it; this vault's; only another's */
+static int folder_of(unsigned no, const char *id) {
+    char own[36];
+    struct dirent *e;
+    int fd = vault_dir(no, 0), r = FOLDER_BARE;
+    if (fd < 0) return errno == ENOENT ? FOLDER_NONE : FOLDER_OTHERS;      /* what can't be looked at isn't this one's */
+    DIR *d = fdopendir(fd);
+    if (!d) { close(fd); return FOLDER_OTHERS; }
+    own_name(id, own);
+    while (r != FOLDER_OWN && (e = readdir(d))) if (!strncmp(e->d_name, "v-", 2)) r = vault_ok(id) && !strcmp(e->d_name, own) ? FOLDER_OWN : FOLDER_OTHERS;
+    closedir(d);
+    return r;
+}
+/* the number of the folder where this vault's things are, if it is nobody else's in the list; the last one it had. 0: none */
+static unsigned folder_with(const char *id) {
+    unsigned got = 0;
+    int o = vault_ok(id) ? down(base_open(), "others", 0) : -1;
+    DIR *d = o >= 0 ? fdopendir(o) : NULL;
+    if (o >= 0 && !d) close(o);
+    for (struct dirent *e; d && (e = readdir(d));) {
+        char *end;
+        unsigned long n = strtoul(e->d_name, &end, 10);
+        if (e->d_name[0] < '1' || e->d_name[0] > '9' || *end || n >= 1000000000 || n <= got) continue;
+        if (!vlist_find(&list, (unsigned)n) && folder_of((unsigned)n, id) == FOLDER_OWN) got = (unsigned)n;
+    }
+    if (d) closedir(d);
+    return got;
+}
+/* Each vault of the list with a folder that isn't another's: the one its things are in, or a new one. fresh: the place in the list of one that has just
+ * entered it, whose number nobody had looked at. 1: some number changed */
+static int folders_right(int fresh) {
+    int changed = 0;
+    for (int i = 1; i < list.n; i++) {
+        VItem *it = &list.v[i];
+        int is = folder_of(it->no, it->vault);
+        if (is == FOLDER_OWN) continue;
+        unsigned no = folder_with(it->vault);
+        if (!no && (is == FOLDER_NONE || (is == FOLDER_BARE && i != fresh))) continue;
+        if (!no) no = free_no();
+        if (!no) continue;
+        if (list.save == it->no) list.save = no;
+        it->no = no;
+        if (list.next <= no) list.next = no + 1;
+        changed = 1;
+    }
+    return changed;
+}
 static int look_ok(const char *name, const char *color, const char *icon, char nm[VLIST_NAME]) { return vlist_name(name, nm) && vlist_color_ok(color) && vlist_icon_ok(icon); }
 
 int vplace_new(const char *name, const char *color, const char *icon) {
@@ -1793,6 +1843,20 @@ static void folder_gone(int at, const char *name, int depth) {
     unlinkat(at, name, AT_REMOVEDIR);
 }
 
+/* What is kept of a vault that goes: its own, and the number's folder once nothing of another's is in it */
+static void versions_gone(int others, unsigned no, const char *vault) {
+    char p[36], n[16];
+    struct dirent *e;
+    snprintf(n, sizeof n, "%u", no);
+    int fd = down(dup_cloexec(others), n, 0), theirs = 0;
+    DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
+    if (!d) { if (fd >= 0) close(fd); return; }
+    if (vault_ok(vault)) { own_name(vault, p); folder_gone(dirfd(d), p, 1); unlinkat(dirfd(d), p, 0); }      /* (a link: itself, and not what it leads to) */
+    while ((e = readdir(d))) theirs |= !strncmp(e->d_name, "v-", 2) && unlinkat(dirfd(d), e->d_name, AT_REMOVEDIR) && errno != ENOENT;      /* one with nothing in it is nobody's */
+    closedir(d);
+    if (!theirs) folder_gone(others, n, 2);
+}
+
 /* Out of the list; its file stays where it is. versions: what is kept of it here goes too. Its lord-vault has ended already
  * (vclient.c). "waiting": it has changes that aren't in the file */
 const char *vplace_remove(unsigned no, int versions) {
@@ -1803,6 +1867,8 @@ const char *vplace_remove(unsigned no, int versions) {
     if (!v) { pthread_mutex_unlock(&lmu); return "not-found"; }
     VItem *it = vlist_find(&list, no);
     int fresh = !it, bad = 0;
+    char whose[33];
+    snprintf(whose, sizeof whose, "%s", it ? it->vault : "");
     if (it && it->vault[0]) {
         own_name(it->vault, p);
         int fd = down(vault_dir(no, 0), p, 0);
@@ -1823,7 +1889,8 @@ const char *vplace_remove(unsigned no, int versions) {
     }
     int o = down(base_open(), "others", 0);
     snprintf(p, sizeof p, "%u", no);
-    if (o >= 0 && (versions || fresh)) folder_gone(o, p, 2);
+    if (o >= 0 && fresh) folder_gone(o, p, 2);               /* made for it when it was begun (vplace_new) */
+    else if (o >= 0 && versions) versions_gone(o, no, whose);
     else if (o >= 0) unlinkat(o, p, AT_REMOVEDIR);           /* nothing in it: nothing to keep */
     if (o >= 0) close(o);
     fsops_protect_vault(no, "");
@@ -1891,7 +1958,7 @@ static void settle(void) {
         first_look(&list.v[0]);
         return;
     }
-    int other = -1, wrote = a != 0;
+    int other = -1, wrote = a != 0, had = list.n;
     if (!V->record_bad) {
         default_path(def, sizeof def);
         VPlaceIs now = { R.now.kind, R.now.path, R.now.disk, R.now.vault }, old = { R.old.kind, R.old.path, R.old.disk, R.old.vault };
@@ -1907,6 +1974,7 @@ static void settle(void) {
         wrote |= memcmp(&was, &list, sizeof list) != 0;
     }
     for (int i = 1; i < list.n; i++) wrote |= !list.v[i].mark[0];
+    wrote |= folders_right(list.n > had ? other : -1);
     if (wrote) list_write();
     unsigned nos[VLIST_MAX];
     Vp *me = V;
