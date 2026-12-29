@@ -339,7 +339,18 @@ static JSValue f_arc_list(JSContext *c, JSValueConst t, int argc, JSValueConst *
 typedef struct ArcMark { struct ArcMark *next; int sid, fd; FsMarks m; char mount[PATH_MAX]; } ArcMark;
 static ArcMark *arc_marks;
 
+/* the folder each extraction writes in, until close: it doesn't go into ~/.config meanwhile (fsops_fill_begin) */
+typedef struct ArcFill { struct ArcFill *next; int sid, fill; } ArcFill;
+static ArcFill *arc_fills;
+
 static void arc_mark_gone(int sid) {                    /* -1: all */
+    for (ArcFill **p = &arc_fills; *p;) {
+        ArcFill *f = *p;
+        if (sid >= 0 && f->sid != sid) { p = &f->next; continue; }
+        *p = f->next;
+        fsops_fill_end(f->fill);
+        free(f);
+    }
     for (ArcMark **p = &arc_marks; *p;) {
         ArcMark *a = *p;
         if (sid >= 0 && a->sid != sid) { p = &a->next; continue; }
@@ -405,11 +416,28 @@ static JSValue f_arc_extract(JSContext *c, JSValueConst t, int argc, JSValueCons
         return js_throw_code(c, "doc.markFailed", NULL);
     }
     if (!marked) { free(am); am = NULL; }
+    ArcFill *af = calloc(1, sizeof *af);
+    if (!af || (af->fill = fsops_fill_begin(dfd)) < 0) {
+        for (int i = 0; i < n; i++) close(init[i].fd);
+        close(dfd);
+        free(init); free(af);
+        if (am) { close(am->fd); free(am); }
+        if (!existing) rmdir(target);
+        return js_throw_code(c, "sys.errno", "errno", lerr_errno(EBUSY), NULL);
+    }
+    /* after fill_begin: from here on the folder isn't moved to such a place, so this stays true */
+    char at[PATH_MAX], l[64];
+    snprintf(l, sizeof l, "/proc/self/fd/%d", dfd);
+    ssize_t k = readlink(l, at, sizeof at - 1);
+    at[k > 0 ? k : 0] = 0;
+    const int nohosts = k <= 0 || fsops_browser_place(at);
     init[n].fd = dfd;
     init[n].role = "rw";
     int sid = doc_session("arc", init, n + 1);
     free(init);
-    if (sid < 0) { if (am) { close(am->fd); free(am); } return js_throw_code(c, "doc.noHelper", NULL); }
+    if (sid < 0) { fsops_fill_end(af->fill); free(af); if (am) { close(am->fd); free(am); } return js_throw_code(c, "doc.noHelper", NULL); }
+    af->sid = sid;
+    af->next = arc_fills; arc_fills = af;
     if (am) {
         am->sid = sid;
         snprintf(am->mount, sizeof am->mount, "%s", in_mount);
@@ -422,7 +450,7 @@ static JSValue f_arc_extract(JSContext *c, JSValueConst t, int argc, JSValueCons
     jb_init(&j);
     jb_raw(&j, "{");
     vols_json(&j, n);
-    jb_printf(&j, ",\"dir\":%d", n);
+    jb_printf(&j, ",\"dir\":%d,\"nohosts\":%s", n, nohosts ? "true" : "false");     /* a name that comes twice is refused, so what JS sent doesn't change it */
     if (json && len > 2 && json[0] == '{') { jb_raw(&j, ","); jb_rawn(&j, json + 1, len - 1); }
     else jb_raw(&j, "}");
     int req = j.oom ? -1 : doc_request(sid, DQ_ARC_EXTRACT, j.p, j.n, NULL, 0, 0, 0);

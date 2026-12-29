@@ -26,6 +26,14 @@ void fsops_vault_open(int dirfd);              /* the folder lord-vault is about
 int  fsops_secret(const char *real);           /* lord-server's own secrets, refused for both read and copy: vault, Hands' state, the IME's learned words */
 int  fsops_readable(const char *real);         /* (0.8.5) read-only: the whole tree but /proc, /sys, /dev, /run */
 int  fsops_protected(const char *real);        /* folders JS does not write to (launcher, apps, settings) */
+/* is real in ~/.config, or in what a link in it leads to? What a browser starts (NativeMessagingHosts) isn't put there, nor a folder that
+ * has it: rename, a job and the Trash look by themselves, and whoever else fills a folder asks */
+int  fsops_browser_place(const char *real);
+/* for who makes a link at real by itself (Backups): it is in such a place, and what it leads to has one, or it can't be told */
+int  fsops_link_browser(const char *real);
+/* something writes in this open folder without asking about each path: it isn't let into ~/.config until the end. -1: too many */
+int  fsops_fill_begin(int dirfd);
+void fsops_fill_end(int n);
 int  fsops_protected_below(const char *real);  /* a protected path lies strictly below real (rule tables) */
 /* Files protected with their family (the file, and "<file>." followed by anything: .tmp-…, .1 … .5, .bak), set at
  * run time: the Terminal's configuration may be anywhere the user chose (termconf.h). "" clears a slot.
@@ -93,6 +101,7 @@ typedef struct {
     int fuse;                       /* a FUSE file system on a local disk */
     int flushing;                   /* a move: all is copied, and it waits for the disk to have it before it deletes the original */
     int made;                       /* it made something at dst: only then is a half copy removed */
+    int arrives, held;              /* it goes to ~/.config, where what a browser starts isn't let in (fsops.c zone); and that is why it was refused */
     dev_t dev;
     uint64_t loose;
     char error[1024];

@@ -7,6 +7,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <ftw.h>
 #include <limits.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -25,7 +26,7 @@
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
 
-static char H[256];
+static char H[128];
 
 static void put(const char *rel, const char *text) {
     char p[512];
@@ -899,8 +900,8 @@ static void vault_links(void) {
 }
 
 /* the vault in a folder the person chose (FSOPS_PF_VAULT): other names of it, and copying it and what holds it */
-static int job(const char *a, const char *b, char *err, size_t n) {
-    int id = fsjob_start(a, b, 0, err, n), r = -1;
+static int jobm(const char *a, const char *b, char *err, size_t n, int move) {
+    int id = fsjob_start(a, b, move, err, n), r = -1;
     if (id < 0) return -1;
     for (int k = 0; k < 500; k++) for (int i = 0; i < FSJOB_MAX; i++) {
         const FsJob *j = fsjob_get(i);
@@ -913,6 +914,7 @@ static int job(const char *a, const char *b, char *err, size_t n) {
     }
     return r;
 }
+static int job(const char *a, const char *b, char *err, size_t n) { return jobm(a, b, err, n, 0); }
 static void vault_placed(void) {
     extern int fsops_test_fold;
     char a[600], b[600], v[600], t[1024], d[1024], err[256];
@@ -1277,6 +1279,138 @@ static int wait_kind;
 static int waits_for(const char *real) { (void)real; return wait_kind; }
 static void *worker_target(void *p) { char out[PATH_MAX * 2]; return (void *)(intptr_t)fsops_resolve_target(p, out, sizeof out, NULL, 0, NULL); }
 
+
+/* A browser's folder prepared elsewhere, with what it would start already inside, doesn't arrive in ~/.config by any way; an ordinary one does */
+extern long fsops_test_names;
+extern void (*fsops_test_arriving)(int step);
+static void mk(const char *rel) {          /* with the folders above it */
+    char p[700];
+    path(p, rel);
+    for (char *s = p + strlen(H) + 1; (s = strchr(s, '/')); s++) { *s = 0; mkdir(p, 0700); *s = '/'; }
+    mkdir(p, 0700);
+}
+static int wipe_cb(const char *p, const struct stat *st, int f, struct FTW *w) { (void)st; (void)f; (void)w; return remove(p); }
+static void wipe(const char *rel) { char p[700]; path(p, rel); if (strlen(H) > 5 && exists(rel)) nftw(p, wipe_cb, 32, FTW_DEPTH | FTW_PHYS); }
+static int late_step;
+static char late_dir[700];
+static void late(int step) { if (step == late_step) mkdir(late_dir, 0700); }
+static int trash_back(const char *rel, const char *to, char *err, size_t n) {       /* 0: back at to; anything else: why not */
+    char a[700], id[1024];
+    path(a, to); mk(to); trash_n = 0;
+    if (rmdir(a)) return -9;
+    char from[700]; path(from, rel);
+    if (rename(from, a)) return -9;                      /* it was there, put by the person's own hand, and went to the Trash */
+    if (fstrash_put(a, err, n)) { (void)!rename(a, from); return -8; }
+    fstrash_list(count_cb, NULL);
+    snprintf(id, sizeof id, "%s", trash_id);
+    int r = fstrash_restore(id, err, n);
+    if (r) fstrash_remove(id, (char[256]){ 0 }, 256);
+    return r;
+}
+/* every way for from to arrive at to; want: 1 it does, 0 it doesn't and why, and from is as it was */
+static void ways(int line, const char *from, const char *to, int want, const char *why) {
+    char a[700], b[700], err[256];
+    for (int way = 0; way < 4; way++) {
+        path(a, from); path(b, to); err[0] = 0;
+        int ok;
+        if (way == 0) ok = !fsops_rename(a, b, err, sizeof err);
+        else if (way == 1) { int h = open(H, O_PATH | O_CLOEXEC); ok = !fsops_rename_at(h, from, a, h, to, b, err, sizeof err); close(h); }
+        else ok = jobm(a, b, err, sizeof err, way == 2) == 0;
+        checks++;
+        if (ok != want || exists(to) != want || (!want && strcmp(err, why)) || (!want && !exists(from))) { fails++; fprintf(stderr, "FAIL line %d way %d: %s -> %s: %d \"%s\"\n", line, way, from, to, ok, err); }
+        if (exists(to)) { if (way == 3) wipe(to); else (void)!rename(b, a); }
+    }
+}
+#define WAYS(f, t, want, why) ways(__LINE__, f, t, want, why)
+static void test_browser_parent(void) {
+    static const char BR[] = "fs.protectedBrowser", NO[] = "fs.protected";
+    char a[700], b[700], err[256];
+    mk(".config/kept"); mk("Down/evil/Default"); mk("Down/evil/NativeMessagingHosts"); put("Down/evil/NativeMessagingHosts/x.json", "{}");
+    mk("Down/maker/Evil/NativeMessagingHosts"); mk("Down/low/nativemessagingHOSTS"); mk("Down/file/sub"); put("Down/file/sub/NativeMessagingHosts", "");
+    mk("Down/deep/a/b/c/d/NativeMessagingHosts");
+    WAYS("Down/evil", ".config/nuevo", 0, BR);
+    WAYS("Down/evil", ".config/kept/nuevo", 0, BR);
+    WAYS("Down/maker", ".config/Maker", 0, BR);
+    WAYS("Down/low", ".config/nuevo", 0, BR);
+    WAYS("Down/file", ".config/nuevo", 0, BR);
+    WAYS("Down/deep", ".config/nuevo", 0, BR);
+    WAYS("Down/evil", "Down/other", 1, NULL);                       /* anywhere else it is a folder like any other */
+    /* one that a browser made is copied out, and isn't duplicated nor renamed there: it would be another browser's */
+    mk(".config/otro/NativeMessagingHosts");
+    WAYS(".config/otro", ".config/otro (copy)", 0, BR);
+    path(a, ".config/otro"); path(b, "Down/saved"); CHECK(jobm(a, b, err, sizeof err, 0) == 0 && exists("Down/saved/NativeMessagingHosts")); wipe("Down/saved"); wipe(".config/otro");
+    /* from the Trash */
+    CHECK(trash_back("Down/evil", ".config/nuevo", err, sizeof err) == -1 && !strcmp(err, BR) && !exists(".config/nuevo"));
+    mk("Down/evil/NativeMessagingHosts");
+    mk("Down/good/one/two"); put("Down/good/one/f", "f");
+    CHECK(trash_back("Down/good", ".config/nuevo", err, sizeof err) == 0 && exists(".config/nuevo/one/f"));
+    path(a, ".config/nuevo"); path(b, "Down/good"); CHECK(!fsops_rename(a, b, err, sizeof err));
+    /* across disks */
+    char shm[128], c[256];
+    struct stat s1, s2;
+    snprintf(shm, sizeof shm, "/dev/shm/fsops-browser-%d", (int)getpid());
+    if (!mkdir(shm, 0700) && !lstat(shm, &s1) && !lstat(H, &s2) && s1.st_dev != s2.st_dev) {
+        snprintf(c, sizeof c, "%s/NativeMessagingHosts", shm); mkdir(c, 0700);
+        path(b, ".config/nuevo");
+        CHECK(jobm(shm, b, err, sizeof err, 1) == 1 && !strcmp(err, BR) && !exists(".config/nuevo") && !access(c, F_OK));
+        rmdir(c);
+        CHECK(jobm(shm, b, err, sizeof err, 1) == 0 && exists(".config/nuevo") && access(shm, F_OK));
+        wipe(".config/nuevo");
+    } else printf("fsops-test: a browser's folder from another disk skipped: needs /dev/shm on its own file system\n");
+    rmdir(shm);
+    /* a link: to one that has it, near or a folder down, absolute or not; and inside an ordinary folder */
+    path(a, "Down/link"); path(b, "Down/evil"); CHECK(!symlink(b, a)); WAYS("Down/link", ".config/nuevo", 0, BR); unlink(a);
+    path(b, "Down/maker"); CHECK(!symlink(b, a)); WAYS("Down/link", ".config/nuevo", 0, BR); unlink(a);
+    CHECK(!symlink("../Down/evil", a)); WAYS("Down/link", ".config/nuevo", 0, BR); unlink(a);       /* nothing where it is now, and that there */
+    mk("Down/vendor"); path(a, "Down/vendor/Browser"); path(b, "Down/evil"); CHECK(!symlink(b, a)); WAYS("Down/vendor", ".config/Vendor", 0, BR); unlink(a);
+    mk("Down/maker2"); path(a, "Down/maker2/Evil"); CHECK(!symlink(b, a)); path(a, "Down/link"); path(b, "Down/maker2"); CHECK(!symlink(b, a)); WAYS("Down/link", ".config/nuevo", 0, BR); unlink(a);
+    /* ordinary ones, links included: nothing is noticed */
+    path(a, "Down/good/in"); CHECK(!symlink("one/two", a)); path(a, "Down/good/gone"); CHECK(!symlink("host-1234", a)); path(a, "Down/good/out"); path(b, "Down"); CHECK(!symlink(b, a));
+    path(a, "Down/good/sys"); CHECK(!symlink("/usr/share", a)); mk("Down/good/NativeMessagingHosts2");
+    WAYS("Down/good", ".config/kept/nuevo", 1, NULL);
+    unlink((path(a, "Down/good/out"), a)); mk("Down/quiet/x"); path(b, "Down/quiet"); CHECK(!symlink(b, a));
+    WAYS("Down/good", ".config/nuevo", 1, NULL);
+    put("Down/f.txt", "f"); WAYS("Down/f.txt", ".config/f.txt", 1, NULL);
+    path(a, "Down/link"); CHECK(!symlink(b, a)); WAYS("Down/link", ".config/nuevo", 1, NULL);
+    /* and once such a link is there, what it leads to is a browser's folder too: made there, or arriving under it */
+    path(b, ".config/nuevo"); CHECK(!fsops_rename(a, b, err, sizeof err));
+    path(a, "Down/quiet/NativeMessagingHosts"); CHECK(fsops_protected(a)); path(a, "Down/quiet/Evil/nativemessaginghosts/x.json"); CHECK(fsops_protected(a));
+    path(a, "Down/NativeMessagingHosts"); CHECK(!fsops_protected(a)); path(a, "NativeMessagingHosts"); CHECK(!fsops_protected(a)); path(a, ".config/NativeMessagingHosts"); CHECK(!fsops_protected(a)); path(a, "Down/evil/NativeMessagingHosts"); CHECK(!fsops_protected(a));
+    WAYS("Down/evil", "Down/quiet/Evil", 0, BR); WAYS("Down/good/one", "Down/quiet/one", 1, NULL);
+    path(a, "Down/quiet"); CHECK(fsops_browser_place(a) && !rmdir((path(b, "Down/quiet/x"), b)) && !rmdir(a)); WAYS("Down/evil", "Down/quiet", 0, BR);       /* it led to nothing */
+    mk("Up"); path(a, ".config/nuevo"); unlink(a); path(b, "Down/new/Evil"); CHECK(!symlink(b, a)); WAYS("Down/maker", "Down/new", 0, BR);
+    unlink(a);
+    /* Backups' own links */
+    path(b, "Down/evil"); CHECK(!symlink(b, a) && fsops_link_browser(a)); unlink(a); path(b, "Down/good"); CHECK(!symlink(b, a) && !fsops_link_browser(a)); unlink(a);
+    path(a, "Down/link"); path(b, "Down/evil"); CHECK(!symlink(b, a) && !fsops_link_browser(a)); unlink(a);
+    /* ~/.config itself a link elsewhere: it is where it really is */
+    path(a, ".config"); path(b, "dots"); CHECK(!rename(a, b) && !symlink(b, a));
+    WAYS("Down/evil", "dots/nuevo", 0, BR); WAYS("Down/good/one", "dots/nuevo", 1, NULL);
+    path(c, "dots/x/NativeMessagingHosts"); CHECK(fsops_protected(c));
+    unlink(a); CHECK(!rename(b, a));
+    /* what can't be told isn't let in: too many names, one that isn't readable, one that changes meanwhile (and then it goes back) */
+    fsops_test_names = 2; WAYS("Down/good", ".config/nuevo", 0, NO); WAYS("Down/good", "Down/other", 1, NULL); fsops_test_names = 0;
+    if (geteuid()) { path(a, "Down/good/one/two"); chmod(a, 0); WAYS("Down/good", ".config/nuevo", 0, NO); chmod(a, 0700); }
+    fsops_test_arriving = late;
+    for (int m = 0; m < 2; m++) for (late_step = 0; late_step < 2; late_step++) {
+        path(late_dir, late_step ? ".config/nuevo/one/NativeMessagingHosts" : "Down/good/one/NativeMessagingHosts");
+        path(a, "Down/good"); path(b, ".config/nuevo"); err[0] = 0;
+        CHECK(m ? jobm(a, b, err, sizeof err, 1) == 1 : fsops_rename(a, b, err, sizeof err) == -1);
+        CHECK(!strcmp(err, BR) && !exists(".config/nuevo") && exists("Down/good/one/NativeMessagingHosts"));
+        wipe("Down/good/one/NativeMessagingHosts");
+    }
+    fsops_test_arriving = NULL;
+    /* one that an extraction is writing in waits outside, and so does a link to it */
+    path(a, "Down/good/one"); int d = open(a, O_RDONLY | O_DIRECTORY | O_CLOEXEC), n = fsops_fill_begin(d);
+    path(a, "Down/good"); path(b, ".config/nuevo");
+    CHECK(n >= 0 && fsops_rename(a, b, err, sizeof err) == -1 && strstr(err, "EBUSY") && !exists(".config/nuevo"));
+    WAYS("Down/good", "Down/other", 1, NULL);
+    path(c, "Down/link"); CHECK(!symlink(a, c) && fsops_rename(c, b, err, sizeof err) == -1 && !exists(".config/nuevo")); unlink(c);
+    fsops_fill_end(n); close(d);
+    WAYS("Down/good", ".config/nuevo", 1, NULL);
+    wipe("Down"); wipe("Up"); wipe(".config/kept");
+}
+
 int main(void) {
     test_remote_child();
     test_mount_type();
@@ -1552,6 +1686,7 @@ int main(void) {
     wait_job(id);
     CHECK(!exists("copia") && exists("movida/sub/b.txt"));
 
+    test_browser_parent();
     test_move_busy_folder();
     test_copy_engine();
     test_copy_sparse();

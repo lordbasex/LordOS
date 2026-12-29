@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -89,11 +90,17 @@ static const char *const fsprotect_paths[] = { "/.local/share/applications", "/.
                                            NULL };
 
 /* …and in the folder of any other browser of that family, known here or not: rel is a path from ~/.config. (Named above, a browser's own
- * folder isn't moved either, nor one prepared elsewhere put in its place) */
+ * folder isn't moved either. fsops.c looks for the same name in a folder that arrives there.) In any case: a disk may take both as one */
+#define FSPROTECT_HOSTS "NativeMessagingHosts"
+/* where the first folder of that name in p is ("/NativeMessagingHosts…"), or NULL */
+static inline const char *fsprotect_hosts_at(const char *p) {
+    const size_t n = sizeof FSPROTECT_HOSTS - 1;
+    for (const char *s = p; (s = strchr(s, '/')); s++) if (!strncasecmp(s + 1, FSPROTECT_HOSTS, n) && (!s[n + 1] || s[n + 1] == '/')) return s;
+    return NULL;
+}
 static inline int fsprotect_hosts(const char *rel) {
-    static const char name[] = "/NativeMessagingHosts";
-    for (const char *s = rel; (s = strstr(s, name)); s++) if (s > rel && (!s[sizeof name - 1] || s[sizeof name - 1] == '/')) return 1;
-    return 0;
+    const char *s = fsprotect_hosts_at(rel);
+    return s && (s > rel || fsprotect_hosts_at(s + 1));
 }
 
 /* one of those of a browser: whoever moves the folder it is in is told why not, and what can be moved (fs.protectedBrowser) */

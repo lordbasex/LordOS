@@ -24,6 +24,9 @@ int arc_link_ok(const char *entry, const char *target);
 /* Is `path` (clean) at `prefix` or below it? (to extract only a part). */
 int arc_under(const char *path, const char *prefix);
 
+/* Is any folder or file on the way of `path` (clean) called `name`, in upper or lower case? */
+int arc_named(const char *path, const char *name);
+
 /* Safe permissions for what's extracted: no setuid/setgid/sticky nor write for others, and
  * always readable and writable by the owner. */
 unsigned arc_file_mode(unsigned mode);

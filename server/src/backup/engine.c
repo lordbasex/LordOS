@@ -1589,6 +1589,7 @@ static void restore_entry_at(Rest *x, const char *src, const char *dst, int dept
             unlink(tmp);
             r = symlink(l, tmp) || rename(tmp, target) ? -1 : 0;   /* rename replaces the link, it does not follow it */
             if (r) unlink(tmp);
+            else if (fsops_link_browser(target)) { unlink(target); x->o->skipped++; if (exists) { if (over) x->o->replaced--; else x->o->kept_both--; } return; }
         }
     }
     if (r < 0) {

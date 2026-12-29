@@ -816,12 +816,22 @@ F3 or View → Split View shows two panes side by side in one window (`apps/file
 - **A browser's folder can't be moved whole** (0.8.10.6, in development). A folder that holds a protected one isn't moved, renamed or
   sent to the Trash either, so `~/.mozilla`, `~/.config/chromium`, `~/.config/google-chrome`, `~/.config/BraveSoftware`,
   `~/.config/microsoft-edge` and `~/.config/vivaldi` (and those of their other versions) stay where they are. The folder of a browser
-  that isn't in the list can be moved, and one prepared elsewhere can be put in its place: only what is written in it is refused. Files says why, and what can be moved instead: the
+  that isn't in the list can be moved away or to the Trash, unless it goes to another place under `~/.config`. Files says why, and what can be moved instead: the
   browser's profile, inside it (`~/.mozilla/firefox`, or `Default` in the others), which is what starting again from nothing needs
   (`fs.protectedBrowser`). The whole sentence stays over the path bar until it is put away, as with a move that failed
   (`files_browserfolder_scene`). The profile itself isn't protected. Firefox ESR 153 keeps a new profile in `~/.config/mozilla` when there is
   no `~/.mozilla`, and still takes the programs an extension starts from `~/.mozilla/native-messaging-hosts` alone; it took an
   extension from none of the person's folders, `~/.mozilla/extensions` included, only from the system's (both tried, 2026-12-29).
+- **A folder that arrives in `~/.config` is looked at** (0.8.10.6, in development), so that a browser's folder prepared elsewhere, with
+  `NativeMessagingHosts` already inside, isn't put there: by a rename, a move, a copy or a duplicate, from the Trash, or as a link that leads
+  to one. A rename looks before, and again once it is there, and what isn't let in goes back; a copy looks before anything is written, asks
+  about each path as it goes, and looks again at the end. An archive extracted there leaves those folders out and says how many things it
+  left; while one is being extracted elsewhere, its folder doesn't move there. Backups doesn't make a link there that leads to one. What a link in
+  `~/.config` leads to, down to two folders below it, counts as `~/.config`. The name counts in upper and lower case. What can't be told is
+  refused (`fs.protected`): a folder with more than five million names, one that takes more than two minutes to look at (three seconds on the
+  interface's thread, which Files doesn't use for this), one that can't be read, a link to a network folder. An ordinary folder, links included, goes as always. Limits: a
+  program outside LordOS isn't stopped by this, and a folder shared with a Linux app or a machine is that app's to write in.
+  Tests: `build/fsops-test` (`test_browser_parent`), `tests/doc_evil.sh`.
 - There is no general `remove`.
 
 ## «Open with» a Linux app: `lord.apps.launchWith(id, path)`

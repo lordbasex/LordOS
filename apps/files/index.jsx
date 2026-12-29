@@ -729,8 +729,8 @@ export default function Files() {
     if (!name || name === fs.basename(r.path) || name.includes('/')) return;
     const to = `${fs.parent(r.path)}/${name}`;
     const go = () => {
-      if (fs.isSlow(r.path)) {
-        // on a slow folder (rclone moves it at the provider; a stick being written to): off the thread, shown when done
+      if (fs.isSlow(r.path) || (byPath.get(r.path)?.dir && `${fs.parent(r.path)}/`.startsWith(`${fs.home()}/.config/`))) {
+        // on a slow folder (rclone moves it at the provider; a stick being written to), or where a folder is looked at first: off the thread, shown when done
         fs.renameAsync(r.path, to).then(() => { undo.rename(r.path, to); moveTags(r.path, to); safeMoved(r.path, to); rdirs.settle([r.path]); bump(); setSelected(new Set([to])); }, report);
         return;
       }

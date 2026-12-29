@@ -26,7 +26,14 @@ static void under(const char *p, const char *pre, int want) {
     if (arc_under(p, pre) != want) { fails++; printf("FAIL under(\"%s\", \"%s\")\n", p, pre); }
 }
 
+static void named(const char *p, int want) {
+    total++;
+    if (arc_named(p, "NativeMessagingHosts") != want) { fails++; printf("FAIL named(\"%s\")\n", p); }
+}
+
 int main(void) {
+    named("NativeMessagingHosts", 1); named("a/NativeMessagingHosts/x.json", 1); named("a/b/nativemessaginghosts", 1);
+    named("a/NativeMessagingHosts2/x", 0); named("a/xNativeMessagingHosts", 0); named("a.txt", 0); named("Native/MessagingHosts", 0);
     /* nombres normales */
     path("a.txt", "a.txt");
     path("dir/sub/a.txt", "dir/sub/a.txt");

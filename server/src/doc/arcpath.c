@@ -2,6 +2,7 @@
 #include "arcpath.h"
 
 #include <string.h>
+#include <strings.h>
 
 int arc_clean_path(const char *name, char *out, size_t n) {
     if (!name || !out || n < 2) return -1;
@@ -62,6 +63,15 @@ int arc_under(const char *path, const char *prefix) {
     size_t k = strlen(prefix);
     if (!k) return 1;
     return !strncmp(path, prefix, k) && (path[k] == 0 || path[k] == '/');
+}
+
+int arc_named(const char *path, const char *name) {
+    size_t n = strlen(name);
+    for (const char *p = path; p; p = strchr(p, '/')) {
+        p += *p == '/';
+        if (!strncasecmp(p, name, n) && (p[n] == 0 || p[n] == '/')) return 1;
+    }
+    return 0;
 }
 
 unsigned arc_file_mode(unsigned mode) { return (mode & 0755u) | 0600u; }

@@ -647,6 +647,7 @@ static int pfile_match(const char *real) {
     return 0;
 }
 
+static int zone_of(const char *real, int holds);
 int fsops_protected(const char *real) {
     if (pfile_match(real)) return 1;
     if (hands_real[0] && fsprotect_under(real, hands_real)) return 1;
@@ -656,12 +657,166 @@ int fsops_protected(const char *real) {
         pathf(p, sizeof p, "%s%s", home, fsprotect_paths[i]);
         if (fsprotect_under(real, p)) return 1;
     }
+    const char *hosts = home[0] ? fsprotect_hosts_at(real) : NULL;
+    if (!hosts) return 0;
     char c[PATH_MAX + 64], at[PATH_MAX];
     pathf(c, sizeof c, "%s/.config", home);
-    if (!home[0]) return 0;
-    if (fsprotect_under(real, c) && fsprotect_hosts(real + strlen(c))) return 1;
-    return !fsprotect_resolve(c, at, sizeof at) && fsprotect_under(real, at) && fsprotect_hosts(real + strlen(at));      /* ~/.config, a link elsewhere */
+    if (fsprotect_under(real, c)) return fsprotect_hosts(real + strlen(c));
+    if (!fsprotect_resolve(c, at, sizeof at) && fsprotect_under(real, at)) return fsprotect_hosts(real + strlen(at));      /* ~/.config, a link elsewhere */
+    char up[PATH_MAX];                                          /* a browser's folder, a link elsewhere */
+    pathf(up, sizeof up, "%.*s", (int)(hosts - real), real);
+    return up[0] && zone_of(up, 0);
 }
+
+/* ---- a folder that arrives in ~/.config with a NativeMessagingHosts already in it ----
+ * What a browser starts is refused by its path (above), and a folder prepared elsewhere would bring it under another one. So whatever
+ * arrives there is looked at: by a rename, a move, a copy or from the Trash. "There" is ~/.config, where it really is, and what a
+ * link in it leads to, two folders down as browsers keep theirs (~/.config/<browser>, ~/.config/<maker>/<browser>). */
+#define ZONE_LEVELS 2
+#define ZONE_MAX 200000                      /* names looked at in ~/.config: beyond it, everything is there */
+typedef struct { const char *real; int best, holds; long left; } Zone;
+
+static int server_path(const char *p) {
+    pthread_mutex_lock(&vmu);
+    mounts_look();
+    int r = on_server(p);
+    pthread_mutex_unlock(&vmu);
+    return r;
+}
+/* where the link dir/name leads, also to nothing yet; a server isn't asked. 0, or -1: it isn't a link, or can't be told */
+static int lead(const char *dir, const char *name, char *out, size_t n) {
+    char l[PATH_MAX], to[PATH_MAX], at[PATH_MAX * 2];
+    if (snprintf(l, sizeof l, "%s/%s", dir, name) >= (int)sizeof l) return -1;
+    ssize_t k = readlink(l, to, sizeof to - 1);
+    if (k <= 0) return -1;
+    to[k] = 0;
+    if (to[0] == '/') pathf(at, sizeof at, "%s", to); else pathf(at, sizeof at, "%s/%s", dir, to);
+    if (server_path(at)) return snprintf(out, n, "%s", at) >= (int)n ? -1 : 0;
+    return follow(l, out, n);
+}
+/* z->real is in root, which is level folders below ~/.config, or it is what will hold it */
+static void zone_near(Zone *z, const char *root, int level) {
+    if (fsprotect_under(z->real, root)) for (const char *s = z->real + strlen(root); *s; s++) level += *s == '/';
+    else if (!z->holds || !fsprotect_under(root, z->real)) return;
+    if (z->best < 0 || level < z->best) z->best = level;
+}
+static void zone_links(Zone *z, const char *dir, int level) {
+    DIR *d = opendir(dir);
+    if (!d) return;
+    for (struct dirent *e; (e = readdir(d));) {
+        char p[PATH_MAX], to[PATH_MAX];
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        if (--z->left < 0) { z->best = 0; break; }
+        if (e->d_type != DT_LNK && e->d_type != DT_DIR && e->d_type != DT_UNKNOWN) continue;
+        if (snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= (int)sizeof p) continue;
+        if (e->d_type != DT_DIR && !lead(dir, e->d_name, to, sizeof to)) {
+            zone_near(z, to, level);
+            if (server_path(to)) continue;
+            pathf(p, sizeof p, "%s", to);
+        }
+        if (level < ZONE_LEVELS) zone_links(z, p, level + 1);
+    }
+    closedir(d);
+}
+/* 0: what is written at real isn't ~/.config's. Otherwise 1 + the folders from there to it. holds: nor below it, when it arrives with more inside */
+static int zone_of(const char *real, int holds) {
+    char c[PATH_MAX + 64], at[PATH_MAX];
+    Zone z = { real, -1, holds, ZONE_MAX };
+    if (!home[0]) return 0;
+    pathf(c, sizeof c, "%s/.config", home);
+    zone_near(&z, c, 0);
+    if (z.best < 0 && !fsprotect_resolve(c, at, sizeof at)) {
+        zone_near(&z, at, 0);
+        if (z.best < 0) zone_links(&z, at, 1);
+    }
+    return z.best + 1;
+}
+static int zone(const char *real) { return zone_of(real, 1); }
+int fsops_browser_place(const char *real) { return zone(real) > 0; }
+
+#ifdef FSOPS_TEST
+long fsops_test_names;                       /* how many names a look takes, at most */
+void (*fsops_test_arriving)(int step);       /* 0: looked at, not there yet; 1: there, not looked at again */
+#define ARRIVING(s) do { if (fsops_test_arriving) fsops_test_arriving(s); } while (0)
+#define LOOK_NAMES (fsops_test_names ? fsops_test_names : 5000000)
+#else
+#define ARRIVING(s) ((void)0)
+#define LOOK_NAMES 5000000
+#endif
+#define LOOK_DEEP 128
+enum { HOLDS_NO, HOLDS_HOSTS, HOLDS_MAYBE };     /* MAYBE: it can't be told (too big, too slow, not readable, or it changed meanwhile) */
+typedef struct { long left; struct timespec until; } Look;
+static void look_start(Look *k) {
+    k->left = LOOK_NAMES;
+    clock_gettime(CLOCK_MONOTONIC, &k->until);
+    k->until.tv_sec += gettid() == getpid() ? 3 : 120;      /* the interface's thread, or a worker */
+}
+/* is there one in the folder at/name, down to deep folders below it? whole: all of it was meant to be looked at */
+static int holds_hosts(int at, const char *name, int deep, int whole, Look *k) {
+    int fd = openat(at, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) return errno == ENOTDIR || errno == ELOOP ? HOLDS_NO : HOLDS_MAYBE;
+    DIR *d = fdopendir(fd);
+    if (!d) { close(fd); return HOLDS_MAYBE; }
+    int r = HOLDS_NO;
+    for (struct dirent *e; !r;) {
+        errno = 0;
+        if (!(e = readdir(d))) { if (errno) r = HOLDS_MAYBE; break; }
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        if (!strcasecmp(e->d_name, FSPROTECT_HOSTS)) { r = HOLDS_HOSTS; break; }
+        struct timespec t;
+        if (--k->left < 0) r = HOLDS_MAYBE;
+        else if (!(k->left & 255) && !clock_gettime(CLOCK_MONOTONIC, &t) && t.tv_sec > k->until.tv_sec) r = HOLDS_MAYBE;
+        else if (deep && (e->d_type == DT_DIR || e->d_type == DT_UNKNOWN)) r = holds_hosts(dirfd(d), e->d_name, deep - 1, whole, k);
+        else if (whole && (e->d_type == DT_DIR || e->d_type == DT_UNKNOWN)) r = HOLDS_MAYBE;
+    }
+    closedir(d);
+    return r;
+}
+static int filling(const char *real);
+/* the link dir/name, level folders below ~/.config: does it lead to a browser's folder that has one? One that is made there later is
+ * refused by fsops_protected, which follows the same links */
+static int link_holds(const char *dir, const char *name, int level, Look *k) {
+    char to[PATH_MAX];
+    struct stat st;
+    if (lead(dir, name, to, sizeof to)) return HOLDS_MAYBE;
+    if (server_path(to)) return HOLDS_MAYBE;
+    if (!fsops_allowed(to) || lstat(to, &st) || !S_ISDIR(st.st_mode)) return HOLDS_NO;      /* the system's, a file, or nothing yet */
+    if (filling(to)) return HOLDS_MAYBE;
+    int r = holds_hosts(AT_FDCWD, to, ZONE_LEVELS - level, 0, k);
+    DIR *d = !r && level < ZONE_LEVELS ? opendir(to) : NULL;
+    for (struct dirent *e; d && !r && (e = readdir(d));) if (e->d_type == DT_LNK) r = link_holds(to, e->d_name, level + 1, k);
+    if (d) closedir(d);
+    return r;
+}
+/* what has just arrived at real, level folders below ~/.config, looked at where it is */
+static int arrived(int at, const char *name, const char *real, int level, Look *k) {
+    int r = holds_hosts(at, name, LOOK_DEEP, 1, k);
+    struct stat st;
+    if (r || fstatat(at, name, &st, AT_SYMLINK_NOFOLLOW)) return r ? r : HOLDS_MAYBE;
+    if (level > ZONE_LEVELS) return HOLDS_NO;
+    char dir[PATH_MAX];
+    pathf(dir, sizeof dir, "%s", real);
+    if (S_ISLNK(st.st_mode)) {
+        char *s = strrchr(dir, '/');
+        *s = 0;
+        return link_holds(dir, s + 1, level, k);
+    }
+    if (level == ZONE_LEVELS || !S_ISDIR(st.st_mode)) return HOLDS_NO;
+    DIR *d = opendir(dir);
+    if (!d) return HOLDS_MAYBE;
+    for (struct dirent *e; !r && (e = readdir(d));) if (e->d_type == DT_LNK) r = link_holds(dir, e->d_name, level + 1, k);
+    closedir(d);
+    return r;
+}
+int fsops_link_browser(const char *real) {
+    struct stat st;
+    Look k;
+    int z = !lstat(real, &st) && S_ISLNK(st.st_mode) ? zone(real) : 0;
+    look_start(&k);
+    return z && arrived(AT_FDCWD, real, real, z - 1, &k) != HOLDS_NO;
+}
+static const char *holds_said(int r) { return r == HOLDS_HOSTS ? "fs.protectedBrowser" : "fs.protected"; }
+
 
 /* The same two questions with every protected path resolved first (a link anywhere on its way followed), for a
  * folder handed outside lord.fs, such as a machine's writable share: with ~/.config a link to another disk, the real
@@ -738,24 +893,54 @@ static int stays(const char *real, char *err, size_t errlen) { if (!pinned || !p
 
 int fsops_rename(const char *from, const char *to, char *err, size_t errlen) { return fsops_rename_at(AT_FDCWD, from, from, AT_FDCWD, to, to, err, errlen); }
 
+static int enter(int fromfd, const char *from, const char *real_from, int tofd, const char *to, const char *real_to, char *err, size_t errlen);
 int fsops_rename_at(int fromfd, const char *from, const char *real_from, int tofd, const char *to, const char *real_to, char *err, size_t errlen) {
     if (held(real_from, err, errlen) || stays(real_from, err, errlen)) return -1;
     if (fsops_protected(real_from) || fsops_protected(real_to) || fsops_protected_below(real_from) || fsops_protected_below(real_to)) {
         seterr(err, errlen, holds_code(real_from, real_to));
         return -1;
     }
+    return enter(fromfd, from, real_from, tofd, to, real_to, err, errlen);
+}
+
+static int put_name(int fromfd, const char *from, int tofd, const char *to, char *err, size_t errlen) {
     if (!renameat2(fromfd, from, tofd, to, RENAME_NOREPLACE)) return 0;
     if (errno == EINVAL || errno == ENOSYS) {
         /* FUSE filesystems (rclone's cloud and Connect to Server mounts) don't take RENAME_NOREPLACE: check that nothing
          * is at the target, then a plain rename. Between the check and the rename another program could create the
          * target, which would then be replaced: a gap of microseconds, only on those filesystems. */
         struct stat st;
-        if (!fstatat(tofd, to, &st, AT_SYMLINK_NOFOLLOW)) { seterr(err, errlen, "fs.exists"); return -1; }
-        if (errno != ENOENT) { seterrno(err, errlen, errno); return -1; }
+        if (!fstatat(tofd, to, &st, AT_SYMLINK_NOFOLLOW)) { seterr(err, errlen, "fs.exists"); errno = EEXIST; return -1; }
+        if (errno != ENOENT) { int e = errno; seterrno(err, errlen, e); errno = e; return -1; }
         if (!renameat(fromfd, from, tofd, to)) return 0;
     }
-    if (errno == EEXIST) seterr(err, errlen, "fs.exists");
-    else seterrno(err, errlen, errno);
+    int e = errno;
+    if (e == EEXIST) seterr(err, errlen, "fs.exists");
+    else seterrno(err, errlen, e);
+    errno = e;
+    return -1;
+}
+/* A name's own move, once its paths are allowed. A folder or a link that arrives in ~/.config is looked at before it goes and again once
+ * it is there, where nothing can be written in it any more by its path; what isn't let in goes back. 0, or -1 (errno, and err) */
+static int enter(int fromfd, const char *from, const char *real_from, int tofd, const char *to, const char *real_to, char *err, size_t errlen) {
+    struct stat st;
+    int z = !fstatat(fromfd, from, &st, AT_SYMLINK_NOFOLLOW) && (S_ISDIR(st.st_mode) || S_ISLNK(st.st_mode)) ? zone(real_to) : 0, r;
+    if (!z) return put_name(fromfd, from, tofd, to, err, errlen);
+    Look k;
+    look_start(&k);
+    if (filling(real_from)) { seterrno(err, errlen, EBUSY); errno = EBUSY; return -1; }
+    if ((r = S_ISDIR(st.st_mode) ? holds_hosts(fromfd, from, LOOK_DEEP, 1, &k) : 0)) { seterr(err, errlen, holds_said(r)); errno = EPERM; return -1; }
+    ARRIVING(0);
+    if (put_name(fromfd, from, tofd, to, err, errlen)) return -1;
+    ARRIVING(1);
+    look_start(&k);
+    if (!(r = filling(real_to) ? HOLDS_MAYBE : arrived(tofd, to, real_to, z - 1, &k))) return 0;
+    char back[NAME_MAX * 2 + PATH_MAX];
+    int bad = put_name(tofd, to, fromfd, from, NULL, 0);
+    for (int i = 2; bad && i < 100; i++) { pathf(back, sizeof back, "%s %d", from, i); bad = put_name(tofd, to, fromfd, back, NULL, 0); }     /* its name was taken meanwhile */
+    if (bad) fprintf(stderr, "fsops: a folder that isn't let into ~/.config couldn't be put back\n");
+    seterr(err, errlen, holds_said(r));
+    errno = EPERM;
     return -1;
 }
 
@@ -828,9 +1013,45 @@ int fsops_drop(const char *real) {
 /* ---- copy / move ---- */
 
 static FsJob jobs[FSJOB_MAX];
+static pthread_mutex_t room_mu = PTHREAD_MUTEX_INITIALIZER;
 static int next_job = 1;
 /* Cancel is pressed on the interface's thread and read by the job's threads */
 static int cancelled(const FsJob *j) { return __atomic_load_n(&j->cancel, __ATOMIC_RELAXED); }
+
+/* Folders that something writes in by a descriptor (an archive being extracted) or by a path a job was given: none of them is ~/.config's
+ * while it does, since what is written there isn't asked again by where it is */
+static struct { int used, fd; } filled[16];
+static pthread_mutex_t fill_mu = PTHREAD_MUTEX_INITIALIZER;
+int fsops_fill_begin(int dirfd) {
+    int n = -1;
+    pthread_mutex_lock(&fill_mu);
+    for (int i = 0; i < 16 && n < 0; i++) if (!filled[i].used && (filled[i].fd = fcntl(dirfd, F_DUPFD_CLOEXEC, 3)) >= 0) filled[n = i].used = 1;
+    pthread_mutex_unlock(&fill_mu);
+    return n;
+}
+void fsops_fill_end(int n) {
+    pthread_mutex_lock(&fill_mu);
+    if (n >= 0 && n < 16 && filled[n].used) { close(filled[n].fd); filled[n].used = 0; }
+    pthread_mutex_unlock(&fill_mu);
+}
+static int filling(const char *real) {
+    int r = 0;
+    pthread_mutex_lock(&fill_mu);
+    for (int i = 0; i < 16 && !r; i++) {
+        char l[64], at[PATH_MAX];
+        if (!filled[i].used) continue;
+        snprintf(l, sizeof l, "/proc/self/fd/%d", filled[i].fd);
+        ssize_t k = readlink(l, at, sizeof at - 1);
+        if (k <= 0) continue;
+        at[k] = 0;
+        r = fsprotect_under(at, real);
+    }
+    pthread_mutex_unlock(&fill_mu);
+    pthread_mutex_lock(&room_mu);
+    for (int i = 0; i < FSJOB_MAX && !r; i++) r = jobs[i].used && !jobs[i].arrives && !__atomic_load_n(&jobs[i].done, __ATOMIC_ACQUIRE) && fsprotect_under(jobs[i].dst, real);
+    pthread_mutex_unlock(&room_mu);
+    return r;
+}
 
 /* What a job needs to know of the disk it writes to (2026-12-24), asked once, on the job's thread. */
 #ifdef FSOPS_TEST
@@ -1003,7 +1224,6 @@ static void walk_total(const char *p, FsJob *j, int depth) {
  * job's error set: nothing was written yet. Disk full in the middle can still happen (another program writes too). */
 #define CLOUD_KEEP (10ull << 30)
 #define CLOUD_SMALL (256ull << 20)
-static pthread_mutex_t room_mu = PTHREAD_MUTEX_INITIALIZER;
 static int room_for(FsJob *j) {
     char dir[PATH_MAX];
     struct statvfs vs;
@@ -1342,9 +1562,13 @@ static int copy_tree(const char *s, const char *d, FsJob *j, Pool *p, int depth)
         if (n < 0) return -1;
         t[n] = 0;
         __atomic_fetch_add(&j->files, 1, __ATOMIC_RELAXED);
-        return symlink(t, d);
+        if (j->arrives && fsops_protected(d)) { j->held = HOLDS_HOSTS; errno = EPERM; return -1; }
+        if (symlink(t, d)) return -1;
+        __atomic_store_n(&j->made, 1, __ATOMIC_RELAXED);
+        return 0;
     }
     if (fsops_secret(s)) { __atomic_fetch_add(&j->left_out, 1, __ATOMIC_RELAXED); return 0; }     /* the rest is copied, and it is said at the end */
+    if (j->arrives && fsops_protected(d)) { j->held = HOLDS_HOSTS; errno = EPERM; return -1; }
     if (S_ISREG(st.st_mode)) {
         __atomic_fetch_add(&j->files, 1, __ATOMIC_RELAXED);
         if (depth > 0 && (uint64_t)st.st_size <= POOL_SMALL) {
@@ -1452,10 +1676,25 @@ static void *job_main(void *arg) {
             return NULL;
         }
     }
+    struct stat what;
+    const int z = lstat(j->src, &what) || !(S_ISDIR(what.st_mode) || S_ISLNK(what.st_mode)) ? 0 : zone(j->dst);
+    if (z) __atomic_store_n(&j->arrives, 1, __ATOMIC_RELEASE);
     if (j->try_rename) {
-        if (!rename(j->src, j->dst)) { __atomic_store_n(&j->done, 1, __ATOMIC_RELEASE); return NULL; }   /* same disk */
+        if (z ? !enter(AT_FDCWD, j->src, j->src, AT_FDCWD, j->dst, j->dst, j->error, sizeof j->error) : !rename(j->src, j->dst)) { __atomic_store_n(&j->done, 1, __ATOMIC_RELEASE); return NULL; }   /* same disk */
         if (errno != EXDEV) {
-            seterrno(j->error, sizeof j->error, errno);
+            if (!z) seterrno(j->error, sizeof j->error, errno);
+            j->failed = 1;
+            __atomic_store_n(&j->done, 1, __ATOMIC_RELEASE);
+            return NULL;
+        }
+        j->error[0] = 0;
+    }
+    if (z && !j->src_remote && S_ISDIR(what.st_mode)) {     /* a copy: refused before anything is written, and again as each thing is */
+        Look k;
+        look_start(&k);
+        const int h = holds_hosts(AT_FDCWD, j->src, LOOK_DEEP, 1, &k);
+        if (h) {
+            seterr(j->error, sizeof j->error, holds_said(h));
             j->failed = 1;
             __atomic_store_n(&j->done, 1, __ATOMIC_RELEASE);
             return NULL;
@@ -1489,11 +1728,17 @@ static void *job_main(void *arg) {
     pool_stop = NULL;
     int e = pool_finish(&pool, r ? (errno ? errno : EIO) : 0);   /* every worker joined before anything is removed */
     int unflushed = 0;
+    if (!e && z) {
+        Look k;
+        look_start(&k);
+        if ((j->held = arrived(AT_FDCWD, j->dst, j->dst, z - 1, &k))) e = EPERM;
+    }
     if (!e && into >= 0 && !__atomic_load_n(&j->left_out, __ATOMIC_RELAXED)) unflushed = e = flush_move(into, j);
     if (into >= 0) close(into);
     if (e) {
         struct stat st;
         if (unflushed && e != ECANCELED) lerr_set(j->error, sizeof j->error, "fs.moveNotWritten", "errno", lerr_errno(e), NULL);
+        else if (j->held) seterr(j->error, sizeof j->error, holds_said(j->held));
         else seterrno(j->error, sizeof j->error, e);
         /* no half-done copies; what this job didn't make (a name taken after it was asked for) isn't touched */
         if (j->made && rm_tree(j->dst) && !lstat(j->dst, &st)) {
@@ -1532,14 +1777,14 @@ int fsjob_start(const char *src, const char *dst, int move, char *err, size_t er
     pthread_mutex_lock(&room_mu);
     memset(j, 0, sizeof *j);
     j->used = 1;
+    pathf(j->src, sizeof j->src, "%s", src);
+    pathf(j->dst, sizeof j->dst, "%s", dst);
     pthread_mutex_unlock(&room_mu);
     j->id = next_job++;
     j->move = move;
-    pathf(j->src, sizeof j->src, "%s", src);
-    pathf(j->dst, sizeof j->dst, "%s", dst);
     /* a move inside a Cloud account or a network share is a call to its server (rclone moves the file there): the
      * rename goes to the job's thread, so the interface's never waits for it (0.8.8.7) */
-    j->try_rename = move && remote;
+    j->try_rename = move && (remote || ((S_ISDIR(st.st_mode) || S_ISLNK(st.st_mode)) && zone(dst)));       /* …and so does what arrives in ~/.config, that is looked at */
     j->check = remote;
     j->src_remote = src_remote;
     j->dst_remote = dst_remote;
@@ -1868,7 +2113,7 @@ int fstrash_restore(const char *id, char *err, size_t errlen) {
     if (!lstat(dest, &st)) { seterr(err, errlen, "fs.trashRestoreExists"); return -1; }
     const char *wait = waiting_code(dest);
     if (wait || (wait = waiting_code(id))) { seterr(err, errlen, wait); return -1; }
-    if (rename(id, dest)) { seterrno(err, errlen, errno); return -1; }
+    if (enter(AT_FDCWD, id, id, AT_FDCWD, dest, dest, err, errlen)) return -1;
     char info[PATH_MAX * 2];
     pathf(info, sizeof info, "%s/info/%s.trashinfo", dir, name);
     unlink(info);

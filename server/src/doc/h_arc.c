@@ -299,6 +299,7 @@ static void op_extract(uint32_t id, const JVal *args) {
     jb_init(&x.skips);
     const JVal *only = json_get(args, "only");
     const char *rawname = json_str(args, "rawname");
+    const int nohosts = json_bool(args, "nohosts", 0);       /* it is extracted where a browser would start what it says (js_doc.c) */
     char rawclean[256] = "data";
     if (rawname && strlen(rawname) < sizeof rawclean && !strchr(rawname, '/') && strcmp(rawname, "..") && strcmp(rawname, ".") && rawname[0])
         snprintf(rawclean, sizeof rawclean, "%s", rawname);
@@ -317,6 +318,7 @@ static void op_extract(uint32_t id, const JVal *args) {
             for (const JVal *o = only->kid; o && !hit; o = o->next) if (o->type == J_STR && arc_under(clean, o->str)) hit = 1;
             if (!hit) continue;
         }
+        if (nohosts && arc_named(clean, "NativeMessagingHosts")) { skip(&x, clean, "protected"); continue; }
         if (archive_entry_is_encrypted(e)) { skip(&x, clean, "encrypted"); continue; }
         unsigned type = archive_entry_filetype(e);
         const char *hard = archive_entry_hardlink(e);

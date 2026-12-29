@@ -134,7 +134,7 @@ int main(int argc, char **argv) {
         if (fds[0] < 0 || fds[1] < 0) { perror("open"); return 2; }
         const char *roles[] = { "file", "rw" };
         start(helper, "arc", fds, roles, 2);
-        st = call(DQ_ARC_EXTRACT, "{\"slot\":0,\"dir\":1,\"rawname\":\"raw.bin\"}", NULL, 0, 1) == DR_DONE ? 0 : 1;
+        st = call(DQ_ARC_EXTRACT, argc > 5 && !strcmp(argv[5], "nohosts") ? "{\"slot\":0,\"dir\":1,\"nohosts\":true,\"rawname\":\"raw.bin\"}" : "{\"slot\":0,\"dir\":1,\"rawname\":\"raw.bin\"}", NULL, 0, 1) == DR_DONE ? 0 : 1;
     } else if ((!strcmp(cmd, "vlist") && argc > 3) || (!strcmp(cmd, "vextract") && argc > 4)) {
         /* split archive: one fd per volume, "vols" lists their slots in order (as js_doc.c sends them) */
         int ex = !strcmp(cmd, "vextract"), first = ex ? 4 : 3, n = argc - first;
