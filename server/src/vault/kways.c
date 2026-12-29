@@ -287,6 +287,20 @@ int kways_test_wrap(KWays *k, int i, const uint8_t hs[32], const uint8_t pwkey[3
     crypto_aead_lock(w->ct, w->mac, b + BOTH_PRE + 32, w->nonce, ad, both_ad(k, &t, ad), ring, 32);
     return 0;
 }
+/* the token of a way signed again by its ring key, with another a: what the key answers no longer matches it (kways_test_wrap makes its wrap again) */
+int kways_test_sign(KWays *k, int i, const uint8_t ring[32], const uint8_t a[32]) {
+    uint8_t vk[64];
+    char id[BOTH_ID];
+    Both t;
+    KWay *w = &k->w[i];
+    both_of(w, &t);
+    both_vk(ring, vk);
+    both_id(k, id);
+    if (both_sign(&t, vk, id, 0, k->pw.salt, a) != BOTH_OK) return -1;
+    memcpy(w->check, t.check, 32);
+    memcpy(w->keep, t.keep, 32);
+    return 0;
+}
 #endif
 int kways_rotate_both(KWays *k, uint8_t ring[32], const uint8_t comp[32], const KWKeep *keep, int n, const KWPw *pw, const uint8_t pwkey[32]) {
     KWays w;

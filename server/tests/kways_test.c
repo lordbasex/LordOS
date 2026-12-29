@@ -202,6 +202,7 @@ static void forged(const KWPw *pw, const uint8_t pwkey[32], const Key *a) {
 /* A cipher like this one can be made to open with several passwords (it doesn't commit to its key), each giving another ring key: a file that somebody made
  * would try them all at once. Here the wrap is put over another ring key, which is what each of the others gives: the cipher takes it, the way doesn't, since
  * that ring key didn't make its token */
+extern int kways_test_sign(KWays *k, int i, const uint8_t ring[32], const uint8_t a[32]);
 extern int kways_test_wrap(KWays *k, int i, const uint8_t hs[32], const uint8_t pwkey[32], const uint8_t ring[32]);
 static void two_passwords(const uint8_t comp[32]) {
     static KWays k;
@@ -214,6 +215,21 @@ static void two_passwords(const uint8_t comp[32]) {
     ok(!kways_test_wrap(&k, 0, a.hs, pk, ring) && !kways_open_both(&k, 0, a.hs, pk, r) && !memcmp(r, ring, 32), "its wrap made again: the same");
     memset(r, 0x55, 32);
     ok(!kways_test_wrap(&k, 0, a.hs, pk, other) && kways_open_both(&k, 0, a.hs, pk, r) && memcmp(r, other, 32), "over another ring key: refused, and that one isn't left behind");
+}
+/* The a that the token says has to be the one of the key that opens it: everything else in this way is good, its wrap and its check included */
+static void token_of_another(const uint8_t comp[32]) {
+    static KWays k;
+    Key a = key_new(61, 0), z = key_new(62, 0);
+    uint8_t pk[32], ring[32], r[32];
+    KWPw cost;
+    KWKeep g;
+    ok(!kways_pw_new(&cost, KIB, 2, 1) && !kways_pw_key(&cost, "one", pk), "a password");
+    memset(&k, 0, sizeof k);
+    ok(!kways_rotate_both(&k, ring, comp, &a.g, 1, &cost, pk), "a block");
+    ok(!kways_test_sign(&k, 0, ring, a.g.secret) && !kways_test_wrap(&k, 0, a.hs, pk, ring) && !kways_open_both(&k, 0, a.hs, pk, r) && !memcmp(r, ring, 32), "signed again with its own a: it opens");
+    ok(!kways_test_sign(&k, 0, ring, z.g.secret) && !kways_keep(&k, 0, ring, &g) && !memcmp(g.secret, z.g.secret, 32), "with another's: the ring key did make this token");
+    memset(r, 0x55, 32);
+    ok(!kways_test_wrap(&k, 0, a.hs, pk, ring) && kways_open_both(&k, 0, a.hs, pk, r) && memcmp(r, ring, 32), "but its a isn't this key's: refused, and the ring key isn't left behind");
 }
 static void test_both(void) {
     static uint8_t b[KWAYS_BYTES], comp[32] = { 1, 2 }, comp2[32] = { 3 }, ring[32], ring0[32], r[32], c[32], pk[32], pk2[32];
@@ -351,6 +367,7 @@ static void test_both(void) {
     rules(&k, ring, comp, &pw, pk, two, &a, &other);
     forged(&pw, pk, &a);
     two_passwords(comp);
+    token_of_another(comp);
     /* garbage */
     srand(5);
     int taken = 0;
