@@ -87,6 +87,7 @@
   "hands.res.error": "錯誤",
   "hands.ap.asked": "需要核准",
   "hands.ap.yes": "你已核准",
+  "hands.ap.app": "您允許的 App",
   "hands.ap.no": "未核准",
   "hands.ap.timeout": "未及時回覆",
   "hands.ap.stopped": "等候時被停止",

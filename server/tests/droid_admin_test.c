@@ -28,6 +28,8 @@ static char said[512];                      /* the last OK/ERR line */
 static char ran[4096];                      /* every program "run", one argv a line */
 static int fail_prog;                       /* 1: the next programs exit 1 */
 static int modprobe_makes_nodes = 1;
+static int adb_rc;                          /* what lord-droid adb-on and adb-off exit with */
+static char asked_pass[300];                /* the password users_verify_requester was given (users_admin.c's own: users-admin-test) */
 
 void admin_say(const char *kind, const char *fmt, ...) {
     if (!strcmp(kind, "PROGRESS") || !strcmp(kind, "LOG")) return;
@@ -57,6 +59,15 @@ static int file_is(const char *path, const char *want) {
     return r >= (ssize_t)strlen(want) && !memcmp(b, want, strlen(want));
 }
 
+int users_verify_requester(const AdminReq *r, const char *pass, const char *what) {
+    (void)r;
+    snprintf(asked_pass, sizeof asked_pass, "%s", pass);
+    if (strcmp(what, "android-adb")) return 0;
+    if (!strcmp(pass, "right one")) return 1;
+    admin_say("ERR", "users.wrongPassword");
+    return 0;
+}
+
 static char child_at_stop;                   /* the child's cgroup.freeze when the fake lord-droid stop ran */
 int admin_run(const char *const argv[]) {
     size_t o = strlen(ran);
@@ -67,6 +78,7 @@ int admin_run(const char *const argv[]) {
     if (!strcmp(p, DROIDA_MODPROBE) && modprobe_makes_nodes && !strcmp(argv[1], "binder_linux")) {
         put(D "/dev/binder", "", 0, 0600); put(D "/dev/hwbinder", "", 0, 0600); put(D "/dev/vndbinder", "", 0, 0600);
     }
+    if (!strcmp(p, DROIDA_PROG) && !strncmp(argv[1], "adb-", 4)) return adb_rc;
     if (!strcmp(p, DROIDA_PROG) && !strcmp(argv[1], "start")) {          /* lord-droid's cgroups: the unit, Android's child */
         mkdir(D "/cgroup/lordos-android-1000.service", 0755);
         mkdir(D "/cgroup/lordos-android-1000.service/android", 0755);
@@ -124,6 +136,15 @@ static char *slurp(const char *p, size_t *n) {
 
 extern void (*droida_test_after_copy)(void);
 extern int droida_test_app_secs;
+extern const char *droida_test_app_ready;
+/* seconds since the program made its "ready" file: the limit starts there, so how long the machine took to start it isn't
+ * measured */
+static double since_ready(const char *f) {
+    struct stat st;
+    struct timespec t;
+    clock_gettime(CLOCK_REALTIME, &t);
+    return stat(f, &st) ? 1e9 : (double)(t.tv_sec - st.st_mtim.tv_sec) + (double)(t.tv_nsec - st.st_mtim.tv_nsec) / 1e9;
+}
 static const char *tamper_path;
 static void tamper(void) {
     int fd = open(tamper_path, O_WRONLY);
@@ -346,6 +367,31 @@ int main(void) {
     /* ---- net=on|starting|off: whether Android has its network; exactly those words ---- */
     {
         char nt[16];
+        char vt[24];
+        static const char *const vok[] = { "on", "moving 0", "moving 7", "moving 42", "off choice", "off firstboot", "off limit", "off refused", "off mapfail",
+                                           "off space", "off move", "off lost", "off gone", NULL };
+        static const char *const vno[] = { "", "ON", "on ", "off", "moving ", "moving 07", "moving 100", "moving 4x", "off  lost", "off lost forever and ever and ever", NULL };
+        for (int i = 0; vok[i]; i++) {
+            char b[96];
+            int bn = snprintf(b, sizeof b, "pid=9\nvolume=%s\nnet=on\n", vok[i]);
+            CHECK(!strcmp(droida_volume_parse(b, (size_t)bn, vt), vok[i]), vok[i]);
+        }
+        for (int i = 0; vno[i]; i++) {
+            char b[96];
+            int bn = snprintf(b, sizeof b, "volume=%s\n", vno[i]);
+            CHECK(!droida_volume_parse(b, (size_t)bn, vt)[0], vno[i]);
+        }
+        CHECK(!droida_volume_parse("shared=on\n", 10, vt)[0] && !droida_volume_parse(NULL, 0, vt)[0], "no volume line");
+        CHECK(droida_volume_path("/home/a", "/home/a/Android/Download") && droida_volume_path("/home/a", "/home/a/Android/DCIM"), "a save folder");
+        CHECK(!droida_volume_path("/home/a", "/home/a/Android") && !droida_volume_path("/home/a", "/home/a/Android/Download/x") &&
+              !droida_volume_path("/home/a", "/home/ab/Android/Download") && !droida_volume_path("/home/a", "/home/a/Android/Received") &&
+              !droida_volume_path("", "/Android/Download") && !droida_volume_path(NULL, "/x"), "not one");
+        CHECK(droida_volume_held("on", 0) && droida_volume_held("moving 0", 0) && droida_volume_held("moving 99", 0) && droida_volume_held("", 1), "held while on, during the move and before the state says");
+        CHECK(!droida_volume_held("", 0) && !droida_volume_held("off choice", 1) && !droida_volume_held("off lost", 1), "not held when off");
+        DroidaStart vs;
+        /* the volume is root's saved choice (android-volume), never an argument, in any position */
+        static const char *const vargs[] = { "volume=on", "volume=on gpu=renderD128 tz=UTC locale=es-AR", "tz=UTC volume=on", "volume=off", "volume", "volume=/etc", NULL };
+        for (int i = 0; vargs[i]; i++) CHECK(droida_start_parse(vargs[i], strlen(vargs[i]), &vs) < 0 && !vs.volume && !vs.render[0] && !vs.tz[0], "'%s' refused", vargs[i]);
         CHECK(!strcmp(droida_net_parse("pid=9\nnet=on\nshared=on\n", 23, nt), "on"), "net on");
         CHECK(!strcmp(droida_net_parse("net=starting\n", 13, nt), "starting"), "net starting");
         CHECK(!strcmp(droida_net_parse("pid=9\nnet=off", 13, nt), "off"), "net off, no final newline");
@@ -689,6 +735,69 @@ int main(void) {
         droid_act_mic(&me, no_mic[i], strlen(no_mic[i]));
         CHECK(said_is("ERR admin.invalidArgument") && !ran[0], "mic '%s' runs nothing", no_mic[i]);
     }
+    /* ---- debugging with adb (2026-12-25): the password, a running and ready Android, nothing saved ---- */
+    {
+        const char *pw;
+        size_t pn;
+        CHECK(droida_adb_arg("off", 3, &pw, &pn) == 0 && droida_adb_arg("on\na b", 6, &pw, &pn) == 1 && pn == 3 && !memcmp(pw, "a b", 3), "adb argument");
+        static const char *const no_adb[] = { "", "on", "on\n", "On\nx", "off\n", "on\nx\n", "on\nx\ny", "on x", "1", NULL };
+        for (int i = 0; no_adb[i]; i++) {
+            clear();
+            asked_pass[0] = 0;
+            droid_act_adb(&me, no_adb[i], strlen(no_adb[i]));
+            CHECK(said_is("ERR admin.invalidArgument") && !ran[0] && !asked_pass[0], "adb '%s' runs nothing: %s", no_adb[i], said);
+        }
+        char big[300];
+        memset(big, 'x', sizeof big);
+        memcpy(big, "on\n", 3);
+        CHECK(droida_adb_arg(big, 3 + 256, &pw, &pn) == 1 && droida_adb_arg(big, 3 + 257, &pw, &pn) < 0 && droida_adb_arg("on\na\0b", 6, &pw, &pn) < 0, "adb password length, no NUL");
+        clear();
+        droid_act_adb(&me, "on\nright one", 12);
+        CHECK(said_is("ERR android.adbFailed") && !ran[0], "a lord-droid without the word adb: %s", said);
+        static const char caps[] = "#!/bin/sh\n#lord-droid-caps: microg adb\n";
+        put(DROIDA_PROG, caps, sizeof caps - 1, 0755);
+        asked_pass[0] = 0;
+        sh("mkdir -p " D "/run/1000 && rm -f " D "/run/1000/state && printf 'pid=9\\nlauncher_s=-1.00\\n' > " D "/run/1000/state");
+        clear();
+        droid_act_adb(&me, "on\nright one", 12);
+        CHECK(said_is("ERR android.notRunning") && !ran[0] && !asked_pass[0], "still starting: no attempt is counted: %s", said);
+        sh("printf 'pid=9\\nlauncher_s=12.50\\n' > " D "/run/1000/state");
+        clear();
+        droid_act_adb(&me, "on\nwrong", 8);
+        CHECK(said_is("ERR users.wrongPassword") && !ran[0] && !strcmp(asked_pass, "wrong"), "wrong password runs nothing: %s", said);
+        clear();
+        droid_act_adb(&me, "on\nright one", 12);
+        CHECK(said_is("OK android.adbOn") && !strcmp(ran, DROIDA_PROG " adb-on 1000\n"), "adb on: %s %s", said, ran);
+        CHECK(!strstr(ran, "right"), "the password is no argument of a program");
+        static const struct { int rc; const char *on, *off; } rcs[] = { { 1, "ERR android.adbFailed", "ERR android.adbOffFailed" }, { 3, "ERR android.adbRefused", "ERR android.adbRefused" }, { 5, "ERR android.notRunning", "ERR android.notRunning" } };
+        for (int i = 0; i < 3; i++) {
+            adb_rc = rcs[i].rc;
+            clear(); droid_act_adb(&me, "on\nright one", 12); CHECK(said_is(rcs[i].on), "adb-on exits %d: %s", adb_rc, said);
+            clear(); droid_act_adb(&me, "off", 3); CHECK(said_is(rcs[i].off), "adb-off exits %d: %s", adb_rc, said);
+        }
+        adb_rc = 0;
+        clear();
+        asked_pass[0] = 0;
+        droid_act_adb(&me, "off", 3);
+        CHECK(said_is("OK android.adbOff") && !strcmp(ran, DROIDA_PROG " adb-off 1000\n") && !asked_pass[0], "adb off needs no password: %s", ran);
+        put(D "/cgroup/lordos-android-1000.service/android/cgroup.freeze", "1\n", 2, 0644);
+        clear();
+        droid_act_adb(&me, "on\nright one", 12);
+        CHECK(said_is("ERR android.notRunning") && !ran[0], "paused: not on: %s", said);
+        clear();
+        droid_act_adb(&me, "off", 3);
+        CHECK(said_is("OK android.adbOff") && ran[0], "paused: off all the same");
+        put(D "/cgroup/lordos-android-1000.service/android/cgroup.freeze", "0\n", 2, 0644);
+        clear();
+        droid_act_adb(&nobody, "on\nright one", 12);
+        CHECK(said_is("ERR android.badPerson") && !ran[0], "adb uid range");
+        CHECK(droida_adb_parse("pid=9\nadb=on\n", 13) && !droida_adb_parse("adb=off\n", 8) && !droida_adb_parse("adb=one\n", 8) && !droida_adb_parse("xadb=on\n", 8) && !droida_adb_parse("", 0), "the state's adb=");
+        CHECK(!droida_adb(1000), "off in the state file");
+        sh("printf 'pid=9\\nadb=on\\n' > " D "/run/1000/state");
+        CHECK(droida_adb(1000) && access(D "/var/android/.1000.adb", F_OK), "on in the state file, saved nowhere");
+        sh("rm -rf " D "/run/1000");
+        put(DROIDA_PROG, "#!/bin/sh\n", 10, 0755);
+    }
     clear();
     droid_act_mic(&nobody, "on", 2);
     CHECK(said_is("ERR android.badPerson") && !ran[0], "mic uid range");
@@ -721,6 +830,99 @@ int main(void) {
     clear();
     droid_act_mic(&me, "off", 3);
     CHECK(said_is("OK android.micOff") && droida_mic(1000) == 0, "mic off");
+
+    /* ---- the volume (2026-12-25): on by default, the person's "off" kept root-side and read by android-start itself ---- */
+    char vn[32];
+    CHECK(droida_volume_off_name(1000, vn, sizeof vn) == 0 && !strcmp(vn, ".1000.volume-off") && droida_volume_off_name(999, vn, sizeof vn) < 0, "volume name and uid range");
+    CHECK(droida_volume_wanted(1000) == 1, "the volume is on by default");
+    clear();
+    droid_act_start(&me, "", 0);
+    CHECK(said_is("OK android.started") && !strstr(ran, "--volume"), "a lord-droid without the word never gets --volume: %s", ran);
+    droid_act_stop(&me, "", 0);
+    put(DROIDA_PROG, "#!/bin/sh\nlord-droid-caps: volume\n", 34, 0755);
+    clear();
+    droid_act_start(&me, "", 0);
+    CHECK(said_is("OK android.started") && strstr(ran, DROIDA_PROG " start --multiwin --volume 1000\n"), "by default: --volume: %s", ran);
+    clear();
+    droid_act_volume(&me, "off", 3);
+    CHECK(said_is("OK android.volumeOff") && !ran[0] && !droida_volume_wanted(1000), "off while it runs: saved, nothing run (the next start's): %s", said);
+    droid_act_stop(&me, "", 0);
+    {
+        struct stat vst;
+        CHECK(!lstat(D "/var/android/.1000.volume-off", &vst) && S_ISREG(vst.st_mode) && (vst.st_mode & 07777) == 0640 &&
+              vst.st_uid == getuid() && vst.st_gid == me.gid, "the record is root's 0640, the person's group");
+    }
+    CHECK(droida_volume_wanted(1001) == 1, "one person's off is not another's");
+    clear();
+    droid_act_start(&me, "volume=on", 9);
+    CHECK(said_is("ERR admin.invalidArgument") && !ran[0], "an argument can't turn it back on: %s", said);
+    clear();
+    droid_act_start(&me, "", 0);
+    CHECK(said_is("OK android.started") && !strstr(ran, "--volume"), "off: no --volume: %s", ran);
+    droid_act_stop(&me, "", 0);
+    static const char *const no_vol[] = { "", "1", "On", "on 1000", "off ", "volume=on", NULL };
+    for (int i = 0; no_vol[i]; i++) {
+        clear();
+        droid_act_volume(&me, no_vol[i], strlen(no_vol[i]));
+        CHECK(said_is("ERR admin.invalidArgument") && !ran[0] && !droida_volume_wanted(1000), "volume '%s' refused, still off", no_vol[i]);
+    }
+    clear();
+    droid_act_volume(&nobody, "off", 3);
+    CHECK(said_is("ERR android.badPerson") && !exists(D "/var/android/.0.volume-off"), "volume uid range");
+    /* fail closed: a record that isn't as root writes it is an "off"; a link is never followed */
+    put(D "/var/android/.1000.volume-off", "0\n", 2, 0640);
+    CHECK(!droida_volume_wanted(1000), "other content: off");
+    put(D "/var/android/.1000.volume-off", "1\n", 2, 0666);
+    CHECK(!droida_volume_wanted(1000), "writable by others: off");
+    unlink(D "/var/android/.1000.volume-off");
+    snprintf(p, sizeof p, "%s/" D "/outside/none", cwd);
+    symlink(p, D "/var/android/.1000.volume-off");
+    CHECK(!droida_volume_wanted(1000), "a link: off");
+    clear();
+    droid_act_volume(&me, "on", 2);
+    CHECK(said_is("OK android.volumeOn") && droida_volume_wanted(1000) && !exists(D "/var/android/.1000.volume-off"), "on: the record goes: %s", said);
+    put(DROIDA_PROG, "#!/bin/sh\n", 10, 0755);
+
+    /* ---- X19: the camera (android-camera lend|return): only the running Android's own launcher, only two words ---- */
+    CHECK(droida_camera_arg("lend", 4) == 1 && droida_camera_arg("return", 6) == 0, "camera words");
+    static const char *const no_cam[] = { "", "on", "off", "Lend", "lend ", " lend", "lend\n", "lend 1000", "lend /dev/video0", "return /dev/video0",
+        "1000 lend", "--uid 0 lend", "/dev/video0", "lendreturn", "return\tx", NULL };
+    for (int i = 0; no_cam[i]; i++) {
+        clear();
+        droid_act_camera(&me, no_cam[i], strlen(no_cam[i]));
+        CHECK(droida_camera_arg(no_cam[i], strlen(no_cam[i])) < 0 && said_is("ERR admin.invalidArgument") && !ran[0], "camera '%s' runs nothing", no_cam[i]);
+    }
+    CHECK(droida_camera_arg("lend\0x", 6) < 0 && droida_camera_arg(NULL, 0) < 0, "camera: a NUL inside, no argument: refused");
+    clear();
+    droid_act_camera(&me, "lend", 4);
+    CHECK(said_is("ERR android.notRunning") && !ran[0], "camera lend while stopped: %s", said);
+    droid_act_start(&me, "", 0);
+    clear();
+    droid_act_camera(&me, "lend", 4);
+    CHECK(said_is("OK android.cameraLent") && !strcmp(ran, DROIDA_PROG " camera 1000 lend\n"), "lend: this person's Android, and nothing else on the command line: %s", ran);
+    clear();
+    droid_act_camera(&me, "return", 6);
+    CHECK(said_is("OK android.cameraReturned") && !strcmp(ran, DROIDA_PROG " camera 1000 return\n"), "return: %s", ran);
+    clear();
+    droid_act_camera(&nobody, "lend", 4);
+    CHECK(said_is("ERR android.badPerson") && !ran[0], "camera uid range");
+    chmod(DROIDA_PROG, 0775);
+    clear();
+    droid_act_camera(&me, "lend", 4);
+    CHECK(said_is("ERR android.cameraFailed") && !ran[0], "a launcher that isn't root's alone is never run: %s", said);
+    chmod(DROIDA_PROG, 0755);
+    droid_act_freeze(&me, "on", 2);
+    clear();
+    droid_act_camera(&me, "lend", 4);
+    CHECK(said_is("ERR android.cameraFailed") && !ran[0], "nothing is lent to a paused Android: %s", said);
+    clear();
+    droid_act_camera(&me, "return", 6);
+    CHECK(said_is("OK android.cameraReturned"), "but it is taken back from one: %s", said);
+    droid_act_freeze(&me, "off", 3);
+    droid_act_stop(&me, "", 0);
+    sh("mkdir -p " D "/cap && printf 'usage\nlord-droid-caps: microg camera app-stop\n' > " D "/cap/cam && printf 'lord-droid: lend camera failed\n' > " D "/cap/cam6 && "
+       "printf 'lord-droid-caps: microg cameras xcamera\n' > " D "/cap/camno");
+    CHECK(droida_prog_camera(D "/cap/cam") && droida_prog_camera(D "/cap/cam6") && !droida_prog_camera(D "/cap/camno") && !droida_prog_camera(D "/cap/nothere"), "which lord-droid has the command");
 
     /* ---- M7: microG, the choice saved root-side and read by android-start itself ---- */
     char mgn[32];
@@ -877,13 +1079,19 @@ int main(void) {
     /* M7: the choice is cleared even when the stop fails (it goes first) */
     sh("mkdir -p " D "/var/android/1000/data");
     droid_act_microg(&me, "on", 2);
+    droid_act_volume(&me, "off", 3);
     mkdir(D "/cgroup/lordos-android-1000.service", 0755);
     clear();
     fail_prog = 1;
     droid_act_remove(&me, "data", 4);
     fail_prog = 0;
+    CHECK(!droida_volume_wanted(1000), "a failed removal never turns the volume back on");
     CHECK(said_is("ERR android.stopFailed") && droida_microg(1000) == 0 && droida_mic(1000) == 0, "a failed stop still clears microG and the microphone: %s", said);
     sh("rm -rf " D "/cgroup/lordos-android-1000.service");
+    clear();
+    droid_act_remove(&me, "data", 4);
+    CHECK(said_is("OK android.removed") && !droida_volume_wanted(1000), "a removal that finished keeps the person's off too: %s", said);
+    droid_act_volume(&me, "off", 3);
 
     /* an account removed, or its uid used again: the microG choice, Android and its data go (droid_user_gone) */
     sh("mkdir -p " D "/var/android/1000/data/app " D "/var/android/1001/data");
@@ -895,7 +1103,7 @@ int main(void) {
     symlink(p, D "/var/android/1000/data/link");
     clear();
     CHECK(droid_user_gone(1000) == 0, "user gone");
-    CHECK(droida_microg(1000) == 0 && droida_mic(1000) == 0 && !exists(D "/var/android/1000"), "choices and data gone (the lock file is kept)");
+    CHECK(droida_microg(1000) == 0 && droida_mic(1000) == 0 && droida_volume_wanted(1000) && !exists(D "/var/android/1000"), "choices and data gone (the lock file is kept)");
     CHECK(strstr(ran, DROIDA_PROG " stop 1000\n") != NULL, "Android stopped first: %s", ran);
     CHECK(exists(D "/outside/keep2") && exists(D "/var/android/1001/data"), "a link not followed, another person's data kept");
     CHECK(droid_user_gone(999) == 0 && droid_user_gone(0) == 0, "not a person's uid: nothing");
@@ -945,6 +1153,48 @@ int main(void) {
           "start sweeps first, then starts: %s / %s", said, ran);
     droid_act_stop(&me, "", 0);
     sh("rm -rf " D "/cgroup/lordos-android-1000.service");
+    /* the microphone with a marker pending: the sweep first, then the choice; "off" never waits for it */
+    put(D "/var/android/.1000.leftover", "", 0, 0600);
+    sh("mkdir -p " D "/var/android/1000/data/app");
+    clear();
+    droid_act_mic(&me, "on", 2);
+    CHECK(said_is("OK android.micOn") && droida_leftover(1000) == 0 && !exists(D "/var/android/1000") && droida_mic(1000) == 1, "mic on sweeps first, then saves: %s", said);
+    droid_act_mic(&me, "off", 3);
+    sh("mkdir -p " D "/var/android/1000/data/app " D "/cgroup/lordos-android-1000.service");
+    put(D "/var/android/.1000.leftover", "", 0, 0600);
+    clear();
+    fail_prog = 1;
+    droid_act_mic(&me, "on", 2);
+    CHECK(said_is("ERR android.leftovers") && droida_mic(1000) == 0 && !strstr(ran, "mic-on"), "mic on refused while the sweep fails, nothing applied: %s / %s", said, ran);
+    fail_prog = 0;
+    clear();
+    droid_act_mic(&me, "off", 3);
+    CHECK(said_is("OK android.micOff") && strstr(ran, "mic-off") && droida_leftover(1000) == 1, "mic off works with the marker there: %s / %s", said, ran);
+    sh("rm -rf " D "/cgroup/lordos-android-1000.service " D "/var/android/.1000.leftover " D "/var/android/1000");
+    /* the volume's switch with a marker pending: the sweep first, or the next start's would take the new person's "off" with it */
+    put(DROIDA_PROG, "#!/bin/sh\nlord-droid-caps: volume\n", 34, 0755);
+    put(D "/var/android/.1000.leftover", "", 0, 0600);
+    sh("mkdir -p " D "/var/android/1000/data/app");
+    clear();
+    droid_act_volume(&me, "off", 3);
+    CHECK(said_is("OK android.volumeOff") && droida_leftover(1000) == 0 && !exists(D "/var/android/1000") && !droida_volume_wanted(1000), "volume off sweeps first, then saves: %s", said);
+    clear();
+    droid_act_start(&me, "", 0);
+    CHECK(said_is("OK android.started") && !strstr(ran, "--volume") && !droida_volume_wanted(1000), "the off survives the next start: %s", ran);
+    droid_act_stop(&me, "", 0);
+    droid_act_volume(&me, "on", 2);
+    sh("rm -rf " D "/cgroup/lordos-android-1000.service && mkdir -p " D "/var/android/1000/data/app " D "/cgroup/lordos-android-1000.service");
+    put(D "/var/android/.1000.leftover", "", 0, 0600);
+    clear();
+    fail_prog = 1;                                  /* the old Android won't stop: nothing is saved, and it isn't said to be */
+    droid_act_volume(&me, "off", 3);
+    CHECK(said_is("ERR android.leftovers") && droida_leftover(1000) == 1 && !exists(D "/var/android/.1000.volume-off"), "volume off refused while the sweep fails: %s", said);
+    droid_act_start(&me, "", 0);
+    fail_prog = 0;
+    CHECK(said_is("ERR android.leftovers") && !strstr(ran, "--volume"), "and nothing starts with it: %s", said);
+    sh("rm -rf " D "/cgroup/lordos-android-1000.service " D "/var/android/.1000.leftover " D "/var/android/1000");
+    put(DROIDA_PROG, "#!/bin/sh\n", 10, 0755);
+
     put(D "/var/android/.1001.leftover", "", 0, 0600);
     CHECK(droida_leftover(1001) == 1 && droida_leftover(1000) == 0, "one uid's marker isn't another's");
     unlink(D "/var/android/.1001.leftover");
@@ -1296,28 +1546,26 @@ int main(void) {
          * answer is "not confirmed" (Android may have it) */
         {
             char sc[1200];
-            snprintf(sc, sizeof sc, "#!/bin/sh\ntrap 'echo term > %s/" D "/droid.term; exit 4' TERM\ncat > /dev/null\nsleep 30 &\nwait $!\n", cwd);
+            snprintf(sc, sizeof sc, "#!/bin/sh\ntrap 'echo term > %s/" D "/droid.term; exit 4' TERM\ncat > /dev/null\n: > %s/" D "/droid.ready\nsleep 30 &\nwait $!\n", cwd, cwd);
             put(DROIDA_PROG, sc, strlen(sc), 0755);
             unlink(D "/droid.term");
             put(ap, APK, sizeof APK - 1, 0600);
             droida_test_app_secs = 1;
-            struct timespec t0, t1;
-            clock_gettime(CLOCK_MONOTONIC, &t0);
+            droida_test_app_ready = D "/droid.ready";
+            unlink(D "/droid.ready");
             RUN_INSTALL(arg);
-            clock_gettime(CLOCK_MONOTONIC, &t1);
-            droida_test_app_secs = 0;
+            double took = since_ready(D "/droid.ready");
             CHECK(said_is("ERR android.installUnconfirmed"), "out of time: unconfirmed: %s", said);
             CHECK(exists(D "/droid.term"), "out of time: lord-droid got SIGTERM (its handler ran)");
-            CHECK(t1.tv_sec - t0.tv_sec < 4, "out of time: no wait for the SIGKILL once it ended (%ld s)", (long)(t1.tv_sec - t0.tv_sec));
-            snprintf(sc, sizeof sc, "#!/bin/sh\ntrap '' TERM\ncat > /dev/null\nsleep 30\n");
+            CHECK(took >= 0.99 && took < 5.5, "out of time: the whole limit, and no wait for the SIGKILL once it ended (%.2f s)", took);
+            snprintf(sc, sizeof sc, "#!/bin/sh\ntrap '' TERM\ncat > /dev/null\n: > %s/" D "/droid.ready\nsleep 30\n", cwd);
             put(DROIDA_PROG, sc, strlen(sc), 0755);
-            droida_test_app_secs = 1;
-            clock_gettime(CLOCK_MONOTONIC, &t0);
+            unlink(D "/droid.ready");
             RUN_INSTALL(arg);
-            clock_gettime(CLOCK_MONOTONIC, &t1);
+            took = since_ready(D "/droid.ready");
             droida_test_app_secs = 0;
-            CHECK(said_is("ERR android.installUnconfirmed") && t1.tv_sec - t0.tv_sec < 12, "out of time, SIGTERM ignored: SIGKILL after the wait: %s (%ld s)",
-                  said, (long)(t1.tv_sec - t0.tv_sec));
+            droida_test_app_ready = NULL;
+            CHECK(said_is("ERR android.installUnconfirmed") && took >= 5.9 && took < 25, "out of time, SIGTERM ignored: SIGKILL after the wait: %s (%.2f s)", said, took);
             app_setup(cwd);
             fdroid_says(pl, "0\n");
         }

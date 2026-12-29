@@ -10,6 +10,30 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Added
+
+- **Safes grow with what they hold, and can be made smaller or rescued** (docs/ENCRYPTED-DISKS.md). In 0.8.10.5-beta a safe's file has its whole maximum length from the start,
+  and on FAT32 and exFAT, as most USB sticks come, it also takes all of that space.
+  - **Growing and Make It Smaller are built and turned off.** Until the forty power cuts by hand of docs/ENCRYPTED-DISKS.md 18.10 are done, a new safe is made as in 0.8.10.5-beta, with its whole length from the start, and
+    Make It Smaller is neither shown nor accepted (`SAFE_GROWS` in `server/src/safe/safe.h`, the only switch). A safe that grows and was made by a test build still opens, grows and closes. What is on for every safe: closing when its stick
+    is pulled out, leaving a damaged one alone, and copying its files out. What follows says how each works when it is on.
+  - **The file is as small as what it holds, and grows.** Until now a safe of up to 100 GB was a file 100 GB long with holes, and any program that doesn't know about them
+    copied, or uploaded, all of it. A new one is a few hundred MB long and gets longer while it is filled, up to the maximum chosen, on any disk, also on exFAT and FAT32. Nothing asks for the password
+    again, and it is still LUKS2 with ext4, which any Linux opens. A program that writes faster than it grows waits a moment and gets no error; Files asks for the room before it copies (on a stick, for a first piece of it). What it had
+    ahead when it closes stays in it, a few hundred MB, and never more than an eighth of what it holds once that is more. The safes there are go on opening as they are.
+    When closing leaves a large free end (a gigabyte, and a fifth of its file) that is said once for that safe, with how much it is and a button for Make It Smaller. When programs wait because its file is being
+    made longer, which on a slow stick takes seconds, the desktop goes on and says so ("Making room in …"). On exFAT, FAT32 and NTFS every byte is written twice as it grows, so filling it takes about twice as long as filling the stick.
+    If the disk it is on has errors, or a stick is pulled out while it grows, that is said as errors of the disk and not as a lack of space, and a copy or Make It Smaller that was waiting for room ends
+    at once. A kernel too old to hold back who writes (before 6.2) may stop a large copy into a safe on a stick with "no space": that is said once, when the safe opens there.
+    For the power cuts by hand (`tests/powercut/`), a virtual stick that loses what it wasn't told to flush, and a script that starts again after a stop that was cut short.
+  - **A stick pulled out with a safe open on it:** the safe closes by itself, so its key doesn't stay in memory, and a program that was writing in it isn't held back by the limit on what waits. A notice says which safe it was. With a file open it stays open and that is said once.
+  - **A damaged safe is left alone:** what a check can't repair without losing something isn't repaired, and later openings don't change a byte of it.
+  - **Its files can be copied out** when a check can't repair it: after that answer, "Rescue Its Files…" asks where to and copies them to a new folder, without opening or mounting the safe, and without changing it. They aren't encrypted there, and
+    the screen says so, with how many came out, how many things couldn't be read, and that some may be damaged without a sign. Cancel deletes what it had copied; whatever else ends it, what was saved stays and is told, at the next sign-in too, with
+    a button to delete it. Never into a safe or a folder shared on the network; into a Cloud folder only after a yes. A program with none of root's powers does the reading (docs/ENCRYPTED-DISKS.md 6.3).
+  - **Make It Smaller,** in the menu of a closed safe: a new one beside it with the same password and keys, as long as what it holds, and every file compared. The old one is only read, and
+    only the person deletes it. Cancel, a sleep or a sign-out stops it at any moment, and nothing half made is left.
+
 ### Fixed
 
 - **Passwords opened twice while it was starting is one window.** Opening it again before its window was there, as two files at once do, started
@@ -27,6 +51,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **Passwords: the wrong security key no longer loses a try of its PIN.** In a vault that opens with a key and its PIN, plugging in another
   key sent it that PIN. The key took it for a wrong one of its own and used up one of its eight tries. Now the key is asked first
   whether it is this vault's, which needs no touch and no PIN, and if it isn't it is never given the PIN.
+- **Passwords says why a PIN isn't taken by a security key that has none.** It said "Wrong PIN."; now it says that the key has no PIN yet.
+- **A PIN typed for a security key that has none is no longer ignored when a safe is made or a key is added.** The safe was made, and the key opened it with a touch alone, without a word: whoever had typed a PIN could think
+  that it was asked for. Now nothing is made, and LordOS says that the key has no PIN yet: leave it empty, or set a PIN on the key first. A key that can't say what it is gives an error instead of
+  being taken for one without a PIN. Safes that are there open as before; to have the PIN asked for, set one on the key, add the key again and remove the old one.
+- **Two programs that change how a safe opens at the same time no longer undo each other's work.** Adding a way takes a second or more, and a way that another program (another session, or
+  `cryptsetup`) added to the same safe meanwhile could be lost, or the new one could, while both had said that all went well; the recovery key still opened it. Now the file is locked while it is changed, the header is
+  looked at again right before each write, and a new way is read once more before anything is removed. If another program has it, nothing is changed and LordOS says "Another program is using the file."
+  Tests: `luks2-test` (each step of a change with another program in it), `safe-srv-test`.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
   open files 0.3 s after any program opens or closes one, and every 3 s while it is in use, a video call for example. It did so on the thread that
   draws: 26 ms each time on a fast desktop with some 800 processes. It has a thread of its own now; what the indicator shows is the
@@ -155,6 +187,81 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     `compositor.log`.
   - **Tests:** `build/droidlink-test` (each limit refuses on its own) and `tests/droidlink_headless.sh` (a real lord-server,
     asked as Android does and as an ordinary program does).
+- **What Android apps save goes to `~/Android`: the same files, not copies.** A picture saved in WhatsApp or a browser's download was
+  only in Android's private storage. Now Android's Download, Pictures, DCIM, Movies, Music, Documents and Recordings folders *are*
+  `~/Android/Download`, `~/Android/Pictures`…, as a volume mounted in a container: what one side saves, renames or deletes, the other sees.
+  - **The files Android already had are moved there** before its next start, while it is stopped: none is replaced (a clash becomes
+    "name (2)"), the dates stay, and each original is deleted only once the new one is on the disk. A stop or a power cut in the middle
+    loses nothing: the next start goes on. An app opened meanwhile waits, and Settings says how far it is.
+  - **Never shared:** Android's `Android` folder, with each app's own data (WhatsApp's chats and backups), nor anything else of the home folder.
+  - **What Android apps can read** doesn't grow: one allowed to see files already read the whole of `~/Android`. What is new is that apps
+    save there, and find it at the usual paths.
+  - **A switch** in Settings → Android → Shared folder, on by default, for the next start. Off, nothing is moved back, deleted or copied:
+    what is in `~/Android` stays, Android shows it in its LordOS folder, and new files stay in Android's own storage. Settings says so.
+    The choice is the person's, never an AI agent's, and root keeps it: `android-volume on|off` writes or removes
+    `/var/lib/lordos/android/.<uid>.volume-off`, `android-start` reads it itself and takes no word for it, and a record that isn't as
+    root writes it counts as off. Removing Android, or its data, keeps the person's "off": it says where their files go, and isn't
+    Android's data. Removing the account clears it. What an earlier account with the same uid left is swept before the choice is
+    saved, never with it; the microphone's switch now does the same when it is turned on.
+  - **When it can't be** (an encrypted or network home folder that Linux can't lend this way, no room for the move, one of the folders is a
+    link…), apps save in Android as before, and a notice and Settings say why.
+  - **Removing Android never deletes `~/Android`.** The question now adds that what is only in Android's own storage is deleted.
+  - While Android runs, and during the move, Files doesn't rename, move or delete one of those seven folders (their contents, freely),
+    and says why: "Android is using this folder. Stop Android to rename, move or delete it".
+  - **An account whose main group other accounts have too** has `~/Android` as well, which until now it didn't, with a reason that
+    wasn't the real one. Android never gives that group to a file.
+  - **If Android restarts its own services** while it runs, the folders are bound again by themselves, without stopping it.
+  - **Limit:** Android's file picker shows a file added from LordOS at once; galleries and the photo picker, after Android's next start.
+  - It needs a `lordos-bridge-android` that can (its `volume` word), not published yet; with an older one nothing changes. Tests:
+    `build/droid-admin-test`, `build/fsops-test`, `tests/android_sys_model_test.mjs`, `tests/android_volume_hands_scene.mjs`,
+    `tests/android_remove_scene.mjs`.
+- **Debugging Android with adb** (docs/ANDROID-ADB.md; needs a newer lordos-bridge-android). Settings → Android → Debugging (adb)
+  lets the person use Debian's `adb` with LordOS's Android from a terminal: `adb install app.apk`, `logcat`, `shell`, `push`, `pull`.
+  - **Off by default.** It asks for the login password, which root checks with the usual limit on wrong attempts, and isn't
+    remembered: it is off again when Android stops and at sign-out. It stays on while the screen is locked. The `adb` package is
+    installed the first time. The menu bar's Android item says it is on and turns it off.
+  - **Only inside this computer:** no TCP port, no vsock, nothing for the network or the firewall. adb goes through a unix
+    socket that lord-droid opens only while it is on, for this person's own programs: other accounts, Flatpak and isolated apps
+    are refused, and so is an ordinary adb server on port 5037, which other accounts could use. `adb forward`, and
+    `adb reverse` of a TCP port, are refused: they would open ports.
+  - **Android still asks for a key** (`ro.adb.secure=1`): the person's public key is authorised while it is on and deleted
+    afterwards. Never adb root.
+  - **Not for Hands or Alma,** at any level. But while it is on, any program running with the person's account can use it, an AI agent
+    with a terminal included, and Hands doesn't ask, stop or log that. The switch says so.
+  - **Turning it off** ends the connections and every program adb left running in Android, then checks. If something couldn't be ended, it
+    says so. What was installed or changed stays.
+- **Hands: Android apps, one by one, at "Ask me" and at "Full control".** Settings → Artificial intelligence → Hands has a new switch for Claude Code and
+  another for other programs, "Use Android apps", off at first and changed with the password. With it on, the first time an agent
+  acts in an Android app LordOS asks: "Let Claude Code use WhatsApp?", with a picture of the window and a ring where the click lands: Not now, While it's open, or Always for this app.
+  - At "Ask me", each click, key and text then asks for itself, unless the person unticks that. Apps that run commands or install apps always ask.
+  - At "Full control" the agent asks once for each app, with the same three answers. After the yes it asks for nothing in that app.
+  - A yes is for what the person saw: if the window changed before the click (a chat list that sorted itself again), nothing is pressed and the agent has to ask again.
+  - **Stricter than before:** at "Ask me", clicks, scrolls and hovers in an Android window used to go without a question; now they need the
+    switch and the person's yes. At the level below they are refused. "Full control" went without the switch and without a question: now it needs the switch, and a yes for each app.
+  - At every level, also full control, an agent can no longer act in a window of Android's own Settings, permission, install or system screens, or
+    drag into or out of an Android window.
+  - LordOS can't see inside an Android app: password fields and secure screens are not told apart (docs/HANDS.md "Android apps").
+  With today's Android image this stays off and hidden: an agent acts in an Android app only while the image says that every
+  layer in its window is that app's (`lordos-layer-source-v1`), so a permission question or the package installer drawn in it
+  is never an agent's to press. Android itself then keeps the agent's input to that app. No image does this yet; until one does, no agent clicks or types in any Android app, at any
+  level, "Full control" included (before, "Full control" could).
+- **Android apps can use the computer's camera, when the person turns it on** (docs/ANDROID-CAMERA.md). Until now Android had no
+  camera at all. *Checked on a virtual machine with a virtual camera; no real camera has been tried yet.*
+  - **The switch:** Settings → Android → Privacy → Camera, off at first. With two or more cameras it also
+    says which one, and changing it works during a call. "Remove Android Completely" turns it off again.
+  - **The camera is open only while an Android app is using it,** and closes one or two seconds after. The green indicator by the
+    clock is on exactly while it is open, and "Turn off" there turns the switch off.
+  - **When it can't be used** (another app has it, it was unplugged, no camera, a restriction) the app shows a card that says so instead of a black
+    picture, one notification says why, and it comes back by itself.
+  - **AI agents:** the switch is closed to them, and a camera or a recording that an Android app starts because of an agent's click
+    stays closed, or muted, with a notification. This also applies to Android's microphone, which didn't have it. While either is on,
+    agents can't press, type, paste or scroll anything in an Android app, so they can't take a photo with a camera the person opened;
+    what LordOS sends a moment later for an agent counts as the agent's. The mute goes away by itself on the person's next recording, and
+    a mute or unmute of the person's own is never changed.
+  - **How:** Android never gets the real camera. Root's new action `android-camera` lends it a v4l2loopback device that belongs to that
+    person, and `lord-media`, in its sandbox, writes the picture there. `lordos-studio-camera` now sets up four of those devices besides LordOS
+    Studio's and OBS's, which keep their numbers; if the module is in use they appear after a restart. The kernel module is Debian's, unchanged.
+  - It needs an Android image and a `lordos-bridge-android` with camera support, in no release yet.
 
 ## [0.8.10.5-beta] - 2026-12-28
 

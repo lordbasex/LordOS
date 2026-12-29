@@ -199,10 +199,10 @@ static int ctap_status(uint8_t s) {
     case 0x31: return FIDO_ERR_PIN_INVALID;
     case 0x32: return FIDO_ERR_PIN_BLOCKED;
     case 0x33: return FIDO_ERR_PIN_INVALID;        /* PIN_AUTH_INVALID */
-    case 0x34: return FIDO_ERR_PIN_BLOCKED;        /* PIN_AUTH_BLOCKED (must reconnect) */
+    case 0x34: return FIDO_ERR_PIN_REPLUG;         /* PIN_AUTH_BLOCKED: until it is plugged in again */
     case 0x35: return FIDO_ERR_PIN_REQUIRED;       /* PIN_NOT_SET */
     case 0x36: return FIDO_ERR_PIN_REQUIRED;
-    case 0x37: return FIDO_ERR_PIN_INVALID;        /* PIN_POLICY_VIOLATION */
+    case 0x37: return FIDO_ERR_PIN_POLICY;         /* PIN_POLICY_VIOLATION */
     default: return FIDO_ERR_PROTOCOL;
     }
 }
@@ -279,6 +279,7 @@ static int get_info(Dev *d, FidoInfo *info) {
     memset(info, 0, sizeof *info);
     info->client_pin = -1;
     info->pin_retries = -1;
+    info->pin_min = 4;
     int rc = ctap_cmd(d, CMD_GET_INFO, NULL, 0, resp, sizeof resp, &len, 3000, NULL, NULL);
     if (rc) return rc;
     CbItem it[160];
@@ -305,10 +306,13 @@ static int get_info(Dev *d, FidoInfo *info) {
     if (cp >= 0) info->client_pin = cb_type(&c, cp) == CB_TRUE ? 1 : 0;
     int uv = cb_map_text(&c, op, "uv");
     info->uv = cb_type(&c, uv) == CB_TRUE;
+    info->always_uv = cb_type(&c, cb_map_text(&c, op, "alwaysUv")) == CB_TRUE;
+    int64_t least;
+    if (!cb_int(&c, cb_map_int(&c, 0, 13), &least) && least > 4 && least <= 63) info->pin_min = (int)least;
     return 0;
 }
 
-static int pin_retries(Dev *d) {
+static int pin_retries(Dev *d, int *replug) {
     uint8_t req[16], resp[64];
     CbW w;
     cbw_init(&w, req, sizeof req);
@@ -321,6 +325,7 @@ static int pin_retries(Dev *d) {
     Cb c;
     int64_t r;
     if (cb_parse(&c, resp, len, it, 16, 0) || cb_int(&c, cb_map_int(&c, 0, 3), &r)) return -1;
+    *replug = cb_type(&c, cb_map_int(&c, 0, 4)) == CB_TRUE;             /* powerCycleState (CTAP 2.1, 6.5.5.1); a key may leave it out */
     return (int)r;
 }
 
@@ -331,7 +336,7 @@ int fido_get_info(int fd, FidoInfo *info) {
     if (rc) return rc;
     rc = get_info(&d, info);
     if (rc == FIDO_ERR_NO_HMAC) return 0;      /* U2F key: hmac_secret stays 0 */
-    if (rc == 0 && info->client_pin == 1) info->pin_retries = pin_retries(&d);
+    if (rc == 0 && info->client_pin == 1) info->pin_retries = pin_retries(&d, &info->replug);
     return rc;
 }
 
@@ -422,33 +427,41 @@ static int pin_auth(Dev *d, const char *pin, const uint8_t cdh[32], uint8_t auth
     return 0;
 }
 
-int fido_set_pin(int fd, const char *pin) {
+/* old NULL: the key has none yet */
+static int put_pin(int fd, const char *old, const char *pin) {
     size_t pl = strlen(pin);
-    if (pl < 4 || pl > 63) return FIDO_ERR_PIN_INVALID;
+    if (pl < 4 || pl > 63) return FIDO_ERR_PIN_POLICY;
     Dev d;
     int rc = dev_open(&d, fd);
     if (rc) return rc;
-    uint8_t shared[32], mx[32], my[32], padded[64] = { 0 }, enc[64], mac[32], req[300], resp[64];
+    /* newPinEnc and, for a change, pinHashEnc right after it: the MAC covers both */
+    uint8_t shared[32], mx[32], my[32], padded[64] = { 0 }, h[32], enc[80], mac[32], req[320], resp[64];
     rc = key_agreement(&d, shared, mx, my);
     if (rc) return rc;
     memcpy(padded, pin, pl);
     aes_iv0(shared, padded, enc, 64, 1);
-    hmac_sha256(shared, 32, enc, 64, mac);
+    if (old) { sha256(old, strlen(old), h); aes_iv0(shared, h, enc + 64, 16, 1); }
+    hmac_sha256(shared, 32, enc, old ? 80 : 64, mac);
     CbW w;
     cbw_init(&w, req, sizeof req);
-    cbw_map(&w, 5);
+    cbw_map(&w, old ? 6 : 5);
     cbw_uint(&w, 1); cbw_uint(&w, 1);
-    cbw_uint(&w, 2); cbw_uint(&w, 3);          /* setPIN */
+    cbw_uint(&w, 2); cbw_uint(&w, old ? 4 : 3);          /* changePIN, setPIN */
     cbw_uint(&w, 3); cose_key(&w, mx, my);
     cbw_uint(&w, 4); cbw_bytes(&w, mac, 16);
     cbw_uint(&w, 5); cbw_bytes(&w, enc, 64);
+    if (old) { cbw_uint(&w, 6); cbw_bytes(&w, enc + 64, 16); }
     size_t len = 0;
-    rc = ctap_cmd(&d, CMD_CLIENT_PIN, req, w.n, resp, sizeof resp, &len, 5000, NULL, NULL);
+    rc = w.err ? FIDO_ERR_PROTOCOL : ctap_cmd(&d, CMD_CLIENT_PIN, req, w.n, resp, sizeof resp, &len, 5000, NULL, NULL);
     explicit_bzero(shared, sizeof shared);
     explicit_bzero(padded, sizeof padded);
+    explicit_bzero(h, sizeof h);
     explicit_bzero(req, sizeof req);
     return rc;
 }
+
+int fido_set_pin(int fd, const char *pin) { return put_pin(fd, NULL, pin); }
+int fido_change_pin(int fd, const char *old, const char *pin) { return put_pin(fd, old, pin); }
 
 /* ---- authData ---- */
 
@@ -498,7 +511,7 @@ static int prepare(int fd, Dev *d, const char *pin, int need_pin_for_make) {
     rc = get_info(d, &info);
     if (rc) return rc;
     if (!info.hmac_secret) return FIDO_ERR_NO_HMAC;
-    if (pin && info.client_pin != 1) return FIDO_ERR_PIN_INVALID;   /* extra PIN: the key has none */
+    if (pin && info.client_pin != 1) return FIDO_ERR_PIN_UNSET;     /* not a wrong PIN, and never as if none had been given: who typed it thinks that it counts */
     if (need_pin_for_make && info.client_pin == 1 && !pin) return FIDO_ERR_PIN_REQUIRED;
     return 0;
 }
@@ -562,6 +575,12 @@ int fido_make_credential(int fd, const char *rp, const char *pin, uint8_t *cred,
 
 int fido_hmac_secret(int fd, const char *rp, const char *pin, const uint8_t *cred, size_t cred_len,
                      const uint8_t salt[32], uint8_t out[32], int timeout_ms, FidoStatusCb cb, void *ud) {
+    int uv;
+    return fido_hmac_secret_uv(fd, rp, pin, cred, cred_len, salt, out, timeout_ms, cb, ud, &uv);
+}
+int fido_hmac_secret_uv(int fd, const char *rp, const char *pin, const uint8_t *cred, size_t cred_len,
+                        const uint8_t salt[32], uint8_t out[32], int timeout_ms, FidoStatusCb cb, void *ud, int *uv) {
+    *uv = 0;
     if (!cred_len || cred_len > FIDO_CRED_MAX || !rp || !rp[0] || strlen(rp) > FIDO_RP_MAX) return FIDO_ERR_NO_CREDENTIAL;
     Dev d;
     int rc = prepare(fd, &d, pin, 0);
@@ -601,6 +620,7 @@ int fido_hmac_secret(int fd, const char *rp, const char *pin, const uint8_t *cre
     AuthData a;
     if (cb_parse(&c, resp, len, it, 64, 0) || cb_type(&c, (ad = cb_map_int(&c, 0, 2))) != CB_BYTES) { rc = FIDO_ERR_PROTOCOL; goto out; }
     if ((rc = parse_authdata(rp, c.it[ad].ptr, c.it[ad].len, &a))) goto out;
+    *uv = (a.flags & 0x04) != 0;
     rc = FIDO_ERR_NO_HMAC;
     if (a.ext) {
         CbItem e[16];
@@ -650,9 +670,12 @@ const char *fido_strerror(int err) {
     case FIDO_ERR_PIN_REQUIRED: return "pin-required";
     case FIDO_ERR_PIN_INVALID: return "pin-invalid";
     case FIDO_ERR_PIN_BLOCKED: return "pin-blocked";
+    case FIDO_ERR_PIN_UNSET: return "pin-unset";
     case FIDO_ERR_NO_CREDENTIAL: return "no-credential";
     case FIDO_ERR_CANCELLED: return "cancelled";
     case FIDO_ERR_DENIED: return "denied";
+    case FIDO_ERR_PIN_REPLUG: return "pin-blocked";       /* (as before for Passwords, which has one text for both) */
+    case FIDO_ERR_PIN_POLICY: return "pin-invalid";
     default: return "error";
     }
 }

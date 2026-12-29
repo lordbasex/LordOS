@@ -56,9 +56,18 @@ void fsops_protect_hands(const char *real);
 /* Files in use that lord.fs doesn't move, rename or put in the Trash, nor a folder with one of them: 1 for such a real path
  * (an open safe's file, safe/safelist.h; NULL: none) */
 void fsops_set_in_use(int (*fn)(const char *real));
+/* Folders that stay where they are for now: not renamed, moved, put in the Trash or deleted (EBUSY), what is in them is as
+ * free as ever (the folders a running Android's apps save in, ui/js_droidsys.c; NULL: none) */
+void fsops_set_pinned(int (*fn)(const char *real));
 /* a path nothing is written to for now (a safe whose disk is full, safe/safewait.h): fsops_resolve_target answers -3 */
 void fsops_set_waiting(int (*fn)(const char *real));
-int  fsops_waiting(const char *real);
+int  fsops_waiting(const char *real);                   /* 1 its disk is full; 2 it is a safe that grows, only for the main thread */
+/* a safe whose file grows as it is filled (safe/safegrow.h). more: what it can still grow by, added to what its disk says is free and in all (fsops_more);
+ * room: before a large file is written there: waits until there is place for it, or there can't be */
+void   fsops_set_growing(double (*more)(const char *real), void (*room)(const char *real, uint64_t bytes, int (*stop)(const void *), const void *ud));
+double fsops_more(const char *real);
+/* the disk that holds that safe has errors: what is copied there fails for that, and not for want of space */
+void   fsops_set_broken(int (*fn)(const char *real));
 int  fsops_in_use(const char *real);
 
 /* rename for lord.fs: refuses a protected path, a parent of one (as source or destination) and an existing target */
@@ -157,13 +166,13 @@ void fs_volumes(FsVolFn fn, void *ud);
  * because the share it lies on doesn't answer (fsops_share_down). */
 int fsops_resolve_readable(const char *path, char *out, int *down);    /* 0; -1 refused or missing; -2 exists but not read */
 /* A destination inside the writable roots, even if it doesn't exist yet: the parent resolved, the last name kept.
- * 0; -1 outside the roots, out and dir empty; -2 protected (fsops_protected), both filled as with 0; -3 fsops_waiting, the
+ * 0; -1 outside the roots, out and dir empty; -2 protected (fsops_protected), both filled as with 0; -3 fsops_waiting (-4 because it grows, main thread only), the
  * same. dir (optional) gets the resolved parent. */
 int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_t dn, int *down);
 /* The same checks on an open folder, so that nothing comes between them and the use: what follows goes through the descriptor.
  * fsops_open_dir: a folder as fsops_resolve_target gave it, only to work below it (O_PATH): the mount it is on can't go away
  * unnoticed meanwhile. -1 (errno). fsops_target_at: the rules on where that folder is now; out: the file in it. As
- * fsops_resolve_target's answers (0, -1, -2, -3), and -4 when the folder is gone. */
+ * fsops_resolve_target's answers (0, -1, -2, -3, -4), and -5 when the folder is gone. */
 int fsops_open_dir(const char *dir);
 int fsops_target_at(int dirfd, const char *name, char *out, size_t n);
 /* A file written whole next to it and renamed over it: a regular file or a new one, its permissions kept. sync: with the name

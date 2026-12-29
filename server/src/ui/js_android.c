@@ -28,6 +28,7 @@
 #define _GNU_SOURCE
 #endif
 #include "js_android.h"
+#include "../droid/droidagent.h"
 #include "../droid/droidshare.h"
 #include "../droid/pads.h"
 #include "../droid/droid_admin.h"
@@ -82,7 +83,10 @@ static JSValue f_share(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     char *paths = NULL;
     int n = paths_of(c, argv[1], &paths), why = DSH_E_NONE, req = -1;
     if (n > DSH_MAX_FILES) why = DSH_E_COUNT;
-    else if (n > 0 && pkg) req = droidshare_start(pkg, paths, n, &why);
+    else if (n > 0 && pkg) {
+        droidagent_input(droidagent_asks());
+        req = droidshare_start(pkg, paths, n, &why);
+    }
     if (pkg) JS_FreeCString(c, pkg);
     free(paths);
     return answer(c, req, why);

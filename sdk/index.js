@@ -28,7 +28,7 @@ export { SPELL_PACKAGES, spellPackageOk, packageInstalled, toggleLang, spellLang
 export { useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt, editorMenuRows } from './editorextras.jsx';
 // Hands: an AI agent using the desktop through lordos-mcp (docs/HANDS.md)
 export { handsStatus, handsStopped, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, answerHands, refreshHands,
-  HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, handsConfirmResult, resumeHandsGrant, handsLog, HandsPausedBox,
+  HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, forgetHandsAndroid, androidLabel, cancelHandsConfirm, handsConfirmResult, resumeHandsGrant, handsLog, HandsPausedBox,
   handsAuditInfo, handsAuditPage, setHandsAudit, clearHandsAudit, handsAuditExported, handsAuditSentence } from './hands.jsx';
 export { parseLogLine, filterLogRows } from './handslogmodel.js';
 // Hands' audit trail as rows, filters and exports (Logs → "Alma - Hands"; docs/HANDS.md "The audit trail")
@@ -155,6 +155,7 @@ import { startCleanerStatus } from './cleanerstatus.jsx';
 import { startClipboardStatus } from './clipstatus.jsx';
 import { startBackupStatus } from './backupstatus.jsx';
 import { startAndroidSys, holdAndroidSettings } from './androidsys.js';
+import { startAndroidCam } from './androidcam.js';
 import { startAndroidWatch } from './androidwatch.js';
 import { startAndroidStore } from './androidstore.js';
 import { registerAndroidStatus } from './androidstatus.jsx';
@@ -333,10 +334,12 @@ export * as cloudModel from './cloudmodel.js';
 export { CloudGlyph, StatusGlyph, StatusBadge, UsageRing, AccountBadge, SpaceBar, UnkeptOffer, unkeptText, freeUp, KeptWith, keptWithText } from './cloudui.jsx';
 export { cleaner } from './cleaner.js';   // Cleaner (docs/CLEANER-ARCHITECTURE.md)
 export { statusWord } from './cleanerstatus.jsx';
-export { androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, androidTurnOnSize, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, setAndroidGamepads, setAndroidGamepadSwap, androidGamepadsPresent, androidPrefs, setAndroidPrefs, ANDROID_PACKAGE, restartAndroid, androidNetRow, androidGpuPlan, setAndroidGpu, retryAndroidGpu } from './androidsys.js';
+export { androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, androidTurnOnSize, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, setAndroidGamepads, setAndroidGamepadSwap, androidGamepadsPresent, setAndroidVolume, androidAdbReady, setAndroidAdb, holdAndroidAwake, androidPrefs, setAndroidPrefs, ANDROID_PACKAGE, restartAndroid, androidNetRow, androidGpuPlan, setAndroidGpu, retryAndroidGpu } from './androidsys.js';
+export { androidCamera, refreshAndroidCamera, setAndroidCamera, chooseAndroidCamera } from './androidcam.js';
+export { cameraNote as androidCameraNote, cameraChoices as androidCameraChoices } from './androidcammodel.js';
 export { gpuInUse, gpuNote, gpuRestartNeeded } from './androidgpumodel.js';
 export { microgAvailable, setMicrog, microgLeftoversNow } from './microg.js';
-export { IDLE_CHOICES as ANDROID_IDLE_CHOICES, androidVersionLabel } from './androidsysmodel.js';
+export { IDLE_CHOICES as ANDROID_IDLE_CHOICES, androidVersionLabel, volumeNote as androidVolumeNote, volumeRestartNeeded as androidVolumeRestart } from './androidsysmodel.js';
 export { cleanerPalette, CLEANER_THEMES } from './cleanertheme.js';
 export { oldKernels, kernelPlanOk } from './oldkernels.js';
 export { lordosUpdate, availableUpgrades, restartNeeded, updatePrefs, setUpdatePrefs, UPDATE_DEFAULTS } from './updates.js';   // updating LordOS in place (docs/UPDATES.md)
@@ -706,6 +709,7 @@ export function startShell(element) {
   startBackupStatus();                  // (0.8.10) Backups' item, off until turned on (backupstatus.jsx)
   startAndroidWatch();                  // the launcher's list follows Android's entries while it runs (androidwatch.js)
   startAndroidSys(registerAndroidStatus); // Android's lifecycle and its item while it runs (androidsys.js, androidstatus.jsx)
+  startAndroidCam();                    // the computer's camera for Android apps, off until turned on (androidcam.js)
   startAndroidStore();                  // the Store's Android apps over lord.android.store, when it is there (androidstore.js)
   startCloud();                         // Cloud's item by the clock (with an account) and its notifications (cloudstatus.jsx)
   startNetStatus();                     // (0.8.5) the menu bar's network item and the blocklists' daily update

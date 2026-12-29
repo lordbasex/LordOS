@@ -1,8 +1,9 @@
 /* safevault.h — safes inside lord-vault (docs/ENCRYPTED-DISKS.md part A; AGENTS.md "2026-12-23, Safes", S2 and S3).
  *
  * lord-server's own C code asks (VW_SREQ on the system channel, never JavaScript and never the Passwords app):
- *   safe-create    [file, key pipe]  password, pin, key, keep, title, where
+ *   safe-create    [file, key pipe]  password, pin, key, keep, title, where, max (how large it may get, when its file grows)
  *   safe-open      [file, key pipe]  way: password | key | recovery | passwords, and its field
+ *   safe-twin      [file, key pipe, new file, its key pipe]  way: as safe-open's. The new file gets the same header, for a smaller copy (section 18.7)
  *   safe-info      [file]
  *   safe-add       [file]            kind: password | key, password, pin, and a proof
  *   safe-remove    [file]            slot, and a proof

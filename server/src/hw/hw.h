@@ -12,6 +12,7 @@
 void hw_start(const DisplayHost *host, int with_bus);
 int  hw_pollfds(struct pollfd *p, int max);
 void hw_dispatch(const struct pollfd *p, int n);
+void hw_on_hidraw(void (*fn)(void));    /* a HID device came or went (uevent.h UEV_HIDRAW) */
 void hw_events(void);                   /* once per loop turn (coalesced Bluetooth state, battery reads) */
 double hw_timeout(double now_ms);       /* ms to the next battery read or sleep-lock deadline (CLOCK_MONOTONIC), or -1 */
 const PowerState *hw_power(void);

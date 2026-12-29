@@ -694,14 +694,28 @@ static int (*in_use)(const char *real);
 void fsops_set_in_use(int (*fn)(const char *real)) { in_use = fn; }
 static int (*waits)(const char *real);
 void fsops_set_waiting(int (*fn)(const char *real)) { waits = fn; }
-int fsops_waiting(const char *real) { return waits && waits(real); }
+static double (*grows)(const char *real);
+static void (*make_room)(const char *real, uint64_t bytes, int (*stop)(const void *), const void *ud);
+void fsops_set_growing(double (*more)(const char *real), void (*room)(const char *real, uint64_t bytes, int (*stop)(const void *), const void *ud)) { grows = more; make_room = room; }
+static int (*broken)(const char *real);
+void fsops_set_broken(int (*fn)(const char *real)) { broken = fn; }
+double fsops_more(const char *real) { return grows ? grows(real) : 0; }
+/* while a safe grows only lord-server's own thread is refused: the desktop would stand still with it. A worker waits like any other program, and then goes on */
+int fsops_waiting(const char *real) { int w = waits ? waits(real) : 0; return w == 2 && gettid() != getpid() ? 0 : w; }
+static const char *waiting_code(const char *real) { int w = fsops_waiting(real); return w == 2 ? "fs.growing" : w ? "fs.waiting" : NULL; }
 int fsops_in_use(const char *real) { return in_use && in_use(real); }
 static int held(const char *real, char *err, size_t errlen) { if (!in_use || !in_use(real)) return 0; seterrno(err, errlen, errno = EBUSY); return 1; }
+
+/* a folder that has to stay where it is for now (its content may change and be copied): Android's save folders while it
+ * runs, the only ones; the person reads why, and what to do */
+static int (*pinned)(const char *real);
+void fsops_set_pinned(int (*fn)(const char *real)) { pinned = fn; }
+static int stays(const char *real, char *err, size_t errlen) { if (!pinned || !pinned(real)) return 0; seterr(err, errlen, "fs.androidUses"); errno = EBUSY; return 1; }
 
 int fsops_rename(const char *from, const char *to, char *err, size_t errlen) { return fsops_rename_at(AT_FDCWD, from, from, AT_FDCWD, to, to, err, errlen); }
 
 int fsops_rename_at(int fromfd, const char *from, const char *real_from, int tofd, const char *to, const char *real_to, char *err, size_t errlen) {
-    if (held(real_from, err, errlen)) return -1;
+    if (held(real_from, err, errlen) || stays(real_from, err, errlen)) return -1;
     if (fsops_protected(real_from) || fsops_protected(real_to) || fsops_protected_below(real_from) || fsops_protected_below(real_to)) {
         seterr(err, errlen, "fs.protected");
         return -1;
@@ -783,6 +797,7 @@ int fsops_drop(const char *real) {
     /* the folder itself, not one a link leads to (a link on the way, ~/.cache on another disk, is the person's own) */
     if (lstat(real, &st)) return errno == ENOENT ? 0 : -1;
     if (!S_ISDIR(st.st_mode) || !realpath(real, r) || !fsops_allowed(r) || !strcmp(r, home) || !strcmp(r, media1) || !strcmp(r, media2) || fsops_protected(r) || fsops_protected_below(r)) { errno = EPERM; return -1; }
+    if (pinned && pinned(r)) { errno = EBUSY; return -1; }
     return rm_tree(r);
 }
 
@@ -978,6 +993,7 @@ static int room_for(FsJob *j) {
 #ifdef FSOPS_TEST
     if (fsops_test_free >= 0) left = (uint64_t)fsops_test_free;
 #endif
+    left += (uint64_t)fsops_more(dir);                         /* a safe that grows has little free inside, and gets longer as it is needed */
     pthread_mutex_lock(&room_mu);
     for (int i = 0; i < FSJOB_MAX; i++) {
         const FsJob *o = &jobs[i];
@@ -989,6 +1005,7 @@ static int room_for(FsJob *j) {
     int ok = j->total <= left && left - j->total >= keep;
     j->counted = ok;
     pthread_mutex_unlock(&room_mu);
+    if (!ok && broken && broken(dir)) { seterr(j->error, sizeof j->error, "fs.safeDiskErrors"); return -1; }
     if (!ok && j->cloud) lerr_set(j->error, sizeof j->error, "fs.noRoomForCloud", "need", lerr_int((long long)j->total), "free", lerr_int((long long)left), "keep", lerr_int((long long)keep), NULL);
     else if (!ok) lerr_set(j->error, sizeof j->error, "fs.noRoom", "need", lerr_int((long long)j->total), "free", lerr_int((long long)left), NULL);
     return ok ? 0 : -1;
@@ -1158,9 +1175,11 @@ static int copy_data(int in, int out, const struct stat *st, FsJob *j) {
     return ok ? 0 : -1;
 }
 
+static int job_cancelled(const void *j) { return cancelled(j); }
 static int copy_file(const char *s, const char *d, const struct stat *st, FsJob *j) {
     int in = open(s, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
     if (in < 0) return -1;
+    if (make_room && st->st_size > 0) make_room(d, (uint64_t)st->st_size, job_cancelled, j);
     int out = open(d, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, st->st_mode & 07777);
     if (out < 0) { int e = errno; close(in); errno = e; return -1; }
     __atomic_store_n(&j->made, 1, __ATOMIC_RELAXED);
@@ -1474,7 +1493,7 @@ static void *job_main(void *arg) {
 
 int fsjob_start(const char *src, const char *dst, int move, char *err, size_t errlen) {
     struct stat st;
-    if (held(src, err, errlen)) return -1;         /* a copy too: of a disk in use it may be broken */
+    if (held(src, err, errlen) || (move && stays(src, err, errlen))) return -1;         /* a copy too: of a disk in use it may be broken */
     if ((move && fsops_protected_below(src)) || fsops_protected_below(dst) || (move && fsops_vault(src)) || fsops_vault(dst)) { seterr(err, errlen, "fs.protected"); return -1; }
     /* a Cloud account or a network share (from the mount table, without touching the paths): the lstat calls go to
      * the job's thread (job_main), so a missing name's lookup never waits on the server here */
@@ -1591,6 +1610,7 @@ static void url_decode(const char *s, char *out, size_t n) {
  * failure errno says why. */
 static int trash_put(int dirfd, const char *from, const char *real, char *destout, size_t destn, char *err, size_t errlen) {
     if (fsops_protected_below(real) || fsops_vault(real)) { seterr(err, errlen, "fs.protected"); errno = EPERM; return -1; }
+    if (stays(real, err, errlen)) return -1;
     char dir[PATH_MAX], top[PATH_MAX];
     int rel;
     if (trash_dir_for(real, dir, sizeof dir, top, sizeof top, &rel) || mkdirs_trash(dir)) { seterr(err, errlen, "fs.noTrash"); errno = EIO; return -1; }
@@ -1822,7 +1842,8 @@ int fstrash_restore(const char *id, char *err, size_t errlen) {
     if (fsops_protected(dest) || fsops_protected_below(dest)) { seterr(err, errlen, "fs.protected"); return -1; }
     struct stat st;
     if (!lstat(dest, &st)) { seterr(err, errlen, "fs.trashRestoreExists"); return -1; }
-    if (fsops_waiting(dest) || fsops_waiting(id)) { seterr(err, errlen, "fs.waiting"); return -1; }
+    const char *wait = waiting_code(dest);
+    if (wait || (wait = waiting_code(id))) { seterr(err, errlen, wait); return -1; }
     if (rename(id, dest)) { seterrno(err, errlen, errno); return -1; }
     char info[PATH_MAX * 2];
     pathf(info, sizeof info, "%s/info/%s.trashinfo", dir, name);
@@ -1914,7 +1935,8 @@ void fstrash_sweep(void) {
 int fstrash_remove(const char *id, char *err, size_t errlen) {
     char dir[PATH_MAX], name[NAME_MAX + 16];
     if (trash_id(id, dir, sizeof dir, name, sizeof name)) { seterr(err, errlen, "fs.notInTrash"); return -1; }
-    if (fsops_waiting(id)) { seterr(err, errlen, "fs.waiting"); return -1; }
+    const char *wait = waiting_code(id);
+    if (wait) { seterr(err, errlen, wait); return -1; }
     if (trash_drop(dir, name, NULL) < 0) { seterrno(err, errlen, errno); return -1; }
     return 0;
 }
@@ -2410,7 +2432,8 @@ static int judge_target(const char *rdir, const char *base, char *out, size_t n)
     if (!vault && !fsops_allowed(rdir)) return -1;
     if ((size_t)snprintf(out, n, "%s/%s", rdir, base) >= n) { if (n) out[0] = 0; return -1; }
     if (vault || fsops_protected(out)) return -2;
-    return fsops_waiting(out) ? -3 : 0;
+    const int w = fsops_waiting(out);
+    return w == 2 ? -4 : w ? -3 : 0;
 }
 
 int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_t dn, int *down) {
@@ -2448,10 +2471,10 @@ int fsops_target_at(int dirfd, const char *name, char *out, size_t n) {
     if (!name[0] || strchr(name, '/') || !strcmp(name, ".") || !strcmp(name, "..") || strlen(name) > 255) return -1;
     snprintf(l, sizeof l, "/proc/self/fd/%d", dirfd);
     ssize_t k = readlink(l, real, sizeof real - 1);
-    if (k <= 0 || fstat(dirfd, &st)) return -4;
+    if (k <= 0 || fstat(dirfd, &st)) return -5;
     real[k] = 0;
     /* a folder that was deleted, or whose disk was taken away, has no path, or one that is something else's */
-    if (lstat(real, &there) || there.st_dev != st.st_dev || there.st_ino != st.st_ino) return -4;
+    if (lstat(real, &there) || there.st_dev != st.st_dev || there.st_ino != st.st_ino) return -5;
     return judge_target(real, name, out, n);
 }
 

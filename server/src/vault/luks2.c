@@ -46,6 +46,7 @@ struct L2 {
     L2Io io;
     uint32_t argon_kib;
     uint8_t bin[BIN];
+    uint64_t max;                              /* what its lordos-safe token says, when it can be used */
     char *json; size_t jlen;
     Vj j;                                      /* tokens over json */
     size_t hsize;
@@ -55,6 +56,7 @@ struct L2 {
     uint32_t sector_size;
     int d_hash; uint32_t d_iters; uint8_t d_salt[SALT], d_val[64]; size_t d_len;
     int chosen, synced;                        /* which copy was read; whether the other one says the same */
+    int fresh;                                 /* a new file: it has no header yet */
 };
 
 const char *luks2_strerror(int e) {
@@ -433,6 +435,7 @@ static int parse_token(L2 *l, int o, const char **why) {
     uint64_t v;
     int t = get(j, o, "type", VJ_STR), ks = get(j, o, "keyslots", VJ_ARR);
     if (vj_type(j, o) != VJ_OBJ || num(j, o - 1, UINT32_MAX, &v) || t < 0 || ks < 0) BAD("token");
+    if (is(j, t, "lordos-safe") && !l->max && !num(j, get(j, o, "max", VJ_STR), L2_GROW_MAX, &v) && !(v % 4096)) l->max = v;
     int type = is(j, t, "systemd-fido2") ? L2S_FIDO2 : is(j, t, "systemd-recovery") ? L2S_RECOVERY : L2S_OTHER;
     for (int k = ks + 1; k < j->t[ks].next; k = j->t[k].next) {
         int n = slot_no(l, k);
@@ -509,6 +512,7 @@ static int parse_json(L2 *l, const char **why) {
     uint64_t v;
     int r;
     memset(l->s, 0, sizeof l->s);
+    l->max = 0;
     if (l->jlen < 2 || l->json[0] != '{' || l->json[l->jlen - 1] != '}' || !json_bounded(l->json, l->jlen) ||
         vj_parse(j, l->json, l->jlen) || !keys_ok(j)) BAD("json");
     int slots = get(j, 0, "keyslots", VJ_OBJ), toks = get(j, 0, "tokens", VJ_OBJ), segs = get(j, 0, "segments", VJ_OBJ);
@@ -736,6 +740,25 @@ static int write_twice(const L2 *l, int second) {
 
 /* ================= changes ================= */
 
+/* The header that is in the file now, which must be the one that was read into l */
+static int as_read(const L2 *l, L2 **now) {
+    int r = luks2_load(&l->io, l->argon_kib, now, NULL);
+    if (r) return r == LUKS2_EIO || r == LUKS2_ENOMEM ? r : LUKS2_ECONFLICT;
+    if ((*now)->seq == l->seq && (*now)->hsize == l->hsize && (*now)->jlen == l->jlen && !memcmp((*now)->json, l->json, l->jlen) && !memcmp((*now)->bin + O_UUID, l->bin + O_UUID, 40)) return LUKS2_OK;
+    luks2_free(*now);
+    *now = NULL;
+    return LUKS2_ECONFLICT;
+}
+
+/* Is it still? Asked right before each thing that is written after the work of a key: a second of it or more, in which another program may have changed the
+ * file. A new file has no header yet. (Between this look and the write there is nothing but the lock, which who opened the file has: safe.c hold_file.) */
+static int look(const L2 *l) {
+    L2 *now = NULL;
+    int r = l->fresh ? LUKS2_OK : as_read(l, &now);
+    luks2_free(now);
+    return r;
+}
+
 /* THE RULE, for everything that writes a header: while one of the two copies is being written, the other is good and on the disk. What a power cut
  * leaves of the sectors being written isn't known: the old bytes, the new ones, or nothing that can be read. So a copy that may be the only
  * good one is never written, not even with the bytes it has.
@@ -750,12 +773,10 @@ static int write_twice(const L2 *l, int second) {
  * after any sync that failed before: a disk that does that is less rare than one that breaks sectors, and doesn't need a cut at that instant. */
 static int begin(L2 *l) {
     L2 *now;
-    int r = luks2_load(&l->io, l->argon_kib, &now, NULL);
-    if (r) return r == LUKS2_EIO || r == LUKS2_ENOMEM ? r : LUKS2_ECONFLICT;
+    int r = as_read(l, &now);
+    if (r) return r;
     const int a = now->chosen, b = !a;
-    if (now->seq != l->seq || now->hsize != l->hsize || now->jlen != l->jlen || memcmp(now->json, l->json, l->jlen) ||
-        memcmp(now->bin + O_UUID, l->bin + O_UUID, 40)) r = LUKS2_ECONFLICT;
-    else {
+    {
         int has[2] = { D_NOWAY, D_NOWAY };
         if (l->io.disk && l->io.sync(l->io.ctx)) r = LUKS2_EIO;
         else if (l->io.disk) for (int i = 0; i < 2; i++) has[i] = disk_has(now, i);
@@ -782,7 +803,7 @@ int luks2_repair(L2 *l) { return begin(l); }
 /* Makes `text` the header, after begin() (or in a new file): checked with the same reader first, then one copy after the other. Once the
  * first is on the disk the change is made, with the second or without it (l->synced says so, and the next begin() writes it). Until then the
  * second is the old header, on the disk, and nothing here writes it: if the first can't be written it is put back as it was, so that what is
- * read next is what the disk has. */
+ * read next is what the disk has. A header that another program changed meanwhile is left as it is (look). */
 static int commit(L2 *l, VjB *text) {
     if (text->oom) return LUKS2_ENOMEM;
     if (text->n >= l->hsize - BIN) return LUKS2_EFULL;
@@ -795,7 +816,10 @@ static int commit(L2 *l, VjB *text) {
     n->seq = l->seq + 1;
     int r = (n->json = malloc(text->n + 1)) ? LUKS2_OK : LUKS2_ENOMEM;
     if (!r) { memcpy(n->json, text->p, text->n + 1); r = parse_json(n, NULL); }
-    if (!r) r = write_copy(n, 0);
+    if (!r) r = look(l);
+    n->fresh = 0;
+    if (r) { luks2_free(n); return r; }                      /* nothing was written */
+    r = write_copy(n, 0);
     if (r == LUKS2_EIO && (r = write_copy(n, 0))) r = l->synced && !write_copy(l, 0) ? LUKS2_EIO : LUKS2_EUNSURE;
     if (!r) { L2 t = *l; *l = *n; *n = t; l->chosen = 0; l->synced = !write_twice(l, 1); }
     luks2_free(n);
@@ -876,7 +900,7 @@ static uint64_t find_area(const L2 *l) {
  * earlier change left there. */
 static int scrub(const L2 *l) {
     uint64_t at = 2 * l->hsize, end = at + l->ksize;
-    int r = LUKS2_OK;
+    int r = look(l);                                         /* one that was added meanwhile isn't erased for not being ours */
     while (!r && at < end) {
         uint64_t next = end, skip = end;
         for (int i = 0; i < L2_MAX_SLOTS; i++)
@@ -1063,22 +1087,43 @@ static int new_slot_ok(const L2Key *k, const L2Kdf *kdf) {
 }
 
 /* Writes the slot's area and reads it back. */
-static int write_area(const L2 *l, Slot *s, const uint8_t *pass, size_t plen, const uint8_t vk[L2_VK_LEN]) {
+static int write_area(const L2 *l, Slot *s, const uint8_t *pass, size_t plen, const uint8_t vk[L2_VK_LEN], uint8_t sum[32]) {
     uint8_t *af = sm_alloc(AREA_LEN), *back = sm_alloc(AREA_LEN), *key = sm_alloc(L2_VK_LEN);
     int r = af && back && key ? LUKS2_OK : LUKS2_ENOMEM;
     if (!r && vc_random(s->salt, SALT)) r = LUKS2_EIO;
     if (!r) r = slot_key(s, pass, plen, key);
     if (!r && luks2_af_split(s->af_hash, vk, L2_VK_LEN, STRIPES, af)) r = LUKS2_EIO;
+    if (!r) r = look(l);                                     /* the place is still free */
     if (!r) {
         luks2_xts(1, key, L2_VK_LEN, 0, af, AF_LEN);
         if (l->io.write(l->io.ctx, s->off, af, AREA_LEN) || l->io.sync(l->io.ctx) ||
             l->io.read(l->io.ctx, s->off, back, AREA_LEN) || memcmp(af, back, AREA_LEN)) r = LUKS2_EIO;
+        sha256(af, AREA_LEN, sum);
     }
     sm_free(af); sm_free(back); sm_free(key);
     return r;
 }
 
-static int add_slot(L2 *l, const uint8_t vk[L2_VK_LEN], const L2Key *k, const L2Kdf *kdf, int *slot) {
+/* Is a slot's area what was written there? Another program that was making a slot too may have taken the same place */
+static int area_is(const L2 *l, uint64_t off, const uint8_t sum[32]) {
+    uint8_t *b = sm_alloc(AREA_LEN), d[32];
+    int ok = b && !l->io.read(l->io.ctx, off, b, AREA_LEN);
+    if (ok) { sha256(b, AREA_LEN, d); ok = !memcmp(d, sum, 32); }
+    sm_free(b);
+    return ok;
+}
+
+static int drop_slot(L2 *l, int slot) {
+    VjB b;
+    vb_init(&b);
+    rebuild(&b, l, slot, -1, NULL, NULL);
+    int r = commit(l, &b);
+    vb_free(&b);
+    return r;
+}
+
+/* sum: what its area must go on being (area_is), for who takes another slot off because of this one */
+static int add_slot(L2 *l, const uint8_t vk[L2_VK_LEN], const L2Key *k, const L2Kdf *kdf, int *slot, uint8_t sum[32]) {
     int n = 0;
     while (n < L2_MAX_SLOTS && l->s[n].used) n++;
     Slot s = { .af_hash = L2_SHA256, .off = find_area(l), .len = AREA_LEN };
@@ -1088,7 +1133,7 @@ static int add_slot(L2 *l, const uint8_t vk[L2_VK_LEN], const L2Key *k, const L2
     else { s.hash = s.af_hash = L2_SHA512; s.iters = L2_STRONG_ITERS; }
     char *text = k->kind == L2K_FIDO2 ? b64_encode(k->data, k->len) : k->kind == L2K_RECOVERY ? recovery_text(k->data, k->len) : NULL;
     if (!text && k->kind != L2K_PASSWORD) return k->kind == L2K_RECOVERY ? LUKS2_EINVAL : LUKS2_ENOMEM;
-    int r = write_area(l, &s, text ? (uint8_t *)text : k->data, text ? strlen(text) : k->len, vk);
+    int r = write_area(l, &s, text ? (uint8_t *)text : k->data, text ? strlen(text) : k->len, vk, sum);
     sm_free(text);
     VjB b, js, jt;
     vb_init(&b); vb_init(&js); vb_init(&jt);
@@ -1099,6 +1144,8 @@ static int add_slot(L2 *l, const uint8_t vk[L2_VK_LEN], const L2Key *k, const L2
         else { rebuild(&b, l, -1, n, js.p, jt.p); r = commit(l, &b); }
     }
     vb_free(&b); vb_free(&js); vb_free(&jt);
+    /* the header names it: it must still be there. One that isn't is taken off again, and nothing else was touched */
+    if (!r && !area_is(l, s.off, sum)) r = drop_slot(l, n) ? LUKS2_EUNSURE : LUKS2_ECONFLICT;
     if (!r && slot) *slot = n;
     return r;
 }
@@ -1106,8 +1153,9 @@ static int add_slot(L2 *l, const uint8_t vk[L2_VK_LEN], const L2Key *k, const L2
 int luks2_add(L2 *l, const uint8_t vk[L2_VK_LEN], const L2Key *k, const L2Kdf *kdf, int *slot) {
     if (!new_slot_ok(k, kdf)) return LUKS2_EINVAL;
     int r = luks2_check_vk(l, vk);
+    uint8_t sum[32];
     if (!r) r = begin(l);
-    return r ? r : add_slot(l, vk, k, kdf, slot);
+    return r ? r : add_slot(l, vk, k, kdf, slot, sum);
 }
 
 int luks2_remove(L2 *l, int slot) {
@@ -1116,22 +1164,21 @@ int luks2_remove(L2 *l, int slot) {
     for (int i = 0; i < L2_MAX_SLOTS; i++) left += i != slot && l->s[i].used && l->s[i].usable && l->s[i].prio;
     if (!left) return LUKS2_ELAST;
     int r = begin(l);
-    if (r) return r;
-    VjB b;
-    vb_init(&b);
-    rebuild(&b, l, slot, -1, NULL, NULL);
-    r = commit(l, &b);
-    vb_free(&b);
+    if (!r) r = drop_slot(l, slot);
     if (r) return r;
     return scrub(l) ? LUKS2_ELEFT : LUKS2_OK; /* cleared only once the copy that is read has stopped naming it, on the disk */
 }
 
 int luks2_renew_recovery(L2 *l, const uint8_t vk[L2_VK_LEN], const L2Key *k, int *left) {
-    int old[L2_MAX_SLOTS], n = 0;
+    int old[L2_MAX_SLOTS], n = 0, slot = -1;
+    uint8_t sum[32];
     for (int i = 0; i < L2_MAX_SLOTS; i++) if (l->s[i].used && l->s[i].type == L2S_RECOVERY) old[n++] = i;
     *left = LUKS2_OK;
-    int r = k->kind == L2K_RECOVERY ? luks2_add(l, vk, k, NULL, NULL) : LUKS2_EINVAL;
+    int r = k->kind == L2K_RECOVERY && new_slot_ok(k, NULL) ? luks2_check_vk(l, vk) : LUKS2_EINVAL;
+    if (!r) r = begin(l);
+    if (!r) r = add_slot(l, vk, k, NULL, &slot, sum);
     for (int i = 0; i < n && !r; i++) {                      /* the new one first: at no moment is the file without one */
+        if (!area_is(l, l->s[slot].off, sum)) { *left = LUKS2_EUNSURE; return LUKS2_EUNSURE; }
         int x = luks2_remove(l, old[i]);
         if (x && *left != LUKS2_EUNSURE) *left = x == LUKS2_ELEFT ? x : LUKS2_EUNSURE;
     }
@@ -1139,15 +1186,20 @@ int luks2_renew_recovery(L2 *l, const uint8_t vk[L2_VK_LEN], const L2Key *k, int
 }
 
 int luks2_create(const L2Io *io, uint32_t sector_size, const L2Key *k, const L2Kdf *kdf, uint8_t vk[L2_VK_LEN], L2 **out) {
+    return luks2_create_growing(io, sector_size, 0, k, kdf, vk, out);
+}
+
+int luks2_create_growing(const L2Io *io, uint32_t sector_size, uint64_t max, const L2Key *k, const L2Kdf *kdf, uint8_t vk[L2_VK_LEN], L2 **out) {
     uint8_t salt[SALT], d[32], u[16];
     *out = NULL;
     sm_wipe(vk, L2_VK_LEN);
     if (!new_slot_ok(k, kdf) || (sector_size != 512 && sector_size != 4096) || io->size < L2_DATA_OFF + (uint64_t)sector_size ||
-        io->size % sector_size) return LUKS2_EINVAL;
+        io->size % sector_size || (max && (max % 4096 || max > L2_GROW_MAX || max < io->size - L2_DATA_OFF))) return LUKS2_EINVAL;
     L2 *l = calloc(1, sizeof *l);
     if (!l) return LUKS2_ENOMEM;
     if (vc_random(vk, L2_VK_LEN) || vc_random(salt, SALT) || vc_random(u, 16)) { luks2_free(l); sm_wipe(vk, L2_VK_LEN); return LUKS2_EIO; }
     l->io = *io;
+    l->fresh = 1;
     l->argon_kib = L2_ARGON_KIB_MAX;
     l->hsize = HSIZE;
     strcpy((char *)l->bin + O_ALG, "sha256");
@@ -1160,7 +1212,12 @@ int luks2_create(const L2Io *io, uint32_t sector_size, const L2Key *k, const L2K
     VjB b;
     char t[24];
     vb_init(&b);
-    vb_raw(&b, "{\"keyslots\":{},\"tokens\":{},\"segments\":{\"0\":{\"type\":\"crypt\",\"offset\":\"");
+    vb_raw(&b, "{\"keyslots\":{},\"tokens\":{");
+    if (max) {
+        snprintf(t, sizeof t, "%llu", (unsigned long long)max);
+        vb_raw(&b, "\"0\":{\"type\":\"lordos-safe\",\"keyslots\":[],\"max\":\""); vb_raw(&b, t); vb_raw(&b, "\"}");
+    }
+    vb_raw(&b, "},\"segments\":{\"0\":{\"type\":\"crypt\",\"offset\":\"");
     snprintf(t, sizeof t, "%u", L2_DATA_OFF); vb_raw(&b, t);
     vb_raw(&b, "\",\"size\":\"dynamic\",\"iv_tweak\":\"0\",\"encryption\":\"" CIPHER "\",\"sector_size\":");
     vb_int(&b, sector_size);
@@ -1173,22 +1230,84 @@ int luks2_create(const L2Io *io, uint32_t sector_size, const L2Key *k, const L2K
     vb_raw(&b, "\",\"keyslots_size\":\"");
     snprintf(t, sizeof t, "%u", L2_DATA_OFF - 2 * HSIZE); vb_raw(&b, t);
     vb_raw(&b, "\"}}");
+    uint8_t sum[32];
     int r = b.oom || !(l->json = malloc(b.n + 1)) ? LUKS2_ENOMEM : LUKS2_OK;
     if (!r) { memcpy(l->json, b.p, b.n + 1); l->jlen = b.n; r = parse_json(l, NULL); }
     vb_free(&b);
     if (!r) r = zero_range(io, 0, L2_DATA_OFF, 0);
-    if (!r) r = add_slot(l, vk, k, kdf, NULL);
+    if (!r) r = add_slot(l, vk, k, kdf, NULL, sum);
     if (r == LUKS2_EUNSURE || (!r && !l->synced)) r = LUKS2_EIO;    /* a new file is made whole or not at all */
     if (r) { luks2_free(l); sm_wipe(vk, L2_VK_LEN); return r; }
     *out = l;
     return LUKS2_OK;
 }
 
+int luks2_twin(const L2 *l, const L2Io *to, uint64_t max, L2 **out) {
+    *out = NULL;
+    if (l->data_off != L2_DATA_OFF || 2 * l->hsize + l->ksize > L2_DATA_OFF) return LUKS2_EUNSUP;
+    if (to->size < L2_DATA_OFF + 4096 || to->size % 4096 || !max || max % 4096 || max > L2_GROW_MAX || max < to->size - L2_DATA_OFF) return LUKS2_EINVAL;
+    const Vj *j = &l->j;
+    /* its text, with our token for the new size: a number no token of it has */
+    VjB b;
+    char m[24], no[12];
+    uint64_t v;
+    uint32_t used = 0;
+    vb_init(&b);
+    vb_open(&b, '{');
+    for (int k = 1; k < j->t[0].next; k = j->t[k + 1].next) {
+        raw_key(&b, j, k);
+        if (!is(j, k, "tokens")) { raw(&b, j, k + 1); continue; }
+        vb_open(&b, '{');
+        for (int t = k + 2; t < j->t[k + 1].next; t = j->t[t + 1].next) {
+            if (is(j, get(j, t + 1, "type", VJ_STR), "lordos-safe")) continue;
+            if (!num(j, t, L2_MAX_TOKENS - 1, &v)) used |= 1u << v;
+            raw_key(&b, j, t); raw(&b, j, t + 1);
+        }
+        int n = 0;
+        while (n < L2_MAX_TOKENS - 1 && used >> n & 1) n++;
+        if (used >> n & 1) { vb_free(&b); return LUKS2_EFULL; }
+        snprintf(no, sizeof no, "%d", n);
+        vb_sep(&b); vb_str(&b, no); vb_raw(&b, ":{\"type\":\"lordos-safe\",\"keyslots\":[],\"max\":\"");
+        snprintf(m, sizeof m, "%llu", (unsigned long long)max); vb_raw(&b, m); vb_raw(&b, "\"}");
+        vb_close(&b, '}');
+    }
+    vb_close(&b, '}');
+    int r = b.oom ? LUKS2_ENOMEM : b.n >= l->hsize - BIN ? LUKS2_EFULL : zero_range(to, 0, L2_DATA_OFF, 0);
+    /* the slots, and only then the header that names them */
+    uint8_t *p = r ? NULL : malloc(1 << 20);
+    if (!r && !p) r = LUKS2_ENOMEM;
+    for (uint64_t at = 2 * l->hsize, end = at + l->ksize; !r && at < end;) {
+        size_t n = end - at < (1 << 20) ? (size_t)(end - at) : 1 << 20;
+        if (l->io.read(l->io.ctx, at, p, n) || to->write(to->ctx, at, p, n)) r = LUKS2_EIO;
+        at += n;
+    }
+    free(p);
+    if (!r && to->sync(to->ctx)) r = LUKS2_EIO;
+    L2 *n = r ? NULL : calloc(1, sizeof *n);
+    if (!r && !n) r = LUKS2_ENOMEM;
+    if (!r) {
+        *n = *l;
+        n->j = (Vj){ 0 };
+        n->io = *to;
+        n->jlen = b.n;
+        n->seq = 1;
+        n->json = malloc(b.n + 1);
+        if (!n->json) r = LUKS2_ENOMEM;
+        else {
+            memcpy(n->json, b.p, b.n + 1);
+            if (!(r = parse_json(n, NULL)) && !(r = write_copy(n, 0))) r = write_copy(n, 1);
+        }
+        luks2_free(n);
+    }
+    vb_free(&b);
+    return r ? r : luks2_load(to, l->argon_kib, out, NULL);       /* read back from the file: what is given is what is there */
+}
+
 /* ================= what it says ================= */
 
 void luks2_info(const L2 *l, L2Info *i) {
     memset(i, 0, sizeof *i);
-    i->data_off = l->data_off; i->data_len = l->data_len; i->sector_size = l->sector_size; i->seq = l->seq;
+    i->data_off = l->data_off; i->data_len = l->data_len; i->sector_size = l->sector_size; i->seq = l->seq; i->max = l->max;
     memcpy(i->uuid, l->bin + O_UUID, 36);                   /* its form was checked when it was read (uuid_ok) */
     for (int k = 0; k < L2_MAX_SLOTS; k++) i->nslots += l->s[k].used;
     i->one_copy = !l->synced;

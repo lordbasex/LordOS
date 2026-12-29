@@ -1346,6 +1346,98 @@ static void two_programs(void) {
     check(runs > 50 && !gone_cut, ctx_text);
 }
 
+/* Another program that changes the same file while this one is at a change: whatever its step, what is answered as made is there and opens, and so is what the
+ * other one made. Only from the last look at the header to the end of what is written after it (milliseconds) is that the lock's to keep (safe.c hold_file):
+ * there it isn't tried. */
+typedef struct { Disk *d; int n, at, what, r, busy; char code[48]; } Meet;
+static char meet_log[4096];                    /* of a run alone, each step: h the first read of a header, r another one, w a write or a sync */
+static uint8_t meet_vk[64];
+static void meet_other(Meet *m) {
+    L2Io io = disk_io(m->d);
+    L2 *l = NULL;
+    m->busy = 1;
+    luks2_recovery_new(m->code);
+    L2Key k = rec(m->code), p = pw("of the other one");
+    if (m->what == 2) {                        /* it is making a slot, and has written only its area */
+        const uint8_t junk[4096] = { 7 };
+        int left;
+        uint64_t to = 2 * HS + 3 * AREA;
+        CHECK(!luks2_load(&io, 0, &l, NULL));
+        L2SlotInfo s[L2_MAX_SLOTS];
+        left = luks2_slots(l, s);
+        if (left == 4) to = 0;                 /* ours is in the header: this other one wouldn't take that place any more */
+        m->r = -1;
+        if (to) for (uint64_t i = 0; i < AREA; i += 4096) m_write(m->d, to + i, junk, 4096);
+    } else if (!(m->r = luks2_load(&io, 0, &l, NULL))) m->r = m->what ? luks2_add(l, meet_vk, &p, &KDF, NULL) : luks2_add(l, meet_vk, &k, NULL, NULL);
+    luks2_free(l);
+    m->busy = 0;
+}
+static void meet_step(Meet *m, char what) {
+    if (m->busy) return;
+    m->n++;
+    if (!m->at && m->n < (int)sizeof meet_log) { meet_log[m->n] = what; meet_log[m->n + 1] = 0; }
+    if (m->n == m->at) meet_other(m);
+}
+static int x_read(void *c, uint64_t off, void *b, size_t n) { Meet *m = c; meet_step(m, n == 4096 && (!off || off == HS) ? 'h' : 'r'); return m_read(m->d, off, b, n); }
+static int x_write(void *c, uint64_t off, const void *b, size_t n) { Meet *m = c; meet_step(m, 'w'); return m_write(m->d, off, b, n); }
+static int x_sync(void *c) { Meet *m = c; meet_step(m, 'w'); return m_sync(m->d); }
+/* is there a look at the header between that step and the next write? or no write any more */
+static int looked(int at) {
+    int h = 0;
+    for (int i = at; meet_log[i]; i++) if (meet_log[i] == 'h') h = 1; else if (meet_log[i] == 'w') return h;
+    return 1;
+}
+static int opens_it(Disk *d, const L2Key *k) {
+    L2Io io = disk_io(d);
+    L2 *l = NULL;
+    uint8_t got[64];
+    int ok = !luks2_load(&io, 0, &l, NULL) && !luks2_open(l, k, -1, got, NULL) && !memcmp(got, meet_vk, 64);
+    if (!ok && l) ok = !luks2_open(l, k, 2, got, NULL) && !memcmp(got, meet_vk, 64);
+    luks2_free(l);
+    return ok;
+}
+static void at_once(void) {
+    Disk d;
+    disk_new(&d);
+    L2Io io = disk_io(&d);
+    L2 *l = NULL;
+    L2Fido f = fido();
+    char code[48], mine[48];
+    luks2_recovery_new(code);
+    L2Key a = pw("one"), r = rec(code), b = fk(HMAC1, &f), n = rec(mine), np = pw("mine");
+    CHECK(!luks2_create(&io, 512, &a, &KDF, meet_vk, &l) && !luks2_add(l, meet_vk, &r, NULL, NULL) && !luks2_add(l, meet_vk, &b, NULL, NULL));
+    luks2_free(l);
+    uint8_t *start = malloc(DISK);
+    memcpy(start, d.b, DISK);
+    int tried = 0, both = 0, refused = 0, lost = 0;
+    for (int what = 0; what < 3; what++) for (int mine_is = 0; mine_is < 3; mine_is++) for (int at = 0;; at++) {
+        if (at && meet_log[at] && !looked(at)) continue;
+        Meet m = { .d = &d, .at = at, .what = what, .r = -1 };
+        L2Io x = { .ctx = &m, .read = x_read, .write = x_write, .sync = x_sync, .size = DISK };
+        memcpy(d.b, start, DISK);
+        int left = LUKS2_OK;
+        luks2_recovery_new(mine);
+        int q = luks2_load(&x, 0, &l, NULL);
+        if (!q) q = mine_is == 0 ? luks2_add(l, meet_vk, &np, &KDF, NULL) : mine_is == 1 ? luks2_remove(l, 0) : luks2_renew_recovery(l, meet_vk, &n, &left);
+        luks2_free(l); l = NULL;
+        if (!at) continue;
+        if (m.n < m.at) break;
+        tried++;
+        const L2Key theirs = what ? pw("of the other one") : rec(m.code);
+        int ok = opens_it(&d, &b);
+        if (mine_is == 0) ok &= opens_it(&d, &a) && opens_it(&d, &r) && (q || opens_it(&d, &np));
+        if (mine_is == 1) ok &= opens_it(&d, &r) && (!q || q == LUKS2_ELEFT || opens_it(&d, &a));
+        if (mine_is == 2) ok &= opens_it(&d, &a) && (q ? opens_it(&d, &r) || opens_it(&d, &n) : opens_it(&d, &n));
+        if (!m.r) ok &= opens_it(&d, &theirs) || (mine_is == 2 && !what && !q);        /* (a new recovery key takes the place of all there are) */
+        if (!ok) { lost++; printf("  at once: the other %d, this one %d, step %d: %s, %s\n", what, mine_is, at, luks2_strerror(q), luks2_strerror(m.r)); }
+        both += !q && !m.r; refused += q == LUKS2_ECONFLICT;
+    }
+    printf("  two programs at once: %d tried, %d both made, %d refused\n", tried, both, refused);
+    CHECK(tried > 40 && !lost && both && refused);
+    free(start);
+    disk_free(&d);
+}
+
 /* and many in a row, at random: any of it may happen at any step, also a cut that the computer starts again after */
 static World gone_to;
 static int power_at;
@@ -1417,6 +1509,95 @@ static void sequences(int seeds) {
     printf("  sequences: %d changes; %d cut, %d ended, %d with a failing disk; %ld disks looked at\n", changes, cutn, ended, failed, images);
     CHECK(cutn > seeds && ended > seeds && failed > seeds);
     ways_free(0);
+}
+
+/* ================= a safe whose file grows ================= */
+
+/* the header again with its maximum written as `max` (the same length: the copies' checksums are made again by a change of ours) */
+static uint64_t edited(Disk *d, const char *from, const char *to) {
+    L2Io io = disk_io(d);
+    L2 *l = NULL;
+    L2Info i = { 0 };
+    for (int c = 0; c < 2; c++) {
+        uint8_t *b = d->b + c * 16384, sum[32], zero[64] = { 0 };
+        char *at = memmem(b + 4096, 12288, from, strlen(from));
+        CHECK(at && strlen(from) == strlen(to));
+        if (!at) return 1;
+        memcpy(at, to, strlen(to));
+        Sha256 h;
+        memcpy(b + 0x1c0, zero, 64);
+        sha256_init(&h); sha256_update(&h, b, 16384); sha256_final(&h, sum);
+        memcpy(b + 0x1c0, sum, 32);
+    }
+    int r = luks2_load(&io, 0, &l, NULL);
+    CHECK(r == LUKS2_OK);
+    if (l) luks2_info(l, &i);
+    luks2_free(l);
+    return i.max;
+}
+
+static void growing(void) {
+    Disk d;
+    disk_new(&d);
+    L2Io io = disk_io(&d);
+    L2 *l;
+    L2Info i;
+    uint8_t vk[64], got[64];
+    int s;
+    L2Key a = pw("one"), b = pw("two");
+    const uint64_t max = 100ull << 30;
+    CHECK(luks2_create_growing(&io, 4096, 4096, &a, &KDF, vk, &l) == LUKS2_EINVAL);             /* less than what there is */
+    CHECK(luks2_create_growing(&io, 4096, max + 512, &a, &KDF, vk, &l) == LUKS2_EINVAL);
+    CHECK(luks2_create_growing(&io, 4096, L2_GROW_MAX + 4096, &a, &KDF, vk, &l) == LUKS2_EINVAL);
+    CHECK(luks2_create_growing(&io, 4096, max, &a, &KDF, vk, &l) == LUKS2_OK);
+    luks2_info(l, &i);
+    CHECK(i.max == max && i.data_len == 65536);
+    /* every change keeps it, and the last slot's going too */
+    CHECK(luks2_add(l, vk, &b, &KDF, &s) == LUKS2_OK && luks2_remove(l, 0) == LUKS2_OK);
+    luks2_free(l);
+    CHECK(luks2_load(&io, 0, &l, NULL) == LUKS2_OK && luks2_open(l, &b, -1, got, NULL) == LUKS2_OK && !memcmp(got, vk, 64));
+    luks2_info(l, &i);
+    CHECK(i.max == max);
+    luks2_free(l);
+    /* the same ways for another new file, larger or smaller: every one opens both with one key; the first isn't written, not a byte, and each goes on by itself */
+    {
+        Disk t;
+        disk_new(&t);
+        memset(t.b, 0xaa, 60000);
+        L2Io tio = disk_io(&t);
+        L2 *n = NULL;
+        uint8_t *was = malloc(DISK);
+        char rk[48];
+        L2Fido f = fido();
+        static const uint8_t hm[32] = { 1, 2, 3 };
+        CHECK(!luks2_recovery_new(rk));
+        L2Key r = rec(rk), fk = { L2K_FIDO2, hm, 32, &f };
+        CHECK(luks2_load(&io, 0, &l, NULL) == LUKS2_OK && luks2_add(l, vk, &r, NULL, NULL) == LUKS2_OK && luks2_add(l, vk, &fk, NULL, NULL) == LUKS2_OK);
+        memcpy(was, d.b, DISK);
+        d.record = 1; d.nops = 0;
+        CHECK(luks2_twin(l, &tio, 65536 - 4096, &n) == LUKS2_EINVAL && luks2_twin(l, &tio, 0, &n) == LUKS2_EINVAL);
+        CHECK(luks2_twin(l, &tio, 50ull << 30, &n) == LUKS2_OK && n);
+        CHECK(!memcmp(was, d.b, DISK) && d.nops == 0);
+        luks2_info(n, &i);
+        L2Info o;
+        luks2_info(l, &o);
+        CHECK(i.max == 50ull << 30 && o.max == max && !strcmp(i.uuid, o.uuid) && i.nslots == 3 && i.nslots == o.nslots && !i.one_copy);
+        const L2Key *each[] = { &b, &r, &fk };
+        for (int k = 0; k < 3; k++) CHECK(luks2_open(n, each[k], -1, got, NULL) == LUKS2_OK && !memcmp(got, vk, 64));
+        CHECK(luks2_remove(n, 1) == LUKS2_OK && luks2_open(l, &b, -1, got, NULL) == LUKS2_OK);         /* a way taken from one stays in the other */
+        luks2_free(n); luks2_free(l);
+        free(was);
+        disk_free(&t);
+    }
+    /* what somebody writes there never keeps it from being read, and is never taken for a maximum when it can't be one */
+    CHECK(edited(&d, "\"max\":\"107374182400\"", "\"max\":\"107374182401\"") == 0);
+    CHECK(edited(&d, "\"max\":\"107374182401\"", "\"max\":\"-07374182400\"") == 0);
+    CHECK(edited(&d, "\"max\":\"-07374182400\"", "\"max\":\"999999999999\"") == 0);
+    CHECK(edited(&d, "\"max\":\"999999999999\"", "\"max\":10737418240000") == 0);             /* a number, not a text */
+    CHECK(edited(&d, "\"max\":10737418240000", "\"max\":\"000000004096\"") <= 4096);
+    CHECK(edited(&d, "\"max\":\"000000004096\"", "\"mxx\":\"107374182400\"") == 0);
+    CHECK(edited(&d, "\"mxx\":\"107374182400\"", "\"max\":\"107374182400\"") == max);
+    disk_free(&d);
 }
 
 /* ================= a real file ================= */
@@ -1513,6 +1694,9 @@ static int tool(int argc, char **argv) {
         if (parse_key(&k, argv[4], argv[5], b1)) return 2;
         k.fido = &f;
         r = luks2_create(&io, (uint32_t)atoi(argv[3]), &k, &kdf, vk, &l);
+    } else if (!strcmp(cmd, "create-growing") && argc == 6) {
+        k = pw(argv[4]);
+        r = luks2_create_growing(&io, (uint32_t)atoi(argv[3]), strtoull(argv[5], NULL, 10), &k, &KDF, vk, &l);
     } else if (!(r = luks2_load(&io, 0, &l, &why))) {
         if (!strcmp(cmd, "open") && argc >= 5) {
             if (parse_key(&k, argv[3], argv[4], b1)) return 2;
@@ -1529,6 +1713,16 @@ static int tool(int argc, char **argv) {
             int s = -1;
             if (!(r = luks2_open(l, &k, -1, vk, NULL))) r = luks2_add(l, vk, &n, &kdf, &s);
             if (!r) printf("slot %d\n", s);
+        } else if (!strcmp(cmd, "twin") && argc == 5) {
+            L2Io to;
+            L2 *t = NULL;
+            int f2 = open(argv[3], O_RDWR);
+            if (f2 < 0 || luks2_io_fd(&to, f2)) { perror(argv[3]); return 2; }
+            r = luks2_twin(l, &to, strtoull(argv[4], NULL, 10), &t);
+            luks2_free(t);
+        } else if (!strcmp(cmd, "max")) {
+            luks2_info(l, &inf);
+            printf("max %llu length %llu\n", (unsigned long long)inf.max, (unsigned long long)inf.data_len);
         } else if (!strcmp(cmd, "remove") && argc == 4) r = luks2_remove(l, atoi(argv[3]));
         else if (!strcmp(cmd, "repair")) r = luks2_repair(l);
         else if (!strcmp(cmd, "list")) {
@@ -1553,6 +1747,7 @@ static int tool(int argc, char **argv) {
 
 int main(int argc, char **argv) {
     if (argc > 2) return tool(argc, argv);
+    if (argc == 2 && !strcmp(argv[1], "at-once")) { at_once(); printf("%d checks, %d failures\n", total, fails); return fails != 0; }
     /* a cut and a failing disk, where the disk can be asked and where it can't: in two processes, as each takes a while (made here, before there is any
      * secret memory, which doesn't pass to another process) */
     int p[2], got[2] = { 0, 1 };
@@ -1571,6 +1766,7 @@ int main(int argc, char **argv) {
     life();
     strange();
     cuts();
+    growing();
     leftover();
     failing();
     only_good_one();
@@ -1578,6 +1774,7 @@ int main(int argc, char **argv) {
     dies();
     chained();
     two_programs();
+    at_once();
     sequences(150);
     fflush(stdout);
     CHECK(kid > 0 && read(p[0], got, sizeof got) == sizeof got && waitpid(kid, NULL, 0) == kid);

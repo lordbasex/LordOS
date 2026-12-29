@@ -13,9 +13,11 @@ import { Overlay } from './layers.js';
 import { ContextMenu } from './contextmenu.jsx';
 import { registerStatusItem } from './statusitems.js';
 import { trayMenuAt } from './traymodel.js';
-import { androidSys, stopAndroid } from './androidsys.js';
+import { androidSys, stopAndroid, setAndroidAdb } from './androidsys.js';
 import { itemState, isAndroidWindowId, androidPlaying, NO_WINDOW_NOTICE_MS } from './androidsysmodel.js';
 import { soundState } from './sound.js';
+import { notify } from './notify.js';
+import { errorText } from './errors.js';
 
 const boxOf = (ref) => { try { return ref.current ? lord.getLayout(ref.current.id) : null; } catch (e) { return null; } };
 
@@ -55,20 +57,24 @@ function AndroidItem({ height, color }) {
   const fg = color || th.text;
   const line = it.key === 'android.status.running' && it.memoryMiB
     ? t('android.status.runningMemory', { mb: formatNumber(it.memoryMiB, 0) }) : t(it.key);
-  const dot = it.attention ? h(View, { style: { position: 'absolute', right: 2, top: Math.max(0, height / 2 - 10), width: 6, height: 6, borderRadius: 3, backgroundColor: th.accent } }) : null;
+  const dot = it.attention || st.adb ? h(View, { style: { position: 'absolute', right: 2, top: Math.max(0, height / 2 - 10), width: 6, height: 6, borderRadius: 3, backgroundColor: th.accent } }) : null;
+  const said = st.adb ? `${line} · ${t('status.android.adbOn')}` : line;
   const onClick = (e) => { e?.stopPropagation?.(); if (Date.now() - closed.current > 300) setMenu(true); };
   const box = menu ? boxOf(btn) : null;
   const d = box ? displayAt(box[0] + box[2] / 2, box[1] + box[3] / 2) : null;
   const at = box && d ? trayMenuAt(box, d) : null;
   const items = [
     { label: line, disabled: true },
+    // debugging with adb is on: said here while it lasts, and turned off here too (the person's: docs/ANDROID-ADB.md)
+    ...(st.adb ? [{ label: t('status.android.adbOn'), disabled: true }, '-',
+      { label: t('android.adb.turnOff'), final: true, handsDeny: 'never', onClick: () => { setAndroidAdb(0).catch((e) => notify({ app: 'settings', title: t('android.adb.title'), body: errorText(e), sticky: true })); } }] : []),
     '-',
     { label: t('android.status.stop'), final: true, disabled: st.busy === 'stopping', onClick: () => { stopAndroid().catch(() => {}); } },
     '-',
     { label: t('android.status.settings'), onClick: () => wm.open('settings', { args: { section: 'android', nonce: Date.now() } }) },
   ];
   return h(View, {
-    ref: btn, onClick, focusable: true, title: line, accessibilityLabel: line, accessibilityRole: 'button',
+    ref: btn, onClick, focusable: true, title: said, accessibilityLabel: said, accessibilityRole: 'button',
     style: { height, width: 24, alignItems: 'center', justifyContent: 'center', opacity: st.frozen ? 0.55 : 1 },
   },
   h(Glyph, { color: fg, dim: th.bar || th.bg || '#000' }), dot,

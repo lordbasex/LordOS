@@ -2,6 +2,7 @@
 #include "mstudio.h"
 #include "../sec/capgate.h"
 #include "mstudiohub.h"
+#include "droidcamhub.h"
 #include "media_int.h"
 #include "proto.h"
 #include "studio/models.h"
@@ -86,7 +87,8 @@ static int is_camera_named(const char *dev, char *name, size_t n) {
     int ok = 0;
     if (ioctl(fd, VIDIOC_QUERYCAP, &cap) == 0) {
         uint32_t caps = (cap.capabilities & V4L2_CAP_DEVICE_CAPS) ? cap.device_caps : cap.capabilities;
-        ok = (caps & V4L2_CAP_VIDEO_CAPTURE) && (caps & V4L2_CAP_STREAMING) && !mstudio_is_loopback_card((const char *)cap.card);
+        ok = (caps & V4L2_CAP_VIDEO_CAPTURE) && (caps & V4L2_CAP_STREAMING) && !mstudio_is_loopback_card((const char *)cap.card) &&
+             !droidcam_card_is_android((const char *)cap.card);
         if (ok && name) snprintf(name, n, "%s", (const char *)cap.card);
     }
     close(fd);
@@ -529,6 +531,7 @@ static void hub_scan(void) {
 
 static int hub_off;
 void mstudio_hub_off(void) { hub_off = 1; }
+int mstudio_hub_is_off(void) { return hub_off; }
 
 void mstudio_tick(void) {
     if (hub_off) return;

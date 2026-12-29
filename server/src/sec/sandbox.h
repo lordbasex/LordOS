@@ -109,6 +109,13 @@ typedef struct {
     int bin_fd;             /* the program, opened by root (fixed path, root-owned) */
     int dev_fd;             /* /dev/<partition>, O_PATH: the same device as fd 3 */
     gid_t disk_gid;         /* the "disk" group */
+    /* debugfs copying the files out of a damaged safe (Safes; approved by the maintainer 2026-12-24), out_uid > 0: it runs as that person and not as 65534, still in
+     * the group "disk" only, so that none of their programs may trace it. The partition can only be read; files and folders can be made, and written, only inside out_fd
+     * (an O_PATH descriptor of a new folder): no link, no device, no socket. Changing owners, permissions or dates does nothing and says it did: Landlock has no say in
+     * those, and a damaged image may hold names like ../../x */
+    uid_t out_uid;
+    int out_fd;
+    pid_t parent;           /* and it dies with this one: set after the change of user, which clears it */
 } SandboxFsToolCfg;
 int sandbox_exec_fs_tool(const SandboxFsToolCfg *cfg, char *const argv[]);
 

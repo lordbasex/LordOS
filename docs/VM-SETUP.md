@@ -2052,3 +2052,10 @@ This step records what the work after 0.8.9.6.3-beta needs (the whole map is in
   `/var/tmp/lordos-ci/provision.sh`. The suite runs from a tree outside `/home` (vm-qemu-args).
 - **Build:** nothing new. `lord-stt` needs `tools/stt/fetch-whispercpp.sh` and `cmake` (already in the build list);
   `lord-mailsig` and `lord-mailpriv` need `libssl-dev` (already).
+
+## Step — the camera for Android apps, on a VM of its own (2026-12-25)
+
+- **Test VM (not one of the shared ones):** Debian 13 with this tree's `lordos` and `lordos-studio-camera`, `v4l2loopback-dkms` 0.15.0-2
+  and `linux-headers-amd64` (both by the package), `python3-pil` for the test pictures, and the kernel's own `vivid` as the
+  computer's camera (`/etc/modules-load.d/vivid.conf`; `options vivid n_devs=1 vid_cap_nr=0`).
+- **Build:** nothing new.

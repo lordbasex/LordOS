@@ -66,6 +66,25 @@ yes_ "we repair it" $OUR repair "$F"
 printf X | dd of="$F" bs=1 seek=21384 conv=notrunc 2>/dev/null
 yes_ "and then the first copy is enough for cryptsetup" theirs "$F" second
 
+# a safe whose file grows: its maximum is a token cryptsetup leaves alone, and a longer file opens with all of it
+F=$T/growing; file "$F"
+yes_ "create one that grows" $OUR create-growing "$F" 4096 one 107374182400
+yes_ "cryptsetup opens it" theirs "$F" one
+file "$F" 90M
+has "longer: all of it" "max 107374182400 length 77594624" "$($OUR max "$F" 2>&1)"
+yes_ "cryptsetup opens it longer" theirs "$F" one
+pass one; printf %s two >"$T/new"
+yes_ "cryptsetup adds a slot" cs luksAddKey --key-file "$T/pass" --pbkdf argon2id --pbkdf-memory 32768 --pbkdf-force-iterations 4 "$F" "$T/new"
+yes_ "and removes ours" cs luksKillSlot --key-file "$T/new" "$F" 0
+has "its maximum is still there" "max 107374182400" "$($OUR max "$F" 2>&1)"
+yes_ "we open what it left" $OUR open "$F" password two
+# the same ways for a smaller copy
+F2=$T/twin; file "$F2"
+yes_ "the same header in another file" $OUR twin "$F" "$F2" 53687091200
+yes_ "cryptsetup opens it with the same password" theirs "$F2" two
+k=$(our_key "$F" password two); [ ${#k} = 128 ] && [ "$k" = "$(their_key "$F2" two)" ]; ok $? "and it is the same volume key"
+has "with its own maximum" "max 53687091200" "$($OUR max "$F2" 2>&1)"
+
 # ---- cryptsetup's, read by us ----
 mk() { f=$1 p=$2; shift 2; pass "$p"; cs luksFormat --type luks2 --key-file "$T/pass" "$@" "$f"; }
 i=0

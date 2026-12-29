@@ -166,7 +166,7 @@ const glyph = (p) => (p === 'camera' ? '📷' : p === 'microphone' ? '🎙' : p 
 // LordOS's own: native apps (lord.media, sdk/media.js) and isolated .lpk apps (the broker reports it, brokerDevicesByApp);
 // and Linux apps' through PipeWire, as lord-server's PipeWire guard sees it (hw event "capture-use", sdk/hardware.jsx).
 // The capture indicator by the clock draws them (sdk/capturestatus.jsx); Settings → Privacy lists them (useIndicators).
-export const brokerDevices = createStore([]);    // [{ app, kind: 'camera'|'microphone', media?, detail? }]
+export const brokerDevices = createStore([]);    // [{ app, kind: 'camera'|'microphone', name?, media?, detail? }]
 export const linuxCapture = createStore([]);     // [{ app, name, sys, exe, mic, camera, screen }]: app '' not a verified app
 // the Linux apps reading LordOS Studio's camera device (hw event "studio-use", server/src/media/mstudio.c):
 // { apps: [id], camera, effects } (sdk/studiomodel.js studioUseOf)
@@ -206,7 +206,7 @@ export function useIndicators() {
   const ext = useStore(linuxCapture);
   const byKind = {};
   const add = (kind, name) => { const l = (byKind[kind] = byKind[kind] || []); if (!l.includes(name)) l.push(name); };
-  for (const d of own) add(d.kind, appName(getApp(d.app)) || d.app);
+  for (const d of own) add(d.kind, d.name || appName(getApp(d.app)) || d.app);
   for (const d of ext) {
     const name = d.name || t('shell.cast.unknownApp');
     if (d.camera) add('camera', name);
