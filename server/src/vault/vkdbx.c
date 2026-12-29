@@ -1043,6 +1043,9 @@ static int ways_join(Opens *o, const Opens *mine) {
     return more;
 }
 
+static void kd_drop_both(Kd *k) { sm_free(k->both); k->both = NULL; }
+static int same_pw(const KWPw *a, const KWPw *b) { return a->kib == b->kib && a->passes == b->passes && a->lanes == b->lanes && !memcmp(a->salt, b->salt, 32); }
+
 /* nd is what is open from now on, with everything that goes with it: the view, how it opens, what the file had (b). All of
  * it is made first; if something can't be, nothing changes and nd is thrown away. */
 static int take_doc(Vault *v, KdbxDoc *nd, const uint8_t comp[32], int main, Base *b, KMerge *g) {
@@ -1053,6 +1056,7 @@ static int take_doc(Vault *v, KdbxDoc *nd, const uint8_t comp[32], int main, Bas
     if (fl >= 0 && !(fl & (OR_STALE | OR_LOST)) && k->base.v && !kmap_seen(nd, k->base.rev)) more = ways_join(o, k->o);
     if (fl < 0 || model_of(k, nd, &m)) { if (fl >= 0) opens_free(o); kdbxw_free(nd); if (b) base_free(b); if (g) kmerge_free(g); return -1; }
     ready_drop(k);
+    if (!same_pw(&o->w.pw, &k->o->w.pw)) { kd_drop_both(k); k->proved = 0; }      /* what was shown was for the password it had: it is shown again (each password has a salt of its own) */
     k->d.ready = NULL;
     kdbxw_free(&k->d);
     k->d = *nd;
@@ -2628,7 +2632,7 @@ void kd_forget(Vault *v) {
     if (va_armed() == VA_CHANGE) va_disarm();
     if (v->k) { v->k->proved = 0; kd_tick(v); }
 }
-void kd_tick(Vault *v) { if (v->k && v->k->both && !kd_proved(v)) { sm_free(v->k->both); v->k->both = NULL; } }
+void kd_tick(Vault *v) { if (v->k && v->k->both && !kd_proved(v)) kd_drop_both(v->k); }
 /* A way to keep, proved: the key was touched, or its file given. In a conversion, by opening today's vault with it; in a
  * change of keys, by opening the ring key. */
 void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
@@ -3296,8 +3300,7 @@ static void rekey(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
 
 /* VA_PROVE: the person opens the vault that is open, before changing its key */
 static void prove(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
-    sm_free(v->k->both);
-    v->k->both = NULL;
+    kd_drop_both(v->k);
     if (!proves(&v->k->o->w, type, f, v->k->o->comp, &v->k->both)) {
         Tries t;                                         /* a key added here is right, and doesn't count: it is said */
         int mine = 0;

@@ -893,8 +893,35 @@ static void test_note(void) {
 static void from_file(const char *name) { sh("cp '%s' '%s/%s'", P(FILE_), root, name); }
 /* A key that isn't here goes on working, unless they leave it out: a lost one, or a stolen one */
 static void who_now(int key) { ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); ok(good_(both_open("old", key)), "shown who it is"); plugged = 0; }
+static void who_new(int key) { ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); ok(good_(both_open("new", key)), "shown who it is, with the new password"); plugged = 0; }
 #define PW_NEW "{\"op\":\"password-change\",\"password\":\"new\""
 static int opens_now(void) { field(last, "recovery", rec_new, sizeof rec_new); return who_file(P(FILE_), NULL, 0, NULL, NULL); }
+/* What was shown to prove who is there is for the password the file had then: with another one in it, it is shown again */
+static void test_proof(void) {
+    snprintf(ctx, sizeof ctx, "what was shown, and then the file has another password");
+    for (int how = 0; how < 3; how++) {
+        vault_up(); unlock_old();
+        ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); both_open("old", 1);
+        committing = 0; vkdbx_step = lose_commit;
+        ok(bad_(ask(PW_NEW "}"), "unconfirmed") && V->k->maybe, "nobody says whether it was done");
+        vkdbx_step = NULL;
+        ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+        ok(good_(both_open("old", 1)) && kd_proved(V) && V->k->both, "shown, with the password of what is open");
+        kd_place_event("place-changed", "");
+        ok(!V->k->maybe && !V->k->behind && who_file(P(FILE_), NULL, 0, NULL, NULL) == (NEXT_A | NEXT_B), "the disk is back: the change is taken in");
+        ok(!V->k->both && !kd_proved(V), "and what was shown was for the one of before");
+        find_slot(2); plugged = 0;
+        if (how == 1) askf("{\"op\":\"prepare\",\"what\":\"change\",\"slot\":\"%s\"}", slotA);
+        if (how == 2) plugged = 3;
+        ok(bad_(how == 0 ? ask("{\"op\":\"recovery-new\"}") : how == 1 ? askf("{\"op\":\"slot-del\",\"slot\":\"%s\"}", slotA) : ask("{\"op\":\"slot-add\",\"method\":\"fido\"}"), "prove"), "nothing is made with it");
+        ok(who_file(P(FILE_), NULL, 0, NULL, NULL) == (NEXT_A | NEXT_B), "the new password and either key go on opening it");
+        ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+        ok(bad_(both_open("old", 1), "bad-key") && !kd_proved(V), "the one of before proves nothing now");
+        who_new(1);
+        ok(good_(ask("{\"op\":\"recovery-new\"}")) && opens_now() == (NEXT_A | NEXT_B | REC_NEW), "shown again, it goes on");
+    }
+    vault_lock(V);
+}
 static void test_stay(void) {
     char k1[17], k2[17], p[80], wid[33];
     uint8_t a[32], b[32];
@@ -4118,7 +4145,7 @@ static void test_whole(void) {
 
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "both", "lastway", "ways", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "move", "whole", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3", "lv-outside", "key" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "both", "proof", "lastway", "ways", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "move", "whole", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3", "lv-outside", "key" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -4149,6 +4176,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "rules")) test_rules();
     if (!strcmp(argv[1], "key")) test_key();
     if (!strcmp(argv[1], "both")) test_both();
+    if (!strcmp(argv[1], "proof")) { use_both(1); test_proof(); use_both(0); }
     if (!strcmp(argv[1], "lastway")) { test_lastway(); use_both(1); lastway_both(); }
     if (!strcmp(argv[1], "ways")) test_ways();
     for (size_t i = 0; i < sizeof changes / sizeof *changes; i++) if ((argv[1][0] >= '0' && argv[1][0] <= '9' && atoi(argv[1]) == (int)i)) test_change(&changes[i]);
