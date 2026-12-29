@@ -12,6 +12,7 @@
  * Only the edges are stand-ins: the terminal's clipboard, PipeWire (maudio_*), lord-vault's FIDO
  * attach, the keyring, the keyboard and lord-media's spawn. open() is wrapped so /dev/video9 is
  * /dev/null. Temporary HOME. `make build/broker-restrict-test && build/broker-restrict-test`. */
+#include "sec/brokerext.h"
 #include "sec/broker_int.h"
 #include "sec/perms.h"
 #include "sec/restrict.h"
@@ -182,6 +183,10 @@ static int has_event(const char *needle) {
 }
 
 /* sends one request and runs the server's dispatch; 1 if a reply came back */
+/* the root helper (admin.c), for Passwords' extension in the browsers: what was asked, and what it answers */
+static char x_asked[80];
+static const char *x_says, *x_text = "";
+int admin_send(const char *action, const char *arg, size_t len) { snprintf(x_asked, sizeof x_asked, "%s %.*s", action, (int)len, arg); return 77; }
 static int call(int op, const void *payload, uint32_t len) {
     BrokerHdr h = { .reqid = next_req++, .op = (uint16_t)op, .status = BROKER_REQ, .len = len };
     struct iovec iov[2] = { { &h, sizeof h }, { (void *)payload, len } };
@@ -191,6 +196,7 @@ static int call(int op, const void *payload, uint32_t len) {
     int n = brokersrv_pollfds(pfd, 8);
     for (int i = 0; i < n; i++) pfd[i].revents = pfd[i].fd == srv_end ? POLLIN : 0;
     brokersrv_dispatch(pfd, n);
+    if (x_says && brokerext_admin_reply(77, x_says, x_text)) x_says = NULL;
     nevs = 0;
     brokersrv_events(collect_events);
     got_fd = -1;
@@ -708,6 +714,31 @@ int main(void) {
         check(oks >= 30 && oks <= 60 && limited >= 60, "hands event: a flood is limited per app");
         handsev_enable(0);
         close(hv[0]);
+        app_end = old_app; srv_end = old_srv;
+    }
+    /* ---- Passwords' extension in the browsers (brokerext.c, AGENTS.md) ---- */
+    {
+        int old_app = app_end, old_srv = srv_end, xv[2];
+        #define X(s) call(BOP_BROWSER_EXT, s, sizeof(s) - 1)
+        #define REFUSED(why) (x_says = "ERR", x_text = why, X("off\0" "firefox-esr") && got_status == BST_ERROR)
+        check(X("rows") && got_status == BST_DENIED && X("off\0" "firefox-esr") && got_status == BST_DENIED && !x_asked[0], "extension: another app sees no browser and changes none");
+        if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, xv)) { perror("socketpair"); return 1; }
+        app_end = xv[0]; srv_end = xv[1];
+        brokersrv_add(srv_end, "passwords", 4345);
+        check(X("rows") && got_status == BST_DENIED && X("off\0" "firefox-esr") && got_status == BST_DENIED && !x_asked[0], "extension: nor one called \"passwords\" from outside the system packages");
+        brokersrv_set_system(srv_end);
+        check(X("rows") && got_status == BST_OK && got[0] == '[', "extension: Passwords gets the browsers that are here");
+        check(X("on\0" "edge") && got_status == BST_ERROR && X("off\0" "../firefox-esr") && got_status == BST_ERROR && X("off\0" "firefox-esr\0") && got_status == BST_ERROR && X("off\0") && got_status == BST_ERROR && X("off") && got_status == BST_ERROR
+              && X("put\0" "firefox-esr") && got_status == BST_ERROR && X("") && got_status == BST_ERROR && !x_asked[0], "extension: only the browsers of the list, on or off");
+        agent_owns = 1;
+        check(X("off\0" "firefox-esr") && got_status == BST_DENIED && X("on\0" "google-chrome") && got_status == BST_DENIED && X("off\0" "chromium") && got_status == BST_DENIED && !x_asked[0], "extension: nothing changes by an AI agent's input");
+        agent_owns = 0;
+        x_says = "OK";
+        check(X("off\0" "firefox-esr") && got_status == BST_OK && !strcmp(x_asked, "browser-ext firefox-esr off"), "extension: a whole computer's goes to the root helper's one action");
+        check(REFUSED("admin.notAdmin") && !strcmp(got, "denied") && REFUSED("other") && !strcmp(got, "other") && REFUSED("/usr/share: no") && !strcmp(got, "io"), "extension: what it refuses is said in our words");
+        x_asked[0] = 0;
+        check(X("off\0" "chromium") && got_status == BST_OK && !x_asked[0], "extension: Chromium's is the person's own folder, and root isn't asked");
+        close(xv[0]);
         app_end = old_app; srv_end = old_srv;
     }
     printf("%d/%d %s\n", total - fails, total, fails ? "FAILED" : "passed");

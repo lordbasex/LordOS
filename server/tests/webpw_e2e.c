@@ -204,6 +204,7 @@ static const char *saved_in(const char *key, const char *user, const char *cat, 
     Cat = "";
     if (r) return "not taken";
     hear(s, 30);
+    if (is("too-many")) { run(61); return saved_in(key, user, cat, meanwhile); }        /* (lord-vault's own minute, on a fast disk) */
     if (strcmp(A, "{\"saved\":true}")) return "another answer";
     own("{\"op\":\"list\"}");
     char u[80];
@@ -303,6 +304,7 @@ static void categories(const char *key) {
     }
     OK("the system's, or what isn't an id at all: internet", ok);
     own(CATS(""));
+    run(61);                                /* (the same) */
     char bid[24];
     own("{\"op\":\"web-list\"}");
     grab(L, "id", bid, sizeof bid);
@@ -325,7 +327,7 @@ int main(int argc, char **argv) {
     setenv("XDG_RUNTIME_DIR", c, 1);
     unsetenv("DBUS_SESSION_BUS_ADDRESS");
     fsops_init(home, "ana");
-    static const WebpwHooks h = { agent, lately, pressed, event, copy };
+    static const WebpwHooks h = { agent, lately, pressed, event, copy, NULL };
     if (!vc_available()) { printf("webpw-e2e: skipped: needs build/lord-vault\n"); return 77; }
     OK("the socket", !webpw_start(&h));
     snprintf(c, sizeof c, "%s/" WP_SOCK, getenv("XDG_RUNTIME_DIR"));
@@ -701,6 +703,7 @@ int main(int argc, char **argv) {
     int opens = 0;
     for (int i = 0; i < 20; i++) { SAY("{\"v\":2,\"op\":\"open\"}"); opens += !strcmp(A, "{}"); }
     OK("so many windows", opens == WG_OPENS);
+    run(61);                                    /* lord-vault counts by its own clock */
     int copies = 0;
     s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2);
     wait_sheet(); answer("pick", id2, "", 0); hear(s, 20);

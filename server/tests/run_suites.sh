@@ -2444,7 +2444,7 @@ esac
 # the browser connector of Passwords: its socket and the real lord-vault, over both kinds of vault, and who may be at that socket
 # (its pure parts: build/webpw-test and build/webmatch-test, in their own rules; a real browser: tools/vm/e2e/passwords-browser)
 for k in lvault kdbx; do
-    timeout -k 5 300 build/webpw-e2e $k >"$T/out" 2>&1
+    timeout -k 5 700 build/webpw-e2e $k >"$T/out" 2>&1
     case $? in
         0) ok "webpw-e2e ($k)" ;;
         77) skip "webpw-e2e ($k)" "build/lord-vault" ;;
