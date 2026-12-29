@@ -218,7 +218,7 @@ def read(p):
 M = "/media/" + USER
 sh("mkdir -p %s %s /mnt/copies /srv/photos; chown root:%s %s; chmod 750 %s; chmod 755 %s" % (W, M, U.pw_gid, M, M, W))
 sh("find %s -mindepth 1 -delete; rm -f %s/.config/lordos/backup*.json %s/.local/state/lordos/backup-state.json" % (W, HOME, HOME))
-as_user("mkdir -p ~/Documents ~/Back && find ~/Back -mindepth 1 -delete && echo letter > ~/Documents/letter.txt")
+as_user("mkdir -p ~/Documents ~/Back ~/.cache/lordos && find ~/.cache/lordos -name \"*.log*\" -delete; find ~/Back -mindepth 1 -delete && echo letter > ~/Documents/letter.txt")
 data, photos, stick, copies, other = Disk("data", "ext4"), Disk("photos", "btrfs"), Disk("stick", "exfat"), Disk("copies", "ext4", 1500), Disk("other", "ext4")
 data.mount(M + "/Data")
 photos.mount("/srv/photos")
