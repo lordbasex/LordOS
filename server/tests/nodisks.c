@@ -58,10 +58,19 @@ __attribute__((noreturn)) static void stop(const char *p, const char *what) {
 /* the path to open */
 static const char *look(const char *p) {
     static const char *const roots[] = { "/media", "/run/media", "/mnt" };
-    static __thread char one[PATH_MAX];
+    static __thread char one[PATH_MAX], held[PATH_MAX];
     if (!p || *p != '/' || nodisks_own_root) return p;
+    const char *given = p;
     if (table(p)) return nodisks_mounts ? nodisks_mounts : tables[!strcmp(strrchr(p, '/'), "/mountinfo")];
-    for (int i = 0; i < nown; i++) if (under(p, own[i])) return p;
+    int fd, len = 0;
+    if (sscanf(p, "/proc/self/fd/%d%n", &fd, &len) == 1 && p[len] == '/') {          /* inside a folder that is open: where that one is */
+        char l[64];
+        snprintf(l, sizeof l, "/proc/self/fd/%d", fd);
+        ssize_t n = readlink(l, held, sizeof held - 1);
+        if (n == 1) n = 0;                               /* (the root) */
+        if (n >= 0 && held[0] == '/' && (size_t)n + strlen(p + len) < sizeof held) { strcpy(held + n, p + len); p = held; }
+    }
+    for (int i = 0; i < nown; i++) if (under(p, own[i])) return given;
     for (int i = 0; i < 3; i++) {
         size_t n = strlen(roots[i]);
         struct stat st;
@@ -76,7 +85,7 @@ static const char *look(const char *p) {
     const char *b = strstr(p, "/LordOS-Backups");
     if (b && (!b[15] || b[15] == '/')) stop(p, "backups of this computer");
     if (*home && under(p, home) && (under(p + strlen(home), "/.local/share/lordos") || under(p + strlen(home), "/.config/lordos"))) stop(p, "what LordOS keeps of whoever runs the test");
-    return p;
+    return given;
 }
 
 #define REAL(name) (real ? real : (*(void **)&real = dlsym(RTLD_NEXT, name), real))
