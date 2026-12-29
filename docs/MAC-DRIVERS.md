@@ -264,7 +264,7 @@ The first leaves the chip to Debian's driver, which is what the Mac had before. 
 The driver is [facetimehd](https://github.com/patjak/facetimehd) (Patrik Jakobsson, Sven Schnelle and others, GPL-2.0), at commit
 `4159eef0`. LordOS changed it: 32 patches in `drivers/mac/camera/patches/`, each with its reason. Thirty correct faults found by
 reading it, the original's and some of our own first corrections; one makes it load only on these fifteen Macs, and one marks the
-changed files. Its name here is `facetimehd-mac`. People use the original with Linux, one of them with LordOS ([issue 21](https://github.com/lordbasex/LordOS/issues/21)); **nobody has tried this version on a Mac.**
+changed files. Its name here is `facetimehd-mac`. People use the original with Linux, two of them with LordOS ([issue 21](https://github.com/lordbasex/LordOS/issues/21)); **nobody has tried this version on a Mac.**
 
 It gives an ordinary camera, `/dev/video0`, that Camera, LordOS Studio, browsers and any other program can use: YUYV pictures of
 1280x720 (or 848x588, as the sensor says on some models), 640x480, 640x360 and 320x240, about 30 a second.
