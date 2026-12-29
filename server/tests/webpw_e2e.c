@@ -330,7 +330,7 @@ static void links_of(const char *key, int kdbx) {
     skew += 700;
     if (!kdbx) snprintf(LB, sizeof LB, "%s/.local/share/lordos/vault/browsers", getenv("HOME"));
     else { FILE *f = popen("find \"$HOME/.local/share/lordos/vault\" -name browsers", "r"); if (f) { if (fgets(LB, sizeof LB, f)) LB[strcspn(LB, "\n")] = 0; pclose(f); } }
-    snprintf(LF, sizeof LF, "%s/.local/share/lordos/vault/links", getenv("HOME"));
+    snprintf(LF, sizeof LF, "%s/.local/share/lordos/vaults/links", getenv("HOME"));
     snprintf(id, sizeof id, "%s", num(key));
     OK("the file is only for its owner, and has no key", !stat(LF, &st) && (st.st_mode & 0777) == 0600 && sh("grep -q %s '%s'", key, LF) != 0 && !sh("grep -q %s '%s'", id, LF));
     OK("Passwords' page has it", linked(id) && strstr(LK, "\"name\":\"Firefox") && strstr(LK, "\"vault\":0") && !strstr(LK, "\"end\"") && !strstr(LK, key));
@@ -346,6 +346,22 @@ static void links_of(const char *key, int kdbx) {
     sh("mv '%s.was' '%s'", LF, LF);
     run(1.2);
     OK("and with it back, as it was", hello(key, "ready") && linked(id));
+
+    /* the folder is lord-server's alone: not a link, nobody else's to enter, and one in the vaults' own folder is no list */
+    sh("d=$(dirname '%s'); mv \"$d\" \"$d.was\"; ln -s \"$d.was\" \"$d\"", LF);
+    OK("not through a link", webpw_links() == NULL && hello(key, "pair"));
+    sh("d=$(dirname '%s'); rm \"$d\"; cp -r \"$d.was/links\" \"$(dirname \"$d\")/vault/links\"", LF);
+    OK("nor from the vaults' folder", !linked(id) && hello(key, "pair"));
+    sh("d=$(dirname '%s'); rm \"$(dirname \"$d\")/vault/links\"; rm -rf \"$d\"; mv \"$d.was\" \"$d\"; chmod 777 \"$d\"", LF);
+    run(1.2);
+    char dir[400];
+    snprintf(dir, sizeof dir, "%.*s", (int)(strrchr(LF, '/') - LF), LF);
+    OK("shut again when others could enter", hello(key, "ready") && !stat(dir, &st) && (st.st_mode & 0777) == 0700);
+    sh("chmod 666 '%s'", LF);
+    OK("and a file that others may write isn't read", webpw_links() == NULL && hello(key, "pair"));
+    sh("chmod 600 '%s'", LF);
+    run(1.2);
+    OK("(as it was)", hello(key, "ready") && linked(id));
 
     /* 2. unlinking that fails says so, and it goes on being linked */
     sh("chmod 500 \"$(dirname '%s')\"", LF);

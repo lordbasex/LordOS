@@ -19,6 +19,7 @@ static inline int fsprotect_under(const char *p, const char *root) {
 }
 
 #define VAULT_DIR "/.local/share/lordos/vault"
+#define VAULTS_DIR "/.local/share/lordos/vaults"       /* what lord-server says about the vaults, and no lord-vault may: which one each browser uses (webpw/wplinks.h) */
 
 /* below the home; the last entry is NULL */
 static const char *const fsprotect_paths[] = { "/.local/share/applications", "/.config/autostart",
@@ -43,6 +44,7 @@ static const char *const fsprotect_paths[] = { "/.local/share/applications", "/.
                                            "/.config/lordos/mail",          /* Mail accounts and trusted certificates: only lord.mail.saveConfig (docs/MAIL.md) */
                                            "/.local/share/lordos/mail",     /* Mail cache: only lord-maild writes it */
                                            VAULT_DIR,    /* Passwords vaults: only lord-vault writes them (docs/PASSWORDS.md) */
+                                           VAULTS_DIR,   /* only lord-server writes it, and lord-vault's sandbox doesn't have it */
                                            "/.config/lordos/databases",     /* Databases favorites (hosts, trusted certificates): only lord.sql.saveFavorites (docs/DATABASES.md) */
                                            "/.config/lordos/global-shortcuts.json",     /* the keys each Linux app may have: only the person, through the portal's sheet or Settings (docs/SHORTCUTS.md) */
                                            "/.config/lordos/global-shortcuts.json.tmp", /* and the file it is written to first */

@@ -440,6 +440,14 @@ static int dir_in_vault(const char *d, const Spot w[2], Id *id) {
  * and for a folder that wasn't the last one asked about, one more (dir_in_vault). A path on a Cloud account or a network
  * share isn't touched: lord.fs promises not to make the interface wait for a server, and the vaults are never on one.
  * tests/fsops_test.c bounds the cost against the texts alone. */
+/* lord-server's own folder about the vaults (VAULTS_DIR): the same for lord.fs as the vault's. wplinks.c opens it only when it isn't
+ * a link, so its real path ends in that name, and only those are looked at twice */
+static int about_vaults(const char *real) {
+    char p[PATH_MAX + 64], at[PATH_MAX];
+    if (!strstr(real, "/vaults")) return 0;
+    pathf(p, sizeof p, "%s%s", home, VAULTS_DIR);
+    return fsprotect_under(real, p) || fsprotect_resolve(p, at, sizeof at) || fsprotect_under(real, at);
+}
 int fsops_vault(const char *real) {
     static _Thread_local char last[PATH_MAX];
     static _Thread_local unsigned tick;
@@ -448,7 +456,7 @@ int fsops_vault(const char *real) {
     char p[PATH_MAX + 64];
     if (!real || !home[0]) return 0;
     pathf(p, sizeof p, "%s%s", home, VAULT_DIR);
-    if (fsprotect_under(real, p)) return 1;
+    if (fsprotect_under(real, p) || about_vaults(real)) return 1;
     int nf = nvf;
     for (int k = 0; k < nf; k++) if (family_match(real, VFILE(k))) return 1;
     if (TEST_MODE == 1) return 0;

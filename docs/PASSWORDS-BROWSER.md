@@ -317,19 +317,24 @@ linked again, with six new digits. Each profile of a browser is a browser of its
 
 | | Where | What it says |
 |---|---|---|
-| The small file | `links`, in LordOS's vault folder. Not encrypted. Only `lord-server` writes it | For each browser: a hash of its key, its name, its vault's mark and the date. No key, no address, no login. Also, which file the first vault is: that same identity is already in the list of vaults |
+| The small file | `links`, in `~/.local/share/lordos/vaults`, a folder of `lord-server`'s alone. Not encrypted | For each browser: a hash of its key, its name, its vault's mark and the date. No key, no address, no login. Also, which file the first vault is: that same identity is already in the list of vaults |
 | The vault's own | A sealed file beside the vault, as before | The browser's hash and what it may do |
 
 A browser is answered if the small file says that vault **and** that vault's own list has the whole hash. The small file alone gives
-nothing: somebody who writes a line in it gets nothing from a vault that doesn't know that key. The folder is one that no app, no
-file manager and no AI agent of LordOS reads or writes (`fsops_protected`, `build/fsops-test`).
+nothing: somebody who writes a line in it gets nothing from a vault that doesn't know that key.
+
+**Why that folder:** the file says which vault a browser gets its logins from, so none of the vaults may have a say in it. `lord-vault`'s
+sandbox doesn't have the folder: it can't read, change, replace or add anything there (`build/vault-reach-test`, with `lord-vault`'s own
+code and confinement; the kernel's sandbox doesn't hold back a change of permissions, which at most leaves the file unread). No app, no file manager and no AI agent of
+LordOS reads or writes it either (`fsops_protected`, `build/fsops-test`). It is 0700, isn't followed when it is a link, and the file is read
+as if a stranger had written it: whole, in its exact shape, this user's own and not writable by others, or not at all.
 
 - **When a vault opens,** before anything else is asked of it, `lord-server` gives it the numbers of the browsers that still use it, and it
   takes the others out of its list. That is how an unlink made while it was locked gets there.
 - **Unlinking counts at once,** and a login being given at that moment is cut. The row goes from the page when `lord-server` has written it, and not
   before: if it can't, the page says that the browser is still linked.
 - **If the small file can't be read, nobody is linked,** no vault is told to take anything out, and the page says so with a button to try
-  again. It never says "no browsers".
+  again. It never says "no browsers". Linking one then makes that file anew, with only that one in it.
 
 **When a link ends by itself,** the page says so once, with the reason, and what to do:
 

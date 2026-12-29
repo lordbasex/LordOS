@@ -1,6 +1,7 @@
 /* wplinks.h — which vault each browser uses (docs/PASSWORDS-BROWSER.md "One browser, one vault"; AGENTS.md V2, approved by the
- * maintainer 2026-12-29): the small file `links` in ~/.local/share/lordos/vault, which only lord-server writes (fsops.h protects all
- * of that folder). It isn't encrypted, so that LordOS knows a browser's vault with every vault locked, and so that one can be unlinked
+ * maintainer 2026-12-29): the small file `links` in ~/.local/share/lordos/vaults. That folder is lord-server's alone: it says which vault
+ * a browser gets its logins from, so no vault's process may write it. lord-vault's sandbox doesn't have it, and fsops.h protects it
+ * from everything else (fsprotect.h VAULTS_DIR). What is read there is checked all the same. It isn't encrypted, so that LordOS knows a browser's vault with every vault locked, and so that one can be unlinked
  * then. By itself it gives nothing: a browser is answered only if it is also in the sealed list of that vault (vault/webfill.h).
  *
  *   lordos-browsers 1

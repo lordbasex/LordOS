@@ -470,7 +470,7 @@ int main(int argc, char **argv) {
 
     /* a hand in the file: a browser's line with another vault's mark gets nothing of it */
     char lf[400], m0[40] = "", m1[40] = "";
-    snprintf(lf, sizeof lf, "%s/.local/share/lordos/vault/links", home);
+    snprintf(lf, sizeof lf, "%s/.local/share/lordos/vaults/links", home);
     for (int i = 0; i < 2; i++) {
         snprintf(c, sizeof c, "grep '^link %s' '%s' | cut -d' ' -f3", num(i ? k2 : key), lf);
         f = popen(c, "r");

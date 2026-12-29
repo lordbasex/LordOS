@@ -53,3 +53,10 @@ build/wpext-test: tests/wpext_test.c src/webpw/wpext.c src/webpw/wpext.h src/adm
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WEBPW_SAN) $(WARN) -std=gnu11 -o $@ tests/wpext_test.c src/webpw/wpext.c
 	./$@ || { rm -f $@; exit 1; }
+
+# lord-vault, confined as it is, and the folder that says which vault each browser uses
+build/vault-reach-test: tests/vault_reach_test.c $(LV_SRC) src/fsprotect.h build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o $(VAULT_HDR)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/vault_reach_test.c $(filter-out src/vault/vault.c,$(LV_SRC)) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
+	./$@ || { rm -f $@; exit 1; }
+test: build/vault-reach-test

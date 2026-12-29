@@ -1,6 +1,7 @@
 /* wplinks.c — see wplinks.h. */
 #include "wplinks.h"
 #include "wpone.h"
+#include "../fsprotect.h"
 #include "../pkg/crypto.h"
 
 #include <errno.h>
@@ -96,10 +97,17 @@ int wl_text(const WLinks *w, char *out, size_t cap) {
 
 /* ---- the file ---- */
 
-static int folder(void) {
+/* the folder, this user's and nobody else's to enter; -1 with errno ENOENT when there is none. make: it is made (what holds it is there
+ * since lord-vault started, vault/vclient.c) */
+static int folder(int make) {
     char p[PATH_MAX];
+    struct stat st;
     const char *home = getenv("HOME");
-    return home && home[0] == '/' && snprintf(p, sizeof p, "%s/.local/share/lordos/vault", home) < (int)sizeof p ? open(p, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) : -1;
+    errno = EINVAL;
+    if (!home || home[0] != '/' || snprintf(p, sizeof p, "%s" VAULTS_DIR, home) >= (int)sizeof p || (make && mkdir(p, 0700) && errno != EEXIST)) return -1;
+    int d = open(p, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (d >= 0 && (fstat(d, &st) || st.st_uid != geteuid() || ((st.st_mode & 077) && fchmod(d, 0700)))) { close(d); errno = EPERM; return -1; }
+    return d;
 }
 int wl_read(WLinks *w) {
     char b[WL_TEXT];
@@ -107,19 +115,19 @@ int wl_read(WLinks *w) {
     size_t n = 0;
     ssize_t k = 0;
     memset(w, 0, sizeof *w);
-    int d = folder();
+    int d = folder(0);
     if (d < 0) return errno == ENOENT ? 0 : -1;
     int f = openat(d, "links", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC), none = f < 0 && errno == ENOENT;
     close(d);
     if (f < 0) return none ? 0 : -1;
-    if (fstat(f, &st) || !S_ISREG(st.st_mode)) { close(f); return -1; }
+    if (fstat(f, &st) || !S_ISREG(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 022)) { close(f); return -1; }
     while (n < sizeof b && ((k = read(f, b + n, sizeof b - n)) > 0 || (k < 0 && errno == EINTR))) if (k > 0) n += (size_t)k;
     close(f);
     return k ? -1 : wl_parse(w, b, n);
 }
 int wl_write(const WLinks *w) {
     char b[WL_TEXT];
-    int n = wl_text(w, b, sizeof b), d = n < 0 ? -1 : folder(), r = -1;
+    int n = wl_text(w, b, sizeof b), d = n < 0 ? -1 : folder(1), r = -1;
     if (d < 0) return -1;
     unlinkat(d, "links.new", 0);                            /* one that was cut */
     int f = openat(d, "links.new", O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);

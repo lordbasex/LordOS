@@ -962,21 +962,25 @@ static void vault_placed(void) {
     path(a, ".local"); path(b, "c4");
     CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.protectedLeftOut", 19) && exists("c4/share/lordos") && !exists("c4/share/lordos/vault"));
     path(a, "keep/in/deep"); path(b, "c5"); CHECK(job(a, b, err, sizeof err) == 0 && exists("c5/x"));
-    /* the vaults' own folder has the list of which browser uses which vault too (webpw/wplinks.c): not read, written, put another in its place, nor moved with what holds it */
+    /* which browser uses which vault (webpw/wplinks.c) is in a folder of lord-server's alone (VAULTS_DIR): not read, written, put another in its place, nor moved with what holds it */
     {
-        char l[600], n[600];
-        put(".local/share/lordos/vault/links", "l1"); put("other", "l2");
-        path(l, ".local/share/lordos/vault/links"); path(n, "other");
-        CHECK(!fsops_readable(l) && !fsops_allowed(l) && fsops_protected(l) && !fsops_readable(".local/share/lordos/vault/links") && fsops_rename(n, l, err, sizeof err) == -1 && fsops_rename(l, n, err, sizeof err) == -1);
+        char l[600], n[600], b0[600], like[600];
+        path(b0, ".local/share/lordos"); path(like, ".local/share/lordos/vaults-of-mine");
+        put(".local/share/lordos/vaults/links", "l1"); put("other", "l2");
+        path(l, ".local/share/lordos/vaults/links"); path(n, "other");
+        CHECK(!fsops_readable(l) && !fsops_allowed(l) && fsops_protected(l) && !fsops_readable(".local/share/lordos/vaults/links") && fsops_rename(n, l, err, sizeof err) == -1 && fsops_rename(l, n, err, sizeof err) == -1);
         CHECK(job(n, l, err, sizeof err) != 0);
         CHECK(fsops_resolve_copy_source(l, t, sizeof t, &down) == -3 && fstrash_put(l, err, sizeof err) == -1);
         path(a, ".local/share/lordos"); path(b, "lmoved");
         CHECK(fsops_rename(a, b, err, sizeof err) == -1 && fsjob_start(a, b, 1, err, sizeof err) == -1 && fstrash_put(a, err, sizeof err) == -1);
-        path(a, ".local/share/lordos/vault"); CHECK(fsops_rename(a, b, err, sizeof err) == -1 && fstrash_put(a, err, sizeof err) == -1);
+        path(a, ".local/share/lordos/vaults"); CHECK(fsops_protected(a) && !fsops_readable(a) && fsops_protected_below(b0) && !fsops_vault(like) && fsops_rename(a, b, err, sizeof err) == -1 && fstrash_put(a, err, sizeof err) == -1);
         char was[8] = "";
         int f = open(l, O_RDONLY | O_CLOEXEC);
         CHECK(f >= 0 && read(f, was, 7) == 2 && !strcmp(was, "l1") && !exists("lmoved"));
         if (f >= 0) close(f);
+        /* a copy of what holds it goes without it, and it is said */
+        path(a, ".local"); path(b, "lcopy");
+        CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.protectedLeftOut", 19) && exists("lcopy/share/lordos") && !exists("lcopy/share/lordos/vaults"));
         unlink(l); unlink(n);
     }
     /* not moved, trashed nor renamed, nor what holds it */
