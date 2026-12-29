@@ -28,7 +28,7 @@ function shape(what, v, s) {
 }
 
 const N = 'number', S = 'string', B = 'boolean';
-const PROGRESS = { files: N, totalFiles: N, bytes: N, totalBytes: N, copied: N, linked: N, file: S };
+const PROGRESS = { phase: S, stopping: B, files: N, totalFiles: N, bytes: N, totalBytes: N, copied: N, linked: N, file: S };
 const LAST = { when: N, ok: N, id: S, files: N, copied: N, linked: N, bytes: N, errors: N, secs: N, error: S, machinesBusy: N, machinesBusyNames: [S], machinesLeftOut: N,
   safesOpen: [{ name: S, copied: N }] };
 const CHECK = { state: S, files: N, clear: N, empty: N, unknown: N, errors: N, count: N, backups: [{ id: S, clear: N, empty: N, unknown: N }] };
@@ -36,7 +36,7 @@ const UNLOCK = { done: B, ok: B, error: S };
 const RESTORE = { done: B, ok: B, id: S, files: N, keptBoth: N, replaced: N, skipped: N, errors: N, emptyKey: N, links: N, recover: B, folder: S, unprotected: [S], linksFile: S,
   error: S, count: N, index: N, current: S, failedCount: N, failed: [{ rel: S, error: S }], job: S, dest: S };
 const DEST = { id: S, state: S, why: S, available: 'boolean|null', checking: B, free: N, total: N, encrypted: B, locked: B, unreadable: B, sameDisk: B, restoreOnly: B, next: N, lastOk: N, seen: N, late: B,
-  count: N, oldest: N, progress: { or: PROGRESS }, last: { ...LAST, missing: [S] }, unlock: { or: UNLOCK }, check: { or: CHECK } };
+  count: N, oldest: N, progress: { or: PROGRESS }, stopping: B, last: { ...LAST, missing: [S] }, unlock: { or: UNLOCK }, check: { or: CHECK } };
 const WAYS = { id: S, n: N, mode: S, ways: [{ kind: S, pin: B }] };          // what a disk's set says before it is opened
 const STATUS = {   // today's fields (tests/backup_sched_test.c asks lord-server's own status for them)…
   state: S, battery: B, userPause: B, dest: S, destAvailable: 'boolean|null', destFree: N, destTotal: N, checking: B, reads: N, choice: { pending: B, done: B, ok: B, error: S }, next: N, lastOk: N,

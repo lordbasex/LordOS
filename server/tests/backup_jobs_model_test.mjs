@@ -174,6 +174,26 @@ eq('the whole fixture in turn: each problem once', (() => { const t = session([.
 
 // "Copy now"
 const ask = (a) => (m, prev) => askedFor(m, prev, a);
+// the phases that aren't copying, Stop, and what was stopped (docs/BACKUP-JOBS.md 16.6)
+{
+  const c = structuredClone(cases.busy), mine = c.status.jobs.flatMap((j) => j.dests).find((d) => d.state === 'running');
+  const see = (more, own) => { Object.assign(mine.progress, more); Object.assign(mine, own); return backupView(c.status, c.config, { now: NOW }); };
+  const text = (v) => JSON.stringify(v.rows.flatMap((r) => r.texts));
+  const kinds = (v) => Object.fromEntries(v.actions.map((a) => [a.kind, a.disabled]));
+  for (const [phase, key] of [['start', 'backupbar.checking'], ['count', 'backup.line.counting'], ['clean', 'backup.line.cleaning'], ['save', 'backup.line.saving']]) {
+    const v = see({ phase, stopping: false }, { stopping: false });
+    check(`${phase}: said, turning, no percentage`, text(v).includes(`"${key}"`) && v.mode === 'running' && v.pct === null && !text(v).includes('copyingPct'));
+    check(`${phase}: it can be stopped`, kinds(v).stop === false);
+  }
+  const v = see({ phase: 'copy', stopping: true }, { stopping: true });
+  check('stopping: said, and it no longer turns', text(v).includes('"backup.line.stopping"') && !v.motion && v.mode !== 'running');
+  const only = structuredClone(c); for (const j of only.status.jobs) for (const d of j.dests) if (d.state === 'waiting') d.state = 'idle';
+  check('stopping: not twice', kinds(backupView(only.status, only.config, { now: NOW })).stop === true);
+  Object.assign(mine, { state: 'idle', stopping: false, progress: null, late: true, last: { ...mine.last, ok: -1, when: NOW - 5 }, lastOk: NOW - 90000, next: NOW + 3595 });
+  for (const j of c.status.jobs) if (j.dests.includes(mine)) j.dests = [mine];        // (beside one that is wrong, only that is said)
+  const w = text(backupView(c.status, c.config, { now: NOW, lateSince: { [mine.id]: NOW - 90000 } }));
+  check('stopped: until when, though it was late', w.includes('"backup.line.stoppedNext"') && w.includes(`{"at":${NOW + 3595}}`));
+}
 { const go = { ...OK, state: 'running' };
   const t = session([made([OK, OK], [OK]), ask({ all: true }), made([go, { ...OK, state: 'waiting' }], [{ ...OK, state: 'waiting' }]), made([good(NOW + 2), go], [OK]), made([good(NOW + 2), good(NOW + 3)], [go]), made([good(NOW + 2), good(NOW + 3)], [good(NOW + 5)]), made([good(NOW + 60), good(NOW + 3)], [good(NOW + 5)])]);
   eq('asked for everything: one notice, at the end', t.map((x) => (x && x !== '-' ? 1 : 0)), [0, 0, 0, 0, 0, 1, 0]);

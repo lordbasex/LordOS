@@ -1,6 +1,6 @@
 // Backups' item in the bar (sdk/backupstatusmodel.js, 0.8.10): when it shows, what its glyph does (idle, running,
 // paused, error) and what its menu says. node server/tests/backup_status_model_test.mjs
-import { backupItemState, backupMenu, spinAngle, pulseOpacity, motionOf, FRAME_MS } from '../../sdk/backupstatusmodel.js';
+import { backupItemState, backupMenu, phaseOf, wasStopped, spinAngle, pulseOpacity, motionOf, FRAME_MS } from '../../sdk/backupstatusmodel.js';
 import { MENUBAR_DEFAULTS, menuBarPrefs, menuBarPatch } from '../../sdk/menubarmodel.js';
 
 let ok = 0;
@@ -52,6 +52,25 @@ eq('menu idle', backupMenu(idle), { lines: [{ key: 'backup.lastOk', when: 170000
 eq('menu never backed up', backupMenu({ ...idle, lastOk: 0 }).lines[0], { key: 'backup.never' });
 eq('menu running', backupMenu(running), { lines: [{ key: 'backup.item.backingUpPct', vars: { pct: 42 } }], action: { kind: 'stop', disabled: false } });
 eq('menu running, size unknown', backupMenu({ ...running, progress: {} }).lines[0], { key: 'backup.item.backingUp' });
+// what isn't copying: said, without a percentage, and still turning; then Stop
+for (const [phase, key] of [['start', 'backup.checking'], ['count', 'backup.card.counting'], ['clean', 'backup.card.cleaning'], ['save', 'backup.card.saving']]) {
+  const st = { ...running, progress: { ...running.progress, phase } };
+  eq(`${phase}: turning, no percentage`, backupItemState(on, st), { shown: true, mode: 'running', badge: false, motion: true, pct: null });
+  eq(`${phase}: said`, backupMenu(st), { lines: [{ key }], action: { kind: 'stop', disabled: false } });
+}
+eq('copy: the percentage', backupMenu({ ...running, progress: { ...running.progress, phase: 'copy' } }).lines[0].vars, { pct: 42 });
+for (const state of ['running', 'paused']) for (const phase of ['start', 'count', 'copy', 'clean', 'save']) {
+  const st = { ...running, state, progress: { ...running.progress, phase, stopping: true } };
+  eq(`stopping in ${phase}: still, at once`, backupItemState(on, st), { shown: true, mode: 'busy', badge: false, motion: false, pct: null });
+  eq(`stopping in ${phase}: said, and why`, backupMenu(st), { lines: [{ key: 'backup.card.stopping' }, ...(phase === 'save' ? [{ key: 'backup.card.stoppingSave' }] : [])], action: { kind: 'stop', disabled: true } });
+}
+eq('a backup being deleted stops too', phaseOf({ state: 'deleting', stopping: true }), 'stopping');
+eq('nothing is stopping when nothing goes on', phaseOf({ state: 'idle', stopping: true }), null);
+{ const st = { ...idle, lastOk: 1700000000, last: { when: 1700005000, ok: -1 }, next: 1700009000 }, m = backupMenu(st);
+  eq('stopped: said, with the last good one and the next', m.lines.map((l) => l.key), ['backup.state.stopped', 'backup.lastOk', 'backup.next']);
+  eq('stopped: Back Up Now', m.action, { kind: 'now', disabled: false });
+  eq('stopped: no badge', backupItemState(on, st).badge, false);
+  eq('a good one after it', wasStopped({ ...st, lastOk: 1700006000 }), false); }
 eq('menu paused on battery', backupMenu({ ...running, state: 'paused', battery: true }), { lines: [{ key: 'backup.pausedBattery' }], action: { kind: 'stop', disabled: false } });
 eq('menu failed', backupMenu({ ...idle, last: { when: 1700000000, ok: 0 } }).lines.map((l) => l.key), ['backup.item.failed', 'backup.lastOk', 'backup.next']);
 eq('menu disk missing: no Next, Back Up Now off', backupMenu({ ...idle, destAvailable: false }), { lines: [{ key: 'backup.destMissing' }, { key: 'backup.lastOk', when: 1700000000 }], action: { kind: 'now', disabled: true } });

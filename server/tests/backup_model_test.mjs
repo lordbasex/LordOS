@@ -123,6 +123,20 @@ assert.equal(baseName(''), '');
   assert.equal(M.destView({ id: 'x', encrypt: true }, { id: 'x', state: 'locked', encrypted: false, locked: true, available: true, lastOk: 5 }, null, NOW).key, 'setup');
   assert.equal(M.summary(cases.silent.config, cases.silent.status).silent.dest, '3f0a91c2');
   assert.deepEqual([M.summary(cases.busy.config, cases.busy.status).running, M.summary(cases.busy.config, cases.busy.status).jobs, M.summary(cases.new.config, cases.new.status).dests], [1, 4, 0]);
+  // what isn't copying, Stop, and what was stopped: before "late" and "no backup yet", and after what is wrong with the disk
+  for (const [phase, key] of [['start', 'checking'], ['count', 'counting'], ['copy', 'copying'], ['clean', 'cleaning'], ['save', 'saving']]) {
+    const d = { id: 'x', state: 'running', available: true, progress: { phase, stopping: false, bytes: 1, totalBytes: 4 } };
+    assert.deepEqual([M.destView({ id: 'x' }, d, null, NOW).key, M.destView({ id: 'x' }, d, null, NOW).pct], [key, phase === 'copy' ? 25 : null]);
+    assert.equal(M.destView({ id: 'x' }, { ...d, stopping: true }, null, NOW).key, 'stopping');
+    assert.equal(M.destView({ id: 'x' }, { ...d, stopping: true }, { now: [{ dest: 'x', silent: true }] }, NOW).key, 'silent');
+  }
+  const cut = { id: 'x', state: 'idle', available: true, lastOk: NOW - 90000, late: true, last: { ok: -1, when: NOW - 5 } };
+  assert.equal(M.destView({ id: 'x' }, cut, null, NOW).key, 'stopped');
+  assert.equal(M.destView({ id: 'x' }, { ...cut, lastOk: 0 }, null, NOW).key, 'stopped');
+  assert.equal(M.destView({ id: 'x' }, { ...cut, lastOk: NOW }, null, NOW).key, 'late');
+  assert.equal(M.destView({ id: 'x' }, { ...cut, state: 'nodest', available: false }, null, NOW).key, 'away');
+  { const c = structuredClone(cases.busy), d = c.status.jobs.flatMap((j) => j.dests).find((x) => x.state === 'running'); d.stopping = true;
+    assert.deepEqual([M.summary(c.config, c.status).running, M.summary(c.config, c.status).stopping], [0, 1]); }
   // one destination, none, and all on the source's disk
   assert.equal(M.jobRisk(cases.new.config.jobs[0], cases.new.status), 'none');
   assert.equal(M.jobRisk(cases.one.config.jobs[0], cases.one.status), 'one');
