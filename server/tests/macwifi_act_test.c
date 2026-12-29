@@ -217,6 +217,7 @@ static const char fake_dpkg[] =
     "drop() { awk -v p=\"$1\" 'BEGIN { RS = \"\"; ORS = \"\\n\\n\" } $2 != p' $S > $S.n; mv $S.n $S; }\n"
     "is() { sed -i \"/^Package: $1\\$/{n;s/^Status: .*/Status: $2/}\" $S; }\n"
     "st() { sed -n \"/^Package: $1\\$/{n;s/^Status: //p}\" $S; }\n"
+    "[ ! -s $R/late ] || { cat $R/late >> $S; : > $R/late; }\n"
     "[ ! -e $R/journal.log ] && [ -e $R/var/lib/lordos/pkg/mac-wifi.new ] && cp $R/var/lib/lordos/pkg/mac-wifi.new $R/journal.log\n"
     /* what was being unpacked when the power went: dpkg takes neither it nor what it needs out, unless told so */
     "case \"$*\" in *--force-remove-reinstreq*) ;; *--purge*) ! grep -q ' reinstreq ' $S || exit 1;; esac\n"
@@ -556,6 +557,9 @@ int main(void) {
     { const char *a = auto_list();
       CHECK(strstr(a, "\ngcc\n") && strstr(a, "\nlibx\n") && strstr(a, "\ndkms\n") && !strstr(a, MACWIFI_PKG) && !strstr(a, "linux-headers-amd64") && access(JOURNAL, F_OK), "tried again and well: its dependencies are written down, and the journal goes: %s", a); }
     CHECK(NO_PURGE() && !strstr(dpkg_log(), "gcc_") && strstr(dpkg_log(), "--install " PKG_CACHE "/" MACWIFI_PKG), "only what was cut is installed again, and nothing is taken out");
+    /* what dpkg was unpacking is in its status only once dpkg has run again: its mark as a dependency waits for that */
+    CUT(); (void)!system("cd " PKG_SYS "; awk 'BEGIN { RS = \"\"; ORS = \"\\n\\n\" } $2 == \"gcc\" { print > \"late\"; next } 1' var/lib/dpkg/status > s.n; mv s.n var/lib/dpkg/status"); gone(PKG_SYS "/var/lib/dpkg/info/gcc.list");
+    CHECK(!listed("gcc"), "not in the status yet"); SAYS("OK macwifi.restart"); CHECK(strstr(slurp(DPKG_STATUS), "Package: gcc\nStatus: install ok installed") && strstr(auto_list(), "\ngcc\n"), "the one it was unpacking is still a dependency: %s", auto_list());
     CUT_AT("power2"); SAYS("OK macwifi.restart");
     CHECK(strstr(dpkg_log(), "--configure -a") && !strstr(dpkg_log(), "--install") && NO_PURGE() && access(JOURNAL, F_OK), "unpacked and not configured: only finished");
     CHECK(strstr(slurp(PKG_SYS "/notes.log"), "broadcom-sta--" K "\n"), "with nothing built while it is configured");

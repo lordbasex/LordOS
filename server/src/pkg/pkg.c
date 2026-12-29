@@ -1656,9 +1656,8 @@ static int macwifi_journal(const Plan *plan) {
  * on from what is there, and nothing is taken out before it is known that it can't be built. In any other case the journal is
  * of no use any more. Both locks are held. */
 static int macwifi_recover(void) {
-    int unfinished = macwifi_journal_read() && !macwifi_built(NULL);
+    if (macwifi_journal_read() && !macwifi_built(NULL)) return 1;
     macwifi_autos(0);
-    if (unfinished) return 1;
     macwifi_nnew = 0;
     unlink(MACWIFI_JOURNAL);
     return 0;
@@ -1708,6 +1707,7 @@ static int macwifi_install(const char *kernel, const char *hdr) {
         dpkg_pending();
         dpkg_unfinished(PKG_SYS "/var/lib/dpkg", half, 64, &nh);
     }
+    if (first) macwifi_autos(0);                                /* not before: dpkg may not have put in its status yet what it was unpacking */
     int state = dpkg_state(MACWIFI_PKG), known = state >= DS_CUT, whole = state == DS_WHOLE;
     close(dl);
     AutoList al;
