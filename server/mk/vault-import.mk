@@ -86,6 +86,6 @@ VKT_SRC := tests/vkdbx_test.c tests/import_smem_shim.c src/vault/vault.c src/vau
 build/vkdbx-test: $(VKT_SRC) src/vault/vkdbx.c build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o $(wildcard src/vault/*.h) src/fsops.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -DVKDBX_TEST -DVPLACE_TEST -Dmain=vault_test_main_ -c -o build/vkt_vault.o src/vault/vault.c
-	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 $(KDBXW_SAN) -DVKDBX_TEST -DVPLACE_TEST $(foreach f,fsync unlink unlinkat rename renameat syscall,-Wl$(comma)--wrap=$(f)) -o $@ $(filter-out src/vault/vault.c,$(VKT_SRC)) build/vkt_vault.o build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 $(KDBXW_SAN) -DVKDBX_TEST -DVPLACE_TEST $(foreach f,fsync unlink unlinkat rename renameat syscall getrandom,-Wl$(comma)--wrap=$(f)) -o $@ $(filter-out src/vault/vault.c,$(VKT_SRC)) build/vkt_vault.o build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
 	./$@ || { rm -f $@; exit 1; }
 test: build/vkdbx-test

@@ -33,10 +33,12 @@ void vm_free(VModel *m) {
     memset(m, 0, sizeof *m);
 }
 
-void vm_new_id(char out[33]) {
+int vm_new_id(char out[33]) {
     uint8_t r[16];
-    vc_random(r, 16);
+    out[0] = 0;
+    if (vc_random(r, 16)) return -1;
     for (int i = 0; i < 16; i++) snprintf(out + 2 * i, 3, "%02x", r[i]);
+    return 0;
 }
 
 static int valid_id(const char *s) {
@@ -259,7 +261,7 @@ static VEntry *load_entry(const Vj *j, int o) {
     VEntry *e = sm_alloc(sizeof *e);
     if (!e) return NULL;
     vj_getsbuf(j, o, "id", e->id, sizeof e->id);
-    if (!valid_id(e->id)) vm_new_id(e->id);
+    if (!valid_id(e->id) && vm_new_id(e->id)) { sm_free(e); return NULL; }
     int bad = 0;
     e->cat = text_of(j, o, "cat", "general", &bad);
     e->title = text_of(j, o, "title", "", &bad);
@@ -748,7 +750,8 @@ int vm_upsert(VModel *m, const Vj *j, int tok, VEntry **out, char *err, size_t e
         vm_entry_free(old);
         m->e[idx] = e;
     } else {
-        if (id[0] && valid_id(id)) snprintf(e->id, sizeof e->id, "%s", id); else vm_new_id(e->id);
+        if (id[0] && valid_id(id)) snprintf(e->id, sizeof e->id, "%s", id);
+        else if (vm_new_id(e->id)) { vm_entry_free(e); snprintf(err, errn, "random"); return -1; }
         e->created = (int64_t)vj_getn(j, tok, "created", (double)now);
         e->modified = (int64_t)vj_getn(j, tok, "modified", (double)now);
         e->pwch = vm_field(e, "password") ? e->modified : 0;

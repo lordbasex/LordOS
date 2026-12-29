@@ -2977,7 +2977,48 @@ static void lv_new(void) {                                   /* an .lvault in th
     server_up();
     ok(good_(ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"old\",\"targetMs\":100}")) && V->unlocked && !V->k, last);
 }
+/* The system gives no random bytes, from the n-th time on: what arrives needs an id of its own, or it isn't here. Never the id of one that is, nor of nothing */
+static int no_random_after = -1;
+ssize_t __real_getrandom(void *p, size_t n, unsigned f);
+ssize_t __wrap_getrandom(void *p, size_t n, unsigned f) {
+    if (no_random_after == 0) { errno = ENOSYS; return -1; }
+    if (no_random_after > 0) no_random_after--;
+    return __real_getrandom(p, n, f);
+}
+static void test_move_random(void) {
+    static uint8_t b[1 << 20];
+    for (int lv = 0; lv < 2; lv++) for (int copy = 0; copy < 2; copy++) {
+        char src[40], got[40] = "";
+        int n, k;
+        snprintf(ctx, sizeof ctx, "move, with no random bytes: %s in %s", copy ? "a copy" : "one that was changed since it arrived", lv ? "an .lvault" : "a .kdbx");
+        if (lv) lv_new(); else { vault_up(); unlock_old(); }
+        rich_(src);
+        size_t bn = given_(src, &n, b, sizeof b);
+        ok(bn > 0, "given");
+        if (!copy) {
+            ok(good_(taken_(b, bn, "")) && field(last, "id", got, sizeof got), "it arrives");
+            ok(good_(askf("{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"changed here\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana\"}]}}", got)), "and is changed");
+        }
+        int had = V->m.n;
+        for (k = 0; k < 40; k++) {
+            no_random_after = k;
+            const char *r = taken_(b, bn, copy ? ",\"copy\":true" : "");
+            int done = good_(r), said = bad_(r, "random");
+            no_random_after = -1;
+            if (done) break;
+            ok(k || said, "it says why");
+            ok(V->m.n == had && titled("Netflix", NULL) == 1 && titled("changed here", NULL) == !copy && !vm_find(&V->m, "00000000000000000000000000000000"), "nothing arrived, and what there was is there");
+            ok(copy || !strcmp(vm_find(&V->m, got) ? vm_find(&V->m, got)->title : "", "changed here"), "the one that was changed too");
+        }
+        ok(k > 0 && k < 40 && V->m.n == had + 1 && titled("Netflix", NULL) == 2 && titled("changed here", NULL) == !copy, "with them, both");
+        no_random_after = 0;
+        ok(bad_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"new\",\"f\":[]}}"), "random") && !titled("new", NULL), "nor is a new item made");
+        no_random_after = -1;
+        vault_lock(V);
+    }
+}
 static void test_whole(void) {
+    test_move_random();
     signal(SIGPIPE, SIG_IGN);                                /* as main() of vault.c */
     static uint8_t b[1 << 20], b2[1 << 20];
     char src[40], got[40], sum[40];

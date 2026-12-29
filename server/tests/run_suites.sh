@@ -2435,8 +2435,9 @@ case $? in
     77) skip "luks2-cryptsetup" "cryptsetup (cryptsetup-bin)" ;;
     *) bad "luks2-cryptsetup (tests/luks2_cryptsetup.sh)" ;;
 esac
-# several vaults at once with the real lord-vault, and what another vault's process can reach (docs/PASSWORDS-VAULTS.md 10 and 11)
-for t in build/vaults-e2e build/probe/vaults-e2e; do
+# several vaults at once with the real lord-vault, and what another vault's process can reach (docs/PASSWORDS-VAULTS.md 10 and 11); and an item from one
+# to another, with either process killed at 40 moments of it (by hand, with a thousand)
+for t in build/vaults-e2e build/probe/vaults-e2e "build/probe/vmove-e2e 40"; do
     timeout -k 5 600 $t >"$T/out" 2>&1
     case $? in
         0) ok "$t" ;;
