@@ -325,7 +325,7 @@ export function EntryView({ v, id, onEdit, onDeleted }) {
             </View>}
           </View>
         )}
-        {b?.settingsLink && !appMode && <Button small label={t('passwords.vpn.openSettings')} onClick={() => wm.open('settings', { args: { page: 'network' } })} style={{ alignSelf: 'flex-start' }} />}
+        {b?.settingsLink && !appMode && <Button small label={t('passwords.vpn.openSettings')} onClick={() => wm.open('settings', { args: { section: 'network', page: 'vpn' } })} style={{ alignSelf: 'flex-start' }} />}
         {e.notes ? (
           <View style={{ gap: 6 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

@@ -196,7 +196,7 @@ const firewallAppOf = (m) => (m?.role === 'gateway' ? 'lordos:tor-gateway' : net
 function openFirewallRules(app) {
   if (!app) return;
   firewall.focus.set(() => app);
-  wm.open('settings', { args: { section: 'privacy', nonce: Date.now() } });
+  wm.open('settings', { args: { section: 'privacy', page: 'rules', nonce: Date.now() } });
 }
 
 // onClose: shown as a sheet over the library or the machine's window (kit.jsx), with Cancel and Done; without it, a

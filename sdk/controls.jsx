@@ -590,6 +590,8 @@ const watchPointer = () => { if (!pointerWatch) pointerWatch = addListener('poin
 // opened after it (a Dropdown or a date picker inside a Popover) or on that one's anchor; Escape closes only the
 // newest, so a list open inside a popover closes first.
 const popups = [];
+// one is open: an app's own Escape (back to a menu, out of a page) waits for the next one
+export const popupOpen = () => popups.length > 0;
 const hitIn = (n, e) => { const r = n && boxOf(n); return !!r && e.x >= r.x && e.x < r.x + r.w && e.y >= r.y && e.y < r.y + r.h; };
 function usePopup(open, box, anchor, onClose) {
   const close = useRef(onClose);

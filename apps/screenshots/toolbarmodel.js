@@ -79,6 +79,9 @@ export function refusal(err) {
   return { code, permission: code.startsWith('media.denied.') || code.startsWith('fw.restricted') };
 }
 
+// the row of Settings → Privacy where that permission is: the screen's, the microphone's, or the firewall's restrictions
+export const refusalRow = (code) => (/^media\.denied\.(microphone|camera)$/.exec(code)?.[1] || (code.startsWith('fw.') ? 'network' : 'screen'));
+
 export const isRecordMode = (m) => RECORD_MODES.includes(m);
 export const primaryOf = (m) => (isRecordMode(m) ? 'record' : 'capture');
 

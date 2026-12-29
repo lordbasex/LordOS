@@ -179,7 +179,7 @@ function Panel({ onClose }) {
         {t(mode === 'deny' ? 'firewall.mode.denyHint' : mode === 'off' ? 'firewall.mode.offHint' : 'firewall.mode.silentHint')}
       </Text>
       {lists ? (
-        <View onClick={() => { onClose(); wm.open('settings', { args: { section: 'privacy', nonce: Date.now() } }); }}>
+        <View onClick={() => { onClose(); wm.open('settings', { args: { section: 'privacy', page: 'blocklists', nonce: Date.now() } }); }}>
           {row(t('monitor.status.lists'), t('monitor.status.listsValue', { lists: formatNumber(lists.lists.filter((l) => l.on).length, 0),
             entries: formatNumber((lists.domains || 0) + (lists.nets || 0), 0) }))}
         </View>

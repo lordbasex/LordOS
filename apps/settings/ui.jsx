@@ -11,14 +11,17 @@ export const tint = { ok: '#30d158', warn: '#ff9f0a', error: '#ff453a', off: '#8
 // A row of a GroupBox: label (and an optional hint below it) at the start, the control at the end.
 // Rows are 28 px of content with 4 px above and below (36 px between hairlines), taller with a hint.
 // stack: the control goes under the label instead of at the trailing edge (wide segmented controls).
+// wrap: only where the row is too narrow for both: the label never gets less than WRAP_LABEL (a menu beside the page
+// takes 236 px of it).
 // handsFinal: the row's onClick applies something at once (Hands: the person presses it, docs/HANDS.md)
-export function SettingRow({ label, hint, children, icon, disabled, onClick, minHeight = 36, labelStyle, stack, handsFinal }) {
+const WRAP_LABEL = 160;
+export function SettingRow({ label, hint, children, icon, disabled, onClick, minHeight = 36, labelStyle, stack, wrap, handsFinal }) {
   const t = useTheme();
   return (
-    <View onClick={disabled ? undefined : onClick} handsFinal={handsFinal} style={{ minHeight, flexDirection: 'row', alignItems: 'center', gap: spacing.m, paddingVertical: hint ? 7 : 4,
+    <View onClick={disabled ? undefined : onClick} handsFinal={handsFinal} style={{ minHeight, flexDirection: 'row', flexWrap: wrap ? 'wrap' : undefined, alignItems: 'center', gap: spacing.m, paddingVertical: hint ? 7 : 4,
       opacity: disabled ? 0.45 : 1 }}>
       {icon || null}
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+      <View style={{ flex: 1, minWidth: wrap ? WRAP_LABEL : 0, gap: 2 }}>
         <Text style={[{ fontSize: typeScale.body, color: t.text, textAlign: 'start' }, labelStyle]}>{label}</Text>
         {hint ? <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35, textAlign: 'start' }}>{hint}</Text> : null}
         {stack && children != null && children !== false ? (
@@ -158,6 +161,7 @@ export function Stack({ children, gap = 20 }) {
 }
 
 const popup = createStore(null);       // { node, options, value, onChange, width, lit, keys }
+export const popUpShown = () => !!popup.get();
 
 // Pop-up button: shows the current value with ▲▼ and opens the list of options below it (or above,
 // near the bottom of the screen). options = [[value, label]]; a value of '-' is a separator.

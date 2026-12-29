@@ -78,7 +78,7 @@ function nameChoices(name) {
 // Settings → Privacy, with this app's rules open.
 export function openAppRules(key) {
   firewall.focus.set(() => key);
-  wm.open('settings', { args: { section: 'privacy', nonce: Date.now() } });
+  wm.open('settings', { args: { section: 'privacy', page: 'rules', nonce: Date.now() } });
 }
 
 // Country and scope of every address seen in an open connection, so an address that only appears
@@ -621,7 +621,7 @@ function Summary({ groups, conns, tr, fw, names, range, sysHist, launcher, lists
       <Same deps={[t, listsOn, listsEntries]}><Section id="blocklists" title={tr('monitor.net.blocklists')}>
         <KV k={tr('monitor.net.listsOn')} v={formatNumber(listsOn, 0)} />
         <KV k={tr('monitor.net.listsEntries')} v={formatNumber(listsEntries, 0)} />
-        <View onClick={() => wm.open('settings', { args: { section: 'privacy', nonce: Date.now() } })} style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+        <View onClick={() => wm.open('settings', { args: { section: 'privacy', page: 'blocklists', nonce: Date.now() } })} style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
           <Text style={{ fontSize: 11, color: t.accent }}>{tr('monitor.net.listsManage')}</Text>
         </View>
       </Section></Same>
@@ -995,7 +995,7 @@ export function NetworkTab({ prefs }) {
   const roots = live ? tree : histRoots;
   const extra = [
     { label: tr('monitor.net.view.menuItem'), checked: mprefs.menuItem === true, onClick: () => setSettings(netItemPatch(allSettings, mprefs.menuItem !== true)) },
-    { label: tr('monitor.net.view.blocklists'), onClick: () => wm.open('settings', { args: { section: 'privacy', nonce: Date.now() } }) },
+    { label: tr('monitor.net.view.blocklists'), onClick: () => wm.open('settings', { args: { section: 'privacy', page: 'blocklists', nonce: Date.now() } }) },
   ];
   return (
     <View style={{ flex: 1, flexDirection: 'row', gap: narrow ? 8 : 12, paddingHorizontal: narrow ? 12 : 20, paddingVertical: narrow ? 12 : 16 }}>
@@ -1058,7 +1058,7 @@ export function NetworkTab({ prefs }) {
         <MemoMap sig={`${tight}|${mapSig(places)}`} places={places} home={info?.home} selected={place} onSelect={(cc) => { setPlace(cc); if (tight && cc) setPane('list'); }} fitKey={selected || ''} geoOn={prefs.geo !== false && info?.geo} />
         <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 2 }}>
           <Text style={{ flex: 1, fontSize: 9, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden' }}>{tr('monitor.net.privacyShort')}</Text>
-          <View onClick={() => wm.open('settings', { args: { section: 'privacy', nonce: Date.now() } })}><Text style={{ fontSize: 9, color: t.accent, whiteSpace: 'nowrap' }}>{tr('monitor.net.privacyLink')}</Text></View>
+          <View onClick={() => wm.open('settings', { args: { section: 'privacy', page: 'activity', nonce: Date.now() } })}><Text style={{ fontSize: 9, color: t.accent, whiteSpace: 'nowrap' }}>{tr('monitor.net.privacyLink')}</Text></View>
         </View>
       </View> : null}
       {/* derecha */}

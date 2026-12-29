@@ -25,7 +25,7 @@ function look() {
   if (why === '?' || (why === 'daemon' && before !== 'daemon')) { before = why; if (tries++ < TRIES) later(why === '?' ? 3000 : AGAIN); return; }
   said = true;
   if (!loginFirst('firewall')) return;
-  const open = () => wm.open('settings', { args: { section: 'privacy' } });
+  const open = () => wm.open('settings', { args: { section: 'privacy', page: 'network' } });
   notify({
     app: 'settings', title: t('firewall.notice.title'), body: t('firewall.notice.body'), whole: true, timeout: 20000,
     defaultAction: { id: 'open', run: open }, actions: [{ id: 'open', label: t('monitor.desc.openSettings'), run: open }],

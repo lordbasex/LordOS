@@ -6,17 +6,17 @@ import { settingsPageDeny, settingsPageNever } from '../../sdk/handsdeny.js';
 import { BatterySettings } from './Battery.jsx';
 import {
   View, Text, useTheme, useSettings, shortcutList, shortcutsRev, shortcutWords, themes, session, keyboard, admin, languages, setLanguage, useLocale,
-  reloadCatalogs, refreshRegion, tOptional, statusText, fs, useStore, SidebarItem, Toggle, Button, TextInput, ScrollView, SearchField, Hairline, useSystemInfo, useAppWindow, useVisitHistory, useTrackpads,
+  reloadCatalogs, refreshRegion, tOptional, statusText, fs, useStore, Toggle, Button, TextInput, ScrollView, SearchField, Hairline, useSystemInfo, useAppWindow, useVisitHistory, useTrackpads,
   spacing, typeScale, registerDockActions, hasTouchpad, errorText, wm, Segmented, osk, handsEvent,
   restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers, preferredLanguages, setPreferredLanguages, LANGUAGE_NAMES, LanguagePicker, Overlay, regionOf, localeOf, regionLabel, uiLanguageName, compareNames,
   useSidebar, SidebarToggle, SidebarOverlay, battery, deviceList, SkinRegion, useSkin, useSkinned, openUrl, direction,
+  SettingsMenu, SettingsMenuRows, SettingsMenuPage, SettingsMenuBack, useSettingsMenuColumn, useKeyboard, windowSheetCount, popupOpen,
   DenyView, ConfirmDialog, WindowSheet, formatNumber, ime, settings, useLauncherApps, shortAppName, loginAppItems, withoutLoginApp } from '@lordos/sdk';
 import { settingsViewModel } from './skinmodel.js';
 import { LANGUAGE_REQUEST_URL, followRegion, shippedCount, positionOf, canRemove, canPromote, canMove, promoted, moved, removed, added } from './langmodel.js';
 import { pageEvent, searchEvent } from './handseventsmodel.js';
-import { HandsColumn, useHandsColumn } from './HandsPage.jsx';
 import { handsLast, handsPlaceFor } from './handsnav.js';
-import { isHandsPlace, handsPlace } from './handspagemodel.js';
+import { isHandsPlace } from './handspagemodel.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SoundSettings } from './Sound.jsx';
 import { SharingSettings } from './Sharing.jsx';
@@ -50,8 +50,11 @@ import { FlatpakSettings } from './Flatpak.jsx';
 import { AndroidSettings } from './Android.jsx';
 import { FirmwareSettings } from './Firmware.jsx';
 import { GpusSettings, anyGpus } from './Gpus.jsx';
-import { Stack, Section, SettingRow, ValueRow, Badge, Note, Message, Actions, PopUp } from './ui.jsx';
-import { foldSearch, sectionWords, handsSearchFor } from './searchmodel.js';
+import { Stack, Section, SettingRow, ValueRow, Badge, Note, Message, Actions, PopUp, popUpShown } from './ui.jsx';
+import { foldSearch, sectionWords, searchPlace } from './searchmodel.js';
+import { sectionIcon, linkPlace, visitOf } from './menumodel.js';
+import { useSectionMenu, menuLast, sectionHome } from './menus.jsx';
+import { SETTINGS_GROUPS } from './skinmodel.js';
 import { layoutWords, rowMatches } from './kbsearchmodel.js';
 
 export function Icon({ size: s }) {
@@ -615,7 +618,9 @@ function GpuGlyph() {
   );
 }
 
-// Sidebar groups (as in TangoOS): [id, component, icon color, symbol (a glyph or a component)].
+// Sidebar groups (as in TangoOS), each with a name (skinmodel.js SETTINGS_GROUPS): [id, component, icon color, symbol (a
+// glyph or a component)]. The column draws the one-colour icon menumodel.js SECTION_ICON names; the color and the symbol
+// are what a theme's skin gets (skinmodel.js SectionIcon). A new section: its entry here and its icon there.
 const GROUPS = [
   [['general', General, '#8e8e93', 'i'], ['appearance', Appearance, '#3a3a3c', '◐'], ['wallpaper', WallpaperGallery, '#30b0c7', '▣'], ['dock', DockSettings, '#3a3a3c', '▁'], ['displays', DisplaysSettings, '#0a84ff', '▭']],
   [['network', NetworkSettings, '#0a84ff', '⇅'], ['bluetooth', BluetoothSettings, '#0a84ff', 'ᛒ'], ['sound', SoundSettings, '#ff375f', '♪'], ['notifications', NotificationsSettings, '#ff3b30', '◉'], ['printers', PrintersSettings, '#636366', '⎙'], ['clipboard', ClipboardSettings, '#5e5ce6', '⎘'], ['sharing', SharingSettings, '#34c759', '⇄'], ['cloud', CloudSettings, '#0a84ff', '☁']],
@@ -705,9 +710,26 @@ export default function Settings() {
   const setSection = (s) => { lastSection = s; setSectionState(s); setAtHome(false); subPage.set(null); if (side.narrow) side.close(); };
   // the mouse's back and forward buttons (#234) walk sections and a section's sub-pages (subpage.js: Wallpaper's collections)
   const sub = useStore(subPage);
-  useVisitHistory(placeOf(section, sub), (p) => { const [s, sp] = splitPlace(p); if (agentPicksNever(s)) return; lastSection = s; setSectionState(s); subPage.set(sp); });
+  // (docs/SETTINGS-MENUS.md) a section with pages of its own has a menu: a second column beside this window's own one, or
+  // in a narrow window the section's first page. subPage names its row, the only memory there is of it.
+  const menu = useSectionMenu(section);
+  const menuColumn = useSettingsMenuColumn() && !side.narrow;
+  const row = menu ? menu.shown(sub) : null;
+  const menuFirst = !!menu && !menuColumn && !sub;       // narrow, no row chosen: the menu is the page
+  const rowNever = !!menu && !menuFirst && menu.never(row);
+  const menuKeys = useRef(null);
+  const setRow = (id) => { subPage.set(id); };
+  useEffect(() => { if (menu && !menuFirst && !rowNever) menuLast.set((m) => ({ ...m, [section]: row })); }, [section, row, menuFirst]);
+  useVisitHistory(placeOf(section, menu ? visitOf(section, menuColumn, row, sub) : sub), (p) => { const [s, sp] = splitPlace(p); if (agentPicksNever(s)) return; lastSection = s; setSectionState(s); subPage.set(sp); });
+  // Escape in a page of the menu: back to the menu (the keyboard to the page's row; in a narrow window, the menu itself).
+  // A sheet or a pop-up that is open takes its own Escape first.
+  useKeyboard((ev) => {
+    if (ev.key !== 'Escape' || !menu || menuFirst || atHome || windowSheetCount(winId) > 0 || popupOpen() || popUpShown()) return;
+    if (menuColumn) menuKeys.current?.focus(); else subPage.set(null);
+  });
   // 'themes' (the old Themes page, links from older help) now opens Appearance
-  // (0.8.9.6.2) AI's pages are sub-pages: { section: 'ai', page: 'sentinela' } opens Sentinela's (set after setSection clears it)
+  // (0.8.9.6.2) a page is a row of the section's menu: { section: 'ai', page: 'sentinela' }, { section: 'privacy', page:
+  // 'camera' } (menumodel.js linkPlace; set after setSection clears it). One the section doesn't have opens the section.
   useEffect(() => {
     const sec = args?.section === 'themes' ? 'appearance' : args?.section;
     if (!sec || !SECTIONS.some(([id]) => id === sec) || args.nonce === lastNonce) return;
@@ -715,18 +737,16 @@ export default function Settings() {
     setSection(sec);
     // Hands' pages are places of their own: 'hands/alma' opens Alma's, a bare 'hands' the one handsnav.js picks (General →
     // Settings while Hands is paused)
-    if (sec === 'ai' && typeof args?.page === 'string' && /^[a-z]+(\/[a-z]+)?$/.test(args.page)) subPage.set(handsPlaceFor(args.page));
+    const place = linkPlace(sec, args?.page);
+    if (place) subPage.set(sec === 'ai' ? handsPlaceFor(place) : place);
   }, [args?.nonce]);
   // the Hands page chosen last is remembered while this window is open: closed, it is forgotten, and a Hands page left
   // open is not where Settings comes back (the next visit opens the page that fits then: paused, an agent connected)
-  useEffect(() => () => { handsLast.set(null); if (isHandsPlace(subPage.get())) subPage.set(null); }, []);
-  // Hands' own column (HandsPage.jsx), beside the sidebar while one of its pages is shown in a window wide enough
-  const handsWide = useHandsColumn();
-  const handsColumn = section === 'ai' && isHandsPlace(sub) && !atHome && handsWide && !side.narrow;
+  useEffect(() => () => { handsLast.set(null); menuLast.set({}); if (isHandsPlace(subPage.get())) subPage.set(null); }, []);
   const [, Body] = SECTIONS.find(([id]) => id === section) || SECTIONS[0];
   const q = foldSearch(query.trim());
-  // a section picked from a search: a query that only one of Hands' pages answers ("audit", "agent motion") opens that
-  // page (searchmodel.js handsSearchFor); anything else opens the section as always
+  // a section picked from a search opens the row of its menu that has the words ("camera", "audit": searchmodel.js
+  // searchPlace); without a search, or when the words are the section's own, it opens as always
   // (Hands) a page no level opens (Privacy, Sharing) is not picked for an agent's input (its sidebar row, search and
   // Enter): the call says person-only, as the shell's launch gate does for a link to it
   const agentPicksNever = (id) => {
@@ -736,7 +756,7 @@ export default function Settings() {
     if (agent) { try { lord.hands?.refuseInput?.('person-only'); } catch (e) { /* not picked anyway */ } }
     return agent;
   };
-  const pick = (id) => { if (agentPicksNever(id)) return; const hp = id === 'ai' ? handsSearchFor(query, tr) : null; setSection(id); if (hp) subPage.set(handsPlace(hp)); };
+  const pick = (id) => { if (agentPicksNever(id)) return; const place = searchPlace(id, query, tr); setSection(id); if (place) subPage.set(place); };
   // Mouse & Trackpad always shows (its touchpad rows need a touchpad, which lord-sessiond lends with the monitor);
   // hasPad is still passed to sectionShown, which only hides Board firmware off a Raspberry Pi 5
   const hasPad = useTrackpads().some((d) => d.kind === 'touchpad');
@@ -773,16 +793,10 @@ export default function Settings() {
             onSubmit={() => groups[0] && pick(groups[0][0][0])} />
           <UserCard onClick={() => setSection('users')} selected={section === 'users'} />
         </View>
-        <ScrollView style={{ flex: 1, marginTop: spacing.xs }}>
+        <ScrollView focusable={false} style={{ flex: 1, marginTop: spacing.xs }}>
           <View style={{ paddingHorizontal: 10, paddingBottom: spacing.m }}>
-            {groups.map((g, i) => (
-              <View key={i} style={{ gap: 1, marginTop: i ? spacing.m : 0 }}>
-                {g.map(([id, , color, glyph]) => (
-                  <SidebarItem key={id} label={tr(`settings.section.${id}`)} selected={id === section} onClick={() => pick(id)}
-                    icon={<SectionIcon color={color} glyph={glyph} />} />
-                ))}
-              </View>
-            ))}
+            <SettingsMenuRows page={section} onPick={pick} groups={groups.map((g, i) => ({ id: SETTINGS_GROUPS[groupIndex[i]], title: tr(`settings.skin.group.${SETTINGS_GROUPS[groupIndex[i]]}`),
+              rows: g.map(([id]) => ({ id, icon: sectionIcon(id), label: tr(`settings.section.${id}`) })) }))} />
             {!groups.length && <Text style={{ fontSize: typeScale.callout, color: t.textDim, margin: spacing.s, textAlign: 'start' }}>{tr('settings.noResults')}</Text>}
           </View>
         </ScrollView>
@@ -791,8 +805,8 @@ export default function Settings() {
   return (
     <View style={{ flex: 1, flexDirection: 'row' }}>
       {side.narrow ? null : <SkinRegion app="settings" region="sidebar" model={vm}>{sidebar}</SkinRegion>}
-      {/* Hands' column is the person's own like its pages (handsDeny 'never', set in HandsColumn) */}
-      {handsColumn ? <HandsColumn /> : null}
+      {/* the section's own menu: person-only as the section is, and Hands' rows never an agent's (sdk/settingsmenu.jsx) */}
+      {menu && menuColumn && !atHome ? <SettingsMenu key={section} groups={menu.groups} page={row} onPick={setRow} menuRef={menuKeys} handsDeny={denied} handsSurface={denied ? `settings:${section}` : undefined} /> : null}
       {atHome ? <View style={{ flex: 1, minWidth: 0 }}><SkinRegion app="settings" region="home" model={vm} /></View> : (
       // a person-only page (sdk/handsdeny.js): the whole content column is handsDeny, its header (Cloud's Add Account)
       // included, and so are its sheets below (security scan 0.8.9.6.2, F4)
@@ -801,17 +815,23 @@ export default function Settings() {
         <View style={{ height: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingHorizontal: pad }}>
           <Hairline edge="bottom" />
           {side.narrow ? <SidebarToggle small shown={side.shown} onClick={side.toggle} /> : null}
-          <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.title, fontWeight: 600, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>
-            {tr(`settings.section.${section}`)}</Text>
+          {menu && !menuColumn && !menuFirst ? <SettingsMenuBack never={rowNever} label={tr('settings.menu.back')} onClick={() => subPage.set(null)} /> : null}
+          <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.title, fontWeight: 600, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>
+            {menu && !menuFirst && row !== sectionHome(section) ? `${tr(`settings.section.${section}`)} · ${menu.label(row)}` : tr(`settings.section.${section}`)}</Text>
           {section === 'cloud' ? <CloudHeaderAction /> : null}
         </View>
-        <ScrollView resetKey={placeOf(section, sub)} style={{ flex: 1 }}>
+        <ScrollView resetKey={placeOf(section, menuFirst ? null : row || sub)} style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: pad, paddingTop: side.narrow ? spacing.l : spacing.xl, alignItems: 'center' }}>
             {/* Cloud's account page has two columns, Wallpaper, AI and (0.8.9.6.3) Appearance are galleries: they take a wider column on wide windows */}
             <DenyView handsDeny={denied} handsSurface={denied ? `settings:${section}` : undefined} style={{ width: '100%', maxWidth: section === 'cloud' ? 980 : section === 'wallpaper' || section === 'ai' || section === 'appearance' ? 1180 : 680 }}>
-              <Body page={section === 'network' || section === 'cloud' || section === 'ai' ? args?.page : undefined}
+              {menuFirst ? (
+                <View style={{ gap: spacing.l }}>
+                  {section === 'privacy' ? <Note>{tr('privacy.intro')}</Note> : null}
+                  <SettingsMenuPage key={section} groups={menu.groups} page={null} onPick={setRow} menuRef={menuKeys} />
+                </View>
+              ) : <Body row={menu ? row : undefined} page={section === 'network' || section === 'cloud' || section === 'ai' ? args?.page : undefined}
                 sheet={section === 'cloud' ? args?.sheet : undefined} nonce={section === 'cloud' ? args?.nonce : undefined}
-                alert={section === 'ai' ? args?.alert : undefined} />
+                alert={section === 'ai' ? args?.alert : undefined} />}
             </DenyView>
           </View>
         </ScrollView>

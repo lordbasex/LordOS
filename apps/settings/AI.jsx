@@ -309,23 +309,6 @@ function CapCard({ card, w, onOpen }) {
   );
 }
 
-// "‹ Artificial intelligence › Voice": the first part goes back (so do Esc and the mouse's Back)
-function Crumb({ here, onBack }) {
-  const t = useTheme();
-  const { t: tr } = useLocale();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <View focusable onClick={onBack} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') onBack(); }}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, marginInlineStart: -8, borderRadius: 6 }}>
-        <Text style={{ fontSize: 17, color: t.accent, transform: direction() === 'rtl' ? 'scaleX(-1)' : undefined }}>‹</Text>
-        <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.accent }}>{tr('settings.section.ai')}</Text>
-      </View>
-      <Text style={{ fontSize: typeScale.callout, color: t.textDim }}>›</Text>
-      <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.text }}>{here}</Text>
-    </View>
-  );
-}
-
 function CapHeader({ cap }) {
   const t = useTheme();
   const { t: tr } = useLocale();
@@ -799,7 +782,7 @@ function WritingPage({ ready, onBrain }) {
   );
 }
 
-// ---- Hands: an AI agent using this computer (docs/HANDS.md): HandsPage.jsx, a column of its own and one page per entry ----
+// ---- Hands: an AI agent using this computer (docs/HANDS.md): HandsPage.jsx, one page per row of the menu ----
 
 // ---- the page ----
 
@@ -808,7 +791,8 @@ export function AISettings({ alert }) {
   const { t: tr, lang: uiLang } = useLocale();
   const t = useTheme();
   useStore(settings);
-  const view = useStore(subPage);                      // a capability's page, 'sentinela', a Hands place ('hands/alma'), or null: the store
+  const sub = useStore(subPage);                       // a capability's page, 'sentinela', a Hands place ('hands/alma'); the menu's row (menumodel.js)
+  const view = sub === 'overview' ? null : sub;        // null: the store
   const setView = (v) => subPage.set(handsPlaceFor(v) || null);   // 'hands' opens one of Hands' own pages (handsnav.js)
   const eng = useStore(sentinelaEngine);
   const [conf, setConf] = useState(voiceConf);
@@ -826,7 +810,6 @@ export function AISettings({ alert }) {
   const [sheet, setSheet] = useState(null);        // the id of the entry whose sheet is open
   const pageRef = useRef(null);
   const width = useWidth(pageRef, 680);
-  useKeyboard((ev) => { if (ev.key === 'Escape' && view && !sheet) setView(null); });
   const measure = () => {
     const dirs = { voiceSys: SYS_VOICE, voiceUser: userVoice(), llm: LLM_DIR, ocr: TESSDATA, esrgan: ESRGAN_DIR };
     Promise.all(Object.entries(dirs).map(([k, p]) => fs.duAsync(p, 4000).then((r) => [k, r && typeof r.size === 'number' ? r.size : 0], () => [k, 0])))
@@ -975,19 +958,17 @@ export function AISettings({ alert }) {
 
   let body;
   if (isHandsPlace(view)) {
-    // Hands: its own column (index.jsx draws it) and one short page per entry; a bare 'hands' shows what it stands for
+    // Hands: one short page per row of the menu (index.jsx draws it); a bare 'hands' shows what it stands for
     body = <HandsDetail place={handsPlaceFor(view)} onBrain={() => setView('brain')} />;
   } else if (view === 'writing') {
     body = (
       <View style={{ gap: 20 }}>
-        <Crumb here={tr('writing.name')} onBack={() => setView(null)} />
         <WritingPage ready={!!chosen || installedLlm.size > 0} onBrain={() => setView('brain')} />
       </View>
     );
   } else if (view === 'sentinela') {
     body = (
       <View style={{ gap: 20 }}>
-        <Crumb here={tr('sentinela.name')} onBack={() => setView(null)} />
         <SentinelaSettings alertId={alert} />
       </View>
     );
@@ -995,7 +976,6 @@ export function AISettings({ alert }) {
     const list = sortForPage(entries.filter((e) => e.cap === view));
     body = (
       <View style={{ gap: 20 }}>
-        <Crumb here={capName(view)} onBack={() => setView(null)} />
         <CapHeader cap={view} />
         {view === 'brain' ? <Note>{tr('settings.aiStore.brainNote')}</Note> : null}
         {view === 'voice' ? <VoicePage ctx={ctx} avail={avail} /> : <Grid list={list} avail={avail} ctx={ctx} />}

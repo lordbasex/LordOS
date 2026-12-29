@@ -123,12 +123,13 @@ export function FirewallPrivacy() {
       <View style={{ gap: 6 }}>
         {head(tr('firewall.title'))}
         <GroupBox>
-          <View style={{ minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: spacing.m, paddingVertical: 7 }}>
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          {/* the choices under the text: three wide buttons beside it left it one letter wide in a narrow page */}
+          <View style={{ gap: spacing.s, paddingVertical: 9 }}>
+            <View style={{ gap: 2 }}>
               <Text style={{ fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('firewall.mode')}</Text>
               <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35, textAlign: 'start' }}>{tr(st.mode === 'off' ? 'firewall.mode.offHint' : st.mode === 'deny' ? 'firewall.mode.denyHint' : 'firewall.mode.silentHint')}</Text>
             </View>
-            <Segmented small value={st.mode === 'off' || st.mode === 'deny' ? st.mode : 'silent'} onChange={(m) => firewall.setMode(m)}
+            <Segmented small fill value={st.mode === 'off' || st.mode === 'deny' ? st.mode : 'silent'} onChange={(m) => firewall.setMode(m)}
               options={[['silent', tr('firewall.mode.silent')], ['deny', tr('firewall.mode.deny')], ['off', tr('firewall.mode.off')]]} />
           </View>
         </GroupBox>

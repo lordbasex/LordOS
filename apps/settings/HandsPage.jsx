@@ -1,8 +1,7 @@
 // HandsPage.jsx — Settings → Artificial intelligence → Hands (docs/HANDS.md "Its settings"; reorganised 2026-12-04):
-// an AI agent using this computer. A column of its own beside Settings' sidebar, built like the Store's second column
-// (the SDK's SidebarItem and SectionTitle on the sidebar's background): "‹ Artificial intelligence", Hands, then
-// Agents (Claude Code, Alma, Other programs), Skills (Installed, Available) and General (Settings, Audit trail). Each
-// entry is one short page (handspagemodel.js names them; a place of the AI section, subpage.js):
+// an AI agent using this computer. Its pages are the last group of the AI section's menu (menumodel.js MENUS.ai; until
+// 2026-12-29 a column of their own, and chips in a narrow window). Each row is one short page, and a place of the section
+// (handspagemodel.js, subpage.js):
 //   Claude Code     its level, the connection, "Add it to Claude Code" with Copy, Stop
 //   Alma            "Let Alma use this computer", its level (never above "Ask me"), the model, "Ask Alma to act…"
 //   Other programs  their level and their connections
@@ -10,17 +9,16 @@
 //                   what is to come (HandsSkills.jsx)
 //   Settings        paused with Resume first, the switch, agent motion, the apps an agent may use, what agents type
 //   Audit trail     how long and how much is kept, Clear, "Open in Logs"
-// In a window too narrow for the column the same entries are chips over the page.
 //
-// Every page and the column are handsDeny 'never': an agent never reads them, clicks them or sees them in a screenshot
+// Every page is handsDeny 'never', and so is their group in the menu, as a column and as a narrow window's first page: an agent never reads them, clicks them or sees them in a screenshot
 // at any level (`full` included), so it can't turn itself on, widen its allowlist, raise its own level, read the action
 // log or answer for the person (server/tests/hands_deny_test.mjs). The switch, the levels and "Let Alma use this
 // computer" are one draft across the pages: nothing changes until the person's password confirms it in LordOS's own
 // prompt (sdk/hands.jsx HandsConfirm). Where nothing can confirm (lockable false: no root helper, or an account with no
 // password) Hands is this session's only.
 import {
-  View, Text, Button, Toggle, Segmented, Checkbox, CommandBlock, ConfirmDialog, ScrollView, SidebarItem, SectionTitle, Hairline, useTheme, useLocale, useStore, useNarrow,
-  direction, settings, formatBytes, formatNumber, spacing, typeScale, wm, listApps, appName,
+  View, Text, Button, Toggle, Segmented, Checkbox, CommandBlock, ConfirmDialog, useTheme, useLocale, useStore,
+  settings, formatBytes, formatNumber, spacing, typeScale, wm, listApps, appName,
   handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, openAlmaPanel, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS,
   handsPersist, confirmHands, forgetHandsAndroid, androidLabel, handsConfirmResult, handsStopped, handsGrantChange, handsGrantPaused, handsPausedNotice, HandsPausedBox, handsPeerOf, handsAuditInfo, setHandsAudit, clearHandsAudit,
   LLM_MODELS, llmHandsModel,
@@ -35,10 +33,9 @@ import { useEffect, useState } from 'react';
 import { ALMA_STEPS_MAX } from '../../sdk/almahandsmodel.js';
 import { almaHandsModel } from '../../sdk/almahands.js';
 import { Section, SettingRow, ValueRow, Note, Actions, tint } from './ui.jsx';
-import { subPage } from './subpage.js';
 import { handsLast } from './handsnav.js';
 import { HandsInstalled, HandsAvailable, skillCountLabel } from './HandsSkills.jsx';
-import { HANDS_NAV, HANDS_LABEL, HANDS_GROUP, HANDS_SKILL_PAGES, handsPageOf, handsPlace, handsConnected, handsClientsOf, handsLevelOptions } from './handspagemodel.js';
+import { handsPageOf, handsConnected, handsClientsOf, handsLevelOptions } from './handspagemodel.js';
 
 // the commands the Claude Code page shows, each with Copy (docs/HANDS.md): -s user adds lordos-mcp for every project,
 // not only the folder the command runs in
@@ -47,15 +44,6 @@ const HANDS_MCP_QA = 'lordos-mcp --headless notes';
 // what the audit trail's settings offer: days kept, and MiB (hands/handsaudit.h holds the bounds)
 const AUDIT_DAYS = [7, 30, 90, 365], AUDIT_MB = [16, 64, 256, 1024];
 const PAUSED_AMBER = '#ffb020';
-// the column's width, and the window's below which the column becomes chips over the page (Settings' own sidebar and
-// a readable page beside it)
-const HANDS_COLUMN_W = 232;
-const HANDS_COLUMN_AT = 860;
-export const useHandsColumn = () => !useNarrow(HANDS_COLUMN_AT);
-
-const go = (page) => subPage.set(handsPlace(page));
-const back = () => subPage.set(null);
-
 // who is on the other end of a connection, as lord-server read it (reported, never an identity): how it was let in
 // (the grant's token, or the person's answer), the program that started it and the terminal it came from
 function clientVia(tr, c) {
@@ -69,62 +57,15 @@ function clientVia(tr, c) {
   return parts.join(' · ');
 }
 
-// what an entry says at its end: Claude Code connected or not, Alma runs here, how many other programs are connected,
+// what an entry of the menu says at its end (menus.jsx): Claude Code connected or not, Alma runs here, how many other programs are connected,
 // how many apps declare skills
-function navDetail(page, status, tr) {
+export function handsNavDetail(page, status, tr) {
   const n = handsConnected(status);
   if (page === 'claude') return tr(n.claude ? 'shell.cc.connected' : 'shell.cc.notConnected');
   if (page === 'alma') return tr('hands.nav.local');
   if (page === 'other') return n.other ? formatNumber(n.other, 0) : null;
   if (page === 'installed') return skillCountLabel();
   return null;
-}
-
-// ---- the column ----
-
-// Drawn by index.jsx between Settings' sidebar and the page while a Hands page is shown in a wide window.
-export function HandsColumn() {
-  const t = useTheme();
-  const { t: tr } = useLocale();
-  const st = useStore(handsStatus);
-  const page = handsPageOf(useStore(subPage));
-  return (
-    <DenyView handsDeny="never" style={{ width: HANDS_COLUMN_W, backgroundColor: t.sidebarBg }}>
-      <Hairline edge="end" />
-      <ScrollView style={{ flex: 1, paddingHorizontal: 10, paddingTop: 4 }}>
-        <View style={{ height: 8 }} />
-        <SidebarItem icon={direction() === 'rtl' ? '›' : '‹'} label={tr('settings.section.ai')} onClick={back} />
-        <View style={{ paddingHorizontal: 10, paddingTop: 12, paddingBottom: 2, gap: 2 }}>
-          <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.name')}</Text>
-          <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35, textAlign: 'start' }}>{tr('hands.nav.sub')}</Text>
-        </View>
-        {HANDS_NAV.map(([group, pages]) => (
-          <View key={group}>
-            <SectionTitle>{tr(HANDS_GROUP[group])}</SectionTitle>
-            {pages.map((p) => <SidebarItem key={p} label={tr(HANDS_LABEL[p])} detail={navDetail(p, st, tr)} selected={p === page} onClick={() => go(p)} />)}
-          </View>
-        ))}
-        <View style={{ height: 12 }} />
-      </ScrollView>
-    </DenyView>
-  );
-}
-
-// A narrow window's column: the way back and the same entries, as chips that wrap (the Store's OriginChips look).
-function HandsChips({ page }) {
-  const t = useTheme();
-  const { t: tr } = useLocale();
-  const chip = (key, label, on, onClick) => (
-    <View key={key} onClick={onClick} style={{ height: 26, paddingHorizontal: 12, borderRadius: 13, justifyContent: 'center', backgroundColor: on ? t.accent : t.hover }}>
-      <Text style={{ fontSize: 12, fontWeight: 600, color: on ? '#fff' : t.text, whiteSpace: 'nowrap' }}>{label}</Text>
-    </View>
-  );
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-      {chip('back', `${direction() === 'rtl' ? '›' : '‹'} ${tr('settings.section.ai')}`, false, back)}
-      {HANDS_NAV.flatMap(([group, pages]) => pages.map((p) => chip(p, group === 'skills' ? `${tr(HANDS_GROUP.skills)} · ${tr(HANDS_LABEL[p])}` : tr(HANDS_LABEL[p]), p === page, () => go(p))))}
-    </View>
-  );
 }
 
 // ---- the grant: one draft for every page ----
@@ -432,25 +373,18 @@ function HandsAudit({ g }) {
 // what a page says under its name, in one line (Available says it in its card)
 const PAGE_SUB = { claude: 'hands.page.claude', alma: 'hands.page.alma', other: 'hands.page.other', installed: 'hands.page.installed', settings: 'hands.page.settings', audit: 'hands.settings.auditHint' };
 
-// The page of a Hands place (AI.jsx draws it for "hands/…"): its name, one line about it, the change waiting for the
-// person's password, and the page. onBrain: opens the Brain's page (the models).
+// The page of a Hands place (AI.jsx draws it for "hands/…"): one line about it (its name is in the title bar), the change
+// waiting for the person's password, and the page. onBrain: opens the Brain's page (the models).
 export function HandsDetail({ place, onBrain }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const g = useHandsGrant();
-  const column = useHandsColumn();
   const page = handsPageOf(place) || 'settings';
   // remembered while this Settings window is open: the Hands card comes back to the page shown last
   useEffect(() => { handsLast.set(page); }, [page]);
-  const skills = HANDS_SKILL_PAGES.includes(page);
   return (
     <DenyView handsDeny="never" style={{ width: '100%', maxWidth: 720, alignSelf: 'center', gap: 16 }}>
-      {column ? null : <HandsChips page={page} />}
-      <View style={{ gap: 3, paddingHorizontal: spacing.xs }}>
-        <Text style={{ fontSize: typeScale.title, fontWeight: 700, color: t.text, textAlign: 'start' }}>
-          {skills ? `${tr(HANDS_GROUP.skills)} · ${tr(HANDS_LABEL[page])}` : tr(HANDS_LABEL[page])}</Text>
-        {PAGE_SUB[page] ? <Text style={{ fontSize: typeScale.callout, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr(PAGE_SUB[page])}</Text> : null}
-      </View>
+      {PAGE_SUB[page] ? <Text style={{ fontSize: typeScale.callout, color: t.textDim, lineHeight: 1.4, paddingHorizontal: spacing.xs, textAlign: 'start' }}>{tr(PAGE_SUB[page])}</Text> : null}
       <HandsConfirmBox g={g} />
       {page === 'claude' ? <HandsClaude g={g} /> : null}
       {page === 'alma' ? <HandsAlma g={g} onBrain={onBrain} /> : null}
