@@ -8,6 +8,10 @@ set -eu
 H=$(cd "$(dirname "$0")" && pwd)
 VM=${1:?which VM folder?} DATA=${2:?which data folder?}
 shift 2
+# what the "desktop" phases play: 4 s of a square wave at full scale, 400 Hz, stereo at 48 kHz
+python3 -I -c 'import sys, wave
+w = wave.open(sys.argv[1], "wb"); w.setparams((2, 2, 48000, 0, "NONE", ""))
+w.writeframes((b"\0\x80\0\x80" * 60 + b"\xff\x7f\xff\x7f" * 60) * 1600); w.close()' "$DATA/s.wav"
 [ $# -gt 0 ] || set -- before other-before install pc other mac8 mac9 mac10 mac9-on mac10-on control desktop desktop9 recovery recovery-both \
     broken newkernel pc-7.3 other-7.3 mac8-7.3 mac9-7.3 mac10-7.3 mac9-on-7.3 mac10-on-7.3 control-7.3 desktop-7.3 desktop9-7.3 recovery-7.3 \
     recovery-both-7.3 remove other-before-7.3

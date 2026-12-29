@@ -400,7 +400,7 @@ desktop | desktop9)
     wpctl set-volume @DEFAULT_AUDIO_SINK@ 1.0; do_ clear; pw-cat -p /data/s.wav; set -- $(st peak); echo "peaks at 100 %: $*"
     is "at 100 % it stays under the cap" [ "$1" -gt 8000 -a "$1" -le 16384 ]
     wpctl set-volume @DEFAULT_AUDIO_SINK@ 1.5; do_ clear; pw-cat -p /data/s.wav; set -- $(st peak); echo "peaks at 150 %: $*"
-    is "at 150 % too" [ "$1" -le 16384 ]
+    is "at 150 % too" [ "$1" -gt 8000 -a "$1" -le 16384 ]
     clean "the desktop's sound"
     do_ clear; pw-cat -p /data/s.wav & sleep 1; do_ plug; sleep 2; echo "default output: $(def)"
     is "headphones in: the output changes to them" sh -c "echo '$(def)' | grep -q lordos-macbook12-headphones"; is "amplifiers off" amp 0
