@@ -359,6 +359,7 @@ EOF
     run "tp-test" build/tp-test
     run "fan-test" build/fan-test
     run "term-damage-test" build/term-damage-test
+    run "symbols-font-test (the second part of Noto's symbols, and nothing else changes)" build/symbols-font-test
     run "freespace-test" build/freespace-test
     run "install-plan-test" build/install-plan-test
     # the firewall rule sheet's parser (sdk/fwrule.js) against the same cases as build/fwdest-test

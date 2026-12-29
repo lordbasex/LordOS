@@ -73,7 +73,8 @@ not "CONTENTS").
 | `List`, `Table` | 26 rows | 6 / 10 | selection by the pointer and the keys (`multiple`: Shift ranges, Ctrl toggles), type-to-find; a `Table` has a header that sorts (`sort`, `onSort`) |
 
 Icons are monochrome Unicode glyphs from the fallback fonts (Inter, DejaVu Sans, Noto Sans
-Symbols 1/2), not color emoji. Verified on the VM:
+Symbols 1/2), not color emoji. (Noto Sans Symbols2, as Debian 13 calls it, is asked last, after
+the color emoji font: it draws only what would be an empty box.) Verified on the VM:
 `✎ ⧉ ⊕ ⋯ ◫ ⛶ ⤢ ⟲ ⟳ ↻ ⎙ ⌕ ✕ ◐ ▬ ▤ ▦ ▶ ⓘ ☺ ‹ ›`. Color emoji (🗑 📎 🖼 🗨) and some
 symbols (🗀) don't render as icons: draw a small shape instead (see `FolderGlyph` in Photos).
 The media symbols (⏮ ⏸ ⏭ 🔁 🔊 💬 🎙 📷) are color emoji too: the Player draws its transport

@@ -266,7 +266,7 @@ static int pick_font(const TermProfile *p, uint32_t cp, uint16_t attr, int emoji
     if ((f = text_script_fallback(cp, bold)) >= 0) return f;       /* CJK and the rest */
     if (color < 0) color = term_color_font();
     if (has_cp(color, cp)) { *fallback = 1; return color; }
-    return -1;
+    return text_last_fallback(cp);
 }
 
 static void tofu(Canvas *c, int x, int ry, int w, int ch, uint32_t fg) {

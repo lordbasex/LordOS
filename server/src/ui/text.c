@@ -34,7 +34,7 @@ static const char *const font_files[] = {
     "Inter-Regular.ttf", "Inter-Medium.ttf", "Inter-SemiBold.ttf", "Inter-Bold.ttf",
 };
 #define NFONTS 4            /* Inter: the interface fonts */
-#define MAX_FONTS 64
+#define MAX_FONTS 256       /* a script whose font finds no place is drawn as boxes: Noto alone has about 150 families */
 #define GID_BIT 0x80000000u /* in the cache: cp = GID_BIT | (max width << 16) | glyph */
 static Font fonts[MAX_FONTS];
 static int nfonts;

@@ -60,6 +60,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **Backups remembers a failure that came before copying anything.** When everything a destination should copy was excluded, or its disk's
   encryption couldn't be understood, the failure was shown but not saved: after signing out and in again the destination said nothing of it until
   the next backup. And any failure is now saved before it is shown, not just after.
+- **Some 1,350 symbols that were an empty box are drawn**, in LordOS's apps and in the Terminal: LordOS asked for the second part of Noto's symbols as "Noto Sans Symbols 2" and Debian 13 calls it "Noto Sans Symbols2", so
+  that font was installed and never used. Without the DejaVu fonts it was some 2,200, some of LordOS's own icons among them. It is asked last, so what was drawn before is drawn as it was, in colour too. And up to 256 fonts
+  are used at a time, not 64: with text in more than some sixty scripts on screen, those that came last were boxes (`build/symbols-font-test`).
 - **半角/全角 on a Japanese keyboard switches the input source (#675)**, as ⌃⌥Space does, over LordOS's apps and Linux ones, with two
   or more input sources. Not tried on a real Japanese keyboard yet.
 - **Passwords says why a PIN isn't taken by a security key that has none.** It said "Wrong PIN."; now it says that the key has no PIN yet.
