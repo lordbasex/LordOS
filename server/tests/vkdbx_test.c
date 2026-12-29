@@ -4090,6 +4090,51 @@ static void test_yk(void) {
     ok(save_t("here 3") && elsewhere_has("here 3", "pw", 0, YS) == 1, "and nothing happened to the vault");
     vault_lock(V);
 
+    /* a copy of before, whose salt was another; the vault moved to another folder; and what LordOS calls "key alone" */
+    snprintf(ctx, sizeof ctx, "yk: a copy of before");
+    yk_home();
+    yk_new(P(YF), "pw", 0, YS, "theirs");
+    ok(yk_open("pw") && save_t("first") && save_t("second"), "saved here");
+    vault_lock(V);
+    yk_elsewhere("phone", "pw", YS, "pw", YS);
+    ok(yk_type("pw") && has_title("phone") && save_t("third"), "and on the phone, and here");
+    vault_lock(V);
+    lent(); yk_n();
+    put(P(YF), "garbage", 7);
+    ok(!yk_type("pw") && !bad_(last, "bad-key") && !lent(), "the file is damaged: it isn't said that the password is wrong"); printf("  a damaged file: %s\n", last);
+    lent(); yk_n();
+    ask("{\"op\":\"prepare\",\"what\":\"copy\"}");
+    ok(yk_type("pw") && lent() == 1 && yk_n() == 1 && has_title("first"), "the copy of before opens to be looked at, with a touch"); if (!V->unlocked) printf("  %s\n", last);
+    ok(!save_t("no"), "and only that");
+    vault_lock(V);
+    unlink(P(YF));
+
+    snprintf(ctx, sizeof ctx, "yk: moved, and the key alone");
+    yk_home();
+    yk_new(P(YF), "pw", 0, YS, "theirs");
+    ok(yk_open("pw") && save_t("ours"), "a vault");
+    {
+        char j[2048];
+        const char *why = "";
+        mkdir(P("Docs/moved"), 0700);
+        unsigned t = vplace_candidate(P("Docs/moved/yk.kdbx"), 0, &why, j, sizeof j);
+        ok(t && good_(askf("{\"op\":\"place-move\",\"to\":%u,\"leave\":false}", t)), "moved"); if (!good_(last)) printf("  %s %s\n", why, last);
+        vault_lock(V);
+        lent(); yk_n();
+        ok(yk_type("pw") && lent() == 1 && has_title("ours") && save_t("there") && access(P(YF), F_OK), "it opens there, and is saved");
+        sh("cp '%s' '%s'", P("Docs/moved/yk.kdbx"), P(YF));
+        ok(elsewhere_has("there", "pw", 0, YS) == 1, "and elsewhere");
+        unlink(P(YF));
+        ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); yk_type("pw");
+        ok(touch(1), "with a FIDO2 key");
+        ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); yk_type("pw");
+        ask("{\"op\":\"prepare\",\"what\":\"change\"}"); touch(1);
+        ok(bad_(ask("{\"op\":\"password-change\",\"password\":\"\"}"), "missing-factor"), "without its password: that isn't done with it"); printf("  key alone: %s\n", last);
+        sh("cp '%s' '%s'", P("Docs/moved/yk.kdbx"), P(YF));
+        ok(elsewhere_has("there", "pw", 0, YS) == 1, "it is as it was");
+        lent(); yk_n();
+    }
+
     /* saved on the phone, and everything fails while it is opened and its ways are made again */
     yk_home();
     yk_new(P(YF), "pw", 0, YS, "theirs");
@@ -4202,7 +4247,8 @@ static void test_yk(void) {
     ok(!lent() && !yk_n() && kdbx_runs == nk, "and forty more, with one derivation each, as before this mode");
     printf("  a wrong password in an ordinary vault: %.1f ms each, no key asked for\n", each);
     outside_write();
-    ok(!yk_type("mistyped") && bad_(last, "bad-key") && !lent(), "saved elsewhere since");
+    kdbx_runs = 0;
+    ok(!yk_type("mistyped") && bad_(last, "bad-key") && !lent() && kdbx_runs == 2, "saved elsewhere since: one derivation more, the copy kept here's, and still at once");
     ok(good_(unlock_old()), "opens");
     vault_lock(V);
     ok(!own_read(own("answer"), &n0) && !lent(), "no note is left");

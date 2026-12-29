@@ -42,6 +42,7 @@ static const BrokerOtpHost host_ = { front_, person_, present_, lend_, vc_otp_ke
 /* ---- Passwords' side: it asks and waits; the loop goes on meanwhile ---- */
 static char last[1 << 18], home[200];
 static uint32_t ids;
+static int touches;
 static const char *P(const char *r) { static char b[4][400]; static int i; i = (i + 1) % 4; snprintf(b[i], sizeof b[i], "%s/%s", home, r); return b[i]; }
 static const char *ask(int fd, const char *json) {
     static const VwAlloc al = { malloc, realloc, free };
@@ -57,6 +58,7 @@ static const char *ask(int fd, const char *json) {
         VMsg m;
         if (vw_recv(fd, &m, &al)) return last;
         int mine = m.kind == VW_REP && m.id == id;
+        if (m.kind == VW_EVT && m.json && !strcmp(m.json, "{\"ev\":\"touch\"}")) touches++;
         if (m.kind == VW_EVT && m.json && strstr(m.json, "otp-")) check(0, "Passwords hears nothing of this");
         if (mine) snprintf(last, sizeof last, "%.*s", (int)m.len, m.json ? m.json : "");
         vw_msg_free(&m, &al);
@@ -138,7 +140,9 @@ static void person_half(void) {
         check(to && ok_(askf(fd, "{\"op\":\"prepare\",\"what\":\"open\",\"to\":%u,\"leave\":true}", to)), "chosen");
         lends = 0;
         check(err_(ask(fd, "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"another\"}"), "bad-key") && lends == 1, "another password");
+        touches = 0;
         check(ok_(ask(fd, "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"pw\"}")) && lends == 2, "the password, and a touch");
+        check(touches == 1, "Passwords is told to say it");
         if (!ok_(last)) printf("  %s\n", last);
         check(strstr(ask(fd, "{\"op\":\"list\"}"), "from the phone") != NULL, "it is open");
         check(ok_(ask(fd, "{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"from here\",\"f\":[]}}")) && lends == 2, "and saved, without the key");

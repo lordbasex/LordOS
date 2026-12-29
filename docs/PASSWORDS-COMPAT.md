@@ -155,7 +155,8 @@ LordOS's block (PASSWORDS-KDBX.md 4.1) can be in such a file. It says for which 
 | Password + YubiKey | both | both |
 | … and a FIDO2 key of LordOS's added | both, **or** the FIDO2 key alone | password + YubiKey |
 | … and a recovery key | both, or the recovery key alone | password + YubiKey |
-| LordOS's *password and key, both* | can't be put on such a vault: said with *something is missing* | |
+| A key file as well, or instead of the password | what the file needs, and the YubiKey | the same |
+| LordOS's *key only*, or *password and key* | can't be put on such a vault: both change the file's own password. Said with *something is missing* | |
 | Another password, or another strength | the same: it is changed where the mode was made | there |
 
 - **After a phone saved it**, LordOS's ways are for the salt of before. The window offers the password; with it and a touch the ways are made again in that same
@@ -163,13 +164,14 @@ LordOS's block (PASSWORDS-KDBX.md 4.1) can be in such a file. It says for which 
   any vault. The other program says that by the date of the last key change. KeePassXC writes it; `kdbxweb` on its own doesn't, so a program made with it that
   changes only the secret isn't noticed that way.
 - A computer with an earlier LordOS doesn't read version 3: it doesn't open the file with its ways, and doesn't break it.
-- **Several vaults:** each has its own note of whether it needs a key. Checked with two at once.
+- **Several vaults:** each has its own process and its own note of whether it needs a key. Checked with two, one after the other. Two that ask at the same moment: the second is told to wait.
+- **The copies of before** kept on this computer open with the password and a touch, to be looked at, also those from before a phone changed the salt. **Moved to another folder**, it is the same vault.
 
 ### 3.6 What it doesn't do
 
 | What | Why, and what to do |
 |---|---|
-| Join a separate copy that another program saved ("conflicted copy") | It has another salt, so it needs its own answer, and joining asks for nothing. It says that something is missing. Add that copy as another vault and move the items. A copy with the same salt is joined |
+| Join a separate copy that another program saved ("conflicted copy") | It has another salt, so it needs its own answer, and joining asks for nothing. It says that something is missing. Join it in the other program, which asks for the key. (It can't be added as another vault: it is the same one, and Passwords says so.) A copy with the same salt is joined |
 | Change a 3.1 file | It opens to be read. Its challenge changes at each save. Convert it to 4 in the other program |
 | Safes, the login screen, Backups, Hands, Alma | Not approved, and not there |
 
@@ -189,7 +191,7 @@ No udev rule: no program of the person's can open that interface.
 | Risk | Answer |
 |---|---|
 | Reading what the key types (one-time codes, a static password) | The descriptor is write-only: `read` fails, and the kernel doesn't let it be changed. Seen in a virtual machine |
-| Feature reports can also **configure** the key: write a slot, erase the secret | `lord-vault` has only two ioctls, by their whole number, and one function that makes frames, which takes slot 1 or 2 and nothing else. A test tries every command number. **The kernel can't tell the commands apart:** somebody who took over `lord-vault` during those seconds could send others. A slot can have an access code, which stops that |
+| Feature reports can also **configure** the key: write a slot, erase the secret | `lord-vault` has only two ioctls, by their whole number, and one function that makes frames, which takes slot 1 or 2 and nothing else. The only other thing it writes is the report that says *leave it* (0xFF), which stops the blinking and clears the answer. A test tries every command number. **The kernel can't tell the commands apart:** somebody who took over `lord-vault` during those seconds could send others. A slot can have an access code, which stops that |
 | A made-up file chooses the challenge | Whoever made the file learns nothing: the answer never leaves `lord-vault`, which has no network, is mixed into a hash, and only opens the file or doesn't. An answer to one challenge says nothing of another's |
 | The answer to a file that isn't the person's | The person has to choose that file, type a password and touch the key |
 | A key with no touch answers any program that reaches it | It is how the person set it. *Require touch* is worth turning on |
@@ -205,8 +207,8 @@ No udev rule: no program of the person's can open that interface.
 | Frames: slow, no touch, empty slot, lies, pulled out | `build/otpkey-test` (771), a YubiKey in software |
 | No other command and no other ioctl | `build/otpkey-test`, `build/otpkey-box-test` (604,172 refused, 2 let through) |
 | For whom it is asked, and which interface it is | `build/brokerotp-test` (154) |
-| Everything above in a vault, with failures at every step | `build/vkdbx-test yk` (542) |
-| The kernel's own hidraw, the lending and the revoking, and a vault opened with all of LordOS's programs | `tests/otplend_vm.sh` (25 and 29), in a virtual machine with a virtual key |
+| Everything above in a vault, with failures at every step | `build/vkdbx-test yk` (562) |
+| The kernel's own hidraw, the lending and the revoking, and a vault opened with all of LordOS's programs | `tests/otplend_vm.sh` (25 and 31), in a virtual machine with a virtual key |
 | **A real YubiKey, KeePassXC's window, a phone** | **Not yet** |
 
 ### 3.9 Trying it once with a real key
@@ -220,6 +222,7 @@ on websites: they are another application of the key.
 4. Change an item, lock it, open it again (one touch). Open it in KeePassXC and see the change.
 5. Take the key out and type the right password: it has to say that the key is missing, not that the password is wrong.
 6. Change something in KeePassXC or on the phone, and open it here again.
+7. With a key as it comes from the factory (slot 1 types one-time codes) and a file never opened here, type a wrong password: it has to say that it isn't right, and the key must not type anything.
 
 ## 4. KeePass 1 files (`.kdb`)
 

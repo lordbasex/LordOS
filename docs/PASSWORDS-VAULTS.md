@@ -110,7 +110,7 @@ password, its keys and its file stay as they are.
    goes in only if the person adds one.
 3. **Import:** what Import reads today, into a new vault and not into the one that is open.
 
-What needs a way to open that LordOS doesn't have (a challenge-response key, KDBX 4) is told by that name, and the file isn't
+A file that needs a YubiKey in challenge-response mode opens too (PASSWORDS-COMPAT.md 3; in development). What needs a way to open that LordOS doesn't have isn't
 touched.
 
 **Places** are those of KDBX 6.2, for each vault. For a file somebody already has in a refused one:
