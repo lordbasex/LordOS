@@ -58,6 +58,14 @@ eq('a section that names no row gets one of its own', extra.map(({ Component, ..
 eq('… and that row draws it', privacySlots([{ id: 'odd', row: 'nope', Component: X }], 'odd').length, 1);
 ok('a row is asked for by its own name only', privacyRow('constructor') === null && privacyRow('__proto__') === null && privacyRow(null) === null);
 
+// the scene that walks the rows in the real window (settings_menus_scene) has them all ("vr" only shows with a headset)
+{
+  const drv = read('server/tests/settings_menus_scene/driver.js');
+  const pairs = (name) => [...new RegExp(`const ${name} = (\\[\\[.*\\]\\]);`).exec(drv)[1].matchAll(/\['([a-z/]+)', '([^']+)'\]/g)].map((m) => [m[1], m[2]]);
+  eq('the scene has AI\'s rows', [...pairs('AI'), ...pairs('HANDS')], menuRows('ai').map((r) => [r.id, r.label]));
+  eq('the scene has Privacy\'s rows', pairs('PRIV'), menuRows('privacy').filter((r) => r.id !== 'vr').map((r) => [r.id, r.label]));
+}
+
 // ---- places ----
 const all = (s) => menuOf(s).groups;
 const without = (s, id) => all(s).map((g) => ({ ...g, rows: g.rows.filter((r) => r.id !== id) }));

@@ -30,7 +30,7 @@ import { rowKey } from './focusmodel.js';
 
 // the second column's width, and the window's from which it is a column (Settings' own column and a readable page
 // beside it); below, the menu is the page's first page
-export const SETTINGS_MENU_W = 236;
+export const SETTINGS_MENU_W = 248;
 export const SETTINGS_MENU_AT = 860;
 export const useSettingsMenuColumn = () => !useNarrow(SETTINGS_MENU_AT);
 

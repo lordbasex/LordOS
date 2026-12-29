@@ -57,7 +57,7 @@ anything: it gives a list, and Settings draws it.
 | Part | Rule |
 |---|---|
 | Place | between the main column and the page, same background as the main column |
-| Width | 236 px, fixed. Every Spanish name fits with its count, once "Virtual reality headsets" is "Virtual reality". The other languages have to be measured when it is built |
+| Width | 248 px, fixed. Every Spanish name fits with its count, once "Virtual reality headsets" is "Virtual reality". The other languages have to be measured when it is built |
 | Row | 28 px; 18 px box for the icon; name; `detail` (a count or one or two words) at the end, small and dim; the state dot last. A name that doesn't fit ends in "…", never the detail |
 | Chosen row | filled with the accent, icon and texts in white; a theme with `selection: 'indicator'` keeps its light fill and bar, as `SidebarItem` (`sdk/components.jsx:223`) does today |
 | Groups | `SectionTitle` (`:243`). The first row may have no group, only for a page that is a real overview (AI, Cloud) |
@@ -264,7 +264,7 @@ the same step. Steps 1 to 3 are what was asked for; after them it is worth stopp
   while it starts, or if it fails, the row has an empty box. The name must always be enough, and the row must not move
   when the icon arrives.
 - **Width.** Pages that measure the window to choose two columns (`Cloud.jsx:1090`) must measure their own space: the menu
-  takes 236 px. Cloud's overview also has to give its bar less width, or a long provider's name is cut.
+  takes 248 px. Cloud's overview also has to give its bar less width, or a long provider's name is cut.
 
 ## 6. The drawing
 
