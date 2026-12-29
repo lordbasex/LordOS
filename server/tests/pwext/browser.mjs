@@ -192,11 +192,12 @@ async function firefox() {
       for (let k = 0; k < 8; k++) {                                    // (it may still be asking LordOS)
         await sleep(900);
         execFileSync('import', ['-window', 'root', shot]);
-        const box = execFileSync('convert', [shot, '-crop', '780x700+500+0', '+repage', '-fuzz', '3%', '-fill', 'black', '+opaque', blue, '-fill', 'white', '-opaque', blue, '-trim', '-format', '%w %h %O', 'info:'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+        const box = execFileSync('convert', [shot, '-crop', '620x700+660+0', '+repage', '-fuzz', '3%', '-fill', 'black', '+opaque', blue, '-fill', 'white', '-opaque', blue, '-trim', '-format', '%w %h %O', 'info:'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+        // (only where the popup is: a page without its styles has our own key, as blue, further left)
         const [w, h, x, y] = (box.match(/\d+/g) || []).map(Number);
         if (!(w > 30 && h > 20 && h < 60)) continue;                   // no question on the screen
         await sleep(700);                                              // it doesn't answer in its first half second
-        execFileSync('xdotool', ['mousemove', String(500 + x + w - 20), String(y + h / 2), 'click', '1']); await sleep(1300);
+        execFileSync('xdotool', ['mousemove', String(660 + x + w - 20), String(y + h / 2), 'click', '1']); await sleep(1300);
         await settle();
         break;
       }
