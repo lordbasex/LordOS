@@ -64,6 +64,7 @@ cat > "$T/log/full" <<'L'
 /tmp/ccvI6xk1.s: Fatal error: can't write 13 bytes to section .debug_loclists of /var/lib/dkms/v4l2loopback/0.15.0/build/v4l2loopback.o: 'No space left on device'
 /tmp/ccvI6xk1.s: Fatal error: /var/lib/dkms/v4l2loopback/0.15.0/build/v4l2loopback.o: No such file or directory
 L
+printf '/var/lib/dkms/v4l2loopback/0.15.0/build/v4l2loopback.c:1:1: fatal error: error closing /tmp/ccvI6xk1.s: No space left on device\ncompilation terminated.\n' > "$T/log/full2"
 echo 'virtual memory exhausted: Cannot allocate memory' > "$T/log/memory"
 printf 'gcc: fatal error: Killed signal terminated program cc1\ncompilation terminated.\n' > "$T/log/killed"
 echo 'make[2]: *** [scripts/Makefile.build:234: v4l2loopback.o] Terminated' > "$T/log/stopped"
@@ -90,7 +91,7 @@ fresh; mv "$T/bin/dkms" "$T/bin/dkms-"; try "$B"; check "no DKMS" "$rc" 0; mv "$
 mv "$T/usr/lib/lordos/dkms-try" "$T/no"; sh "$T/hook" "$B" > /dev/null 2>&1; check "the hook without the program" "$?" 0; mv "$T/no" "$T/usr/lib/lordos/dkms-try"
 
 # ---- only what the compiler refuses is given up ----
-for c in "10 error build" "10 header build" "10 modpost build" "7 error build" "10 full again" "10 memory again" "10 killed again" "10 stopped again" "10 empty again" "8 empty again" "8 error again" "1 none again"; do
+for c in "10 error build" "10 header build" "10 modpost build" "7 error build" "10 full again" "10 full2 again" "10 memory again" "10 killed again" "10 stopped again" "10 empty again" "8 empty again" "8 error again" "1 none again"; do
     set -- $c
     fresh; echo "$1 $2" > "$T/how/all"; try "$B"
     check "exit $1, $2" "$rc $(notes)" "0 $V=0.15.4-2 $3 "
