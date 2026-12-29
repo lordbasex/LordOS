@@ -444,6 +444,7 @@ EOF
         *) bad "backup-place-test (src/backup/place.c)" ;;
     esac
     run "backup-workers-test (src/backup/workers.c: three at most, never two on a disk, nobody waits for ever)" build/backup-workers-test
+    if have node; then run "backup-suites-check (every test of Backups is built and run by make test)" node tests/backup_suites_check.mjs; fi
     if have node; then run "backup-model-test (apps/backup/model.js exclusions, FilePicker cloud={false}, #200)" node tests/backup_model_test.mjs; fi
     if have node; then run "backup-status-model-test (sdk/backupstatusmodel.js: the bar item idle, running, error; its menu)" node tests/backup_status_model_test.mjs; fi
     if have node; then run "backup-keys-model-test (apps/backup/keysmodel.js: how encrypted backups open; what is only restored from)" node tests/backup_keys_model_test.mjs; fi

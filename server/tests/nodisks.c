@@ -59,10 +59,8 @@ __attribute__((noreturn)) static void stop(const char *p, const char *what) {
 static const char *look(const char *p) {
     static const char *const roots[] = { "/media", "/run/media", "/mnt" };
     static __thread char one[PATH_MAX];
-    if (!p || *p != '/') return p;
-    if (table(p)) return nodisks_mounts ? nodisks_mounts : tables[!strcmp(strrchr(p, '/'), "/mountinfo")];
     if (!p || *p != '/' || nodisks_own_root) return p;
-    if (table(p)) { if (!nodisks_mounts) stop(p, "this computer's list of disks"); return nodisks_mounts; }
+    if (table(p)) return nodisks_mounts ? nodisks_mounts : tables[!strcmp(strrchr(p, '/'), "/mountinfo")];
     for (int i = 0; i < nown; i++) if (under(p, own[i])) return p;
     for (int i = 0; i < 3; i++) {
         size_t n = strlen(roots[i]);
