@@ -11,11 +11,11 @@ globalThis.__lordSecretAsync = (id, word, token) => {
   clearTimeout(w.timer);
   w.resolve({ word: String(word), token: Number(token) || 0 });
 };
-// secretAnswer(id) → Promise<{ word, token }>; id 0 (not asked) or no answer in 40 s: { word: 'failed', token: 0 }
-export function secretAnswer(id) {
+// secretAnswer(id, ms, over) → Promise<{ word, token }>; id 0 (not asked): { word: 'failed', token: 0 }; no answer in ms (40 s): over
+export function secretAnswer(id, ms = 40000, over = 'failed') {
   if (!(id > 0)) return Promise.resolve({ word: 'failed', token: 0 });
   return new Promise((resolve) => {
-    const timer = setTimeout(() => { asyncWaits.delete(id); resolve({ word: 'failed', token: 0 }); }, 40000);
+    const timer = setTimeout(() => { asyncWaits.delete(id); resolve({ word: over, token: 0 }); }, ms);
     asyncWaits.set(id, { resolve, timer });
   });
 }

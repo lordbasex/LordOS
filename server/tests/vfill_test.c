@@ -55,9 +55,13 @@ int main(void) {
     check(start(0) == 0 && nasked == 0 && !vfill_several(), "one vault: nothing is asked here");
     vaults(3, 3);
     npeople = 1;
-    check(start(0) == 0 && nasked == 0 && !vfill_may(1) && !vfill_may(0), "somebody else sees the screen: nothing is asked");
+    int watched = 0;
+    check(vfill_start(0, &watched) == 0 && watched == VFILL_WATCHED && nasked == 0 && vfill_can(1) == VFILL_WATCHED && vfill_can(0) == VFILL_MAY, "somebody else sees the screen: nothing is asked, and it is said why");
+    vaults(1, 1);
+    check(vfill_start(0, &watched) == 0 && !watched, "nothing to say about it with one vault");
+    vaults(3, 3);
     npeople = 0;
-    check(vfill_several() && vfill_may(0) && vfill_may(2) && !vfill_may(3), "which may be asked");
+    check(vfill_several() && vfill_can(0) == VFILL_MAY && vfill_can(2) == VFILL_MAY && vfill_can(3) == VFILL_SHUT, "which may be asked");
 
     /* the order is the list's, whoever answers first */
     save_in = 2;
@@ -66,7 +70,7 @@ int main(void) {
     check(!strcmp(take(10), "(nothing)"), "not yet");
     check(say(2, ONE("c2", "dos")) && say(0, ONE("c0", "cero")) && !strcmp(take(20), "(nothing)"), "nor with two");
     check(say(1, ONE("c1", "uno")) && !vfill_pending(), "the last one");
-    check(!strcmp(take(30), "{\"ok\":true,\"save\":2,\"vaults\":[{\"no\":0,\"name\":\"V0\"},{\"no\":1,\"name\":\"V1\"},{\"no\":2,\"name\":\"V2\"}],\"entries\":["
+    check(!strcmp(take(30), "{\"ok\":true,\"save\":2,\"vaults\":[{\"no\":0,\"name\":\"V0\",\"open\":10},{\"no\":1,\"name\":\"V1\",\"open\":11},{\"no\":2,\"name\":\"V2\",\"open\":12}],\"entries\":["
                             "{\"vault\":0,\"id\":\"c0\",\"cat\":\"ssh\",\"title\":\"cero\"},{\"vault\":1,\"id\":\"c1\",\"cat\":\"ssh\",\"title\":\"uno\"},{\"vault\":2,\"id\":\"c2\",\"cat\":\"ssh\",\"title\":\"dos\"}],\"late\":[]}") && got_id == id, "the answer");
     check(!strcmp(take(40), "(nothing)") && !say(1, ONE("c1", "uno")), "once");
 

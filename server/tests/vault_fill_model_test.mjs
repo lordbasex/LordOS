@@ -1,8 +1,8 @@
 // vault_fill_model_test.mjs — what the Terminal's bars and the 🔑 of a sign-in do with the items of every open vault
 // (sdk/vaultfill.js, sdk/loginmodel.js, apps/terminal/secret.js; docs/PASSWORDS-VAULTS.md 6). Made-up data. Run by run_suites.sh.
-import { readFill, several, nameOf, itemKey, saveVault, lateNames } from '../../sdk/vaultfill.js';
-import { exactMatches, alreadySaved } from '../../sdk/loginmodel.js';
-import { rankEntries, alreadySaved as savedInTerminal } from '../../apps/terminal/secret.js';
+import { readFill, several, calledOf, openingOf, onlyFirst, itemKey, saveVault, lateNames, saveStep, saveNotes, SAVE_START, NONE_OPEN, WATCHED, NOT_LOOKED, ONE_VAULT } from '../../sdk/vaultfill.js';
+import { exactMatches, alreadySaved, loginEntry, newItemId } from '../../sdk/loginmodel.js';
+import { rankEntries, alreadySaved as savedInTerminal, readSaved, saidOf } from '../../apps/terminal/secret.js';
 
 let n = 0, bad = 0;
 const eq = (what, got, want) => { n++; const g = JSON.stringify(got), w = JSON.stringify(want); if (g !== w) { bad++; console.log(`✗ ${what}\n    got  ${g}\n    want ${w}`); } };
@@ -10,7 +10,7 @@ const eq = (what, got, want) => { n++; const g = JSON.stringify(got), w = JSON.s
 const E = (vault, id, title, sub, host, cat = 'ssh') => ({ vault, id, cat, title, sub, host, url: `ssh://${host}` });
 const answer = {
   save: 2, late: [],
-  vaults: [{ no: 0, name: 'Personal' }, { no: 2, name: 'Work' }],
+  vaults: [{ no: 0, name: 'Personal', open: 4 }, { no: 2, name: 'Work', open: 9 }],
   entries: [E(0, 'aa', 'Server', 'ana', '10.0.0.20'), E(0, 'bb', 'Home NAS', 'ana', '192.168.1.10', 'network'),
     E(2, 'aa', 'Server', 'ana', '10.0.0.20'), E(2, 'cc', 'Test server', 'root', '10.0.0.20')],
 };
@@ -20,15 +20,17 @@ const open = readFill(answer);
 eq('no answer: as with one vault', [readFill(null), readFill('x'), readFill({})], [null, null, null]);
 eq('an item of a vault that isn\'t listed is dropped', readFill({ ...answer, entries: [E(3, 'aa', 'x', 'y', 'h'), E('0', 'aa', 'x', 'y', 'h'), { id: 'aa' }, null] }).entries, []);
 eq('nor is one without an id kept', readFill({ ...answer, entries: [{ vault: 0, title: 'x' }] }).entries, []);
-eq('a vault said twice is one', readFill({ vaults: [{ no: 1, name: 'A' }, { no: 1, name: 'B' }] }).vaults, [{ no: 1, name: 'A' }]);
+eq('a vault said twice is one', readFill({ vaults: [{ no: 1, name: 'A' }, { no: 1, name: 'B' }] }).vaults, [{ no: 1, name: 'A', open: 0 }]);
 eq('only what the bars use', Object.keys(readFill({ ...answer, entries: [{ ...answer.entries[0], password: 'no', tags: [] }] }).entries[0]), ['vault', 'id', 'cat', 'title', 'sub', 'url', 'host']);
 eq('one that is late and isn\'t listed says nothing', readFill({ ...answer, late: [7, 2] }).late, [2]);
 
 // names
-eq('two open: names', [several(open), nameOf(open, 0), nameOf(open, 2)], [true, 'Personal', 'Work']);
+eq('two open: names', [several(open), calledOf(open, 0), calledOf(open, 2)], [true, 'Personal', 'Work']);
+eq('and which opening each is', [openingOf(open, 0), openingOf(open, 2), openingOf(open, 5), openingOf(null, 0)], [4, 9, 0, 0]);
 const one = readFill({ ...answer, vaults: [{ no: 2, name: 'Work' }] });
-eq('one open, whichever it is: none', [several(one), nameOf(one, 2)], [false, '']);
-eq('none open', [several(readFill({ vaults: [] })), several(null), nameOf(null, 0)], [false, false, '']);
+eq('one open of several, whichever it is: named', [several(one), calledOf(one, 2)], [true, 'Work']);
+eq('none open, or one vault', [several(readFill({ vaults: [] })), several(null), calledOf(null, 0)], [false, false, '']);
+eq('only the principal, named', [onlyFirst(open).vaults, onlyFirst(open).entries.map((e) => e.id), onlyFirst(open).save, onlyFirst(one).vaults, onlyFirst(null)], [[{ no: 0, name: 'Personal', open: 4 }], ['aa', 'bb'], 0, [], null]);
 const names = (...a) => readFill({ vaults: a.map((name, no) => ({ no, name })) }, 'Personal').vaults.map((v) => v.name);
 eq('one that nobody named', names('', 'B'), ['Personal', 'B']);
 eq('two with the same name, by their order in the list', names('Work', 'work', 'Work'), ['Work', 'work 2', 'Work 3']);
@@ -55,6 +57,41 @@ eq('the chosen one closed meanwhile: not that one', saveVault(one, 0), 2);
 eq('none open', [saveVault(readFill({ vaults: [] })), saveVault(null), saveVault(null, 0)], [null, null, null]);
 
 eq('who didn\'t answer', lateNames(readFill({ ...answer, late: [2] })), ['Work']);
+
+// ---- what happens while it is saved ----
+const run = (...ev) => ev.reduce(saveStep, SAVE_START), look = (vaults) => ({ t: 'look', vaults }), send = { t: 'send' }, said = (no, word) => ({ t: 'said', no, word });
+const picked = (s) => [s.to, s.busy && s.busy.no, s.done], said_ = (s) => saveNotes(s);
+eq('two open: the last one used is offered', picked(run(look(open))), [2, null, false]);
+eq('only one of several open: it is named', [picked(run(look(one))), several(run(look(one)).vaults)], [[2, null, false], true]);
+const slow = run(look(open), send, said(2, 'late'));
+eq('no answer: it may be saved, not that it isn\'t', [picked(slow), said_(slow)], [[2, null, false], [['mayBeSaved', 'Work']]]);
+eq('another one chosen meanwhile: it may be in both', said_(run(look(open), send, said(2, 'late'), { t: 'choose', no: 0 })), [['both', 'Work']]);
+eq('the answer that comes later', [run(look(open), send, said(2, 'late'), said(2, 'ok')).done, said_(run(look(open), send, said(2, 'late'), said(2, 'io')))], [true, [['failed']]]);
+eq('and when it comes on the way to another', [run(look(open), send, said(2, 'late'), { t: 'choose', no: 0 }, send, said(2, 'ok')).done, picked(run(look(open), send, said(2, 'late'), { t: 'choose', no: 0 }, send, said(2, 'locked')))], [true, [0, 0, false]]);
+const shut = run(look(open), send, said(2, 'locked'));
+eq('locked: said, and none is chosen for the person', [picked(shut), said_(shut)], [[null, null, false], [['notSaved', 'Work']]]);
+const alone = readFill({ ...answer, vaults: [{ no: 0, name: 'Personal', open: 4 }] });
+eq('nor when it looks again with another open', [picked(saveStep(shut, look(alone))), picked(saveStep(saveStep(shut, look(alone)), send))], [[null, null, false], [null, null, false]]);
+eq('unlocked again: that one', saveStep(shut, look(open)).to, 2);
+const seen = run(look(open), send, said(2, 'watched'));
+eq('somebody is watching: said as that, and not as locked', [picked(seen), said_(seen), seen.vaults.vaults], [[null, null, false], [['watched']], []]);
+eq('and when somebody comes', said_(run(look(open), { t: 'watched' })), [['watched']]);
+eq('nothing of that with one vault', run({ t: 'one' }, { t: 'watched' }).vaults, null);
+eq('lord-server couldn\'t look: said, nothing is chosen, and nothing is sent', [picked(run(look(NOT_LOOKED))), said_(run(look(NOT_LOOKED))), run(look(NOT_LOOKED), send).busy], [[null, null, false], [['notLooked']], null]);
+eq('a look that fails afterwards changes nothing', run(look(open), look(NOT_LOOKED)).vaults === open, true);
+eq('none open', [said_(run(look(NONE_OPEN))), said_(run(look(WATCHED)))], [[['locked']], [['watched']]]);
+eq('it couldn\'t be saved', [picked(run(look(open), send, said(2, 'io'))), said_(run(look(open), send, said(2, 'io')))], [[2, null, false], [['failed']]]);
+eq('a word about one it wasn\'t sent to', run(look(open), send, said(0, 'locked')).busy.no, 2);
+eq('nothing is chosen while it is on its way', run(look(open), send, { t: 'choose', no: 0 }).to, 2);
+eq('one vault', [said_(run({ t: 'one', locked: true })), said_(run({ t: 'one' }, send, said(ONE_VAULT, 'late'))), said_(run({ t: 'one' }, send, said(ONE_VAULT, 'locked'))), run({ t: 'one' }, send, said(ONE_VAULT, 'late'), said(ONE_VAULT, 'ok')).done], [[['locked']], [['waiting']], [['locked']], true]);
+
+// an offer is one item
+const ids = new Set(Array.from({ length: 2000 }, newItemId));
+eq('an id as lord-vault\'s', [ids.size, [...ids].every((x) => /^[0-9a-f]{32}$/.test(x))], [2000, true]);
+eq('goes with the entry', [loginEntry({ kind: 'smb', host: 'h', password: 'p', id: 'ab' }).id, 'id' in loginEntry({ kind: 'smb', host: 'h', password: 'p' })], ['ab', false]);
+// the Terminal's: which offer an answer is about
+eq('the answers to a save', readSaved('7 2 late;8 -1 ok;x;0 -1 over;9 1 "'), [{ token: 7, no: 2, word: 'late' }, { token: 8, no: -1, word: 'ok' }, { token: 0, no: -1, word: 'over' }]);
+eq('another offer\'s isn\'t this one\'s', [saidOf({ token: 8 }, { token: 7 }), saidOf({ token: 8 }, { token: 8 }), saidOf({ token: 8 }, { token: 0 }), saidOf(null, { token: 7 })], [false, true, true, false]);
 
 console.log(`vault_fill_model_test: ${n - bad}/${n} checks`);
 process.exit(bad ? 1 : 0);

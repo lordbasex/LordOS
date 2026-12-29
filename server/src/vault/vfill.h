@@ -23,15 +23,19 @@
 void vfill_set_alone(int (*fn)(void));
 /* Has the person several vaults in the list, open or not? */
 int   vfill_several(void);
-/* Looks in all of them: the answer's number, or 0 when it is as with one vault, or -1 */
+/* Looks in all of them: the answer's number, or 0 when it is as with one vault. err: 0; -1 it couldn't; VFILL_WATCHED: there are several, and
+ * it is as with one only because somebody else is here */
 uint32_t vfill_start(double now_ms, int *err);
 /* A private answer of lord-vault's (sec/brokerkr.c): 1 if it was one of these. It is the caller's to wipe and free */
 int   vfill_reply(uint32_t id, const char *rep, size_t len);
 int   vfill_pending(void);
 /* The next answer that is ready, as JSON (malloc), or NULL:
- * {"ok":true,"save":no,"vaults":[{"no","name"}…],"entries":[{"vault","id","cat","title","sub","url","host"}…],"late":[no…]} */
+ * {"ok":true,"save":no,"vaults":[{"no","name","open"}…],"entries":[{"vault","id","cat","title","sub","url","host"}…],"late":[no…]}
+ * open: which opening of that vault this was said in. What is asked of it afterwards says it too, so a list of before it was locked asks nothing */
 char *vfill_take(double now_ms, uint32_t *id, size_t *len);
-/* May a password come from that vault, or be saved in it, now? It is in the list and open, and nobody else is here. 0 the principal too */
-int   vfill_may(unsigned no);
+/* May a password come from that vault, or be saved in it, now? Asked when the person presses and again when the vault answers. The principal
+ * (0) may while it is open, as with one vault; another one, while it is in the list and open and nobody else is here */
+enum { VFILL_MAY = 0, VFILL_SHUT, VFILL_WATCHED };
+int   vfill_can(unsigned no);
 
 #endif

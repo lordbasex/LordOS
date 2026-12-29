@@ -9,14 +9,15 @@
 //       the session keyring, per app: an app only sees its own items (unless the user shares them);
 //       inside an isolated .lpk app it goes through the broker and the owner is the app's own id
 //   openVaults()                                    the items of every open vault, without a secret, for a sign-in (vaultfill.js);
-//                                                   null: as with one vault, vaultRequest's
+//                                                   null: as with one vault, vaultRequest's; failed: it couldn't look
+//   useWatched()                                    does somebody else see or control the screen?
 //   autofill(app, { url | service })                → [{ id, title, username }] from Passwords (if it is unlocked)
 //   <KeyringPrompt />                               system prompt to unlock the keyring (mounted by startShell)
 //   <AutofillButton app service|url|ssid|host|hosts account? onFill />   "fill from Passwords" next to a login field
 //   passwordsState()                                → 'unlocked' | 'locked' | null (no Passwords vault, or no lord.vault)
 //   saveLogin(login)                                a sign-in the person typed, as a new Passwords entry (loginmodel.js)
 //   <SaveLoginOffer login onDone />                 "Save the password for … in Passwords?" after a sign-in worked
-import { createElement as h, useEffect, useRef, useState } from 'react';
+import { createElement as h, useEffect, useReducer, useRef, useState } from 'react';
 import { View, Text, mainBox } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { createWire } from './vaultwire.js';
@@ -28,8 +29,10 @@ import { saveKept } from './secretfield.jsx';
 import { Overlay } from './layers.js';
 import { launchApp } from './apps.js';
 import { intoNewFile } from './fs.js';
-import { exactMatches, alreadySaved, loginEntry, loginHosts } from './loginmodel.js';
-import { readFill, several, NONE_OPEN, nameOf, calledOf, itemKey, saveVault, saveOrder, lateNames } from './vaultfill.js';
+import { remoteViewers } from './remote.js';
+import { shareHolder } from './share.js';
+import { exactMatches, alreadySaved, loginEntry, loginHosts, newItemId } from './loginmodel.js';
+import { readFill, several, NONE_OPEN, WATCHED, NOT_LOOKED, calledOf, openingOf, onlyFirst, itemKey, saveOrder, lateNames, saveStep, saveNotes, SAVE_START, ONE_VAULT } from './vaultfill.js';
 import { DenyView } from './handsscope.js';
 
 const has = () => typeof lord !== 'undefined' && typeof lord.vault !== 'undefined';
@@ -93,16 +96,28 @@ export function vaultRequest(op, args = {}, { files, fds, vault = 0 } = {}) {
 
 // Several vaults (docs/PASSWORDS-VAULTS.md 6, V6): what the open ones have for a sign-in, put together by lord-server
 // (server/src/vault/vfill.c). null when the person has one, when somebody else sees the screen, on an AI agent's input, and
-// in an isolated app: then everything is as with one vault.
-export async function openVaults() {
+// in an isolated app: then everything is as with one vault. again: for a form that had several, which doesn't turn into the other one: none
+// open instead, with .watched when it is because of somebody else. .failed: lord-server couldn't look, which is never "one vault".
+export async function openVaults(again = false) {
   if (!has() || typeof lord.vault.fillList !== 'function') return null;
-  try {
-    const id = lord.vault.fillList();
-    if (!(id > 0)) return null;
-    startSlow();
-    if (!fast) fast = setInterval(pump, 8);
-    return readFill(await wire.wait(id, 0), t('passwords.vaults.first'));
-  } catch (e) { return null; }
+  for (let tries = 0; ; tries++) {
+    try {
+      const id = lord.vault.fillList();
+      if (id < 0) return again ? WATCHED : null;
+      if (!(id > 0)) return again ? NONE_OPEN : null;
+      startSlow();
+      if (!fast) fast = setInterval(pump, 8);
+      const open = readFill(await wire.wait(id, 0), t('passwords.vaults.first'));
+      if (open) return open;
+    } catch (e) { if (`${e && e.code} ${e && e.message}`.includes('hands.refused')) return again ? NONE_OPEN : null; }
+    if (tries) return NOT_LOOKED;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+}
+// somebody else sees or controls this screen (a remote desktop, an app that shares it): the open vaults' lists close
+export function useWatched() {
+  const viewers = useStore(remoteViewers), holder = useStore(shareHolder);
+  return (Array.isArray(viewers) && viewers.length > 0) || !!holder;
 }
 
 // The keyring's unlock with the password typed into a secret field (passwordfield.jsx): lord-server builds the request
@@ -272,19 +287,22 @@ export function KeyringPrompt() {
 // read from lord-vault INTO the field by lord-server (field.fill) and never comes here: this button only lists titles
 // and user names, and onFill is given the user name alone. Without `field`, or with an ordinary one, as before.
 // Several vaults open (only with a secret field): the items of all of them, each with its vault's name, and the one picked is
-// asked only of its own. What is named here is never in an AI agent's tree (DenyView).
+// asked only of its own. What is named here is never in an AI agent's tree (DenyView) nor in a picture of the screen (protected), and the
+// list closes when somebody else comes to look. With several and an ordinary field, only the principal's, under its name.
 export function AutofillButton({ app, service, account = '', url, urls, ssid, host, hosts, onFill, field }) {
   const th = useTheme();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState(null);
   const [vaults, setVaults] = useState(null);    // openVaults(), with several
   const [said, setSaid] = useState('');
+  const watched = useWatched();
+  useEffect(() => { if (watched && vaults) { setOpen(false); setVaults(null); setItems(null); setSaid(''); } }, [watched]);
   const waits = useRef(false), live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   const native = () => !!(field && field.native);
   const load = async () => {
     const out = [];
-    const all = native() ? await openVaults() : null, from = all ? all.entries : undefined;
+    const found = await openVaults(), all = native() ? found : onlyFirst(found), from = all ? all.entries : undefined;
     if (service && native()) {
       // only that it is there, and under which name: the keyring's list carries no secret
       try { const k = (await keyring.list(app)).find((x) => x.service === service && (!account || x.account === account)); if (k) out.push({ kind: 'kr', title: k.label || service, username: k.account, account: k.account || '' }); } catch (e) { /* locked */ }
@@ -299,6 +317,8 @@ export function AutofillButton({ app, service, account = '', url, urls, ssid, ho
     if (!live.current) return;
     setVaults(all);
     setItems(out);
+    if (all && all.failed) setSaid(t('passwords.fill.notLooked'));
+    else if (!all) setSaid((s) => (s === t('passwords.fill.watched') ? s : ''));      // no name of a vault with somebody watching
   };
   const pick = async (it) => {
     if (native() && it.vault !== undefined) {
@@ -306,11 +326,12 @@ export function AutofillButton({ app, service, account = '', url, urls, ssid, ho
       if (waits.current) return;
       waits.current = true;
       setSaid('');
-      const r = await field.fill({ entry: it.id, vault: it.vault });
+      const r = await field.fill({ entry: it.id, vault: it.vault, open: openingOf(vaults, it.vault) });
       waits.current = false;
       if (!live.current) return;
       if (r === 'ok') { setOpen(false); onFill({ username: it.username || '', filled: true }); return; }
-      setSaid(r === 'locked' ? t('passwords.fill.locked', { name: calledOf(vaults, it.vault) }) : t('terminal.secret.failed'));
+      const why = { locked: 'passwords.fill.locked', watched: 'passwords.fill.watched', late: 'passwords.fill.noAnswer' }[r];
+      setSaid(why ? t(why, { name: calledOf(vaults, it.vault) }) : t('terminal.secret.failed'));
       load();
       return;
     }
@@ -328,14 +349,14 @@ export function AutofillButton({ app, service, account = '', url, urls, ssid, ho
   return h(View, null,
     h(View, { ref: btn, onClick: () => { setOpen(!open); if (!open) { setSaid(''); load(); } }, style: { width: 30, height: 30, borderRadius: 7, alignItems: 'center', justifyContent: 'center',
       backgroundColor: th.control } }, h(Text, { style: { fontSize: 14 } }, '🔑')),
-    open ? h(Overlay, { panel: true, anchor: btn, onClose: () => setOpen(false) }, h(vaults ? DenyView : View, { ...(vaults ? { handsDeny: 'never' } : null), style: { position: 'absolute', top: 34, right: 0, width: 260, padding: 4, borderRadius: 9, backgroundColor: th.windowBg,
+    open ? h(Overlay, { panel: true, anchor: btn, onClose: () => setOpen(false) }, h(vaults ? DenyView : View, { ...(vaults ? { handsDeny: 'never', protected: true } : null), style: { position: 'absolute', top: 34, right: 0, width: 260, padding: 4, borderRadius: 9, backgroundColor: th.windowBg,
       border: `1px solid ${th.separator}`, boxShadow: '0 10px 28px rgba(0,0,0,0.4)' } },
       h(Text, { style: { fontSize: 11, fontWeight: 600, color: th.textDim, padding: 6 } }, t('passwords.autofill.title')),
       items == null ? null : !items.length ? h(Text, { style: { fontSize: 12, color: th.textDim, padding: 6 } }, t('passwords.autofill.none'))
         : items.map((it, i) => h(View, { key: i, onClick: () => pick(it), style: { padding: 6, borderRadius: 6, gap: vaults ? 2 : undefined } },
           h(Text, { style: { fontSize: 13, color: th.text } }, it.title),
           it.username || it.host ? h(Text, { style: { fontSize: 11, color: th.textDim } }, [it.username, it.host].filter(Boolean).join(' · ')) : null,
-          several(vaults) && it.vault !== undefined ? h(VaultTag, { name: nameOf(vaults, it.vault) }) : null)),
+          several(vaults) && it.vault !== undefined ? h(VaultTag, { name: calledOf(vaults, it.vault) }) : null)),
       h(FillNotes, { vaults, said }))) : null);
 }
 
@@ -353,7 +374,7 @@ export async function passwordsState() {
   } catch (e) { return null; }
 }
 
-// login: { kind, host, port, user, password } (loginmodel.js loginEntry). → the reply ({ ok, id }) or an error with .code
+// login: { kind, host, port, user, password, id } (loginmodel.js loginEntry). → the reply ({ ok, id }) or an error with .code
 export function saveLogin(login) {
   const entry = loginEntry(login);
   if (!entry) return Promise.reject(Object.assign(new Error('bad-entry'), { code: 'bad-entry' }));
@@ -363,7 +384,7 @@ export function saveLogin(login) {
 // a notice's colour on the theme's window: the same dark amber as Cleaner's on a light one (5.4:1 on white, 4.6:1 on #ececec)
 export const noticeColor = (th) => (th?.mode === 'light' ? '#9a5b00' : '#ff9f0a');
 
-// Which vault an item is in, beside it; shown only with several open. It isn't squeezed: what is beside it is cut first
+// Which vault an item is in, beside it; shown to whoever has several. It isn't squeezed: what is beside it is cut first
 export function VaultTag({ name }) {
   const th = useTheme();
   return h(View, { style: { flexDirection: 'row', alignSelf: 'flex-start', flexShrink: 0, maxWidth: 236, paddingHorizontal: 6, borderRadius: 5, border: `1px solid ${th.separator}` } },
@@ -375,10 +396,10 @@ export function FillNotes({ vaults, said, size = 12 }) {
   return [said, ...lateNames(vaults).map((name) => t('passwords.fill.late', { name }))].filter(Boolean)
     .map((text, i) => h(Text, { key: i, style: { fontSize: size, color: i === 0 && said ? noticeColor(th) : th.textDim, padding: 6, textAlign: 'start' } }, text));
 }
-// Where to save, with several vaults open: the last one used first. value: a vault's number, or null (none chosen)
+// Where to save, with several vaults: the open ones, the last one used first. value: a vault's number, or null (none chosen)
 export function VaultPick({ vaults, value, onChange, focusable = true }) {
   const th = useTheme();
-  return h(DenyView, { handsDeny: 'never', accessibilityRole: 'radiogroup', accessibilityLabel: t('passwords.fill.saveIn'), style: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 } },
+  return h(DenyView, { handsDeny: 'never', protected: true, accessibilityRole: 'radiogroup', accessibilityLabel: t('passwords.fill.saveIn'), style: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 } },
     h(Text, { style: { fontSize: 12, color: th.textDim, textAlign: 'start' } }, t('passwords.fill.saveIn')),
     saveOrder(vaults).map((v) => {
       const on = v.no === value;
@@ -390,7 +411,7 @@ export function VaultPick({ vaults, value, onChange, focusable = true }) {
 
 // While a sign-in waits for the person to choose another vault or to unlock the one that locked: which are open, every two
 // seconds (a look isn't using a vault: it locks by itself all the same), for ten minutes: as long as lord-server keeps a sign-in's
-// password (seckeep.h). fn(openVaults() or none)
+// password (seckeep.h). fn(openVaults(true))
 export function useOpenAgain(on, fn) {
   const cb = useRef(fn);
   cb.current = fn;
@@ -400,81 +421,89 @@ export function useOpenAgain(on, fn) {
     let left = 300;
     const id = setInterval(async () => {
       if (!left--) { clearInterval(id); return; }
-      const now = await openVaults() || NONE_OPEN;
+      const now = await openVaults(true);
       if (live) cb.current(now);
     }, 2000);
     return () => { live = false; clearInterval(id); };
   }, [on]);
 }
 
+// Where a sign-in is saved: saveStep's state (vaultfill.js) for <SaveLoginOffer> and the Terminal's bar, with what goes on by itself: the
+// look for a vault while none is chosen, and somebody else coming to see the screen. only: what is done to each look (onlyFirst, or nothing).
+// → [state, step, look]; look() asks again, and resolves once the state has it
+export function useSaving(only = (v) => v) {
+  const [st, step] = useReducer(saveStep, SAVE_START);
+  const watched = useWatched(), live = useRef(true);
+  useEffect(() => () => { live.current = false; }, []);
+  useEffect(() => { if (watched) step({ t: 'watched' }); }, [watched]);
+  const take = (vaults) => { if (live.current) step({ t: 'look', vaults: only(vaults) }); };
+  useOpenAgain(!!st.vaults && st.to === null && !st.busy && !st.done, take);
+  return [st, step, async () => take(await openVaults(true))];
+}
+const NOTES = { locked: 'passwords.saveOffer.locked', failed: 'passwords.saveOffer.failed', waiting: 'passwords.saveOffer.waiting', notSaved: 'passwords.fill.notSaved', watched: 'passwords.fill.watched',
+  notLooked: 'passwords.fill.notLooked', mayBeSaved: 'passwords.fill.mayBeSaved', both: 'passwords.fill.both' };
+// what has to be said about it, under the question
+export function SaveNotes({ st }) {
+  const th = useTheme();
+  return saveNotes(st).map(([what, name]) => h(Text, { key: what, style: { fontSize: 12, color: what === 'locked' ? th.textDim : what === 'failed' && !st.vaults ? '#ff453a' : noticeColor(th), textAlign: 'start' } }, t(NOTES[what], { name })));
+}
+
+const SAVE_WAIT_MS = 10000;      // without an answer by then, it is said that it may be saved, and it can be sent again
+
 // login: as saveLogin, plus `hosts` (every address that server goes by) for "already kept"; onDone('saved' | 'skip')
 // once the person answered, or at once when there is nothing to offer (no Passwords vault, or a login for that host and
 // user is kept already). style: where it goes (a sheet's own row by default).
+// With several vaults it says in which one, and asks; a password JavaScript has (no login.kept) goes to the principal, as ever.
 export function SaveLoginOffer({ login, hosts, onDone, style }) {
   const th = useTheme();
-  const [st, setSt] = useState(null);          // null: checking; 'ask' | 'locked' | 'busy' | 'failed'
-  // several vaults, for a password lord-server keeps (login.kept); one JavaScript has goes to the first, as ever
-  const [vaults, setVaults] = useState(null);
-  const [to, setTo] = useState(null);
-  const [lost, setLost] = useState(null);      // { no, name }: the one that was locked when it was to be saved there
-  const done = useRef(false);
+  const [shown, setShown] = useState(false);
+  const [st, step, look] = useSaving(login.kept ? undefined : onlyFirst);
+  const { vaults, to, busy } = st;
+  const done = useRef(false), id = useRef(''), sent = useRef({ n: 0, no: null });
+  if (!id.current) id.current = newItemId();          // this offer is one item, however many times it is saved
+  const mine = { ...login, id: id.current, ...(login.kept ? { kept: true } : null) };
   const finish = (how) => { if (!done.current) { done.current = true; onDone(how); } };
   useEffect(() => {
     let live = true;
     (async () => {
-      const all = login.kept ? await openVaults() : null;
-      const s = all && all.vaults.length ? 'unlocked' : await passwordsState();
+      const found = await openVaults(), all = login.kept ? found : onlyFirst(found);
+      const s = all ? 'unlocked' : await passwordsState();
       if (!live) return;
-      if (all) { setVaults(all); setTo(saveVault(all)); }
-      if (!s || !loginEntry(login.kept ? { ...login, kept: true } : login)) { finish('skip'); return; }
-      if (s === 'locked') { setSt('locked'); return; }
+      if (!s || !loginEntry(mine)) { finish('skip'); return; }
+      if (all) step({ t: 'look', vaults: all }); else step({ t: 'one', locked: s === 'locked' });
       let list = all ? all.entries : [];
-      if (!all) try { list = (await vaultRequest('list')).entries || []; } catch (e) { /* locked meanwhile: asked below */ }
+      if (s === 'unlocked' && !all) try { list = (await vaultRequest('list')).entries || []; } catch (e) { /* locked meanwhile: asked below */ }
       if (!live) return;
-      if (alreadySaved(list, loginHosts(login.host, hosts || []), login.user)) finish('skip'); else setSt('ask');
+      if (alreadySaved(list, loginHosts(login.host, hosts || []), login.user)) finish('skip'); else setShown(true);
     })();
     return () => { live = false; };
   }, []);
-  useOpenAgain(!!lost && to === null && st === 'ask', (now) => { setVaults(now); if (calledOf(now, lost.no)) setTo(lost.no); });
-  if (!st) return null;
+  useEffect(() => { if (st.done) finish('saved'); }, [st.done]);
+  if (!shown) return null;
   const save = async () => {
-    setSt('busy');
-    if (vaults) {
-      // in the vault chosen or in none: when it isn't open it is said, and the password is still kept
-      const now = to === null ? await openVaults() || NONE_OPEN : vaults;
-      if (now !== vaults) {
-        setVaults(now); setLost(null);
-        if (!now.vaults.length) { setSt('locked'); return; }
-        if (several(now)) { setTo(saveVault(now)); setSt('ask'); return; }      // it is asked first
-      }
-      const no = now === vaults ? to : saveVault(now), name = calledOf(now, no);
-      const r = await saveKept(login.kept.token, login.kept.tag, login.kept.target, loginEntry({ ...login, kept: true }), no);
-      if (r === 'ok') { finish('saved'); return; }
-      if (r !== 'locked') { setSt('failed'); return; }
-      setLost({ no, name }); setTo(null); setVaults(await openVaults() || NONE_OPEN); setSt('ask');
-      return;
-    }
+    if (busy) return;
+    if (vaults && to === null) { await look(); return; }      // which one is asked first
+    const no = vaults ? to : ONE_VAULT, n = sent.current.n + 1;
+    sent.current = { n, no };
+    step({ t: 'send' });
+    // lord-vault may need a minute on a slow disk: nothing waits for it, and its word is heard whenever it comes
+    const late = setTimeout(() => { if (sent.current.n === n) step({ t: 'said', no, word: 'late' }); }, SAVE_WAIT_MS);
+    let word;
     // login.kept ({ token, tag, target }): the password is a kept one in lord-server, which writes the entry itself
-    if (login.kept) {
-      const r = saveKept(login.kept.token, login.kept.tag, login.kept.target, loginEntry({ ...login, kept: true }));
-      if (r === 'ok') finish('saved'); else setSt(r === 'locked' ? 'locked' : 'failed');
-      return;
-    }
-    try { await saveLogin(login); finish('saved'); }
-    catch (e) { setSt(e.code === 'locked' ? 'locked' : 'failed'); }
+    if (login.kept) word = await saveKept(login.kept.token, login.kept.tag, login.kept.target, loginEntry(mine), ...(vaults ? [no, openingOf(vaults, no)] : []));
+    else word = await saveLogin(mine).then(() => 'ok', (e) => (e.code === 'locked' ? 'locked' : e.code === 'crash' ? 'late' : 'failed'));
+    clearTimeout(late);
+    if (word === 'ok' || sent.current.n === n || sent.current.no !== no) step({ t: 'said', no, word });      // of an earlier try in the same one, only that it is saved
   };
-  const entry = loginEntry(login.kept ? { ...login, kept: true } : login);
-  const none = lost && !(vaults && vaults.vaults.length);
-  return h(vaults ? DenyView : View, { ...(vaults ? { handsDeny: 'never' } : null), style: { gap: 6, ...style } },
+  const entry = loginEntry(mine), shut = st.locked || !!st.lost || (!!vaults && !vaults.vaults.length && !vaults.watched && !vaults.failed);
+  return h(vaults ? DenyView : View, { ...(vaults ? { handsDeny: 'never', protected: true } : null), style: { gap: 6, ...style } },
     h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
       h(Text, { style: { fontSize: 14 } }, '🔑'),
       h(Text, { style: { flex: 1, minWidth: 0, fontSize: 13, color: th.text, textAlign: 'start' } }, t('passwords.saveOffer.ask', { title: entry ? entry.title : '' }))),
-    st === 'locked' || st === 'failed' ? h(Text, { style: { fontSize: 12, color: st === 'failed' ? '#ff453a' : th.textDim, textAlign: 'start' } },
-      t(st === 'failed' ? 'passwords.saveOffer.failed' : 'passwords.saveOffer.locked')) : null,
-    lost ? h(Text, { style: { fontSize: 12, color: noticeColor(th), textAlign: 'start' } }, t('passwords.fill.notSaved', { name: lost.name })) : null,
-    vaults && vaults.vaults.length && (lost || several(vaults)) ? h(VaultPick, { vaults, value: to, onChange: (no) => { if (st !== 'busy') { setTo(no); setSt('ask'); } } }) : null,
+    h(SaveNotes, { st }),
+    several(vaults) ? h(VaultPick, { vaults, value: to, onChange: (no) => step({ t: 'choose', no }) }) : null,
     h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 } },
-      st === 'locked' || lost ? h(Button, { label: t('passwords.saveOffer.open'), onClick: () => launchApp('passwords') }) : null,
+      shut ? h(Button, { label: t('passwords.saveOffer.open'), onClick: () => launchApp('passwords') }) : null,
       h(Button, { label: t('passwords.saveOffer.notNow'), onClick: () => finish('skip') }),
-      h(Button, { primary: true, label: t('passwords.saveOffer.save'), disabled: st === 'busy' || (!!lost && !none && to === null), onClick: save })));
+      h(Button, { primary: true, label: t('passwords.saveOffer.save'), disabled: !!busy || (several(vaults) && to === null), onClick: save })));
 }

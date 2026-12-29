@@ -293,9 +293,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     press. Two vaults with one name get a number there. A locked vault is never opened nor mentioned.
     - **Saving asks where**, among the open ones, with the last one you used first. If that vault locks before it is saved, LordOS says so, nothing is saved
       anywhere else, and you can unlock it or choose another: in the Terminal, within the same minute the password was always kept.
+    - **A vault that takes long to save** (a slow or sleeping disk) doesn't hold up the desktop. After a few seconds LordOS says that it hasn't answered yet and that the password
+      may be saved already; saving it again in the same vault never makes a second item, and its answer counts whenever it comes. If you choose another vault meanwhile, it says that the
+      password may end up in both.
     - A vault that doesn't answer in 3 seconds is named, with *Try Again* in the Terminal, and doesn't hold up the others.
-    - With only one vault open nothing new is asked and no name is shown.
-    - While somebody sees or controls your screen from another computer, only your first vault is offered, as before.
+    - If you have several vaults, the vault is always named, also when only one is open. With a single vault nothing new is asked and no name is shown.
+    - While somebody sees or controls your screen from another computer, only your first vault is offered, as before, and LordOS says why; that is looked at again when the vault
+      answers. A list that was open closes when they connect.
+    - The bars, the lists and the names are black in screenshots, recordings and a shared screen; you go on seeing them.
+    - A password typed in the Terminal that is waiting for you to save it is forgotten when the screen locks.
   - **Each vault's settings.** *Settings of the Vaults…*, in the pop-up over the search, has the name, colour and icon of each, and a button for its own settings
     (keys, file, preferences). With the vault open, name, colour and icon go in its file, where the other programs show the name, and other computers with the
     same file follow. With it locked, the row says to open it first. Only that writes them: seeing or adding a vault never does.

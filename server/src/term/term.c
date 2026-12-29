@@ -625,9 +625,11 @@ static void save_offer(int sid, unsigned token, const TcapTarget *t) {
     s->t.events |= EV_SAVE;
 }
 
-void term_save_done(Session *s, const char *result) {
+void term_save_done(Session *s, unsigned token, long vault, const char *result) {
     if (!s) return;
-    snprintf(s->save_result, sizeof s->save_result, "%s", result);
+    size_t n = s->t.events & EV_SAVED ? strlen(s->save_result) : 0;       /* two vaults may answer in the same turn */
+    if (n + 48 > sizeof s->save_result) n = 0;
+    snprintf(s->save_result + n, sizeof s->save_result - n, "%s%u %ld %.23s", n ? ";" : "", token, vault, result);
     s->t.events |= EV_SAVED;
 }
 

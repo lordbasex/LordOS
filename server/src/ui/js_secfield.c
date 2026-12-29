@@ -31,8 +31,9 @@
  *                             or another keyring item's ({ from: { owner, service, account } }) text written to the
  *                             keyring (kr-set, built in C). → true when sent
  *   lord.secret.keepSave(token, tag, target, entry)  a kept password saved to Passwords as the password of `entry` (the entry's
- *                             JSON with that field empty: secret/secuse.h secuse_entry_save) → 'ok' | 'locked' | 'bad' | 'failed'
- *                             A fifth argument, a vault's number: saved in that one, and the answer as fill's
+ *                             JSON with that field empty: secret/secuse.h secuse_entry_save) → id (> 0), and the word later as fill's
+ *                             of a vault (lord-server doesn't wait for lord-vault's disk; 'late': no answer, it may be saved), or the word
+ *                             at once when it wasn't asked. A fifth and a sixth argument, a vault's number and which opening of it: in that one
  *   lord.secret.paste(handle) the clipboard's text added to the field, from lord-server's own copy (the field's menu;
  *                             Ctrl+V and Shift+Insert do it without the shell): true when added
  *   lord.secret.caps()        Caps Lock as the last key a field took said (the "Caps Lock is on" hint)
@@ -108,7 +109,9 @@ static int vault_no(JSContext *c, JSValueConst v, unsigned *no) {
     *no = (unsigned)d;
     return 1;
 }
-static const char *word_of(int r) { return r == SECVAULT_OK ? "ok" : r == SECVAULT_LOCKED ? "locked" : r == SECVAULT_NONE ? "none" : r == SECVAULT_BAD ? "bad" : "failed"; }
+/* { open } / the sixth argument: which opening of that vault JS's list was of (vault/vfill.h); 0 is none */
+static unsigned open_no(JSContext *c, JSValueConst v) { unsigned n = 0; return vault_no(c, v, &n) > 0 ? n : 0; }
+static const char *word_of(int r) { return r == SECVAULT_OK ? "ok" : r == SECVAULT_LOCKED ? "locked" : r == SECVAULT_NONE ? "none" : r == SECVAULT_BAD ? "bad" : r == SECVAULT_WATCHED ? "watched" : r == SECVAULT_LATE ? "late" : "failed"; }
 typedef struct { int id, handle; } Later;
 static void fill_later(int r, const char *text, size_t bytes, void *ctx) {
     Later *l = ctx;                                      /* the field may be closed by now: secfield_set says so */
@@ -131,11 +134,14 @@ static JSValue f_fill(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     FillTo f = { h, -1 };
     unsigned no = 0;
     JSValue vv = JS_GetPropertyStr(c, argv[1], "vault");
+    JSValue vo = JS_GetPropertyStr(c, argv[1], "open");
     int in = vault_no(c, vv, &no), later = 0;
+    unsigned open = open_no(c, vo);
     JS_FreeValue(c, vv);
+    JS_FreeValue(c, vo);
     Later *l = in > 0 && entry ? calloc(1, sizeof *l) : NULL;
     if (l) { l->handle = h; later = l->id = js_secret_async_id(); }
-    int r = in ? (l ? secvault_entry_of(no, entry, fill_later, l) : SECVAULT_BAD) : entry ? secvault_entry(entry, fill_use, &f) : owner && service ? secvault_keyring(owner, service, account ? account : "", fill_use, &f) : SECVAULT_BAD;
+    int r = in ? (l ? secvault_entry_of(no, open, entry, fill_later, l) : SECVAULT_BAD) : entry ? secvault_entry(entry, fill_use, &f) : owner && service ? secvault_keyring(owner, service, account ? account : "", fill_use, &f) : SECVAULT_BAD;
     if (entry) JS_FreeCString(c, entry);
     if (owner) JS_FreeCString(c, owner);
     if (service) JS_FreeCString(c, service);
@@ -213,29 +219,28 @@ static JSValue f_store(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     return JS_NewBool(c, s.sent);
 }
 
-typedef struct { const char *entry; size_t n; int r, in; unsigned no; Later *l; } SaveTo;
-static void save_use(const char *text, size_t bytes, void *ctx) { SaveTo *s = ctx; s->r = s->in ? secvault_entry_save_of(s->no, s->entry, s->n, text, bytes, save_later, s->l) : secvault_entry_save(s->entry, s->n, text, bytes); }
+typedef struct { const char *entry; size_t n; int r, in; unsigned no, open; Later *l; } SaveTo;
+static void save_use(const char *text, size_t bytes, void *ctx) { SaveTo *s = ctx; s->r = s->in ? secvault_entry_save_of(s->no, s->open, s->entry, s->n, text, bytes, save_later, s->l) : secvault_entry_save(s->entry, s->n, text, bytes, save_later, s->l); }
 static JSValue f_keep_save(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     if (refused()) return js_throw_code(c, "hands.refused", NULL);
     int32_t token = 0;
     if (argc < 4 || JS_ToInt32(c, &token, argv[0]) || !JS_IsString(argv[1]) || !JS_IsString(argv[2]) || !JS_IsString(argv[3])) return JS_NewString(c, "bad");
     const char *tag = JS_ToCString(c, argv[1]), *target = JS_ToCString(c, argv[2]);
-    SaveTo s = { NULL, 0, SECVAULT_BAD, 0, 0, NULL };
+    SaveTo s = { NULL, 0, SECVAULT_BAD, 0, 0, 0, NULL };
     s.in = argc > 4 ? vault_no(c, argv[4], &s.no) : 0;
-    if (s.in) { s.l = calloc(1, sizeof *s.l); if (s.l) s.l->id = js_secret_async_id(); }
+    s.open = argc > 5 ? open_no(c, argv[5]) : 0;
+    s.l = calloc(1, sizeof *s.l);
+    if (s.l) s.l->id = js_secret_async_id();
     int later = s.l ? s.l->id : 0;
     s.entry = JS_ToCStringLen(c, &s.n, argv[3]);
-    if (tag && target && s.entry && s.in >= 0 && (!s.in || s.l)) seckeep_use(token, tag, target, save_use, &s);
+    if (tag && target && s.entry && s.in >= 0 && s.l) seckeep_use(token, tag, target, save_use, &s);
     if (tag) JS_FreeCString(c, tag);
     if (target) JS_FreeCString(c, target);
     if (s.entry) JS_FreeCString(c, s.entry);
-    if (s.in) {
-        if (s.r == SECVAULT_OK) return JS_NewInt32(c, later);
-        free(s.l);
-        return JS_NewString(c, word_of(s.r));
-    }
-    return JS_NewString(c, s.r == SECVAULT_OK ? "ok" : s.r == SECVAULT_LOCKED || s.r == SECVAULT_NOKEYRING ? "locked" : s.r == SECVAULT_BAD ? "bad" : "failed");
+    if (s.r == SECVAULT_OK) return JS_NewInt32(c, later);
+    free(s.l);
+    return JS_NewString(c, word_of(s.r));
 }
 
 /* lord.secret.keepSaved(owner, service, account, tag, target) → id (> 0), 0 not asked: a keyring item's secret read into
@@ -349,7 +354,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("keep", 4, f_keep),
     JS_CFUNC_DEF("keepDrop", 1, f_keep_drop),
     JS_CFUNC_DEF("store", 2, f_store),
-    JS_CFUNC_DEF("keepSave", 5, f_keep_save),
+    JS_CFUNC_DEF("keepSave", 6, f_keep_save),
     JS_CFUNC_DEF("keepSaved", 5, f_keep_saved),
     JS_CFUNC_DEF("paste", 1, f_paste),
     JS_CFUNC_DEF("caps", 0, f_caps),

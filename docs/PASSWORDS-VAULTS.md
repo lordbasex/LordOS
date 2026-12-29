@@ -670,29 +670,43 @@ agent; the default changed and back), `tests/passwords_vaults_scene` (31 to 35),
 | What is on the screen | `AutofillButton`, `SaveLoginOffer`, `VaultTag`, `VaultPick` (`sdk/vault.js`); `apps/terminal/SecretBar.jsx`, `SaveBar.jsx` |
 
 - **With one vault in the list `fillList` answers 0**, and everything goes the way it did, call by call: an `.lvault` that hasn't been converted too. With several in
-  the list and one open, the new way is used, and nothing new is asked nor named.
+  the list the new way is used, and **the vault is always named, also with a single one open**: beside each item, and in *Save in*. The one open may not be the first.
 - **The list has no secret.** Each open vault's process is asked `{"op":"list","look":true}`; `look` says that this isn't using the vault, so its auto-lock clock
   isn't renewed. An older `lord-vault` doesn't know the member and answers as always. Of each item only its id, category, title, user name, address and host are taken;
   control characters and the marks that change the direction of the text are taken out. At most 20,000 items and 8 MB of each vault.
 - **Nothing waits.** Each vault has 3 seconds. One that hasn't answered is in `late` and is named with its reason; one that locks meanwhile is left out as if it had
   been locked before.
 - **The vault's number travels with the item**, and `lord-server` puts it, not the vault's process. A number that isn't in the list, or of a vault that is locked, is an error that is
-  said: it never becomes the principal. The answer of a vault that was locked, removed, or whose process was replaced while it was asked is wiped and dropped, even if
+  said: it never becomes the principal. The opening the list was of travels too (`open` in `fillList`): a press on a list of before the vault was locked asks nothing. The answer of a vault that was locked, removed, or whose process was replaced while it was asked is wiped and dropped, even if
   it was opened again (`vc_vault_open` says which opening it is).
 - **Only for the person at this computer.** While somebody sees or controls the screen from another computer, and for a field that isn't one of `lord-server`'s own
-  (docs/TEXT-INPUT-SECRET.md), only the principal is offered, as before. An agent acting is refused, isolated apps don't have the call, and the names are drawn under
+  (docs/TEXT-INPUT-SECRET.md), only the principal is offered, as before. That is looked at when the person presses and again when the vault
+  answers, in `termfill.c` and in `secvault.c`: what comes for somebody else to see is wiped, and the reason is said (`watched`), which isn't "locked". The bars, the 🔑 list, the offer and
+  the chooser are drawn `protected`: black for a viewer, a screenshot, a recording and a shared screen, while the person goes on seeing them. A list that is open when
+  a viewer connects, or an app shares the screen, closes. An agent acting is refused, isolated apps don't have the call, and the names are drawn under
   `handsDeny="never"`, so they aren't in what an agent reads.
 - **Two open vaults with one name** get a number by their order in the list ("Personal", "Personal 2"), in the bars, the button and the chooser. Passwords' own screens
   don't do it yet.
+- **`lord-server` couldn't look** (`openVaults()` tries twice) isn't "one vault": it is said, with a way to try again, and nothing is chosen.
+- **A fill without an answer** ends at 15 s (10 s into a field) and is said, with the vault's name. What comes later isn't written: by then the program may be asking for something else.
 - **Saving.** `lord-server` keeps the value until the vault answers that it was saved. In the Terminal that is inside the 60 s of always, and it is wiped when it is
   saved, on *Not Now*, at the time limit, at the screen's lock and when the tab closes. The one saved in is written down as the one to offer first (`save` in the list). If the
   chosen one was locked, the bar says it, no other is chosen for the person, and it comes back chosen if it is unlocked
   (looked at every two seconds: for the Terminal's minute, or for ten minutes in a sign-in).
-- **A save whose process ends without answering** is told as "couldn't be saved", though the file may have it: trying again could leave it twice.
+- **An offer to save is one item.** Its id is made at random once, in `termfill.c` for the Terminal (128 bits of `getrandom`) and in `newItemId()` for a sign-in (`Math.random`: it only has to be another one, not a secret), and goes with the entry each
+  time it is sent: `lord-vault` writes over the item with that id, so sending it again never makes a second one.
+- **A save without an answer yet** isn't told as failed: `lord-vault` gives a slow disk a minute. After 15 s in the Terminal (`late` in the "saved" event) and 10 s in a sign-in, it
+  is said that the vault hasn't answered and that the password may be saved; it can be sent again, or to another vault, and then it is said that it may be in both. The answer
+  is waited for up to 100 s and counts whenever it comes. A process that ends without a word is told the same way. While it is on its way and that hasn't been said, it isn't sent
+  to another. A sign-in with a single vault goes the same way: `lord-server` never stands still for a save.
+- **The "saved" event says whose it is**: the offer's token, the vault and the word. An answer to an offer that isn't on the screen changes nothing in the one that is; it is a notice
+  with its own title.
 
 **Its tests.** `tests/vault_fill_model_test.mjs`; `build/vfill-test` (order, limits, one that doesn't answer, one that locks while it is asked, an answer made to do harm);
 `build/vfill-e2e` (two and three real `lord-vault`s, `.kdbx` and `.lvault`: each secret comes from its own vault, though the ids are the same in all);
-`tests/vault_fill_scene` (the real Terminal and natives with one vault open of three); `tests/vault_fill_pictures_scene` (every message and choice, with made-up vaults).
+`tests/vault_fill_scene` (the real Terminal and natives with one vault open of three); `tests/vault_fill_pictures_scene` (every message and choice, with made-up vaults) and
+`tests/vault_fill_wait_scene` (one open of several, no answer, somebody who comes to look, another offer's answer). `build/vfill-e2e` also stops a vault's process to see what is said without an answer, that
+the item is there once, and that a late password isn't written; and has somebody come to look between the press and the answer.
 
 **Not tried:** two vaults open at once in the real desktop with their real processes and the screen, all together: the end-to-end test does it without the screen, and the scene
 with the screen has made-up vaults.

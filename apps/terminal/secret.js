@@ -56,3 +56,9 @@ export function alreadySaved(entries, offer) {
 
 // How an offer is shown: "ssh ec2-user@203.0.113.7".
 export const offerTitle = (o) => `${o.program || ''} ${o.user ? `${o.user}@` : ''}${o.host || ''}`.trim();
+
+// The "saved" event (server/src/term/term.h term_save_done): "token vault word", several joined by ;. Each is about the offer with that
+// token (0: any) and that vault (-1: as with one vault): the answer to one offer says nothing about another.
+export const readSaved = (data) => String(data || '').split(';').map((x) => /^(\d+) (-?\d+) ([a-z-]+)$/.exec(x)).filter(Boolean)
+  .map((m) => ({ token: Number(m[1]), no: Number(m[2]), word: m[3] }));
+export const saidOf = (offer, said) => !!offer && !!said && (said.token === 0 || said.token === offer.token);

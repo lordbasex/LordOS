@@ -2,6 +2,7 @@
 // → sesiones. Vive a nivel de módulo para que minimizar una ventana (que desmonta su
 // contenido) no pierda pestañas ni shells; al cerrar la ventana se cierran sus sesiones.
 import { createStore, wm, term, clipboard, windows as wmWindows, workArea, errorText, settings, t as T } from '@lordos/sdk';
+import { offerTitle, readSaved, saidOf } from './secret.js';
 import { shareFolderParts, withShareNames } from '../../sdk/sharename.js';
 import { getProfile, terminalSettings, saveTerminalSettings, toConfig, profileName } from './profiles.js';
 import { initialKeys, programExitOf } from './profilefields.js';
@@ -561,6 +562,22 @@ function runTriggers(sid, wid) {
   }
 }
 
+// How saving a typed password goes (secret.js readSaved): to the bar whose offer it is, or in a notice. A notice of an offer that isn't the
+// one on screen says which.
+const offered = new Map();                     // token → its title
+let saidSeq = 0;
+function savedSaid(sid, wid, said) {
+  const offer = meta.get()[sid]?.saveOffer, mine = saidOf(offer, said), title = offered.get(said.token);
+  if (said.word === 'over') { if (mine) patchMeta(sid, { saveOffer: null, saveSaid: null }); return; }       // the screen was locked: it isn't kept any more
+  if (said.word === 'ok' && !mine && title === undefined) return;        // saved twice, being sent twice: said once
+  if (said.word !== 'late') offered.delete(said.token);
+  // to one of several vaults, and it couldn't yet: lord-server still has the password, and the bar says what happened
+  if (mine && said.no >= 0 && said.word !== 'ok') { patchMeta(sid, { saveSaid: [...(meta.get()[sid].saveSaid || []).slice(-15), { ...said, seq: ++saidSeq }] }); return; }
+  if (mine) patchMeta(sid, { saveOffer: null, saveSaid: null });
+  const text = T({ ok: 'terminal.save.saved', late: 'passwords.saveOffer.waiting', locked: said.no < 0 ? 'terminal.save.locked' : 'terminal.save.failed' }[said.word] || 'terminal.save.failed');
+  toast(wid, offer && !mine && title ? `${title}: ${text}` : text);
+}
+
 term.onAny((sid, type, data) => {
   const f = findSession(sid);
   const wid = f?.wid;
@@ -626,24 +643,18 @@ term.onAny((sid, type, data) => {
     case 'secret': patchMeta(sid, { secret: data || '' }); break;
     case 'fill':
       if (data === 'ok') patchMeta(sid, { secretDismissed: meta.get()[sid]?.secret || '' });
-      // of one of several vaults, which was locked meanwhile: the bar says which (its name isn't for a toast)
-      else if (data === 'locked' && meta.get()[sid]?.fillVault) patchMeta(sid, { fillSaid: Date.now() });
+      // of one of several vaults, and it couldn't: the bar says why and which (its name isn't for a toast)
+      else if (['locked', 'watched', 'late'].includes(data) && meta.get()[sid]?.fillVault) patchMeta(sid, { fillSaid: { word: data, at: Date.now() } });
       else toast(wid, T(data === 'not-asking' ? 'terminal.secret.notAsking' : data === 'multiline' ? 'terminal.secret.multiline' : 'terminal.secret.failed'));
       break;
     // Save to Passwords (SaveBar.jsx): a typed password was accepted; only its program, host and user come here
     case 'save': {
       let o = null;
       try { o = JSON.parse(data); } catch (e) { /* not JSON: nothing to offer */ }
-      if (o && Number(o.token) > 0) patchMeta(sid, { saveOffer: { ...o, token: Number(o.token) } });
+      if (o && Number(o.token) > 0) { offered.set(Number(o.token), offerTitle(o)); if (offered.size > 32) offered.delete(offered.keys().next().value); patchMeta(sid, { saveOffer: { ...o, token: Number(o.token) }, saveSaid: null }); }
       break;
     }
-    case 'saved':
-      // to one of several vaults, and it couldn't: lord-server still has the password, and the bar says what happened
-      if (data !== 'ok' && data !== 'over' && meta.get()[sid]?.saveOffer?.vaults) { patchMeta(sid, { saveSaid: { word: data, at: Date.now() } }); break; }
-      patchMeta(sid, { saveOffer: null });
-      if (data === 'over') break;                    // the screen was locked: it isn't kept any more
-      toast(wid, T(data === 'ok' ? 'terminal.save.saved' : data === 'locked' ? 'terminal.save.locked' : 'terminal.save.failed'));
-      break;
+    case 'saved': for (const said of readSaved(data)) savedSaid(sid, wid, said); break;
     case 'exit': triggerSeen.delete(sid); removeSession(sid); break;
     default: break;
   }

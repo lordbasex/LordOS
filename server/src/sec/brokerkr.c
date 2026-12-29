@@ -304,6 +304,7 @@ void brokerkr_tick(void) {
         free(rep);
     }
     secvault_tick();
+    termfill_tick();
 }
 
 int brokerkr_resolve(uint32_t prompt, int allow) {

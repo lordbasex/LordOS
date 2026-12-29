@@ -305,7 +305,7 @@ typedef struct {
     char fill_result[24];       /* how the last fill from Passwords ended (termfill.c), for JS */
     int typing;                 /* inside term_key/term_paste: the user's own input (tcapture.c captures only that) */
     char save_offer[512];       /* "Save to Passwords?" (tcapture.c): the target as JSON, never the value */
-    char save_result[24];       /* how saving it ended (termfill.c) */
+    char save_result[192];      /* how saving it ended (termfill.c), for JS: "token vault word", several joined by ; */
     /* a terminal app's command line (term/termapp.c), built in C: typed once into the login shell when its first
      * prompt shows (OSC 133;B), or at app_deadline if the shell reports none */
     char *app_line;
@@ -337,8 +337,9 @@ int      term_secret_target(Session *s, const char *prompt, struct TcapTarget *t
 int      term_traced(void);                                /* this process is being traced: no secrets */
 /* A fill from Passwords ended (termfill.c): "ok" or an error code, sent to JS as the "fill" event. */
 void     term_fill_done(Session *s, const char *result);
-/* Saving a typed password ended (termfill.c): "ok" or an error code, the "saved" event. */
-void     term_save_done(Session *s, const char *result);
+/* How saving a typed password goes (termfill.c), the "saved" event: which offer's (0: any), the vault's number or -1 (as with one), and "ok",
+ * "late" (no answer yet: another one comes) or an error code. */
+void     term_save_done(Session *s, unsigned token, long vault, const char *result);
 void     term_key(Session *s, const char *key, const char *chr, const char *base, int mods);
 void     term_paste(Session *s, const char *text);
 void     term_focus(Session *s, int on);

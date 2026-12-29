@@ -175,9 +175,10 @@ saved one** (`{ saved: { service, account } }`). Everything but text is refused 
   fields at the lock, a user switch, the session leaving the monitor and the shell's end. At most 8.
 - **Passwords into a field** (`lord.secret.fill`). The 🔑 button lists titles and user names; the one picked is read
   from lord-vault into the field by lord-server (`secfield_set`: one line, whole or not at all) and the form is told
-  only the user name. With several vaults, `{ entry, vault }` reads it from the vault with that number, and `lord.secret.keepSave` has a fifth argument, the vault to
-  save in. `lord-server` doesn't wait for those two: they give an id, and one of the closed words (`ok`, `locked`, `none`, `bad`, `failed`) comes later
-  (`__lordSecretAsync`; `secretAnswer(id)` in the SDK). A vault that isn't open is `locked`: never another one in its place.
+  only the user name. With several vaults, `{ entry, vault, open }` reads it from the vault with that number, in the opening its list was of, and `lord.secret.keepSave` has a fifth and a sixth argument, the vault to
+  save in and its opening. `lord-server` doesn't wait for a read of those nor for any save: they give an id, and one of the closed words (`ok`, `locked`, `watched`, `none`, `bad`,
+  `late`, `failed`) comes later (`__lordSecretAsync`; `secretAnswer(id)` in the SDK). A vault that isn't open is `locked`: never another one in its place. `watched`: somebody else sees the
+  screen. `late`: no answer, and what was to be saved may be saved.
 
 | Field | The native, with a source | Where it goes (as before) |
 |---|---|---|
@@ -194,7 +195,7 @@ saved one** (`{ saved: { service, account } }`). Everything but text is refused 
 `lord.net.*`, `lord.lan.mount` and `lord.secret.fill` / `keep` / `store` / `keepSave` are the person's only, as
 `lord.admin.request` and `lord.vault.request` were for the same requests.
 
-The Terminal's own "Save to Passwords?" (`term/tcapture.c`, `termfill.c`) was looked at and left as it is (since several vaults, it also takes the number of the one to save in): its
+The Terminal's own "Save to Passwords?" (`term/tcapture.c`, `termfill.c`) was looked at and left as it is (since several vaults, it also takes the number of the one to save in, and which opening of it): its
 token names a password captured from a pty's input, with that session's own rules (the program must still be asking),
 not a field's text; `seckeep.c` is the store for everything else, and the two share lord-vault's private channel.
 

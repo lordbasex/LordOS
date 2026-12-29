@@ -29,6 +29,9 @@
     ar: ['كلمات مرور العائلة المشتركة', 'لوحة إدارة خوادم المحاسبة في مركز البيانات الرئيسي في المبنى الرابع من المقر القديم للشركة (10.0.0.20)'],
     es: ['Contraseñas compartidas en casa', 'Panel de administración de los servidores de contabilidad del centro de datos, edificio 4 (10.0.0.20)'] }[lang]
     || ['Passwords shared by the family', 'Management panel of the accounting servers in the main data centre, building four (10.0.0.20)'];
+  const mine = () => { const up = new Map(); const walk = (n, p) => { for (let c = n && n.first; c; c = c.next) { up.set(c.id, p || globalThis.__protected.has(c.id)); walk(c, up.get(c.id)); } }; for (const r of rt.hostRoots()) walk(r.node, false); return up; };
+  // every place that says it is black for whoever sees or captures the screen
+  const hidden = (s) => { const up = mine(), a = ids(s); return a.length > 0 && a.every((id) => up.get(id)); };
   const called = (k) => F.calls.filter((c) => c[0] === k).pop();
   let sid = 0;
   const cancel = async () => { lord.term.write(sid, '\x03'); await sleep(500); lord.term.write(sid, 'clear\r'); await sleep(400); };
@@ -45,6 +48,7 @@
     await asks('ana@10.0.0.20');
     await press(t('terminal.secret.usePasswords'));
     await wait('one vault: no name beside its items', () => has('web-01 (10.0.0.20)') && !has('Personal'));
+    step('and nothing is hidden', !hidden('web-01 (10.0.0.20)'));
     await shot(1, 'one vault, as always');
     await press('web-01 (10.0.0.20)');
     step('asked as with one vault', called('fill')[1] === 'main');
@@ -53,11 +57,13 @@
     await asks('deploy@10.0.0.20');
     await press(t('terminal.secret.usePasswords'));
     await wait('two: the items of both, each with its vault', () => ids('web-01 (10.0.0.20)').length === 2 && has('Personal') && has('Trabajo') && !has('Familia'));
+    step('black in a picture of the screen', hidden('Trabajo') && hidden('web-01 (10.0.0.20)'));
     await shot(2, 'two, in both');
     F.lock(1);
     await press('web-01 (10.0.0.20)', 1);
     await wait('locked meanwhile: which one, and nothing was filled in', () => has(t('passwords.fill.locked', { name: 'Trabajo' })) && ids('web-01 (10.0.0.20)').length === 1);
-    step('it was asked of the vault of the one pressed', called('fill')[1] === 1);
+    step('it was asked of the vault of the one pressed, in the opening it was listed in', called('fill')[1] === 1 && called('fill')[3] > 100);
+    step('its name is black too', hidden(t('passwords.fill.locked', { name: 'Trabajo' })));
     await shot(3, 'the one picked was locked');
     two(); F.late = [1];
     await press(t('terminal.secret.usePasswords')); await press(t('terminal.secret.usePasswords'));
@@ -89,7 +95,7 @@
     step('one vault: nothing new is asked', !has(t('passwords.fill.saveIn')));
     await shot(5, 'saving, one vault');
     await press(t('terminal.save.save'));
-    step('saved as with one', called('save')[1] === undefined && !has(t('terminal.save.save')));
+    step('saved as with one', called('save')[1] === -1 && !has(t('terminal.save.save')));
     await cancel();
     two(1);
     await asks('ana@10.0.0.32');
@@ -97,6 +103,7 @@
     await wait('two: where', () => has(t('passwords.fill.saveIn')) && has('Trabajo') && has('Personal') && !has('Familia'));
     const x = (s) => box(ids(s)[0])[0];
     step('the last one used is first', sdk.direction() === 'rtl' ? x('Trabajo') > x('Personal') : x('Trabajo') < x('Personal'));
+    step('black in a picture of the screen', hidden('Trabajo') && hidden(t('terminal.save.save')));
     await shot(6, 'saving, two');
     F.lock(1);
     await press(t('terminal.save.save'));
@@ -143,6 +150,7 @@
     await connect();
     await press('🔑');
     await wait('the items of both', () => ids('NAS').length === 2 && has('Trabajo') && has('Personal'));
+    step('black in a picture of the screen', hidden('Trabajo') && hidden('NAS'));
     await shot(9, 'a sign-in, two');
     await press('🔑');
     F.vaults[1].name = LONG[0];
@@ -168,6 +176,7 @@
     await sleep(200);
     await press(t('files.net.connect'), -1);
     await wait('saving it: where', () => has(t('passwords.saveOffer.save')) && has(t('passwords.fill.saveIn')) && has('Trabajo'));
+    step('black in a picture of the screen', hidden('Trabajo') && hidden(t('passwords.saveOffer.save')));
     await shot(11, 'saving a sign-in, two');
     await press('Trabajo');
     F.lock(1);

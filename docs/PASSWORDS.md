@@ -497,7 +497,7 @@ ssh ec2-user@203.0.113.7 in Passwords?"** (**Save**, **Not Now**).
 - **When it is wiped**: Ctrl+C or Escape; the program stops asking without an Enter; it asks again (the
   password was wrong) or prints its own rejection ("Permission denied", "Sorry, try again", "password
   authentication failed"…, not a welcome message's "Last failed login"); still asking 20 s after Enter; longer
-  than 256 bytes; Not Now; saved; the session closed; 60 s after the offer.
+  than 256 bytes; Not Now; saved; the session closed; the screen locks; 60 s after the offer.
 - **Never captured**: the user's own login password (`sudo`, `su`, `passwd`, `pkexec`, `login`…), or anything
   while `lord-server` is being traced.
 - **What JS sees**: `{ token, kind, program, engine, host, user, port }` and nothing else; the token is random.

@@ -94,12 +94,12 @@ uint32_t vfill_start(double now, int *err) {
     unsigned no[VLIST_MAX], save = 0;
     static char name[VLIST_MAX][VLIST_NAME];
     *err = 0;
-    if (!here()) return 0;
     int n = vplace_names(no, name, VLIST_MAX, &save);
     if (n < 2) return 0;
+    if (!here()) { *err = VFILL_WATCHED; return 0; }
     Look *k = NULL;
     for (int i = 0; i < LOOKS; i++) if (!looks[i].id) { k = &looks[i]; break; }
-    if (!k) { k = &looks[0]; for (int i = 1; i < LOOKS; i++) if (looks[i].at < k->at) k = &looks[i]; if (now - k->at < 2 * VFILL_MS) { *err = 1; return 0; } }      /* one that nobody took */
+    if (!k) { k = &looks[0]; for (int i = 1; i < LOOKS; i++) if (looks[i].at < k->at) k = &looks[i]; if (now - k->at < 2 * VFILL_MS) { *err = -1; return 0; } }      /* one that nobody took */
     end(k);
     k->id = 0x80000000u | (++next & 0x3fffffffu);           /* never one of vclient.c's */
     k->at = now;
@@ -153,7 +153,8 @@ char *vfill_take(double now, uint32_t *id, size_t *len) {
             json_quote(q, sizeof q, k->v[j].name);
             put(&b, t);
             put(&b, q);
-            put(&b, "}");
+            snprintf(t, sizeof t, ",\"open\":%u}", k->v[j].open);
+            put(&b, t);
         }
         put(&b, "],\"entries\":[");
         for (int j = 0; j < k->n; j++) if (in[j] && k->v[j].st == S_SAID && k->v[j].rows.n) { if (!first) put(&b, ","); first = 0; put(&b, k->v[j].rows.p); }
@@ -170,10 +171,12 @@ char *vfill_take(double now, uint32_t *id, size_t *len) {
     return NULL;
 }
 
-int vfill_may(unsigned no) {
+int vfill_can(unsigned no) {
     unsigned l[VLIST_MAX], save;
     static char name[VLIST_MAX][VLIST_NAME];
-    int n = here() ? vplace_names(l, name, VLIST_MAX, &save) : 0;
-    for (int i = 0; i < n; i++) if (l[i] == no) return vc_vault_open(no) != 0;
-    return 0;
+    if (!no) return vc_vault_open(0) ? VFILL_MAY : VFILL_SHUT;
+    if (!here()) return VFILL_WATCHED;
+    int n = vplace_names(l, name, VLIST_MAX, &save);
+    for (int i = 0; i < n; i++) if (l[i] == no) return vc_vault_open(no) ? VFILL_MAY : VFILL_SHUT;
+    return VFILL_SHUT;
 }

@@ -615,7 +615,12 @@ static void asked_reply(uint32_t id, unsigned no, unsigned open, char *json, siz
     pthread_mutex_unlock(&mu);
     priv_wake();
 }
-static void asked_bad(uint32_t id, int locked) { char *j = strdup(locked ? "{\"error\":\"locked\"}" : "{\"error\":\"failed\"}"); asked_reply(id, 0, 0, j, j ? strlen(j) : 0); }
+enum { BAD_FAILED, BAD_LOCKED, BAD_GONE };                /* gone: it was to save something and ended without a word: it may have saved it */
+static void asked_bad(uint32_t id, int why) {
+    static const char *const say[] = { "{\"error\":\"failed\"}", "{\"error\":\"locked\"}", "{\"error\":\"gone\"}" };
+    char *j = strdup(say[why]);
+    asked_reply(id, 0, 0, j, j ? strlen(j) : 0);
+}
 
 typedef struct { int s; unsigned no; pid_t pid; } OtherArg;
 static void *other_loop(void *arg) {
@@ -638,7 +643,7 @@ static void *other_loop(void *arg) {
             if (at >= 0) asked[at] = asked[--nasked];
             pthread_mutex_unlock(&mu);
             if (fits) { asked_reply(m.id, whose, open, m.json, m.len); other_reads(a.no, a.s, 0); continue; }
-            if (at >= 0) asked_bad(m.id, !same);
+            if (at >= 0) asked_bad(m.id, save ? BAD_GONE : same ? BAD_FAILED : BAD_LOCKED);
         }
         int un = m.kind == VW_EVT && m.json && !strcmp(m.json, "{\"ev\":\"unlocked\",\"v\":\"main\"}"), lk = m.kind == VW_EVT && m.json && !strcmp(m.json, "{\"ev\":\"locked\",\"v\":\"main\"}");
         if (m.json) explicit_bzero(m.json, m.len);
@@ -655,12 +660,12 @@ static void *other_loop(void *arg) {
     pthread_mutex_lock(&mu);
     Other *o = other_of(a.no);
     if (o && o->sock == a.s) o->no = 0; else shut = 1;       /* ended from here (other_end) */
-    uint32_t left[128];
+    struct { uint32_t id; int save; } left[128];
     int nleft = 0;
-    for (int i = nasked - 1; i >= 0; i--) if (asked[i].sock == a.s) { left[nleft++] = asked[i].id; asked[i] = asked[--nasked]; }
+    for (int i = nasked - 1; i >= 0; i--) if (asked[i].sock == a.s) { left[nleft].id = asked[i].id; left[nleft++].save = asked[i].save; asked[i] = asked[--nasked]; }
     close(a.s);
     pthread_mutex_unlock(&mu);
-    while (nleft) asked_bad(left[--nleft], shut);
+    while (nleft--) asked_bad(left[nleft].id, left[nleft].save ? BAD_GONE : shut ? BAD_LOCKED : BAD_FAILED);
     waitpid(a.pid, NULL, 0);
     vaults_changed();
     return NULL;

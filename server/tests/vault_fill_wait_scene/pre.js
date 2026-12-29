@@ -1,0 +1,1 @@
+../vault_fill_pictures_scene/pre.js

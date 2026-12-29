@@ -167,6 +167,7 @@ static JSValue f_fill_list(JSContext *c, JSValueConst t, int argc, JSValueConst 
     (void)t; (void)argc; (void)argv;
     int err = 0;
     uint32_t id = vfill_start(now_ms(), &err);
+    if (err == VFILL_WATCHED) return JS_NewInt32(c, -1);
     if (err) return js_throw_code(c, "vault.unavailable", NULL);
     return JS_NewUint32(c, id);
 }

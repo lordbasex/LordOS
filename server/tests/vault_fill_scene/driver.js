@@ -40,12 +40,16 @@
     lord.term.write(sid, 'bash ~/bin/go ana@10.0.0.20\r');
     await wait('the bar', () => has(t('terminal.secret.usePasswords')));
     await press(t('terminal.secret.usePasswords'));
-    await wait('its item, with no vault beside it', () => has('ssh principal') && !has('Trabajo') && !has('Casa'));
+    const first = open.vaults[0].name, at = open.vaults[0].open;
+    await wait('its item, with its vault beside it, and no other\'s name', () => has('ssh principal') && has(first) && !has('Trabajo') && !has('Casa'));
     await shot(1, 'one open');
     // what isn't a vault's number is refused; one that is locked is said and falls back to none
-    step('what is not a number of a vault is refused', [1.5, -1, NaN, 4294967296].every((v) => lord.term.fill(sid, v, ID, 'password', 0) === false) && lord.term.fill(sid, 'otra', ID, 'password', 0) === false);
-    step('a locked one is asked nothing', lord.term.fill(sid, 1, ID, 'password', 0) === true);
+    step('what is not a number of a vault is refused', [1.5, -1, NaN, 4294967296].every((v) => lord.term.fill(sid, v, ID, 'password', 0, at) === false) && lord.term.fill(sid, 'otra', ID, 'password', 0) === false);
+    step('a locked one is asked nothing', lord.term.fill(sid, 1, ID, 'password', 0, 1) === true);
     await wait('and it is said', () => last('fill')?.[2] === 'locked');
+    said.length = 0;
+    step('nor the open one, from a list of another opening', at > 0 && lord.term.fill(sid, 0, ID, 'password', 0, at + 1) === true);
+    await wait('and it is said too', () => last('fill')?.[2] === 'locked');
     step('nothing was typed', got().length === 0);
     await press('ssh principal');
     await wait('the password of the one pressed', () => got()[0] === 'de-la-principal', 100);
@@ -57,26 +61,29 @@
     for (const c of ['a', 'b', 'c', '1', '2', '3']) { lord.term.key(sid, c, c, c, 0); await sleep(40); }
     lord.term.key(sid, 'Enter', '\r', 'Enter', 0);
     await wait('it is offered', () => has(t('terminal.save.save')), 60);
-    step('with nothing new asked', !has(t('passwords.fill.saveIn')));
+    await wait('where it goes, with only one open too', () => has(t('passwords.fill.saveIn')) && has(first) && !has('Trabajo') && !has('Casa'));
     const token = JSON.parse(last('save')[2]).token;
     step('not in what is not a vault', lord.term.saveSecret(sid, token, 1.5) === false && lord.term.saveSecret(sid, token, 'x') === false);
-    lord.term.saveSecret(sid, token, 2);
-    await wait('nor in a locked one, and it is said', () => last('saved')?.[2] === 'locked');
+    lord.term.saveSecret(sid, token, 2, 1);
+    await wait('nor in a locked one, and it is said', () => last('saved')?.[2] === `${token} 2 locked`);
     await sleep(300);
     await press(t('terminal.save.save'));
-    await wait('saved in the open one', () => last('saved')?.[2] === 'ok');
+    await wait('saved in the open one', () => last('saved')?.[2] === `${token} 0 ok`, 400);
     const after = await sdk.openVaults();
     step('there it is', after.entries.length === 3 && after.save === 0 && after.entries.some((e) => e.title === 'ssh ana@10.0.0.21'));
     // into a field, and one kept
     const h = lord.secret.add();
-    step('into a field', await word(lord.secret.fill(h, { entry: ID, vault: 0 })) === 'ok' && chars[h] === 'de-la-principal'.length, `${chars[h]}`);
+    step('into a field', await word(lord.secret.fill(h, { entry: ID, vault: 0, open: at })) === 'ok' && chars[h] === 'de-la-principal'.length, `${chars[h]}`);
     step('as with one vault, at once', lord.secret.fill(h, { entry: ID }) === 'ok');
-    step('of a locked one', await word(lord.secret.fill(h, { entry: ID, vault: 1 })) === 'locked');
+    step('of a locked one, or from a list of another opening', await word(lord.secret.fill(h, { entry: ID, vault: 1, open: 1 })) === 'locked' && await word(lord.secret.fill(h, { entry: ID, vault: 0, open: at + 1 })) === 'locked' && await word(lord.secret.fill(h, { entry: ID, vault: 0 })) === 'locked');
     step('of what is not one', await word(lord.secret.fill(h, { entry: ID, vault: 1.5 })) === 'bad' && await word(lord.secret.fill(h, { entry: ID, vault: '0' })) === 'bad');
     const k = lord.secret.keep(h, 'lan', false, 'nas.casa'), entry = JSON.stringify({ cat: 'network', title: 'nas', f: [{ k: 'password', t: 'hidden', v: '' }] });
-    step('one kept isn\'t saved in a locked one', await word(lord.secret.keepSave(k, 'lan', 'nas.casa', entry, 1)) === 'locked');
-    step('it is in the open one', await word(lord.secret.keepSave(k, 'lan', 'nas.casa', entry, 0)) === 'ok' && (await sdk.openVaults()).entries.length === 4);
-    step('nor for another target', await word(lord.secret.keepSave(k, 'lan', 'otro.casa', entry, 0)) === 'bad');
+    step('one kept isn\'t saved in a locked one', await word(lord.secret.keepSave(k, 'lan', 'nas.casa', entry, 1, 1)) === 'locked');
+    step('it is in the open one', await word(lord.secret.keepSave(k, 'lan', 'nas.casa', entry, 0, at)) === 'ok' && (await sdk.openVaults()).entries.length === 4);
+    step('nor for another target', await word(lord.secret.keepSave(k, 'lan', 'otro.casa', entry, 0, at)) === 'bad');
+    const sent = lord.secret.keepSave(k, 'lan', 'nas.casa', JSON.stringify({ id: 'ab'.repeat(16), cat: 'network', title: 'nas dos', f: [{ k: 'password', t: 'hidden', v: '' }] }));
+    step('as with one vault: it is answered later, and lord-server doesn\'t wait', typeof sent === 'number' && await word(sent) === 'ok');
+    step('the same item again is the same item', await word(lord.secret.keepSave(k, 'lan', 'nas.casa', JSON.stringify({ id: 'ab'.repeat(16), cat: 'network', title: 'nas dos', f: [{ k: 'password', t: 'hidden', v: '' }] }))) === 'ok' && (await sdk.openVaults()).entries.filter((e) => e.title === 'nas dos').length === 1);
     lord.secret.keepDrop(k);
   })().catch((e) => log(`error missing (${e && e.message} ${e && e.stack})`)).then(() => log('done'));
 })();

@@ -812,8 +812,11 @@ static int arg_vault(JSContext *c, JSValueConst v, unsigned *no) {
     return 1;
 }
 
-/* saveSecret(sid, token, vault): the typed password the "save" event offered goes to Passwords (termfill_save); JS never
- * has it. vault: the number of the one the person chose; without it, the principal, as with one vault. false if the offer is gone (declined, expired, another prompt). The "saved" event says how it ended. */
+/* which opening of that vault JS's list was of (fillList's "open"); 0 is none */
+static unsigned arg_open(JSContext *c, JSValueConst v) { unsigned n = 0; return arg_token(c, v, &n) ? 0 : n; }
+
+/* saveSecret(sid, token, vault, open): the typed password the "save" event offered goes to Passwords (termfill_save); JS never
+ * has it. vault, open: the number of the one the person chose, and the opening it was seen in; without them, the principal, as with one vault. false if the offer is gone (declined, expired, another prompt). The "saved" event says how it goes: "token vault word", several joined by ;. */
 static JSValue f_save_secret(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     HANDS_GUARD(c);                         /* never on an AI agent's input (Hands) */
     (void)this_val;
@@ -821,7 +824,7 @@ static JSValue f_save_secret(JSContext *c, JSValueConst this_val, int argc, JSVa
     unsigned token = 0, no = 0;
     if (argc < 2 || JS_ToInt32(c, &sid, argv[0]) || arg_token(c, argv[1], &token)) return JS_FALSE;
     int v = argc > 2 ? arg_vault(c, argv[2], &no) : 0;
-    return JS_NewBool(c, v >= 0 && (v ? termfill_save_in(sid, token, no) : termfill_save(sid, token)) == 0);
+    return JS_NewBool(c, v >= 0 && (v ? termfill_save_in(sid, token, no, argc > 3 ? arg_open(c, argv[3]) : 0) : termfill_save(sid, token)) == 0);
 }
 
 /* dropSecret(sid, token): "Not Now": the typed password is wiped */
@@ -836,8 +839,8 @@ static JSValue f_drop_secret(JSContext *c, JSValueConst this_val, int argc, JSVa
     return JS_TRUE;
 }
 
-/* fill(sid, vault, entry, field, index): the entry's field goes from lord-vault to the pty without passing
- * through here. vault: "main" or "login" (the principal's), or the number of the item's own vault (vault/vfill.h); the "fill" event says how it ended. false when it couldn't be asked for. */
+/* fill(sid, vault, entry, field, index, open): the entry's field goes from lord-vault to the pty without passing
+ * through here. vault: "main" or "login" (the principal's), or the number of the item's own vault, and then open: the opening it was listed in (vault/vfill.h); the "fill" event says how it ended. false when it couldn't be asked for. */
 static JSValue f_fill(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     HANDS_GUARD(c);                         /* never on an AI agent's input (Hands) */
     (void)this_val;
@@ -848,7 +851,7 @@ static JSValue f_fill(JSContext *c, JSValueConst this_val, int argc, JSValueCons
     unsigned no = 0;
     int in = JS_IsNumber(argv[1]) ? arg_vault(c, argv[1], &no) : 0;
     const char *v = JS_ToCString(c, argv[1]), *e = JS_ToCString(c, argv[2]), *f = JS_ToCString(c, argv[3]);
-    int ok = v && e && f && in >= 0 && (in ? termfill_start_in(sid, no, e, f, idx) : termfill_start(sid, v, e, f, idx)) == 0;
+    int ok = v && e && f && in >= 0 && (in ? termfill_start_in(sid, no, argc > 5 ? arg_open(c, argv[5]) : 0, e, f, idx) : termfill_start(sid, v, e, f, idx)) == 0;
     if (v) JS_FreeCString(c, v);
     if (e) JS_FreeCString(c, e);
     if (f) JS_FreeCString(c, f);
@@ -857,9 +860,9 @@ static JSValue f_fill(JSContext *c, JSValueConst this_val, int argc, JSValueCons
 
 static const JSCFunctionListEntry term_funcs[] = {
     JS_CFUNC_DEF("asking", 1, f_asking),
-    JS_CFUNC_DEF("saveSecret", 3, f_save_secret),
+    JS_CFUNC_DEF("saveSecret", 4, f_save_secret),
     JS_CFUNC_DEF("dropSecret", 2, f_drop_secret),
-    JS_CFUNC_DEF("fill", 5, f_fill),
+    JS_CFUNC_DEF("fill", 6, f_fill),
     JS_CFUNC_DEF("create", 1, f_create),
     JS_CFUNC_DEF("dupTarget", 1, f_dup_target),
     JS_CFUNC_DEF("list", 0, f_list),

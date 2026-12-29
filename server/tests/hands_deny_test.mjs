@@ -366,8 +366,9 @@ yes('the Terminal\'s Passwords bar is handsDeny never', has('apps/terminal/Secre
 {
   // the names of the person's vaults (docs/PASSWORDS-VAULTS.md 6): under handsDeny wherever they are shown, and their list the person's only
   const v = readFileSync(`${root}sdk/vault.js`, 'utf8'), part = (name) => v.split(`export function ${name}(`)[1].split('\n}\n')[0];
-  yes('the key button\'s list and the save offer are handsDeny never with several vaults', /h\(vaults \? DenyView : View, \{ \.\.\.\(vaults \? \{ handsDeny: 'never' \}/.test(part('AutofillButton'))
-    && /h\(vaults \? DenyView : View, \{ \.\.\.\(vaults \? \{ handsDeny: 'never' \}/.test(part('SaveLoginOffer')) && /h\(DenyView, \{ handsDeny: 'never'/.test(part('VaultPick')));
+  yes('the key button\'s list and the save offer are handsDeny never with several vaults, and black in a picture of the screen, the Terminal\'s bars too', /h\(vaults \? DenyView : View, \{ \.\.\.\(vaults \? \{ handsDeny: 'never', protected: true \}/.test(part('AutofillButton'))
+    && /h\(vaults \? DenyView : View, \{ \.\.\.\(vaults \? \{ handsDeny: 'never', protected: true \}/.test(part('SaveLoginOffer')) && /h\(DenyView, \{ handsDeny: 'never', protected: true/.test(part('VaultPick'))
+    && has('apps/terminal/SecretBar.jsx', / protected=\{!!vaults \|\| !!why\}>/) && has('apps/terminal/SaveBar.jsx', / protected=\{!!vaults\}>/));
   yes('lord.vault.fillList is refused to an agent, and isn\'t one of the broker\'s calls', /"vault\.fillList"/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8'))
     && ['sec/broker.h', 'sec/brokersrv.c', 'ui/js_broker.c'].every((f) => !/fillList/.test(readFileSync(`${root}server/src/${f}`, 'utf8'))));
 }

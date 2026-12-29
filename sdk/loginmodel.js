@@ -9,7 +9,8 @@
 //   exactMatches(entries, hosts)     the entries to offer: [{ id, title, username, host }], not in the trash, each once
 //   alreadySaved(entries, hosts, user)  Passwords already keeps a login for one of these hosts (and that user, when given)
 //   typedSecret(password, filled)    the person typed the password in this form (not filled from Passwords or the keyring)
-//   loginEntry(login)                the Passwords entry a sign-in is saved as: { cat, title, tags, f: [{ k, t, v }] }
+//   loginEntry(login)                the Passwords entry a sign-in is saved as: { id?, cat, title, tags, f: [{ k, t, v }] }
+//   newItemId()                      the id of the item an offer to save is
 
 export function hostOf(text) {
   let s = String(text || '').trim().toLowerCase();
@@ -79,10 +80,18 @@ const KINDS = {
 };
 export const LOGIN_KINDS = Object.keys(KINDS);
 
-// login: { kind, host, port, user, password }. null for an unknown kind, no host or no password.
+// An item's own number, with the look of lord-vault's (32 hexadecimal digits), at random. One for each offer to save a sign-in, so that saving it again (there was
+// no answer) writes over what may be saved already, and never makes a second one
+export function newItemId() {
+  let s = '';
+  for (let i = 0; i < 4; i++) s += Math.floor(Math.random() * 4294967296).toString(16).padStart(8, '0');
+  return s;
+}
+
+// login: { kind, host, port, user, password, id }. id: newItemId(), or none (lord-vault makes one). null for an unknown kind, no host or no password.
 // kept: the password is a kept one in lord-server (sdk/secretfield.jsx saveKept): its field is left EMPTY for lord-server
 // to fill (server/src/secret/secuse.c secuse_entry_save)
-export function loginEntry({ kind, host, port, user, password, kept } = {}) {
+export function loginEntry({ kind, host, port, user, password, kept, id } = {}) {
   const k = KINDS[kind];
   const h = String(host || '').trim();
   if (!k || !hostOf(h) || (!password && !kept)) return null;
@@ -94,5 +103,5 @@ export function loginEntry({ kind, host, port, user, password, kept } = {}) {
   if (Number.isInteger(p) && p > 0 && p < 65536) f.push({ k: 'port', t: 'number', v: String(p) });
   if (who) f.push({ k: 'username', t: 'text', v: who });
   f.push({ k: 'password', t: 'hidden', v: kept ? '' : String(password) });
-  return { cat: k.cat, title: `${k.device} ${who ? `${who}@` : ''}${h}`, tags: [], f };
+  return { ...(id ? { id } : null), cat: k.cat, title: `${k.device} ${who ? `${who}@` : ''}${h}`, tags: [], f };
 }

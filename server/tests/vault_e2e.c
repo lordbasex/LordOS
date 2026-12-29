@@ -78,6 +78,17 @@ static void sv_use(const char *text, size_t bytes, void *ctx) { (void)ctx; sv_us
 static int sv_result = -99, sv_result2 = -99;
 static void sv_done(int r, const char *text, size_t bytes, void *ctx) { sv_result = r; if (r == SECVAULT_OK) sv_use(text, bytes, ctx); }
 static void sv_done2(int r, const char *text, size_t bytes, void *ctx) { (void)text; (void)bytes; (void)ctx; sv_result2 = r; }
+/* a save, whose answer comes later, as to the main loop */
+static int sv_save(const char *en, const char *pw) {
+    int asked = secvault_entry_save(en, strlen(en), pw, strlen(pw), sv_done, NULL);
+    if (asked) return asked;
+    sv_result = -99;
+    for (double t0 = now_ms(); sv_result == -99 && now_ms() - t0 < 90000; usleep(2000)) {
+        uint32_t id; size_t n; char *x;
+        while ((x = vc_take_private(&id, &n))) { secvault_reply(id, x, n); free(x); }
+    }
+    return sv_result;
+}
 static void sv_drain(void) {                         /* a write's answer reaches nobody: taken off the private queue */
     double t0 = now_ms();
     while (vc_private_pending() && now_ms() - t0 < 5000) { uint32_t id; size_t n; char *x = vc_take_private(&id, &n); if (x) free(x); else usleep(2000); }
@@ -525,18 +536,18 @@ int main(void) {
         /* a login saved to Passwords: the entry comes with its password empty, and is saved with the kept one */
         const char *en = "{\"cat\":\"network\",\"title\":\"SMB ana@nas.example\",\"tags\":[],\"f\":[{\"k\":\"device\",\"t\":\"text\",\"v\":\"SMB\"},{\"k\":\"host\",\"t\":\"text\",\"v\":\"nas.example\"},"
                          "{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"\"}]}";
-        check(secvault_entry_save(en, strlen(en), "guardada \"2\"", 12) == SECVAULT_OK, "secvault: a login is saved to Passwords");
+        check(sv_save(en, "guardada \"2\"") == SECVAULT_OK, "secvault: a login is saved to Passwords");
         r = req("{\"op\":\"search\",\"q\":\"nas.example\"}", NULL, 0);
         char sid2[40] = "";
         { const char *q = strstr(r, "\"ids\":[\""); if (q) { memcpy(sid2, q + 8, 32); sid2[32] = 0; } }
         sv_uses = 0; sv_got[0] = 0;
         check(sid2[0] && secvault_entry(sid2, sv_use, NULL) == SECVAULT_OK && !strcmp(sv_got, "guardada \"2\""), "secvault: …with the password it was given, and the fields it came with");
         const char *two = "{\"cat\":\"network\",\"title\":\"x\",\"f\":[]}";
-        check(secvault_entry_save(two, strlen(two), "x", 1) == SECVAULT_BAD && secvault_entry_save(en, strlen(en), "", 0) == SECVAULT_BAD, "secvault: an entry without the password's place, or no password: refused");
+        check(sv_save(two, "x") == SECVAULT_BAD && sv_save(en, "") == SECVAULT_BAD, "secvault: an entry without the password's place, or no password: refused");
         /* a locked vault: said as locked, nothing given */
         req("{\"op\":\"lock\"}", NULL, 0);
         sv_uses = 0;
-        check(secvault_entry(id1, sv_use, NULL) == SECVAULT_LOCKED && secvault_entry_save(en, strlen(en), "x", 1) == SECVAULT_LOCKED && sv_uses == 0, "secvault: Passwords locked: locked, to read and to save");
+        check(secvault_entry(id1, sv_use, NULL) == SECVAULT_LOCKED && sv_save(en, "x") == SECVAULT_LOCKED && sv_uses == 0, "secvault: Passwords locked: locked, to read and to save");
         check(secvault_keyring("files", "smb://10.0.0.2/", "ana", sv_use, NULL) == SECVAULT_OK && sv_uses == 1, "secvault: …while the session keyring, which is open, still answers");
         snprintf(p, sizeof p, "{\"op\":\"unlock\",\"method\":\"recovery\",\"recovery\":\"%s\"}", rec);
         r = req(p, NULL, 0);

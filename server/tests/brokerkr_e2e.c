@@ -37,6 +37,7 @@ int termfill_reply(uint32_t id, const char *rep, size_t len) { (void)id; (void)r
 int secvault_reply(unsigned id, const char *rep, size_t len) { (void)id; (void)rep; (void)len; return 0; }
 int termfill_pending(void) { return 0; }
 int secvault_pending(void) { return 0; }
+void termfill_tick(void) {}
 void secvault_tick(void) {}
 
 /* lord-maild's sign-in (sec/brokermail.c brokermail_auth): what lord-server gave it, kept here to look at */
