@@ -68,6 +68,8 @@ static int v_tag, v_left, v_locked, v_removed, v_pair[2] = { -1, -1 };
 static unsigned v_fido;
 static void (*v_hook)(void);
 int vc_fido_attach_of(unsigned no, char *name, size_t n) { v_fido = no; if (no) snprintf(name, n, "key of %u", no); else snprintf(name, n, "test key"); return 0; }
+static int v_keys;
+int vc_fido_state_of(unsigned no, char *name, size_t n) { v_fido = no; name[0] = 0; if (v_keys == 1) snprintf(name, n, "A \"key\""); return v_keys; }
 int vc_attach_app_of(unsigned no, unsigned *tag) {
     if (no == 3) return VC_MANY;
     if (no > 3 || socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, v_pair)) return -1;
@@ -748,6 +750,23 @@ int main(void) {
         check(V("open\0" "1") && got_status == BST_OK && got_fd >= 0, "vaults: and the channel of one of it");
         if (got_fd >= 0) close(got_fd);
         check(call(BOP_VAULT_FIDO, "1", 1) && got_status == BST_OK && v_fido == 1 && !strcmp(got, "key of 1"), "vaults: with it, the key is that vault's");
+        brokersrv_keys_changed();
+        check(!app_event("vault-key"), "vaults: nobody is told of keys who hasn't asked");
+        check(call(BOP_VAULT_FIDO, "state", 5) && got_status == BST_OK && !v_fido && !strcmp(got, "{\"keys\":0}"), "vaults: no key is plugged in");
+        v_keys = 1;
+        check(call(BOP_VAULT_FIDO, "state 1", 7) && got_status == BST_OK && v_fido == 1 && !strcmp(got, "{\"keys\":1,\"name\":\"A \\\"key\\\"\"}"), "vaults: one, by its product's name, and nothing else of it");
+        v_keys = 2;
+        check(call(BOP_VAULT_FIDO, "state", 5) && got_status == BST_OK && !strcmp(got, "{\"keys\":2}"), "vaults: two: which one isn't said");
+        v_keys = 1; v_fido = 7;
+        check(call(BOP_VAULT_FIDO, "state 2", 7) && got_status != BST_OK && call(BOP_VAULT_FIDO, "statex", 6) && got_status != BST_OK && call(BOP_VAULT_FIDO, "state 1x", 8) && got_status != BST_OK && v_fido == 7, "vaults: not for one it has no channel to, nor half asked");
+        vplace_set_alone(0);
+        check(call(BOP_VAULT_FIDO, "state", 5) && got_status == BST_DENIED && v_fido == 7, "vaults: nor while a remote viewer is here");
+        vplace_set_alone(1);
+        agent_owns = 1;
+        check(call(BOP_VAULT_FIDO, "state", 5) && got_status == BST_DENIED && v_fido == 7, "vaults: nor to an agent");
+        agent_owns = 0;
+        brokersrv_keys_changed();
+        check(app_event("vault-key"), "vaults: it is told when a key comes or goes");
         check(V("pipe\0" "1\0" "0") && got_status == BST_OK && !strcmp(got, "77") && got_fd < 0 && v_piped == 10, "vaults: a pipe between two of its own: a number, and no end of it");
         v_piped = -1;
         check(V("pipe\0" "1\0" "2") && got_status == BST_ERROR && V("pipe\0" "2\0" "0") && got_status == BST_ERROR && v_piped == -1, "vaults: not with one it has no channel to");

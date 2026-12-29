@@ -178,7 +178,7 @@ int main(void) {
     /* ---- stage 2: the closed table of what an isolated app's fields may be used for (secuse_app.c) ---- */
     {
         /* the verbs, each for its one app; nothing else is there */
-        static const char *const pw[] = { "vault.unlock", "vault.create", "vault.password-change", "vault.slot-add", "vault.import", "vault.import-vault", "vault.mailkey-backup", "vault.mailkey-import" };
+        static const char *const pw[] = { "vault.unlock", "vault.create", "vault.password-change", "vault.slot-add", "vault.key-pin", "vault.import", "vault.import-vault", "vault.mailkey-backup", "vault.mailkey-import" };
         CHECK(sua_count() == 10);
         for (size_t i = 0; i < sizeof pw / sizeof pw[0]; i++) CHECK(sua_find(pw[i], "passwords") && sua_find(pw[i], "passwords")->dest == SUA_VAULT && !sua_find(pw[i], "mail") && !sua_find(pw[i], "game"));
         CHECK(sua_find("mail.auth", "mail") && sua_find("mail.reauth", "mail") && !sua_find("mail.auth", "passwords") && !sua_find("mail.auth", "calendar"));
