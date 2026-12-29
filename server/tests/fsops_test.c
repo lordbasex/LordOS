@@ -955,17 +955,17 @@ static void vault_placed(void) {
         fsops_protect_file(FSOPS_PF_VAULT, "");
         CHECK(fsops_vault_cover(H, h) == 0);
         /* several vaults: each one's folder, once, and not one that is inside another */
-        for (int i = 0; i < 15; i++) { snprintf(m, sizeof m, "own/v%d", i); path(o, m); mkdir(o, 0700); strcat(m, "/x.kdbx"); put(m, "vault"); path(o, m); fsops_protect_file(FSOPS_PF_VAULT_MORE + i, o); }
+        for (int i = 0; i < 15; i++) { snprintf(m, sizeof m, "own/v%d", i); path(o, m); mkdir(o, 0700); strcat(m, "/x.kdbx"); put(m, "vault"); path(o, m); fsops_protect_vault((unsigned)i + 1, o); }
         fsops_protect_file(FSOPS_PF_VAULT, v);
         CHECK(fsops_vault_cover(H, h) == 16);
         path(o, "own/v14/x.kdbx"); CHECK(fsops_vault(o) && !fsops_readable(o) && fsops_vault_file_in(o)); path(a, "own/hard14"); CHECK(!link(o, a) && fsops_vault(a));
         path(o, "own/v14"); CHECK(fsops_vault_holds(o) && !fsops_vault(o)); path(o, "own/letter.txt"); CHECK(!fsops_vault(o) && fsops_allowed(o));
         fsops_protect_file(FSOPS_PF_VAULT, b);               /* in the folder that holds all of those */
         CHECK(fsops_vault_cover(H, h) == 1 && !strcmp(h[0], d));
-        fsops_protect_file(FSOPS_PF_VAULT, ""); fsops_protect_file(FSOPS_PF_VAULT_MORE + 14, b); fsops_protect_file(FSOPS_PF_VAULT_OLD, v);      /* and when it is the last one looked at */
+        fsops_protect_file(FSOPS_PF_VAULT, ""); fsops_protect_vault(15, b); fsops_protect_file(FSOPS_PF_VAULT_OLD, v);      /* and when it is the last one looked at */
         CHECK(fsops_vault_cover(H, h) == 2);
         fsops_protect_file(FSOPS_PF_VAULT_OLD, "");
-        for (int i = 0; i < 15; i++) fsops_protect_file(FSOPS_PF_VAULT_MORE + i, "");
+        for (int i = 0; i < 15; i++) fsops_protect_vault((unsigned)i + 1, "");
         path(o, "own/v14/x.kdbx"); CHECK(!fsops_vault(o) && fsops_vault_cover(H, h) == 0);
         /* a process that isn't lord-server's reads the list by itself */
         put(".local/share/lordos/vault/vaults", "");
@@ -976,8 +976,9 @@ static void vault_placed(void) {
         fsops_init(H, "nadie");
         path(o, "own/v3/x.kdbx"); CHECK(fsops_vault(o) && !fsops_allowed(o)); path(o, "own/v4/x.kdbx"); CHECK(!fsops_vault(o));
         path(o, ".local/share/lordos/vault/vaults"); unlink(o);
-        fsops_init(H, "nadie");
-        path(o, "own/v3/x.kdbx"); CHECK(!fsops_vault(o));
+        fsops_init(H, "nadie");                              /* the list isn't there any more: that alone takes no protection off */
+        path(o, "own/v3/x.kdbx"); CHECK(fsops_vault(o));
+        fsops_protect_vaults_only(NULL, 0); CHECK(!fsops_vault(o));
     }
     fsops_protect_file(FSOPS_PF_VAULT, "");
     CHECK(fsops_allowed(v) && !fsops_vault(v));
@@ -1121,7 +1122,7 @@ static void vault_quick(void) {
             snprintf(w, sizeof w, "%s/docs/v%d", q, i); mkdir(w, 0700);
             strcat(w, "/v.kdbx");
             int f = open(w, O_CREAT | O_WRONLY, 0600); if (f >= 0) close(f);
-            fsops_protect_file(FSOPS_PF_VAULT_MORE + i, w);
+            fsops_protect_vault((unsigned)i + 1, w);
         }
         double best[2][4];
         for (int m = 0; m < 2; m++) for (int k = 0; k < 4; k++) best[m][k] = 1e9;

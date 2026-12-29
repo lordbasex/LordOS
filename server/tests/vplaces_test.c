@@ -87,7 +87,7 @@ static void test_add(void) {
     ok(strstr(listing(), "\"state\":\"ok\"") != NULL, "and its place is looked at, by another thread");
     /* the files are closed to everybody else: in this process, and in one that reads the list by itself */
     ok(fsops_vault(P("Work/T.kdbx")) && !fsops_readable(P("Work/T.kdbx")) && fsops_vault(P("Docs/P.kdbx")) && !fsops_vault(P("Work/U.kdbx")), "protected");
-    fsops_protect_file(FSOPS_PF_VAULT_MORE, "");
+    fsops_protect_vault(1, "");
     fsops_init(home, "tester");
     ok(fsops_vault(P("Work/T.kdbx")), "and for the processes that aren't lord-server");
     /* the same file, by any name */
@@ -304,6 +304,138 @@ static void test_watch(void) {
     usleep(300000);
 }
 
+/* The protection of each vault's file goes with its number, whoever sets it: this module, or fsops_init, which reads the list by
+ * itself and is called again with the vaults open when another theme is loaded */
+static int closed(const char *rel) { return fsops_vault(P(rel)) && !fsops_readable(P(rel)) && !fsops_allowed(P(rel)); }
+static void test_protected(void) {
+    one();
+    int a = add("Work/T.kdbx", B), b = add("Work/U.kdbx", C);
+    ok(a > 0 && b > 0 && !vplace_remove((unsigned)a, 1), "two, and the first of them taken out");
+    fsops_init(home, "tester");
+    ok(closed("Work/U.kdbx") && closed("Docs/P.kdbx") && !closed("Work/T.kdbx"), "another theme: the one left is closed");
+    vault("Work/W.kdbx", "fourth");
+    int c = add("Work/W.kdbx", ROOT("1d"));
+    ok(c > 0 && closed("Work/W.kdbx") && closed("Work/U.kdbx") && closed("Docs/P.kdbx"), "and with another one added both are");
+    fsops_init(home, "tester");
+    ok(closed("Work/W.kdbx") && closed("Work/U.kdbx"), "another theme");
+    /* one of them moves */
+    vplace_test_as((unsigned)b);
+    mkdir(P("Docs/new"), 0700);
+    vault("Docs/new/U.kdbx", "third");
+    ok(good(use(cand("Docs/new/U.kdbx"), C)), "moved");
+    vplace_test_as(0);
+    ok(closed("Docs/new/U.kdbx") && closed("Work/W.kdbx") && !closed("Work/U.kdbx"), "the new place and the other one");
+    fsops_init(home, "tester");
+    ok(closed("Docs/new/U.kdbx") && closed("Work/W.kdbx"), "another theme");
+    again();
+    ok(vplace_count() == 3 && closed("Docs/new/U.kdbx") && closed("Work/W.kdbx") && closed("Docs/P.kdbx"), "the next start");
+    fflush(stdout);
+    pid_t p = fork();                                        /* a process that isn't lord-server: only the list */
+    if (!p) { for (unsigned i = 0; i < 20; i++) fsops_protect_vault(i + 1, ""); fsops_init(home, "tester"); _exit(!(closed("Docs/new/U.kdbx") && closed("Work/W.kdbx") && closed("Docs/P.kdbx"))); }
+    int st = 1;
+    ok(p > 0 && waitpid(p, &st, 0) == p && !st, "and another process");
+    /* a list that can't be read takes no protection off */
+    char *l = strdup(get(VD "/vaults"));
+    ok(!chmod(P(VD "/vaults"), 0), "closed");
+    fsops_init(home, "tester");
+    ok(geteuid() == 0 || (closed("Docs/new/U.kdbx") && closed("Work/W.kdbx")), "a list that can't be read");
+    chmod(P(VD "/vaults"), 0600);
+    ok(!chmod(P(VD "/place"), 0), "closed");
+    fsops_init(home, "tester");
+    ok(geteuid() == 0 || closed("Docs/P.kdbx"), "a record that can't be read");
+    chmod(P(VD "/place"), 0600);
+    static const char odd[] = "vault 7\npath /nowhere/x.kdbx\nvault 7\npath /nowhere/y.kdbx\n";
+    put(VD "/vaults", odd, sizeof odd - 1);
+    fsops_init(home, "tester");
+    ok(closed("Docs/new/U.kdbx") && closed("Work/W.kdbx") && fsops_vault("/nowhere/x.kdbx") && fsops_vault("/nowhere/y.kdbx"), "nor one that somebody else wrote: what it says is closed too");
+    put(VD "/vaults", l, strlen(l));
+    free(l);
+    /* all of them, in and out in any order */
+    int no[16] = { 0 }, n = 0;
+    char f[16][40];
+    srand(7);
+    one();
+    for (int i = 0; i < 16; i++) { snprintf(f[i], sizeof f[i], "Work/n%02d.kdbx", i); vault(f[i], f[i]); }
+    int wrong = 0;
+    for (int turn = 0; turn < 300; turn++) {
+        int i = rand() % 16;
+        char id[33];
+        for (int k = 0; k < 16; k++) snprintf(id + 2 * k, 3, "%02x", 0x40 + i);
+        if (no[i]) { wrong += vplace_remove((unsigned)no[i], 1) != NULL; no[i] = 0; n--; }
+        else { no[i] = add(f[i], id); if (no[i] < 0) { wrong += n < 15; no[i] = 0; } else n++; }
+        if (rand() % 3 == 0) fsops_init(home, "tester");
+        if (rand() % 9 == 0) again();
+        for (int k = 0; k < 16; k++) wrong += !!no[k] != !!fsops_vault(P(f[k]));
+        wrong += !closed("Docs/P.kdbx");
+    }
+    ok(!wrong, "300 changes: those of the list, and no other, are closed");
+}
+
+/* a vault's own lord-vault writes in others/<no>: a link there leads nowhere of anybody else's */
+static void test_links(void) {
+    one();
+    mkdir(P(VD "/v-" A "/kept"), 0700);
+    for (int i = 0; i < 5; i++) { char n[120]; snprintf(n, sizeof n, VD "/v-" A "/kept/000000000%d000-P.kdbx", 1000 + i); vault(n, "kept"); }
+    int a = add("Work/T.kdbx", B), left = 0;
+    char c[PATH_MAX + 300], *names;
+    snprintf(c, sizeof c, "cd '%s' && find v-" A " -type f -exec sha256sum {} + | sort > ../before", P(VD));
+    ok(a == 1 && !system(c), "two");
+    names = strdup(get(".local/share/lordos/before"));
+    snprintf(c, sizeof c, "cd '%s/others/1' && rm -rf v-" B " && ln -s ../../v-" A " v-" B, P(VD));
+    ok(!system(c), "a link where its own folder was");
+    vplace_test_as(1);
+    ask("{\"op\":\"read\"}");
+    ok(!good(ask("{\"op\":\"good\",\"vault\":\"" B "\"}")), "it isn't followed");
+    ask("{\"op\":\"forget\",\"vault\":\"" B "\"}");
+    ask("{\"op\":\"read\",\"kept\":true}");
+    ok(out < 0, "nor to read what is kept");
+    int f = good(ask("{\"op\":\"buf\"}")) ? out : -1;
+    if (f >= 0) { if (write(f, body("mine"), 180) == 180) ask("{\"op\":\"save\",\"size\":180}"); }
+    vplace_test_as(0);
+    snprintf(c, sizeof c, "cd '%s' && find v-" A " -type f -exec sha256sum {} + | sort > ../before", P(VD));
+    left = !system(c) && !strcmp(names, get(".local/share/lordos/before"));
+    ok(left, "the principal's folder is as it was");
+    ok(!vplace_remove(1, 1) && there(VD "/v-" A "/kept") && !there(VD "/others/1"), "removed with its versions: the link, and not what it led to");
+    /* bringing what was kept of it: neither end is followed */
+    one();
+    a = add("Work/T.kdbx", B);
+    snprintf(c, sizeof c, "cd '%s' && rm -rf others/1/v-" B " && mkdir -p out/kept v-" B "/kept && ln -s ../../out others/1/v-" B " && echo x > v-" B "/mine && echo y > v-" B "/kept/0000000000001-T.kdbx", P(VD));
+    ok(a == 1 && !system(c), "something of it in the principal's folder, and a link in its own");
+    vplace_test_as(1);
+    ask("{\"op\":\"who\",\"vault\":\"" B "\",\"in\":true,\"root\":\"" ROOT("55") "\"}");
+    vplace_test_as(0);
+    ok(!there(VD "/out/mine") && !there(VD "/out/kept/0000000000001-T.kdbx") && there(VD "/v-" B "/mine"), "isn't brought through it");
+    free(names);
+}
+
+/* whose a vault is: said when it is added; once its file says so, it never changes */
+static void test_whose(void) {
+    one();
+    int n = add("Work/T.kdbx", B);
+    vplace_test_as((unsigned)n);
+    ask("{\"op\":\"read\"}");
+    ok(err(ask("{\"op\":\"good\",\"vault\":\"" C "\"}"), "other") && !there(VD "/others/1/v-" C) && strstr(get(VD "/vaults"), "id " B), "another one is refused");
+    ok(good(ask("{\"op\":\"good\",\"vault\":\"" C "\",\"in\":true}")) && strstr(get(VD "/vaults"), "id " C), "but the one its file says, when what it had was only given here");
+    ok(err(ask("{\"op\":\"good\",\"vault\":\"" B "\",\"in\":true}"), "other") && err(ask("{\"op\":\"good\",\"vault\":\"" B "\"}"), "other") && strstr(get(VD "/vaults"), "id " C), "once");
+    ok(good(ask("{\"op\":\"good\",\"vault\":\"" C "\",\"in\":true}")), "the same one");
+    again();
+    vplace_test_as((unsigned)n);
+    ask("{\"op\":\"read\"}");
+    ok(err(ask("{\"op\":\"good\",\"vault\":\"" B "\",\"in\":true}"), "other") && good(ask("{\"op\":\"good\",\"vault\":\"" C "\"}")), "at the next start too");
+    vplace_test_as(0);
+    /* its folder can't be made: it isn't that vault's */
+    one();
+    n = add("Work/T.kdbx", B);
+    ok(n == 1 && !system(("true")), "again");
+    char c[PATH_MAX + 200];
+    snprintf(c, sizeof c, "cd '%s/others/1' && echo x > v-" C, P(VD));
+    ok(!system(c), "a file in the way");
+    vplace_test_as(1);
+    ask("{\"op\":\"read\"}");
+    ok(!good(ask("{\"op\":\"good\",\"vault\":\"" C "\",\"in\":true}")) && strstr(ask("{\"op\":\"where\"}"), "\"vault\":\"" B "\""), "refused, and it goes on being the one it was");
+    vplace_test_as(0);
+}
+
 int main(void) {
     const char *t = test_home("vplaces-test");
     if (!t || !realpath(t, home)) return 1;
@@ -313,6 +445,9 @@ int main(void) {
     test_back();
     test_bad();
     test_kills();
+    test_protected();
+    test_links();
+    test_whose();
     test_watch();
     wipe();
     rmdir(home);

@@ -68,7 +68,7 @@ void vlist_drop(VList *l, unsigned no) {
 
 /* one line of a vault. 0 taken, or passed over; -1 not as it is written here */
 static int field(VItem *v, unsigned *seen, const char *k, const char *s) {
-    static const char *const ks[] = { "name", "color", "icon", "typed", "used", "kind", "path", "disk", "id", NULL };
+    static const char *const ks[] = { "name", "color", "icon", "typed", "used", "kind", "path", "disk", "id", "in-file", NULL };
     char nm[VLIST_NAME];
     for (int i = 0; ks[i]; i++) if (!strcmp(k, ks[i])) { if (*seen & 1u << i) return -1; *seen |= 1u << i; }      /* twice: not this one's writing */
     if (!strcmp(k, "name")) { if (!vlist_name(s, nm) || strcmp(nm, s)) return -1; memcpy(v->name, nm, sizeof nm); }
@@ -79,6 +79,7 @@ static int field(VItem *v, unsigned *seen, const char *k, const char *s) {
     else if (!strcmp(k, "kind")) { if (strcmp(s, "kdbx") && strcmp(s, "lvault")) return -1; snprintf(v->kind, sizeof v->kind, "%s", s); }
     else if (!strcmp(k, "path")) { if (!path_ok(s)) return -1; snprintf(v->path, sizeof v->path, "%s", s); }
     else if (!strcmp(k, "disk")) { if (!path_ok(s)) return -1; snprintf(v->disk, sizeof v->disk, "%s", s); }
+    else if (!strcmp(k, "in-file")) { if (strcmp(s, "1")) return -1; v->in = 1; }
     else if (!strcmp(k, "id")) { if (!vault_ok(s)) return -1; memcpy(v->vault, s, 33); }
     return 0;
 }
@@ -137,6 +138,7 @@ int vlist_text(const VList *l, char *out, size_t cap) {
         if (v->path[0]) PUT("path %s\n", v->path);
         if (v->path[0] && v->disk[0]) PUT("disk %s\n", v->disk);
         if (v->vault[0]) PUT("id %s\n", v->vault);
+        if (v->vault[0] && v->in) PUT("in-file 1\n");
     }
     PUT("end\n");
 #undef PUT

@@ -964,9 +964,9 @@ static int doc_write(Kd *k, const Opens *o, uint8_t **b, size_t *n, char *err, s
 }
 
 /* apart: the last version of before is set apart, for the person to open */
-static int good_id(const char *id, int apart) { char j[96], rep[256], e[64]; snprintf(j, sizeof j, "{\"op\":\"good\",\"vault\":\"%s\"%s}", id, apart ? ",\"apart\":true" : ""); return rpc(j, NULL, rep, sizeof rep, e, sizeof e); }
+static int good_id(const char *id, int in, int apart) { char j[112], rep[256], e[64]; snprintf(j, sizeof j, "{\"op\":\"good\",\"vault\":\"%s\"%s%s}", id, in ? ",\"in\":true" : "", apart ? ",\"apart\":true" : ""); return rpc(j, NULL, rep, sizeof rep, e, sizeof e); }
 /* an .lvault says who it is in its header */
-void vp_good(Vault *v) { char id[33]; hexs(v->h.vault_id, 16, id); if (v->placed && !v->k) good_id(id, 0); }
+void vp_good(Vault *v) { char id[33]; hexs(v->h.vault_id, 16, id); if (v->placed && !v->k) good_id(id, 0, 0); }
 
 /* f is, untouched, a save ours came after: a backup put back, or an earlier copy that a service wrote again. (vplace knows the last few
  * by their bytes; this, any of the last 64 saves.) It may be on purpose, so it isn't undone: it is told, with a button to join the later one */
@@ -1184,7 +1184,7 @@ static int good_as(Kd *k, int apart, char (*pn)[80], int np) {
     k->untold = 1;
     k->apart |= apart;
     if (k->from[0] && carry_own(k, k->from, pn, np)) return -1;
-    if (good_id(k->id, k->apart)) return -1;
+    if (good_id(k->id, k->id_in, k->apart)) return -1;
     if (k->from[0]) unlinkat(vault_dirfd, own_path(k->from, "ways", p, sizeof p), 0);
     k->from[0] = 0;
     k->untold = k->apart = 0;

@@ -36,9 +36,15 @@ int  fsops_protected_below(const char *real);  /* a protected path lies strictly
  * changes, moves or deletes it, and no folder that holds it is renamed or lent (fsops_protected_below, _resolved). Other
  * processes that use these rules (lordos-machines, lord-clean) read the place by themselves (fsops_init). */
 enum { FSOPS_PF_TERMINAL, FSOPS_PF_TERMINAL_CUSTOM, FSOPS_PF_SETTINGS, FSOPS_PF_XAUTH, FSOPS_PF_VAULT, FSOPS_PF_VAULT_OLD, FSOPS_PF_VAULT_MORE, FSOPS_PF_COUNT = FSOPS_PF_VAULT_MORE + 15 };
-/* FSOPS_PF_VAULT_MORE and the 14 after it: the other vaults of the list, one each (docs/PASSWORDS-VAULTS.md; 16 in all, vault/vlist.h) */
+/* FSOPS_PF_VAULT_MORE and the 14 after it: the other vaults of the list, one each (docs/PASSWORDS-VAULTS.md; 16 in all, vault/vlist.h).
+ * Only fsops_protect_vault writes them: which one is whose is known here and nowhere else, by the vault's number. */
 #define FSOPS_VAULTS (FSOPS_PF_COUNT - FSOPS_PF_VAULT)
 void fsops_protect_file(int slot, const char *real);
+/* The file of that vault of the list (1 and on), from now on; "" when it is out of the list. -1: there is no room for one more, and
+ * nothing changed */
+int fsops_protect_vault(unsigned no, const char *real);
+/* Out of the protection, those that aren't any of these */
+void fsops_protect_vaults_only(const unsigned *no, int n);
 /* real is, lies under or holds a protected path, each protected path resolved first (links followed): for folders
  * handed to something outside lord.fs (a machine's writable share) */
 int  fsops_protected_resolved(const char *real);

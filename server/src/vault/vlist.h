@@ -31,7 +31,9 @@ typedef struct {
     char name[VLIST_NAME], color[8], icon[16];
     int typed;                           /* the name was typed here when it was added: what the file says doesn't change it */
     long long used;                      /* when it was opened last, in seconds */
-    char kind[8], path[PATH_MAX], disk[PATH_MAX], vault[33];        /* path "": the .lvault of always, in LordOS's folder */
+    char kind[8], path[PATH_MAX], disk[PATH_MAX], vault[33];
+    int in;                              /* that identity is the one in the file: it doesn't change any more */
+           /* path "": the .lvault of always, in LordOS's folder */
 } VItem;
 typedef struct { int n; unsigned next, save; VItem v[VLIST_MAX]; } VList;      /* save: where the last sign-in was saved from outside Passwords */
 

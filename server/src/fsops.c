@@ -61,37 +61,50 @@ static int pathf(char *out, size_t n, const char *fmt, ...) {
     return r;
 }
 
+/* numbers for the paths of a list that isn't as lord-server writes it: no vault has them */
+#define VAULT_ODD 0x80000000u
+static int vault_set(unsigned no, const char *real, int said);
 static char home[PATH_MAX], media1[PATH_MAX], media2[PATH_MAX], remote_root[PATH_MAX];
 
-/* a text of the vault's folder, whole ("" when it isn't there): freed by the caller */
+/* a text of the vault's folder, whole ("" when it isn't there; NULL: it is, and it can't be read): freed by the caller */
 static char *vault_text(const char *name, size_t max) {
     char p[PATH_MAX + 64];
     struct stat st;
     pathf(p, sizeof p, "%s%s/%s", home, VAULT_DIR, name);
+    errno = ENOENT;
     int fd = home[0] ? open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK) : -1;
-    int is = fd >= 0 && !fstat(fd, &st) && S_ISREG(st.st_mode) && (size_t)st.st_size < max;
-    size_t at = 0, cap = is ? (size_t)st.st_size : 0;
-    char *b = malloc(cap + 1);
-    for (ssize_t n; b && at < cap && (n = read(fd, b + at, cap - at)) != 0;) { if (n < 0) { if (errno == EINTR) continue; break; } at += (size_t)n; }
-    if (fd >= 0) close(fd);
+    if (fd < 0) return errno == ENOENT || errno == ENOTDIR ? calloc(1, 1) : NULL;
+    size_t at = 0, cap = !fstat(fd, &st) && S_ISREG(st.st_mode) && (size_t)st.st_size < max ? (size_t)st.st_size : 0;
+    char *b = cap || (S_ISREG(st.st_mode) && !st.st_size) ? malloc(cap + 1) : NULL;
+    for (ssize_t n; b && at < cap && (n = read(fd, b + at, cap - at)) != 0;) { if (n < 0) { if (errno == EINTR) continue; free(b); b = NULL; break; } at += (size_t)n; }
+    close(fd);
     if (b) b[at] = 0;
     return b;
 }
 
 /* Where the Passwords vaults are, for the processes that aren't lord-server and share these rules (vault/vplace.c's record,
  * "path …", "old-path …"; and the list of several, vault/vlist.h, "path …" of each). lord-server's own changes go through
- * fsops_protect_file. */
-static void vault_place(void) {
-    char *b = vault_text("place", 4 * PATH_MAX + 512), *l = vault_text("vaults", FSOPS_VAULTS * (2 * PATH_MAX + 512));
-    const char *now = "", *old = "", *more[FSOPS_PF_COUNT - FSOPS_PF_VAULT_MORE] = { 0 };
-    int n = 0, first = 1;
-    /* any "path" there is protected, whether the list is well written or not: too much is no harm */
+ * fsops_protect_file and fsops_protect_vault.
+ *   lord-server comes here again with the vaults in use (another theme): what it says of each vault is what counts, so of the list only
+ * those it hasn't said anything of are taken. What can't be read takes no protection off. */
+static void vault_place(int other_home) {
+    if (other_home) fsops_protect_vaults_only(NULL, 0);
+    char *l = vault_text("vaults", FSOPS_VAULTS * (2 * PATH_MAX + 512)), *b = vault_text("place", 4 * PATH_MAX + 512);
+    unsigned no = 0, had[FSOPS_VAULTS];
+    int nh = 0, first = 0;
+    /* any "path" there is protected, whether the list is well written or not: too much is no harm. The principal's is in "place" */
     for (char *s = l ? l : (char *)"", *e; (e = strchr(s, '\n')); s = e + 1) {
         *e = 0;
-        if (!strncmp(s, "vault ", 6)) first = !strcmp(s, "vault 0");
-        else if (!first && !strncmp(s, "path /", 6) && n < FSOPS_PF_COUNT - FSOPS_PF_VAULT_MORE) more[n++] = s + 5;
+        if (!strncmp(s, "vault ", 6) && strspn(s + 6, "0123456789") == strlen(s + 6) && strlen(s + 6) < 10) { no = (unsigned)atoi(s + 6); first = !no; }
+        if (first || strncmp(s, "path /", 6)) continue;
+        int twice = !no;
+        for (int i = 0; i < nh; i++) twice |= had[i] == no;
+        if (nh < FSOPS_VAULTS && !twice) had[nh++] = no;
+        vault_set(twice ? VAULT_ODD : no, s + 5, 1);
     }
-    if (!b) { free(l); return; }                             /* no memory: what was protected stays so */
+    free(l);
+    if (!b || (!b[0] && !other_home)) { free(b); return; }
+    const char *now = "", *old = "";
     for (char *s = b, *e; (e = strchr(s, '\n')); s = e + 1) {
         *e = 0;
         if (!strncmp(s, "path /", 6)) now = s + 5;
@@ -99,18 +112,17 @@ static void vault_place(void) {
     }
     fsops_protect_file(FSOPS_PF_VAULT, now);                 /* set once each: another thread never sees it empty in between */
     fsops_protect_file(FSOPS_PF_VAULT_OLD, old);
-    for (int i = 0; i < FSOPS_PF_COUNT - FSOPS_PF_VAULT_MORE; i++) fsops_protect_file(FSOPS_PF_VAULT_MORE + i, more[i]);
     free(b);
-    free(l);
 }
 
 static void vault_forget(void);
 void fsops_init(const char *h, const char *user) {
+    int other = strcmp(home, h) != 0;
     pathf(home, sizeof home, "%s", h);
     pathf(remote_root, sizeof remote_root, "%s/.local/share/lordos/remote", home);
     pathf(media1, sizeof media1, "/media/%s", user && *user ? user : "-");
     pathf(media2, sizeof media2, "/run/media/%s", user && *user ? user : "-");
-    vault_place();
+    vault_place(other);
     vault_forget();
 }
 
@@ -574,17 +586,51 @@ int fsops_readable(const char *real) {
     return 1;
 }
 
-void fsops_protect_file(int slot, const char *real) {
-    if (slot < 0 || slot >= FSOPS_PF_COUNT) return;
+/* The files' slots are written with pfm held. Whose each of the other vaults' is: its number, 0 when it is free. */
+static pthread_mutex_t pfm = PTHREAD_MUTEX_INITIALIZER;
+static unsigned pfno[FSOPS_PF_COUNT - FSOPS_PF_VAULT_MORE];
+static void slot_set(int slot, const char *real) {
     char *b = pbuf[slot][!pcur[slot]];
-    if (!real || snprintf(b, PATH_MAX, "%s", real) >= PATH_MAX) b[0] = 0;
-    pcur[slot] = !pcur[slot];
+    if (!real || strlen(real) >= PATH_MAX) real = "";
+    if (strcmp(PFILE(slot), real)) { memcpy(b, real, strlen(real) + 1); pcur[slot] = !pcur[slot]; }
     if (slot >= FSOPS_PF_VAULT) {
         int n = 0;
         for (int k = 0; k < FSOPS_VAULTS; k++) if (VFILE(k)[0]) n = k + 1;
         nvf = n;
         vault_forget();
     }
+}
+void fsops_protect_file(int slot, const char *real) {
+    if (slot < 0 || slot >= FSOPS_PF_VAULT_MORE) return;
+    pthread_mutex_lock(&pfm);
+    slot_set(slot, real);
+    pthread_mutex_unlock(&pfm);
+}
+static int slot_of(unsigned no) { for (int i = 0; i < FSOPS_PF_COUNT - FSOPS_PF_VAULT_MORE; i++) if (pfno[i] == no) return i; return -1; }
+/* said: by the list on the disk, which is taken only when there is nothing here of that vault */
+static int vault_set(unsigned no, const char *real, int said) {
+    int gone = !real || !real[0], odd = no >= VAULT_ODD, have = 0;
+    pthread_mutex_lock(&pfm);
+    int i = odd ? -1 : slot_of(no);
+    if (said) have = i >= 0;
+    for (int k = 0; odd && k < FSOPS_PF_COUNT - FSOPS_PF_VAULT_MORE; k++) { have |= pfno[k] && !strcmp(PFILE(FSOPS_PF_VAULT_MORE + k), real); if (pfno[k] >= no) no = pfno[k] + 1; }
+    if (i < 0 && !gone && !have) {
+        i = slot_of(0);
+        for (int k = 0; i < 0 && !odd && k < FSOPS_PF_COUNT - FSOPS_PF_VAULT_MORE; k++) if (pfno[k] >= VAULT_ODD) i = k;      /* one of the list goes before what an odd text said */
+    }
+    if (i >= 0 && !have) { slot_set(FSOPS_PF_VAULT_MORE + i, gone ? "" : real); pfno[i] = gone ? 0 : no; }
+    pthread_mutex_unlock(&pfm);
+    return i < 0 && !gone && !have ? -1 : 0;
+}
+int fsops_protect_vault(unsigned no, const char *real) { return no && no < VAULT_ODD ? vault_set(no, real, 0) : -1; }
+void fsops_protect_vaults_only(const unsigned *no, int n) {
+    pthread_mutex_lock(&pfm);
+    for (int i = 0; i < FSOPS_PF_COUNT - FSOPS_PF_VAULT_MORE; i++) {
+        int is = !pfno[i];
+        for (int k = 0; k < n; k++) is |= pfno[i] == no[k];
+        if (!is) { slot_set(FSOPS_PF_VAULT_MORE + i, ""); pfno[i] = 0; }
+    }
+    pthread_mutex_unlock(&pfm);
 }
 
 /* real is one of the protected files or of its family */
