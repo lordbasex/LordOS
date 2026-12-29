@@ -3,8 +3,8 @@
  *
  * Versions: KDBX 4.0/4.1 (header with SHA-256 and HMAC, HMAC-SHA256 blocks, inner header
  * with the attachments) and KDBX 3.1 (SHA-256 blocks, attachments in Meta/Binaries). KDF: Argon2d,
- * Argon2id (version 0x13, Monocypher) and AES-KDF; ciphers: AES-256-CBC and ChaCha20 (not Twofish:
- * "unsupported-cipher"); inner stream for protected values: ChaCha20 (4.x) and Salsa20 (3.1).
+ * Argon2id (version 0x13, Monocypher) and AES-KDF; ciphers: AES-256-CBC, ChaCha20 and
+ * Twofish (twofish.h); inner stream for protected values: ChaCha20 (4.x) and Salsa20 (3.1).
  * Composite key: password and/or key file (XML 1.0/2.0, 32 bytes, 64 hex or SHA-256 of the
  * file). Errors go in ImpList.err, as in imp_parse. */
 #ifndef LORD_VAULT_KDBX_H
@@ -16,7 +16,7 @@
 #include "xmlmini.h"
 
 int kdbx_is(const uint8_t *d, size_t len);          /* 1 if it starts with the KDBX 2.x+ signature */
-/* password NULL or "" with a key file = no password in the composite key. */
+/* password "" with a key file: no password, or an empty one, whichever opens it. */
 int kdbx_parse(const uint8_t *d, size_t len, const char *password, const uint8_t *keyfile, size_t kflen, ImpList *l);
 /* 32-byte key from a KeePass key file. 0 ok, -1 if it is an invalid key XML
  * (with a mismatching Hash). */
@@ -45,8 +45,8 @@ int  kdbx_stream_init(KdbxStream *s, uint32_t id, const uint8_t *key, size_t kle
 void kdbx_stream_xor(KdbxStream *s, uint8_t *p, size_t n);
 
 #define KDBX_MAX_FIELDS 1024            /* header fields kept in outer, and in inner: more is "too-big" */
-enum { KDBX_AES256 = 0, KDBX_CHACHA20 = 1 };
-typedef struct { uint8_t flags; uint8_t *data; size_t len; } KdbxBin;
+enum { KDBX_AES256 = 0, KDBX_CHACHA20 = 1, KDBX_TWOFISH = 2 };
+typedef struct { uint8_t flags; uint8_t *data; size_t len; uint8_t loose; } KdbxBin;    /* loose: it came with no entry using it */
 typedef struct { uint8_t id; uint8_t *v; size_t len; } KdbxFld;
 
 /* A file decrypted and otherwise left as it is, all in smem: the XML tree with its protected values in the clear (each
@@ -60,10 +60,11 @@ typedef struct {
     KdbxFld *inner; int ninner;
     KdbxBin *bins; int nbins;
     XNode *root;
-    uint8_t tk[32];                     /* 4.x: what the KDF gave */
+    uint8_t tk[32];                     /* what the KDF gave */
 } KdbxRaw;
 
-/* The composite key: what the password and the key file come to, before the KDF (32 bytes). err as in kdbx_parse. */
+/* The composite key: what the password and the key file come to, before the KDF (32 bytes). An empty password is one, NULL is none:
+ * with the same key file they open different files. err as in kdbx_parse. */
 int  kdbx_composite(const char *password, const uint8_t *keyfile, size_t kflen, uint8_t comp[32], char *err, size_t errn);
 int  kdbx_transform(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32], uint8_t out[32], char *err, size_t errn);
 /* known: what the KDF gives for this very file, when the caller has it (a file it has just written); NULL runs the KDF. */

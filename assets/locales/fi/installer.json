@@ -244,5 +244,16 @@
   "adv.noResize": "Muuttaaksesi olemassa olevan osion kokoa avaa {app}, pienennä tai suurenna osio siellä ja palaa sitten tänne ja paina {refresh}.",
   "disk.makeRoom": "Tehdäksesi tilaa pienennä osiota sovelluksessa {app} ja palaa sitten tänne ja paina {refresh}.",
   "adv.openDisks": "Avaa {app}",
-  "adv.refresh": "Päivitä"
+  "adv.refresh": "Päivitä",
+  "t1.title": "Tämän {mac}-tietokoneen Touch Bar ja kamera lakkaisivat toimimasta",
+  "t1.why": "Tässä {mac}-tietokoneessa Touch Bar (jossa ovat Esc-näppäin ja F1–F12), kamera ja valoanturi käynnistyvät vain tiedostoilla, jotka ovat pienellä levyn osalla, EFI-osiolla. Valintasi tyhjentää sen.",
+  "t1.back": "Niiden palauttamiseksi {macos} pitäisi asentaa uudelleen ja käynnistää kerran, ja se voi poistaa LordOSin.",
+  "t1.keepFree": "Jotta ne toimivat edelleen, valitse ”{option}”: se käyttää vapaata tilaa eikä koske siihen osioon.",
+  "t1.noFree": "Jotta ne toimivat edelleen, tee ensin tilaa yllä kerrotulla tavalla ja valitse sitten ”{option}”.",
+  "t1.room": "LordOS ei vielä mahdu järjestelmän {macos} rinnalle: se tarvitsee vähintään 8 Gt osioimatonta tilaa, mieluiten noin {size}. Tee tilaa käynnistämällä {macos}, pienentämällä sen osiota ja avaamalla tämä asennusohjelma uudelleen.",
+  "t1.otherTitle": "Tämän {mac}-tietokoneen Touch Bar ja kamera tarvitsevat sen omaa levyä",
+  "t1.otherWhy": "Tässä {mac}-tietokoneessa Touch Bar (jossa ovat Esc-näppäin ja F1–F12), kamera ja valoanturi käynnistyvät vain tiedostoilla, jotka ovat {mac}-tietokoneen omalla levyllä. Valitsemallasi levyllä niitä ei pitäisi olla, joten asennuksen tänne ei pitäisi vaikuttaa niihin.",
+  "t1.otherToggle": "Ymmärrän, että tiedostot ovat {mac}-tietokoneen omalla levyllä ja että tällä levyllä niitä ei pitäisi olla.",
+  "t1.keepManual": "Jotta ne toimivat edelleen, älä poista tai alusta osiota {part}.",
+  "t1.toggle": "Ymmärrän, että Touch Bar, kamera ja valoanturi lakkaavat toimimasta, kunnes {macos} asennetaan uudelleen."
 }

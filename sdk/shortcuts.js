@@ -46,7 +46,7 @@ import { openFocusedWindowMenu, canOpenFocusedWindowMenu } from './windowmenu.js
 
 const MOD_BITS = { Shift: 1, Alt: 2, Ctrl: 4, Meta: 8 };
 const NAMED = {
-  1: 'Escape', 15: 'Tab', 28: 'Enter', 96: 'Enter', 41: '`', 51: ',', 52: '.', 53: '/', 57: 'Space', 60: 'F2', 62: 'F4', 68: 'F10', 87: 'F11', 88: 'F12', 99: 'PrintScreen',
+  1: 'Escape', 15: 'Tab', 28: 'Enter', 96: 'Enter', 41: '`', 51: ',', 52: '.', 53: '/', 57: 'Space', 60: 'F2', 62: 'F4', 68: 'F10', 85: 'ZenkakuHankaku', 87: 'F11', 88: 'F12', 99: 'PrintScreen',
   103: 'ArrowUp', 105: 'ArrowLeft', 106: 'ArrowRight', 108: 'ArrowDown',
   163: 'MediaNext', 164: 'MediaPlayPause', 165: 'MediaPrev', 166: 'MediaStop', 200: 'MediaPlay', 201: 'MediaPause',
   113: 'VolumeMute', 114: 'VolumeDown', 115: 'VolumeUp', 224: 'BrightnessDown', 225: 'BrightnessUp', 229: 'KeyLightDown', 230: 'KeyLightUp',
@@ -119,6 +119,7 @@ export const BASE = [
   { id: 'search', keys: ['Meta+Space'], run: toggleSearch, label: 'shell.shortcuts.search', group: 'system' },
   { id: 'searchCtrl', keys: ['Ctrl+Space'], run: toggleSearch, when: notInTerminal, label: 'shell.shortcuts.search', group: 'system' },
   { id: 'nextKeyboard', keys: ['Meta+Alt+Space', 'Ctrl+Alt+Space'], run: nextKeyboard, when: severalKeyboards, label: 'shell.shortcuts.nextKeyboard', group: 'system' },
+  { id: 'nextKeyboardJapanese', keys: ['ZenkakuHankaku'], run: nextKeyboard, when: severalKeyboards },   // 半角/全角 (#675); not listed: only Japanese keyboards have it
   { id: 'clipboard', keys: ['Meta+V'], run: quickClipboard, when: clipboardKeyIsOurs, label: 'shell.shortcuts.clipboard', group: 'system' },
   { id: 'clipboardFull', keys: ['Meta+Shift+V'], run: fullClipboard, label: 'shell.shortcuts.clipboardFull', group: 'system' },
   { id: 'emoji', keys: ['Meta+.', 'Meta+Ctrl+Space'], run: toggleEmojiPanel, label: 'shell.shortcuts.emoji', group: 'system' },

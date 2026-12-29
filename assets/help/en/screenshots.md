@@ -22,7 +22,8 @@ Screenshots and screen recording.
 - **Options** in the toolbar: where it is saved (Desktop, Documents, Pictures, Clipboard, Mail, the
   markup editor or another folder), a 5 or 10 second timer, the microphone for recordings, the
   floating thumbnail, remembering the last selection (it comes back with handles to adjust it;
-  Enter takes it), the mouse pointer in recordings, and your recent captures.
+  Enter takes it), the mouse pointer in recordings, and your recent captures. **Settings…** there has which microphone
+  records and what the **Print Screen** key does.
 - By default the screenshot goes to `~/Pictures/Screenshots`, and a **thumbnail** shows in the
   corner for a few seconds: click it to open the **editor** and add arrows, boxes, text or blur.
 - **Record the screen:** to MP4, with the microphone if you want. ❖⇧5 stops it.

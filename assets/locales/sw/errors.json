@@ -1181,5 +1181,6 @@
   "macwifi.nothingChanged": "Hakuna kingine kilichobadilika",
   "macwifi.notHere": "Hili linaweza kufanywa kwenye kompyuta hii pekee, kwa kibodi au kipanya chake",
   "macwifi.watched": "Hili haliwezi kufanywa mtu akiwa ameunganishwa na kompyuta hii kutoka nyingine au skrini yake ikishirikiwa. Maliza hilo kisha ujaribu tena",
-  "macwifi.conflict": "Kusakinisha kiendeshi kungeondoa programu nyingine, hivyo hakuna kilichosakinishwa"
+  "macwifi.conflict": "Kusakinisha kiendeshi kungeondoa programu nyingine, hivyo hakuna kilichosakinishwa",
+  "install.appleEfiNotAcknowledged": "Touch Bar, kamera na kihisi mwanga cha kompyuta hii huanza kwa faili zilizo kwenye kigawanyo cha EFI cha diski yake yenyewe. Rudi kwenye Diski, soma onyo na uliwekee alama ili uendelee. Hakuna kilichobadilishwa"
 }

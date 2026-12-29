@@ -57,7 +57,9 @@ Passwords can keep the vault in a standard `.kdbx` file, in the folder you choos
 - **A disk that isn't connected** is said, and your changes wait here, encrypted.
 - **No other LordOS app can touch the file,** and Flatpak apps can't open the folder it is in, so one that synchronises it leaves it out. A folder for the vault alone is best. Other Linux programs that you run can read or delete it, as any file of yours; without your password they can't open it.
 
-New files are KDBX 4.1 with AES-256 and Argon2id. In our tests another password manager's command-line tool opened them, changed them and saved them; no program's window, no phone app and no real security key has been tried yet.
+New files are KDBX 4.1 with AES-256 and Argon2id. In our tests four other programs and libraries opened them, changed them and saved them. No phone app and no real security key has been tried yet.
+
+**A file you already have stays as it is** (0.8.10.6, in development). It keeps its version, its encryption and what other programs put in it; changing one thing in an item leaves the rest untouched, two-factor codes included. In 0.8.10.5 any change to an item could leave its code in a form that some programs don't show; 0.8.10.6 puts it back by itself. [What works with each program, and what doesn't](https://github.com/lordbasex/LordOS/blob/main/docs/PASSWORDS-COMPAT.md).
 
 Mail's private keys stay in a small vault of LordOS's own, so they aren't in the `.kdbx`: if you take only that file to another computer, export those keys apart.
 
@@ -106,7 +108,7 @@ Since 0.8.10, most of LordOS's password fields are *secret fields*: what you typ
 - **Real security keys haven't been tested.** The FIDO2 path was tested only against a software authenticator. Keys that verify only with a built-in fingerprint reader, and the newer PIN protocol 2, aren't supported.
 - **The Secret Service is minimal:** one collection, no per-app access rules, no delete prompts.
 - **The large Argon2 work area can't be locked in memory** under Debian's default limit; it is excluded from dumps and wiped after each use.
-- **Some KDBX variants aren't supported** (Twofish and Argon2 version 0x10).
+- **Some KDBX variants aren't supported:** Argon2 version 0x10, the older `.kdb` format, and files that need a security key set up by another password manager. Twofish works from 0.8.10.6, in development.
 
 ## Read the source
 

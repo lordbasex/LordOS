@@ -43,6 +43,7 @@ typedef struct {
     uint8_t comp[32], ring[32];
     int main, has_ring;
     int rec_new;                                /* there is a recovery key the person hasn't said they kept */
+    int to4;                                    /* for change_keys: from 3.1 to 4.1 as well */
     KWays w;
     char *labels;                               /* {"<8 bytes of the way's salt, hex>":{"l":label,"c":created}} */
 } Opens;
@@ -353,6 +354,8 @@ static int opens_read(Kd *k, const KdbxDoc *d, const uint8_t comp[32], int main,
         if (!(flags & OR_LOST) && memcmp(c, comp, 32)) flags |= OR_STALE;
         sm_wipe(c, sizeof c);
     }
+    /* a 3.1 file has no place for them: another program made it from ours */
+    if (o->has_ring && d->major == 3) { o->has_ring = 0; flags = OR_LOST; }
     if (f != sm_failures()) { opens_free(o); return -1; }
     *out = o;
     return flags;
@@ -834,15 +837,15 @@ static int take_doc(Vault *v, KdbxDoc *nd, const uint8_t comp[32], int main, Bas
     return 0;
 }
 
-/* keys to try: the password's own, and what each way that opens leads to */
-typedef struct { uint8_t c[4][32]; int n, ring; } Tries;
-static void try_add(Tries *t, const uint8_t c[32]) {
+/* keys to try: the password's own, and what each way that opens leads to. m: what it is made from (KM_), -1 for a way's */
+typedef struct { uint8_t c[4][32]; int m[4], n, ring; } Tries;
+static void try_add(Tries *t, const uint8_t c[32], int m) {
     for (int i = 0; i < t->n; i++) if (!memcmp(t->c[i], c, 32)) return;
-    if (t->n < 4) memcpy(t->c[t->n++], c, 32);
+    if (t->n < 4) { memcpy(t->c[t->n], c, 32); t->m[t->n++] = m; }
 }
 static void try_ways(Tries *t, const KWays *w, int type, const uint8_t secret[32]) {
     uint8_t ring[32], c[32];
-    for (int i = 0; i < w->n; i++) if (w->w[i].type == type && !kways_open(w, i, secret, ring)) { t->ring = 1; if (!kways_file_key(w, ring, c)) try_add(t, c); }
+    for (int i = 0; i < w->n; i++) if (w->w[i].type == type && !kways_open(w, i, secret, ring)) { t->ring = 1; if (!kways_file_key(w, ring, c)) try_add(t, c, -1); }
     sm_wipe(ring, sizeof ring);
     sm_wipe(c, sizeof c);
 }
@@ -858,21 +861,23 @@ static int composite(int main, const VFactors *f, uint8_t c[32], char *err, size
     return r;
 }
 
-static int tries_of(Tries *t, const KWays *w, int type, const VFactors *f, int *main) {
+/* Nothing typed is no password or an empty one: programs let people make a file with one, and with a key file it isn't the same
+ * key as the key file alone. Only here, to open: composite() asks for a password to be set as the vault's. */
+static int tries_of(Tries *t, const KWays *w, int type, const VFactors *f) {
     uint8_t c[32], s[32];
     char e[64];
+    VFactors blank = *f;
     memset(t, 0, sizeof *t);
-    *main = -1;
+    if (!f->password) blank.password = "";
     if (!type) type = f->fido ? VS_FIDO2 : f->recovery ? VS_RECOVERY : f->keyfile ? (f->password ? VS_PASSKEY : VS_KEYFILE) : VS_PASSWORD;
     if (type == VS_FIDO2 && f->fido) try_ways(t, w, KW_FIDO2, f->fido);
     if (type == VS_KEYFILE && f->keyfile) try_ways(t, w, KW_KEYFILE, f->keyfile);
     if (type == VS_RECOVERY && !vf_recovery_secret(f->recovery, s)) try_ways(t, w, KW_RECOVERY, s);
     int m = type == VS_PASSWORD ? KM_PASSWORD : type == VS_PASSKEY ? KM_BOTH : type == VS_KEYFILE ? KM_KEYFILE : type == VS_RECOVERY ? KM_RECOVERY : -1;
-    int direct = -1;
-    if (m >= 0 && !composite(m, f, c, e, sizeof e)) { int n = t->n; try_add(t, c); if (t->n > n) direct = n; }
+    if (m >= 0 && !composite(m, &blank, c, e, sizeof e)) try_add(t, c, m);
+    if (m == KM_KEYFILE && !composite(KM_BOTH, &blank, c, e, sizeof e)) try_add(t, c, KM_BOTH);
     sm_wipe(c, sizeof c);
     sm_wipe(s, sizeof s);
-    *main = direct >= 0 ? m | direct << 8 : -1;
     return t->n ? 0 : -1;
 }
 
@@ -882,11 +887,10 @@ static const char *code(const char *e) {                 /* kdbx.c's words, as t
 
 /* opens these bytes with whatever the factors lead to. main: what the file's key is made from, when that is what opened it */
 static int open_with(KdbxDoc *d, const uint8_t *f, size_t n, const Tries *t, uint8_t comp[32], int *main, char *err, size_t errn) {
-    int direct = *main >= 0 ? *main >> 8 : -1, m = *main & 0xff;
     char e[64] = "bad-key";
     *main = -1;
     for (int i = 0; i < t->n; i++) {
-        if (!kdbxw_open(d, f, n, t->c[i], e, sizeof e)) { memcpy(comp, t->c[i], 32); if (i == direct) *main = m; return 0; }
+        if (!kdbxw_open(d, f, n, t->c[i], e, sizeof e)) { memcpy(comp, t->c[i], 32); *main = t->m[i]; return 0; }
         if (strcmp(e, "bad-password")) break;
     }
     /* a way of ours opened, and the file refuses the key it keeps: the password was changed by another program */
@@ -1415,6 +1419,21 @@ static void forget_old(Kd *k, char (*pn)[80], int np) {
     if (!atoi(p + 7)) unlinkat(vault_dirfd, own_path(k->id, "forget", f, sizeof f), 0);      /* confirmed: only the version of now is left, so it was for all of them */
 }
 
+/* The date the file's key was last changed ("MasterKeyChanged": other programs tell from it when it is time for a new one). It goes
+ * with the key: only when what opens the file is another password or key file. *was: the text of before, for key_date_back.
+ * -1: no memory, and nothing changed. */
+static int key_date(Kd *k, const Opens *want, char **was) {
+    XNode *m = kdbxw_meta(&k->d);
+    if (!m || vc_equal(want->comp, k->o->comp, 32)) return 0;
+    if (!(*was = sm_strdup(xml_text(xml_child(m, "MasterKeyChanged"))))) return -1;
+    return kdbxw_time_set(m, "MasterKeyChanged", now_s());
+}
+static void key_date_back(Kd *k, char **was) {
+    if (*was && **was) kdbxw_child_set(kdbxw_meta(&k->d), "MasterKeyChanged", *was);
+    sm_free(*was);
+    *was = NULL;
+}
+
 /* THE way a vault's keys change (docs/PASSWORDS-KDBX.md 4.3): a password, a way added or taken off, a new recovery key, the
  * ways put right after another program changed the password. want: how it is to open; taken, whatever happens.
  *   The new file is written beside the vault, read from the disk and opened with the new state, and only then takes its
@@ -1425,13 +1444,16 @@ static int change_keys(Vault *v, Opens *want, int forget, const KWKeep *p, int n
     Kd *k = v->k;
     uint8_t *b = NULL, *disk = NULL, sum[32], got[32];
     size_t n = 0, dn = 0;
-    int fd = -1, h, done = 0;
-    char rep[256];
+    int fd = -1, h, done = 0, v3 = -1;
+    char rep[256], *dated = NULL;
     snprintf(err, errn, "%s", k->ro ? "read-only" : "waiting");
     if (k->ro || k->waiting || k->dirty) goto out;
     if (k->behind && refresh(v, err, errn)) goto out;
     if (k->dirty && (kd_save(v), k->waiting || k->dirty)) { snprintf(err, errn, "waiting"); goto out; }
     if (forget && forget_mark(k)) { snprintf(err, errn, "io"); goto out; }
+    if (key_date(k, want, &dated)) { snprintf(err, errn, "memory"); goto out; }
+    if (want->to4 && k->d.major == 3) { v3 = k->d.minor; kdbxw_to4(&k->d); }
+    want->to4 = 0;
     if (doc_write(k, want, &b, &n, err, errn)) goto out;
     h = hand("stage", 0, 0, b, n, &fd, err, errn);
     if (h > 0) goto changed;
@@ -1483,10 +1505,15 @@ static int change_keys(Vault *v, Opens *want, int forget, const KWKeep *p, int n
     done = 1;
     goto out;
 changed:                                                 /* by another program, right now: that goes first */
+    key_date_back(k, &dated);
+    if (v3 >= 0) { k->d.major = 3; k->d.minor = v3; v3 = -1; }
     if (fd >= 0) { char e[64]; if (!absorb(v, fd, e, sizeof e)) vault_event("outside", V_MAIN); else vault_event("place", V_MAIN); }
     if (k->dirty && !k->waiting) kd_save(v);                 /* it had written over something of ours: in the file again */
     snprintf(err, errn, "changed-now");
 out:
+    if (!done) key_date_back(k, &dated);
+    if (!done && v3 >= 0) { k->d.major = 3; k->d.minor = v3; }
+    sm_free(dated);
     if (!done && forget && !k->maybe) forget_due(k);     /* it takes the mark away: nothing changed */
     sm_free(b);
     free(disk);
@@ -1503,7 +1530,7 @@ out:
 static int renew(Vault *v) {
     Kd *k = v->k;
     char err[64];
-    if (!k->lost_ways) return 0;
+    if (!k->lost_ways || k->d.major == 3) return 0;
     Opens *o = opens_dup(k->o);
     if (!o) return -1;
     if (kways_new(&o->w, o->ring, o->comp)) { opens_free(o); return -1; }
@@ -1620,7 +1647,7 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
     where_vault(wid);
     ways_of_file(armed == VA_OPEN ? "" : wid, b, n, &w, &saved_main);
     if (armed == VA_OPEN) saved_main = KM_PASSWORD;
-    tries_of(&t, &w, type, f, &main);
+    tries_of(&t, &w, type, f);
     r = open_with(&nd, b, n, &t, comp, &main, err, errn);
     sm_wipe(&t, sizeof t);
     if (r) { free(b); return -1; }
@@ -1833,7 +1860,7 @@ const uint8_t *kd_att(Vault *v, const VAtt *a, size_t *len) {
     return v->k->d.bins[b].data ? v->k->d.bins[b].data : (const uint8_t *)"";
 }
 int kd_att_add(Vault *v, VEntry *e, VAtt *a, const uint8_t *data, size_t len) {
-    if (v->k->ro) return -1;
+    if (v->k->ro || kmap_fit_att(e, (int)(a - e->att)) < 0) return -1;      /* beside one with its name, not in its place */
     int b = kdbxw_bin(&v->k->d, data, len, 1);
     if (b < 0) return -1;
     kmap_set_bin(a, e->id, data, len, b);
@@ -2095,10 +2122,10 @@ static void since_add(const uint8_t salt[32]) { if (nsince < 64) memcpy(since[ns
 static int proves(const KWays *all, int type, const VFactors *f, const uint8_t comp[32]) {
     KWays w = *all;
     Tries t;
-    int main, ok = 0;
+    int ok = 0;
     w.n = 0;
     for (int i = 0; i < all->n; i++) if (!is_since(all->w[i].salt)) w.w[w.n++] = all->w[i];
-    tries_of(&t, &w, type, f, &main);
+    tries_of(&t, &w, type, f);
     for (int i = 0; i < t.n; i++) ok |= vc_equal(t.c[i], comp, 32);
     sm_wipe(&t, sizeof t);
     return ok;
@@ -2192,6 +2219,9 @@ void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFa
     KWKeep *g = sm_alloc(sizeof *g * (KWAYS_MAX + 2));
     Opens *o = opens_dup(k->o);
     if (!g || !o) goto no;
+    snprintf(err, sizeof err, "old-format");             /* every one of these leaves a recovery key or a way in the file */
+    if (k->d.major == 3) goto no;
+    snprintf(err, sizeof err, "memory");
     if (!proved(k, !strcmp(op, "password-change") ? old : NULL, err, sizeof err)) goto no;
     snprintf(err, sizeof err, "ways-renew");
     if (add && k->stale) goto no;                        /* it would go under the ring key of before (renew) */
@@ -2505,7 +2535,7 @@ static void rekey(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
     uint8_t *b = read_all(fd, &n);
     close(fd);
     int r = -1;
-    if (b && kdbx) { ways_of_file(k->id, b, n, &w, &old); tries_of(&t, &w, type, f, &main); r = open_with(&nd, b, n, &t, comp, &main, err, sizeof err); sm_wipe(&t, sizeof t); }
+    if (b && kdbx) { ways_of_file(k->id, b, n, &w, &old); tries_of(&t, &w, type, f); r = open_with(&nd, b, n, &t, comp, &main, err, sizeof err); sm_wipe(&t, sizeof t); }
     free(b);
     if (r) { reply_err(c, id, err); return; }
     /* the file opens with the key it had: nothing to type again, and it isn't a way to prove who is there */
@@ -2533,8 +2563,8 @@ static void rekey(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
 static void prove(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
     if (!proves(&v->k->o->w, type, f, v->k->o->comp)) {
         Tries t;                                         /* a key added here is right, and doesn't count: it is said */
-        int main, mine = 0;
-        tries_of(&t, &v->k->o->w, type, f, &main);
+        int mine = 0;
+        tries_of(&t, &v->k->o->w, type, f);
         for (int i = 0; i < t.n; i++) mine |= vc_equal(t.c[i], v->k->o->comp, 32);
         sm_wipe(&t, sizeof t);
         reply_err(c, id, mine ? "new-key" : "bad-key");
@@ -2562,7 +2592,7 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
     Kd *k = v->k;
     if (v != &vaults[V_MAIN]) return 0;
     if (!strcmp(op, "prepare")) { op_prepare(c, id, j, v); return 1; }
-    static const char *const mine[] = { "place-move", "place-join", "place-back", "old-delete", "merge-list", "merge-choose", "place-again", "vault-kdf", "place-accept", "recovery-seen", NULL };
+    static const char *const mine[] = { "place-move", "place-join", "place-back", "old-delete", "merge-list", "merge-choose", "place-again", "vault-kdf", "vault-to4", "place-accept", "recovery-seen", NULL };
     int m = 0;
     for (int i = 0; mine[i]; i++) m |= !strcmp(op, mine[i]);
     if (!m) return 0;
@@ -2590,6 +2620,7 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
         char l[16] = "";
         vj_getsbuf(j, 0, "level", l, sizeof l);
         if (k->ro || k->waiting || k->stale) { reply_err(c, id, k->ro ? "read-only" : k->waiting ? "waiting" : "ways-renew"); return 1; }
+        if (k->d.major == 3) { reply_err(c, id, "old-format"); return 1; }      /* it only has the method it uses */
         KdbxKdf was = k->d.kdf;
         uint8_t *x = k->d.kdfx;
         size_t xn = k->d.kdfxlen;
@@ -2602,6 +2633,15 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
         if (!o) snprintf(err, sizeof err, "memory");
         if (r && k->d.kdfx == NULL) { k->d.kdf = was; k->d.kdfx = x; k->d.kdfxlen = xn; } else sm_free(x);
         ready_start(k);
+        slots_now(v);
+        if (r) reply_err(c, id, err); else reply_ok(c, id);
+    } else if (!strcmp(op, "vault-to4")) {               /* from 3.1: the person asked for it, and older programs won't open it any more */
+        if (k->d.major != 3) { reply_ok(c, id); return 1; }
+        if (k->ro || k->waiting) { reply_err(c, id, k->ro ? "read-only" : "waiting"); return 1; }
+        Opens *o = opens_dup(k->o);
+        snprintf(err, sizeof err, "memory");
+        if (o) o->to4 = 1;
+        int r = o ? change_keys(v, o, 0, NULL, 0, err, sizeof err) : -1;
         slots_now(v);
         if (r) reply_err(c, id, err); else reply_ok(c, id);
     } else if (!strcmp(op, "merge-list")) {
@@ -2713,7 +2753,7 @@ void kd_status(VjB *b, Vault *v) {
     if (k->mail_bad) vb_kb(b, "mailkeysBad", 1);
     if (k->mail_lost) vb_kb(b, "mailkeysLost", 1);
     if (k->unseen) vb_kb(b, "unseen", 1);
-    if (k->d.notes & KDBXW_WAS_V3) vb_kb(b, "wasV3", 1);
+    if (k->d.major == 3) vb_kb(b, "v3", 1);
     if (k->ncf) vb_ki(b, "conflicts", k->ncf);
     vb_key(b, "kdf");
     vb_open(b, '{');

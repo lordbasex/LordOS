@@ -1181,5 +1181,6 @@
   "macwifi.nothingChanged": "Nada mais mudou",
   "macwifi.notHere": "Isto só pode ser feito neste computador, com o teclado ou o mouse dele",
   "macwifi.watched": "Isto não pode ser feito enquanto alguém estiver conectado a este computador a partir de outro ou a tela dele estiver sendo compartilhada. Encerre isso e tente de novo",
-  "macwifi.conflict": "Instalar o driver removeria outros programas, por isso nada foi instalado"
+  "macwifi.conflict": "Instalar o driver removeria outros programas, por isso nada foi instalado",
+  "install.appleEfiNotAcknowledged": "A Touch Bar, a câmera e o sensor de luz deste computador iniciam com arquivos da partição EFI do próprio disco dele. Volte a Disco, leia o aviso e marque-o para continuar. Nada foi alterado"
 }

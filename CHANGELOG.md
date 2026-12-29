@@ -61,6 +61,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   in use lacks a driver that LordOS builds, the newest kernel that has it stays as well. In a small `/boot` of its own that wouldn't have
   room for the next version even without the older ones, the previous one goes too. Removing `linux-headers-amd64` takes the kernels'
   headers with it. Test: `build/pkg-test`.
+- **半角/全角 on a Japanese keyboard switches the input source (#675)**, as ⌃⌥Space does, over LordOS's apps and Linux ones, with two
+  or more input sources. Not tried on a real Japanese keyboard yet.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
   open files 0.3 s after any program opens or closes one, and every 3 s while it is in use, a video call for example. It did so on the thread that
   draws: 26 ms each time on a fast desktop with some 800 processes. It has a thread of its own now; what the indicator shows is the
@@ -78,6 +80,36 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - If QEMU never begins the snapshot, the machine goes on as it was.
   - The Snapshots window and `machines snapshot` say which of these happened, in every language.
   - A running machine's first snapshot taken from the terminal now keeps the machine's settings with it.
+
+- **Passwords: changing one thing in an item leaves the rest of it as another program left it.** In 0.8.10.5, with the vault in a
+  `.kdbx` made or used by another program, any change to an item wrote all of its fields again: a two-factor code kept in the other
+  program's own form (or a Steam code) went to a form it doesn't show, fields with nothing in them disappeared, and
+  the extra websites were renumbered. Now only what you change is written, and a new code is written in the form the old one had.
+  - **What 0.8.10.5 moved goes back by itself,** the next time the vault is saved. A code that you changed since isn't touched.
+  - *Only 0.8.10.5 did this, and only with a vault in a `.kdbx`.* Tests: `build/kdbxmap-test`.
+- **Passwords: two attachments with the same name in one item.** With the vault in a `.kdbx`, adding a file with the name of one that
+  was there put it in its place. Now it goes beside it, as "scan (2).png". What 0.8.10.5 replaced is still in the file, in the
+  item's history, as long as that version is kept. Tests: `build/vkdbx-test same-name`.
+- **Passwords: a two-factor code left empty stays empty.** With the vault in a `.kdbx` it became the address of a code with no
+  secret. Tests: `build/kdbxmap-test`.
+- **Passwords: a `.kdbx` where an item has the same field name twice,** which the format doesn't foresee, shows each with its own value,
+  and changes or deletes the one you chose. Tests: `build/kdbxmap-test`, `build/kdbxmap-fuzz`.
+- **Passwords: a file in the 3.1 format stays in it.** 0.8.10.5 saved it as 4.1 without saying so, and programs that only know 3.1 stopped
+  opening it. A security key, a recovery key or another password need 4: Settings → Vault file offers to convert it, and asks first. A
+  4.0 file stays 4.0. Tests: `build/kdbxw-test`, `build/vkdbx-test v3`.
+- **Passwords: a `.kdbx` with a key file and an empty password opens,** which isn't the same as one with only the key file. In the vault
+  since 0.8.10.5, and when importing since 0.8.0. Tests: `build/vkdbx-test blank`, `build/import-test`.
+- **Passwords: a `.kdbx` keeps attachments that no item uses,** and says when its key last changed: 0.8.10.5 wrote that date only when it
+  made the file, so a program set to ask for a new password every so often counted from then. Tests: `build/kdbxw-test`, `build/kdbxmerge-test`,
+  `build/vkdbx-test`.
+
+### Added
+
+- **Passwords opens files encrypted with Twofish,** as the vault or to import, and keeps them so. LordOS doesn't make new ones. The code is
+  ours, from the published specification, and looks nothing up in memory by a secret (`server/src/vault/twofish.c`; `build/twofish-test`, against the authors'
+  vectors).
+- **What works with each program, and what doesn't:** `docs/PASSWORDS-COMPAT.md`, from trying them. It has the design, not built, for security keys that
+  another password manager sets up.
 
 ### In development
 
@@ -102,6 +134,44 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Installing LordOS on the disk takes the driver along.
   - *Not tried on a real computer of the list yet.* Tests: `build/macwifi-test` (112 models), `build/macwifi-act-test`,
     `build/macwifi-carry-test`, `tests/macwifi_model_test.mjs`, `tests/mac_wifi_scene`. See docs/PACKAGES.md.
+- **Each app's microphone and camera, chosen in its Settings window.** Voice Recorder had one; Camera, Screenshots and LordOS Studio
+  have one too now, all with the same piece (`sdk/sourcepicker.jsx`, its rules in `sdk/sourcemodel.js`), and Personal Voice shows it in
+  its sheet. The first entry is the automatic one and says what it is now: "The system's (now: …)", "Automatic (now: …)".
+  - **A live level** under the microphone, to see that it hears you. It listens only while that window is on screen and only when the
+    app has the microphone permission; nothing is recorded. It is shared with Settings → Sound: one window shows it at a time.
+  - **Camera:** its videos are recorded with the microphone you choose; until now they always used the system's. The camera is chosen
+    there as well, with its picture; the window keeps its name and a gear.
+  - **Screenshots:** a new Settings window with the microphone and the Print Screen key. The toolbar's Options menu is shorter: it keeps
+    "Record with the microphone" on or off, and the lists moved to Settings….
+  - **LordOS Studio:** the camera and "Every app" moved to its Settings window; the effects stay where they were.
+  - **An unplugged one stays chosen:** the list says "(not connected)", the window says what is used meanwhile, and it comes back by
+    itself.
+  - **An AI agent changes none of it**, at any level of Hands: not which microphone or camera, nor turning on "Record with the
+    microphone" or the camera for every app. The controls are out of its reach and the change is refused where it is saved
+    (`capturePatch`, `sdk/handsdeny.js`). Turning one off is let through.
+  - **Fixed:** with the chosen microphone unplugged, choosing "The system's" in Voice Recorder wasn't saved, and the old one came back
+    (0.8.10.5). Screenshots had no way back to the system's microphone. Camera remembered `/dev/videoN`, which can be another camera
+    after a restart: it keeps the camera itself now, and the old choice is carried over (settings migration 14).
+  - **Fixed, underneath:** turning the level off and on again very quickly could leave a second listening stream open with nothing on
+    screen saying so. `lord.media.audioRecord` and `screenRecord` passed the microphone's name on unchecked; the three recordings now
+    take only a microphone that is connected, never what the computer plays (`snd_mic_source`). Forbidding LordOS's apps
+    the microphone in the firewall ends a level that is showing, as it already ended a recording.
+  - For developers: `lord.media.cameraRecord` takes `source`, `lord.sound.meter` takes the app it is for, and the SDK's `sound.meter` is
+    replaced by `useMicLevel`. Tests: `build/mic-source-test`, `tests/mic_source_headless.sh` (a pretend sound server),
+    `tests/source_model_test.mjs`, `tests/source_settings_scene.mjs`, `tests/hands_deny_test.mjs`. Not tried yet with real microphones
+    and cameras.
+- **The installer warns before it turns off the Touch Bar and the camera of four laptops.** On MacBookPro13,2, 13,3, 14,2 and 14,3 the Touch
+  Bar (with Escape and F1 to F12), the camera and the light sensor start from files on the disk's EFI partition. "Erase the disk" deleted it
+  without a word, and they stopped working until the system the computer came with was installed again and started once.
+  - **In the installer:** a warning says what stops, how to get it back and how to avoid it, with a button to "Beside what is there" when the disk
+    has room, and how to make room when it doesn't. Going on needs a tick of its own. In Advanced it shows only when that partition would be deleted
+    or formatted. In every language.
+  - **On another disk** (a USB one, or one with no EFI partition) it asks too, but says that those files are on the computer's own disk and that this
+    one isn't expected to hold them.
+  - **The root side checks it too** (`install.appleEfiNotAcknowledged`): without that acknowledgement nothing is written.
+  - **Unattended installs** on those laptops need `erase_apple_efi = yes` (docs/UNATTENDED.md); without it they stop and say why.
+  - Installing beside another system asks for nothing new, and any other computer installs exactly as before.
+  - Not tested on a real one of these laptops yet: tests with a made-up computer name, also in a virtual machine (docs/ISO.md).
 - **Backups: several jobs, each with several disks (#200; stage 1 of docs/BACKUP-JOBS.md).** In development for 0.8.10.6.
   - A **job** says what is copied: your whole home folder, or the folders and files of it you choose. *Personal* is the one you had: same disk,
     same schedule, same folder, and nothing is copied again. Up to 16.

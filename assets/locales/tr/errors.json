@@ -1181,5 +1181,6 @@
   "macwifi.nothingChanged": "Başka hiçbir şey değişmedi",
   "macwifi.notHere": "Bu yalnızca bu bilgisayarın başında, kendi klavyesi veya faresiyle yapılabilir",
   "macwifi.watched": "Biri bu bilgisayara başka bir bilgisayardan bağlıyken veya ekranı paylaşılırken bu yapılamaz. Bunu sonlandırıp yeniden deneyin",
-  "macwifi.conflict": "Sürücüyü yüklemek başka programları kaldıracaktı, bu yüzden hiçbir şey yüklenmedi"
+  "macwifi.conflict": "Sürücüyü yüklemek başka programları kaldıracaktı, bu yüzden hiçbir şey yüklenmedi",
+  "install.appleEfiNotAcknowledged": "Bu bilgisayarın Touch Bar’ı, kamerası ve ışık sensörü kendi diskinin EFI bölümündeki dosyalarla başlar. Disk adımına dönün, uyarıyı okuyun ve devam etmek için işaretleyin. Hiçbir şey değiştirilmedi"
 }

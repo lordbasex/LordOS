@@ -78,7 +78,7 @@ MEDIA_SRC := src/media/cubebg.c src/media/mstudio.c src/media/mstudiohub.c src/m
 SEC_SRC := src/sec/capgate.c src/sec/json.c src/sec/sign.c src/sec/pkgstate.c src/sec/perms.c src/sec/cgroup.c src/sec/sandbox.c src/sec/brokersrv.c src/sec/brokercam.c src/sec/brokerkr.c src/sec/brokermail.c src/sec/restrict.c src/sec/appid.c src/sec/pwguard.c src/sec/alsacap.c src/sec/codesig.c src/sec/pkgapp.c src/sec/statusitem.c src/sec/brokerclip.c src/sec/brokerspell.c src/sec/brokervoice.c
 # App mode: lord-server --app <id> runs an .lpk app as an isolated Wayland client (src/app)
 APP_SRC := src/app/appclient.c src/app/appspawn.c src/app/companion.c src/app/probe.c src/ui/js_broker.c src/ui/js_brokercam.c src/ui/js_brokermail.c src/ui/js_brokerspell.c src/ui/js_brokervoice.c src/app/apphost_bc.c
-SRC := src/users/verify_limit.c src/secret/secfield.c src/secret/secuse.c src/secret/seccheck.c src/secret/secuse_app.c src/secret/secstrength.c src/secret/seckeep.c src/secret/secvault.c src/ui/js_secsrc.c src/sec/brokersecret.c src/ui/js_brokersecret.c src/ui/js_secfield.c src/hw/wallpaper_admin.c src/hw/wallpaper_find.c src/hw/studio_bg_admin.c src/hw/studio_bg_find.c src/hw/mok_admin.c src/hw/wallpaper_image.c src/main.c src/fpipe.c src/kms.c src/gpu/gpu.c src/gpu/gscissor.c src/input.c src/canvas.c src/par.c src/wdog.c src/nofile.c src/wl/wlfds.c src/admin.c src/install/install.c src/install/freepart.c src/install/freespace.c src/install/manual.c src/install/manualpart.c src/apps.c src/fpak.c src/fpakrun.c src/fpakas.c src/fpspawn.c src/fpspawner.c src/fplend.c src/fpfolders.c src/fplent.c src/ui/js_flatpak.c src/ui/js_android.c src/iconfind.c src/lpk.c src/fsops.c src/fsasync.c src/fswatch.c src/bgsave.c src/startwarm.c src/remote/mirror.c src/remote/share.c src/remote/sharewire.c src/remote/sharegrant.c src/remote/sgrant_admin.c src/ui/js_share.c src/remote/remote_admin.c src/remote/ipnet.c src/remote/rtcwire.c src/remote/ssh_admin.c src/remote/ssh_root.c src/users/users_admin.c src/users/admin_rescue.c src/users/admingroups.c src/users/homedirs.c src/keyboard.c src/keylag.c src/ime.c src/imelearn.c src/wl/wl.c src/wl/wlreclaim.c src/wl/rcplan.c src/wl/syncobj.c src/wl/keygrab.c src/wl/kbinhibit.c src/wl/timing.c src/wl/xdgact.c src/wl/urilist.c src/wl/dndgate.c src/droid/droidshare.c src/droid/droidagent.c src/droid/pads.c src/wl/secctx.c src/wl/x11wire.c src/wl/xwm.c src/wl/xwscale.c src/wl/xauth.c src/wl/xwayland.c src/wl/drmlease.c src/wl/drmlcore.c src/osk.c \
+SRC := src/users/verify_limit.c src/secret/secfield.c src/secret/secuse.c src/secret/seccheck.c src/secret/secuse_app.c src/secret/secstrength.c src/secret/seckeep.c src/secret/secvault.c src/ui/js_secsrc.c src/sec/brokersecret.c src/ui/js_brokersecret.c src/ui/js_secfield.c src/hw/wallpaper_admin.c src/hw/wallpaper_find.c src/hw/studio_bg_admin.c src/hw/studio_bg_find.c src/hw/mok_admin.c src/hw/wallpaper_image.c src/main.c src/fpipe.c src/kms.c src/gpu/gpu.c src/gpu/gscissor.c src/input.c src/canvas.c src/par.c src/wdog.c src/nofile.c src/wl/wlfds.c src/admin.c src/install/install.c src/install/t1mac.c src/install/freepart.c src/install/freespace.c src/install/manual.c src/install/manualpart.c src/apps.c src/fpak.c src/fpakrun.c src/fpakas.c src/fpspawn.c src/fpspawner.c src/fplend.c src/fpfolders.c src/fplent.c src/ui/js_flatpak.c src/ui/js_android.c src/iconfind.c src/lpk.c src/fsops.c src/fsasync.c src/fswatch.c src/bgsave.c src/startwarm.c src/remote/mirror.c src/remote/share.c src/remote/sharewire.c src/remote/sharegrant.c src/remote/sgrant_admin.c src/ui/js_share.c src/remote/remote_admin.c src/remote/ipnet.c src/remote/rtcwire.c src/remote/ssh_admin.c src/remote/ssh_root.c src/users/users_admin.c src/users/admin_rescue.c src/users/admingroups.c src/users/homedirs.c src/keyboard.c src/keylag.c src/ime.c src/imelearn.c src/wl/wl.c src/wl/wlreclaim.c src/wl/rcplan.c src/wl/syncobj.c src/wl/keygrab.c src/wl/kbinhibit.c src/wl/timing.c src/wl/xdgact.c src/wl/urilist.c src/wl/dndgate.c src/droid/droidshare.c src/droid/droidagent.c src/droid/pads.c src/wl/secctx.c src/wl/x11wire.c src/wl/xwm.c src/wl/xwscale.c src/wl/xauth.c src/wl/xwayland.c src/wl/drmlease.c src/wl/drmlcore.c src/osk.c \
        src/ui/wave.c src/sound/spectrum.c src/ui/node.c src/ui/style.c src/ui/layout.c src/ui/transform.c src/ui/text.c src/ui/image.c \
        src/ui/paint.c src/ui/js.c src/ui/logclean.c src/ui/js_sys.c src/ui/js_term.c src/ui/js_wasm.c src/wasm/wasm.c src/wasm/wasm_run.c src/ui/js_sound.c src/ui/js_net.c src/sound/snd.c src/sound/sndcard.c src/sound/pulse.c src/ui/otf.c src/ui/fonts.c \
        src/ui/unicode.c src/ui/bidi.c src/ui/shape.c src/ui/shape_indic.c src/ui/shape_syl.c src/ui/shape_khmer.c src/ui/shape_myanmar.c src/ui/shape_use.c src/ui/thbrk.c src/ui/textlayout.c src/ui/caret.c src/ui/grapheme.c \
@@ -413,8 +413,8 @@ test: build/freespace-test build/install-plan-test
 build/freespace-test: tests/freespace_test.c src/install/freespace.c src/install/freespace.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/freespace_test.c src/install/freespace.c
-INSTALL_DISK_SRC := src/hw/tabletpower.c src/install/freepart.c src/install/freespace.c src/install/manual.c src/install/manualpart.c
-INSTALL_DISK_HDR := src/hw/tabletpower.h src/install/install.h src/install/freepart.h src/install/freespace.h src/install/manual.h src/install/manualpart.h
+INSTALL_DISK_SRC := src/hw/tabletpower.c src/install/t1mac.c src/install/freepart.c src/install/freespace.c src/install/manual.c src/install/manualpart.c
+INSTALL_DISK_HDR := src/hw/tabletpower.h src/install/t1mac.h src/install/install.h src/install/freepart.h src/install/freespace.h src/install/manual.h src/install/manualpart.h
 # Windows, BitLocker, hibernation and dirty NTFS before touching a disk (src/install/winprobe.c, warnings W1-W4):
 # fixed-offset signatures and blkid as root, the rest only through the kernel's read-only probe mount (#122)
 WINPROBE_SRC := src/install/winprobe.c src/disk/diskuse.c src/disk/disk.c
@@ -443,7 +443,7 @@ build/winprobe-test: tests/winprobe_test.c $(WINPROBE_SRC) src/install/winprobe.
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/winprobe_test.c $(WINPROBE_SRC)
 	./$@ || { rm -f $@; exit 1; }
-build/install-plan-test: tests/install_plan_test.c src/install/install.c $(INSTALL_DISK_SRC) src/users/homedirs.c $(INSTALL_DISK_HDR)
+build/install-plan-test: tests/install_plan_test.c tests/fake_dmi.h src/install/install.c $(INSTALL_DISK_SRC) src/users/homedirs.c $(INSTALL_DISK_HDR)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFP_TEST -o $@ tests/install_plan_test.c $(INSTALL_DISK_SRC) src/users/homedirs.c -lcrypt
 # Broadcom's Wi-Fi driver in the new system (install.c mac_wifi_carry), over a made-up live system and disk
@@ -467,7 +467,7 @@ build/manual-test: tests/manual_test.c src/install/manual.c src/install/freespac
 # the unattended install (src/install/autoinstall.c, docs/UNATTENDED.md): lordos-auto.conf's reader and checks
 test: build/autoinstall-test
 AUTOINSTALL_SRC := src/install/autoinstall.c src/install/install.c $(INSTALL_DISK_SRC) src/users/homedirs.c
-build/autoinstall-test: tests/autoinstall_test.c $(AUTOINSTALL_SRC) $(INSTALL_DISK_HDR)
+build/autoinstall-test: tests/autoinstall_test.c tests/fake_dmi.h $(AUTOINSTALL_SRC) $(INSTALL_DISK_HDR)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/autoinstall_test.c src/install/install.c $(INSTALL_DISK_SRC) src/users/homedirs.c -lcrypt
 	./$@ || { rm -f $@; exit 1; }
@@ -1251,6 +1251,14 @@ build/bidi-test: tests/bidi_test.c src/ui/bidi.c src/ui/unicode.c src/ui/graphem
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/bidi_test.c src/ui/bidi.c src/ui/unicode.c src/ui/grapheme.c src/ui/caret.c
 build/sound-test: tests/sound_test.c src/sound/pulse.c src/sound/sndcard.c src/sound/pulse.h src/sound/sndcard.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/sound_test.c src/sound/pulse.c src/sound/sndcard.c
+# which microphone a recording opens (snd_mic_source) and the level meter's stream, against a pretend sound server
+# (tests/pulse_fake.h); build/pulse-fake is that server alone, for tests/mic_source_headless.sh
+MIC_SOURCE_SRC := src/sound/snd.c src/sound/spectrum.c src/sec/capgate.c src/sound/sndcard.c src/sound/pulse.c src/media/maudio.c src/media/mpulse.c
+build/mic-source-test: tests/mic_source_test.c tests/pulse_fake.h $(MIC_SOURCE_SRC) src/sound/snd.h src/sound/pulse.h src/media/media_int.h src/media/mpulse.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/mic_source_test.c $(MIC_SOURCE_SRC) -lm
+build/pulse-fake: tests/pulse_fake.c tests/pulse_fake.h src/sound/pulse.c src/sound/pulse.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/pulse_fake.c src/sound/pulse.c
+test: build/mic-source-test build/pulse-fake
 build/sound-cli: tests/sound_cli.c src/sound/snd.c src/sound/spectrum.c src/sec/capgate.c src/sound/sndcard.c src/sound/pulse.c src/sound/snd.h src/sound/pulse.h src/sound/sndcard.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/sound_cli.c src/sound/snd.c src/sound/spectrum.c src/sec/capgate.c src/sound/sndcard.c src/sound/pulse.c -lm
 NET_SRC := src/net/nl.c src/net/crypto.c src/net/state.c src/net/sys.c src/net/dhcp.c src/net/wifi.c src/net/wg.c src/net/ovpn.c src/net/vpn.c src/net/forti.c src/net/vici.c src/net/ipsec.c src/net/vpnproc.c src/net/actions.c src/net/ifwatch.c src/net/wake.c src/net/nmtake.c src/net/ifdtake.c

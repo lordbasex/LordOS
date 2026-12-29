@@ -1785,7 +1785,7 @@ static void cut_sources(void) {
     if (!WAIT(ndests == 1 && !busy(), 5)) _exit(3);
     if (resend("]}]}", "]}," JOB("Work", "\"Docs\"", DEST("@1", "manual", "false")) "]}") || !WAIT(!pending() && ndests == 2 && !busy(), 5)) _exit(3);
     turn(100);
-    bgsave_flush(NULL);
+    saved();                                /* a disk is taken a moment before the file says so: the cut is of what comes next */
     cut_n = 0;
     __atomic_store_n(&cut_at, at_point, __ATOMIC_SEQ_CST);
     SLOW(1);                                /* (each save on its own) */
@@ -1793,8 +1793,7 @@ static void cut_sources(void) {
     bgsave_flush(NULL);
     SLOW(0);
     if (!WAIT(!pending(), 5)) _exit(5);
-    turn(50);
-    bgsave_flush(NULL);
+    saved();
     _exit(0);
 }
 static void sources_after(void) {

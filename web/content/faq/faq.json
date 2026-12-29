@@ -279,6 +279,19 @@
           }
         },
         {
+          "id": "macbook-touch-bar",
+          "q": {
+            "en": "I have a MacBook Pro with a Touch Bar. What should I know before installing?",
+            "es": "Tengo una MacBook Pro con Touch Bar. ¿Qué tengo que saber antes de instalar?",
+            "pt": "Tenho um MacBook Pro com Touch Bar. O que preciso saber antes de instalar?"
+          },
+          "a": {
+            "en": "Don't erase the whole disk if you want to keep the Touch Bar. On MacBookPro13,2, 13,3, 14,2 and 14,3 (2016 and 2017) the Touch Bar, with Escape and F1 to F12, the camera and the light sensor start from files on the disk's EFI partition. If it's erased they stop working until macOS is installed again and started once, and that can erase LordOS. Make room from macOS (at least 8 GB, better about 20 GB) and choose **Beside what is there**, which leaves that partition alone. The released installer doesn't warn about this. The warning is in development, and it hasn't been tried on a real one of these computers, and neither has LordOS's support for the Touch Bar itself. See [Install it your way](/features/installing/).",
+            "es": "No borres el disco entero si querés conservar la Touch Bar. En las MacBookPro13,2, 13,3, 14,2 y 14,3 (2016 y 2017), la Touch Bar, con Escape y F1 a F12, la cámara y el sensor de luz arrancan con unos archivos de la partición EFI del disco. Si se borra, dejan de funcionar hasta que se vuelva a instalar macOS y se inicie una vez, y eso puede borrar LordOS. Hacé lugar desde macOS (al menos 8 GB, mejor unos 20 GB) y elegí **Junto a lo que hay**, que no toca esa partición. El instalador publicado no avisa de esto. El aviso está en desarrollo y no se probó en una de estas computadoras real; tampoco se probó en una el soporte de LordOS para la Touch Bar. Mirá [Instalalo a tu manera](/features/installing/).",
+            "pt": "Não apague o disco inteiro se quiser manter a Touch Bar. Nos MacBookPro13,2, 13,3, 14,2 e 14,3 (2016 e 2017), a Touch Bar, com Escape e F1 a F12, a câmera e o sensor de luz iniciam com arquivos da partição EFI do disco. Se ela for apagada, eles param de funcionar até que o macOS seja instalado de novo e iniciado uma vez, e isso pode apagar o LordOS. Abra espaço a partir do macOS (pelo menos 8 GB, melhor cerca de 20 GB) e escolha **Ao lado do que existe**, que não mexe nessa partição. O instalador lançado não avisa sobre isso. O aviso está em desenvolvimento e não foi testado num desses computadores de verdade; o suporte do LordOS à Touch Bar também não. Veja [Instale do seu jeito](/features/installing/)."
+          }
+        },
+        {
           "id": "resize-partitions",
           "q": {
             "en": "Can I shrink a partition to make room for LordOS?",
@@ -1008,9 +1021,22 @@
             "pt": "Posso escolher o que a tecla Print Screen faz?"
           },
           "a": {
-            "en": "Yes, since 0.8.9.5. Open the Screenshots toolbar with ❖⇧5, then Options → Print Screen Key: the whole screen (the default), an area, a window, the toolbar or nothing. Screenshots may capture the screen without asking, since pressing the key is the request; you can still set it to Deny in Settings → Privacy, and protected windows such as Passwords stay hidden.",
-            "es": "Sí, desde la 0.8.9.5. Abrí la barra de Capturas con ❖⇧5 y elegí Opciones → Tecla Imprimir pantalla: toda la pantalla (por defecto), un área, una ventana, la barra o nada. Capturas puede capturar la pantalla sin preguntar, porque apretar la tecla ya es el pedido; igual podés ponerlo en Denegar en Ajustes → Privacidad, y las ventanas protegidas como Contraseñas siguen ocultas.",
-            "pt": "Sim, desde a 0.8.9.5. Abra a barra de Capturas com ❖⇧5 e escolha Opções → Tecla Print Screen: a tela inteira (o padrão), uma área, uma janela, a barra ou nada. Capturas pode capturar a tela sem perguntar, porque apertar a tecla já é o pedido; você ainda pode pôr em Negar em Ajustes → Privacidade, e as janelas protegidas como Senhas continuam ocultas."
+            "en": "Yes, since 0.8.9.5. Open the Screenshots toolbar with ❖⇧5, then Options → Print Screen Key: the whole screen (the default), an area, a window, the toolbar or nothing. In the next version, now in development, it is in Options → Settings…. Screenshots may capture the screen without asking, since pressing the key is the request; you can still set it to Deny in Settings → Privacy, and protected windows such as Passwords stay hidden.",
+            "es": "Sí, desde la 0.8.9.5. Abrí la barra de Capturas con ❖⇧5 y elegí Opciones → Tecla Imprimir pantalla: toda la pantalla (por defecto), un área, una ventana, la barra o nada. En la próxima versión, todavía en desarrollo, está en Opciones → Configuración…. Capturas puede capturar la pantalla sin preguntar, porque apretar la tecla ya es el pedido; igual podés ponerlo en Denegar en Ajustes → Privacidad, y las ventanas protegidas como Contraseñas siguen ocultas.",
+            "pt": "Sim, desde a 0.8.9.5. Abra a barra de Capturas com ❖⇧5 e escolha Opções → Tecla Print Screen: a tela inteira (o padrão), uma área, uma janela, a barra ou nada. Na próxima versão, ainda em desenvolvimento, fica em Opções → Configurações…. Capturas pode capturar a tela sem perguntar, porque apertar a tecla já é o pedido; você ainda pode pôr em Negar em Ajustes → Privacidade, e as janelas protegidas como Senhas continuam ocultas."
+          }
+        },
+        {
+          "id": "choose-microphone",
+          "q": {
+            "en": "Can I choose the microphone and the camera of each app?",
+            "es": "¿Puedo elegir el micrófono y la cámara de cada app?",
+            "pt": "Posso escolher o microfone e a câmera de cada app?"
+          },
+          "a": {
+            "en": "In the latest release, 0.8.10.5, Voice Recorder has its microphone in its own settings, Screenshots in the toolbar's Options, and Camera and LordOS Studio let you change the camera. In development for the next version: each of them has it in a Settings window, with the name of the one in use now and a live level to see that it hears you, and Camera's videos can use the microphone you choose. If you unplug the chosen one, the app says so, uses the system's meanwhile and goes back to it when it returns. The level listens only while that window is open, with the app's permission, and records nothing. An AI agent can't change any of it.",
+            "es": "En la última versión publicada, la 0.8.10.5, Grabadora tiene su micrófono en sus propios ajustes, Capturas en las Opciones de la barra, y Cámara y LordOS Studio dejan cambiar la cámara. En desarrollo para la próxima versión: cada una lo tiene en una ventana de Ajustes, con el nombre del que está en uso ahora y un nivel en vivo para ver que te escucha, y los videos de Cámara pueden usar el micrófono que elijas. Si desenchufás el elegido, la app lo avisa, usa el del sistema mientras tanto y vuelve a él cuando lo conectás. El nivel escucha solo mientras esa ventana está abierta, con el permiso de la app, y no graba nada. Un agente de IA no puede cambiar nada de esto.",
+            "pt": "Na última versão publicada, a 0.8.10.5, o Gravador tem o microfone nos próprios ajustes, Capturas nas Opções da barra, e Câmera e LordOS Studio deixam mudar a câmera. Em desenvolvimento para a próxima versão: cada um tem isso numa janela de Ajustes, com o nome do que está em uso agora e um nível ao vivo para ver que ele ouve você, e os vídeos da Câmera podem usar o microfone que você escolher. Se você desconectar o escolhido, o app avisa, usa o do sistema enquanto isso e volta a ele quando for conectado. O nível só ouve enquanto essa janela está aberta, com a permissão do app, e não grava nada. Um agente de IA não pode mudar nada disso."
           }
         },
         {

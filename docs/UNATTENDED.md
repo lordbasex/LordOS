@@ -41,6 +41,7 @@ a misspelled key stops the install instead of falling back to a default.
 | `erase` | with `mode = erase` | | `yes`: says, in the file, that the disk gets wiped. Refused in the other modes |
 | `plan` | with `mode = manual` | | install-run's own plan fields as one line of JSON (below). In modes `erase` and `free` it may hold only `boot` |
 | `accept_warnings` | when the disk holds Windows | `none` | the Windows warnings the file accepts, exactly the ones the disk raises: `W1,W2,W3,W4` (below) |
+| `erase_apple_efi` | to erase the EFI partition of a MacBook Pro with a T1 chip | `no` | `yes`: says, in the file, that this computer's Touch Bar, camera and light sensor will stop working (below). In development |
 | `boot` | | how the live system started | `uefi` or `bios`. install-run refuses a plan whose `boot` isn't how the live system really started |
 | `dry_run` | | `no` | `yes`: every check of a real install, then the exact list of writes on the console, and nothing written |
 | `user` | yes | | the account's user name: lowercase letters, numbers, `-` and `_` |
@@ -99,7 +100,7 @@ root-side checks: `plan` carries the partition fields of install-run's plan (the
 | `boot` | `uefi` or `bios`, like the file's `boot` key (the two must agree) |
 
 Nothing else can come from the plan: `mode`, `disk`, the account, `swap`, the free region, `dryRun`, `acks` (from
-`accept_warnings`) and the
+`accept_warnings`), `eraseAppleEfi` (from `erase_apple_efi`) and the
 fields only the unattended install may use are `lord-autoinstall`'s own, and a plan naming one stops the install.
 Every key has one kind (string, partition number, `true`/`false`, the `acks` array, the flat `typed` object);
 strings are plain printable ASCII, without escapes.
@@ -123,6 +124,19 @@ In modes `free` and `manual` the install always starts with install-run's own dr
 written): every write it would make is printed (`lordos-auto: LOG write {...}`), and any refusal stops the
 install there with `STOP install-run refused the plan: <code>`, before a single write. `dry_run = yes` ends there.
 `lord-autoinstall --check FILE`, run as root on the live system, does the same dry run.
+
+## A MacBook Pro with a T1 chip (`erase_apple_efi`)
+
+On MacBookPro13,2, 13,3, 14,2 and 14,3 the Touch Bar (with Escape and F1–F12), the camera and the light sensor start from files on the disk's
+EFI partition, and stop working until macOS is installed again and started once if an install erases it
+([ISO.md](ISO.md), "MacBook Pros with a T1 chip"). On those four models:
+
+- `mode = erase` stops unless the file has `erase_apple_efi = yes`, whichever the disk. On a USB disk, or one with no EFI partition, the message says
+  that those files are on the computer's own disk and that this one isn't expected to hold them;
+- `mode = manual` stops, before any write, when the plan deletes or formats an EFI partition and the file doesn't have it;
+- `mode = free` leaves that partition alone, so it needs nothing, and a file with `mode = free` and `erase_apple_efi = yes` is refused.
+
+On any other computer `erase_apple_efi = yes` stops the install: the file was written for another machine. `no` is the same as leaving it out.
 
 ## A disk with Windows (`accept_warnings`)
 

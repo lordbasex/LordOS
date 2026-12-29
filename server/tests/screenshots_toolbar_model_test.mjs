@@ -18,7 +18,7 @@ const eq = (name, got, want) => {
 
 // ---- options ----
 const def = M.normalizeOptions(undefined);
-eq('defaults', def, { mode: 'area', saveTo: 'pictures', otherDir: '', timer: 0, mic: false, micSource: '', thumbnail: true, remember: false, pointer: true, lastRect: null, barPos: null, printKey: 'full' });
+eq('defaults', def, { mode: 'area', saveTo: 'pictures', otherDir: '', timer: 0, mic: false, micSource: '', micName: '', thumbnail: true, remember: false, pointer: true, lastRect: null, barPos: null, printKey: 'full' });
 eq('the panel\'s "only copy" is Save to Clipboard', M.normalizeOptions({ clipboard: true, timer: 5, mic: true }).saveTo, 'clipboard');
 eq('the panel\'s timer and microphone are kept', [M.normalizeOptions({ clipboard: true, timer: 5, mic: true }).timer, M.normalizeOptions({ timer: 5, mic: true }).mic], [5, true]);
 eq('Save to wins over the old key', M.normalizeOptions({ clipboard: true, saveTo: 'desktop' }).saveTo, 'desktop');
