@@ -543,6 +543,7 @@
   "pkg.busy": "別のパッケージ操作が実行中です",
   "pkg.catalogBad": "LordOS のアプリカタログに無効な項目があります",
   "pkg.catalogMissing": "LordOS のアプリカタログがインストールされていません",
+  "pkg.clockWrong": "検証できたパッケージソースがありません。このコンピューターの時計は {now} です。間違っている場合は 設定 → 日付と時刻 で合わせてから、もう一度試してください。",
   "pkg.conflict": "{name} と {other} は同時にインストールできません",
   "pkg.conflictInstalled": "{name} はインストール済みの {other} と競合します",
   "pkg.deb.badControl": ".deb の control ファイルが無効です",

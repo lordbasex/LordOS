@@ -18,6 +18,7 @@
 #include "pkg.h"
 #include "browserprefs.h"
 #include "../sec/json.h"
+#include "clock.h"
 #include "crypto.h"
 #include "deb.h"
 #include "grubmeta.h"
@@ -580,6 +581,12 @@ static int wants_i386(const Source *s, const Release *r) {
     return 0;
 }
 
+/* clock_doubt() on this computer; built: the date of this program's own file, which the package keeps from its build */
+static int clock_doubted(const char *reason, int64_t now) {
+    struct stat st;
+    return clock_doubt(reason, now, stat("/proc/self/exe", &st) ? 0 : (int64_t)st.st_mtime, clock_synced());
+}
+
 void pkg_act_update(const AdminReq *r, const char *arg, size_t len) {
     (void)r; (void)arg; (void)len;
     int lk = lock_pkg();
@@ -615,11 +622,11 @@ void pkg_act_update(const AdminReq *r, const char *arg, size_t len) {
     Release *R = calloc((size_t)ns, sizeof *R);
     int *good = calloc((size_t)ns, sizeof *good);
     Wanted *w = NULL;
-    int nw = 0, failures = 0;
+    int nw = 0, failures = 0, clock = 0;
     int64_t now = (int64_t)time(NULL);
     for (int i = 0; R && good && i < ns; i++) {
         const char *path = rel[i].status == 200 ? rel[i].dest : rel[i].status == 304 ? final[i] : NULL;
-        if (!path) { admin_log("pkg.sourceFailed", "uri", src[i].uri, "suite", src[i].suite, "reason", rel[i].err, NULL); failures++; continue; }
+        if (!path) { admin_log("pkg.sourceFailed", "uri", src[i].uri, "suite", src[i].suite, "reason", rel[i].err, NULL); failures++; clock |= clock_doubted(rel[i].err, now); continue; }
         size_t blen;
         uint8_t *b = read_file(path, &blen, 64u << 20);
         PgpKeyring kr;
@@ -655,7 +662,7 @@ void pkg_act_update(const AdminReq *r, const char *arg, size_t len) {
                 }
             }
         }
-        if (!ok) { admin_log("pkg.sourceFailed", "uri", src[i].uri, "suite", src[i].suite, "reason", err, NULL); unlink(rel[i].dest); failures++; continue; }
+        if (!ok) { admin_log("pkg.sourceFailed", "uri", src[i].uri, "suite", src[i].suite, "reason", err, NULL); unlink(rel[i].dest); failures++; clock |= clock_doubted(err, now); continue; }
         good[i] = 1;
         admin_log("pkg.sourceVerified", "uri", src[i].uri, "suite", src[i].suite, "label", R[i].label[0] ? R[i].label : R[i].origin, NULL);
         /* which files to download */
@@ -749,6 +756,14 @@ void pkg_act_update(const AdminReq *r, const char *arg, size_t len) {
     }
     int ngood = 0;
     for (int i = 0; good && i < ns; i++) ngood += good[i];
+    if (!ngood && clock) {              /* said with the clock's time, so a person sees at once whether it is wrong */
+        char at[32] = "";
+        time_t tt = (time_t)now;
+        struct tm tm;
+        if (localtime_r(&tt, &tm)) strftime(at, sizeof at, "%Y-%m-%d %H:%M", &tm);
+        admin_err("pkg.clockWrong", "now", at, NULL);
+        return;
+    }
     if (!ngood) { admin_err("pkg.noVerifiedSource", NULL); return; }
 
     /* 2. missing indexes (by their SHA-256: what's already there isn't downloaded again) */

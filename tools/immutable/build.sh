@@ -26,6 +26,8 @@ set -eu
 
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root (sudo)" >&2; exit 1; }
 HERE=$(cd "$(dirname "$0")" && pwd)
+# the sources the image ships, over HTTPS (GitHub #637)
+. "$HERE/../iso/apt-sources.sh"
 CMD=${1:-}
 [ $# -gt 0 ] && shift
 WORK=/var/tmp/lordos-immutable
@@ -89,6 +91,7 @@ EOF
           e2fsprogs fdisk util-linux gpgv curl ca-certificates iproute2 procps less \
         && apt-get install -y -q --no-install-recommends linux-image-amd64 && apt-get clean' \
         > "$WORK/apt.log" 2>&1 || { tail -30 "$WORK/apt.log"; exit 1; }
+    write_sources "$BASE" "$SUITE" main
     KVER=$(find "$BASE/lib/modules" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -1)
     echo "$KVER" > "$WORK/kver"
 

@@ -543,6 +543,7 @@
   "pkg.busy": "另一個套件操作正在進行中",
   "pkg.catalogBad": "LordOS 的 App 目錄中有無效的項目",
   "pkg.catalogMissing": "未安裝 LordOS 的 App 目錄",
+  "pkg.clockWrong": "無法驗證任何套件來源。這台電腦的時鐘顯示 {now}：如果不對，請在 設定 → 日期與時間 中調整後再試一次。",
   "pkg.conflict": "{name} 與 {other} 無法同時安裝",
   "pkg.conflictInstalled": "{name} 與已安裝的 {other} 衝突",
   "pkg.deb.badControl": ".deb 的 control 檔案無效",

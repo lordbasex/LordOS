@@ -543,6 +543,7 @@
   "pkg.busy": "Một thao tác gói khác đang thực hiện",
   "pkg.catalogBad": "Danh mục ứng dụng của LordOS có mục không hợp lệ",
   "pkg.catalogMissing": "Danh mục ứng dụng của LordOS chưa được cài đặt",
+  "pkg.clockWrong": "Không thể xác minh nguồn gói nào. Đồng hồ của máy tính này đang chỉ {now}: nếu sai, hãy chỉnh lại trong Cài đặt → Ngày & Giờ rồi thử lại.",
   "pkg.conflict": "Không thể cài đặt {name} và {other} cùng nhau",
   "pkg.conflictInstalled": "{name} xung đột với {other}, gói đã được cài đặt",
   "pkg.deb.badControl": "Tệp control của gói .deb không hợp lệ",

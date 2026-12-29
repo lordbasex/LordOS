@@ -543,6 +543,7 @@
   "pkg.busy": "Er loopt al een andere pakkethandeling",
   "pkg.catalogBad": "De appcatalogus van LordOS bevat een ongeldig item",
   "pkg.catalogMissing": "De appcatalogus van LordOS is niet geïnstalleerd",
+  "pkg.clockWrong": "Geen enkele pakketbron kon worden geverifieerd. De klok van deze computer geeft {now} aan: als dat niet klopt, stel hem dan in via Instellingen → Datum en tijd en probeer het opnieuw.",
   "pkg.conflict": "{name} en {other} kunnen niet samen worden geïnstalleerd",
   "pkg.conflictInstalled": "{name} conflicteert met {other}, dat is geïnstalleerd",
   "pkg.deb.badControl": "Het controlebestand van de .deb is ongeldig",

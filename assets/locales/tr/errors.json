@@ -543,6 +543,7 @@
   "pkg.busy": "Devam eden başka bir paket işlemi var",
   "pkg.catalogBad": "LordOS uygulama kataloğunda geçersiz bir girdi var",
   "pkg.catalogMissing": "LordOS uygulama kataloğu yüklü değil",
+  "pkg.clockWrong": "Hiçbir paket kaynağı doğrulanamadı. Bu bilgisayarın saati {now} gösteriyor: yanlışsa Ayarlar → Tarih ve Saat bölümünden ayarlayıp yeniden deneyin.",
   "pkg.conflict": "{name} ve {other} birlikte yüklenemez",
   "pkg.conflictInstalled": "{name}, yüklü olan {other} ile çakışıyor",
   "pkg.deb.badControl": ".deb dosyasının control dosyası geçersiz",

@@ -543,6 +543,7 @@
   "pkg.busy": "Egy másik csomagművelet van folyamatban",
   "pkg.catalogBad": "A LordOS alkalmazáskatalógusa érvénytelen bejegyzést tartalmaz",
   "pkg.catalogMissing": "A LordOS alkalmazáskatalógusa nincs telepítve",
+  "pkg.clockWrong": "Egyetlen csomagforrást sem sikerült ellenőrizni. A számítógép órája szerint most {now} van: ha ez téves, állítsd be itt: Beállítások → Dátum és idő, majd próbáld újra.",
   "pkg.conflict": "{name} és {other} nem telepíthető együtt",
   "pkg.conflictInstalled": "{name} ütközik ezzel: {other}, amely telepítve van",
   "pkg.deb.badControl": "A .deb control fájlja érvénytelen",

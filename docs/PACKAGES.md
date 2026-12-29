@@ -909,6 +909,9 @@ TLS adds privacy and refuses an impostor server; what is installed is still deci
 index and each file's SHA-256, exactly as over HTTP. Sources written as `https://` are no longer
 rewritten to `http://`.
 
+Debian's own sources are `https://` in the images made since 0.8.10.6 (in development; `tools/iso/apt-sources.sh`), and on
+systems installed before, by migration 021 ([UPDATES.md](UPDATES.md), "Debian's sources over HTTPS").
+
 A `+` in a file's path is sent as `%2B`, as apt does (0.8.5): lordos.org's CDN reads a bare `+` as a
 space, so packages such as `kms++-utils` and `libkms++0` failed with 404 before.
 

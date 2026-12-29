@@ -406,7 +406,7 @@ Variables:
 | `RPI_SSH=1` | SSH server on from the start (for development); without it `openssh-server` ships off and the `ssh` switch file turns it on |
 | `KERNEL_DEBS` | folder with the LordOS kernel packages (`build-kernel.sh`), `/var/tmp/lordos-kernel/out` by default |
 | `IMG_EXTRA_MB` | free space in the image, 512 by default |
-| `MIRROR`, `RPI_MIRROR` | Debian and Raspberry Pi mirrors |
+| `MIRROR`, `RPI_MIRROR` | Debian and Raspberry Pi mirrors to build from; the image always ships their own servers over HTTPS ([UPDATES.md](UPDATES.md), "Debian's sources over HTTPS") |
 | `RPI_KEY_FILE`, `RPI_KEY_FPR` | another file for the Raspberry Pi archive key, and the fingerprint it must have |
 
 **The Raspberry Pi archive key** is `tools/release/raspberrypi-archive-keyring.pgp`, taken from Raspberry Pi's

@@ -543,6 +543,7 @@
   "pkg.busy": "Vykdoma kita paketų operacija",
   "pkg.catalogBad": "LordOS programų kataloge yra netinkamas įrašas",
   "pkg.catalogMissing": "LordOS programų katalogas neįdiegtas",
+  "pkg.clockWrong": "Nepavyko patikrinti nė vieno paketų šaltinio. Šio kompiuterio laikrodis rodo {now}: jei tai neteisinga, nustatykite jį čia: Nustatymai → Data ir laikas, ir bandykite dar kartą.",
   "pkg.conflict": "{name} ir {other} negalima įdiegti kartu",
   "pkg.conflictInstalled": "{name} nesuderinamas su įdiegtu {other}",
   "pkg.deb.badControl": ".deb valdymo failas netinkamas",

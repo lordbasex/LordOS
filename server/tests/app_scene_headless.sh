@@ -143,6 +143,8 @@
 # fs_unsaved_scene (a log out while a disk never finishes; with SLOW_DISK_MS=300000 SCENE_END=75, otherwise as fs_slowsave_scene).
 # fs_slowdisk_scene (how long the desktop stands still on a slow stick; tests/fs_slowdisk_vm.sh runs it, in a virtual machine).
 # fs_export_scene (what apps export and record to a disk that takes its time to make a file, too; its driver.js says how).
+# updates_notices_scene (GitHub #637: the first start says LordOS looks for updates every day and where to turn it off, and a
+# wrong clock is said, with its button to Date & Time, and by the Store; over a made-up helper; run it in es and ar too).
 #   SCENE_SERVER (default build/lord-server): build/lord-server-test has the hooks some scenes ask for.
 #   SCENE_PRELOAD (a library): LD_PRELOAD for the server. SCENE_END (seconds): the first session ends by itself, waited for so long.
 cd "$(dirname "$0")/.." || exit 1

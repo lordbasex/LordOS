@@ -543,6 +543,7 @@
   "pkg.busy": "En annan paketåtgärd pågår",
   "pkg.catalogBad": "LordOS appkatalog har en ogiltig post",
   "pkg.catalogMissing": "LordOS appkatalog är inte installerad",
+  "pkg.clockWrong": "Ingen paketkälla kunde verifieras. Datorns klocka visar {now}: om det är fel ställer du in den i Inställningar → Datum och tid och försöker igen.",
   "pkg.conflict": "{name} och {other} kan inte installeras tillsammans",
   "pkg.conflictInstalled": "{name} står i konflikt med {other}, som är installerat",
   "pkg.deb.badControl": ".deb-filens kontrollfil är ogiltig",

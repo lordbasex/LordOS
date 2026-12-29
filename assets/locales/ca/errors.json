@@ -543,6 +543,7 @@
   "pkg.busy": "Hi ha una altra operació de paquets en curs",
   "pkg.catalogBad": "El catàleg d’apps de LordOS té una entrada no vàlida",
   "pkg.catalogMissing": "El catàleg d’apps de LordOS no està instal·lat",
+  "pkg.clockWrong": "No s’ha pogut verificar cap font de paquets. El rellotge d’aquest ordinador marca {now}: si no és correcte, ajusta’l a Configuració → Data i hora i torna-ho a provar.",
   "pkg.conflict": "{name} i {other} no es poden instal·lar junts",
   "pkg.conflictInstalled": "{name} entra en conflicte amb {other}, que està instal·lat",
   "pkg.deb.badControl": "El fitxer control del .deb no és vàlid",

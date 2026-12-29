@@ -331,6 +331,11 @@ EOF
     # (0.8.10.3) USB scanners: the scanner group made and every person's account in it (GitHub #370)
     run "migration 019 scanner-group" sh tests/migration_scanner_group_test.sh
     run "migration 020 folder-sharing, and the unit's limits" sh tests/migration_folder_sharing_test.sh
+    # (0.8.10.6) Debian's sources over HTTPS: only the files LordOS wrote, only when HTTPS answers; and the images' (#637)
+    run "migration 021 https-sources, and the images' sources" sh tests/migration_https_sources_test.sh
+    # (0.8.10.6) the daily check said at the first start, and a wrong clock (sdk/updates.js, #637)
+    if have node; then run "updates-test (the daily check's notices)" node tests/updates_test.mjs
+    else skip "updates-test" "node"; fi
     # (0.8.9.6) LordOS as a Machines guest: the agent port for the video group, lordos-guest started after the update
     run "migrations 012, 013 guest-agent port" sh tests/migration_guest_port_test.sh
     # the LordOS Guest Tools disc's installer: its choices per package manager, init system and prompt (tools/guest/install.sh)
