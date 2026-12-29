@@ -151,6 +151,15 @@ It says where the person's files go, so it is on the deny list (`fsprotect.h`), 
 
 ## 6. Encrypted backups
 
+**Decided by the maintainer on 2026-12-29, with the pictures of the screens:**
+
+- **One set of ways for all the encrypted backups of the computer.** What opens them (a password, a security key, both, the recovery key) is
+  chosen once and every job and destination uses it. A second disk or a second job asks for nothing new, and changing the ways changes them
+  for all.
+- **The backups from before stay, as a second destination of the same job, made only by hand.** Only the person deletes them. While they are
+  there they are opened with their own passphrase, as always, and nothing is encrypted again. The sheet says beforehand how much the first
+  backup of the new kind takes, and what can be done when it doesn't fit: another disk, less in that destination, or deleting old ones.
+
 ### 6.1 A backup every hour, and a security key
 
 | | Making backups | Looking inside, restoring | Who gets this computer and its session password | |
