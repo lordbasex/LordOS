@@ -81,6 +81,13 @@ static const char *wait_op(void) {
 }
 #define ASK(want, ...) do { int id_ = bko_ask(&(BkoAsk){ __VA_ARGS__ }); const char *s_ = id_ > 0 ? wait_op() : strerror(errno); CHECK(!strcmp(s_, want), "wanted %s, got %s (%s)", want, s_, seen); } while (0)
 static char *sets_(void) { static char *s; free(s); return s = bko_sets_json(); }
+/* (malloc) which file it is, up to "open": that one is the seconds left */
+static char *file_seen(void) {
+    char *all = bko_sets_json(), *a = all ? strstr(all, "\"sha\"") : NULL, *z = a ? strstr(a, "\"open\"") : NULL;
+    char *r = z ? strndup(a, (size_t)(z - a)) : strdup("");
+    free(all);
+    return r;
+}
 static int count(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static int count(const char *fmt, ...) {
     char c[800], a[700];
@@ -424,8 +431,7 @@ static void fifth(const char *T, const char *disk) {
     NO(BKO_JOIN, .folder = own, .out = id0, .seen = sha);
     /* the window was looking at another file: nothing is made, whoever is named */
     plugged = 3;
-    char before[128], now[128];             /* up to "open", which is the seconds left */
-    snprintf(before, sizeof before, "%.*s", (int)(strstr(sets_(), "\"open\"") - strstr(sets_(), "\"sha\"")), strstr(sets_(), "\"sha\""));
+    char *before = file_seen();
     char other[65];
     snprintf(other, sizeof other, "%s", sha);
     other[0] = other[0] == '0' ? '1' : '0';
@@ -433,8 +439,9 @@ static void fifth(const char *T, const char *disk) {
     ASK("changed", .what = BKO_CHANGE, .set = s, .change = "remove", .way = id0, .proof = "both", .proof_password = PW2, .proof_pin = PIN, .seen = other);
     ASK("changed", .what = BKO_CHANGE, .set = s, .change = "password", .password = PW, .proof = "both", .proof_password = PW2, .proof_pin = PIN, .seen = other);
     ASK("changed", .what = BKO_CHANGE, .set = s, .change = "remove", .way = "0123456789abcdef0123456789abcdef", .proof = "both", .proof_password = PW2, .proof_pin = PIN, .seen = sha);
-    snprintf(now, sizeof now, "%.*s", (int)(strstr(sets_(), "\"open\"") - strstr(sets_(), "\"sha\"")), strstr(sets_(), "\"sha\""));
+    char *now = file_seen();
     CHECK(!strstr(seen, "touch") && strlen(before) > 64 && !strcmp(before, now), "nothing changed: %s (%s)", sets_(), seen);
+    free(before); free(now);
     /* both are there, and that one answers first */
     plugged = 3;
     ASK("done", .what = BKO_CHANGE, .set = s, .change = "password", .password = PW, .proof = "both", .proof_password = PW2, .proof_pin = PIN, .out = id0, .seen = sha);
