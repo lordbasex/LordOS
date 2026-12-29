@@ -24,7 +24,8 @@ int appid_running(int (*match)(const char *app, void *u), void *u);
  * has a child in an app's scope, or whose parent is in one, was in that scope itself: it is that app's. The walk goes up
  * through the user's manager only (never its init.scope, never a process of another user, at most 16 steps), and
  * answers only when every such child says the same app. The restrictions, the portals' gates and restore tokens keep
- * using appid_of_pid alone.
+ * using appid_of_pid alone (a program it can't tell gets a restore token as its bus connection, cast/castsm.h, never
+ * as the app this walk names).
  *
  * The session's owner of a cgroup path: 0 an app (as appid_of_cgroup) or a LordOS component in its own scope
  * ("lordos-net-<name>.scope" → "lordos:<name>", fw_component_scope); 2 LordOS itself (lord-server's own cgroup, its

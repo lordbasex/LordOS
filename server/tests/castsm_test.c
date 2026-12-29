@@ -122,7 +122,7 @@ int main(void) {
     CHECK(csm_gate(0, 0, 1) == CSM_GATE_REFUSE);            /* it may be the restricted app, out of its scope */
     CHECK(csm_gate(0, 1, 1) == CSM_GATE_REFUSE);
 
-    /* restore tokens (approved 2026-11-22): verified apps only, in memory, the same sources, ~10 s, once */
+    /* restore tokens of verified apps (approved 2026-11-22): in memory, the same sources, ~10 s, once */
     {
         CastSm t;
         csm_init(&t);
@@ -130,13 +130,13 @@ int main(void) {
         for (int i = 0; i < 16; i++) rnd[i] = (unsigned char)(i * 17 + 3);
         const char src[] = "display 51";
         char tok[33], got[64];
-        CHECK(csm_token_issue(&t, "", src, sizeof src, 1000, rnd, tok) == CSM_E_ARGS);          /* an unknown program: none */
-        CHECK(csm_token_issue(&t, "flatpak:org.chromium.Chromium", src, 0, 1000, rnd, tok) == CSM_E_ARGS);
-        CHECK(csm_token_issue(&t, "flatpak:org.chromium.Chromium", src, sizeof src, 1000, rnd, tok) == CSM_OK && csm_token_ok(tok));
+        CHECK(csm_token_issue(&t, "", 7, src, sizeof src, 1000, rnd, tok) == CSM_E_ARGS);          /* nobody: none */
+        CHECK(csm_token_issue(&t, "flatpak:org.chromium.Chromium", 7, src, 0, 1000, rnd, tok) == CSM_E_ARGS);
+        CHECK(csm_token_issue(&t, "flatpak:org.chromium.Chromium", 7, src, sizeof src, 1000, rnd, tok) == CSM_OK && csm_token_ok(tok));
         CHECK(csm_token_take(&t, "flatpak:org.evil.App", tok, 2000, got, sizeof got) == -1);    /* another app's */
         CHECK(csm_token_take(&t, "flatpak:org.chromium.Chromium", tok, 2000, got, sizeof got) == (int)sizeof src && !strcmp(got, src));
         CHECK(csm_token_take(&t, "flatpak:org.chromium.Chromium", tok, 2001, got, sizeof got) == -1);   /* once */
-        CHECK(csm_token_issue(&t, "desktop:obs", src, sizeof src, 5000, rnd, tok) == CSM_OK);
+        CHECK(csm_token_issue(&t, "desktop:obs", 7, src, sizeof src, 5000, rnd, tok) == CSM_OK);
         CHECK(csm_token_take(&t, "desktop:obs", tok, 5000 + CSM_TOKEN_MS, got, sizeof got) == -1);     /* expired */
         CHECK(csm_token_take(&t, "desktop:obs", tok, 5001, got, sizeof got) == -1);                     /* and gone */
         CHECK(CSM_TOKEN_MS == 10000);
@@ -144,9 +144,9 @@ int main(void) {
         CHECK(csm_token_take(&t, "desktop:obs", "../../etc/passwd", 5001, got, sizeof got) == -1);
         /* full: the oldest goes */
         char first[33], last[33];
-        for (int i = 0; i < CSM_TOKENS; i++) { rnd[0] = (unsigned char)i; csm_token_issue(&t, "desktop:obs", src, sizeof src, 100000 + i, rnd, i ? last : first); }
+        for (int i = 0; i < CSM_TOKENS; i++) { rnd[0] = (unsigned char)i; csm_token_issue(&t, "desktop:obs", 7, src, sizeof src, 100000 + i, rnd, i ? last : first); }
         rnd[0] = 200;
-        CHECK(csm_token_issue(&t, "desktop:obs", src, sizeof src, 100100, rnd, tok) == CSM_OK);
+        CHECK(csm_token_issue(&t, "desktop:obs", 7, src, sizeof src, 100100, rnd, tok) == CSM_OK);
         CHECK(csm_token_take(&t, "desktop:obs", first, 100101, got, sizeof got) == -1);
         CHECK(csm_token_take(&t, "desktop:obs", last, 100101, got, sizeof got) == (int)sizeof src);
         CHECK(csm_token_take(&t, "desktop:obs", tok, 100101, got, 4) == -1);                   /* no room for it */
@@ -156,20 +156,71 @@ int main(void) {
         csm_init(&t);
         char src[16] = "a monitor", got[64], ta[33], tb[33], tc[33];
         unsigned char rnd[16] = { 1 };
-        CHECK(csm_token_issue(&t, "flatpak:org.chromium.Chromium", src, sizeof src, 1000, rnd, ta) == CSM_OK);
+        CHECK(csm_token_issue(&t, "flatpak:org.chromium.Chromium", 7, src, sizeof src, 1000, rnd, ta) == CSM_OK);
         rnd[0] = 2;
-        CHECK(csm_token_issue(&t, "flatpak:org.chromium.Chromium", src, sizeof src, 1000, rnd, tb) == CSM_OK);
+        CHECK(csm_token_issue(&t, "flatpak:org.chromium.Chromium", 7, src, sizeof src, 1000, rnd, tb) == CSM_OK);
         rnd[0] = 3;
-        CHECK(csm_token_issue(&t, "desktop:obs", src, sizeof src, 1000, rnd, tc) == CSM_OK);
+        CHECK(csm_token_issue(&t, "desktop:obs", 7, src, sizeof src, 1000, rnd, tc) == CSM_OK);
         CHECK(csm_token_drop(&t, "flatpak:org.chromium.Chromium") == 2);
         CHECK(csm_token_take(&t, "flatpak:org.chromium.Chromium", ta, 1001, got, sizeof got) == -1);   /* dead after Stop */
         CHECK(csm_token_take(&t, "flatpak:org.chromium.Chromium", tb, 1001, got, sizeof got) == -1);
         CHECK(csm_token_drop(&t, "flatpak:org.chromium.Chromium") == 0);
         rnd[0] = 4;
-        CHECK(csm_token_issue(&t, "flatpak:org.chromium.Chromium", src, sizeof src, 1000, rnd, ta) == CSM_OK);
+        CHECK(csm_token_issue(&t, "flatpak:org.chromium.Chromium", 7, src, sizeof src, 1000, rnd, ta) == CSM_OK);
         CHECK(csm_token_drop(&t, NULL) == 2);                                                          /* every one */
         CHECK(csm_token_take(&t, "desktop:obs", tc, 1001, got, sizeof got) == -1);
         CHECK(csm_token_take(&t, "flatpak:org.chromium.Chromium", ta, 1001, got, sizeof got) == -1);
+    }
+    {   /* a program LordOS can't tell (approved 2026-12-29): a token of the bus connection the person answered */
+        CastSm t;
+        csm_init(&t);
+        char src[16] = "a monitor", got[64], ta[33], tb[33], key[CSM_WHO_MAX], other[CSM_WHO_MAX], longer[CSM_WHO_MAX], tiny[8];
+        unsigned char rnd[16] = { 9 };
+        CHECK(csm_conn_key(":1.10", 4242, key, sizeof key) == 0 && !strcmp(key, "bus::1.10/4242"));
+        CHECK(csm_conn_key("", 4242, other, sizeof other) == -1 && !other[0]);
+        CHECK(csm_conn_key("com.google.Chrome", 4242, other, sizeof other) == -1 && !other[0]);     /* a name it took: never */
+        CHECK(csm_conn_key(":1.10", 0, other, sizeof other) == -1 && !other[0]);                    /* the bus couldn't say */
+        CHECK(csm_conn_key(":1.10/4", 4242, other, sizeof other) == -1);
+        CHECK(csm_conn_key(":1.10", 4242, tiny, sizeof tiny) == -1 && !tiny[0]);                    /* cut: none */
+        /* the same sources, once, and for no other connection, pid or app */
+        CHECK(csm_token_issue(&t, key, 3, src, sizeof src, 1000, rnd, ta) == CSM_OK);
+        csm_conn_key(":1.1", 4242, other, sizeof other);
+        csm_conn_key(":1.10", 4243, longer, sizeof longer);
+        CHECK(csm_token_take(&t, other, ta, 1001, got, sizeof got) == -1);
+        CHECK(csm_token_take(&t, longer, ta, 1001, got, sizeof got) == -1);
+        CHECK(csm_token_take(&t, "desktop:google-chrome", ta, 1001, got, sizeof got) == -1);
+        CHECK(csm_token_take(&t, key, ta, 1001, got, sizeof got) == (int)sizeof src && !strcmp(got, src));
+        CHECK(csm_token_take(&t, key, ta, 1002, got, sizeof got) == -1);
+        /* the time to press Share in the program's own dialog... */
+        CHECK(CSM_TOKEN_CONN_MS == 30000 && CSM_TOKEN_CLOSED_MS == 5000);
+        CHECK(csm_token_issue(&t, key, 3, src, sizeof src, 1000, rnd, ta) == CSM_OK);
+        CHECK(csm_token_take(&t, key, ta, 1000 + CSM_TOKEN_CONN_MS - 1, got, sizeof got) == (int)sizeof src);
+        CHECK(csm_token_issue(&t, key, 3, src, sizeof src, 1000, rnd, ta) == CSM_OK);
+        CHECK(csm_token_take(&t, key, ta, 1000 + CSM_TOKEN_CONN_MS, got, sizeof got) == -1);
+        /* ...and a few seconds once it closed that session, never more than the first time */
+        rnd[0] = 10;
+        CHECK(csm_token_issue(&t, key, 3, src, sizeof src, 1000, rnd, ta) == CSM_OK);
+        rnd[0] = 11;
+        CHECK(csm_token_issue(&t, key, 4, src, sizeof src, 1000, rnd, tb) == CSM_OK);
+        csm_token_closed(&t, 3, 2000);
+        CHECK(csm_token_take(&t, key, ta, 2000 + CSM_TOKEN_CLOSED_MS, got, sizeof got) == -1);
+        CHECK(csm_token_take(&t, key, tb, 2000 + CSM_TOKEN_CLOSED_MS, got, sizeof got) == (int)sizeof src);     /* another session's */
+        CHECK(csm_token_issue(&t, key, 3, src, sizeof src, 1000, rnd, ta) == CSM_OK);
+        csm_token_closed(&t, 3, 1000 + CSM_TOKEN_CONN_MS - 1000);
+        CHECK(csm_token_take(&t, key, ta, 1000 + CSM_TOKEN_CONN_MS, got, sizeof got) == -1);
+        /* a verified app's keeps its own time */
+        CHECK(csm_token_issue(&t, "desktop:obs", 3, src, sizeof src, 1000, rnd, ta) == CSM_OK);
+        csm_token_closed(&t, 3, 1001);
+        CHECK(csm_token_take(&t, "desktop:obs", ta, 1000 + CSM_TOKEN_MS - 1, got, sizeof got) == (int)sizeof src);
+        /* the connection leaves the bus: its tokens go, and only its own (":1.1" isn't ":1.10") */
+        CHECK(csm_token_issue(&t, key, 3, src, sizeof src, 1000, rnd, ta) == CSM_OK);
+        CHECK(csm_token_gone(&t, ":1.1") == 0 && csm_token_gone(&t, ":1.10") == 1);
+        CHECK(csm_token_take(&t, key, ta, 1001, got, sizeof got) == -1);
+        /* Stop drops that connection's; a lock everyone's */
+        CHECK(csm_token_issue(&t, key, 3, src, sizeof src, 1000, rnd, ta) == CSM_OK);
+        CHECK(csm_token_drop(&t, other) == 0 && csm_token_drop(&t, key) == 1);
+        CHECK(csm_token_issue(&t, key, 3, src, sizeof src, 1000, rnd, ta) == CSM_OK);
+        CHECK(csm_token_drop(&t, NULL) == 1 && csm_token_take(&t, key, ta, 1001, got, sizeof got) == -1);
     }
 
     printf("castsm-test: %d/%d\n", ok, ok + bad);

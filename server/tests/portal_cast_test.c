@@ -32,8 +32,9 @@ int wl_focus_pid(void) { return 0; }
 int wl_foreign_surface(const char *h) { (void)h; return 0; }
 static const char *fake_app = "flatpak:org.chromium.Chromium";
 static int screen_blocked;
+static int restricted_running;             /* an app with "no screen capture" runs in this session */
 int appid_of_pid(unsigned pid, char *out, size_t n) { (void)pid; if (!fake_app) return 1; snprintf(out, n, "%s", fake_app); return 0; }
-int appid_running(int (*match)(const char *app, void *u), void *u) { (void)match; (void)u; return 0; }
+int appid_running(int (*match)(const char *app, void *u), void *u) { (void)match; (void)u; return restricted_running; }
 /* only to name an unknown caller in the indicator (sec/appid.h): nothing here */
 int appid_of_lineage(unsigned pid, char *out, size_t n) { (void)pid; if (n) out[0] = 0; return -1; }
 int appid_exe_name(unsigned pid, char *out, size_t n) { (void)pid; if (n) out[0] = 0; return -1; }
@@ -212,7 +213,8 @@ static void add_match(void) {
 
 static int json_id(void) { const char *p = strstr(last_json, "\"id\":"); return p ? atoi(p + 5) : 0; }
 
-/* CreateSession + SelectSources (monitor, persist 2, the restore token if any) + Start: the session's path */
+static uint32_t cast_types = 1;             /* what the next session asks for: 1 monitor, 2 window */
+/* CreateSession + SelectSources (cast_types, persist 2, the restore token if any) + Start: the session's path */
 static void cast_start(const char *stoken, const char *restore, char *session) {
     char req[400], err[128];
     DBuf b; dw_init(&b);
@@ -229,7 +231,7 @@ static void cast_start(const char *stoken, const char *restore, char *session) {
     dw_str(&b, session);
     a = dw_arr_begin(&b, 8);
     opt_s(&b, "handle_token", "c2");
-    opt_u(&b, "types", 1);
+    opt_u(&b, "types", cast_types);
     opt_u(&b, "persist_mode", 2);
     if (restore) opt_s(&b, "restore_token", restore);
     dw_arr_end(&b, a);
@@ -255,11 +257,12 @@ static void session_close(const char *session) {
     pump(150);
 }
 
-/* a share the person picks (the monitor), started: its session id, and the restore token in Start's answer */
+static uint32_t cast_display = 51;          /* the monitor the person picks */
+/* a share the person picks (cast_display), started: its session id, and the restore token in Start's answer */
 static int shared(const char *stoken, char *session, char *token) {
     cast_start(stoken, NULL, session);
     int id = json_id();
-    portal_cast_chosen(id, &(CastSource){ .kind = CAST_SRC_MONITOR, .display = 51 }, 1);
+    portal_cast_chosen(id, &(CastSource){ .kind = CAST_SRC_MONITOR, .display = cast_display }, 1);
     ngot = 0;
     portal_cast_streams(id, &(CastStreamInfo){ .node = 40, .w = 1440, .h = 900, .kind = CAST_SRC_MONITOR }, 1);
     pump(100);
@@ -278,6 +281,115 @@ static int asks_again(const char *stoken, const char *token) {
     if (chooser) portal_cast_chosen(json_id(), NULL, 0);
     session_close(s);
     return chooser;
+}
+
+/* A program LordOS can't tell (Chrome: its browser process leaves its scope): a token of the bus connection the person
+ * answered (approved 2026-12-29). A real browser: tests/screencast_browser.py. */
+static void test_unknown_token(void) {
+    char s[400], t[64], t2[64];
+    fake_app = NULL;
+    shared("u1", s, t);
+    CHECK(strlen(t) == 32);
+    CHECK(strstr(last_json, "\"who\":\"\"") != NULL);            /* the chooser still says it is unknown */
+    session_close(s);                                           /* Chrome closes its preview, then asks for the share */
+    emits_cast = 0;
+    int was = begun;
+    cast_start("u2", t, s);
+    CHECK(emits_cast == 0 && begun == was + 1);                 /* no second chooser */
+    CHECK(begun_n == 1 && begun_src[0].kind == CAST_SRC_MONITOR && begun_src[0].display == 51);    /* what was picked */
+    ngot = 0;
+    portal_cast_streams(begun_id, &(CastStreamInfo){ .node = 40, .w = 1440, .h = 900, .kind = CAST_SRC_MONITOR }, 1);
+    pump(100);
+    Got *g = last_response();
+    CHECK(g && g->code == 0 && !g->token[0]);                   /* and that share gives none */
+    session_close(s);
+    CHECK(asks_again("u3", t));                                 /* once */
+    CHECK(asks_again("u4", NULL));                              /* without the token: the chooser */
+
+    /* a second share in the same dialog (a screen, then a window): each its own; the kind asked for has to be the one picked */
+    shared("u5", s, t);
+    session_close(s);
+    cast_types = 2;
+    CHECK(asks_again("u6", t));
+    cast_types = 1;
+    /* two choices, each with its own token ("Choose a different screen" in Chrome's dialog): the one presented decides */
+    shared("p1", s, t);
+    session_close(s);
+    cast_display = 52;
+    shared("p2", s, t2);
+    session_close(s);
+    cast_display = 51;
+    CHECK(!asks_again("p3", t2) && begun_src[0].display == 52);
+    CHECK(!asks_again("p4", t) && begun_src[0].display == 51);
+
+    /* the program closed what was answered: a few seconds, not the whole CSM_TOKEN_CONN_MS */
+    shared("q1", s, t);
+    session_close(s);
+    pump(5200);                                                  /* CSM_TOKEN_CLOSED_MS */
+    CHECK(asks_again("q2", t));
+
+    /* another connection, of the same program even, with that very token: the chooser, and the token stays its owner's */
+    shared("u7", s, t);
+    session_close(s);
+    DConn first = app, second;
+    int fd = dbus_connect_session();
+    CHECK(fd >= 0 && dbus_open(&second, fd, 2000) == 0);
+    app = second;
+    add_match();
+    CHECK(asks_again("u8", t));
+    second = app;
+    app = first;
+    CHECK(!asks_again("u9", t));
+
+    /* the person's Stop, every share ending, a lock */
+    int id = shared("v1", s, t);
+    portal_cast_stop(id);
+    pump(100);
+    CHECK(asks_again("v2", t));
+    shared("v3", s, t);
+    session_close(s);
+    portal_cast_tokens_drop();
+    CHECK(asks_again("v4", t));
+    shared("v5", s, t);
+    session_close(s);
+    portal_cast_away(1);
+    CHECK(asks_again("v6", t));
+    portal_cast_away(0);
+    CHECK(asks_again("v7", t));
+
+    /* the gate comes first: an app with "no screen capture" started meanwhile, and it may be this one */
+    shared("w1", s, t);
+    session_close(s);
+    restricted_running = 1;
+    was = begun;
+    emits_cast = 0;
+    ngot = 0;
+    cast_start("w2", t, s);
+    g = last_response();
+    CHECK(emits_cast == 0 && begun == was && g && g->code == 2);
+    session_close(s);
+    restricted_running = 0;
+
+    /* a verified app's token isn't the connection's, nor the other way round */
+    shared("w3", s, t);
+    session_close(s);
+    fake_app = "desktop:google-chrome";
+    CHECK(asks_again("w4", t));
+    shared("w5", s, t2);
+    session_close(s);
+    fake_app = NULL;
+    CHECK(asks_again("w6", t2));
+
+    /* the connection leaves the bus with its share: the token is gone from lord-server's memory (castsm_test.c), and the
+     * desktop goes on */
+    app = second;
+    shared("x1", s, t);
+    CHECK(strlen(t) == 32);
+    dbus_close(&app);
+    app = first;
+    pump(200);
+    CHECK(asks_again("x2", t));
+    fake_app = "flatpak:org.chromium.Chromium";
 }
 
 static void shot_call(const char *member) {
@@ -614,18 +726,6 @@ int main(void) {
     CHECK(emits_cast == 1);
     portal_cast_chosen(json_id(), NULL, 0);
     session_close(s4);
-    /* 5. an unknown program never gets one */
-    fake_app = NULL;
-    cast_start("a6", NULL, s4);
-    id = json_id();
-    portal_cast_chosen(id, &mon, 1);
-    ngot = 0;
-    portal_cast_streams(id, &info, 1);
-    pump(100);
-    g = last_response();
-    CHECK(g && g->code == 0 && !g->token[0]);
-    session_close(s4);
-
     /* 5b. revoked (Claude Security F6/F7, 2026-11-22): the person's Stop, every share ending (cast_end_all: a lock, a
      * user switch, the shell going) and a locked session each kill a token before it is spent */
     fake_app = "flatpak:org.chromium.Chromium";
@@ -650,6 +750,8 @@ int main(void) {
     shared("r8", s4, t5);
     session_close(s4);
     CHECK(!asks_again("r9", t5));                               /* a new token works again once unlocked */
+
+    test_unknown_token();
 
     /* 6. Screenshot: the chooser (always interactive), the file lent to a Flatpak app, the indicator */
     fake_app = "flatpak:org.flameshot.Flameshot";

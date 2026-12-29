@@ -1592,8 +1592,22 @@ sandboxed helper `lord-screencast`, the only binary that links `libpipewire-0.3`
   then. A session belongs to the bus name that made it; another sender's is "not found". At most 16 sessions, 4 per
   app, one chooser on screen at a time. `AvailableSourceTypes` is 3 (monitor and window) when `lord-screencast` is next
   to lord-server and the bus passes fds, else 0; `AvailableCursorModes` is 3 (hidden, embedded): the cursor as
-  metadata isn't offered. `persist_mode` is accepted and nothing is kept: no `restore_token` is ever given, so the
-  person picks every time.
+  metadata isn't offered. With `persist_mode` the app gets a `restore_token` for what the person picked, in
+  lord-server's memory only, for seconds and once: "One question for one share" below.
+- **One question for one share.** Measured with Google Chrome 159 and Chromium 156 (`server/tests/screencast_browser.py`, a
+  real browser in a headless session of its own): Chrome's dialog opens a ScreenCast session when its Entire Screen
+  (`types` 1) or Window (`types` 2) tab is chosen, or at once when the page prefers one (`displaySurface`), to show a
+  preview; when Share is pressed it closes it and, 10 to 160 ms later, on the same bus connection, starts another for the
+  share itself, with the `restore_token` it was given if any. Without one the person was asked twice, and three times
+  when the Window tab was opened on the way. Its "Choose a different screen" sends no token, so that one asks, as it
+  should. Each tab the person opens still asks its own question: what may be picked is different.
+  - An app LordOS verified has the token for 10 s from the choice (approved 2026-11-22).
+  - Chrome's browser process leaves its app's scope, so LordOS can't tell it. Since 0.8.10.6 (in development; approved
+    2026-12-29) such a program gets one too, tied to the bus connection the person answered (its unique name and pid,
+    from the bus): for 30 s from the choice, the time to press Share in the browser's own dialog, and at most 5 s once
+    the program closed the session it was given in. Another connection, even with the token's text, gets the chooser;
+    so does another kind of source. The indicator's Stop, a lock, a user switch, every share ending and the connection
+    leaving the bus revoke it; the gate ("no screen capture") is asked first; a share started with one gives none.
 - **Not offered: `org.freedesktop.portal.RemoteDesktop`.** Nothing lets a Linux app move the pointer or type into
   the session through a portal, and adding it would be a new security exception (`AGENTS.md`). A remote desktop host
   whose Linux build asks for RemoteDesktop and ScreenCast together finds no portal for it, so it never calls
@@ -1660,8 +1674,7 @@ sandboxed helper `lord-screencast`, the only binary that links `libpipewire-0.3`
   one core), `lord-screencast` 2.8–3.2 % of one core (0.9–1.1 ms a frame, copying into PipeWire's buffer), plus
   painting the changed part again in capture mode: the whole 1920×1080 desktop took 1.5 ms (a headless session's,
   wallpaper, menu bar and Dock), a window or a video only its own area. A still screen sends no frames.
-- **Not yet.** dmabuf buffers (the frames are shared memory); the cursor as metadata; restoring a choice
-  (`restore_token`); a window's menus (popups) in a window share; audio. Checked on VM 127 with a browser on 2026-11-11 (176 frames in 10 s at 1280x800, the helper at about 2 % CPU).
+- **Not yet.** dmabuf buffers (the frames are shared memory); the cursor as metadata; a window's menus (popups) in a window share; audio. Checked on VM 127 with a browser on 2026-11-11 (176 frames in 10 s at 1280x800, the helper at about 2 % CPU).
 - **Tests** (`make -C server test`): `build/castsm-test` (every call in its state and refused in the others, Cancel,
   the app's `Request.Close` of its `Start`, the limits, an app leaving the bus, who gets the chooser: `csm_gate`),
   `build/engine-test` (`test_node_ref`: a destroyed node's id taken by another, never its serial), `build/castproto-test` (the ring's

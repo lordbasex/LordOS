@@ -1412,7 +1412,8 @@ sub-sandbox with its own `/usr` and `/app` (`usr-fd`, `app-fd`, with SHARE_PIDS)
   picked, valid 10 s from when it was given and once (`csm_token_issue`/`csm_token_take`). The same app's next session
   with it, within that time, starts on those sources without the chooser (Chromium asks twice for one share; OBS restarts
   its capture right after the choice); the indicator shows the share as always and its frames still wait for it; a
-  restored session gets no token, so a token never leads to another. Never for an unknown program; never written.
+  restored session gets no token, so a token never leads to another. Never written. (A program LordOS can't tell, which no
+  Flatpak app is, has its own rule since 0.8.10.6, in development: docs/WAYLAND.md, "One question for one share".)
   Revoked before it is spent (Claude Security F6/F7, 2026-11-22): the person's Stop in the indicator (or the share
   ending on its own) drops that app's tokens; a lock, a text console, a user switch, the session leaving the display or
   every share ending (`cast_end_all`) drops all of them, and none is honoured while the session is locked or away: the

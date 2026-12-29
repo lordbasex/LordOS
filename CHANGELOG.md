@@ -36,6 +36,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Sharing the screen from Google Chrome or Chromium asks once.** In a call (Google Meet, for example), LordOS's chooser opened twice for one share of the
+  screen, and three times when Chrome's own dialog passed by its Window tab.
+  - **Why.** Chrome shares once to show a preview in its dialog, closes it when Share is pressed and asks again a moment later. LordOS already remembered the choice for such a
+    second request, but only for an app it can verify, and Chrome moves its main process out of the place LordOS verifies it by, so for LordOS it is an unknown program.
+  - **What changed.** What the person chose is remembered for a few seconds and only once for a program LordOS can't verify too: only for the same connection of that program to the session bus, only for the
+    same screen or window, for 30 seconds from the choice and at most 5 once the preview is closed. Another program can't use it. Stop, a lock, a user switch and the program leaving
+    forget it, "No screen capture" is checked first, and the indicator shows the share as always.
+  - **What still asks.** Each of the tabs of Chrome's dialog that is opened (Window, Entire Screen) and "Choose a different screen" ask, because there is something else to choose; and
+    Share asks again when more than 30 seconds went by.
+  - Tests: `build/castsm-test`, `build/portal-cast-test`; with a real browser in a headless session of its own, `tests/screencast_browser.py`.
 - **半角/全角 on a Japanese keyboard switches the input source (#675)**, as ⌃⌥Space does, over LordOS's apps and Linux ones, with two
   or more input sources. Not tried on a real Japanese keyboard yet.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's

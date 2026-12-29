@@ -1498,10 +1498,11 @@ int portal_shortcuts_forget(const char *app) {
  * their nodes; OpenPipeWireRemote gives it a PipeWire connection that sees only those. While a session runs the shell
  * shows the sharing indicator with its Stop (hw event "portal-casts"); no frame goes before it is on screen
  * (lord.portal.castShown). Stop, a lock, the app's Close or the app leaving the bus end it, and the app hears
- * Session.Closed when it wasn't the one closing. persist_mode: a verified app gets a restore token for what the person
- * picked, in memory only, for ~10 s and once (castsm.h, approved by the maintainer 2026-11-22), so a second request right
- * after (Chromium asks twice, OBS restarts its capture) doesn't ask again; nothing is kept beyond that. The cursor as
- * metadata isn't offered. */
+ * Session.Closed when it wasn't the one closing. persist_mode: the app gets a restore token for what the person picked,
+ * in memory only, for seconds and once, so a second request right after (Chromium asks twice, OBS restarts its capture)
+ * doesn't ask again; nothing is kept beyond that. It is a verified app's (approved by the maintainer 2026-11-22) or, for a
+ * program LordOS can't tell, only of the bus connection the person answered (2026-12-29); castsm.h has the times. The
+ * cursor as metadata isn't offered. */
 #define SC_IFACE   "org.freedesktop.portal.ScreenCast"
 #define SESS_IFACE "org.freedesktop.portal.Session"
 #define SC_VERSION 4
@@ -1513,8 +1514,9 @@ _Static_assert((int)CSM_MAX_SOURCES == CAST_MAX_STREAMS, "one stream per source"
 static CastSm csm;
 static int cast_away;                       /* the session is locked, switched away or not on the display */
 /* per session (the same index as csm.s): who asked (the app LordOS verified, "" when it can't tell: never the name a
- * process gives itself in /proc/<pid>/comm, which any process sets), and the bus's answer we wait for */
-static struct { char who[128]; uint32_t serial; CastSource src[CSM_MAX_SOURCES]; int nsrc; char seen[128], exe[32]; } cast_app[CSM_MAX];
+ * process gives itself in /proc/<pid>/comm, which any process sets), who its restore token is for (the same app, or
+ * csm_conn_key when it can't tell), and the bus's answer we wait for */
+static struct { char who[128], grant[CSM_WHO_MAX]; uint32_t serial; CastSource src[CSM_MAX_SOURCES]; int nsrc; char seen[128], exe[32]; } cast_app[CSM_MAX];
 
 /* When who is "": only to name it in the indicator (sec/appid.h, "only to show it"), the app a process that left its
  * scope comes from (Chrome's browser process moves into the user's service manager), else its executable. Never for the
@@ -1663,8 +1665,10 @@ static void cast_close(CsSess *s, int closed) {
         dbus_flush(&conn);
     }
     /* the person's Stop, or a lock, a user switch or the helper's end: the app's restore tokens are revoked with it, so
-     * no share starts again without the chooser after the person ended one (an app's own Close keeps them: OBS) */
-    if (closed && cast_app[cast_idx(s)].who[0]) csm_token_drop(&csm, cast_app[cast_idx(s)].who);
+     * no share starts again without the chooser after the person ended one (an app's own Close keeps them: OBS; an
+     * unknown program's for a few seconds: Chrome) */
+    if (closed && cast_app[cast_idx(s)].grant[0]) csm_token_drop(&csm, cast_app[cast_idx(s)].grant);
+    else if (!closed) csm_token_closed(&csm, id, ms_now());
     memset(&cast_app[cast_idx(s)], 0, sizeof cast_app[0]);
     csm_end(s);
     if (was) casts_changed();
@@ -1774,12 +1778,16 @@ static void cast_ask(CsSess *s, unsigned pid) {
         csm_chosen(&csm, s, NULL, 0);
         return;
     }
-    /* a restore token this same verified app got for its last pick, still valid (csm_token_take: ~10 s, once): the
-     * same sources again without the chooser; the indicator shows the share as always */
+    char *grant = cast_app[i].grant;
+    if (known) snprintf(grant, sizeof cast_app[i].grant, "%s", who);
+    else csm_conn_key(s->sender, pid, grant, sizeof cast_app[i].grant);
+    /* a restore token this same app, or this same connection of an unknown program, got for its last pick, still valid
+     * (csm_token_take: seconds, once): the same sources again without the chooser; the indicator shows the share as
+     * always */
     if (cast_away) s->restore[0] = 0;          /* never while the session is locked or away: the chooser, as always */
-    if (known && s->restore[0]) {
+    if (grant[0] && s->restore[0]) {
         CastSource src[CSM_MAX_SOURCES];
-        int len = csm_token_take(&csm, who, s->restore, ms_now(), src, (int)sizeof src);
+        int len = csm_token_take(&csm, grant, s->restore, ms_now(), src, (int)sizeof src);
         s->restore[0] = 0;
         int n = len > 0 && len % (int)sizeof src[0] == 0 ? len / (int)sizeof src[0] : 0;
         uint32_t kinds[CSM_MAX_SOURCES];
@@ -1788,7 +1796,7 @@ static void cast_ask(CsSess *s, unsigned pid) {
             s->restored = 1;
             memcpy(cast_app[i].src, src, sizeof src[0] * (size_t)n);
             cast_app[i].nsrc = n;
-            fprintf(stderr, "portal: %s shares what it was given a moment ago (a restore token, no chooser)\n", who);
+            fprintf(stderr, "portal: %s shares what it was given a moment ago (a restore token, no chooser)\n", known ? who : "an unknown program");
             if (cast_begin(s->id, src, n, s->cursor == CSM_CURSOR_EMBEDDED)) { respond(s->sender, s->req, 2); csm_failed(s); }
             return;
         }
@@ -1917,14 +1925,15 @@ void portal_cast_streams(int id, const CastStreamInfo *info, int n) {
         dw_arr_end(&b, pa);
     }
     dw_arr_end(&b, sa);
-    /* a restore token when the app asked to persist: only for an app LordOS verified, only in memory, for these very
-     * sources, ~10 s and once (castsm.h); never after a start that was itself restored */
+    /* a restore token when the app asked to persist: for the app LordOS verified or, when it can't tell, this very bus
+     * connection; only in memory, for these very sources, seconds and once (castsm.h); never after a start that was
+     * itself restored */
     int ci = cast_idx(s);
     unsigned char rnd[16];
     char tok[33];
-    if (s->persist && !s->restored && cast_app[ci].who[0] && cast_app[ci].nsrc > 0 &&
+    if (s->persist && !s->restored && cast_app[ci].grant[0] && cast_app[ci].nsrc > 0 &&
         getrandom(rnd, sizeof rnd, 0) == (ssize_t)sizeof rnd &&
-        csm_token_issue(&csm, cast_app[ci].who, cast_app[ci].src, (int)sizeof cast_app[ci].src[0] * cast_app[ci].nsrc, ms_now(), rnd, tok) == CSM_OK) {
+        csm_token_issue(&csm, cast_app[ci].grant, id, cast_app[ci].src, (int)sizeof cast_app[ci].src[0] * cast_app[ci].nsrc, ms_now(), rnd, tok) == CSM_OK) {
         dw_struct(&b);
         dw_str(&b, "persist_mode");
         dw_variant(&b, "u");
@@ -2490,6 +2499,7 @@ static void on_signal(const DMsg *m) {
     for (int i = 0; i < NOTE_MAX; i++) if (notes[i].used && !strcmp(notes[i].sender, name)) notes[i].used = 0;   /* banners stay; no app to tell */
     int ids[CSM_MAX], n = csm_gone(&csm, name, ids, CSM_MAX);
     for (int i = 0; i < n; i++) { CsSess *s = csm_by_id(&csm, ids[i]); if (s) cast_close(s, 0); }
+    csm_token_gone(&csm, name);             /* an unknown program's restore tokens were that connection's */
     webask_gone(name);
     writebus_gone(name);
     handsbus_gone(name);
@@ -2739,6 +2749,7 @@ void portal_dispatch(void) {
         while (ngsess) gsess_drop(ngsess - 1);  /* no app can get a shortcut any more */
         nheld = 0;
         for (int i = 0; i < CSM_MAX; i++) if (csm.s[i].st != CS_FREE) cast_close(&csm.s[i], 0);
+        csm_token_drop(&csm, NULL);         /* another bus gives the same unique names again */
         nrcalls = 0;
     }
 }
