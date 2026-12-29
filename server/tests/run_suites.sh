@@ -2308,6 +2308,16 @@ EOF
             *) bad "files-renamelayout-scene $th (tests/files_renamelayout_scene, headless lord-server)" ;;
         esac
     done
+    # a safe's settings over a stand-in that encrypts nothing: every change made from the window with the calls every lord-server has, with the
+    # optional ones (next), and what each sheet says of the security key (keys); Arabic for its side and its longest lines
+    for v in "- en" "next en" "keys en" "next ar"; do
+        SAFE_CALLS=${v% *} SCENE_SIZE=1920x1080 SCENE_TIMEOUT=420 SCENE_WAIT=400 sh tests/app_scene_headless.sh safe_settings_scene "$T/scene" default "${v#* }" >"$T/out" 2>&1
+        case $? in
+            0) ok "safe-settings-scene $v (tests/safe_settings_scene, headless lord-server)" ;;
+            77) skip "safe-settings-scene $v" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
+            *) bad "safe-settings-scene $v (tests/safe_settings_scene, headless lord-server)" ;;
+        esac
+    done
     # (#484, #600) the arrows, Home, End and typing keep their item in sight in Files' list, icons and columns
     SCENE_TIMEOUT=160 sh tests/app_scene_headless.sh files_keyscroll_scene "$T/scene" default >"$T/out" 2>&1
     case $? in
