@@ -192,6 +192,17 @@
       }
     });
 
+    // last of the checks: it doesn't come back from it
+    await part('empty', async () => {
+      P.bare();
+      for (const [w, h] of [[1000, 700], [600, 900]]) {
+        const bare = [['cloud', CLOUD], ['network', [['if:enp5s0', '=enp5s0'], ...NET]], ['sharing', SHARE.filter(([k]) => k !== 'root' && k !== 'passwords')]];
+        for (const [s, list] of bare) await walk(s, list, w, h, w < 700);
+        step(`${w} px: the administrator's sign-in and the sharing passwords have no row`, !row(tr('settings.users.admin')) && !row(tr('machines.cfg.sec.secrets')));
+      }
+      await open('network', null, 1000, 700); { const a = row('enp5s0'), b = row(tr('network.type.wifi')); step('with no Wi-Fi card the cable is first', !!a && !!b && box(a)[1] < box(b)[1]); }
+    });
+
     await part('pictures', async () => {
       await open('ai', null, 1000, 700); await shot('ai-overview');
       await open('ai', 'brain', 1180, 860); await shot('ai-brain');

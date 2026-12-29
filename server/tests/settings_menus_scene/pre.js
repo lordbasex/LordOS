@@ -59,5 +59,17 @@
   lord.fileshare = { status: () => ({ installed: true, on: true, listening: true, clients: ['192.0.2.34'] }), setPassword: () => 0 };
   const share = [`fileshare ${JSON.stringify({ installed: true, on: true, active: true, broken: false, devices: 'recent', passwords: ['alex'] })}`, `share ${JSON.stringify({ name: 'Fotos', owner: 'alex', mine: true, access: 'rw', guests: false, state: 'ok', path: `${H}/Fotos`, people: {} })}`];
   { const real = lord.admin.request; lord.admin.request = (action, ...a) => { const id = real(action, ...a); if (action === 'fileshare-status') for (const l of share) setTimeout(() => globalThis.__lordAdmin(id, 'LOG', l), 40); return id; }; }
-  globalThis.__appScene = { texts, parent, deny, fields };
+  // the other end: a person who can't administer, a cable and no Wi-Fi card, no account and the service down, and neither
+  // SSH, folder sharing nor the remote desktop installed (the driver's part "empty")
+  const bare = () => {
+    const sys = lord.system.info; lord.system.info = (...a) => ({ ...sys(...a), admin: false });
+    lord.net.interfaces = () => copy(ifs.slice(0, 1)); lord.net.routes = () => []; lord.net.vpnList = () => []; lord.net.wifiKnown = () => [];
+    lord.remote.status = () => ({ installed: false, fingerprint: '', config: '', status: '' });
+    lord.ssh.status = () => ({ installed: false, enabled: false, running: false, allow: 'all', fingerprint: '' });
+    lord.fileshare.status = () => ({ installed: false, on: false, listening: false, clients: [] });
+    share.length = 0;
+    st.accounts = []; st.service = { running: false, error: '' };
+    globalThis.__lordCloud(copy(st));
+  };
+  globalThis.__appScene = { texts, parent, deny, fields, bare };
 })();
