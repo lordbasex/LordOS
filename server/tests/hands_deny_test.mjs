@@ -297,7 +297,8 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
       && (js.match(/JS_NewString\(c, [^;]*;/g) || []).every((x) => (/"[a-z]+"/.test(x) || /seccheck_wifi_word\(/.test(x) || /^JS_NewString\(c, word_of\(r?(s\.r)?\)\);$/.test(x)) && !/\b(text|buf|bytes|pw|out|json|str|entry)\b/.test(x.replace(/"[a-z]+"/g, ''))));
     // (several vaults) the later answers are the same closed words, and only them: never what lord-vault gave
     yes('lord.secret\'s later answers are words of a closed list too', /static const char \*word_of\(int r\) \{ return (?:r == SECVAULT_[A-Z]+ \? "[a-z]+" : )+"[a-z]+"; \}\n/.test(js)
-      && (js.match(/js_secret_async_event\([^;]*;/g) || []).length === 2 && (js.match(/js_secret_async_event\([^;]*;/g) || []).every((x) => x === 'js_secret_async_event(l->id, word_of(r), 0);'));
+      && (js.match(/js_secret_async_event\([^;]*;/g) || []).every((x) => x === 'js_secret_async_event(l->id, word_of(r), 0);'
+        || /^js_secret_async_event\(k->id, (?:[^"]*"[a-z]+")+, token > 0 \? token : 0\);$/.test(x) && !/\b(text|bytes|json)\b/.test(x)));
     yes('(stage 3) reading lord-vault into a field, keeping, storing and saving are the person\'s only', /"secret\.open", "secret\.paste", "secret\.fill", "secret\.keep", "secret\.store", "secret\.keepSave",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8'))
       && ['f_fill', 'f_store', 'f_keep_save'].every((f) => /if \(refused\(\)\)/.test(js.split(`static JSValue ${f}(`)[1].split('\n}')[0])) && /if \(refused\(\)\) \{ if \(h > 0\) secfield_close\(h\);/.test(js.split('static JSValue f_keep(')[1])
       && /"net\.wifiConnect", "net\.vpnSave", "net\.vpnCredentials", "lan\.mount",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')));

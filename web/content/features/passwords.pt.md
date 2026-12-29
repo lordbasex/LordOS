@@ -71,6 +71,7 @@ Um seu, um do trabalho, um da família: cada um é um arquivo próprio, com sua 
 - **Adicione um que você já tem.** Um `.kdbx` feito com outro programa é aberto onde está, e adicioná-lo não muda nem um byte dele.
 - **Se você tem um cofre só, nada muda:** os outros aparecem só quando você adiciona um.
 - **O nome, a cor e o ícone** são escolhidos em *Ajustes dos cofres…*, no menu acima da busca. Com o cofre aberto, vão no arquivo dele: os outros programas mostram o nome e os seus outros computadores acompanham. Só adicionar um cofre ou olhar para ele não grava nada.
+- **Também no Terminal e nos logins.** Quando um programa pede uma senha, ou com o botão 🔑 do Arquivos, do Remote Desk, do Bancos de dados e dos Ajustes, você vê o que corresponde em todos os cofres abertos, cada item com o nome do seu cofre. Ao salvar uma senha nova você escolhe onde, com o último usado primeiro. Um cofre bloqueado não é aberto nem mencionado.
 - **Separados também por dentro.** Cada cofre aberto é um processo próprio que não alcança a pasta de outro nem o chaveiro da sessão.
 - **Remover um da lista nunca apaga o arquivo dele.**
 - **Clique duas vezes em um `.kdbx`** e o Senhas abre: com esse cofre se ele já está na lista, ou perguntando se você quer adicioná-lo e com que nome. Adicioná-lo não muda nada no arquivo. Em Ajustes → Apps padrão você pode dar esses arquivos a outro programa.

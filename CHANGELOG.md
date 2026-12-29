@@ -287,7 +287,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - ***Vault from before*, in Settings,** can be deleted when LordOS knows which file was made from it. If it doesn't, it stays, with *Go Back…*, and Settings
     says why. If one leaves the list because another vault is where its file was, the start says which and how to have it back.
   - **Inside**, each open vault is a `lord-vault` process of its own that can't reach another's folder, the session keyring or the bus.
-    Hands, Alma and other apps get nothing, not even a name.
+    Hands, Alma, isolated apps and somebody who sees your screen from another computer get nothing, not even a name.
+  - **The Terminal and the 🔑 button use every vault you have open.** The bar that appears when a program asks for a password, and the 🔑 of the sign-ins in Files, Remote
+    Desk, Databases and Settings, list what fits from all of them, each with its vault's name, and the password is asked only of the vault of the one you
+    press. Two vaults with one name get a number there. A locked vault is never opened nor mentioned.
+    - **Saving asks where**, among the open ones, with the last one you used first. If that vault locks before it is saved, LordOS says so, nothing is saved
+      anywhere else, and you can unlock it or choose another: in the Terminal, within the same minute the password was always kept.
+    - A vault that doesn't answer in 3 seconds is named, with *Try Again* in the Terminal, and doesn't hold up the others.
+    - With only one vault open nothing new is asked and no name is shown.
   - **Each vault's settings.** *Settings of the Vaults…*, in the pop-up over the search, has the name, colour and icon of each, and a button for its own settings
     (keys, file, preferences). With the vault open, name, colour and icon go in its file, where the other programs show the name, and other computers with the
     same file follow. With it locked, the row says to open it first. Only that writes them: seeing or adding a vault never does.

@@ -71,6 +71,7 @@ One for you, one for work, one for the family: each is a file of its own, with i
 - **Add one you already have.** A `.kdbx` made with another program is opened where it is, and adding it doesn't change a byte of it.
 - **If you have one vault, nothing changes:** you see the others only when you add one.
 - **Name, colour and icon** are chosen in *Settings of the Vaults…*, in the menu over the search. With the vault open they go in its file, so other programs show the name and your other computers follow. Just adding a vault or looking at it writes nothing.
+- **In the Terminal and in the sign-ins too.** When a program asks for a password, or with the 🔑 button in Files, Remote Desk, Databases and Settings, you see what fits from every open vault, each with its vault's name. When you save a new one, you choose where, with the last one used first. A locked vault isn't opened or mentioned.
 - **Kept apart inside too.** Each open vault is a process of its own that can't reach another's folder or the session's keyring.
 - **Removing one from the list never deletes its file.**
 - **Double-click a `.kdbx`** and Passwords opens: with that vault if it is in the list, or asking whether to add it, and with what name. Adding it changes nothing in the file. Settings → Default Apps can give these files to another program.

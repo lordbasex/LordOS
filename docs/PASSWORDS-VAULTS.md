@@ -167,7 +167,7 @@ only where the things of the system that have no other place are:
 | Browser extension ([PASSWORDS-BROWSER.md](PASSWORDS-BROWSER.md), not built) | The person ticks which vaults a browser may use, the principal only at first; it gets what fits only from the ones that are open; saving asks in which. The names are drawn by `lord-server`, and the page never gets them |
 | Hands, Alma, `lordos-mcp`, the remote desktop's helpers | **None, as today.** Not the names either |
 
-Until a stage extends it, everything outside of Passwords goes on using the principal, with the code there is.
+The two rows of the Terminal and the apps are stage 4 (V6), built (section 14). Until a stage extends it, everything else outside of Passwords goes on using the principal, with the code there is.
 
 **Moving or copying an item (15):** *Move to Another Vault…* in the item's menu. Both have to be open; a locked one has
 *Open…* there. It is always the person's own action, one item or a selection, never automatic.
@@ -659,3 +659,39 @@ that ask for another derivation; and opens another file in the middle of a trans
 **Its tests.** `build/vplaces-test` (each answer, nothing written or dated, a viewer), `tests/defaults_opener_test.mjs` (the path isn't given; an
 agent; the default changed and back), `tests/passwords_vaults_scene` (31 to 35), `tests/settings_defaults_scene`, `build/defaults-test` (the choice in the person's file), and
 `tests/passwords_offer_scene`: two files opened while Passwords isn't running, with the real isolated Passwords, broker and `lord-vault`.
+
+**Stage 4 (V6): the Terminal's bars and the 🔑 button over the open vaults** (`feat/vault-fill-any`).
+
+| Piece | Where |
+|---|---|
+| The items of every open vault in one answer, without secrets | `vfill.c`, `lord.vault.fillList()` (`js_vault.c`) |
+| A secret asked of one vault by its number, or saved in it | `vc_request_private_of` (`vclient.c`); `termfill_start_in` and `termfill_save_in` (`termfill.c`); `secvault_entry_of` and `secvault_entry_save_of` (`secvault.c`) |
+| Order, names, where to save | `sdk/vaultfill.js` (pure logic) |
+| What is on the screen | `AutofillButton`, `SaveLoginOffer`, `VaultTag`, `VaultPick` (`sdk/vault.js`); `apps/terminal/SecretBar.jsx`, `SaveBar.jsx` |
+
+- **With one vault in the list `fillList` answers 0**, and everything goes the way it did, call by call: an `.lvault` that hasn't been converted too. With several in
+  the list and one open, the new way is used, and nothing new is asked nor named.
+- **The list has no secret.** Each open vault's process is asked `{"op":"list","look":true}`; `look` says that this isn't using the vault, so its auto-lock clock
+  isn't renewed. An older `lord-vault` doesn't know the member and answers as always. Of each item only its id, category, title, user name, address and host are taken;
+  control characters and the marks that change the direction of the text are taken out. At most 20,000 items and 8 MB of each vault.
+- **Nothing waits.** Each vault has 3 seconds. One that hasn't answered is in `late` and is named with its reason; one that locks meanwhile is left out as if it had
+  been locked before.
+- **The vault's number travels with the item**, and `lord-server` puts it, not the vault's process. A number that isn't in the list, or of a vault that is locked, is an error that is
+  said: it never becomes the principal. The answer of a vault that was locked, removed, or whose process was replaced while it was asked is wiped and dropped, even if
+  it was opened again (`vc_vault_open` says which opening it is).
+- **Only for the person at this computer.** While somebody sees or controls the screen from another computer, and for a field that isn't one of `lord-server`'s own
+  (docs/TEXT-INPUT-SECRET.md), only the principal is offered, as before. An agent acting is refused, isolated apps don't have the call, and the names are drawn under
+  `handsDeny="never"`, so they aren't in what an agent reads.
+- **Two open vaults with one name** get a number by their order in the list ("Personal", "Personal 2"), in the bars, the button and the chooser. Passwords' own screens
+  don't do it yet.
+- **Saving.** `lord-server` keeps the value until the vault answers that it was saved. In the Terminal that is inside the 60 s of always, and it is wiped when it is
+  saved, on *Not Now*, at the time limit, at the screen's lock and when the tab closes. The one saved in is written down as the one to offer first (`save` in the list). If the
+  chosen one was locked, the bar says it, no other is chosen for the person, and it comes back chosen if it is unlocked.
+- **A save whose process ends without answering** is told as "couldn't be saved", though the file may have it: trying again could leave it twice.
+
+**Its tests.** `tests/vault_fill_model_test.mjs`; `build/vfill-test` (order, limits, one that doesn't answer, one that locks while it is asked, an answer made to do harm);
+`build/vfill-e2e` (two and three real `lord-vault`s, `.kdbx` and `.lvault`: each secret comes from its own vault, though the ids are the same in all);
+`tests/vault_fill_scene` (the real Terminal and natives with one vault open of three); `tests/vault_fill_pictures_scene` (every message and choice, with made-up vaults).
+
+**Not tried:** two vaults open at once in the real desktop with their real processes and the screen, all together: the end-to-end test does it without the screen, and the scene
+with the screen has made-up vaults.
