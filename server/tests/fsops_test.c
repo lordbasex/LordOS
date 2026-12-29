@@ -612,7 +612,7 @@ static void t_in_use(void) {
 
 /* a move's flush: what is there when it is asked for, and how it ends */
 extern int (*fsops_test_syncfs)(int);
-static char flush_src[700], flush_dst[700];
+static char flush_src[700], flush_dst[720];
 static int flush_mode, flush_calls, flush_whole, flush_said;            /* mode: 0 as it is, 1 the disk fails, 2 a cancel meanwhile */
 static int hook_syncfs(int fd) {
     struct stat a, b;
