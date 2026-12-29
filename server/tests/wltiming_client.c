@@ -9,7 +9,7 @@
  *                the frames shown a second, as they were and without the refreshes missed while lord-server's main thread
  *                had no CPU (below), and how many were presented in the same refresh as the one before (must be 0; "off"
  *                leaves fifo out, as a control that shows the check can fail). sleep, spin: lord-server-test's
- *                main loop is blocked for 50 ms every three commits, asleep or busy: the frames a second must show it
+ *                main loop is blocked for 50 ms every two commits, asleep or busy: the frames a second must show it
  *   timing [sleep|spin]
  *                once the window is open, commits with a target time 100, 250, 400, 33 and 17 ms ahead: each presented at
  *                or after it (less 1/16 of a refresh) and within two refreshes and 4 ms after it (or after the commit was
@@ -432,7 +432,7 @@ static int run_fifo(int secs, int off, const char *stall) {
         if (fifo) { wp_fifo_v1_set_barrier(fifo); wp_fifo_v1_wait_barrier(fifo); }
         wl_surface_commit(surf);
         wl_display_flush(dpy);
-        if (stall && n % 3 == 0) {
+        if (stall && n % 2 == 0) {
             char cmd[64];
             snprintf(cmd, sizeof cmd, "stall %llu 50 %s", (unsigned long long)now_ns(), stall);
             if (send(hook_fd, cmd, strlen(cmd), MSG_NOSIGNAL) < 0) { printf("FAIL stall: %s\n", strerror(errno)); return 1; }

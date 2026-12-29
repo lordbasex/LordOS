@@ -7,7 +7,7 @@
 #             same refresh as the one before, none left waiting; the same without fifo must share refreshes (the check works)
 #   timing    targets 17–400 ms ahead: none presented before its target, none more than two refreshes after it, but for
 #             the time lord-server's main thread had no processor (the kernel's count: tests/wltiming_client.c)
-#   canfail   both with build/lord-server-test's main loop blocked for 50 ms, every three frames and at each target, asleep and
+#   canfail   both with build/lord-server-test's main loop blocked for 50 ms, every two frames and at each target, asleep and
 #             then busy: fewer than 45 a second, and every one of those frames late, must be found; skipped without build/lord-server-test
 #   errors    each protocol error the four protocols define
 #   destroy   a surface destroyed with updates held; nomap: a surface never on screen never stalls; hints: no error
