@@ -816,6 +816,9 @@ with, never both (they conflict):
   LordOS's, so another system's `EFI/BOOT` is never rewritten. The package's postinst runs `grub-install` and `update-grub` once more, to the same
   place. A failure is logged (`install.grubMetaWarning`), the package is removed again (never purged: its purge deletes
   `/etc/default/grub`), and the system boots as before. The copies are then removed from the installed system.
+- **64-bit computers with a 32-bit EFI (in development, [ISO.md](ISO.md)).** The package there is `grub-efi-ia32`, with `grub-efi-ia32-bin` and
+  `grub-efi-ia32-unsigned`, from the same folder. Only the installer chooses it. The engine never removes it because another package conflicts with
+  it (`keeps_ia32_boot`, `resolve.c`), so nothing brings `grub-efi-amd64` in there; by its own name it can be removed.
 - **Systems installed before.** Migration `014-0.8.10-grub-meta.sh` finds the firmware and the boot loader without
   guessing (UEFI: LordOS's GRUB on the EFI partition at `/boot/efi`, the removable path only when nothing else has a
   folder there; BIOS: `/boot/grub/i386-pc/core.img`, `/boot` on a plain partition of one disk whose first sector is

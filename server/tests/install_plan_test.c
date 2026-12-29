@@ -487,6 +487,7 @@ int main(void) {
             if (ff) { fputs(fw[i].size, ff); fclose(ff); }
             fp_test_uefi = 1;
             T(fp_efi32(froot) == fw[i].is32 && is_efi32() == fw[i].is32);
+            T(grub_gop_only(1, 0) == !fw[i].is32 && !grub_gop_only(1, 1) && !grub_gop_only(0, 0));    /* GOP alone: never on a 32-bit EFI */
             T(!strcmp(grub_efi()->target, fw[i].is32 ? "--target=i386-efi" : GRUB_EFI_TARGET));
             T(!strcmp(grub_efi()->file, fw[i].is32 ? "grubia32.efi" : GRUB_EFI_FILE));
             T(!strcmp(grub_efi()->entry, fw[i].is32 ? "\\EFI\\LordOS\\grubia32.efi" : "\\EFI\\LordOS\\" GRUB_EFI_FILE));

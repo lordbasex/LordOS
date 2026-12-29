@@ -694,6 +694,7 @@ doesn't start on them and won't.
 | `grub-install` | `--target=i386-efi` | `--target=x86_64-efi` and `i386-pc`, as always |
 | On the EFI partition | `EFI/BOOT/BOOTIA32.EFI`, and `EFI/LordOS/grubia32.efi` when installing beside another system | `BOOTX64.EFI`, `grubx64.efi` |
 | GRUB's package | `grub-efi-ia32`, with `grub-efi-ia32-bin` and `grub-efi-ia32-unsigned`, installed with `dpkg` from the ISO's folder `/usr/lib/lordos/installer/grub` | `grub-pc` or `grub-efi-amd64`, as always; the three files stay on the ISO and aren't installed |
+| GRUB's picture, beside another system | GRUB's own choice of driver: the EFI of these Macs has UGA, and GOP alone would leave no picture | only the firmware's GOP (`GRUB_VIDEO_BACKEND=efi_gop`), as always |
 | A failing `efibootmgr` | goes on when our loader is also in `EFI/BOOT`, which starts by itself | stops the install, as always |
 
 - **The kernel:** `CONFIG_EFI_MIXED=y` in Debian's 6.12 and in the backports kernel, so the 64-bit kernel answers a 32-bit EFI. The menu is the same.
@@ -741,7 +742,9 @@ Measured in QEMU with 2 CPUs, a 32-bit UEFI and no graphics acceleration, so wit
 | Chromium, Firefox ESR | not looked at | both drew a page |
 
 How it was checked: `objdump` over every program of LordOS's packages, and then runs with QEMU's `core2duo` processor **emulated** (`-accel tcg`, `qemu-x86_64 -cpu core2duo`),
-where a missing instruction really fails. With KVM it wouldn't: the real processor would run it. The desktop and both browsers ran that way, and the kernel logged no invalid instruction.
+where a missing instruction really fails. With KVM it wouldn't: the real processor would run it. The desktop and both browsers ran that way, and the kernel logged no
+invalid instruction; so did the start of 31 of LordOS's programs, WebKit's JavaScript engine and ggml's choice of library. For `lord-studio` and `lord-upscale` the proof
+is their code: their own tests were too slow to finish under emulation.
 
 #### For owners: trying it
 
@@ -751,9 +754,11 @@ Nobody in the project has one of these computers. If you do, this is what helps.
    `sudo dd if=lordos-live-….iso of=/dev/rdiskN bs=1m`, where `diskutil list` says which `N` is the stick. It erases the whole stick. Don't
    use a tool that copies the files instead of the image.
 2. **Start from it.** Turn the Mac on holding **Option (Alt)** and choose the orange disk, "EFI Boot". The menu of LordOS appears.
+   If two icons appear for the stick, try both, and tell us which one works: one of them may be the loader for 64-bit Macs.
 3. **If the screen stays black or freezes** after the menu, start again, press `e` on the first entry, add `nomodeset` at the end of the line that begins with
    `linux`, and press F10. LordOS's desktop doesn't start that way, because it needs the graphics driver, but the text it leaves says what failed: photograph it.
-4. **Look before installing:** picture, keyboard, trackpad, Wi-Fi, sound. Install only on a disk you can lose.
+4. **Look before installing:** picture, keyboard, trackpad, Wi-Fi, sound. Install only on a disk you can lose, and only when started from the stick.
+   **After installing**, if the Mac doesn't start LordOS by itself, hold Option at power-on and choose its disk. Tell us which of the two happened.
 5. **Tell us** in an issue ([github.com/lordbasex/LordOS/issues](https://github.com/lordbasex/LordOS/issues)), whether it worked or not:
    - the model, as "iMac5,1" (About This Mac → More Info → Model Identifier), its memory and its graphics card;
    - how far it got: the stick in the Option menu, LordOS's menu, the desktop, the install, the first start from the disk;
@@ -777,13 +782,15 @@ lba=$(od -An -tu4 -j $((17 * 2048 + 71)) -N 4 old-mac-dvd.iso | tr -d ' ')
 dd if=/dev/zero of=old-mac-dvd.iso bs=1 seek=$((lba * 2048 + 64)) count=64 conv=notrunc
 ```
 
-Tried in QEMU: the copy has one boot record and starts to the desktop in BIOS mode. **Not tried on a Mac.** A system started this way runs in BIOS mode, so an install from it is a BIOS one. Some old Radeon cards
-only give their driver what it needs in that mode.
+Tried in QEMU: the copy has one boot record and starts to the desktop in BIOS mode. **Not tried on a Mac.** The copy is **to try LordOS, not to install it**: a system
+started this way runs in BIOS mode, its install would be a BIOS one, and nobody has checked that these Macs start that from a GPT disk. Some old
+Radeon cards only give their driver what it needs in that mode.
 
 Sources, read on 2026-12-28 and 2026-12-29:
 [Debian: Intel Mac mini](https://wiki.debian.org/MacMiniIntel) (more than one boot record hangs the firmware),
 [debian-cd, March 2025](https://lists.debian.org/debian-cd/2025/03/msg00013.html) (blanking the second record),
 [FreeBSD bug 215143](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=215143) (an image with one start works on an old iMac and a MacBookPro2,2),
+[FreeBSD bug 291935](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=291935) (a MacBook2,1 has UGA and no GOP),
 [Matt Gadient: DVDs for Macs with a 32-bit EFI](https://mattgadient.com/linux-dvd-images-and-how-to-for-32-bit-efi-macs-late-2006-models/) (the models; USB needs `bootia32.efi`) and
 [Debian: MacBook 2,1](https://wiki.debian.org/InstallingDebianOn/Apple/MacBook/2-1).
 
@@ -799,17 +806,23 @@ the new installer and loaders in it, not with a whole `build.sh`, which is still
 | The new ISO as a USB stick | live desktop | starts, and installs | starts, and installs |
 | Unattended install, whole disk | `grub-efi-ia32`, `BOOTIA32.EFI` | `grub-efi-amd64`, `BOOTX64.EFI` | `grub-pc` |
 | Any 32-bit loader on the disk | yes | none, nor its packages | none, nor its packages |
-| Starts from the disk, with empty firmware variables | yes, to the desktop | yes, to the login screen | yes, to the desktop |
+| Starts from the disk, with empty firmware variables | yes, to the desktop | yes, to the desktop | yes, to the desktop |
 | GRUB's package installed again, after deleting its loaders | writes them back | not repeated | not repeated |
 | Kernel 7.3.8 from backports, and a restart | starts with it | not repeated | not repeated |
 
-**Beside another system** on the 32-bit UEFI: being tried.
+**Beside another system** (32-bit UEFI, a disk with an EFI partition that has an `EFI/APPLE` folder, a 6 GB partition of another type and free space):
+LordOS went into the free space with `EFI/LordOS/grubia32.efi`, the marked copy `EFI/BOOT/BOOTIA32.EFI` and a firmware entry. The
+other partition's bytes and `EFI/APPLE` stayed the same. With empty firmware variables it starts through the marked copy, to the
+desktop. The video choice was corrected after that install; the same setting was then put on that disk by hand, and it started again.
 
 - **Other computers:** the lists of writes of the installer before and after this change are the same, byte for byte: 216 cases (four kinds of
   disk name, UEFI and BIOS, three swap sizes, nine plans), 1,688 writes. `build/install-plan-test` also checks that twelve wrong contents of
   `fw_platform_size` give the usual list, and that a BIOS start never reads it.
 - **Automatic:** `build/install-plan-test`, `build/grubmeta-test`, `build/efifallback-test`, `build/pkg-test`, `build/autoinstall-test`.
-- **Only a real one can tell:** whether its firmware shows the stick, whether its graphics card gives a picture when started through EFI, its Wi-Fi, sound,
+- **Not run end to end:** the package engine's part (never removing `grub-efi-ia32` by a conflict, refreshing the marked copy) has its own tests;
+  in the virtual machine the updates were done with `dpkg`. The comparison of the lists of writes was a program made for that day, not kept in the
+  repository; what stays there is the check of `fw_platform_size`.
+- **Only a real one can tell:** whether its firmware shows the stick and then starts the installed disk by itself, whether its graphics card gives a picture when started through EFI, its Wi-Fi, sound,
   camera, trackpad and sleep, and whether it really is as slow as expected.
 
 ### Installer security
@@ -1516,7 +1529,7 @@ M8 step (live ISO), on the development VM:
 
 ```sh
 sudo apt-get install -y --no-install-recommends debootstrap squashfs-tools xorriso grub-pc-bin \
-  grub-efi-amd64-bin grub-common mtools dosfstools lintian libssl-dev libsrtp2-dev libusrsctp-dev
+  grub-efi-amd64-bin grub-efi-ia32-bin grub-common mtools dosfstools lintian libssl-dev libsrtp2-dev libusrsctp-dev
 ```
 
 In Proxmox, VM 117 `lordos-live` is used to test the ISO. It has 4 GB, 4 cores, q35, `vga: virtio`,
