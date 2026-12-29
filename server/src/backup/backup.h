@@ -74,6 +74,9 @@ char *backup_settings_json(void);
  * choices), because only the disk knows, and they are in the settings when they are taken. rev is the one of the settings it was made
  * from: with another, backup.changedMeanwhile */
 int   backup_settings_set(const char *json, char *err, size_t n);
+/* who: 0 the person, at this computer; 1 somebody who watches it from afar; 2 an AI agent. Only the person gives a job a folder of another disk, says that it is right for one
+ * to be empty, or chooses a destination on a disk that the system opens (/mnt, /srv). backup_settings_set is the person's */
+int   backup_settings_set_by(int who, const char *json, char *err, size_t n);
 
 int   backup_run_now_at(const BkAt *at, char *err, size_t n);
 int   backup_pause_at(const BkAt *at, int on, char *err, size_t n);
@@ -85,6 +88,11 @@ char *backup_list_json_at(const BkAt *at, char *err, size_t n);
 char *backup_ls_json_at(const BkAt *at, const char *id, const char *rel, char *err, size_t n);
 int   backup_restore_list_at(const BkAt *at, const char *id, const char *const *rels, int nrels, int replace, const char *suffix,
                              const char *to, char *err, size_t n);
+/* The same with what was on other disks (".lordos-places/<n>/…", and all of them with ""), each to where the settings of now say it is, if its disk is there and may be
+ * written, or, with into (a folder; not NULL nor ""), there, by its name, with the rest. What can't go anywhere is in the status' restore.failed, backup.placeAway.
+ * The two above never restore any of that: they are the command's */
+int   backup_restore_places_at(const BkAt *at, const char *id, const char *const *rels, int nrels, int replace, const char *suffix,
+                               const char *to, const char *into, char *err, size_t n);
 int   backup_delete_at(const BkAt *at, const char *id, char *err, size_t n);
 /* all: each locked one whose disk is there is tried with it; the status of each says whether it opened */
 int   backup_unlock_at(const BkAt *at, const char *pass, int create, char *err, size_t n);

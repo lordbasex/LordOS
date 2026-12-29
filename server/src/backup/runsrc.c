@@ -376,7 +376,8 @@ char *bku_entries(const BkuTo *t, const BkSaid *said, int nsaid, int (*look)(voi
     s[0] = 0;
     for (int i = 0; i < nsaid + (t ? t->n : 0); i++) {
         const BkSaid *b = i < nsaid ? &said[i] : NULL;
-        const Where *w = b ? NULL : &t->w[i - nsaid];
+        int own = i - nsaid;
+        const Where *w = own >= 0 ? &t->w[own] : NULL;
         int n = b ? b->n : w->p.n, away = 1, had = 0;
         for (int k = 0; b && t && k < t->n; k++) if (t->w[k].p.n == n) w = &t->w[k];
         for (int k = 0; !b && k < nsaid; k++) had |= said[k].n == n;

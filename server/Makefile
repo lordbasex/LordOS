@@ -163,7 +163,7 @@ build/nodisks-test: tests/nodisks_test.c build/obj/tests/nodisks.o
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -o $@ $^
 	./$@ || { rm -f $@; exit 1; }
 test: build/nodisks-test
-BACKUP_SRC := src/backup/engine.c src/backup/crypt.c src/backup/store.c src/backup/age.c src/backup/backup.c src/ui/js_backup.c src/backup/bkcli.c src/backup/bkclisrv.c src/backup/jobs.c src/backup/samedisk.c src/backup/bkfiles.c src/backup/bkopen.c
+BACKUP_SRC := src/backup/engine.c src/backup/crypt.c src/backup/store.c src/backup/age.c src/backup/backup.c src/ui/js_backup.c src/backup/bkcli.c src/backup/bkclisrv.c src/backup/jobs.c src/backup/samedisk.c src/backup/bkfiles.c src/backup/bkopen.c src/backup/place.c src/backup/runsrc.c
 SRC += $(BACKUP_SRC)
 HDR += $(wildcard src/backup/*.h)
 # optional encryption uses Monocypher (vendored in third_party/monocypher; the object comes from mk/vault.mk)

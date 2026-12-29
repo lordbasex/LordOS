@@ -12,6 +12,8 @@
  *   restore(id, rel | [rel, …], { replace, suffix, to })   rel '' = everything (alone); a list: up to 64 files and
  *                                      folders, each checked as one (#231); runs in the thread, the
  *                                      result arrives in status().restore
+ *                                      into: a folder the person chose in the system's dialog, for what was on other disks too, each by its name
+ *                                      (without it, each goes where the settings say it is). Not for an agent nor somebody who watches from afar
  *                                      recover: true instead of those: only the files that weren't protected in an encrypted
  *                                      backup, into a new folder of their own (status().restore.folder)
  *   remove(id)                       delete a snapshot
@@ -103,6 +105,11 @@ static JSValue f_config(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     return parsed(c, backup_config_json(), "<backup.config>");
 }
 
+/* the person's own call? An agent's is refused at every level */
+static int (*who_asks)(void);
+void js_backup_set_who(int (*who)(void)) { who_asks = who; }
+static int not_here(void) { return hands_delivering() || hands_agent_owns_input() ? 2 : who_asks ? who_asks() : 0; }
+
 static JSValue f_configure(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     if (argc < 1) return js_throw_code(c, "backup.badConfig", NULL);
@@ -111,7 +118,7 @@ static JSValue f_configure(JSContext *c, JSValueConst t, int argc, JSValueConst 
     JS_FreeValue(c, s);
     if (!j) return JS_EXCEPTION;
     char err[256] = "";
-    int r = has_jobs(c, argv[0], 1) ? backup_settings_set(j, err, sizeof err) : backup_configure(j, err, sizeof err);
+    int r = has_jobs(c, argv[0], 1) ? backup_settings_set_by(not_here(), j, err, sizeof err) : backup_configure(j, err, sizeof err);
     JS_FreeCString(c, j);
     return r ? fail(c, err) : JS_TRUE;
 }
@@ -195,7 +202,7 @@ static JSValue f_restore(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     }
     const char *id = arg_str(c, argc, argv, 0), *rel = arg_str(c, argc, argv, 1);
     int replace = 0;
-    const char *suffix = NULL, *to = NULL;
+    const char *suffix = NULL, *to = NULL, *into = NULL;
     if (argc > 2 && JS_IsObject(argv[2])) {
         JSValue v = JS_GetPropertyStr(c, argv[2], "replace");
         replace = JS_ToBool(c, v) > 0;
@@ -208,6 +215,9 @@ static JSValue f_restore(JSContext *c, JSValueConst t, int argc, JSValueConst *a
         JS_FreeValue(c, v);
         v = JS_GetPropertyStr(c, argv[2], "to");
         if (JS_IsString(v)) to = JS_ToCString(c, v);
+        JS_FreeValue(c, v);
+        v = JS_GetPropertyStr(c, argv[2], "into");
+        if (JS_IsString(v)) into = JS_ToCString(c, v);
         JS_FreeValue(c, v);
     }
     char err[256] = "";
@@ -227,12 +237,13 @@ static JSValue f_restore(JSContext *c, JSValueConst t, int argc, JSValueConst *a
             JS_FreeValue(c, v);
         }
     }
-    int r;
+    int r, who = into && into[0] ? not_here() : 0;
     if (!id) r = -1;
+    else if (who) { snprintf(err, sizeof err, "%s", who == 1 ? "backup.keys.afar" : "hands.refused"); r = -1; }
     else if (bad) { snprintf(err, sizeof err, "backup.badPath"); r = -1; }
     else {
         const char *one[1] = { rel ? rel : "" };
-        r = backup_restore_list_at(at.p, id, nmany ? many : one, nmany ? nmany : 1, replace, suffix ? suffix : " (restaurado)", to, err, sizeof err);
+        r = backup_restore_places_at(at.p, id, nmany ? many : one, nmany ? nmany : 1, replace, suffix ? suffix : " (restaurado)", to, into, err, sizeof err);
     }
     at_free(c, &at);
     for (int i = 0; i < nmany; i++) JS_FreeCString(c, many[i]);
@@ -240,6 +251,7 @@ static JSValue f_restore(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     if (rel) JS_FreeCString(c, rel);
     if (suffix) JS_FreeCString(c, suffix);
     if (to) JS_FreeCString(c, to);
+    if (into) JS_FreeCString(c, into);
     return r ? fail(c, id ? err : "missing backup id") : JS_TRUE;
 }
 
@@ -317,10 +329,6 @@ static JSValue f_lock(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
 
 /* ---- how encrypted backups open ---- */
 
-/* the person's own call? An agent's is refused at every level */
-static int (*who_asks)(void);
-void js_backup_set_who(int (*who)(void)) { who_asks = who; }
-static int not_here(void) { return hands_delivering() || hands_agent_owns_input() ? 2 : who_asks ? who_asks() : 0; }
 static JSValue refused(JSContext *c, int who) { return js_throw_code(c, who == 1 ? "backup.keys.afar" : "hands.refused", NULL); }
 
 enum { F_PASSWORD, F_REPEAT, F_PIN, F_PROOF_PASSWORD, F_PROOF_PIN, F_PROOF_RECOVERY, NFIELDS };

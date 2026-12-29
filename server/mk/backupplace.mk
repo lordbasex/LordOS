@@ -1,6 +1,6 @@
 # Backups: the folders outside the home and the disks to write on (src/backup/place.c), and what goes next with several workers
-# (src/backup/workers.c); docs/BACKUP-JOBS.md 17.3 and 17.6. Not in lord-server yet (BACKUP_SRC): nothing calls them until the
-# scheduler does. tests/run_suites.sh runs both: backup-place-test makes a user and a mount namespace, and says so when it can't.
+# (src/backup/workers.c); docs/BACKUP-JOBS.md 17.3 and 17.6. workers.c isn't in lord-server yet (BACKUP_SRC): nothing calls it until
+# each destination has its thread. tests/run_suites.sh runs both: backup-place-test makes a user and a mount namespace, and says so when it can't.
 BKPLACE_WRAP := fopen fstat fstatfs syscall statx realpath readlink mkdirat openat faccessat
 BKPLACE_SRC := src/backup/place.c src/backup/workers.c src/backup/engine.c src/backup/crypt.c src/backup/store.c src/backup/age.c src/pkg/crypto.c src/sec/json.c src/share/shserved.c src/safe/safelist.c src/fsops.c
 BKPLACE_HDR := src/backup/place.h src/backup/workers.h src/backup/engine.h src/errcode.h src/safe/safelist.h

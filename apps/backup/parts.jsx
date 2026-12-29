@@ -43,7 +43,7 @@ export const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 // window calls it.
 const OWN = { 'backup.wrongPassphrase': 'backup.pass.wrong', 'backup.passphraseShort': 'backup.pass.short', 'backup.badPassphrase': 'backup.pass.short', 'backup.plainBackupsExist': 'backup.protect.at.hasPlain' };
 export const errText = (e) => (e ? (OWN[e] ? tr(OWN[e]) : errorText(e)) : '');
-export const thrown = (e) => errText(String(e?.message || e));
+export const thrown = (e) => { const m = String(e?.message || e); return m === 'backup.keys.afar' ? tr('backup.keys.err.afar') : errText(m); };
 export const count = (key, n) => tr(key, { count: formatNumber(n, 0), plural: n });
 export const listOf = (names, max = 3) => (names.length > max ? `${names.slice(0, max).join(', ')} ${tr('backup.andMore', { count: formatNumber(names.length - max, 0) })}` : names.join(', '));
 
