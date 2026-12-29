@@ -300,15 +300,9 @@ W
     echo "-- a new start after the chip forgot everything with no driver there"
     dclear; do_ clear; do_ lose; card_on
     is "our driver took it again, id $(st ssid) ($(drv))" [ "$(drv)" = $M ]
-    if [ $PH = mac10-on ]; then
-        is "its speakers stay off: nobody knows this Mac's values" sh -c 'dmesg | grep -q "stay off until a restart"'
-        is "there is no device for them" [ ! -e /dev/snd/pcmC0D1p ]
-        is "the headphones play" hp 1; is "off" amp 0
-    else
-        [ $PH = mac8 ] || is "the log says what was not as it should" sh -c 'dmesg | grep -q "coefficient 0x04 is 0x9f9f, 0x0c04 is what this Mac needs"'
-        is "the serial port is set" [ "$(st port)" = "00c4 0baa 0c04 1000 0034" ]
-        is "it plays" spk 1
-    fi
+    is "the log says what was not as it should" sh -c 'dmesg | grep -q "coefficient 0x04 is 0x9f9f, 0x0c04 is what this Mac needs"'
+    is "the serial port is set" [ "$(st port)" = "00c4 0baa 0c04 1000 0034" ]
+    is "it plays" spk 1
     clean "a new start"; card_off; rmmod fakecs4208
     fake ssid=$ID firmware=0; card_on
     is "a chip the firmware never set up: ours ($(drv)), off" [ "$(drv)" = $M -a "$(st amp)" = 0 ]

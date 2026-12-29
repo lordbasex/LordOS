@@ -23,6 +23,24 @@ Files: Kbuild abi-*.c stub.c
 Copyright: LordOS contributors
 License: GPL-2
 
+Files: desktop/lordos-macbook12.conf desktop/lordos-macbook12-speaker.conf
+Copyright: 1999 Tom Tromey
+           2000 Red Hat, Inc.
+           2004-2009 Lennart Poettering
+           2006 Pierre Ossman
+           2006 Pierre Ossman for Cendio AB
+           2011 Intel Corporation
+           2011 Collabora Multimedia
+           2011 Arun Raghavan
+           2011 Wolfson Microelectronics PLC
+           2012 Feng Wei, Freescale Ltd.
+           2015-2022 Wim Taymans
+           LordOS contributors
+License: LGPL-2.1+
+Comment: They share blocks with the stock profile sets and paths of
+ alsa-card-profile (PulseAudio's, today in PipeWire; Debian's pipewire 1.4.2-1,
+ whose list of authors this is). Installed in /usr/share/alsa-card-profile.
+
 Files: upstream/*
 Copyright: 2026 Shih-Yuan Lee <fourdollars@debian.org>
 License: GPL-2+
@@ -38,6 +56,13 @@ License: GPL-2+
  the terms of the GNU General Public License as published by the Free Software
  Foundation; either version 2 of the License, or (at your option) any later
  version. The full text of version 2 is in /usr/share/common-licenses/GPL-2.
+
+License: LGPL-2.1+
+ This is free software; you can redistribute it and/or modify it under the
+ terms of the GNU Lesser General Public License as published by the Free
+ Software Foundation; either version 2.1 of the License, or (at your option)
+ any later version. The full text of version 2.1 is in
+ /usr/share/common-licenses/LGPL-2.1.
 
 License: GPL-2
  The full text is in /usr/share/common-licenses/GPL-2 and in COPYING beside

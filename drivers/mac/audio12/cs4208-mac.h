@@ -12,7 +12,7 @@
 #define CS4208_VENDOR_ID	0x10134208
 #define CS4208_AFG		0x01
 #define CS4208_SPK_CVT		0x0a	/* digital converter that feeds the speakers */
-#define CS4208_HP_PIN		0x10
+#define CS4208_NID_HEADPHONES	0x10
 #define CS4208_SPK_PIN		0x1d
 #define CS4208_VENDOR_NID	0x24
 
@@ -30,7 +30,7 @@ struct cs4208_coef {
 /* The speakers' serial port: clocks, slot format, slots of the 4 channels, clock edges. */
 #define CS4208_PORT_COEFS	5
 
-/* Lee's series on the MacBook8,1; on a 9,1 its firmware leaves the same (SOURCES). */
+/* Lee's series on the MacBook8,1; on a 9,1 and a 10,1 their firmware leaves the same (SOURCES, 4 and 6). */
 static const struct cs4208_coef cs4208_port_coefs[CS4208_PORT_COEFS] = {
 	{ 0x00, 0x00c4, 0x0000 },	/* clock master and frame */
 	{ 0x03, 0x0baa, 0xfbaa },	/* slot format */
@@ -44,7 +44,7 @@ struct cs4208_mac {
 	u32 ssid;		/* codec subsystem id */
 	/*
 	 * THE SWITCH for a Mac's speakers. Off on the 9,1 and 10,1: their amplifiers are not the 8,1's and have registers,
-	 * which the firmware may set at start. Nobody has published what GPIO0 does to those (SOURCES, 12 and 13), and
+	 * which the firmware may set at start. Nobody has published what GPIO0 does to those registers (SOURCES, 12 and 13), and
 	 * turning it off and on could bring the amplifiers back at another gain, so that the cap below would no longer mean
 	 * half of their power. Everything else for those speakers is written, and tested on the imitation chip, for when
 	 * somebody knows.
@@ -62,7 +62,7 @@ static const struct cs4208_mac cs4208_macs[] = {
 	  .jack_33 = 0x0821, .jack_34 = 0x3b21 },
 	{ .product = "MacBook9,1", .ssid = 0x106b6500, .port_known = true,
 	  .jack_33 = 0x0001, .jack_34 = 0x1c01, .mirror = true },
-	{ .product = "MacBook10,1", .ssid = 0x106b6600,
+	{ .product = "MacBook10,1", .ssid = 0x106b6600, .port_known = true,
 	  .jack_33 = 0x0001, .jack_34 = 0x1c01, .mirror = true, .poll_jack = true },
 };
 

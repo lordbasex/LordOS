@@ -253,8 +253,9 @@ static bool cs_port_ok(struct hda_codec *codec)
 
 /*
  * LordOS: what the serial port must hold from now on. What the firmware left is read once, before anything is written,
- * and logged: nobody has published a 10,1's. Without known values, and with the firmware's gone or half there (a new
- * probe after deep sleep), the speakers stay off instead of running on a guess.
+ * and logged. The three Macs' values are known (SOURCES, 4 and 6), and a difference is logged too. For one without known
+ * values, and with the firmware's gone or half there (a new probe after deep sleep), the speakers would stay off instead of
+ * running on a guess.
  */
 static bool cs_port_load(struct hda_codec *codec)
 {
@@ -719,7 +720,7 @@ static void cs_remove(struct hda_codec *codec)
 	mutex_unlock(&spec->amp_mutex);
 
 	/* no more headphone events (7.3's core has already seen to it, 6.12's has not) */
-	snd_hda_codec_write(codec, CS4208_HP_PIN, 0, AC_VERB_SET_UNSOLICITED_ENABLE, 0);
+	snd_hda_codec_write(codec, CS4208_NID_HEADPHONES, 0, AC_VERB_SET_UNSOLICITED_ENABLE, 0);
 	if (spec->polling)
 		codec->jackpoll_interval = 0;
 	cancel_delayed_work_sync(&codec->jackpoll_work);
@@ -788,7 +789,7 @@ static int cs_probe(struct hda_codec *codec)
 	spec->gen.pcm_playback_hook = cs_analog_hook;
 	spec->gen.stream_digital_playback = &cs_spk_playback;
 	/* exclude NID 0x10 (HP) from output volumes due to different steps */
-	spec->gen.out_vol_mask = 1ULL << CS4208_HP_PIN;
+	spec->gen.out_vol_mask = 1ULL << CS4208_NID_HEADPHONES;
 
 	snd_hda_apply_pincfgs(codec, cs_pincfgs);
 	if (!spec->have_speakers)

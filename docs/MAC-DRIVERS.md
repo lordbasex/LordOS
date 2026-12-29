@@ -159,7 +159,7 @@ On a `MacBook9,1` or `10,1` skip to step 4: nothing must come out of the speaker
    amplifiers off by itself.
 4. Check left and right, headphones in and out while playing, the internal microphone, and sound after sleep.
 5. Tell us, in an issue: the model, each result, and `sudo dmesg | grep -iE 'cs4208|lordos|BUG|Oops'`. On a `9,1` or `10,1` that output is
-   what we need most: it has the values that the Mac's firmware leaves. On an `8,1`, tell us above all if it says that the amplifiers "don't turn off": the driver
+   what we need most: it has the values that the Mac's firmware leaves, to confirm the ones we know. On an `8,1`, tell us above all if it says that the amplifiers "don't turn off": the driver
    reads that from the chip, and nobody has tried that reading on a real one. The speakers then stay off.
 
 ### Take it off
