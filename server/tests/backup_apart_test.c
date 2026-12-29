@@ -42,7 +42,7 @@ static void own_job(const char *sid) {
     snprintf(v, sizeof v, "[%.*s%s{\"name\":\"Own\",\"icon\":\"home\",\"sources\":[\"\"],\"exclude\":[],\"dests\":[{\"path\":\"%s\",\"include\":null,\"interval\":\"manual\",\"at\":null,\"encrypt\":true,\"keys\":\"%s\"}]}]",
              none ? 0 : (int)(z - q - 8), q + 8, none ? "" : ",", disk, sid);
     const char *no = set_jobs(v);
-    CHECK(!no[0], "%c: its job: %s", me, no);
+    CHECK(!no[0], "%c: its job: %s, %.300s", me, no, v);
     keep_("own", taken("Own", 0));
     CHECK(dest_id[0], "%c: taken: %s", me, why_not);
 }
@@ -126,7 +126,7 @@ static void joins(const char *whose) {
     snprintf(d, sizeof d, "%s", dest_id);
     const char *a = "wrong";
     for (int i = npw(); i >= 1 && strcmp(a, "done"); i--) a = asks((BackupKeysAsk){ .what = "join", .job = job_id(job), .dest = d, .proof = "password", .proof_password = pw(i) });
-    CHECK(!strcmp(a, "done"), "%c joins from %s: %s", me, whose, a);
+    CHECK(!strcmp(a, "done"), "%c joins from %s: %s, dest %s, %.400s", me, whose, a, d, conf());
     own_job(sid);
     backs_up();
     free(folder); free(sid);

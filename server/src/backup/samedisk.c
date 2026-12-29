@@ -15,7 +15,10 @@
 #include <sys/sysmacros.h>
 #include <unistd.h>
 
-const char *bkj_sys = "/sys", *bkj_mounts = "/proc/self/mountinfo";
+#ifndef BKJ_MOUNTS                          /* (a test's build has another: none of them looks at the disks of the computer it runs on) */
+#define BKJ_MOUNTS "/proc/self/mountinfo"
+#endif
+const char *bkj_sys = "/sys", *bkj_mounts = BKJ_MOUNTS;
 
 /* ---- the physical disks a folder is on ---- */
 
