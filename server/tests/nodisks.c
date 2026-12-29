@@ -17,6 +17,7 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 /* a test that needs another list gives its own */
@@ -63,7 +64,7 @@ static const char *look(const char *p) {
     const char *given = p;
     if (table(p)) return nodisks_mounts ? nodisks_mounts : tables[!strcmp(strrchr(p, '/'), "/mountinfo")];
     int fd, len = 0;
-    if (sscanf(p, "/proc/self/fd/%d%n", &fd, &len) == 1 && p[len] == '/') {          /* inside a folder that is open: where that one is */
+    if (sscanf(p, "/proc/self/fd/%d%n", &fd, &len) == 1 && (p[len] == '/' || !p[len])) {          /* a folder that is open, or inside it: where that one is */
         char l[64];
         snprintf(l, sizeof l, "/proc/self/fd/%d", fd);
         ssize_t n = readlink(l, held, sizeof held - 1);
@@ -105,6 +106,17 @@ int openat(int dir, const char *p, int flags, ...) {
     mode_t m = mode_of(flags, ap);
     va_end(ap);
     return REAL("openat")(dir, look(p), flags, m);
+}
+/* (openat2 has no function of its own) */
+long syscall(long number, ...) {
+    static long (*real)(long, ...);
+    va_list ap;
+    long a[6];
+    va_start(ap, number);
+    for (int i = 0; i < 6; i++) a[i] = va_arg(ap, long);
+    va_end(ap);
+    if (number == SYS_openat2) a[1] = (long)look((const char *)a[1]);
+    return REAL("syscall")(number, a[0], a[1], a[2], a[3], a[4], a[5]);
 }
 DIR *opendir(const char *p) { static DIR *(*real)(const char *); return REAL("opendir")(look(p)); }
 FILE *fopen(const char *p, const char *mode) { static FILE *(*real)(const char *, const char *); return REAL("fopen")(look(p), mode); }

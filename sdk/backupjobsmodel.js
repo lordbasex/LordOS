@@ -48,13 +48,12 @@ function namer(config) {
     for (const d of list(j.dests)) seen.set(diskLabel(d.path), (seen.get(diskLabel(d.path)) || 0) + 1);
     for (const d of list(j.dests)) {
       const disk = diskLabel(d.path), last = String(d.path || '').split('/').filter(Boolean).pop();
-      dests.set(d.id, { ...d, sources: list(j.sources), label: seen.get(disk) > 1 && last !== disk ? `${disk} › ${last}` : disk });     // two folders of one disk
+      dests.set(d.id, { ...d, label: seen.get(disk) > 1 && last !== disk ? `${disk} › ${last}` : disk });     // two folders of one disk
     }
   }
   return {
     job: (id, i = 0) => { const j = jobs.get(id); return j && j.name ? j.name : id === '00000000' ? say('personal') : say('job', { n: i + 1 }); },
     disk: (id) => { const d = dests.get(id); return d && d.label ? d.label : say('disk'); },
-    place: (id, n) => { const p = list(dests.get(id) && dests.get(id).sources).find((x) => x && x.n === n); return p ? String(p.path || '').split('/').filter(Boolean).pop() || p.path : say('disk'); },
     interval: (id) => { const d = dests.get(id); return d ? d.interval : ''; },
   };
 }
@@ -101,16 +100,17 @@ function destLine(d, st, names, now, lateSince) {
   }
   if (d.state === 'failed' || failed) return { tone: 'alarm', text: last.error ? say('failed', { error: { error: last.error } }) : say('failedPlain') };
   if (asksPlace(d)) return { tone: 'alarm', text: { key: 'backup.line.asks' } };
-  if (d.state === 'nosource') return { tone: 'warn', text: { key: 'backup.line.nosource' } };
   if (d.checking && !when) return { tone: 'none', text: say('checking') };     // it may have some: not "no backups yet"
   if (wasStopped(d)) return { tone: 'none', text: num(d.next) > now ? { key: 'backup.line.stoppedNext', vars: { when: { at: d.next } } } : { key: 'backup.line.stopped' } };
   if (isLate(d, now, lateSince)) return { tone: 'alarm', text: when ? say('overdue', { when: { at: when } }) : say('overdueNever') };
+  if (d.state === 'nosource') return { tone: 'warn', text: { key: 'backup.line.nosource' } };
   if (d.available == null) return { tone: 'none', text: say('checking') };
   if (d.check && d.check.state === 'done' && num(d.check.clear) + num(d.check.empty) > 0) return { tone: 'warn', text: say('unprotected') };
   const left = placesLeft(d);
   if (!when && !(left.length && last.ok === 1)) return { tone: 'none', text: say('never') };
-  const missing = [...list(last.missing), ...left.map((p) => names.place(d.id, p.n))];
-  if (left.length && last.ok === 1) return { tone: 'warn', text: missing.length === 1 ? say('missingOne', { name: missing[0], when: { at: num(last.when) } }) : say('missingMany', { count: missing.length, when: { at: num(last.when) } }) };
+  // which one it is, Backups says: the item by the clock is seen by whoever looks at the screen, or shares it
+  if (left.length && last.ok === 1) return { tone: 'warn', text: { key: 'backup.line.partial', vars: { when: { at: num(last.when) } } } };
+  const missing = list(last.missing);
   if (last.ok === 1 && num(last.errors) > 0) return { tone: 'warn', text: say('someFiles', { count: last.errors, when: { at: when } }) };
   if (last.ok === 1 && missing.length) return { tone: 'warn', text: missing.length === 1 ? say('missingOne', { name: missing[0], when: { at: when } }) : say('missingMany', { count: missing.length, when: { at: when } }) };
   const auto = ['hourly', 'daily', 'weekly'].includes(names.interval(d.id)) && !st.off && !d.late;

@@ -216,10 +216,14 @@ eq('one of them stopped: the rest is told', session([made([OK], [OK]), ask({ all
 { const P = (why, state = 'kept') => [{ n: 5, state, why, copied: NOW - 90000 }], some = (n, why) => ({ lastOk: NOW - 90000, last: { when: NOW + n, ok: 1, error: '', files: 3, bytes: 9 }, places: P(why) });
   const two = (d, e = OK) => { const c = made([e, d], [OK]); for (const j of c.config.jobs) j.sources = ['', { n: 5, path: '/srv/data/Code' }]; return c; };
   const row = (d) => { const v = view(two(d), {}); return [v.rows[0].tone, words('en', v.rows[0].texts)]; };
-  for (const why of ['away', 'lost', 'refused']) { const [tone, t] = row(some(-60, why)); check(`${why}: worth knowing, with its name and today's time`, tone === 'warn' && t.includes('Code') && !/up to date/i.test(t.split('\n')[0]), t); }
+  for (const why of ['away', 'lost', 'refused']) { const [tone, t] = row(some(-60, why)); check(`${why}: worth knowing, with today's time and without its name`, tone === 'warn' && !t.includes('Code') && t.includes(words('en', { at: NOW - 60 })) && !/up to date/i.test(t.split('\n')[0]), t); }
   eq('empty: it has to be looked at', [row(some(-60, 'empty'))[0], view(two(some(-60, 'empty'))).badge], ['alarm', true]);
   check('the first one of all, and incomplete: not "no backups yet"', !row({ ...some(-60, 'away'), lastOk: 0 })[1].includes(cat.en['backupbar.never']));
   eq('no source there', row({ ...OK, state: 'nosource' })[0], 'warn');
+  { const gone = { ...OK, state: 'nosource', lastOk: NOW - 30 * 86400, late: true }, c = two(gone);
+    const v = view(c, { lateSince: { [c.status.jobs[0].dests[1].id]: NOW - 90000 } });
+    eq('no source there for weeks: it has to be looked at', [v.rows[0].tone, v.badge], ['alarm', true]);
+    eq('… and it is told once', session([two(OK), { ...c, after: 1 }, { ...two(gone), after: 7300 }, { ...two(gone), after: 9000 }]).map((x) => (x ? 1 : 0)), [0, 0, 1, 0]); }
   const t = session([two(OK), two(some(1, 'empty')), two(some(2, 'empty'), some(2, 'empty')), two(some(3, 'empty'), some(3, 'empty')), two(good(NOW + 4), good(NOW + 4)), two(some(5, 'empty'))]);
   eq('empty: told once for a job, and again only after it was right', t.map((x) => (x ? 1 : 0)), [0, 1, 0, 0, 0, 1]);
   check('… without its name', !t.join().includes('Code') && t[1].startsWith(cat.en['backup.notify.emptyTitle']), t[1]);
@@ -229,6 +233,7 @@ eq('one of them stopped: the rest is told', session([made([OK], [OK]), ask({ all
   eq('one job, asked for: incomplete, not complete', session([o({}), ask(undefined), o({ when: NOW + 4, ok: 1, error: '', files: 3, bytes: 9 }, P('away'))]).pop(), `${cat.en['backup.notify.partialTitle']} / ${cat.en['backup.notify.partialBody']}`);
   const m = (places, more) => { const c = o({}, places); Object.assign(c.status, more); return backupMenu(c.status); }, keys = (x) => x.lines.map((l) => l.key);
   eq('its menu says it first', [keys(m(P('away')))[0], keys(m(P('empty')))[0], keys(m(P(''), { state: 'nosource' }))[0], m(P(''), { state: 'nosource' }).action.disabled], ['backup.state.partial', 'backup.state.asks', 'backup.state.nosource', false]);
+  { const c = o({}, P('')); c.status.state = 'nosource'; const b = () => backupItemState(null, c.status).badge, was = b(); c.status.jobs[0].dests[0].late = true; eq('one job, no source there: a badge when it is late', [was, b()], [false, true]); }
   eq('and its item has the badge only when it asks', [backupItemState(null, o({}, P('empty')).status).badge, backupItemState(null, o({}, P('away')).status).badge], [true, false]); }
 { const from = (n) => { const c = made([OK]); return { ...c, status: { ...c.status, fromTerminal: n } }; }, said = `${cat.en['backup.notify.terminalTitle']} / ${cat.en['backup.notify.terminalBody']}`;
   eq('opened from a terminal: told each time, and not what was before this session', session([from(3), from(3), from(4), from(4), from(5)]), ['', '', said, '', said]);

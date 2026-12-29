@@ -45,6 +45,7 @@ export const wasStopped = (x) => !!x && !!x.last && x.last.ok === -1 && num(x.la
 export const placesLeft = (x) => { const l = (x && x.places) || (x && x.jobs && x.jobs[0] && x.jobs[0].dests && x.jobs[0].dests[0] && x.jobs[0].dests[0].places); return Array.isArray(l) ? l.filter((p) => p && p.why) : []; };
 // …or a machine that was turned on while it was copied: the last one isn't told as a whole one
 export const isShort = (x) => placesLeft(x).length > 0 || !!(x && x.last && Array.isArray(x.last.machinesStarted) && x.last.machinesStarted.length);
+const isLate = (x) => !!(x && (x.late || (x.jobs && x.jobs[0] && x.jobs[0].dests && x.jobs[0].dests[0] && x.jobs[0].dests[0].late)));
 export const asksPlace = (x) => placesLeft(x).some((p) => p.why === 'empty');
 
 // What the glyph shows. mode:
@@ -52,7 +53,7 @@ export const asksPlace = (x) => placesLeft(x).some((p) => p.why === 'empty');
 //   paused    a backup waits (the person paused it, or the computer runs on battery): still, no badge
 //   busy      Backups restores, deletes a backup, opens encrypted backups or is stopping: still, no badge
 //   error     the last backup failed, the chosen disk is not connected, encrypted backups wait for the passphrase, or a
-//             folder that had files is empty and Backups asks about it:
+//             folder that had files is empty and Backups asks about it, or it is late because no disk to copy from is there:
 //             still, with the badge
 //   idle      everything else (no destination chosen yet is idle too: the menu says it)
 export function backupItemState(s, st, appThere = true) {
@@ -75,7 +76,7 @@ export function backupItemState(s, st, appThere = true) {
   if (state === 'restoring' || state === 'deleting' || state === 'unlocking') { out.mode = 'busy'; return out; }
   const failed = lastFailed(st);
   const missing = isMissing(st);
-  if (failed || missing || state === 'locked' || asksPlace(st)) { out.mode = 'error'; out.badge = true; }
+  if (failed || missing || state === 'locked' || asksPlace(st) || (state === 'nosource' && isLate(st))) { out.mode = 'error'; out.badge = true; }
   return out;
 }
 

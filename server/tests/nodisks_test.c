@@ -1,12 +1,14 @@
 /* nodisks_test.c — tests/nodisks.c stops a test that goes to open something of this computer, and lets it use its own */
 #include <dirent.h>
 #include <fcntl.h>
+#include <linux/openat2.h>
 #include <pwd.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -23,6 +25,7 @@ static int stopped(int how, const char *p) {
         if (how == 0) { int fd = open(p, O_RDONLY); (void)fd; }
         if (how == 1) { DIR *d = opendir(p); (void)d; }
         if (how == 2) { FILE *f = fopen(p, "re"); (void)f; }
+        if (how == 4) { struct open_how o = { .flags = O_PATH | O_CLOEXEC }; long fd = syscall(SYS_openat2, AT_FDCWD, p, &o, sizeof o); (void)fd; }
         if (how == 3) { int fd = openat(AT_FDCWD, p, O_RDONLY | O_DIRECTORY); (void)fd; }
         _exit(0);
     }
@@ -33,7 +36,7 @@ int main(void) {
     char t[200], p[600], real[600];
     snprintf(t, sizeof t, "%s/lordos-nodisks-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
     if (!mkdtemp(t)) return 2;
-    for (int how = 0; how < 4; how++) {
+    for (int how = 0; how < 5; how++) {
         CHECK(stopped(how, "/media") && stopped(how, "/mnt/"), "%d: where the disks are", how);
         CHECK(stopped(how, "/somewhere/LordOS-Backups") && stopped(how, "/somewhere/LordOS-Backups/pc~1.v2"), "%d: backups", how);
         for (int i = 0; pw && i < 2; i++) { snprintf(p, sizeof p, "%s/%s", pw->pw_dir, i ? ".config/lordos/settings.json" : ".local/share/lordos/backup"); CHECK(stopped(how, p), "%d: %s", how, p); }
@@ -49,6 +52,9 @@ int main(void) {
         CHECK(stopped(how, p), "%d: backups, inside an open folder", how);
         snprintf(p, sizeof p, "/proc/self/fd/%d/mnt/", top);
         CHECK(stopped(how, p), "%d: the disks, inside an open folder", how);
+        /* …and that folder itself: one with backups that somebody opened before the guard could see it */
+        snprintf(p, sizeof p, "/proc/self/fd/%d", in);
+        CHECK(!stopped(how, p), "%d: an open folder of the test's own", how);
         close(in); close(top);
     }
     /* the list of disks is made up, each time from its beginning */
