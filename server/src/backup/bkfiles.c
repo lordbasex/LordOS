@@ -195,6 +195,18 @@ int bkf_list(int dir, BkfSet *out, int max) {
     return n;
 }
 
+/* what a cut left of writing one: it may have a way that a later number no longer has. (Whoever calls has the lock: nobody is writing it.) 0 */
+static int parts_drop(int dir) {
+    int fd = openat(dir, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC), r = 0;
+    DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
+    if (!d) { if (fd >= 0) close(fd); return -1; }
+    for (struct dirent *e; !r && (e = readdir(d));) { uint32_t n; if (!strncmp(e->d_name, ".part-", 6) && !keys_name(e->d_name + 6, &n)) r = drop(dir, e->d_name); }
+    int e = errno;
+    closedir(d);
+    errno = e;
+    return r;
+}
+
 int bkf_put(int dir, const BkfSet *s, BkfKnows knows, void *ud, int *others) {
     BkfSet *v = calloc(BKF_FILES, sizeof *v);
     int n = v ? bkf_list(dir, v, BKF_FILES) : -1, r = n < 0 ? -1 : 0, here = -1, theirs = 0, later = 0, e;
@@ -214,6 +226,7 @@ int bkf_put(int dir, const BkfSet *s, BkfKnows knows, void *ud, int *others) {
     /* it is there: what this computer had before can go. (If one can't be deleted, its old way still opens it: that isn't done) */
     for (int i = 0; !r && i < n; i++) if (i != here && !memcmp(v[i].set, s->set, 16) && (!memcmp(v[i].sha, s->sha, 32) || knows(ud, v[i].sha))) r = drop(dir, v[i].name);
     if (!r && n > (here >= 0) + theirs) r = flush(dir);
+    if (!r) r = parts_drop(dir);
     e = errno;
     for (int i = 0; i < n; i++) bkf_free(&v[i]);
     free(v);

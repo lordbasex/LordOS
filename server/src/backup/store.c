@@ -612,7 +612,7 @@ struct BkStore {
     struct { Open *o; uint64_t at; Sha256 sha; } undo;
     uint64_t wrote;
     int why;                            /* what stopped a seal: 1, -1, -2, -3 */
-    int broken, resumed;
+    int broken, resumed, clean;         /* clean: nothing of an interrupted run was there when this one began */
     const char *const *rels; int nrels; uint8_t *kinds;
 };
 
@@ -1163,7 +1163,11 @@ BkStore *bst_begin(int mfd, const BkSealed *k, const char *id, time_t now, const
         }
     state_open(s);
     if (s->segd >= 0) {
+        /* on this computer's disk before the first piece is on the other: the power may go, and with it what this run notes down, which isn't confirmed */
+        int first = faccessat(s->st, "sweep", F_OK, AT_SYMLINK_NOFOLLOW);
+        if (first && file_put(s->st, "sweep", "", 0)) first = 0;
         *known = before(s);
+        s->clean = first && *known && !s->resumed;
         Buf h = { 0 };
         index_head(&h, "-", (const uint8_t[32]){ 0 });
         s->pie = openat(s->st, "pieces", O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
@@ -1279,7 +1283,7 @@ static int finish(BkStore *s, uint64_t files, uint64_t bytes, Use *u) {
         goto out;
     }
     if (s->idx >= 0 && !ren(s->st, "index.next", s->st, "index") && !flush(s->st, 0)) {
-        if (s->resumed) file_put(s->st, "sweep", "", 0);      /* what interrupted runs left and this one didn't use */
+        if (s->clean) del(s->st, "sweep");                  /* (else it stays: what interrupted runs left and this one didn't use) */
         del(s->st, "part");
         del(s->st, "pieces");
         del(s->st, "bad");
@@ -1429,7 +1433,7 @@ static int thin(int mfd, int bdir, int data, const BkSealed *k, time_t now, uint
     }
     for (int i = 0; i < n && v->sweep; i++) v->keep[i] = 2;
     for (int i = 0; i < n; i++) more += !v->keep[i];
-    if (!more && !hold && (!need || room(mfd) >= need) && st >= 0 && faccessat(st, "sweep", F_OK, AT_SYMLINK_NOFOLLOW)) return 0;
+    if (!more && !hold && !v->sweep && (!need || room(mfd) >= need) && st >= 0 && faccessat(st, "sweep", F_OK, AT_SYMLINK_NOFOLLOW)) return 0;
     /* who uses each piece: everybody, whoever they are. One that can't be read may use any */
     for (int i = 0; i < all; i++) {
         size_t len;

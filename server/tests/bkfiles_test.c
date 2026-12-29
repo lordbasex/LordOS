@@ -43,6 +43,21 @@ static int count(const char *d, const char *like) { char c[700]; snprintf(c, siz
 
 static void write_as(const char *d, const char *name, const char *p, size_t n) { char at_[200]; snprintf(at_, sizeof at_, "%s/%s", d, name); FILE *f = fopen(at_, "w"); if (f) { fwrite(p, 1, n, f); fclose(f); } }
 static int is_here(int dir, const BkfSet *s) { BkfSet v[BKF_FILES]; int n = bkf_list(dir, v, BKF_FILES), r = 0; for (int i = 0; i < n; i++) { r |= v[i].len == s->len && !memcmp(v[i].text, s->text, s->len); bkf_free(&v[i]); } return r; }
+/* what a cut left half written goes the next time, whatever its number; what isn't ours stays */
+static void parts(const char *D, int disk) {
+    empty(D);
+    BkfMine m = mine(5, 0);
+    int o;
+    write_as(D, ".part-keys-3.json", "{", 1);
+    write_as(D, ".part-keys-5.json", "", 0);
+    write_as(D, ".part-keys-4-0011aabb.json", "x", 1);
+    write_as(D, ".part-other", "x", 1);
+    CHECK(!bkf_put(disk, &m.s, bkf_had, &m, &o) && count(D, ".part-keys*") == 0 && count(D, ".part-other") == 1 && top_of(disk) == 5, "half written ones");
+    write_as(D, ".part-keys-3.json", "{", 1);
+    CHECK(!bkf_put(disk, &m.s, bkf_had, &m, &o) && count(D, ".part-keys*") == 0, "also when it was there");
+    bkf_mine_free(&m);
+    empty(D);
+}
 /* Whoever can write on the disk takes ours away and leaves something with a higher number: ours goes back beside it, every time, never over it, and a set that this
  * computer doesn't know is never answered as if all were right */
 static void later(const char *D, int disk, const BkfMine *m, const BkfSet *theirs) {
@@ -108,6 +123,7 @@ int main(void) {
     empty(D);
     CHECK(!bkf_put(disk, &o5, bkf_had, &none, &others) && files(disk) == 1, "theirs");
     CHECK(bkf_put(disk, &m4.s, bkf_had, &m4, &others) == BKF_LATER && others == 1 && files(disk) == 2 && top_of(disk) == 5, "it is told, and ours is beside it");
+    parts(D, disk);
     later(D, disk, &m4, &o5);
     /* two of the same number */
     empty(D);

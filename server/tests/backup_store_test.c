@@ -373,6 +373,10 @@ static void cuts(int each) {               /* one step in so many: by hand, all 
         char id[BK_ID_LEN];
         snprintf(id, sizeof id, "%s", R.id);
         step_at = 0;
+        if (r && sh("[ \"$(find $M/data -type f ! -name '.*' | wc -l)\" = \"$(find disk.0 -path '*/data/*' -type f | wc -l)\" ]")) {
+            CHECK(!sh("[ -e state/sweep ]"), "mode %d, step %d: pieces that nobody names, and nothing says so", mode, i);
+            if (i % 3 == 0) sh("find state -delete; cp -a state.0 state; : > state/sweep");                   /* the power went here too: only that was confirmed */
+        }
         BstOne o[8];
         int others, n = list(o, 8, &others);
         snprintf(state, sizeof state, "mode %d, step %d of %d", mode, i, steps);
