@@ -103,6 +103,7 @@ int main(void) {
     if (f) { fputs("#!/bin/sh\n", f); fclose(f); }
     fake_app = NULL;                                            /* no scope: only the process tells it apart */
     CHECK(portal_start() == 0);
+    while (!castperm_ready()) usleep(1000);                     /* the packages' lists: read by a thread, however busy the disk is */
 
     DConn mine, same, scr, scr2, other;
     pid_t a = start(&mine, "asker", PROXY), b = start(&same, NULL, NULL);
