@@ -809,12 +809,14 @@ F3 or View → Split View shows two panes side by side in one window (`apps/file
   decisions `permisos.json` and `firewall.json`, the blocklists (0.8.5), `backup.json`, the Mail
   accounts and cache, the Passwords vaults, and (0.8.10.6, in development) the folders where a browser
   finds what it installs or starts: `External Extensions` and `NativeMessagingHosts` of Chromium,
-  `NativeMessagingHosts` of Google Chrome, Brave, Edge and Vivaldi, and `extensions`,
+  `NativeMessagingHosts` of Google Chrome, Brave, Edge, Vivaldi and Opera, their beta and developer versions too, and
+  any other folder of that name in one under `~/.config`; and `extensions`,
   `native-messaging-hosts` and `pkcs11-modules` in `~/.mozilla`). Copying *from* them is allowed, except from the vaults,
   and Backups doesn't restore into them, as with the others.
 - **A browser's folder can't be moved whole** (0.8.10.6, in development). A folder that holds a protected one isn't moved, renamed or
   sent to the Trash either, so `~/.mozilla`, `~/.config/chromium`, `~/.config/google-chrome`, `~/.config/BraveSoftware`,
-  `~/.config/microsoft-edge` and `~/.config/vivaldi` stay where they are. Files says why, and what can be moved instead: the
+  `~/.config/microsoft-edge` and `~/.config/vivaldi` (and those of their other versions) stay where they are. The folder of a browser
+  that isn't in the list can be moved, and one prepared elsewhere can be put in its place: only what is written in it is refused. Files says why, and what can be moved instead: the
   browser's profile, inside it (`~/.mozilla/firefox`, or `Default` in the others), which is what starting again from nothing needs
   (`fs.protectedBrowser`). The whole sentence stays over the path bar until it is put away, as with a move that failed
   (`files_browserfolder_scene`). The profile itself isn't protected. Firefox ESR 153 keeps a new profile in `~/.config/mozilla` when there is

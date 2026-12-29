@@ -656,7 +656,11 @@ int fsops_protected(const char *real) {
         pathf(p, sizeof p, "%s%s", home, fsprotect_paths[i]);
         if (fsprotect_under(real, p)) return 1;
     }
-    return 0;
+    char c[PATH_MAX + 64], at[PATH_MAX];
+    pathf(c, sizeof c, "%s/.config", home);
+    if (!home[0]) return 0;
+    if (fsprotect_under(real, c) && fsprotect_hosts(real + strlen(c))) return 1;
+    return !fsprotect_resolve(c, at, sizeof at) && fsprotect_under(real, at) && fsprotect_hosts(real + strlen(at));      /* ~/.config, a link elsewhere */
 }
 
 /* The same two questions with every protected path resolved first (a link anywhere on its way followed), for a

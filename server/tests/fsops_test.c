@@ -989,7 +989,8 @@ static void vault_placed(void) {
     {
         static const char *const f[] = { ".config/chromium/External Extensions", ".config/chromium/NativeMessagingHosts", ".config/google-chrome/NativeMessagingHosts", ".config/google-chrome-beta/NativeMessagingHosts",
                                          ".config/google-chrome-unstable/NativeMessagingHosts", ".mozilla/native-messaging-hosts", ".mozilla/extensions", ".mozilla/pkcs11-modules",
-                                         ".config/BraveSoftware/Brave-Browser/NativeMessagingHosts", ".config/microsoft-edge/NativeMessagingHosts", ".config/vivaldi/NativeMessagingHosts" };
+                                         ".config/BraveSoftware/Brave-Browser/NativeMessagingHosts", ".config/microsoft-edge/NativeMessagingHosts", ".config/vivaldi/NativeMessagingHosts",
+                                         ".config/BraveSoftware/Brave-Browser-Beta/NativeMessagingHosts", ".config/BraveSoftware/Brave-Browser-Nightly/NativeMessagingHosts", ".config/BraveSoftware/Brave-Browser-Dev/NativeMessagingHosts", ".config/microsoft-edge-beta/NativeMessagingHosts", ".config/microsoft-edge-dev/NativeMessagingHosts", ".config/microsoft-edge-canary/NativeMessagingHosts", ".config/vivaldi-snapshot/NativeMessagingHosts", ".config/opera/NativeMessagingHosts", ".config/opera-beta/NativeMessagingHosts", ".config/opera-developer/NativeMessagingHosts" };
         char d[600], j[700], own[600], up[600];
         put("own.json", "{}"); path(own, "own.json"); path(up, ".config"); mkdir(up, 0700); path(up, ".config/BraveSoftware"); mkdir(up, 0700);
         for (size_t i = 0; i < sizeof f / sizeof *f; i++) {
@@ -1015,6 +1016,13 @@ static void vault_placed(void) {
             CHECK(fsops_rename(up, b, err, sizeof err) == -1 && !strcmp(err, "fs.protectedBrowser"));
             CHECK(fsjob_start(up, b, 1, err, sizeof err) == -1 && !strcmp(err, "fs.protectedBrowser") && !exists("made"));
         }
+        /* and in one that isn't named: nothing is written there, whatever the browser is called; the name elsewhere is a name */
+        path(up, ".config/otro-navegador"); mkdir(up, 0700); path(d, ".config/otro-navegador/NativeMessagingHosts"); path(b, "made"); mkdir(b, 0700);
+        CHECK(fsops_protected(d) && fsops_rename(b, d, err, sizeof err) == -1 && !exists(".config/otro-navegador/NativeMessagingHosts"));
+        path(d, ".config/uno/dos/NativeMessagingHosts/x.json"); CHECK(fsops_protected(d));
+        path(d, ".config/otro-navegador/NativeMessagingHosts2"); CHECK(!fsops_protected(d));
+        path(d, "Work/NativeMessagingHosts"); CHECK(!fsops_protected(d));
+        rmdir(b); rmdir(up);
         path(up, ".config/BraveSoftware"); CHECK(fstrash_put(up, err, sizeof err) == -1 && !strcmp(err, "fs.protectedBrowser"));
         path(up, ".config"); CHECK(fstrash_put(up, err, sizeof err) == -1 && !strcmp(err, "fs.protected"));       /* it holds more than a browser's */
         /* and what that message says can be moved: the profile, to the Trash and by its name */

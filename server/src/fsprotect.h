@@ -73,10 +73,28 @@ static const char *const fsprotect_paths[] = { "/.local/share/applications", "/.
                                            "/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts",   /* the same file starts a program in these too, though they have no connector of ours */
                                            "/.config/microsoft-edge/NativeMessagingHosts",
                                            "/.config/vivaldi/NativeMessagingHosts",
+                                           "/.config/BraveSoftware/Brave-Browser-Beta/NativeMessagingHosts",
+                                           "/.config/BraveSoftware/Brave-Browser-Nightly/NativeMessagingHosts",
+                                           "/.config/BraveSoftware/Brave-Browser-Dev/NativeMessagingHosts",
+                                           "/.config/microsoft-edge-beta/NativeMessagingHosts",
+                                           "/.config/microsoft-edge-dev/NativeMessagingHosts",
+                                           "/.config/microsoft-edge-canary/NativeMessagingHosts",
+                                           "/.config/vivaldi-snapshot/NativeMessagingHosts",
+                                           "/.config/opera/NativeMessagingHosts",
+                                           "/.config/opera-beta/NativeMessagingHosts",
+                                           "/.config/opera-developer/NativeMessagingHosts",
                                            "/.mozilla/native-messaging-hosts",   /* Firefox's, also when its profiles are in ~/.config/mozilla */
                                            "/.mozilla/extensions",
                                            "/.mozilla/pkcs11-modules",   /* libraries it loads */
                                            NULL };
+
+/* …and in the folder of any other browser of that family, known here or not: rel is a path from ~/.config. (Named above, a browser's own
+ * folder isn't moved either, nor one prepared elsewhere put in its place) */
+static inline int fsprotect_hosts(const char *rel) {
+    static const char name[] = "/NativeMessagingHosts";
+    for (const char *s = rel; (s = strstr(s, name)); s++) if (s > rel && (!s[sizeof name - 1] || s[sizeof name - 1] == '/')) return 1;
+    return 0;
+}
 
 /* one of those of a browser: whoever moves the folder it is in is told why not, and what can be moved (fs.protectedBrowser) */
 static inline int fsprotect_browser(const char *p) {
