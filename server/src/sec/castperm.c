@@ -11,8 +11,6 @@
 #include <string.h>
 #include <unistd.h>
 
-#define DPKG_INFO "/var/lib/dpkg/info"
-
 int castperm_name_ok(const char *who) {
     if (!who || (strncmp(who, "desktop:", 8) && strncmp(who, "flatpak:", 8)) || !who[8] || strlen(who) >= 128) return 0;
     for (const char *p = who + 8; *p; p++) if (!isalnum((unsigned char)*p) && !strchr("._-", *p)) return 0;
@@ -60,19 +58,18 @@ int castperm_denied(const char *who, int sure, int pid, char *out, size_t n) {
     if (castperm_get(who) == CASTPERM_DENY) { snprintf(out, n, "%s", who); return 1; }
     if (sure && strncmp(who, "desktop:", 8)) return 0;              /* a Flatpak app: its scope says all there is */
     static PermEntry all[512];
-    char mine[PATH_MAX] = "", brought[128] = "", prog[PATH_MAX], file[PATH_MAX], theirs[128];
+    char mine[PATH_MAX] = "", prog[PATH_MAX], file[PATH_MAX], theirs[128];
     int m = perm_list(all, 512), read = 0;
     for (int i = 0; i < m; i++) {
         if (all[i].perm != PERM_SCREEN || all[i].state != PERM_DENY || strncmp(all[i].app, "desktop:", 8)) continue;
         if (!read) {
             read = 1;
             if (sure ? apps_system_program(who + 8, mine, sizeof mine) : file_of(pid, mine, sizeof mine)) return 0;
-            if (!sure && dpkg_owner(DPKG_INFO, mine, brought, sizeof brought)) brought[0] = 0;
         }
         const char *id = all[i].app + 8;
         int same = !apps_system_program(id, prog, sizeof prog) && !strcmp(prog, mine);
-        if (!same && !sure && brought[0])
-            same = !apps_system_file(id, file, sizeof file) && !dpkg_owner(DPKG_INFO, file, theirs, sizeof theirs) && !strcmp(brought, theirs);
+        if (!same && !sure)                    /* the program its package brought (Chrome's entry starts a script) */
+            same = !apps_system_file(id, file, sizeof file) && !dpkg_owner(DPKG_INFO, file, theirs, sizeof theirs) && dpkg_brought(DPKG_INFO, theirs, mine);
         if (same) { snprintf(out, n, "%s", all[i].app); return 1; }
     }
     return 0;

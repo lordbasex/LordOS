@@ -1002,6 +1002,7 @@ static void test_dpkg_owner(const char *dir) {
         write_list(info, "longline.list", longl);
         free(longl);
     }
+    write_list(info, "chromey.list", "/opt\n/opt/chromey/start\n/opt/chromey/chromey\n/bin/oldey\n/usr/share/applications/chromey.desktop");
     touch_dir(info, 1000);
     CHECK(!dpkg_owner(info, "/usr/share/applications/com.rtosta.zapzap.desktop", out, sizeof out) && !strcmp(out, "zapzap"),
           "a .deb installed from a file owns its launcher: [%s]", out);
@@ -1012,6 +1013,13 @@ static void test_dpkg_owner(const char *dir) {
           "the architecture is not part of the name: [%s]", out);
     CHECK(!dpkg_owner(info, "/usr/share/applications/l.desktop", out, sizeof out) && !strcmp(out, "longline"),
           "the line after a too-long line is read: [%s]", out);
+    /* what a package brought, any file */
+    CHECK(dpkg_brought(info, "chromey", "/opt/chromey/chromey") && dpkg_brought(info, "chromey", "/usr/share/applications/chromey.desktop"), "a file of the package's");
+    CHECK(dpkg_brought(info, "vlc-bin", "/usr/bin/vlc"), "a list with the architecture in its name");
+    CHECK(dpkg_brought(info, "chromey", "/usr/bin/oldey"), "a list from before /bin was a link");
+    CHECK(!dpkg_brought(info, "vlc", "/usr/bin/vlc") && !dpkg_brought(info, "vlc-bi", "/usr/bin/vlc"), "another package's, also with a name that starts alike");
+    CHECK(!dpkg_brought(info, "chromey", "/opt/chromey/chrome") && !dpkg_brought(info, "chromey", "/opt/chromey/chromey2") && !dpkg_brought(info, "chromey", ""), "an exact match only");
+    CHECK(!dpkg_brought(info, "../dpkg-info/chromey", "/opt/chromey/chromey") && !dpkg_brought(info, "none", "/bin/oldey") && !dpkg_brought(NULL, "chromey", "/opt") && !dpkg_brought(info, NULL, "/opt"), "no other name, no nothing");
     CHECK(dpkg_owner(info, "/usr/share/applications/vlc", out, sizeof out), "an exact match only (no prefix)");
     CHECK(dpkg_owner(info, "/usr/share/applications/zapzap.desktop", out, sizeof out), "a path no list holds");
     CHECK(dpkg_owner(info, "/usr/share/applications/bad.desktop", out, sizeof out), "a list with an invalid package name is skipped");

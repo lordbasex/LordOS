@@ -394,3 +394,40 @@ int dpkg_owner(const char *info, const char *path, char *out, size_t n) {
     snprintf(out, n, "%s", e->pkg);
     return 0;
 }
+
+static int list_has(const char *file, const char *path) {
+    FILE *f = fopen(file, "re");
+    if (!f) return 0;
+    const char *old = !strncmp(path, "/usr/", 5) ? path + 4 : path;       /* before /bin became a link to /usr/bin */
+    char *line = NULL;
+    size_t cap = 0;
+    ssize_t l;
+    int yes = 0;
+    while (!yes && (l = getline(&line, &cap, f)) > 0) {
+        if (line[l - 1] == '\n') line[l - 1] = 0;
+        yes = !strcmp(line, path) || !strcmp(line, old);
+    }
+    free(line);
+    fclose(f);
+    return yes;
+}
+
+int dpkg_brought(const char *info, const char *pkg, const char *path) {
+    if (!info || !pkg || !path || path[0] != '/' || !path[1] || !deb_valid_name(pkg, strlen(pkg))) return 0;
+    char file[1024];
+    if (snprintf(file, sizeof file, "%s/%s.list", info, pkg) >= (int)sizeof file) return 0;
+    if (list_has(file, path)) return 1;
+    /* one that can be installed for several architectures has it in its name */
+    DIR *d = opendir(info);
+    if (!d) return 0;
+    struct dirent *de;
+    size_t n = strlen(pkg);
+    int yes = 0;
+    while (!yes && (de = readdir(d))) {
+        size_t l = strlen(de->d_name);
+        if (l < n + 6 || strncmp(de->d_name, pkg, n) || de->d_name[n] != ':' || strcmp(de->d_name + l - 5, ".list")) continue;
+        if (snprintf(file, sizeof file, "%s/%s", info, de->d_name) < (int)sizeof file) yes = list_has(file, path);
+    }
+    closedir(d);
+    return yes;
+}

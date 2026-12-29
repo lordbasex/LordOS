@@ -3,6 +3,7 @@
 #include "../src/sec/castperm.h"
 #include "../src/sec/launchid.h"
 #include "../src/sec/perms.h"
+#include "../src/pkg/status.h"
 
 #include <signal.h>
 #include <stdio.h>
@@ -18,9 +19,9 @@ static int checks, fails;
 
 /* "chrome" starts a script (its program is another file, sleep, of the same package); "chrome2" starts the same script;
  * "tail" and "tail2" are one package with two programs; "home" is no system entry */
-static const struct { const char *id, *prog, *pkg; } apps[] = {
-    { "chrome", "/usr/bin/chrome-start", "chrome-pkg" }, { "chrome2", "/usr/bin/chrome-start", "chrome-pkg" },
-    { "tail", "/usr/bin/tail", "tails" }, { "tail2", "/usr/bin/tail2", "tails" }, { "alone", "/usr/bin/yes", "" } };
+static const struct { const char *id, *prog; } apps[] = {
+    { "chrome", "/usr/bin/chrome-start" }, { "chrome2", "/usr/bin/chrome-start" },
+    { "tail", "/usr/bin/tail" }, { "tail2", "/usr/bin/tail2" }, { "alone", "/usr/bin/yes" } };
 #define NAPPS ((int)(sizeof apps / sizeof apps[0]))
 int apps_system_program(const char *id, char *out, size_t n) {
     for (int i = 0; i < NAPPS; i++) if (!strcmp(apps[i].id, id)) { snprintf(out, n, "%s", apps[i].prog); return 0; }
@@ -30,13 +31,20 @@ int apps_system_file(const char *id, char *out, size_t n) {
     for (int i = 0; i < NAPPS; i++) if (!strcmp(apps[i].id, id)) { snprintf(out, n, "/usr/share/applications/%s.desktop", id); return 0; }
     return -1;
 }
-int dpkg_owner(const char *info, const char *path, char *out, size_t n) {
-    (void)info;
-    const char *pkg = !strcmp(path, "/usr/bin/sleep") ? "chrome-pkg" : !strcmp(path, "/usr/bin/tail") ? "tails" : "";
-    char f[256];
-    for (int i = 0; i < NAPPS; i++) { snprintf(f, sizeof f, "/usr/share/applications/%s.desktop", apps[i].id); if (!strcmp(f, path)) pkg = apps[i].pkg; }
-    snprintf(out, n, "%s", pkg);
-    return pkg[0] ? 0 : -1;
+/* the packages' lists, read by the package engine's own code */
+static void lists(int make) {
+    static const char *const l[][2] = {
+        { "chrome-pkg", "/usr/bin/chrome-start\n/usr/bin/sleep\n/usr/share/applications/chrome.desktop\n/usr/share/applications/chrome2.desktop\n" },
+        { "tails", "/usr/bin/tail\n/usr/bin/tail2\n/usr/share/applications/tail.desktop\n/usr/share/applications/tail2.desktop\n" } };
+    if (make) mkdir(DPKG_INFO, 0755);
+    for (int i = 0; i < 2; i++) {
+        char f[256];
+        snprintf(f, sizeof f, "%s/%s.list", DPKG_INFO, l[i][0]);
+        FILE *o = make ? fopen(f, "we") : NULL;
+        if (o) { fputs(l[i][1], o); fclose(o); }
+        if (!make) unlink(f);
+    }
+    if (!make) rmdir(DPKG_INFO);
 }
 
 static int run(const char *prog, const char *a, const char *b) {
@@ -54,6 +62,7 @@ int main(void) {
     snprintf(p, sizeof p, "%s/.config", home); mkdir(p, 0700);
     snprintf(p, sizeof p, "%s/.config/lordos", home); mkdir(p, 0700);
     perm_init(home);
+    lists(1);
 
     /* ---- the names a decision is kept under ---- */
     CHECK(castperm_name_ok("desktop:google-chrome") && castperm_name_ok("flatpak:org.mozilla.firefox"));
@@ -90,6 +99,7 @@ int main(void) {
     /* one package, two programs: told apart, only the refused one; not told apart, the file's package */
     CHECK(castperm_set("desktop:tail2", CASTPERM_DENY) == 0 && !denied("desktop:tail", 1, tl) && denied("", 0, tl) && denied("desktop:tail2", 1, tl));
 
+    lists(0);
     close(fd); close(fo);
     kill(sl, SIGKILL); kill(other, SIGKILL); kill(tl, SIGKILL); kill(ye, SIGKILL);
     while (wait(NULL) > 0) {}
