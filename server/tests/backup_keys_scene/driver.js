@@ -1,6 +1,6 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh backup_keys_scene: how encrypted backups open (docs/BACKUP-KEYS.md), over a made-up
 // lord.backup and a made-up security key (standin.js). Each flow is made from the window, and what was asked of lord-server is looked at. Run it with
-// SCENE_SIZE=1300x860 in en, es, de and ar, dark and light, with SCENE_WIN=1120x720 and 700x640. Lines start with "APP-SCENE" in the shell log.
+// SCENE_SIZE=1300x860 in en, es, de and ar, dark and light, with SCENE_WIN=1120x720 and 700x640. Everything at once is more screenshots than one session keeps: SCENE_ONLY=later,dest,exfat,apart,terminal goes apart. Lines start with "APP-SCENE" in the shell log.
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk');
   const P = globalThis.__appScene, b = P.b, t = sdk.t, x = (k, v) => t(`backup.keys.${k}`, v);
@@ -31,7 +31,7 @@
   // (a field of the sheet: what is under it can say the same, and its texts may have been made later)
   const type = async (label, n) => {
     await until(label);
-    const c = all(t('backup.cancel')).pop(), up = c ? all(label).filter((id) => box(id)[1] < box(c)[1] && box(id)[1] > box(c)[1] - 420) : [];
+    const c = all(t('backup.cancel')).pop(), up = c ? all(label).filter((id) => box(id)[1] < box(c)[1]) : [];
     if (up.length ? (await press(up.pop(), 200), true) : await click(label, -1, 200)) { P.type(n); await sleep(150); }
   };
   let n = 0;
