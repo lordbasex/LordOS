@@ -152,6 +152,31 @@ function Addresses({ rows }) {
 
 // ---- the questions ----
 
+// linking, when the list has more than one vault: which one this browser uses, for good. One that is locked can be chosen: it is opened
+// in Passwords' own window before the code is shown. The one that is open, or the last one used, is marked to begin with
+function Choose({ q }) {
+  const th = useTheme();
+  const { t } = useLocale();
+  const browser = oneLine(q.browser), name = oneLine(q.name), vaults = useVaults(q);
+  const all = Array.isArray(q.vaults) ? q.vaults : [], open = (v) => !!all.find((x) => x.no === v.no)?.open;
+  const [no, setNo] = useState(vaults.some((v) => v.no === q.last) ? q.last : vaults[0]?.no);
+  const cur = vaults.find((v) => v.no === no);
+  return h(Modal, { q, browser },
+    h(Title, { sub: t('passwords.web.choose.body') }, t('passwords.web.choose.title', { browser })),
+    h(ScrollView, { style: { maxHeight: 300 } }, h(View, { style: { gap: 8 } }, vaults.map((v) => h(View, { key: v.no, onClick: () => setNo(v.no), handsDeny: 'never', focusable: true, accessibilityRole: 'radio', accessibilityState: { checked: v.no === no },
+      style: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 10, backgroundColor: th.control, border: `2px solid ${v.no === no ? th.accent : 'transparent'}` } },
+    h(View, { style: { width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: v.no === no ? th.accent : 'transparent', border: `1px solid ${v.no === no ? th.accent : th.textDim}` } },
+      v.no === no ? h(View, { style: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#fff' } }) : null),
+    h(View, { style: { width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: v.color || '#0a84ff' } }, h(Text, { style: { fontSize: 15, fontWeight: 700, color: '#fff' } }, [...v.name][0].toUpperCase())),
+    h(Text, { style: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, color: th.text, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, v.name),
+    h(Text, { style: { fontSize: 12, fontWeight: 500, color: open(v) ? (th.mode === 'dark' ? '#32d74b' : '#1f8a3a') : th.textDim } }, t(`passwords.vaults.state.${open(v) ? 'open' : 'locked'}`)))))),
+    cur && !open(cur) ? h(Note, null, t('passwords.web.choose.locked')) : null,
+    h(View, { style: { borderRadius: 10, padding: 12, backgroundColor: th.mode === 'dark' ? 'rgba(255,159,10,0.14)' : 'rgba(255,149,0,0.12)' } },
+      h(Text, { style: { fontSize: 13, fontWeight: 500, color: th.text, textAlign: 'start', lineHeight: 18 } }, t('passwords.web.choose.fixed', { browser }))),
+    name && name !== browser ? h(Note, null, t('passwords.web.choose.name', { name })) : null,
+    h(Row, null, h(Btn, { label: t('passwords.cancel'), onClick: () => answer(q, 'cancel') }), h(Btn, { primary: true, label: t('passwords.web.choose.go'), onClick: () => answer(q, 'vault', { no }) })));
+}
+
 function Pair({ q }) {
   const th = useTheme();
   const { t } = useLocale();
@@ -166,7 +191,8 @@ function Pair({ q }) {
     h(View, { style: { direction: 'ltr', flexDirection: 'row', justifyContent: 'center', gap: 6, padding: 14, borderRadius: 10, backgroundColor: th.control } }, [...String(q.code)].map(digit)),
     h(Note, null, t('passwords.web.pair.can')),
     h(Note, null, t('passwords.web.pair.cannot')),
-    at ? h(Note, null, t('passwords.web.pair.stays', { vault: at.name })) : null,
+    at ? h(Note, null, t('passwords.web.pair.vault', { vault: at.name })) : null,
+    q.name && q.name !== q.browser ? h(Note, null, t('passwords.web.pair.name', { name: oneLine(q.name) })) : null,
     h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
       h(View, { style: { flex: 1 } }, h(Note, null, t('passwords.web.pair.left', { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` }))),
       h(Btn, { label: t('passwords.cancel'), onClick: () => answer(q, 'cancel') })));
@@ -271,9 +297,8 @@ function Opening({ o }) {
   const { t } = useLocale();
   const at = useVaults(o)[0];
   return h(Beside, { browser: o.browser },
-    h(Title, { sub: t('passwords.web.open.body') }, t(o.host ? 'passwords.web.open.title' : 'passwords.web.open.titlePlain', { browser: o.browser, host: o.host })),
-    at ? h(Note, null, t('passwords.web.open.which', { vault: at.name, browser: o.browser })) : null,
-    o.host ? h(Note, null, t('passwords.web.open.says', { browser: o.browser })) : null,
+    h(Title, { sub: t('passwords.web.open.body') }, at ? t('passwords.web.open.locked', { browser: o.browser, vault: at.name }) : t(o.host ? 'passwords.web.open.title' : 'passwords.web.open.titlePlain', { browser: o.browser, host: o.host })),
+    o.host ? h(Note, null, at ? t('passwords.web.open.for', { browser: o.browser, host: o.host }) : t('passwords.web.open.says', { browser: o.browser })) : null,
     h(Row, null, h(Btn, { label: t('passwords.close'), onClick: closeOpening })));
 }
 
@@ -290,7 +315,7 @@ function Blamed({ browser }) {
 export function WebPwPrompt() {
   const q = useStore(sheet);
   useEffect(() => { refresh(); }, []);
-  const K = q ? { pick: Pick, save: Save }[q.kind] : null;
+  const K = q ? { choose: Choose, pick: Pick, save: Save }[q.kind] : null;
   return K ? h(K, { q, key: q.n }) : null;
 }
 

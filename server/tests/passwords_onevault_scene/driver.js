@@ -1,0 +1,103 @@
+// driver.js — goes after the theme bundle in tests/app_scene_headless.sh passwords_onevault_scene: one browser uses one vault, chosen while
+// linking it (sdk/webpwprompt.jsx, apps/passwords/Browsers.jsx, docs/PASSWORDS-BROWSER.md), over made-up ones:
+//   1 which vault    2 the same, a locked one chosen    3 the six digits    4 the browsers and their vaults    5 unlinking one whose vault is locked
+//   6 a browser asks and its vault is locked    7 a new password for a vault with a browser linked
+(function () {
+  const sdk = globalThis.__lordos.require('@lordos/sdk'), rt = globalThis.__lordos.require('@lordos/runtime');
+  const V = globalThis.__fakeVault, t = sdk.t, E = V.items;
+  const log = (s) => lord.log(`APP-SCENE ${s}`);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const step = (what, ok, extra) => log(`${what} ${ok ? 'done' : 'missing'}${extra ? ` (${extra})` : ''}`);
+  const box = (id) => { try { const l = lord.getLayout(id); return l && l[2] > 0 && l[3] > 0 ? l : null; } catch (e) { return null; } };
+  const nodes = (ok, parent) => { const out = [], walk = (n, up) => { if (!n) return; if (ok(n, up)) out.push(parent ? up : n.id); for (let c = n.first; c; c = c.next) walk(c, n.id || up); }; for (const r of rt.hostRoots()) walk(r.node, 0); return out; };
+  const ids = (s) => nodes((n, up) => n.text === s && up && box(up), true);
+  const has = (s) => ids(s).length > 0;
+  const P = (k, p) => t(`passwords.${k}`, p);
+  const wait = async (what, ok) => { for (let i = 0; i < 40 && !ok(); i++) await sleep(200); step(what, ok()); };
+  const at = (id, dx) => { const b = box(id), x = b[0] + (dx ?? b[2] / 2), y = b[1] + b[3] / 2; for (const e of ['move', 'down', 'up']) globalThis.__lordEvent(e, id, x, y, 0); };
+  const press = async (s, first) => { for (let i = 0; i < 20 && !has(s); i++) await sleep(200); const id = first ? ids(s)[0] : ids(s).pop(); if (!id) { step(`something to press: ${s}`, false); return; } at(id); await sleep(500); };
+  // the switch at the end of the row that says so: the first switch whose middle is at that row's height
+  const flip = async (s) => {
+    const row = box(ids(s)[0]), y = row[1] + row[3] / 2;
+    const sw = nodes((n) => n.id && box(n.id) && Math.abs(box(n.id)[1] + box(n.id)[3] / 2 - y) < 14 && box(n.id)[2] < 60 && box(n.id)[2] > 24 && box(n.id)[3] > 12 && Math.abs(box(n.id)[0] + box(n.id)[2] / 2 - row[0] - row[2] / 2) > 100).pop();
+    if (sw) { at(sw); await sleep(700); }
+    return !!sw;
+  };
+  const shot = async (n, name) => {
+    await sleep(800);
+    let ok = false;
+    try { const id = await sdk.media.screenshot('screenshots'), r = id ? await sdk.media.saveImage(id, `${lord.fs.home()}/shot-${n}.png`, { format: 'png' }) : null; ok = !!(r && r.ok !== false); } catch (e) { log(`shot ${n} error ${e && e.message}`); }
+    step(`shot ${n} ${name}`, ok);
+  };
+  let w = 0;
+  const frame = async (width) => { sdk.wm.setFrame(w, { x: Math.round((lord.screen.width - width) / 2), y: 50, w: width, h: 610 }); await sleep(500); };
+  const again = async () => { if (w) { sdk.wm.close(w); await sleep(600); } w = sdk.wm.open('passwords'); await sleep(1200); await frame(1080); };
+  const now = Math.floor(Date.now() / 1000), DAY = 86400, L = (n, name, vault, days) => ({ id: String(n).repeat(16), name, vault, created: now - DAY * days });
+  const own = (n, more) => ({ id: String(n).repeat(16), name: '', created: now, used: now, off: false, each: false, sites: [], ...more });
+  const links = [L(1, 'Chrome', 1, 40), L(2, 'Chrome 2', 2, 3), L(3, 'Firefox', 0, 12)];
+  V.answers['web-links'] = () => ({ ok: true, links });
+  V.answers['web-list'] = (q, no) => ({ ok: true, suffixes: true, never: [], done: [], browsers: no === 1 ? [own(1, { sites: [{ origin: 'https://www.example.com', title: 'Demo Shop', user: 'ana@example.test', at: now - 600 }] })] : no ? [] : [own(3)] });
+  const W = globalThis.__fakeWebpw;
+  const face = (v) => ({ no: v.no, title: v.title, color: v.color, icon: v.icon, where: v.file, open: v.open });
+  (async () => {
+    await sleep(2500);
+    sdk.getApp('passwords').protected = false;
+    sdk.wm.setProtected = () => {};
+    const es = sdk.t('passwords.vaults.first') === 'Personal';
+    const main = V.add(0, es ? 'Personal' : 'Home', '#0a84ff', 'person', es ? 'Personal.kdbx' : 'Home.kdbx', '~/Contraseñas', { open: true, items: [E(3, 'Demo Shop', 'ana@example.test', 'internet')] });
+    const work = V.add(1, es ? 'Trabajo' : 'Work', '#ff9f0a', 'briefcase', 'Trabajo.kdbx', '~/Trabajo', { open: true, items: [E(4, 'Demo Desk', 'ana.work@example.test', 'internet')] });
+    const fam = V.add(2, es ? 'Familia' : 'Family', '#30d158', 'home', 'Familia.kdbx', '~/Familia', { items: [] });
+    const Q = (more) => ({ n: 1, kind: 'choose', browser: 'Chrome', name: 'Chrome 2', last: 1, vaults: V.vaults.map(face), ...more });
+    W.show(Q());
+    await wait('which vault, and that it is for good', () => has(P('web.choose.title', { browser: 'Chrome' })) && has(P('web.choose.fixed', { browser: 'Chrome' })) && !has(P('web.choose.locked')));
+    await shot(1, 'which vault');
+    await press(fam.title);
+    await wait('a locked one: it is opened first', () => has(P('web.choose.locked')) && !W.said.length);
+    await shot(2, 'a locked one');
+    await press(P('web.choose.go'));
+    step('the answer is its number', JSON.stringify(W.said) === JSON.stringify([[1, 'vault', { no: 2 }]]), JSON.stringify(W.said));
+    W.show({ n: 2, kind: 'pair', browser: 'Chrome', name: 'Chrome 2', code: '482915', seconds: 120, vaults: [face(work)] });
+    await wait('the six digits, with the vault', () => has(P('web.pair.vault', { vault: work.title })));
+    await shot(3, 'the six digits');
+    W.show(null);
+    await again();
+    await press(main.title, true);
+    await press(work.title);
+    await sleep(800);
+    await press(P('side.browsers'));
+    await wait('every browser, each with its vault', () => has('Chrome') && has('Chrome 2') && has('Firefox') && ids(P('web.uses')).length === 3);
+    await shot(4, 'the browsers');
+    const b = ids(P('web.remove'));
+    at(b[1]); await sleep(600);
+    await wait('unlinking one whose vault is locked', () => has(P('web.removeAsk', { browser: 'Chrome 2' })));
+    await shot(5, 'unlink');
+    await press(P('cancel'));
+    // a new password for the vault: what becomes of its browsers
+    main.more = { browsers: 1 };
+    V.answers.prepare = { ok: true };
+    V.lock(main); await sleep(300); main.open = true; V.changed(); await again();
+    const gear = ids('⚙').pop(); at(gear); await sleep(800);
+    const tab = P('file.tab'); if (has(tab)) await press(tab);
+    if (!has(P('set.change')) && has(P('set.ways'))) await press(P('set.ways'));
+    await press(P('set.change'));
+    await sleep(800);
+    if (has(P('file.continue'))) {
+      const f = ids(P('unlock.password')).pop(); if (f) { at(f); await sleep(200); for (const c of 'made up 77') globalThis.__lordKey(1, 1, c, c, '', 0); }
+      V.answers.unlock = { ok: true };
+      await press(P('file.continue')); await sleep(600);
+    }
+    await wait('the browsers stay', () => has(P('web.stay')) && has(P('web.see')));
+    await shot(7, 'a new password');
+    await press(P('cancel'));
+    sdk.wm.close(w); await sleep(600); w = 0;
+    V.lock(work); V.lock(main); await sleep(400);
+    w = sdk.wm.open('passwords'); await sleep(1200); await frame(860);
+    sdk.wm.setFrame(w, { x: 40, y: 60, w: 760, h: 600 }); await sleep(500);
+    if (has(work.title)) await press(work.title);
+    await sleep(700);
+    globalThis.__lordWebpw({ ev: 'open', browser: 'Chrome', origin: 'https://www.example.com', vaults: [face(work)] });
+    await wait('its vault is locked', () => has(P('web.open.locked', { browser: 'Chrome', vault: work.title })));
+    await shot(6, 'locked');
+    log('done');
+  })().catch((e) => step(`the scene ended with ${e && e.message}\n${e && e.stack}`, false));
+})();

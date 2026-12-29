@@ -401,6 +401,7 @@ export function WaysSheet({ what, slot, onClose }) {
         {keys.length ? <KeepKeys keys={keys} kept={kept} onKept={(id) => setKept((k) => [...k, id])} onErr={setErr} /> : null}
         {!adds ? <Warning tone="orange">{t(!leaves ? 'passwords.file.oldCopies' : what === 'del' ? 'passwords.file.oldCopiesKey' : 'passwords.file.oldRecovery')}</Warning> : null}
         {offers ? <Check on={change} onChange={setChange} label={t('passwords.file.changeToo')} /> : null}
+        {typed && m.browsers ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={{ flex: 1 }}><Hint>{t('passwords.web.stay')}</Hint></View><Button small label={t('passwords.web.see')} onClick={() => { close(); app.set((s) => ({ ...s, view: 'browsers' })); }} /></View> : null}
         <Err>{err}</Err>
       </>}
       {picking && <FilePicker save suggest="passwords.key" title={t('passwords.create.chooseKeyPath')} onClose={() => setPicking(false)} onPick={(p) => { setPath(p); setPicking(false); }} />}
