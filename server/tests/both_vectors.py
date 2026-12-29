@@ -31,21 +31,22 @@ def way(i, password, pin, cred_len, slot, change, kib, passes, lanes):
     number = change.to_bytes(8, "big")
     h = bytes_of(f"id {i}", 16).hex()
     safe = f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:]}"
-    sk = b2(hs, b"LordOS safe both 1 x25519\0")
+    sk = b2(hs, b"LordOS safe both 2 x25519\0")
+    auth = b2(hs, b"LordOS safe both 2 auth\0")
     pk, eph = public(sk), public(e)
     shared = X25519PrivateKey.from_private_bytes(e).exchange(X25519PublicKey.from_public_bytes(pk))
     assert shared == X25519PrivateKey.from_private_bytes(sk).exchange(X25519PublicKey.from_public_bytes(eph))
-    k = b2(shared, b"LordOS safe both 1\0" + eph + pk)
+    k = b2(shared + auth, b"LordOS safe both 2\0" + eph + pk)
     locked = base64.b64encode(k) + password
-    check_key = b2(vk, b"LordOS safe both 1 check\0")
-    head = bytes([1, pin]) + number
-    check = b2(check_key, safe.encode() + bytes([slot]) + slot_salt + head + pk + eph + salt + cred)
+    head = bytes([2, pin]) + number
+    check = b2(b2(vk, b"LordOS safe both 2 check\0"), safe.encode() + bytes([slot]) + slot_salt + head + pk + eph + salt + auth + cred)
+    keep = bytes(m ^ n for m, n in zip(auth, b2(b2(vk, b"LordOS safe both 2 keep\0"), check)))
     area_key = hash_secret_raw(locked, slot_salt, passes, kib, lanes, 64, Type.ID)
     x = lambda b: b.hex()
     return {
         "hs": x(hs), "e": x(e), "vk": x(vk), "id": safe, "slot": slot, "pin": pin, "change": x(number), "salt": x(salt), "cred": x(cred), "password": x(password),
-        "sk": x(sk), "pk": x(pk), "eph": x(eph), "shared": x(shared), "k": x(k), "locked": x(locked), "check": x(check),
-        "token": base64.b64encode(head + pk + eph + check + salt + cred).decode(),
+        "sk": x(sk), "a": x(auth), "pk": x(pk), "eph": x(eph), "shared": x(shared), "k": x(k), "locked": x(locked), "check": x(check), "keep": x(keep),
+        "token": base64.b64encode(head + pk + eph + check + salt + keep + cred).decode(),
         "argon2id": {"salt": x(slot_salt), "kib": kib, "passes": passes, "lanes": lanes, "key": x(area_key)},
     }
 
@@ -58,7 +59,7 @@ def main():
         way(3, bytes_of("password 3", 980), 1, 255, 12, 0x0102030405060708, 19456, 3, 2),      # the longest password; not text
         way(4, b" spaces stay ", 1, 1024, 1, 300, 19456, 2, 1),
     ]
-    out = json.dumps({"rule": "LordOS safe both 1", "ways": ways}, indent=1) + "\n"
+    out = json.dumps({"rule": "LordOS safe both 2", "ways": ways}, indent=1) + "\n"
     if len(sys.argv) == 3 and sys.argv[1] == "--check":
         same = open(sys.argv[2]).read() == out
         print("both_vectors:", "%d ways, the file is what the reference programs give" % len(ways) if same else "DIFFERENT")
