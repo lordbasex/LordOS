@@ -17,7 +17,8 @@
 // and Enter or Space opens one. The row itself has the focus (sdk/focus.js focusTo), so what lord-server and focus.js
 // check for an agent's key is the row's own place: a "never" row takes no agent's Enter, and its arrows stop before it.
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, Image, ScrollView, SectionTitle } from './components.jsx';
+import { View, Text, Image } from '@lordos/runtime';
+import { ScrollView, SectionTitle } from './components.jsx';
 import { DenyView } from './handsscope.js';
 import { useTheme } from './theme.js';
 import { Hairline, spacing, typeScale } from './controls.jsx';

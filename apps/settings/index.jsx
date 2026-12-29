@@ -756,7 +756,7 @@ export default function Settings() {
     if (agent) { try { lord.hands?.refuseInput?.('person-only'); } catch (e) { /* not picked anyway */ } }
     return agent;
   };
-  const pick = (id) => { if (agentPicksNever(id)) return; const place = searchPlace(id, query, tr); setSection(id); if (place) subPage.set(place); };
+  const pick = (id) => { if (agentPicksNever(id)) return; const place = searchPlace(id, query, tr); setSection(id); if (place) subPage.set(id === 'ai' ? handsPlaceFor(place) : place); };
   // Mouse & Trackpad always shows (its touchpad rows need a touchpad, which lord-sessiond lends with the monitor);
   // hasPad is still passed to sectionShown, which only hides Board firmware off a Raspberry Pi 5
   const hasPad = useTrackpads().some((d) => d.kind === 'touchpad');

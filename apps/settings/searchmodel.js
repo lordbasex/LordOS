@@ -25,12 +25,14 @@ export const rowWords = (section, id, tr) => [tr(menuRows(section).find((r) => r
 
 // The place of a section that a query opens ("camera" → Privacy's "camera", "audit" → AI's "hands/audit"), or null: the
 // section as it opens on its own. In order: the section's own name; a row's name; the first row whose page shows the
-// words. Hands' rows ("never") only by their words, after every other row's: "alma" is the AI page's own, and an order of
-// the whole section is never taken for one of the person's own pages.
+// words. Hands' rows ("never") only by their words, after every other row's: "alma" is the AI page's own. Hands' own name
+// is "hands", the page that fits now (handsnav.js), as its card in the overview opens.
 export function searchPlace(section, query, tr) {
   const m = menuOf(section), q = foldSearch(String(query || '').trim());
   if (!m || !q || foldSearch(tr(`settings.section.${section}`)).includes(q)) return null;
   const rows = m.groups.flatMap((g) => g.rows.map((r) => ({ id: r.id, name: foldSearch(tr(r.label)), never: !!g.never })));
-  const hit = rows.find((r) => !r.never && r.name.includes(q)) || rows.find((r) => foldSearch(rowWords(section, r.id, tr)).includes(q));
+  const named = rows.find((r) => !r.never && r.name.includes(q));
+  if (!named && section === 'ai' && foldSearch(tr('hands.name')).startsWith(q)) return 'hands';
+  const hit = named || rows.find((r) => foldSearch(rowWords(section, r.id, tr)).includes(q));
   return hit && hit.id !== m.home ? hit.id : null;
 }

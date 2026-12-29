@@ -2,8 +2,8 @@
 // next and the previous stop skipping hidden and disabled ones, a modal node keeping Tab inside, the focus-visible
 // state, and what the keys do to a slider, a stepper, a row of choices, a menu and a scroll view (right to left too).
 import {
-  isHidden, canFocus, treeOrder, within, tabArea, behindModal, tabStops, nextStop, tabKey, activates, NO_FOCUS, focusAfter, pressFocus,
-  rangeKey, choiceKey, menuStep, scrollKey,
+  isHidden, canFocus, canTab, treeOrder, within, tabArea, behindModal, tabStops, nextStop, tabKey, activates, NO_FOCUS, focusAfter, pressFocus,
+  rangeKey, choiceKey, menuStep, rowKey, scrollKey,
 } from '../../sdk/focusmodel.js';
 
 let ok = 0, bad = 0;
@@ -44,6 +44,17 @@ eq('isHidden: shown', isHidden(row), false);
 // tree order: a node before its children, hidden subtrees left out
 eq('treeOrder', names(treeOrder(root)), ['root', 'a', 'off', 'row', 'b', 'label', 'c', 'd']);
 eq('treeOrder: a hidden root', treeOrder(hiddenBox), []);
+{
+  // a list that is one Tab stop: the arrows reach its other rows (focusable 'keys'), Tab goes past them
+  const r1 = node('r1', { focusable: 'keys' }), r2 = node('r2', { focusable: true }), r3 = node('r3', { focusable: 'keys' });
+  const before = node('before', { focusable: true }), after = node('after', { focusable: true });
+  const w = node('w', {}, [before, node('list', {}, [r1, r2, r3]), after]);
+  eq('keys: a row can take the focus and is no Tab stop', [canFocus(r1), canTab(r1), canFocus(r2), canTab(r2)], [true, false, true, true]);
+  eq('keys: the Tab stops', names(tabStops(w)), ['before', 'r2', 'after']);
+  eq('keys: into the list, out of it, and back', names([nextStop(w, before), nextStop(w, r2), nextStop(w, r3), nextStop(w, after, true), nextStop(w, r1, true)]), ['r2', 'after', 'after', 'r2', 'before']);
+  eq('rowKey: ↓ ↑ stop at the ends', [rowKey(key('ArrowDown'), { index: 1, count: 3 }), rowKey(key('ArrowDown'), { index: 2, count: 3 }), rowKey(key('ArrowUp'), { index: 0, count: 3 }), rowKey(key('ArrowUp'), { index: -1, count: 3 })], [2, 2, 0, 0]);
+  eq('rowKey: Home, End, and not the rest', [rowKey(key('Home'), { index: 1, count: 3 }), rowKey(key('End'), { index: 1, count: 3 }), rowKey(key('ArrowLeft'), { index: 1, count: 3 }), rowKey(key('ArrowDown', { ctrl: true }), { index: 1, count: 3 }), rowKey(key('End'), { index: 0, count: 0 })], [0, 2, null, null, null]);
+}
 eq('tabStops', names(tabStops(root)), ['a', 'b', 'c', 'd']);
 eq('within: inside', within(c, root), true);
 eq('within: itself', within(root, root), true);

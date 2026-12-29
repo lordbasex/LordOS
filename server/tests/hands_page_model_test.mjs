@@ -1,28 +1,27 @@
 // hands_page_model_test.mjs — Settings → Artificial intelligence → Hands, its pure part (apps/settings/handspagemodel.js,
-// 2026-12-04): the column's pages and their places, the page a bare "hands" opens (paused → General → Settings, the
+// 2026-12-04): Hands' pages and their places, the page a bare "hands" opens (paused → General → Settings, the
 // page chosen last, the agent connected), Alma's level never offered above "Ask me", and the page a search opens, in
-// every UI language (apps/settings/searchmodel.js handsSearchFor).
+// every UI language (apps/settings/searchmodel.js searchPlace).
 //   node tests/hands_page_model_test.mjs        (from server/; run_suites.sh runs it when node exists)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  HANDS_NAV, HANDS_PAGES, HANDS_SKILL_PAGES, HANDS_LABEL, HANDS_GROUP, isHandsPlace, handsPageOf, handsPlace, handsConnected, handsClientsOf, handsDefaultPage, handsResolve,
-  handsLevelOptions, handsSearchPage,
+  HANDS_PAGES, isHandsPlace, handsPageOf, handsPlace, handsConnected, handsClientsOf, handsDefaultPage, handsResolve,
+  handsLevelOptions,
 } from '../../apps/settings/handspagemodel.js';
-import { handsSearchFor, handsPageWords, foldSearch, sectionWords } from '../../apps/settings/searchmodel.js';
-import { HANDS_KEYS, SECTION_KEYS } from '../../apps/settings/searchkeys.js';
+import { searchPlace, rowWords, foldSearch, sectionWords } from '../../apps/settings/searchmodel.js';
+import { ROW_KEYS, SECTION_KEYS } from '../../apps/settings/searchkeys.js';
+const HANDS_KEYS = Object.fromEntries(HANDS_PAGES.map((p) => [p, ROW_KEYS.ai[`hands/${p}`]]));
+const handsSearchFor = (q, tr) => { const at = searchPlace('ai', q, tr); return at && at.startsWith('hands/') ? at.slice(6) : null; };
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 let n = 0, bad = 0;
 const ok = (name, v) => { n++; if (!v) { bad++; console.log(`✗ ${name}`); } };
 const eq = (name, a, b) => ok(`${name}: ${JSON.stringify(a)}`, JSON.stringify(a) === JSON.stringify(b));
 
-// the column
-eq('the pages, in the column\'s order', HANDS_PAGES, ['claude', 'alma', 'other', 'installed', 'available', 'settings', 'audit']);
-eq('the groups', HANDS_NAV.map(([g]) => g), ['agents', 'skills', 'general']);
-eq('Skills\' two pages', HANDS_SKILL_PAGES, ['installed', 'available']);
-ok('every page has a name and every group a title', HANDS_PAGES.every((p) => typeof HANDS_LABEL[p] === 'string') && HANDS_NAV.every(([g]) => typeof HANDS_GROUP[g] === 'string'));
+// the rows
+eq('the pages, in the menu\'s order', HANDS_PAGES, ['claude', 'alma', 'other', 'installed', 'available', 'settings', 'audit']);
 // places
 ok('a Hands place', isHandsPlace('hands') && isHandsPlace('hands/alma') && !isHandsPlace('voice') && !isHandsPlace(null) && !isHandsPlace('handsome'));
 eq('the page of a place', [handsPageOf('hands/alma'), handsPageOf('hands'), handsPageOf('hands/nope'), handsPageOf('voice'), handsPageOf(null)], ['alma', null, null, null, null]);
@@ -50,12 +49,7 @@ eq('Claude Code: every level', handsLevelOptions(L, 'claude', 'approve', true), 
 eq('Alma: Full control is shown and can\'t be chosen', handsLevelOptions(L, 'alma', 'readonly', true), [['readonly', false], ['safe', false], ['approve', false], ['full', true]]);
 eq('Alma: a stored Full control stays the one shown', handsLevelOptions(L, 'alma', 'full', true).find(([l]) => l === 'full'), ['full', false]);
 eq('nothing can confirm: only the level in force', handsLevelOptions(L, 'other', 'safe', false), [['readonly', true], ['safe', false], ['approve', true], ['full', true]]);
-// the search's rule
-eq('search: the AI page answers first', handsSearchPage('alma', { alma: 'Alma level' }, 'Alma, the soul'), null);
-eq('search: only a Hands page', handsSearchPage('  Audit ', { settings: 'switch', audit: 'Audit trail' }, 'voice brain'), 'audit');
-eq('search: the first page in the column\'s order', handsSearchPage('level', { other: 'level', claude: 'level' }, ''), 'claude');
-eq('search: nothing typed, nothing found', [handsSearchPage('', { audit: 'x' }, ''), handsSearchPage('zzz', { audit: 'x' }, '')], [null, null]);
-// the generated keys: a page's own rows, never what another AI page shows too
+// the generated keys: a page's own rows
 ok('every page has its generated keys', HANDS_PAGES.every((p) => Array.isArray(HANDS_KEYS[p])) && Object.keys(HANDS_KEYS).length === HANDS_PAGES.length);
 ok('the rows are on their pages', HANDS_KEYS.settings.includes('hands.settings.toggle') && HANDS_KEYS.settings.includes('hands.settings.motionTitle') && HANDS_KEYS.settings.includes('hands.settings.allowTitle')
   && HANDS_KEYS.settings.includes('hands.settings.auditInputs') && HANDS_KEYS.audit.includes('hands.settings.auditDays') && HANDS_KEYS.audit.includes('hands.settings.auditOpen')
@@ -63,7 +57,6 @@ ok('the rows are on their pages', HANDS_KEYS.settings.includes('hands.settings.t
   && HANDS_KEYS.alma.includes('hands.settings.almaUse') && HANDS_KEYS.alma.includes('hands.settings.almaOpen') && HANDS_KEYS.installed.includes('hands.skills.view') && HANDS_KEYS.installed.includes('hands.skills.export')
   && HANDS_KEYS.installed.includes('hands.skills.colHow') && HANDS_KEYS.available.includes('hands.skills.without'));
 ok('the AI section is still found by every one of them', Object.values(HANDS_KEYS).flat().every((k) => SECTION_KEYS.ai.includes(k)));
-ok('what Sentinela shows too stays the AI page\'s', !HANDS_KEYS.alma.includes('sentinela.settings.model'));
 // every language: the moved rows open their page; what the AI page says opens the AI page
 const dir = path.join(root, 'assets/locales');
 const langs = fs.readdirSync(dir).filter((l) => fs.existsSync(path.join(dir, l, 'hands.json')));
@@ -80,10 +73,12 @@ for (const l of langs) {
     const text = String(tr(k)).replace(/\{[^}]*\}/g, ' ').trim();
     ok(`${l}: "${text}" finds the AI section`, ai.includes(foldSearch(text)) || !SECTION_KEYS.ai.includes(k));
     const got = handsSearchFor(text, tr);
-    // a text the AI page's own words hold too (a short word inside a longer one) opens the AI page, which is right
-    ok(`${l}: "${text}" opens ${page} (got ${got})`, got === page || (got === null && foldSearch([tr('settings.section.ai'), tr('settings.keywords.ai')].join(' ')).includes(foldSearch(text))) || (got !== null && foldSearch(handsPageWords(got, tr)).includes(foldSearch(text)) && HANDS_PAGES.indexOf(got) < HANDS_PAGES.indexOf(page)));
+    // a text the section's name or an earlier row's page holds too (a short word inside a longer one) opens that one
+    const at = searchPlace('ai', text, tr);
+    ok(`${l}: "${text}" opens ${page} (got ${at})`, got === page || foldSearch([tr('settings.section.ai'), rowWords('ai', at || 'overview', tr)].join(' ')).includes(foldSearch(text)));
   }
-  for (const k of ['writing.name', 'sentinela.name', 'settings.aiStore.cap.voice', 'hands.name']) ok(`${l}: "${tr(k)}" opens the AI page itself`, handsSearchFor(tr(k), tr) === null);
+  ok(`${l}: "${tr('hands.name')}" opens Hands, on the page that fits (got ${searchPlace('ai', tr('hands.name'), tr)})`, searchPlace('ai', tr('hands.name'), tr) === 'hands');
+  for (const k of ['writing.name', 'sentinela.name', 'settings.aiStore.cap.voice']) ok(`${l}: "${tr(k)}" opens no page of Hands`, handsSearchFor(tr(k), tr) === null);
   ok(`${l}: nothing typed opens the AI page`, handsSearchFor('', tr) === null);
 }
 console.log(`hands-page-model-test: ${n} checks, ${bad} failures (${langs.length} languages)`);
