@@ -40,6 +40,7 @@ import { createStore, useStore } from './store.js';
 import { useEffect } from 'react';
 import { defaultProfile, parseWindowAppId, windowWebApp, askAnswer, upstreamVersion, badgeReducer, wantsSiteIcon, siteIconError, webEditItems, inspectItem, restartItems, appProfileName, searchEngineOf, RUNTIME_PACKAGE, WEBKIT_PACKAGE } from './webappsmodel.js';
 import { t } from './i18n.js';
+import { noteOpening } from './launching.js';
 
 const has = () => typeof lord !== 'undefined' && typeof lord.webapps === 'object' && lord.webapps !== null;
 
@@ -87,7 +88,7 @@ export function launchWebApp(app, profile) {
   if (!entry || !p) return false;
   // 'running': lord-server has already asked that lord-web to show its window (an activation token over the bus),
   // which also brings it back from behind its tray icon; nothing else to do here
-  lord.webapps.launch(app, p);
+  if (lord.webapps.launch(app, p) !== 'running') noteOpening(`web:${app}`);
   // a catalog app installed before LordOS fetched sites' icons: its own icon, once, without waiting for it
   if (entry.source === 'catalog' && !entry.siteIcon) wantSiteIcon(app);
   return true;

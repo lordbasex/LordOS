@@ -20,3 +20,14 @@
   try { u.list = demo; } catch (e) { /* below */ }
   if (u.list !== demo) { try { Object.defineProperty(u, 'list', { value: demo, configurable: true, writable: true }); } catch (e) { /* stays real */ } }
 })();
+// where each node hangs and a few of its styles, so driver.js can tell whether the reef is drawn
+(function () {
+  const parent = new Map(), styles = new Map();
+  const wrap = (name, fn) => { const real = lord[name]; lord[name] = (...a) => { fn(...a); return real(...a); }; };
+  wrap('appendChild', (p, c) => parent.set(c, p));
+  wrap('insertBefore', (p, c) => parent.set(c, p));
+  wrap('setStyle', (id, k, v) => { if (k === 'borderRadius' || k === 'width' || k === 'height' || k === 'display') { const s = styles.get(id) || {}; s[k] = v; styles.set(id, s); } });
+  wrap('removeChild', (p, c) => parent.delete(c));
+  wrap('destroy', (id) => { parent.delete(id); styles.delete(id); });
+  globalThis.__appScene = { parent, styles };
+})();

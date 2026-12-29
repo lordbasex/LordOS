@@ -61,7 +61,7 @@ export function Reef({ t, items, running, onOpen, onContext, onShell, onShellCon
   const cx = area.x + area.w / 2;
   const top = area.y + area.h - REEF_H;
   const [hover, setHover] = useState(-1);
-  const restRect = { x: cx - width / 2, y: top, w: width, h: REEF_H };
+  const restRect = { x0: cx - width / 2, x1: cx + width / 2, y0: top, y1: area.y + area.h };
   const covered = useDockCovered(restRect, true);
   const full = useFullscreenBars().split(',').includes(String(area.id));
   const areaRef = useRef(area);

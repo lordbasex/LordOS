@@ -34,6 +34,10 @@
     const W = lord.screen.width, H = lord.screen.height;
     if (w) sdk.wm.setFrame(w.id, { x: Math.round(W * fx), y: Math.round(H * fy), w: Math.round(W * fw), h: Math.round(H * fh) });
   };
+  // the reef's bubbles (56 px circles, Reef.jsx) that are drawn: none while it gives way to a window
+  const P = globalThis.__appScene;
+  const hidden = (id) => { for (let x = id, i = 0; x && i < 80; x = P.parent.get(x), i++) if ((P.styles.get(x) || {}).display === 'none') return true; return false; };
+  const bubbles = () => [...P.styles].filter(([id, s]) => s.width === 56 && s.height === 56 && s.borderRadius === 28 && P.parent.has(id) && !hidden(id)).length;
   (async () => {
     try {
       await sleep(3500);
@@ -51,6 +55,14 @@
       place(calc, 0.62, 0.16, 0.24, 0.55);
       if (ed) sdk.wm.focus(ed.id);
       await shot('windows');
+      step('the reef shows with the windows above it', bubbles() > 1);
+      place(ed, 0.2, 0.3, 0.6, 0.69);
+      await sleep(1500);
+      step('a window over the reef hides it', bubbles() === 0);
+      await shot('covered');
+      place(ed, 0.08, 0.12, 0.5, 0.6);
+      await sleep(1500);
+      step('and it comes back when the window leaves', bubbles() > 1);
       // a switch with the cube chosen but not available: the usual switch, no error
       sdk.settings.set({ desktopEffect: 'cube' });
       sdk.switchDesktop(sdk.desktopList.get()[1]);

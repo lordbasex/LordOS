@@ -166,6 +166,8 @@
 # fs_export_scene (what apps export and record to a disk that takes its time to make a file, too; its driver.js says how).
 # updates_notices_scene (GitHub #637: the first start says LordOS looks for updates every day and where to turn it off, and a
 # wrong clock is said, with its button to Date & Time, and by the Store; over a made-up helper; run it in es and ar too).
+# dock_opening_scene (GitHub #484: a Linux app that takes seconds to show its window is in the Dock or the taskbar at once,
+# dimmed under a turning ring; run it with default, classic, luna and cube; needs build/deco-client).
 #   SCENE_SERVER (default build/lord-server): build/lord-server-test has the hooks some scenes ask for.
 #   SCENE_PRELOAD (a library): LD_PRELOAD for the server. SCENE_END (seconds): the first session ends by itself, waited for so long.
 cd "$(dirname "$0")/.." || exit 1

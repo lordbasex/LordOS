@@ -2,7 +2,7 @@
 // to add, reorder and remove, and the Trash. Every theme uses it; each one draws it its own way.
 //
 //   const entries = useDockEntries(['files', 'terminal'], { launcher: { Icon } })   // the theme's defaults
-//   // entry = { id, kind, name, Icon, windows: [window…], pinned, running, focused, attention, locked, movable }
+//   // entry = { id, kind, name, Icon, windows: [window…], pinned, running, opening, focused, attention, locked, movable }
 //   dockActivate(entry)        // click: opens the app or brings up its window (with "Minimize on click", #427: also
 //                              // minimizes the app in front and brings it back); dockActivate(entry, { toggle: false })
 //                              // for what isn't a click on the item (a menu's Open, a shortcut): never minimizes
@@ -46,6 +46,8 @@ import { restoredIds } from './sessionrestore.jsx';
 import { loginItems } from './loginonce.js';
 import * as fs from './fs.js';
 import { formatBytes } from './system.js';
+import { openingApps, openingWindows } from './launching.js';
+import { openingIcon } from './openingicon.js';
 import { trashMenuItems } from './trashmenumodel.js';
 import { defaultOpenerId } from './defaults.js';
 import {
@@ -183,8 +185,10 @@ let openIds = new Set();
 windows.subscribe(() => {
   const now = new Set();
   for (const w of windows.get()) if (!(getApp(w.id)?.builtin && !String(w.id).startsWith('linux#'))) now.add(launcherIdOf(w));
-  const fresh = [...now].filter((id) => !openIds.has(id) && !id.startsWith('linux:') && !id.startsWith('vm:'));
+  const came = [...now].filter((id) => !openIds.has(id));
   openIds = now;
+  openingWindows([...now], came);          // what was being opened has its window now (launching.js)
+  const fresh = came.filter((id) => !id.startsWith('linux:') && !id.startsWith('vm:'));
   if (!fresh.length) return;
   saveRecents(fresh);
 });
@@ -218,6 +222,7 @@ export function dockIdOfWindow(w) {
 export function useDockEntries(defaults = [], opts = {}) {
   const [s] = useSettings();
   const badges = useStore(webBadges);
+  const opening = useStore(openingApps);
   const { windows: wins, focused } = useWindows();
   const apps = useLauncherApps();
   // the browser links open in (sysopen.js) joins the defaults; looked up again only when the installed apps change.
@@ -257,9 +262,13 @@ export function useDockEntries(defaults = [], opts = {}) {
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(w);
   }
+  const isOpening = (id, ws) => !ws.length && !!opening[launcherKey(id)];
+  const iconOf = (id, a, ws) => a?.Icon || (ws[0] ? windowIcon(ws[0], getApp) : ({ size }) => h(LetterIcon, { size, name: id }));
   const entry = (id, a, ws) => ({
     id, kind: parseDockId(id)?.kind || 'linux', launcherId: launcherKey(id),
-    name: (a?.kind === 'linux' ? shortAppName(a) : a?.name) || (ws[0] ? windowAppName(ws[0]) : '') || id, Icon: a?.Icon || (ws[0] ? windowIcon(ws[0], getApp) : ({ size }) => h(LetterIcon, { size, name: id })),
+    name: (a?.kind === 'linux' ? shortAppName(a) : a?.name) || (ws[0] ? windowAppName(ws[0]) : '') || id,
+    // started, and no window yet (launching.js): its icon says so in every style
+    opening: isOpening(id, ws), Icon: isOpening(id, ws) ? openingIcon(iconOf(id, a, ws)) : iconOf(id, a, ws),
     windows: ws, pinned: pinned.includes(id), running: ws.length > 0, focused: ws.some((w) => w.id === focused), app: a,
     attention: ws.some((w) => w.attention && w.id !== focused),   // a window asked to come forward (xdg-activation)
     locked: isLocked(id), movable: isMovable(id),
@@ -281,6 +290,11 @@ export function useDockEntries(defaults = [], opts = {}) {
   for (const id of dockOpened.keys()) if (!groups.has(id)) dockOpened.delete(id);
   for (const id of groups.keys()) if (!dockOpened.has(id)) dockOpened.set(id, true);
   for (const id of dockOpened.keys()) if (!pinned.includes(id)) out.push(entry(id, appFor(id), groups.get(id)));
+  // an app being opened that isn't pinned: where its window will put it, after the running ones
+  for (const k of Object.keys(opening)) {
+    const id = dockIdOf(k), a = id && appFor(id);
+    if (a && !out.some((e) => e.id === id)) out.push(entry(id, a, []));
+  }
   if (opts.recents) {
     const have = new Set(out.map((e) => e.id));
     const rec = (s.dockRecentApps || []).map((x) => dockIdOf(x)).filter((x) => x && !have.has(x) && appFor(x)).slice(0, opts.recents);

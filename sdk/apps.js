@@ -26,6 +26,7 @@ import { notify } from './notify.js';
 import { launchIsolated, isStarting, tellNoLaunch } from './isolatedlaunch.js';
 import { sortByName } from './collate.js';
 import { iconSrc } from './iconsrc.js';
+import { noteOpening } from './launching.js';
 import { listApps, wm, windows, appRegistry, getApp as registryApp, openAllowed, setTransientNamer, agentLaunchRefused } from './windows.js';
 import { appsOff } from './appsoff.js';
 import { launchable } from './appsoffmodel.js';
@@ -308,6 +309,7 @@ export function launchApp(id) {
     const ok = typeof lord.apps.launchFlatpak === 'function' && lord.apps.launchFlatpak(String(id).slice(FLATPAK.length));
     const code = !ok && typeof lord.apps.lastError === 'function' ? lord.apps.lastError() : '';
     if (code) tellRefused(code, flatpakAppFor(String(id).slice(FLATPAK.length))?.name);
+    if (ok === true) noteOpening(id);
     return ok === true;
   }
   if (isLinuxApp(id)) {
@@ -366,6 +368,7 @@ function launchLinux(desktopId) {
   // refused for a reason the user can act on (e.g. its restrictions need a newer kernel)
   const code = !ok && typeof lord.apps.lastError === 'function' ? lord.apps.lastError() : '';
   if (code) tellRefused(code, linux.get().find((a) => a.desktopId === desktopId)?.name || desktopId);
+  if (ok === true) noteOpening(DESKTOP + desktopId);
   return ok === true;
 }
 

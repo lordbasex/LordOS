@@ -72,6 +72,14 @@ export function Taskbar({ t, area, start, onStart, onTray, font }) {
               { label: tr('shell.classic.close'), hint: 'Alt+F4', onClick: () => wm.close(w.id) },
             ] })} />
         ))}
+        {/* started, and no window yet (GitHub #484): where its window's button will be, its icon under a turning ring */}
+        {entries.filter((e) => e.opening).map((e) => (
+          <View key={`opening:${e.id}`} style={{ flexShrink: 1, minWidth: 60, width: 170, height: BAR_H - 8, borderRadius: 3, flexDirection: 'row', alignItems: 'center', gap: 6,
+            paddingHorizontal: 7, background: t.taskBtn, border: '1px solid rgba(255,255,255,0.25)', opacity: 0.8 }}>
+            <e.Icon size={16} />
+            <Text style={{ flex: 1, fontSize: 12, fontFamily: font, color: '#ffffff', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden', textAlign: 'start' }}>{e.name}</Text>
+          </View>
+        ))}
       </View>
       {/* the tray */}
       <View onClick={onTray} style={{ height: BAR_H, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, background: t.trayBg,

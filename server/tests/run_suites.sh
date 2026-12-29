@@ -649,6 +649,13 @@ EOF
         77) skip "fskbd" "build/lord-server-test, build/fskbd-client and the default theme (make, npm run build)" ;;
         *) bad "fskbd (tests/fskbd_client.c, headless lord-server-test with three displays)"; cat "$T/out" ;;
     esac
+    # (#484) an arrow held down in a Linux window repeats to the end, and a maximized window ends above the Dock
+    sh tests/keyhold_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "keyhold (tests/keyhold_client.c, headless lord-server-test: an arrow held down as a browser lives it)" ;;
+        77) skip "keyhold" "build/lord-server-test, build/keyhold-client and the default theme (make, npm run build)" ;;
+        *) bad "keyhold (tests/keyhold_client.c, headless lord-server-test)"; cat "$T/out" ;;
+    esac
     # (E-1) the emoji panel over an isolated app's window holds the keys: the app gets nothing typed into the panel
     sh tests/emojikbd_headless.sh >"$T/out" 2>&1
     case $? in
@@ -1236,6 +1243,8 @@ EOF
     if have node; then run "gtk-defaults-test (assets/gtk, #52)" node tests/gtk_defaults_test.mjs; fi
     if have node; then run "dock-model-test (sdk/dockmodel.js)" node tests/dock_model_test.mjs
     else skip "dock-model-test" "node"; fi
+    if have node; then run "launching-model-test (sdk/launchingmodel.js, #484)" node tests/launching_model_test.mjs
+    else skip "launching-model-test" "node"; fi
     if have node; then run "login-items-model-test (Settings → Session's Open at Login, #500)" node tests/login_items_model_test.mjs
     else skip "login-items-model-test" "node"; fi
     if have node; then run "machines-meta-keys-test (apps/machines/meta.js reads back every key it writes, #267)" node tests/machines_meta_keys_test.mjs; fi
@@ -2414,6 +2423,23 @@ EOF
             *) bad "dock-click-scene $th (tests/dock_click_scene, headless lord-server + deco-client)" ;;
         esac
     done
+    # (#484) a Linux app that takes seconds to show its window is in the Dock or the taskbar at once, under a turning ring
+    for th in default classic luna cube; do
+        [ -x build/deco-client ] || { skip "dock-opening-scene $th" "build/deco-client (make build/deco-client)"; continue; }
+        SCENE_TIMEOUT=110 sh tests/app_scene_headless.sh dock_opening_scene "$T/scene" "$th" en >"$T/out" 2>&1
+        case $? in
+            0) ok "dock-opening-scene $th (tests/dock_opening_scene, headless lord-server + deco-client)" ;;
+            77) skip "dock-opening-scene $th" "build/lord-server and themes/$th/theme.bundle.js (make, npm run build)" ;;
+            *) bad "dock-opening-scene $th (tests/dock_opening_scene, headless lord-server + deco-client)" ;;
+        esac
+    done
+    # Cube's shell, and its reef that gives way to a window over it
+    SCENE_TIMEOUT=110 sh tests/app_scene_headless.sh cube_shell_scene "$T/scene" cube en >"$T/out" 2>&1
+    case $? in
+        0) ok "cube-shell-scene (tests/cube_shell_scene, headless lord-server)" ;;
+        77) skip "cube-shell-scene" "build/lord-server and themes/cube/theme.bundle.js (make, npm run build)" ;;
+        *) bad "cube-shell-scene (tests/cube_shell_scene, headless lord-server)" ;;
+    esac
     # Flow's Dock with a monitor beside it, full screen and sliding: the other monitor's picture doesn't change by a pixel, and
     # clicks go through the Dock's layer (the test hooks' real pointer and picture)
     if [ -x build/lord-server-test ] && have python3; then
