@@ -171,8 +171,9 @@ static const char *run_at(const char *job, const char *dest) {
     err[0] = 0;
     sleep(1);                               /* (a backup's name is its second) */
     if (backup_run_now_at(&at, err, sizeof err)) return err;
+    double t0 = now_();
     quiet_(60);
-    if (count_of(dest) <= was) snprintf(err, sizeof err, "none was made (%d, %d): %s", was, count_of(dest), dest_st(dest) ? json_str(json_get(dest_st(dest), "last"), "error") : "-");
+    if (count_of(dest) <= was) snprintf(err, sizeof err, "none was made in %.1f s (%d, %d): %s", now_() - t0, was, count_of(dest), dest_st(dest) ? json_str(json_get(dest_st(dest), "last"), "error") : "-");
     return err;
 }
 

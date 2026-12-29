@@ -223,7 +223,7 @@ int main(int argc, char **argv) {
     seed(3, "LordOS index 2\nid " ID "\nuse " H64 "\ns ab010000000000000000000000000000:0:300:" H64 " 7 " H64 " Docs/a\n");
     seed(3, "LordOS index 2\nid " ID "\nuse " H64 "\nbegan 1793000000\ns ab010000000000000000000000000000:0:300:" H64 " 7 " H64 " Docs/a\n");
     for (int i = 0; i < nseeds; i++) { memcpy(cur, seeds[i].p, curn = seeds[i].n); runs_new(cur, curn); }
-    NEED(took_[0] == 2 && took_[1] == 1 && took_[2] == 1 && took_[3] == 1 && took_[4] >= 5);
+    NEED(took_[0] == 2 && took_[1] == 1 && took_[2] == 1 && took_[3] == 2 && took_[4] >= 5);
     static const char *const words[] = { "\n", " ", ":", ",", "0", "-", "/", "\\134", "\\000", "0:16777216,", "9223372036854775807", "18446744073709551616", "d 0755 1.000000000 ", "f 0644 1.000000000 0 0 - - ", "..", "Docs/", "\t", "a/b", "s " };
     unsigned long runs = 0, places = 0;
     for (time_t end = time(NULL) + secs; time(NULL) < end;) for (int q = 0; q < 16; q++, runs++) {

@@ -269,7 +269,7 @@ for which, what, body in PHASES + [("keys", "a home with a key set", None)] + KE
         os.makedirs(os.path.join(KHOME, "Disk"))
         subprocess.check_call(["mount", "-t", "tmpfs", "-o", "mode=700,size=1g", "tmpfs", os.path.join(KHOME, "Disk")])
         p = subprocess.run(["unshare", "--user", "--map-user=%d" % UID, "--map-group=%d" % GID, os.path.join(HOLD["new"], "server/build/backup-keys-test"), "leave", KHOME, os.path.join(KHOME, "Disk"), USER], cwd=os.path.join(HOLD["new"], "server"),
-                           env={"PATH": "/usr/bin:/bin", "HOME": KHOME, "TMPDIR": D, "LANG": "C.UTF-8"}, capture_output=True, text=True, timeout=180)
+                           env={"PATH": "/usr/bin:/bin", "HOME": KHOME, "TMPDIR": D, "LANG": "C.UTF-8", "LORD_BACKUP_NOPRIO": "1"}, capture_output=True, text=True, timeout=180)
         check(p.returncode == 0, what + ": " + (p.stdout + p.stderr)[-1500:])
         if p.returncode:
             break
