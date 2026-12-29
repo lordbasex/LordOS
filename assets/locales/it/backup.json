@@ -505,7 +505,6 @@
   "keys.wait.touchWhy": "Sta lampeggiando.",
   "keys.wait.left": {
     "one": "Sta lampeggiando. Dopo questo, ancora un tocco.",
-    "many": "Sta lampeggiando. Dopo questo, ancora {count} tocchi.",
     "other": "Sta lampeggiando. Dopo questo, ancora {count} tocchi."
   },
   "keys.wait.work": "Un momento…",
@@ -574,7 +573,6 @@
   "keys.err.failed": "Non è stato possibile farlo. Riprova.",
   "keys.isOpen": {
     "one": "Aperti. Si chiudono tra {count} minuto",
-    "many": "Aperti. Si chiudono tra {count} minuti",
     "other": "Aperti. Si chiudono tra {count} minuti"
   },
   "sheet.crypt": "Cifrati",

@@ -505,7 +505,6 @@
   "keys.wait.touchWhy": "Está parpadeando.",
   "keys.wait.left": {
     "one": "Está parpadeando. Después de este, falta un toque más.",
-    "many": "Está parpadeando. Después de este, faltan {count} toques más.",
     "other": "Está parpadeando. Después de este, faltan {count} toques más."
   },
   "keys.wait.work": "Un momento…",
@@ -574,7 +573,6 @@
   "keys.err.failed": "No se pudo hacer. Probá de nuevo.",
   "keys.isOpen": {
     "one": "Abiertas. Se cierran en {count} minuto",
-    "many": "Abiertas. Se cierran en {count} minutos",
     "other": "Abiertas. Se cierran en {count} minutos"
   },
   "sheet.crypt": "Cifradas",

@@ -505,7 +505,6 @@
   "keys.wait.touchWhy": "Elle clignote.",
   "keys.wait.left": {
     "one": "Elle clignote. Après ce contact, encore un.",
-    "many": "Elle clignote. Après ce contact, encore {count}.",
     "other": "Elle clignote. Après ce contact, encore {count}."
   },
   "keys.wait.work": "Un instant…",
@@ -574,7 +573,6 @@
   "keys.err.failed": "L’opération n’a pas pu être faite. Réessayez.",
   "keys.isOpen": {
     "one": "Ouvertes. Elles se ferment dans {count} minute",
-    "many": "Ouvertes. Elles se ferment dans {count} minutes",
     "other": "Ouvertes. Elles se ferment dans {count} minutes"
   },
   "sheet.crypt": "Chiffrées",

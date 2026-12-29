@@ -505,7 +505,6 @@
   "keys.wait.touchWhy": "Parpelleja.",
   "keys.wait.left": {
     "one": "Parpelleja. Després d’aquest, falta un toc més.",
-    "many": "Parpelleja. Després d’aquest, falten {count} tocs més.",
     "other": "Parpelleja. Després d’aquest, falten {count} tocs més."
   },
   "keys.wait.work": "Un moment…",
@@ -574,7 +573,6 @@
   "keys.err.failed": "No s’ha pogut fer. Torna-ho a provar.",
   "keys.isOpen": {
     "one": "Obertes. Es tanquen d’aquí a {count} minut",
-    "many": "Obertes. Es tanquen d’aquí a {count} minuts",
     "other": "Obertes. Es tanquen d’aquí a {count} minuts"
   },
   "sheet.crypt": "Xifrades",

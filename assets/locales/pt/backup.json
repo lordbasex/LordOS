@@ -505,7 +505,6 @@
   "keys.wait.touchWhy": "Está piscando.",
   "keys.wait.left": {
     "one": "Está piscando. Depois deste, falta mais um toque.",
-    "many": "Está piscando. Depois deste, faltam mais {count} toques.",
     "other": "Está piscando. Depois deste, faltam mais {count} toques."
   },
   "keys.wait.work": "Um momento…",
@@ -574,7 +573,6 @@
   "keys.err.failed": "Não foi possível fazer isto. Tente de novo.",
   "keys.isOpen": {
     "one": "Abertas. Fecham em {count} minuto",
-    "many": "Abertas. Fecham em {count} minutos",
     "other": "Abertas. Fecham em {count} minutos"
   },
   "sheet.crypt": "Criptografadas",

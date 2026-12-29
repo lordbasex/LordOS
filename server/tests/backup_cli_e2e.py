@@ -453,7 +453,9 @@ try:
         if where == DISK:
             check(r.returncode == 0 and get("notes.txt") == N, "a restore from %s: works" % what)
         else:
-            check(r.returncode != 0 and "other computers" in r.stdout + r.stderr and get("notes.txt") == b"mine\n", "a restore from %s: refused, nothing replaced" % what)
+            # our folders on a disk are opened without following links: behind one there is no backup to restore
+            why = "other computers" if where.endswith("/Pub") else "no backups on this destination"
+            check(r.returncode != 0 and why in r.stdout + r.stderr and get("notes.txt") == b"mine\n", "a restore from %s: refused, nothing replaced" % what)
         r = cli("now", "--wait")
         check(r.returncode == 0 if where == DISK else r.returncode != 0 and "other computers" in r.stdout + r.stderr, "a backup to %s: %s" % (what, "works" if where == DISK else "refused"))
         stop_server()

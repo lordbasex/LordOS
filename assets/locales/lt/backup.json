@@ -519,7 +519,6 @@
   "keys.wait.left": {
     "one": "Jis mirksi. Po to dar {count} prisilietimas.",
     "few": "Jis mirksi. Po to dar {count} prisilietimai.",
-    "many": "Jis mirksi. Po to dar {count} prisilietimo.",
     "other": "Jis mirksi. Po to dar {count} prisilietimų."
   },
   "keys.wait.work": "Palaukite…",
@@ -589,7 +588,6 @@
   "keys.isOpen": {
     "one": "Atvertos. Užsivers po {count} minutės",
     "few": "Atvertos. Užsivers po {count} minučių",
-    "many": "Atvertos. Užsivers po {count} minutės",
     "other": "Atvertos. Užsivers po {count} minučių"
   },
   "sheet.crypt": "Užšifruotos",
