@@ -328,7 +328,7 @@ function Passwords() {
   });
 
   const cats = useMemo(() => allCategories(st.cats), [st.cats]);
-  const wrap = (el) => <View ref={rootRef} style={{ flex: 1 }}>{el}<Overlays />{st.view && st.toast ? <Toast toast={st.toast} /> : null}</View>;
+  const wrap = (el) => <View ref={rootRef} style={{ flex: 1 }}>{el}<Overlays />{st.toast ? <Toast toast={st.toast} /> : null}</View>;
   if (!vaultAvailable() || st.phase === 'unavailable') return <EmptyState icon={<Glyph kind="lock" size={40} color={th.textDim} />} title={t('passwords.unavailable')} />;
   if (st.view === 'gone') return wrap(<AskedGone browser={st.asked?.browser} onClose={() => { app.set((s) => ({ ...s, view: null, asked: null })); if (st.phase !== 'unlocked') wm.close(win.id); }} />);
   if (st.view === 'choose' && many) return wrap(<Chooser />);
