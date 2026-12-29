@@ -67,8 +67,12 @@ typedef struct {
 void bkf_mine_free(BkfMine *m);
 /* top: ~/.local/share/lordos/backup, open. 0; -1: there is none that can be used. It finishes what a cut left */
 int  bkf_mine_load(int top, const char *hex, BkfMine *m);
-/* The first time it makes the folder, with the signing key before anything else. m->s is the file to have from now on. 0; -1 errno: the one before is still there */
+/* The first time it makes the folder, with the signing key before anything else. m->s is the file to have from now on. 0; -1 errno: the one before is
+ * the one that counts, also after a restart. (When that can't be, because the disk lets nothing be put back, it is 0: the new one is there, whole, and counts) */
 int  bkf_mine_save(int top, BkfMine *m);
+/* the signing key of a folder that can't be used: 0; 1: there is no such folder; -1: it isn't whole. And that folder put aside, with another name */
+int  bkf_mine_seed(int top, const char *hex, uint8_t seed[32]);
+int  bkf_mine_aside(int top, const char *hex, const char *aside);
 /* the file with that hash is one of those (m, here and on this computer's disk). 0 */
 int  bkf_mine_apart(int top, BkfMine *m, const uint8_t sha[32]);
 int  bkf_apart(const BkfMine *m, const uint8_t sha[32]);

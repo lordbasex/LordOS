@@ -697,11 +697,22 @@ static const char *do_join(Op *o) {
         why = bko_is(hex) ? "joined" : ask(o, "open", v[0].text, NULL, 0, k, &d);
         if (!why) {
             json_free(&d);
-            if (bkc_random(o->m.seed, 32)) why = "failed";
+            /* there may be a folder of this set here that can't be used: its key files are damaged. It goes on signing with the same key, when that is whole; when
+             * it isn't, the folder is put aside, and nothing of it is deleted */
+            int was = bkf_mine_seed(top, hex, o->m.seed);
+            char aside[80];
+            snprintf(aside, sizeof aside, "%s.damaged-%lld", hex, (long long)time(NULL));
+            if (was && bkc_random(o->m.seed, 32)) why = "failed";
             else if (!(why = ask(o, "change", v[0].text, NULL, 0, NULL, &d))) {
                 if (learn(d.root, NULL, &o->m) || !among(k, o->m.s.pub) || remember(&o->m, v[0].sha)) why = "failed";
                 json_free(&d);
-                if (!why) { snprintf(o->done_set, 33, "%s", hex); why = save(&o->m, k, o); k = NULL; }
+                if (!why && was < 0 && bkf_mine_aside(top, hex, aside)) why = "failed";
+                if (!why) {
+                    snprintf(o->done_set, 33, "%s", hex);
+                    why = save(&o->m, k, o);
+                    k = NULL;
+                    if (why && was < 0) bkf_mine_aside(top, aside, hex);        /* (when a new one was begun there, it stays aside) */
+                }
             }
         }
     }
@@ -1046,6 +1057,10 @@ void bko_start(const char *home, const char *name, void (*fn)(void)) {
     for (struct dirent *e; d && (e = readdir(d));) {
         BkfMine m;
         if (strlen(e->d_name) != 32 || bkf_mine_load(top, e->d_name, &m)) continue;
+        if (!m.nsigners) {                  /* known.json was damaged: this one is, and the others are known when it is opened */
+            own_pub(m.seed, m.signer[0].pub);
+            m.nsigners = 1;
+        }
         Set *s = set_new(e->d_name);
         if (s) { s->m = m; s->mine = 1; } else bkf_mine_free(&m);
     }

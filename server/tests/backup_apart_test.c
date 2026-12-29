@@ -13,7 +13,7 @@
 #include "backup_keys_test.c"
 #undef main
 
-#define POOL 5
+#define POOL 16                             /* (nearly all of its time goes in waiting) */
 static char me;                             /* 'A', 'B', 'C', or 'Z': the new one */
 static char *keep(const char *k) { char f[40]; snprintf(f, sizeof f, "%c-%s", me, k); char *v = load(f); return v ? v : strdup(""); }
 static void keep_(const char *k, const char *v) { char f[40]; snprintf(f, sizeof f, "%c-%s", me, k); save(f, v); }
@@ -258,7 +258,7 @@ static int order(const char *o) {
     if (three && !late) bad |= step("join", 'C', "B", t);
     for (const char *p = o; *p; p++) {
         if (*p == ' ' || *p == 'j') continue;
-        if (p[1] == 'j') { char w[2] = { *p, 0 }; bad |= step("join", 'C', w, t); continue; }
+        if (p[1] == 'j') { char w[2] = { (char)(*p & ~32), 0 }; bad |= step("join", 'C', w, t); continue; }
         bad |= step("change", (char)(*p & ~32), *p & 32 ? "away" : "in", t);
     }
     /* who looks first is another order: both are tried by the letter that began */

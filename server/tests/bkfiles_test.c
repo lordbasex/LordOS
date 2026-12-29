@@ -179,7 +179,7 @@ int main(void) {
     struct stat st;
     snprintf(p, sizeof p, "%s/sign", sub);
     CHECK(!stat(p, &st) && (st.st_mode & 0777) == 0600 && !stat(sub, &st) && (st.st_mode & 0777) == 0700, "nobody else's");
-    int first = 0;
+    int first = 0, failed_[2] = { 0 }, done_[2] = { 0 };
     for (int what = 0; what < 2; what++) for (int mode = 0; mode < 4; mode++) for (int i = 1; i < 99; i++) {
         /* 0: the first one of all; 1: a change */
         empty(L);
@@ -196,6 +196,9 @@ int main(void) {
             CHECK(l || g.s.n == 3 || bkf_had(&g, m.s.sha), "a change, mode %d, step %d: the one before is remembered", mode, i);
         } else CHECK(r || !l, "the first, mode %d, step %d: it said it was done", mode, i);
         CHECK(l || r || g.s.n == w.s.n, "mode %d, step %d: it said it was done", mode, i);
+        /* told as failed, it didn't happen: neither now nor after a restart */
+        CHECK(!r || (what ? !l && g.s.n == 3 && !memcmp(g.s.sha, m.s.sha, 32) : l != 0), "%s, mode %d, step %d: it said that nothing was changed", what ? "a change" : "the first", mode, i);
+        if (r) failed_[what]++; else if (!end) done_[what]++;
         if (!l) bkf_mine_free(&g);
         CHECK(!bkf_mine_save(here, &w), "mode %d, step %d: the next time: %s", mode, i, strerror(errno));
         CHECK(!bkf_mine_load(here, SET, &g) && g.s.n == w.s.n && g.nnames == 3 && count(sub, "keys-*") == 1 && !count(sub, ".part*"), "mode %d, step %d: and it is right", mode, i);
@@ -204,6 +207,8 @@ int main(void) {
         if (end) { if (!mode) { printf("  %s on this computer: %d steps\n", what ? "a change" : "the first", i - 1); first += i; } break; }
     }
     CHECK(first > 10, "steps");
+    printf("  told as failed, and nothing changed: %d and %d; told as done although a step failed, and it is: %d and %d\n", failed_[0], failed_[1], done_[0], done_[1]);
+    CHECK(failed_[0] && failed_[1], "some were told as failed");
     /* what another LordOS of this home did first isn't undone; and another signing key isn't taken for this one's */
     BkfMine w = mine(2, 5);
     CHECK(bkf_mine_save(here, &w) && errno == EEXIST, "an older one over a newer one");
@@ -212,6 +217,26 @@ int main(void) {
     w.seed[0] = 1;
     CHECK(bkf_mine_save(here, &w) && errno == EEXIST, "another signing key");
     bkf_mine_free(&w);
+    /* damaged ones: known.json is made again from the file when it is opened; with no key file the signing key is still there; without that one, nothing */
+    uint8_t seed[32];
+    empty(L);
+    CHECK(!bkf_mine_save(here, &m), "from the beginning");
+    snprintf(p, sizeof p, "%s/known.json", sub);
+    CHECK(!truncate(p, 40) && !bkf_mine_load(here, SET, &g) && g.s.n == m.s.n && !g.nsigners && !g.nnames && !memcmp(g.seed, m.seed, 32), "with known.json cut short");
+    CHECK(!bkf_mine_save(here, &m) , "it is written again: %s", strerror(errno));
+    bkf_mine_free(&g);
+    CHECK(!bkf_mine_load(here, SET, &g) && g.nsigners == 1 && g.nnames == 3, "and it is right again");
+    bkf_mine_free(&g);
+    snprintf(p, sizeof p, "%s/keys-%u.json", sub, m.s.n);
+    CHECK(!truncate(p, 100) && bkf_mine_load(here, SET, &g), "with its key file cut short");
+    CHECK(!bkf_mine_seed(here, SET, seed) && !memcmp(seed, m.seed, 32), "its signing key is there");
+    CHECK(!bkf_mine_save(here, &m) && !bkf_mine_load(here, SET, &g) && g.s.n == m.s.n, "so it is saved again: %s", strerror(errno));
+    bkf_mine_free(&g);
+    snprintf(p, sizeof p, "%s/sign", sub);
+    CHECK(!truncate(p, 7) && bkf_mine_load(here, SET, &g) && bkf_mine_seed(here, SET, seed) == -1, "with its signing key cut short");
+    snprintf(q, sizeof q, "%s.damaged-1", SET);
+    CHECK(!bkf_mine_aside(here, SET, q) && bkf_mine_seed(here, SET, seed) == 1 && !bkf_mine_save(here, &m) && !bkf_mine_load(here, SET, &g), "put aside, and another one there");
+    bkf_mine_free(&g);
     dir = open(sub, O_RDONLY | O_DIRECTORY);
     CHECK(!unlinkat(dir, "sign", 0) && bkf_mine_load(here, SET, &g), "without its signing key it isn't one");
     close(dir);

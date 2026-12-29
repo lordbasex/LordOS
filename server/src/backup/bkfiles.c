@@ -341,7 +341,11 @@ int bkf_mine_load(int top, const char *hex, BkfMine *m) {
     int dir = openat(top, hex, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), n = 0, r = -1;
     size_t len;
     char *seed = dir >= 0 ? whole(dir, "sign", 32, &len) : NULL;
-    if (seed && len == 32 && (v = calloc(BKF_FILES, sizeof *v)) && (n = bkf_list(dir, v, BKF_FILES)) > 0 && !memcmp(v[0].set, set, 16) && !known_read(dir, m, of)) {
+    if (seed && len == 32 && (v = calloc(BKF_FILES, sizeof *v)) && (n = bkf_list(dir, v, BKF_FILES)) > 0 && !memcmp(v[0].set, set, 16)) {
+        if (known_read(dir, m, of)) {       /* damaged: what it said is in the file too, sealed, so it is known again when it is opened (what it had before, isn't) */
+            bkf_mine_free(m);
+            memset(of, 0, 32);
+        }
         memcpy(m->seed, seed, 32);
         m->s = v[0];
         memset(&v[0], 0, sizeof v[0]);
@@ -371,6 +375,37 @@ int bkf_mine_apart(int top, BkfMine *m, const uint8_t sha[32]) {
     return r;
 }
 
+int bkf_mine_seed(int top, const char *hex, uint8_t seed[32]) {
+    size_t n;
+    int dir = openat(top, hex, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (dir < 0) return errno == ENOENT ? 1 : -1;
+    char *s = whole(dir, "sign", 32, &n);
+    int r = s && n == 32 ? 0 : -1;
+    if (!r) memcpy(seed, s, 32);
+    if (s) { explicit_bzero(s, n); free(s); }
+    close(dir);
+    return r;
+}
+int bkf_mine_aside(int top, const char *hex, const char *aside) {
+    STEP("aside");
+    return renameat2(top, hex, top, aside, RENAME_NOREPLACE) || flush(top) ? -1 : 0;
+}
+
+/* A file of a new number was put, or perhaps, and something after it failed. The one before has to be the one that counts again; if it can't be, the new one is what
+ * there is, and that has to be said: a person who is told that nothing changed throws the new password away. 0: the new one counts; -1: the one before */
+static int put_back(int dir, const BkfSet *s, const char *name, const BkfSet *was, const char *known, size_t len) {
+    int e = errno;
+    if ((!was || is_there(dir, was->name, was->text, was->len)) && !drop(dir, name)) {
+        flush(dir);
+        if (known) file_put(dir, "known.json", known, len, 1);      /* (if it can't be, loading it sees that it is of another file) */
+        errno = e;
+        return -1;
+    }
+    int r = is_there(dir, name, s->text, s->len) ? 0 : -1;
+    errno = e;
+    return r;
+}
+
 int bkf_mine_save(int top, BkfMine *m) {
     char hex[33], name[32];
     size_t len;
@@ -389,11 +424,16 @@ int bkf_mine_save(int top, BkfMine *m) {
     if (!r && (n = bkf_list(dir, v, BKF_FILES)) < 0) r = -1;
     if (!r && n && v[0].n >= m->s.n && memcmp(v[0].sha, m->s.sha, 32)) { errno = EEXIST; r = -1; }      /* another LordOS of this home was first */
     snprintf(name, sizeof name, "keys-%u.json", m->s.n);
+    size_t nknown = 0;
+    char *known = !r && n ? whole(dir, "known.json", KNOWN_MAX, &nknown) : NULL;
+    int puts = !r && (!n || memcmp(v[0].sha, m->s.sha, 32)), tried = 0;
     /* a first one has nothing before it: known.json goes first, so that the file never is there without who may sign */
     if (!r && !n) r = known_write(dir, m);
-    if (!r && (!n || memcmp(v[0].sha, m->s.sha, 32))) r = file_put(dir, name, m->s.text, m->s.len, !n);
+    if (!r && puts) { tried = 1; r = file_put(dir, name, m->s.text, m->s.len, !n); }
     if (!r) r = tidy(dir, m, v, n, n > 0);
+    if (r && tried) r = put_back(dir, &m->s, name, n ? &v[0] : NULL, known, nknown);
     int e = errno;
+    free(known);
     for (int i = 0; i < n; i++) bkf_free(&v[i]);
     free(v);
     if (dir >= 0) close(dir);
