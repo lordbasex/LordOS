@@ -83,13 +83,25 @@ eq([K.minutesLeft({ open: 0 }), K.minutesLeft({ open: 1 }), K.minutesLeft({ open
   eq([M.needsSetup(only, { encrypted: false }), M.asksPlain(only, { encrypted: false, count: 2 })], [false, false], 'nothing is set up there');
 }
 
+// what a destination's folder has that is told, and what of it can be deleted
+eq(K.folderNotes(null), []);
+eq(K.folderNotes({ damaged: [], others: 0, newer: 0, older: false }), []);
+eq(K.folderNotes({ damaged: ['2026-12-01_100000', '2026-12-02_100000'], others: 3, newer: 2, older: true }), [{ key: 'damaged', id: '2026-12-01_100000', more: 1 }, { key: 'newer' }, { key: 'older' }, { key: 'unsigned', count: 3 }]);
+eq(K.folderNotes({ newer: 1 }).some((x) => x.id), false, 'one of a newer LordOS is never offered to be deleted');
+eq([K.leftOut({ mine: true, outside: true }), K.leftOut({ mine: true }), K.leftOut({ mine: false, outside: true }), K.leftOut(null)], [true, false, false, false]);
+eq(K.laterOf({ id: ID }, { later: { n: 5, mode: 'key', ways: [] }, replaced: true }).replaced, true);
+eq(K.changedAt({ code: 'changed', where: '/media/ana/Backup/LordOS-Backups/pc-ana~1.v2', later: { id: ID, n: 5, mode: 'both', ways: [] } }), { path: '/media/ana/Backup', folder: 'pc-ana~1.v2', disk: { open: 0, computers: [], id: ID, n: 5, mode: 'both', ways: [] } });
+eq([K.changedAt({ code: 'changed', where: '', later: null }), K.changedAt({ code: 'wrong', where: '/a/LordOS-Backups/b', later: {} }), K.changedAt(null)], [null, null, null]);
+
 // every code and every word has its text
 const L = new URL('../../assets/locales/', import.meta.url);
 for (const l of readdirSync(L)) {
   let t;
   try { t = JSON.parse(readFileSync(new URL(`${l}/backup.json`, L), 'utf8')); } catch (e) { continue; }
   if (!t['keys.err.wrong']) continue;       // (i18n-check says which languages are missing)
-  for (const c of K.CODES) assert.ok(t[`keys.err.${c}`], `${l}: keys.err.${c}`), n++;
+  const e = JSON.parse(readFileSync(new URL(`${l}/errors.json`, L), 'utf8')), own = { unread: e['backup.keysUnread'], replaced: t['keys.replaced.body'] };
+  for (const c of K.CODES) assert.ok(own[c] || t[`keys.err.${c}`], `${l}: keys.err.${c}`), n++;
+  for (const k of ['damaged', 'newer', 'older', 'unsigned']) assert.ok(t[`keys.${k}.title`] && t[`keys.${k}.body`], `${l}: keys.${k}`), n++;
   for (const m of K.MODES) assert.ok(t[`keys.mode.${m}`] && t[`keys.mode.${m}.what`], `${l}: keys.mode.${m}`), n++;
 }
 console.log(`backup-keys-model-test: ${n} checks, ok`);
