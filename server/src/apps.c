@@ -1832,6 +1832,38 @@ int apps_launch_view_main(void) {
     return 127;
 }
 
+void (*apps_on_launched)(int pidfd, const char *id, int system_entry, const char *argv0, const char *prog);
+
+/* The launched process's pidfd from the process between, its parent: nobody reaps it before that one ends, so the pid
+ * can't be another's when the pidfd is made. -1 none (the launch goes on all the same). */
+static void give_pidfd(int to, pid_t child) {
+    int pfd = (int)syscall(SYS_pidfd_open, child, 0);
+    if (pfd < 0) return;
+    char byte = 'p';
+    struct iovec io = { &byte, 1 };
+    union { struct cmsghdr h; char b[CMSG_SPACE(sizeof(int))]; } cm;
+    memset(&cm, 0, sizeof cm);
+    struct msghdr mh = { .msg_iov = &io, .msg_iovlen = 1, .msg_control = cm.b, .msg_controllen = sizeof cm.b };
+    struct cmsghdr *c = CMSG_FIRSTHDR(&mh);
+    c->cmsg_level = SOL_SOCKET;
+    c->cmsg_type = SCM_RIGHTS;
+    c->cmsg_len = CMSG_LEN(sizeof(int));
+    memcpy(CMSG_DATA(c), &pfd, sizeof pfd);
+    if (sendmsg(to, &mh, MSG_NOSIGNAL) < 0) {}
+}
+
+static int take_pidfd(int from) {
+    char byte;
+    int fd = -1;
+    struct iovec io = { &byte, 1 };
+    union { struct cmsghdr h; char b[CMSG_SPACE(sizeof(int))]; } cm;
+    struct msghdr mh = { .msg_iov = &io, .msg_iovlen = 1, .msg_control = cm.b, .msg_controllen = sizeof cm.b };
+    if (recvmsg(from, &mh, MSG_DONTWAIT | MSG_CMSG_CLOEXEC) != 1) return -1;
+    struct cmsghdr *c = CMSG_FIRSTHDR(&mh);
+    if (c && c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_RIGHTS && c->cmsg_len == CMSG_LEN(sizeof(int))) memcpy(&fd, CMSG_DATA(c), sizeof fd);
+    return fd;
+}
+
 /* extra: one more argv element after the Exec line's (apps_launch_profile's --profile-directory=, built here), or NULL */
 static int launch(const char *id, const char *file, const char *action, const char *extra) {
     if (apps_session_gone()) return -1;         /* (clears the last error) */
@@ -1892,11 +1924,15 @@ static int launch(const char *id, const char *file, const char *action, const ch
     const char *tk = xact_issue(xact_now(), XACT_LAUNCH_MS, 1, id);
     if (tk) snprintf(token, sizeof token, "%s", tk);
     int logfd = open_log(id, action, file);
+    int pair[2] = { -1, -1 };           /* the app's pidfd comes back on it (apps_on_launched) */
+    if (apps_on_launched && socketpair(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0, pair)) pair[0] = pair[1] = -1;
     pid_t pid = fork();
     if (pid == 0) {
         /* orphaned grandchild: it does not remain a child of lord-server */
         setsid();
-        if (fork() != 0) _exit(0);
+        pid_t app = fork();
+        if (app > 0 && pair[1] >= 0) give_pidfd(pair[1], app);
+        if (app != 0) _exit(0);
         sigset_t none;
         sigemptyset(&none);
         sigprocmask(SIG_SETMASK, &none, NULL);
@@ -1937,11 +1973,19 @@ static int launch(const char *id, const char *file, const char *action, const ch
         _exit(127);
     }
     if (logfd >= 0) close(logfd);
+    int viewed_run = plan != NULL;
     free(plan);
+    if (pid > 0) waitpid(pid, NULL, 0);
+    if (pair[1] >= 0) close(pair[1]);
+    if (pair[0] >= 0) {
+        int pfd = pid > 0 ? take_pidfd(pair[0]) : -1;
+        close(pair[0]);
+        /* in a view of its own the process is the view's first one, not the app */
+        if (pfd >= 0 && viewed_run) close(pfd);
+        else if (pfd >= 0) apps_on_launched(pfd, id, !a->user, argv[0], prog);
+    }
     free(buf);
-    if (pid < 0) return -1;
-    waitpid(pid, NULL, 0);
-    return 0;
+    return pid < 0 ? -1 : 0;
 }
 
 /* ---- lord.apps.launchProfile (approved by the maintainer 2026-11-24; docs/WORKSPACES.md "Browser profiles") ----

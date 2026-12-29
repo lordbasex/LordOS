@@ -43,6 +43,10 @@ void apps_status_icon(const char *name, char *out, size_t n);
 /* Launches the app with that id: only one from the list above, with its Exec line, without arguments
  * from the caller and without a shell. 0 if the process started. A terminal app is refused here. */
 int apps_launch(const char *id);
+/* Told of every program the launcher started itself (not a Flatpak app, nor one in a view of its own): its pidfd, which it
+ * takes over, its desktop id, whether the entry is the system's, the Exec line's program as written and as found. Set by
+ * main.c (sec/launchid.h); NULL: nothing is told. */
+extern void (*apps_on_launched)(int pidfd, const char *id, int system_entry, const char *argv0, const char *prog);
 /* A terminal app (terminal = 1 in the list): nothing is run. Its Exec line is parsed as apps_launch
  * does (field codes removed, no caller arguments, no file) and kept in a one-shot slot
  * (term/termapp.h); token (at least TERMAPP_TOKEN_HEX + 1 bytes) gets the slot's token, which the
