@@ -479,8 +479,21 @@ In the installer, on "Erase the disk": **Encrypt this disk**, off at first, with
   use.
 - Erase only: not beside Windows, not in free space, not converting an installed system. To encrypt an existing
   LordOS: back up, install again, restore.
-- The security key at start needs FIDO2 in Debian's start-up image, which its `cryptsetup` scripts don't have: later.
-  Opening by the computer's TPM waits for Secure Boot, because without it the TPM protects much less.
+- The security key at start needs FIDO2 in Debian's start-up image. Checked again on 2026-12-28: `cryptsetup-initramfs`
+  2:2.7.5-2 has nothing about FIDO2 or the TPM. The way in Debian 13 is `systemd-cryptsetup` inside a `dracut` image, in
+  place of `initramfs-tools`. That changes how every computer starts, so it is a step of its own: after the password
+  works, and tried first in a virtual machine with a kernel update and a start with no key plugged in. The password and
+  the recovery key always stay as ways to open. `IMMUTABLE.md` needs dracut too: one decision for both.
+- **The whole disk, or only the home?** The whole disk. Encrypting only the home leaves traces of its files outside: swap,
+  logs, `/var`, the caches of services. A home of its own per person (`systemd-homed`) would also change how accounts,
+  sign-in and Backups work, for less protection. Not planned.
+- **What to tell people before they turn it on:** it protects a computer that is off, or a disk taken out of it. It doesn't
+  protect an open session, nor from a program running in it. Whoever loses the password, the key and the recovery key
+  loses everything on the disk, so the installer has to see the recovery key kept before it goes on.
+- **Order of the work:** 1, the keyboard at the start screen; 2, that screen with a real encrypted disk; 3, the installer with
+  password and recovery key, after S7 is approved; 4, speed on NVMe, a mechanical disk and a computer without AES
+  instructions, with the result said in the installer; 5, the security key at start; 6, the TPM.
+- Opening by the computer's TPM waits for Secure Boot, because without it the TPM protects much less.
 - After the password at start, the sign-in screen stays, unless the person turns it off.
 - Raspberry Pi: later. The Pi 4 has no AES instructions, and its speed has to be measured first.
 
