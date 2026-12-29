@@ -222,5 +222,7 @@
   "users.shareLeftovers": "Something of folder sharing left by an earlier account {name} couldn't be removed, so folder sharing is off",
   "fileshare.onWifi": "Folder sharing is on: {name}",
   "fileshare.onWired": "Folder sharing is on: wired network",
-  "fileshare.onBoth": "Folder sharing is on: {name}, wired network"
+  "fileshare.onBoth": "Folder sharing is on: {name}, wired network",
+  "install.efi32BootTaken": "This computer may not start LordOS by itself: the EFI partition already has other startup files (EFI/BOOT), which LordOS doesn’t change, and a computer with this kind of EFI may start only those. The system that is there keeps starting. Installing on the whole disk avoids this, but erases everything on it",
+  "install.efi32CopyFailed": "This computer may not start LordOS by itself: its startup files couldn’t be copied to EFI/BOOT on the EFI partition, the only place where a computer with this kind of EFI may look. If LordOS doesn’t start, start from this USB drive or disc again and repeat the installation"
 }

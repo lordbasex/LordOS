@@ -112,6 +112,13 @@ void admin_say(const char *kind, const char *fmt, ...) {
     va_end(ap);
     snprintf(last_kind, sizeof last_kind, "%s", kind);
     printf("lordos-auto: %s %s\n", kind, last_line);
+    /* what the wizard tells the person above Install and at the end: here it is the log's reader who needs the sentence */
+    if (!strcmp(last_line, "install.efi32BootTaken"))
+        printf("lordos-auto: WARNING: this computer has a 32-bit EFI, and its EFI partition already has other startup files (EFI/BOOT), "
+               "which LordOS doesn't change. It may start only those, and not LordOS (docs/UNATTENDED.md)\n");
+    if (!strcmp(last_line, "install.efi32CopyFailed"))
+        printf("lordos-auto: WARNING: this computer has a 32-bit EFI, and LordOS's startup files couldn't be copied to EFI/BOOT, "
+               "the only place it may look. It may not start LordOS (docs/UNATTENDED.md)\n");
     fflush(stdout);
 }
 void admin_event(const char *fmt, ...) { (void)fmt; }

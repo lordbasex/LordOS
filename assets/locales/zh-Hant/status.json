@@ -213,5 +213,7 @@
   "users.shareLeftovers": "無法移除先前的帳號 {name} 留下的部分資料夾共享內容，因此資料夾共享已關閉",
   "fileshare.onWifi": "資料夾共享已開啟：{name}",
   "fileshare.onWired": "資料夾共享已開啟：有線網路",
-  "fileshare.onBoth": "資料夾共享已開啟：{name}、有線網路"
+  "fileshare.onBoth": "資料夾共享已開啟：{name}、有線網路",
+  "install.efi32BootTaken": "這台電腦可能不會自行啟動 LordOS：EFI 分割區中已有其他啟動檔案（EFI/BOOT），LordOS 不會變更它們，而使用這種 EFI 的電腦可能只啟動那些檔案。原有的系統仍可照常啟動。安裝到整個磁碟可以避免這種情況，但會清除磁碟上的所有內容",
+  "install.efi32CopyFailed": "這台電腦可能不會自行啟動 LordOS：無法將其啟動檔案複製到 EFI 分割區的 EFI/BOOT，而使用這種 EFI 的電腦可能只在那裡尋找。如果 LordOS 無法啟動，請再次從此 USB 隨身碟或光碟啟動並重新安裝"
 }

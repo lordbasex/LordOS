@@ -231,5 +231,7 @@
   "users.shareLeftovers": "Nepavyko pašalinti ankstesnės paskyros {name} aplankų bendrinimo likučių, todėl aplankų bendrinimas išjungtas",
   "fileshare.onWifi": "Aplankų bendrinimas įjungtas: {name}",
   "fileshare.onWired": "Aplankų bendrinimas įjungtas: laidinis tinklas",
-  "fileshare.onBoth": "Aplankų bendrinimas įjungtas: {name}, laidinis tinklas"
+  "fileshare.onBoth": "Aplankų bendrinimas įjungtas: {name}, laidinis tinklas",
+  "install.efi32BootTaken": "Šis kompiuteris gali pats nepaleisti „LordOS“: EFI skaidinyje jau yra kitų paleisties failų (EFI/BOOT), kurių „LordOS“ nekeičia, o kompiuteris su tokiu EFI gali paleisti tik juos. Ten esanti sistema ir toliau pasileis. Įdiegus visame diske to išvengiama, bet ištrinama viskas, kas jame yra",
+  "install.efi32CopyFailed": "Šis kompiuteris gali pats nepaleisti „LordOS“: jos paleisties failų nepavyko nukopijuoti į EFI skaidinio aplanką EFI/BOOT, o kompiuteris su tokiu EFI gali ieškoti tik ten. Jei „LordOS“ nepasileidžia, vėl paleiskite kompiuterį iš šio USB atmintuko ar disko ir pakartokite diegimą"
 }

@@ -1161,5 +1161,6 @@
   "fileshare.placeShared": "Šis aplankas atviras kitiems kompiuteriams (Nustatymai → Bendrinimas). Pasirinkite nebendrinamą aplanką.",
   "fileshare.networkChanged": "Šis kompiuteris dabar kitame tinkle, ne rodytame. Patikrinkite pavadinimą ir bandykite dar kartą.",
   "termconf.shared": "Terminalo konfigūracijos failas buvo aplanke, atvirame kitiems kompiuteriams (Nustatymai → Bendrinimas). Terminalas grįžo prie savo kopijos numatytojoje vietoje.",
-  "install.appleEfiNotAcknowledged": "Šio kompiuterio „Touch Bar“, kamera ir šviesos jutiklis paleidžiami iš failų, esančių jo paties disko EFI skaidinyje. Grįžkite į žingsnį „Diskas“, perskaitykite įspėjimą ir pažymėkite jį, kad tęstumėte. Niekas nepakeista"
+  "install.appleEfiNotAcknowledged": "Šio kompiuterio „Touch Bar“, kamera ir šviesos jutiklis paleidžiami iš failų, esančių jo paties disko EFI skaidinyje. Grįžkite į žingsnį „Diskas“, perskaitykite įspėjimą ir pažymėkite jį, kad tęstumėte. Niekas nepakeista",
+  "install.efi32Missing": "Šiame „LordOS“ atvaizde nėra paleidyklės, kurios reikia šiam kompiuteriui (32 bitų EFI), todėl čia įdiegti negalima. Niekas nepakeista"
 }

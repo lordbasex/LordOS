@@ -1160,5 +1160,6 @@
   "fileshare.placeShared": "Ce dossier est ouvert à d’autres ordinateurs (Réglages → Partage). Choisissez-en un qui n’est pas partagé.",
   "fileshare.networkChanged": "Cet ordinateur est maintenant sur un autre réseau que celui affiché. Vérifiez son nom et réessayez.",
   "termconf.shared": "Le fichier de configuration du Terminal se trouvait dans un dossier ouvert à d’autres ordinateurs (Réglages → Partage). Le Terminal est revenu à sa propre copie, à l’emplacement par défaut.",
-  "install.appleEfiNotAcknowledged": "La Touch Bar, la caméra et le capteur de lumière de cet ordinateur démarrent avec des fichiers de la partition EFI de son propre disque. Revenez à Disque, lisez l’avertissement et cochez-le pour continuer. Rien n’a été modifié"
+  "install.appleEfiNotAcknowledged": "La Touch Bar, la caméra et le capteur de lumière de cet ordinateur démarrent avec des fichiers de la partition EFI de son propre disque. Revenez à Disque, lisez l’avertissement et cochez-le pour continuer. Rien n’a été modifié",
+  "install.efi32Missing": "Cette image de LordOS ne contient pas le chargeur d’amorçage dont cet ordinateur a besoin (EFI 32 bits), elle ne peut donc pas être installée ici. Rien n’a été modifié"
 }

@@ -1159,5 +1159,6 @@
   "fileshare.placeShared": "該資料夾已開放給其他電腦（設定 → 分享）。請選擇未分享的資料夾。",
   "fileshare.networkChanged": "這台電腦目前所在的網路與顯示的不同。請查看網路名稱後再試一次。",
   "termconf.shared": "終端機的設定檔位於已開放給其他電腦的資料夾中（設定 → 分享）。終端機已改回使用預設位置的自有副本。",
-  "install.appleEfiNotAcknowledged": "這台電腦的觸控列、攝影機和光線感測器依靠它自己磁碟的 EFI 分割區中的檔案啟動。請返回「磁碟」，閱讀警告並勾選後再繼續。未做任何變更"
+  "install.appleEfiNotAcknowledged": "這台電腦的觸控列、攝影機和光線感測器依靠它自己磁碟的 EFI 分割區中的檔案啟動。請返回「磁碟」，閱讀警告並勾選後再繼續。未做任何變更",
+  "install.efi32Missing": "此 LordOS 映像檔不包含這台電腦所需的開機載入程式（32 位元 EFI），因此無法安裝在這裡。未做任何變更"
 }

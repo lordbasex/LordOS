@@ -1160,5 +1160,6 @@
   "fileshare.placeShared": "Aquesta carpeta està oberta a altres ordinadors (Configuració → Compartir). Tria’n una que no estigui compartida.",
   "fileshare.networkChanged": "Aquest ordinador ara és en una xarxa diferent de la que es mostrava. Mira’n el nom i torna-ho a provar.",
   "termconf.shared": "El fitxer de configuració del Terminal era en una carpeta oberta a altres ordinadors (Configuració → Compartir). El Terminal ha tornat a la seva còpia, al lloc per defecte.",
-  "install.appleEfiNotAcknowledged": "La Touch Bar, la càmera i el sensor de llum d’aquest ordinador s’inicien amb fitxers de la partició EFI del seu propi disc. Torna a Disc, llegeix l’avís i marca’l per continuar. No s’ha canviat res"
+  "install.appleEfiNotAcknowledged": "La Touch Bar, la càmera i el sensor de llum d’aquest ordinador s’inicien amb fitxers de la partició EFI del seu propi disc. Torna a Disc, llegeix l’avís i marca’l per continuar. No s’ha canviat res",
+  "install.efi32Missing": "Aquesta imatge de LordOS no porta el carregador d’arrencada que necessita aquest ordinador (EFI de 32 bits), així que no s’hi pot instal·lar. No s’ha canviat res"
 }

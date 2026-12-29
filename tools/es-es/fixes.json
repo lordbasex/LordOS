@@ -76,6 +76,8 @@
   "installer.t1.otherWhy": [["esta {mac}", "este {mac}"], ["de la {mac}", "del {mac}"]],
   "installer.t1.otherToggle": [["de la {mac}", "del {mac}"]],
   "errors.install.appleEfiNotAcknowledged": [["aceptá", "acepta"]],
+  "status.install.efi32BootTaken": [["por sí sola", "por sí solo"]],
+  "status.install.efi32CopyFailed": [["por sí sola", "por sí solo"]],
   "passwords.err.old-format": [["no tiene lugar", "no tiene sitio"], ["convertilo", "conviértelo"]],
   "passwords.file.v31Hint": [["programas viejos", "programas antiguos"]],
   "passwords.file.sure.to4": [["ya no lo van a abrir", "ya no lo abrirán"]]

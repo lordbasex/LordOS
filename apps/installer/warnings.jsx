@@ -2,7 +2,7 @@
 // itself, W3 hibernated / Fast Startup, W4 needs a disk check. Each has its own "I have read this" switch, and the
 // whole sheet is handsDeny 'never': no agent, Alma included, can read or tick it. With `summary` it is the red box
 // above Install: the same texts, no switches. What applies comes from install-disks (warningsmodel.js).
-import { View, Text, Button, Toggle, formatBytes, useTheme, useLocale, typeScale, DenyView } from '@lordos/sdk';
+import { View, Text, Button, Toggle, formatBytes, useTheme, useLocale, typeScale, DenyView, statusText } from '@lordos/sdk';
 import { warningsFor, isAcked, toggleAck, efiErased, efiKey, efiAcked, efiElsewhere } from './warningsmodel.js';
 
 const RED = '#ff453a';
@@ -59,6 +59,18 @@ export function Warnings({ disk, acks, onChange, summary = false }) {
       </Text>
       {list.map((w) => <Warning key={w.id} w={w} disk={disk} acks={acks} onChange={onChange} summary={summary} />)}
     </DenyView>
+  );
+}
+
+// What install-run said the person has to know (diskmodel.js noticeOf), in words: above Install before anything is written,
+// and on the last page once it is done. Nothing to tick: the disk stays as the person chose it.
+export function Notices({ codes = [] }) {
+  const t = useTheme();
+  if (!codes.length) return null;
+  return (
+    <View style={{ padding: 16, borderRadius: 10, gap: 8, border: `1px solid ${ORANGE}`, backgroundColor: 'rgba(255,159,10,0.08)' }}>
+      {codes.map((c) => <Text key={c} style={{ fontSize: 12, color: t.text, lineHeight: 1.4, textAlign: 'start' }}>{statusText(c)}</Text>)}
+    </View>
   );
 }
 

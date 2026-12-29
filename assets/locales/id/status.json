@@ -213,5 +213,7 @@
   "users.shareLeftovers": "Sisa berbagi folder dari akun {name} sebelumnya tidak dapat dihapus, jadi berbagi folder dimatikan",
   "fileshare.onWifi": "Berbagi folder aktif: {name}",
   "fileshare.onWired": "Berbagi folder aktif: jaringan kabel",
-  "fileshare.onBoth": "Berbagi folder aktif: {name}, jaringan kabel"
+  "fileshare.onBoth": "Berbagi folder aktif: {name}, jaringan kabel",
+  "install.efi32BootTaken": "Komputer ini mungkin tidak memulai LordOS dengan sendirinya: partisi EFI sudah berisi berkas pengaktifan lain (EFI/BOOT), yang tidak diubah LordOS, dan komputer dengan jenis EFI ini mungkin hanya memulai berkas itu. Sistem yang sudah ada tetap dapat dimulai. Memasang di seluruh disk menghindari hal ini, tetapi menghapus semua isinya",
+  "install.efi32CopyFailed": "Komputer ini mungkin tidak memulai LordOS dengan sendirinya: berkas pengaktifannya tidak dapat disalin ke EFI/BOOT di partisi EFI, satu-satunya tempat yang mungkin dicari komputer dengan jenis EFI ini. Jika LordOS tidak dimulai, mulai lagi dari USB atau disk ini dan ulangi pemasangan"
 }

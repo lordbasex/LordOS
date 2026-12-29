@@ -222,5 +222,7 @@
   "users.shareLeftovers": "Iets van mappen delen dat een eerder account {name} achterliet, kon niet worden verwijderd, dus mappen delen staat uit",
   "fileshare.onWifi": "Mappen delen staat aan: {name}",
   "fileshare.onWired": "Mappen delen staat aan: bekabeld netwerk",
-  "fileshare.onBoth": "Mappen delen staat aan: {name}, bekabeld netwerk"
+  "fileshare.onBoth": "Mappen delen staat aan: {name}, bekabeld netwerk",
+  "install.efi32BootTaken": "Deze computer start LordOS misschien niet vanzelf: op de EFI-partitie staan al andere opstartbestanden (EFI/BOOT), die LordOS niet wijzigt, en een computer met dit soort EFI start mogelijk alleen die. Het systeem dat er staat, blijft starten. Installeren op de hele schijf voorkomt dit, maar wist alles wat erop staat",
+  "install.efi32CopyFailed": "Deze computer start LordOS misschien niet vanzelf: de opstartbestanden konden niet worden gekopieerd naar EFI/BOOT op de EFI-partitie, de enige plek waar een computer met dit soort EFI mogelijk zoekt. Als LordOS niet start, start dan opnieuw vanaf deze USB-stick of schijf en herhaal de installatie"
 }

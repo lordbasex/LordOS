@@ -1161,5 +1161,6 @@
   "fileshare.placeShared": "Ten folder jest otwarty dla innych komputerów (Ustawienia → Udostępnianie). Wybierz taki, który nie jest udostępniony.",
   "fileshare.networkChanged": "Ten komputer jest teraz w innej sieci niż pokazana. Sprawdź jej nazwę i spróbuj ponownie.",
   "termconf.shared": "Plik konfiguracji Terminala był w folderze otwartym dla innych komputerów (Ustawienia → Udostępnianie). Terminal wrócił do własnej kopii w domyślnym miejscu.",
-  "install.appleEfiNotAcknowledged": "Touch Bar, kamera i czujnik światła tego komputera uruchamiają się dzięki plikom na partycji EFI jego własnego dysku. Wróć do kroku Dysk, przeczytaj ostrzeżenie i zaznacz je, aby kontynuować. Nic nie zostało zmienione"
+  "install.appleEfiNotAcknowledged": "Touch Bar, kamera i czujnik światła tego komputera uruchamiają się dzięki plikom na partycji EFI jego własnego dysku. Wróć do kroku Dysk, przeczytaj ostrzeżenie i zaznacz je, aby kontynuować. Nic nie zostało zmienione",
+  "install.efi32Missing": "Ten obraz LordOS nie zawiera programu rozruchowego, którego potrzebuje ten komputer (32-bitowe EFI), więc nie można go tu zainstalować. Nic nie zostało zmienione"
 }

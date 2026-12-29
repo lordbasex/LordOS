@@ -213,5 +213,7 @@
   "users.shareLeftovers": "Không gỡ được phần chia sẻ thư mục còn lại của tài khoản {name} trước đây, nên chia sẻ thư mục đang tắt",
   "fileshare.onWifi": "Chia sẻ thư mục đang bật: {name}",
   "fileshare.onWired": "Chia sẻ thư mục đang bật: mạng có dây",
-  "fileshare.onBoth": "Chia sẻ thư mục đang bật: {name}, mạng có dây"
+  "fileshare.onBoth": "Chia sẻ thư mục đang bật: {name}, mạng có dây",
+  "install.efi32BootTaken": "Máy tính này có thể không tự khởi động LordOS: phân vùng EFI đã có các tệp khởi động khác (EFI/BOOT) mà LordOS không thay đổi, và máy tính có loại EFI này có thể chỉ khởi động các tệp đó. Hệ thống đang có vẫn khởi động như trước. Cài lên toàn bộ ổ đĩa sẽ tránh được điều này, nhưng xóa mọi thứ trên đó",
+  "install.efi32CopyFailed": "Máy tính này có thể không tự khởi động LordOS: không thể sao chép các tệp khởi động của nó vào EFI/BOOT trên phân vùng EFI, nơi duy nhất mà máy tính có loại EFI này có thể tìm. Nếu LordOS không khởi động, hãy khởi động lại từ USB hoặc đĩa này và cài đặt lại"
 }

@@ -222,5 +222,7 @@
   "users.shareLeftovers": "Un reste du partage de dossiers laissé par un ancien compte {name} n’a pas pu être supprimé ; le partage de dossiers est donc désactivé",
   "fileshare.onWifi": "Le partage de dossiers est activé : {name}",
   "fileshare.onWired": "Le partage de dossiers est activé : réseau filaire",
-  "fileshare.onBoth": "Le partage de dossiers est activé : {name}, réseau filaire"
+  "fileshare.onBoth": "Le partage de dossiers est activé : {name}, réseau filaire",
+  "install.efi32BootTaken": "Cet ordinateur pourrait ne pas démarrer LordOS tout seul : la partition EFI contient déjà d’autres fichiers de démarrage (EFI/BOOT), que LordOS ne modifie pas, et un ordinateur avec ce type d’EFI peut ne démarrer que ceux-là. Le système déjà présent continue de démarrer. Installer sur tout le disque l’évite, mais efface tout ce qu’il contient",
+  "install.efi32CopyFailed": "Cet ordinateur pourrait ne pas démarrer LordOS tout seul : ses fichiers de démarrage n’ont pas pu être copiés dans EFI/BOOT sur la partition EFI, le seul endroit où un ordinateur avec ce type d’EFI peut chercher. Si LordOS ne démarre pas, redémarrez depuis cette clé USB ou ce disque et recommencez l’installation"
 }

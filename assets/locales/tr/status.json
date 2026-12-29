@@ -222,5 +222,7 @@
   "users.shareLeftovers": "Önceki bir {name} hesabının klasör paylaşımından kalan bir şey kaldırılamadı, bu yüzden klasör paylaşımı kapalı",
   "fileshare.onWifi": "Klasör paylaşımı açık: {name}",
   "fileshare.onWired": "Klasör paylaşımı açık: kablolu ağ",
-  "fileshare.onBoth": "Klasör paylaşımı açık: {name}, kablolu ağ"
+  "fileshare.onBoth": "Klasör paylaşımı açık: {name}, kablolu ağ",
+  "install.efi32BootTaken": "Bu bilgisayar LordOS’u kendiliğinden başlatmayabilir: EFI bölümünde zaten LordOS’un değiştirmediği başka başlangıç dosyaları var (EFI/BOOT) ve bu tür EFI’si olan bir bilgisayar yalnızca onları başlatabilir. Orada bulunan sistem başlamaya devam eder. Tüm diske yüklemek bunu önler, ancak diskteki her şeyi siler",
+  "install.efi32CopyFailed": "Bu bilgisayar LordOS’u kendiliğinden başlatmayabilir: başlangıç dosyaları EFI bölümündeki EFI/BOOT klasörüne kopyalanamadı; bu tür EFI’si olan bir bilgisayar yalnızca oraya bakabilir. LordOS başlamazsa bu USB sürücüsünden veya diskten yeniden başlatın ve kurulumu tekrarlayın"
 }

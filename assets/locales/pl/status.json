@@ -231,5 +231,7 @@
   "users.shareLeftovers": "Nie udało się usunąć czegoś z udostępniania folderów po wcześniejszym koncie {name}, więc udostępnianie folderów jest wyłączone",
   "fileshare.onWifi": "Udostępnianie folderów jest włączone: {name}",
   "fileshare.onWired": "Udostępnianie folderów jest włączone: sieć przewodowa",
-  "fileshare.onBoth": "Udostępnianie folderów jest włączone: {name}, sieć przewodowa"
+  "fileshare.onBoth": "Udostępnianie folderów jest włączone: {name}, sieć przewodowa",
+  "install.efi32BootTaken": "Ten komputer może sam nie uruchomić LordOS: na partycji EFI są już inne pliki rozruchowe (EFI/BOOT), których LordOS nie zmienia, a komputer z takim EFI może uruchamiać tylko je. System, który tam jest, nadal się uruchamia. Instalacja na całym dysku pozwala tego uniknąć, ale usuwa wszystko, co na nim jest",
+  "install.efi32CopyFailed": "Ten komputer może sam nie uruchomić LordOS: nie udało się skopiować jego plików rozruchowych do EFI/BOOT na partycji EFI, jedynego miejsca, w którym może szukać komputer z takim EFI. Jeśli LordOS się nie uruchomi, uruchom ponownie komputer z tego dysku USB lub płyty i powtórz instalację"
 }

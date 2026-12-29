@@ -106,7 +106,9 @@ static WpDisk v_wp;                         /* the disk's warnings as install-ru
 
 #define LIVE_MEDIUM "/run/live/medium"
 #define SQUASHFS    LIVE_MEDIUM "/live/filesystem.squashfs"
+#ifndef TARGET                             /* install_plan_test.c: a folder of its own */
 #define TARGET      "/run/lordos-install/target"
+#endif
 #define MIN_DISK    FSP_MIN_BYTES              /* 8 GiB */
 /* The OVA's first boot: pending, then done (lordos-live-prep removes the setup account and this file) */
 #define FIRST_ACCOUNT       "/etc/lordos/first-account"
@@ -149,6 +151,11 @@ static int is_efi32(void) { return strcmp(grub_efi()->file, GRUB_EFI_FILE) != 0;
  * a 32-bit EFI: Apple's of 2006 to 2008 is EFI 1.10, whose graphics are UGA, and GOP alone would leave the menu and the
  * kernel without a picture there. all_video, GRUB's default, tries both (docs/ISO.md has the source). */
 static int grub_gop_only(int shared, int bios_shared) { return shared && !bios_shared && !is_efi32(); }
+/* Beside another system, does the install fail when the firmware refuses LordOS's entry? Yes, on every computer but one
+ * with a 32-bit EFI that finds this install's GRUB in EFI/BOOT too: Apple's of 2006 to 2008 starts what is there. */
+static int boot_entry_needed(int in_efi_boot) { return !is_efi32() || !in_efi_boot; }
+/* The firmware for grubmeta_pkg(): 0 Legacy BIOS, 1 UEFI, 32 a 32-bit EFI */
+static int grub_meta_efi(void) { return is_efi32() ? 32 : fp_booted_uefi(); }
 
 #ifdef FP_TEST
 static int test_live;                     /* the tests' live system, and the one disk it lists (install_plan_test.c) */
@@ -841,7 +848,7 @@ static const char *validate(Plan *pl) {
     if (why) return why;
     if (pl->swap < 0 || pl->swap > 16384) return "install.badSwap";
     if ((why = boot_check(pl, fp_booted_uefi()))) return why;
-    if (is_efi32() && !efi32_debs_ready()) return "install.grubEfiFailed";     /* before anything is written */
+    if (is_efi32() && !efi32_debs_ready()) return "install.efi32Missing";     /* before anything is written */
     if (fsp_mode(pl->mode) == 1) {
         /* every rule of the free space mode, from the disk itself (freespace.c) */
         fp_probe(pl->disk, &v_fp);
@@ -1252,9 +1259,13 @@ static void dry_run(const Plan *pl) {
         dry_line("{\"op\":\"efi\",\"dev\":\"%s\",\"folder\":\"EFI/" FP_BOOT_FOLDER "\"}", esp);
         /* the removable path: an EFI partition manual mode formats is LordOS's alone; on any other, LordOS's copy only
          * when EFI/BOOT doesn't exist there (efifallback.h). Unreadable now: said, since install-run may write it */
-        if ((mode == 2 && v_mpl.slot[MP_ESP].format) || mpp_esp_has_boot(esp) != 1)
-            dry_line("{\"op\":\"efi\",\"dev\":\"%s\",\"folder\":\"" EFIFB_DIR "\"}", esp);
+        int taken = !(mode == 2 && v_mpl.slot[MP_ESP].format) && mpp_esp_has_boot(esp) == 1;
+        /* with a 32-bit EFI an earlier LordOS's marked copy there is refreshed (efi_boot) */
+        if (taken && is_efi32() && mpp_esp_has_our_boot(esp, grub_efi()->source) == 1) taken = 0;
+        if (!taken) dry_line("{\"op\":\"efi\",\"dev\":\"%s\",\"folder\":\"" EFIFB_DIR "\"}", esp);
         dry_line("{\"op\":\"nvram\",\"entry\":\"LordOS\"}");
+        /* not a write: what the person has to know before saying yes (the summary shows it above Install) */
+        if (taken && is_efi32()) admin_log("install.efi32BootTaken", NULL);
     } else {
         dry_line("{\"op\":\"biosgrub\",\"dev\":\"%s\",\"bytes\":%llu}", bios, (unsigned long long)bios_len);
         dry_line("{\"op\":\"bootcode\",\"dev\":\"%s\",\"offset\":0,\"length\":440}", dev);
@@ -1329,6 +1340,86 @@ static void drop_grub_debs(void) {
     if (d) closedir(d);
     rmdir(TARGET GRUBMETA_DEB_DIR);
     rmdir(TARGET "/usr/lib/lordos/installer");
+}
+
+/* The boot loader on UEFI, in the new system under TARGET: the last steps of install-run, after /etc/default/grub. The
+ * same commands on every computer; with a 32-bit EFI, that EFI's GRUB (grub_efi). NULL, or the error. */
+static const char *efi_boot(const char *disk, int beside, int manual) {
+    const int shared = beside || manual;
+    char dev[48];
+    snprintf(dev, sizeof dev, "/dev/%s", disk);
+    const int boot_steps = shared ? 3 : INSTALL_BIOS ? 3 : 2;
+    int boot_step = 0;
+    progress("bootloader", 0, boot_steps);
+    const GrubEfi *ge = grub_efi();
+    int in_boot = manual && mres.esp_formatted, taken = 0;     /* this install's GRUB is in EFI/BOOT; other files are */
+    if (is_efi32() && install_grub_ia32()) return "install.grubEfiFailed";
+    if (shared) {
+        /* mode manual may reuse a folder an earlier LordOS left: then it isn't ours to remove */
+        undo_boot_folder = beside || mres.esp_formatted || access(TARGET "/boot/efi/EFI/" FP_BOOT_FOLDER, F_OK) != 0;
+        const char *const a[] = { "/usr/sbin/grub-install", ge->target, "--efi-directory=/boot/efi", "--bootloader-id=" FP_BOOT_FOLDER, "--no-nvram", NULL };
+        char made[PATH_MAX];
+        snprintf(made, sizeof made, TARGET "/boot/efi/%s", ge->source);
+        if (in_target(a) || access(made, R_OK)) return "install.grubEfiFailed";
+        /* the removable path too, so it boots on firmware that forgets its entries (or after someone deletes ours):
+         * an EFI partition LordOS formatted holds nobody else's loader, so GRUB's own --removable; on any other, a
+         * copy only when EFI/BOOT doesn't exist there, marked as ours (src/pkg/efifallback.h, decided 2026-12-21).
+         * Another system's EFI/BOOT is never written to. A failed copy isn't fatal: the firmware entry still boots */
+        if (manual && mres.esp_formatted) {
+            const char *const b[] = { "/usr/sbin/grub-install", ge->target, "--efi-directory=/boot/efi", "--removable", "--no-nvram", NULL };
+            if (in_target(b)) return "install.grubEfiFailed";
+        } else {
+            int w = efifb_write(TARGET "/boot/efi", ge->source);
+            undo_fallback = w == 0;
+            admin_say("LOG", "efi fallback %s", w == 0 ? "written" : w == 1 ? "skipped: EFI/BOOT exists" : "failed");   /* i18n-ok */
+            taken = w == 1;
+        }
+    } else {
+    { const char *const a[] = { "/usr/sbin/grub-install", ge->target, "--efi-directory=/boot/efi", "--removable", "--no-nvram", NULL };
+      if (in_target(a)) return "install.grubEfiFailed"; }
+    }
+    progress("bootloader", ++boot_step, boot_steps);
+#if INSTALL_BIOS
+    if (!shared) {          /* an erased disk is LordOS's alone: its first sectors too */
+    { const char *const a[] = { "/usr/sbin/grub-install", "--target=i386-pc", dev, NULL };
+      if (in_target(a)) return "install.grubBiosFailed"; }
+    progress("bootloader", ++boot_step, boot_steps);
+    }
+#endif
+    { const char *const a[] = { "/usr/sbin/grub-mkconfig", "-o", "/boot/grub/grub.cfg", NULL };
+      if (in_target(a)) return "install.grubConfigFailed"; }
+    progress("bootloader", ++boot_step, boot_steps);
+    if (shared) {
+        /* a 32-bit EFI may only start what is in EFI/BOOT, so there this install's GRUB has to be the one in it: an earlier
+         * LordOS's marked copy (mode manual keeping its EFI partition) follows EFI/LordOS as after a GRUB update. Another
+         * system's stays as it is, and the person was told before (dry_run) and is again below */
+        if (is_efi32() && !in_boot) {
+            if (taken && efifb_ours(TARGET "/boot/efi", ge->source)) taken = 0;
+            if (!taken) efifb_refresh(TARGET "/boot/efi", ge->source);
+            in_boot = efifb_has(TARGET "/boot/efi", ge->source);
+        }
+        /* last on purpose: after this nothing can fail, so no entry needs undoing. It only adds an
+         * entry: the others stay, this one goes first in the boot order */
+        char pn[16];
+        snprintf(pn, sizeof pn, "%u", manual ? mres.esp_num : undo.esp_num);
+        const char *const a[] = { "/usr/bin/efibootmgr", "-q", "-c", "-d", dev, "-p", pn, "-L", "LordOS",
+                                  "-l", ge->entry, NULL };
+        if (run(a)) {
+            if (boot_entry_needed(in_boot)) return "install.free.bootEntryFailed";
+            admin_say("LOG", "efi entry not written: EFI/BOOT starts the system");   /* i18n-ok */
+        }
+        if (is_efi32() && !in_boot) admin_log(taken ? "install.efi32BootTaken" : "install.efi32CopyFailed", NULL);
+        progress("bootloader", ++boot_step, boot_steps);
+        fp_commit(&undo);
+        fp_commit(&mres.undo);
+        mres.kept_new_table = 0;
+        undo_fallback = 0;
+    }
+    /* the firmware this live system booted with is the one the new system boots with; Debian's removable path where
+     * the installer gave it all of EFI/BOOT: a disk that was LordOS's alone, or an EFI partition it formatted. The
+     * marked copy on a shared one (efifallback.h) is refreshed by the package engine instead, only while it is ours */
+    install_grub_meta(disk, grub_meta_efi(), !shared || (manual && mres.esp_formatted));
+    return NULL;
 }
 
 /* fstab options and pass of / for its file system */
@@ -1570,68 +1661,8 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
         admin_ok("install.done", "dev", dev, NULL);
         return;
     }
-    const int boot_steps = shared ? 3 : INSTALL_BIOS ? 3 : 2;
-    int boot_step = 0;
-    progress("bootloader", 0, boot_steps);
-    const GrubEfi *ge = grub_efi();
-    if (is_efi32() && install_grub_ia32()) FAIL("install.grubEfiFailed");
-    if (shared) {
-        /* mode manual may reuse a folder an earlier LordOS left: then it isn't ours to remove */
-        undo_boot_folder = beside || mres.esp_formatted || access(TARGET "/boot/efi/EFI/" FP_BOOT_FOLDER, F_OK) != 0;
-        const char *const a[] = { "/usr/sbin/grub-install", ge->target, "--efi-directory=/boot/efi", "--bootloader-id=" FP_BOOT_FOLDER, "--no-nvram", NULL };
-        char made[PATH_MAX];
-        snprintf(made, sizeof made, TARGET "/boot/efi/%s", ge->source);
-        if (in_target(a) || access(made, R_OK)) FAIL("install.grubEfiFailed");
-        /* the removable path too, so it boots on firmware that forgets its entries (or after someone deletes ours):
-         * an EFI partition LordOS formatted holds nobody else's loader, so GRUB's own --removable; on any other, a
-         * copy only when EFI/BOOT doesn't exist there, marked as ours (src/pkg/efifallback.h, decided 2026-12-21).
-         * Another system's EFI/BOOT is never written to. A failed copy isn't fatal: the firmware entry still boots */
-        if (manual && mres.esp_formatted) {
-            const char *const b[] = { "/usr/sbin/grub-install", ge->target, "--efi-directory=/boot/efi", "--removable", "--no-nvram", NULL };
-            if (in_target(b)) FAIL("install.grubEfiFailed");
-        } else {
-            int w = efifb_write(TARGET "/boot/efi", ge->source);
-            undo_fallback = w == 0;
-            admin_say("LOG", "efi fallback %s", w == 0 ? "written" : w == 1 ? "skipped: EFI/BOOT exists" : "failed");   /* i18n-ok */
-        }
-    } else {
-    { const char *const a[] = { "/usr/sbin/grub-install", ge->target, "--efi-directory=/boot/efi", "--removable", "--no-nvram", NULL };
-      if (in_target(a)) FAIL("install.grubEfiFailed"); }
-    }
-    progress("bootloader", ++boot_step, boot_steps);
-#if INSTALL_BIOS
-    if (!shared) {          /* an erased disk is LordOS's alone: its first sectors too */
-    { const char *const a[] = { "/usr/sbin/grub-install", "--target=i386-pc", dev, NULL };
-      if (in_target(a)) FAIL("install.grubBiosFailed"); }
-    progress("bootloader", ++boot_step, boot_steps);
-    }
-#endif
-    { const char *const a[] = { "/usr/sbin/grub-mkconfig", "-o", "/boot/grub/grub.cfg", NULL };
-      if (in_target(a)) FAIL("install.grubConfigFailed"); }
-    progress("bootloader", ++boot_step, boot_steps);
-    if (shared) {
-        /* last on purpose: after this nothing can fail, so no entry needs undoing. It only adds an
-         * entry: the others stay, this one goes first in the boot order */
-        char pn[16];
-        snprintf(pn, sizeof pn, "%u", manual ? mres.esp_num : undo.esp_num);
-        const char *const a[] = { "/usr/bin/efibootmgr", "-q", "-c", "-d", dev, "-p", pn, "-L", "LordOS",
-                                  "-l", ge->entry, NULL };
-        /* a 32-bit EFI may refuse the entry (Apple's of 2006 to 2008 starts what it finds in EFI/BOOT, not entries): it
-         * isn't fatal there when LordOS's GRUB is in EFI/BOOT too. On every other computer it is, as always */
-        if (run(a)) {
-            if (!is_efi32() || !(undo_fallback || (manual && mres.esp_formatted))) FAIL("install.free.bootEntryFailed");
-            admin_say("LOG", "efi entry not written: EFI/BOOT starts the system");   /* i18n-ok */
-        }
-        progress("bootloader", ++boot_step, boot_steps);
-        fp_commit(&undo);
-        fp_commit(&mres.undo);
-        mres.kept_new_table = 0;
-        undo_fallback = 0;
-    }
-    /* the firmware this live system booted with is the one the new system boots with; Debian's removable path where
-     * the installer gave it all of EFI/BOOT: a disk that was LordOS's alone, or an EFI partition it formatted. The
-     * marked copy on a shared one (efifallback.h) is refreshed by the package engine instead, only while it is ours */
-    install_grub_meta(pl.disk, is_efi32() ? 32 : fp_booted_uefi(), !shared || (manual && mres.esp_formatted));
+    { const char *why3 = efi_boot(pl.disk, beside, manual);
+      if (why3) FAIL(why3); }
     drop_grub_debs();
     umount_target();
     explicit_bzero(&pl, sizeof pl);

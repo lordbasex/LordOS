@@ -1160,5 +1160,6 @@
   "fileshare.placeShared": "Bukas ang folder na iyon sa ibang mga computer (Mga Setting → Pagbabahagi). Pumili ng hindi naka-share.",
   "fileshare.networkChanged": "Nasa ibang network na ang computer na ito, hindi sa ipinakita. Tingnan ang pangalan nito at subukan ulit.",
   "termconf.shared": "Nasa folder na bukas sa ibang mga computer ang configuration file ng Terminal (Mga Setting → Pagbabahagi). Bumalik ang Terminal sa sarili nitong kopya, sa default na lugar.",
-  "install.appleEfiNotAcknowledged": "Ang Touch Bar, camera at light sensor ng computer na ito ay nagsisimula gamit ang mga file sa EFI partition ng sarili nitong disk. Bumalik sa Disk, basahin ang babala at markahan ito para magpatuloy. Walang binago"
+  "install.appleEfiNotAcknowledged": "Ang Touch Bar, camera at light sensor ng computer na ito ay nagsisimula gamit ang mga file sa EFI partition ng sarili nitong disk. Bumalik sa Disk, basahin ang babala at markahan ito para magpatuloy. Walang binago",
+  "install.efi32Missing": "Wala sa image na ito ng LordOS ang boot loader na kailangan ng computer na ito (32-bit EFI), kaya hindi ito mai-install dito. Walang binago"
 }

@@ -213,5 +213,7 @@
   "users.shareLeftovers": "이전 계정 {name}이(가) 남긴 폴더 공유 항목을 제거할 수 없어 폴더 공유가 꺼져 있습니다",
   "fileshare.onWifi": "폴더 공유가 켜져 있습니다: {name}",
   "fileshare.onWired": "폴더 공유가 켜져 있습니다: 유선 네트워크",
-  "fileshare.onBoth": "폴더 공유가 켜져 있습니다: {name}, 유선 네트워크"
+  "fileshare.onBoth": "폴더 공유가 켜져 있습니다: {name}, 유선 네트워크",
+  "install.efi32BootTaken": "이 컴퓨터는 LordOS를 스스로 시작하지 못할 수 있습니다. EFI 파티션에 이미 다른 시동 파일(EFI/BOOT)이 있는데 LordOS는 이를 바꾸지 않으며, 이런 종류의 EFI를 가진 컴퓨터는 그 파일만 시작할 수 있습니다. 이미 있는 시스템은 계속 시작됩니다. 디스크 전체에 설치하면 이를 피할 수 있지만 디스크의 모든 내용이 지워집니다",
+  "install.efi32CopyFailed": "이 컴퓨터는 LordOS를 스스로 시작하지 못할 수 있습니다. 시동 파일을 EFI 파티션의 EFI/BOOT에 복사하지 못했는데, 이런 종류의 EFI를 가진 컴퓨터는 그곳만 찾을 수 있습니다. LordOS가 시작되지 않으면 이 USB 드라이브나 디스크로 다시 시작해 설치를 반복하세요"
 }
