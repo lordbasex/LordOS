@@ -1164,5 +1164,15 @@
   "fileshare.networkUnknown": "Klasör paylaşımı burada açılamaz: yönlendirici bulunamadı, bu yüzden bu ağ sonra tanınamaz.",
   "fileshare.placeShared": "Bu klasör başka bilgisayarlara açık (Ayarlar → Paylaşım). Paylaşılmayan bir klasör seçin.",
   "fileshare.networkChanged": "Bu bilgisayar artık gösterilenden farklı bir ağda. Adına bakıp yeniden deneyin.",
-  "termconf.shared": "Terminal yapılandırma dosyası başka bilgisayarlara açık bir klasördeydi (Ayarlar → Paylaşım). Terminal, varsayılan yerdeki kendi kopyasına döndü."
+  "termconf.shared": "Terminal yapılandırma dosyası başka bilgisayarlara açık bir klasördeydi (Ayarlar → Paylaşım). Terminal, varsayılan yerdeki kendi kopyasına döndü.",
+  "backup.placeAway": "Diski bağlı değil",
+  "backup.diskNoId": "Bu diskin tanımlayıcısı yok, bu yüzden LordOS onu başka bir diskten ayırt edemez. Diskler uygulamasında biçimlendirin ya da başka bir disk seçin",
+  "backup.sourceHasHome": "Ana klasörünüz bunun içinde ya da ana klasörünüzün kendisi. Bunun için Kişisel seçeneğini kullanın",
+  "backup.sourceNotYours": "Size ait değil: başka birine ya da sisteme ait",
+  "backup.sourceNotLocal": "Bu bilgisayarın bir diskinde değil: bir ağ ya da bulut klasörü",
+  "backup.sourceSystem": "LordOS ile gelen bir sistem klasörü",
+  "backup.sourceInSafe": "Açık bir kasanın içinde. Kasa bütün olarak, kapalıyken kopyalanır",
+  "backup.sourceIsBackup": "Bir yedek klasörü",
+  "backup.sourceElsewhere": "Bir bağlantı ya da başka yerdeki bir klasörün diğer adı. Asıl klasörü seçin",
+  "backup.destNotYours": "Bu klasör size ait değil ya da başkaları içine yazabiliyor. O diskte size ait bir klasör seçin"
 }

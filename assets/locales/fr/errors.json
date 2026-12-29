@@ -1164,5 +1164,15 @@
   "fileshare.networkUnknown": "Le partage de dossiers ne peut pas être activé ici : aucun routeur n’a été trouvé, ce réseau ne pourrait donc pas être reconnu ensuite.",
   "fileshare.placeShared": "Ce dossier est ouvert à d’autres ordinateurs (Réglages → Partage). Choisissez-en un qui n’est pas partagé.",
   "fileshare.networkChanged": "Cet ordinateur est maintenant sur un autre réseau que celui affiché. Vérifiez son nom et réessayez.",
-  "termconf.shared": "Le fichier de configuration du Terminal se trouvait dans un dossier ouvert à d’autres ordinateurs (Réglages → Partage). Le Terminal est revenu à sa propre copie, à l’emplacement par défaut."
+  "termconf.shared": "Le fichier de configuration du Terminal se trouvait dans un dossier ouvert à d’autres ordinateurs (Réglages → Partage). Le Terminal est revenu à sa propre copie, à l’emplacement par défaut.",
+  "backup.placeAway": "Son disque n’est pas connecté",
+  "backup.diskNoId": "Ce disque n’a pas d’identifiant, et LordOS ne pourrait pas le distinguer d’un autre. Formatez-le dans Disques, ou choisissez-en un autre",
+  "backup.sourceHasHome": "Il contient votre dossier personnel, ou c’est lui-même. Pour cela, choisissez Personnel",
+  "backup.sourceNotYours": "Il n’est pas à vous : il appartient à une autre personne ou au système",
+  "backup.sourceNotLocal": "Il n’est pas sur un disque de cet ordinateur : c’est un dossier du réseau ou du cloud",
+  "backup.sourceSystem": "C’est un dossier du système, déjà fourni avec LordOS",
+  "backup.sourceInSafe": "Il est dans un coffre ouvert. Le coffre est sauvegardé en entier, fermé",
+  "backup.sourceIsBackup": "C’est un dossier de sauvegardes",
+  "backup.sourceElsewhere": "C’est un lien, ou un autre nom d’un dossier qui est ailleurs. Choisissez le dossier d’origine",
+  "backup.destNotYours": "Ce dossier n’est pas à vous, ou d’autres personnes peuvent y écrire. Choisissez un dossier à vous sur ce disque"
 }

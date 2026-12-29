@@ -1164,5 +1164,15 @@
   "fileshare.networkUnknown": "Die Ordnerfreigabe lässt sich hier nicht einschalten: Es wurde kein Router gefunden, daher ließe sich dieses Netzwerk später nicht wiedererkennen.",
   "fileshare.placeShared": "Dieser Ordner ist für andere Computer geöffnet (Einstellungen → Freigaben). Wähle einen, der nicht freigegeben ist.",
   "fileshare.networkChanged": "Dieser Computer ist jetzt in einem anderen Netzwerk als dem angezeigten. Sieh dir den Namen an und versuche es noch einmal.",
-  "termconf.shared": "Die Konfigurationsdatei des Terminals lag in einem Ordner, der für andere Computer geöffnet ist (Einstellungen → Freigaben). Das Terminal verwendet wieder seine eigene Kopie am Standardort."
+  "termconf.shared": "Die Konfigurationsdatei des Terminals lag in einem Ordner, der für andere Computer geöffnet ist (Einstellungen → Freigaben). Das Terminal verwendet wieder seine eigene Kopie am Standardort.",
+  "backup.placeAway": "Der Datenträger ist nicht angeschlossen",
+  "backup.diskNoId": "Dieser Datenträger hat keine Kennung, deshalb könnte LordOS ihn nicht von einem anderen unterscheiden. Formatiere ihn in Datenträger oder wähle einen anderen",
+  "backup.sourceHasHome": "Dein Benutzerordner ist darin, oder er ist es selbst. Wähle dafür „Persönlich“",
+  "backup.sourceNotYours": "Gehört dir nicht: Der Eigentümer ist eine andere Person oder das System",
+  "backup.sourceNotLocal": "Liegt nicht auf einem Datenträger dieses Computers: Es ist ein Netzwerk- oder Cloud-Ordner",
+  "backup.sourceSystem": "Ist ein Ordner des Systems, der mit LordOS kommt",
+  "backup.sourceInSafe": "Liegt in einem geöffneten Tresor. Der Tresor wird als Ganzes gesichert, geschlossen",
+  "backup.sourceIsBackup": "Ist ein Ordner mit Backups",
+  "backup.sourceElsewhere": "Ist ein Link oder ein anderer Name für einen Ordner, der woanders liegt. Wähle den ursprünglichen Ordner",
+  "backup.destNotYours": "Dieser Ordner gehört dir nicht, oder andere können darin schreiben. Wähle einen eigenen Ordner auf diesem Datenträger"
 }

@@ -1164,5 +1164,15 @@
   "fileshare.networkUnknown": "Mappen delen kan hier niet aan: er is geen router gevonden, dus dit netwerk is later niet te herkennen.",
   "fileshare.placeShared": "Die map staat open voor andere computers (Instellingen → Delen). Kies er een die niet wordt gedeeld.",
   "fileshare.networkChanged": "Deze computer zit nu op een ander netwerk dan het getoonde. Kijk naar de naam en probeer het opnieuw.",
-  "termconf.shared": "Het configuratiebestand van de Terminal stond in een map die open is voor andere computers (Instellingen → Delen). De Terminal gebruikt weer zijn eigen kopie, op de standaardplek."
+  "termconf.shared": "Het configuratiebestand van de Terminal stond in een map die open is voor andere computers (Instellingen → Delen). De Terminal gebruikt weer zijn eigen kopie, op de standaardplek.",
+  "backup.placeAway": "De schijf ervan is niet aangesloten",
+  "backup.diskNoId": "Die schijf heeft geen kenmerk, dus LordOS zou hem niet van een andere kunnen onderscheiden. Formatteer hem in Schijven, of kies een andere",
+  "backup.sourceHasHome": "Je thuismap staat erin, of het is je thuismap zelf. Kies daarvoor Persoonlijk",
+  "backup.sourceNotYours": "Die is niet van jou: die is van iemand anders of van het systeem",
+  "backup.sourceNotLocal": "Die staat niet op een schijf van deze computer: het is een netwerk- of cloudmap",
+  "backup.sourceSystem": "Het is een map van het systeem, die al bij LordOS hoort",
+  "backup.sourceInSafe": "Die staat in een geopende kluis. De kluis wordt in zijn geheel gekopieerd, gesloten",
+  "backup.sourceIsBackup": "Het is een map met reservekopieën",
+  "backup.sourceElsewhere": "Het is een koppeling, of een andere naam van een map die ergens anders staat. Kies de oorspronkelijke map",
+  "backup.destNotYours": "Die map is niet van jou, of anderen kunnen erin schrijven. Kies een eigen map op die schijf"
 }

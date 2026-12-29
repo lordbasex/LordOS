@@ -1163,5 +1163,15 @@
   "fileshare.networkUnknown": "Không thể bật chia sẻ thư mục ở đây: không tìm thấy bộ định tuyến nên sau này không thể nhận ra mạng này.",
   "fileshare.placeShared": "Thư mục đó đang mở cho máy tính khác (Cài đặt → Chia sẻ). Hãy chọn thư mục không được chia sẻ.",
   "fileshare.networkChanged": "Máy tính này hiện ở một mạng khác, không phải mạng đã hiển thị. Hãy xem tên mạng rồi thử lại.",
-  "termconf.shared": "Tệp cấu hình của Terminal nằm trong thư mục mở cho máy tính khác (Cài đặt → Chia sẻ). Terminal đã quay lại dùng bản sao của chính nó, ở vị trí mặc định."
+  "termconf.shared": "Tệp cấu hình của Terminal nằm trong thư mục mở cho máy tính khác (Cài đặt → Chia sẻ). Terminal đã quay lại dùng bản sao của chính nó, ở vị trí mặc định.",
+  "backup.placeAway": "Ổ đĩa của mục này chưa kết nối",
+  "backup.diskNoId": "Ổ đĩa đó không có mã định danh nên LordOS không thể phân biệt với ổ khác. Hãy định dạng trong Ổ đĩa, hoặc chọn ổ khác",
+  "backup.sourceHasHome": "Thư mục nhà của bạn nằm trong đó, hoặc chính là nó. Để làm việc đó, hãy chọn Cá nhân",
+  "backup.sourceNotYours": "Không phải của bạn: thuộc về người khác hoặc hệ thống",
+  "backup.sourceNotLocal": "Không nằm trên ổ đĩa của máy tính này: đây là thư mục mạng hoặc đám mây",
+  "backup.sourceSystem": "Đây là thư mục hệ thống, có sẵn trong LordOS",
+  "backup.sourceInSafe": "Nằm trong một két an toàn đang mở. Két được sao chép nguyên vẹn, ở trạng thái đóng",
+  "backup.sourceIsBackup": "Đây là thư mục sao lưu",
+  "backup.sourceElsewhere": "Đây là liên kết, hoặc tên khác của một thư mục ở nơi khác. Hãy chọn thư mục gốc",
+  "backup.destNotYours": "Thư mục đó không phải của bạn, hoặc người khác có thể ghi vào. Hãy chọn một thư mục của bạn trên ổ đĩa đó"
 }

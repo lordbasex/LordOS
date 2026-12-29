@@ -1164,5 +1164,15 @@
   "fileshare.networkUnknown": "Kushiriki folda hakuwezi kuwashwa hapa: hakuna ruta iliyopatikana, kwa hivyo mtandao huu hautaweza kutambuliwa baadaye.",
   "fileshare.placeShared": "Folda hiyo iko wazi kwa kompyuta nyingine (Mipangilio → Kushiriki). Chagua isiyoshirikiwa.",
   "fileshare.networkChanged": "Kompyuta hii sasa iko kwenye mtandao mwingine, si ule ulioonyeshwa. Angalia jina lake kisha ujaribu tena.",
-  "termconf.shared": "Faili ya usanidi wa Terminal ilikuwa kwenye folda iliyo wazi kwa kompyuta nyingine (Mipangilio → Kushiriki). Terminal imerudi kwenye nakala yake yenyewe, mahali pa chaguomsingi."
+  "termconf.shared": "Faili ya usanidi wa Terminal ilikuwa kwenye folda iliyo wazi kwa kompyuta nyingine (Mipangilio → Kushiriki). Terminal imerudi kwenye nakala yake yenyewe, mahali pa chaguomsingi.",
+  "backup.placeAway": "Diski yake haijaunganishwa",
+  "backup.diskNoId": "Diski hiyo haina kitambulisho, kwa hiyo LordOS haiwezi kuitofautisha na nyingine. Iumbize kwenye Diski, au uchague nyingine",
+  "backup.sourceHasHome": "Folda yako ya nyumbani imo ndani yake, au ndiyo yenyewe. Kwa hilo, chagua Binafsi",
+  "backup.sourceNotYours": "Si yako: ni ya mtu mwingine au ya mfumo",
+  "backup.sourceNotLocal": "Haipo kwenye diski ya kompyuta hii: ni folda ya mtandao au ya wingu",
+  "backup.sourceSystem": "Ni folda ya mfumo, inayokuja na LordOS",
+  "backup.sourceInSafe": "Imo ndani ya sefu iliyo wazi. Sefu inanakiliwa nzima, ikiwa imefungwa",
+  "backup.sourceIsBackup": "Ni folda ya hifadhi rudufu",
+  "backup.sourceElsewhere": "Ni kiungo, au jina jingine la folda iliyo mahali pengine. Chagua folda halisi",
+  "backup.destNotYours": "Folda hiyo si yako, au watu wengine wanaweza kuandika humo. Chagua folda yako kwenye diski hiyo"
 }

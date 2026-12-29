@@ -1163,5 +1163,15 @@
   "fileshare.networkUnknown": "無法在此處開啟資料夾共享：找不到路由器，因此日後無法辨識此網路。",
   "fileshare.placeShared": "該資料夾已開放給其他電腦（設定 → 分享）。請選擇未分享的資料夾。",
   "fileshare.networkChanged": "這台電腦目前所在的網路與顯示的不同。請查看網路名稱後再試一次。",
-  "termconf.shared": "終端機的設定檔位於已開放給其他電腦的資料夾中（設定 → 分享）。終端機已改回使用預設位置的自有副本。"
+  "termconf.shared": "終端機的設定檔位於已開放給其他電腦的資料夾中（設定 → 分享）。終端機已改回使用預設位置的自有副本。",
+  "backup.placeAway": "其磁碟未連接",
+  "backup.diskNoId": "該磁碟沒有識別碼，LordOS 無法將它與其他磁碟區分。請在「磁碟」中格式化，或選擇其他磁碟",
+  "backup.sourceHasHome": "你的個人資料夾在它裡面，或它就是你的個人資料夾。如需備份，請選擇「個人」",
+  "backup.sourceNotYours": "它不屬於你：屬於其他人或系統",
+  "backup.sourceNotLocal": "它不在這台電腦的磁碟上：這是網路或雲端資料夾",
+  "backup.sourceSystem": "這是 LordOS 內建的系統資料夾",
+  "backup.sourceInSafe": "它在一個已開啟的保險箱中。保險箱會在關閉狀態下整個複製",
+  "backup.sourceIsBackup": "這是備份資料夾",
+  "backup.sourceElsewhere": "這是連結，或位於別處的資料夾的另一個名稱。請選擇原資料夾",
+  "backup.destNotYours": "該資料夾不屬於你，或其他人可以寫入。請在該磁碟上選擇你自己的資料夾"
 }

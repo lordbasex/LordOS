@@ -1163,5 +1163,15 @@
   "fileshare.networkUnknown": "여기서는 폴더 공유를 켤 수 없습니다. 라우터를 찾지 못해 나중에 이 네트워크를 알아볼 수 없습니다.",
   "fileshare.placeShared": "그 폴더는 다른 컴퓨터에 열려 있습니다(설정 → 공유). 공유하지 않은 폴더를 선택하십시오.",
   "fileshare.networkChanged": "이 컴퓨터는 이제 표시된 것과 다른 네트워크에 있습니다. 이름을 확인하고 다시 시도하십시오.",
-  "termconf.shared": "터미널 구성 파일이 다른 컴퓨터에 열려 있는 폴더에 있었습니다(설정 → 공유). 터미널이 기본 위치에 있는 자체 사본으로 돌아갔습니다."
+  "termconf.shared": "터미널 구성 파일이 다른 컴퓨터에 열려 있는 폴더에 있었습니다(설정 → 공유). 터미널이 기본 위치에 있는 자체 사본으로 돌아갔습니다.",
+  "backup.placeAway": "디스크가 연결되어 있지 않습니다",
+  "backup.diskNoId": "이 디스크에는 식별자가 없어 LordOS가 다른 디스크와 구별할 수 없습니다. ‘디스크’에서 포맷하거나 다른 디스크를 선택하십시오",
+  "backup.sourceHasHome": "홈 폴더가 이 안에 있거나 홈 폴더 자체입니다. 그 경우 ‘개인’ 항목을 선택하십시오",
+  "backup.sourceNotYours": "사용자의 것이 아닙니다. 다른 사람이나 시스템의 것입니다",
+  "backup.sourceNotLocal": "이 컴퓨터의 디스크에 있지 않습니다. 네트워크 또는 클라우드 폴더입니다",
+  "backup.sourceSystem": "LordOS에 포함된 시스템 폴더입니다",
+  "backup.sourceInSafe": "열려 있는 금고 안에 있습니다. 금고는 닫힌 상태로 통째로 복사됩니다",
+  "backup.sourceIsBackup": "백업 폴더입니다",
+  "backup.sourceElsewhere": "링크이거나 다른 곳에 있는 폴더의 다른 이름입니다. 원본 폴더를 선택하십시오",
+  "backup.destNotYours": "이 폴더는 사용자의 것이 아니거나 다른 사람이 쓸 수 있습니다. 그 디스크에서 자신의 폴더를 선택하십시오"
 }

@@ -1164,5 +1164,15 @@
   "fileshare.networkUnknown": "Kansioiden jakamista ei voi ottaa käyttöön täällä: reititintä ei löytynyt, joten verkkoa ei voisi myöhemmin tunnistaa.",
   "fileshare.placeShared": "Kansio on avoinna muille tietokoneille (Asetukset → Jakaminen). Valitse kansio, jota ei ole jaettu.",
   "fileshare.networkChanged": "Tietokone on nyt eri verkossa kuin näytetty. Tarkista verkon nimi ja yritä uudelleen.",
-  "termconf.shared": "Päätteen määritystiedosto oli kansiossa, joka on avoinna muille tietokoneille (Asetukset → Jakaminen). Pääte palasi käyttämään omaa kopiotaan oletuspaikassa."
+  "termconf.shared": "Päätteen määritystiedosto oli kansiossa, joka on avoinna muille tietokoneille (Asetukset → Jakaminen). Pääte palasi käyttämään omaa kopiotaan oletuspaikassa.",
+  "backup.placeAway": "Sen levyä ei ole liitetty",
+  "backup.diskNoId": "Sillä levyllä ei ole tunnistetta, joten LordOS ei erottaisi sitä toisesta. Alusta se sovelluksessa Levyt tai valitse toinen",
+  "backup.sourceHasHome": "Kotikansiosi on sen sisällä, tai se on kotikansiosi. Valitse sitä varten Henkilökohtainen",
+  "backup.sourceNotYours": "Se ei ole sinun: sen omistaa toinen henkilö tai järjestelmä",
+  "backup.sourceNotLocal": "Se ei ole tämän tietokoneen levyllä: se on verkko- tai pilvikansio",
+  "backup.sourceSystem": "Se on järjestelmän kansio, joka tulee LordOSin mukana",
+  "backup.sourceInSafe": "Se on avoimessa kassakaapissa. Kassakaappi kopioidaan kokonaisena, suljettuna",
+  "backup.sourceIsBackup": "Se on varmuuskopioiden kansio",
+  "backup.sourceElsewhere": "Se on linkki tai toinen nimi kansiolle, joka on muualla. Valitse alkuperäinen kansio",
+  "backup.destNotYours": "Kansio ei ole sinun, tai muut voivat kirjoittaa siihen. Valitse oma kansiosi siltä levyltä"
 }

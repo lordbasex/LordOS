@@ -1164,5 +1164,15 @@
   "fileshare.networkUnknown": "La compartició de carpetes no es pot activar aquí: no s’ha trobat cap encaminador, i després no es podria reconèixer aquesta xarxa.",
   "fileshare.placeShared": "Aquesta carpeta està oberta a altres ordinadors (Configuració → Compartir). Tria’n una que no estigui compartida.",
   "fileshare.networkChanged": "Aquest ordinador ara és en una xarxa diferent de la que es mostrava. Mira’n el nom i torna-ho a provar.",
-  "termconf.shared": "El fitxer de configuració del Terminal era en una carpeta oberta a altres ordinadors (Configuració → Compartir). El Terminal ha tornat a la seva còpia, al lloc per defecte."
+  "termconf.shared": "El fitxer de configuració del Terminal era en una carpeta oberta a altres ordinadors (Configuració → Compartir). El Terminal ha tornat a la seva còpia, al lloc per defecte.",
+  "backup.placeAway": "El seu disc no està connectat",
+  "backup.diskNoId": "Aquest disc no té identificador, i LordOS no el podria distingir d’un altre. Formata’l a Discos, o tria’n un altre",
+  "backup.sourceHasHome": "Té a dins la teva carpeta personal, o és ella mateixa. Per a això, tria Personal",
+  "backup.sourceNotYours": "No és teva: és d’una altra persona o del sistema",
+  "backup.sourceNotLocal": "No és en un disc d’aquest ordinador: és una carpeta de la xarxa o del núvol",
+  "backup.sourceSystem": "És una carpeta del sistema, que ja ve amb LordOS",
+  "backup.sourceInSafe": "És dins d’una caixa forta oberta. La caixa forta es copia sencera, tancada",
+  "backup.sourceIsBackup": "És una carpeta de còpies de seguretat",
+  "backup.sourceElsewhere": "És un enllaç, o un altre nom d’una carpeta que és en un altre lloc. Tria la carpeta original",
+  "backup.destNotYours": "Aquesta carpeta no és teva, o hi poden escriure altres persones. Tria una carpeta teva d’aquest disc"
 }

@@ -1165,5 +1165,15 @@
   "fileshare.networkUnknown": "Čia aplankų bendrinimo įjungti negalima: nerastas maršruto parinktuvas, todėl vėliau šio tinklo nebūtų galima atpažinti.",
   "fileshare.placeShared": "Šis aplankas atviras kitiems kompiuteriams (Nustatymai → Bendrinimas). Pasirinkite nebendrinamą aplanką.",
   "fileshare.networkChanged": "Šis kompiuteris dabar kitame tinkle, ne rodytame. Patikrinkite pavadinimą ir bandykite dar kartą.",
-  "termconf.shared": "Terminalo konfigūracijos failas buvo aplanke, atvirame kitiems kompiuteriams (Nustatymai → Bendrinimas). Terminalas grįžo prie savo kopijos numatytojoje vietoje."
+  "termconf.shared": "Terminalo konfigūracijos failas buvo aplanke, atvirame kitiems kompiuteriams (Nustatymai → Bendrinimas). Terminalas grįžo prie savo kopijos numatytojoje vietoje.",
+  "backup.placeAway": "Jo diskas neprijungtas",
+  "backup.diskNoId": "Šis diskas neturi identifikatoriaus, todėl LordOS neatskirtų jo nuo kito. Suformatuokite jį programoje „Diskai“ arba pasirinkite kitą",
+  "backup.sourceHasHome": "Jame yra jūsų namų aplankas arba tai jis pats. Tam pasirinkite „Asmeninė“",
+  "backup.sourceNotYours": "Jis ne jūsų: priklauso kitam žmogui arba sistemai",
+  "backup.sourceNotLocal": "Jis ne šio kompiuterio diske: tai tinklo arba debesies aplankas",
+  "backup.sourceSystem": "Tai sistemos aplankas, kuris jau yra LordOS",
+  "backup.sourceInSafe": "Jis yra atidarytame seife. Seifas kopijuojamas visas, uždarytas",
+  "backup.sourceIsBackup": "Tai atsarginių kopijų aplankas",
+  "backup.sourceElsewhere": "Tai nuoroda arba kitas aplanko, esančio kitur, pavadinimas. Pasirinkite pradinį aplanką",
+  "backup.destNotYours": "Šis aplankas ne jūsų arba jame gali rašyti kiti. Pasirinkite savo aplanką tame diske"
 }

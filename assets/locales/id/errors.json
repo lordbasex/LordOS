@@ -1163,5 +1163,15 @@
   "fileshare.networkUnknown": "Berbagi folder tidak dapat diaktifkan di sini: router tidak ditemukan, jadi jaringan ini tidak akan bisa dikenali nanti.",
   "fileshare.placeShared": "Folder itu terbuka untuk komputer lain (Pengaturan → Berbagi). Pilih folder yang tidak dibagikan.",
   "fileshare.networkChanged": "Komputer ini sekarang berada di jaringan lain, bukan yang ditampilkan. Periksa namanya dan coba lagi.",
-  "termconf.shared": "Berkas konfigurasi Terminal berada di folder yang terbuka untuk komputer lain (Pengaturan → Berbagi). Terminal kembali ke salinannya sendiri, di tempat bawaan."
+  "termconf.shared": "Berkas konfigurasi Terminal berada di folder yang terbuka untuk komputer lain (Pengaturan → Berbagi). Terminal kembali ke salinannya sendiri, di tempat bawaan.",
+  "backup.placeAway": "Disknya tidak terhubung",
+  "backup.diskNoId": "Disk itu tidak punya pengenal, jadi LordOS tidak bisa membedakannya dari yang lain. Format di Disk, atau pilih yang lain",
+  "backup.sourceHasHome": "Folder rumah Anda ada di dalamnya, atau ini folder rumah Anda. Untuk itu, pilih Pribadi",
+  "backup.sourceNotYours": "Bukan milik Anda: milik orang lain atau sistem",
+  "backup.sourceNotLocal": "Tidak berada di disk komputer ini: ini folder jaringan atau cloud",
+  "backup.sourceSystem": "Ini folder sistem yang sudah disertakan LordOS",
+  "backup.sourceInSafe": "Berada di dalam brankas yang terbuka. Brankas disalin utuh, dalam keadaan tertutup",
+  "backup.sourceIsBackup": "Ini folder cadangan",
+  "backup.sourceElsewhere": "Ini tautan, atau nama lain dari folder yang ada di tempat lain. Pilih folder aslinya",
+  "backup.destNotYours": "Folder itu bukan milik Anda, atau orang lain bisa menulis di dalamnya. Pilih folder Anda sendiri di disk itu"
 }

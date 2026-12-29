@@ -1165,5 +1165,15 @@
   "fileshare.networkUnknown": "Partajarea dosarelor nu poate fi activată aici: nu s-a găsit niciun router, deci rețeaua nu ar putea fi recunoscută ulterior.",
   "fileshare.placeShared": "Acel dosar este deschis altor computere (Setări → Partajare). Alegeți unul care nu este partajat.",
   "fileshare.networkChanged": "Acest computer este acum în altă rețea decât cea afișată. Verificați-i numele și încercați din nou.",
-  "termconf.shared": "Fișierul de configurație al Terminalului era într-un dosar deschis altor computere (Setări → Partajare). Terminalul a revenit la propria copie, în locul implicit."
+  "termconf.shared": "Fișierul de configurație al Terminalului era într-un dosar deschis altor computere (Setări → Partajare). Terminalul a revenit la propria copie, în locul implicit.",
+  "backup.placeAway": "Discul său nu este conectat",
+  "backup.diskNoId": "Acel disc nu are identificator, deci LordOS nu l-ar putea deosebi de altul. Formatați-l în Discuri sau alegeți altul",
+  "backup.sourceHasHome": "Conține dosarul dvs. personal sau este chiar el. Pentru asta, alegeți Personal",
+  "backup.sourceNotYours": "Nu este al dvs.: este al altei persoane sau al sistemului",
+  "backup.sourceNotLocal": "Nu este pe un disc al acestui computer: este un dosar din rețea sau din cloud",
+  "backup.sourceSystem": "Este un dosar al sistemului, care vine deja cu LordOS",
+  "backup.sourceInSafe": "Este într-un seif deschis. Seiful se copiază întreg, închis",
+  "backup.sourceIsBackup": "Este un dosar cu copii de rezervă",
+  "backup.sourceElsewhere": "Este o legătură sau alt nume al unui dosar aflat în altă parte. Alegeți dosarul original",
+  "backup.destNotYours": "Acel dosar nu este al dvs. sau pot scrie în el și alte persoane. Alegeți un dosar al dvs. de pe acel disc"
 }

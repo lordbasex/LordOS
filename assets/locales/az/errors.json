@@ -1164,5 +1164,15 @@
   "fileshare.networkUnknown": "Qovluq paylaşımı burada yandırıla bilməz: marşrutlaşdırıcı tapılmadı, ona görə bu şəbəkəni sonra tanımaq olmaz.",
   "fileshare.placeShared": "Bu qovluq başqa kompüterlərə açıqdır (Parametrlər → Paylaşma). Paylaşılmayan bir qovluq seçin.",
   "fileshare.networkChanged": "Bu kompüter indi göstəriləndən başqa şəbəkədədir. Adına baxın və yenidən cəhd edin.",
-  "termconf.shared": "Terminalın konfiqurasiya faylı başqa kompüterlərə açıq olan qovluqda idi (Parametrlər → Paylaşma). Terminal standart yerdəki öz nüsxəsinə qayıtdı."
+  "termconf.shared": "Terminalın konfiqurasiya faylı başqa kompüterlərə açıq olan qovluqda idi (Parametrlər → Paylaşma). Terminal standart yerdəki öz nüsxəsinə qayıtdı.",
+  "backup.placeAway": "Diski qoşulmayıb",
+  "backup.diskNoId": "Bu diskin identifikatoru yoxdur, ona görə LordOS onu başqasından ayıra bilməz. Onu “Disklər” tətbiqində formatlayın və ya başqasını seçin",
+  "backup.sourceHasHome": "Ev qovluğunuz bunun içindədir və ya elə odur. Bunun üçün “Şəxsi” seçin",
+  "backup.sourceNotYours": "Sizin deyil: başqa adama və ya sistemə məxsusdur",
+  "backup.sourceNotLocal": "Bu kompüterin diskində deyil: şəbəkə və ya bulud qovluğudur",
+  "backup.sourceSystem": "LordOS ilə gələn sistem qovluğudur",
+  "backup.sourceInSafe": "Açıq seyfin içindədir. Seyf bütöv, bağlı halda nüsxələnir",
+  "backup.sourceIsBackup": "Ehtiyat nüsxələr qovluğudur",
+  "backup.sourceElsewhere": "Keçiddir və ya başqa yerdəki qovluğun digər adıdır. Əsl qovluğu seçin",
+  "backup.destNotYours": "Bu qovluq sizin deyil və ya başqaları ona yaza bilər. Həmin diskdə öz qovluğunuzu seçin"
 }

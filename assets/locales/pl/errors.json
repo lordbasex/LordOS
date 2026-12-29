@@ -1165,5 +1165,15 @@
   "fileshare.networkUnknown": "Tutaj nie można włączyć udostępniania folderów: nie znaleziono routera, więc później nie dałoby się rozpoznać tej sieci.",
   "fileshare.placeShared": "Ten folder jest otwarty dla innych komputerów (Ustawienia → Udostępnianie). Wybierz taki, który nie jest udostępniony.",
   "fileshare.networkChanged": "Ten komputer jest teraz w innej sieci niż pokazana. Sprawdź jej nazwę i spróbuj ponownie.",
-  "termconf.shared": "Plik konfiguracji Terminala był w folderze otwartym dla innych komputerów (Ustawienia → Udostępnianie). Terminal wrócił do własnej kopii w domyślnym miejscu."
+  "termconf.shared": "Plik konfiguracji Terminala był w folderze otwartym dla innych komputerów (Ustawienia → Udostępnianie). Terminal wrócił do własnej kopii w domyślnym miejscu.",
+  "backup.placeAway": "Dysk nie jest podłączony",
+  "backup.diskNoId": "Ten dysk nie ma identyfikatora, więc LordOS nie odróżniłby go od innego. Sformatuj go w aplikacji Dyski albo wybierz inny",
+  "backup.sourceHasHome": "Jest w nim twój katalog domowy albo to on sam. Do tego wybierz „Osobiste”",
+  "backup.sourceNotYours": "Nie należy do ciebie, tylko do innej osoby lub do systemu",
+  "backup.sourceNotLocal": "Nie jest na dysku tego komputera: to folder sieciowy lub w chmurze",
+  "backup.sourceSystem": "To folder systemowy, który jest już w LordOS",
+  "backup.sourceInSafe": "Jest w otwartym sejfie. Sejf kopiuje się w całości, zamknięty",
+  "backup.sourceIsBackup": "To folder z kopiami zapasowymi",
+  "backup.sourceElsewhere": "To dowiązanie albo inna nazwa folderu, który jest gdzie indziej. Wybierz oryginalny folder",
+  "backup.destNotYours": "Ten folder nie należy do ciebie albo mogą w nim pisać inne osoby. Wybierz własny folder na tym dysku"
 }

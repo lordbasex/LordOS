@@ -1164,5 +1164,15 @@
   "fileshare.networkUnknown": "Itt nem kapcsolható be a mappamegosztás: nem található útválasztó, így ezt a hálózatot később nem lehetne felismerni.",
   "fileshare.placeShared": "Ez a mappa nyitva áll más számítógépek előtt (Beállítások → Megosztás). Válasszon olyat, amely nincs megosztva.",
   "fileshare.networkChanged": "A számítógép most másik hálózaton van, nem a megjelenítetten. Nézze meg a nevét, és próbálja újra.",
-  "termconf.shared": "A Terminál konfigurációs fájlja olyan mappában volt, amely nyitva áll más számítógépek előtt (Beállítások → Megosztás). A Terminál visszatért a saját példányához, az alapértelmezett helyen."
+  "termconf.shared": "A Terminál konfigurációs fájlja olyan mappában volt, amely nyitva áll más számítógépek előtt (Beállítások → Megosztás). A Terminál visszatért a saját példányához, az alapértelmezett helyen.",
+  "backup.placeAway": "A lemeze nincs csatlakoztatva",
+  "backup.diskNoId": "Ennek a lemeznek nincs azonosítója, ezért a LordOS nem tudná megkülönböztetni egy másiktól. Formázza meg itt: Lemezek, vagy válasszon másikat",
+  "backup.sourceHasHome": "Benne van a saját mappája, vagy éppen az. Ehhez válassza ezt: Személyes",
+  "backup.sourceNotYours": "Nem az Öné: másik személyé vagy a rendszeré",
+  "backup.sourceNotLocal": "Nem ennek a számítógépnek a lemezén van: hálózati vagy felhőmappa",
+  "backup.sourceSystem": "Rendszermappa, amely a LordOS része",
+  "backup.sourceInSafe": "Egy nyitott széfben van. A széfről egészben, zárva készül mentés",
+  "backup.sourceIsBackup": "Biztonsági mentések mappája",
+  "backup.sourceElsewhere": "Hivatkozás, vagy egy máshol lévő mappa másik neve. Válassza az eredeti mappát",
+  "backup.destNotYours": "Ez a mappa nem az Öné, vagy mások is írhatnak bele. Válasszon egy saját mappát azon a lemezen"
 }

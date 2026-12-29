@@ -1163,5 +1163,15 @@
   "fileshare.networkUnknown": "Perkongsian folder tidak boleh dihidupkan di sini: tiada penghala ditemui, jadi rangkaian ini tidak dapat dikenali kemudian.",
   "fileshare.placeShared": "Folder itu terbuka kepada komputer lain (Tetapan → Perkongsian). Pilih yang tidak dikongsi.",
   "fileshare.networkChanged": "Komputer ini kini berada pada rangkaian lain, bukan yang ditunjukkan. Semak namanya dan cuba lagi.",
-  "termconf.shared": "Fail konfigurasi Terminal berada dalam folder yang terbuka kepada komputer lain (Tetapan → Perkongsian). Terminal telah kembali kepada salinannya sendiri, di tempat lalai."
+  "termconf.shared": "Fail konfigurasi Terminal berada dalam folder yang terbuka kepada komputer lain (Tetapan → Perkongsian). Terminal telah kembali kepada salinannya sendiri, di tempat lalai.",
+  "backup.placeAway": "Cakeranya tidak disambungkan",
+  "backup.diskNoId": "Cakera itu tiada pengecam, jadi LordOS tidak dapat membezakannya daripada yang lain. Formatkannya dalam Cakera, atau pilih yang lain",
+  "backup.sourceHasHome": "Folder rumah anda ada di dalamnya, atau inilah folder rumah anda. Untuk itu, pilih Peribadi",
+  "backup.sourceNotYours": "Bukan milik anda: milik orang lain atau sistem",
+  "backup.sourceNotLocal": "Tidak berada pada cakera komputer ini: ini folder rangkaian atau awan",
+  "backup.sourceSystem": "Ini folder sistem yang disertakan dengan LordOS",
+  "backup.sourceInSafe": "Berada di dalam peti besi yang terbuka. Peti besi disalin sepenuhnya, dalam keadaan tertutup",
+  "backup.sourceIsBackup": "Ini folder sandaran",
+  "backup.sourceElsewhere": "Ini pautan, atau nama lain bagi folder yang berada di tempat lain. Pilih folder asalnya",
+  "backup.destNotYours": "Folder itu bukan milik anda, atau orang lain boleh menulis di dalamnya. Pilih folder anda sendiri pada cakera itu"
 }

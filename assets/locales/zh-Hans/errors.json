@@ -1163,5 +1163,15 @@
   "fileshare.networkUnknown": "无法在此处开启文件夹共享：未找到路由器，因此以后无法识别此网络。",
   "fileshare.placeShared": "该文件夹已向其他电脑开放（设置 → 共享）。请选择一个未共享的文件夹。",
   "fileshare.networkChanged": "这台电脑现在所在的网络与显示的不同。请查看网络名称后重试。",
-  "termconf.shared": "“终端”的配置文件位于已向其他电脑开放的文件夹中（设置 → 共享）。“终端”已改回使用默认位置的自有副本。"
+  "termconf.shared": "“终端”的配置文件位于已向其他电脑开放的文件夹中（设置 → 共享）。“终端”已改回使用默认位置的自有副本。",
+  "backup.placeAway": "其磁盘未连接",
+  "backup.diskNoId": "该磁盘没有标识符，LordOS 无法将它与其他磁盘区分。请在“磁盘”中格式化，或选择其他磁盘",
+  "backup.sourceHasHome": "你的个人文件夹在它里面，或它就是你的个人文件夹。如需备份，请选择“个人”",
+  "backup.sourceNotYours": "它不属于你：属于其他人或系统",
+  "backup.sourceNotLocal": "它不在这台电脑的磁盘上：这是网络或云端文件夹",
+  "backup.sourceSystem": "这是 LordOS 自带的系统文件夹",
+  "backup.sourceInSafe": "它在一个已打开的保险箱中。保险箱会在关闭状态下整体复制",
+  "backup.sourceIsBackup": "这是备份文件夹",
+  "backup.sourceElsewhere": "这是链接，或位于别处的文件夹的另一个名称。请选择原文件夹",
+  "backup.destNotYours": "该文件夹不属于你，或其他人可以写入。请在该磁盘上选择你自己的文件夹"
 }

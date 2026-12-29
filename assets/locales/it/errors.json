@@ -1164,5 +1164,15 @@
   "fileshare.networkUnknown": "La condivisione cartelle non si può attivare qui: non è stato trovato alcun router, quindi in seguito questa rete non sarebbe riconoscibile.",
   "fileshare.placeShared": "Quella cartella è aperta ad altri computer (Impostazioni → Condivisione). Scegline una che non sia condivisa.",
   "fileshare.networkChanged": "Questo computer ora è su una rete diversa da quella mostrata. Controlla il nome e riprova.",
-  "termconf.shared": "Il file di configurazione del Terminale era in una cartella aperta ad altri computer (Impostazioni → Condivisione). Il Terminale è tornato alla propria copia, nella posizione predefinita."
+  "termconf.shared": "Il file di configurazione del Terminale era in una cartella aperta ad altri computer (Impostazioni → Condivisione). Il Terminale è tornato alla propria copia, nella posizione predefinita.",
+  "backup.placeAway": "Il suo disco non è collegato",
+  "backup.diskNoId": "Quel disco non ha un identificatore, quindi LordOS non potrebbe distinguerlo da un altro. Formattalo in Dischi, o scegline un altro",
+  "backup.sourceHasHome": "Contiene la tua cartella home, o è proprio quella. Per questo, scegli Personale",
+  "backup.sourceNotYours": "Non è tua: è di un’altra persona o del sistema",
+  "backup.sourceNotLocal": "Non è su un disco di questo computer: è una cartella di rete o del cloud",
+  "backup.sourceSystem": "È una cartella del sistema, già inclusa in LordOS",
+  "backup.sourceInSafe": "È dentro una cassaforte aperta. La cassaforte si copia intera, chiusa",
+  "backup.sourceIsBackup": "È una cartella di backup",
+  "backup.sourceElsewhere": "È un collegamento, o un altro nome di una cartella che si trova altrove. Scegli la cartella originale",
+  "backup.destNotYours": "Quella cartella non è tua, o altre persone possono scriverci. Scegli una tua cartella su quel disco"
 }

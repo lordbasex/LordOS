@@ -1164,5 +1164,15 @@
   "fileshare.networkUnknown": "Hindi ma-on dito ang pagbabahagi ng folder: walang nakitang router, kaya hindi na makikilala ang network na ito sa susunod.",
   "fileshare.placeShared": "Bukas ang folder na iyon sa ibang mga computer (Mga Setting → Pagbabahagi). Pumili ng hindi naka-share.",
   "fileshare.networkChanged": "Nasa ibang network na ang computer na ito, hindi sa ipinakita. Tingnan ang pangalan nito at subukan ulit.",
-  "termconf.shared": "Nasa folder na bukas sa ibang mga computer ang configuration file ng Terminal (Mga Setting → Pagbabahagi). Bumalik ang Terminal sa sarili nitong kopya, sa default na lugar."
+  "termconf.shared": "Nasa folder na bukas sa ibang mga computer ang configuration file ng Terminal (Mga Setting → Pagbabahagi). Bumalik ang Terminal sa sarili nitong kopya, sa default na lugar.",
+  "backup.placeAway": "Hindi nakakonekta ang disk nito",
+  "backup.diskNoId": "Walang pagkakakilanlan ang disk na iyon, kaya hindi ito makikilala ng LordOS sa iba. I-format ito sa Mga Disk, o pumili ng iba",
+  "backup.sourceHasHome": "Nasa loob nito ang home folder mo, o ito mismo iyon. Para doon, piliin ang Personal",
+  "backup.sourceNotYours": "Hindi ito sa iyo: sa ibang tao o sa system ito",
+  "backup.sourceNotLocal": "Wala ito sa disk ng computer na ito: folder ito sa network o sa cloud",
+  "backup.sourceSystem": "Folder ito ng system na kasama na sa LordOS",
+  "backup.sourceInSafe": "Nasa loob ito ng bukas na kaha. Kinokopya nang buo ang kaha, nang nakasara",
+  "backup.sourceIsBackup": "Folder ito ng mga backup",
+  "backup.sourceElsewhere": "Link ito, o ibang pangalan ng folder na nasa ibang lugar. Piliin ang orihinal na folder",
+  "backup.destNotYours": "Hindi sa iyo ang folder na iyon, o may ibang puwedeng magsulat doon. Pumili ng sarili mong folder sa disk na iyon"
 }
