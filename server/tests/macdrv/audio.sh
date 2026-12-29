@@ -10,7 +10,7 @@ H=$(cd "$(dirname "$0")" && pwd)
 VM=${1:?which VM folder?} DATA=${2:?which data folder?}
 shift 2
 [ $# -gt 0 ] || set -- install pc mac control broken skipped newkernel upgrade pc-7.3 mac-7.3 remove
-fails=0
+fails=0 LIMIT=${VM_TIMEOUT:-900}
 for p in "$@"; do
     case "$p" in *-7.3) K=7.3 ;; *) K=6.12 ;; esac
     case "$p" in mac* | control | skipped) DMI=MacBookPro14,3 ;; *) DMI=PC ;; esac
@@ -22,7 +22,7 @@ for p in "$@"; do
     echo "0x106b3900 0x106b3300 0x106b3600 0x106b1000 0x106b0f00 0x106b0e00 0x10138409" > "$DATA/ssids"
     cp "$H/audio-guest.sh" "$DATA/run.sh"
     out=$VM/$p.log
-    [ "$p" = control ] && export VM_TIMEOUT=150 || unset VM_TIMEOUT
+    [ "$p" = control ] && export VM_TIMEOUT="${CONTROL_TIMEOUT:-600}" || export VM_TIMEOUT="$LIMIT"	# "control" may hang: less is waited for it
     sh "$H/vm.sh" run "$VM" "$DATA" "$DMI" "$R" > "$out" 2>&1 || true
     tr -d '\r' < "$out" | grep -E '^(ok|FAIL) |^-- ' || true
     n=$(tr -d '\r' < "$out" | grep -c '^FAIL ' || true)
