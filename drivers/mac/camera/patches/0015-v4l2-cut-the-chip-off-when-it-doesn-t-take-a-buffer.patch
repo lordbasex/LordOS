@@ -1,0 +1,46 @@
+From: LordOS
+Subject: v4l2: cut the chip off when it doesn't take a buffer
+
+The buffer was given back to the program as if it had not been sent, but its message, with its address, stayed in the ring.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_v4l2.c | 18 +++++++++++++++++-
+ 1 file changed, 17 insertions(+), 1 deletion(-)
+
+diff --git a/fthd_v4l2.c b/fthd_v4l2.c
+index 350e6d2..cd25d26 100644
+--- a/fthd_v4l2.c
++++ b/fthd_v4l2.c
+@@ -207,6 +207,9 @@ static int fthd_send_h2t_buffer(struct fthd_private *dev_priv, struct h2t_buf_ct
+ 	u32 entry;
+ 	int ret;
+ 
++	if (dev_priv->dead)
++		return -EIO;
++
+ 	pr_debug("sending buffer %p size %ld, ctx %p\n", ctx->vb, sizeof(ctx->dma_desc_list), ctx);
+ 	FTHD_S2_MEMCPY_TOIO(ctx->dma_desc_obj->offset, &ctx->dma_desc_list, sizeof(ctx->dma_desc_list));
+ 	ret = fthd_channel_ringbuf_send(dev_priv, dev_priv->channel_buf_h2t,
+@@ -216,7 +219,20 @@ static int fthd_send_h2t_buffer(struct fthd_private *dev_priv, struct h2t_buf_ct
+ 		pr_err("%s: fthd_channel_ringbuf_send: %d\n", __FUNCTION__, ret);
+ 		return ret;
+ 	}
+-	return fthd_channel_wait_ready(dev_priv, dev_priv->channel_buf_h2t, entry, 2000);
++	if (!fthd_channel_wait_ready(dev_priv, dev_priv->channel_buf_h2t, entry, 2000))
++		return 0;
++
++	/*
++	 * It hasn't taken the message, but the message is still there: it may
++	 * take it at any time and write a picture in a buffer that has been
++	 * given back. The stream is over; the program gets EIO, and doesn't
++	 * wait for pictures that won't come.
++	 */
++	dev_err(&dev_priv->pdev->dev,
++		"the camera doesn't take buffers; it is cut off until the next start\n");
++	fthd_cut_off(dev_priv);
++	vb2_queue_error(&dev_priv->vb2_queue);
++	return -EIO;
+ }
+ 
+ static void fthd_buffer_queue(struct vb2_buffer *vb)

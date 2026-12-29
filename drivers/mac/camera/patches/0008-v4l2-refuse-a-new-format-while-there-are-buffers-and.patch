@@ -1,0 +1,83 @@
+From: LordOS
+Subject: v4l2: refuse a new format while there are buffers, and one lock for
+ every ioctl
+
+REQBUFS at 320x240, then S_FMT to 1280x720, then STREAMON: the chip wrote 1.8 MB for each buffer of 150 KB. What didn't fit
+went through the next slots of its page table: other buffers, or page 0 of the computer's memory for the slots not in use.
+Any program allowed to open the camera could do it.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_v4l2.c | 30 +++++++++++++++++-------------
+ 1 file changed, 17 insertions(+), 13 deletions(-)
+
+diff --git a/fthd_v4l2.c b/fthd_v4l2.c
+index 51851d3..4931b51 100644
+--- a/fthd_v4l2.c
++++ b/fthd_v4l2.c
+@@ -262,6 +262,13 @@ static int fthd_buffer_prepare(struct vb2_buffer *vb)
+ 
+ 	pr_debug("%p\n", vb);
+ 
++	if (vb2_plane_size(vb, 0) < dev_priv->fmt.fmt.sizeimage) {
++		dev_err_ratelimited(&dev_priv->pdev->dev,
++				    "buffer of %lu bytes for a picture of %u\n",
++				    vb2_plane_size(vb, 0), dev_priv->fmt.fmt.sizeimage);
++		return -EINVAL;
++	}
++
+ 	/* Its own context first, and a free one only if it has none: with both
+ 	 * in one search a buffer could get a second one, and the first one's
+ 	 * mapping was left behind when the memory was freed. */
+@@ -623,7 +630,10 @@ static int fthd_v4l2_ioctl_s_fmt_vid_cap(struct file *filp, void *priv,
+ 	if (fmt->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
+ 		return -EINVAL;
+ 
+-	/* FIXME: Check if hardware is busy */
++	/* The buffers were made for the format they were asked with. The chip
++	 * writes a whole picture of the current one, whatever fits. */
++	if (vb2_is_busy(&dev_priv->vb2_queue))
++		return -EBUSY;
+ 
+ 	ret = fthd_v4l2_adjust_format(dev_priv, &fmt->fmt.pix);
+ 	if (ret)
+@@ -680,7 +690,6 @@ static int fthd_v4l2_ioctl_s_parm(struct file *filp, void *priv,
+ 	struct fthd_private *dev_priv = video_drvdata(filp);
+ 	struct v4l2_fract *tpf = &parm->parm.capture.timeperframe;
+ 	u64 rate = FTHD_FRAME_RATE_MAX;
+-	int ret;
+ 
+ 	if (parm->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
+ 		return -EINVAL;
+@@ -689,18 +698,11 @@ static int fthd_v4l2_ioctl_s_parm(struct file *filp, void *priv,
+ 			       tpf->numerator);
+ 	rate = clamp_t(u64, rate, FTHD_FRAME_RATE_MIN, FTHD_FRAME_RATE_MAX);
+ 
+-	ret = mutex_lock_interruptible(&dev_priv->vb2_queue_lock);
+-	if (ret)
+-		return ret;
+ 	/* Rate commands take effect at channel start. Do not promise a live change. */
+-	if (vb2_is_streaming(&dev_priv->vb2_queue)) {
+-		ret = -EBUSY;
+-	} else {
+-		WRITE_ONCE(dev_priv->frame_rate, (u32)rate);
+-		ret = fthd_v4l2_ioctl_g_parm(filp, priv, parm);
+-	}
+-	mutex_unlock(&dev_priv->vb2_queue_lock);
+-	return ret;
++	if (vb2_is_streaming(&dev_priv->vb2_queue))
++		return -EBUSY;
++	WRITE_ONCE(dev_priv->frame_rate, (u32)rate);
++	return fthd_v4l2_ioctl_g_parm(filp, priv, parm);
+ }
+ 
+ /* Report the sensor area the scaler reads from. V4L2_SEL_TGT_CROP is left
+@@ -960,6 +962,8 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
+ 	vdev->fops = &fthd_vdev_fops;
+ 	vdev->ioctl_ops = &fthd_ioctl_ops;
+ 	vdev->queue = q;
++	/* The same lock for every ioctl: S_FMT must not run beside REQBUFS */
++	vdev->lock = &dev_priv->vb2_queue_lock;
+ 	vdev->release = video_device_release;
+ 	vdev->ctrl_handler = &dev_priv->v4l2_ctrl_handler;
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(5,4,0)

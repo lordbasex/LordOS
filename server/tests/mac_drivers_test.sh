@@ -107,4 +107,22 @@ else
     check "it needs nothing of hci_uart, which would load first" '! strings "$A/hci-bcm-mac.ko" | grep "^depends=" | grep -q hci_uart'
     check "a build that fails leaves an empty module and no error" '(cd "$A" && nice ./dkms-build.sh hci-bcm-mac 6.18.5+deb13-amd64 "$K") > "$T/log" 2>&1 && grep -q "lordos_stub=Y" "$A/hci-bcm-mac.ko"'
 fi
+
+echo "lordos-mac-camera, the module:"
+D=$(sh tools/iso/mkdeb-mac-camera.sh "$T"); rm -rf "$T/x"; dpkg-deb -R "$D" "$T/x"; A=$(echo "$T"/x/usr/src/lordos-mac-camera-*)
+U=$T/x/usr/lib/udev/rules.d/79-lordos-mac-camera.rules
+check "the list is the fifteen Macs with this camera" '[ "$(grep -oE "MAC\(\"[^\"]*\"" "$A/fthd_drv.c" | cut -d\" -f2 | tr "\n" " ")" = "MacBookAir6,1 MacBookAir6,2 MacBookAir7,1 MacBookAir7,2 MacBookPro11,1 MacBookPro11,2 MacBookPro11,3 MacBookPro11,4 MacBookPro11,5 MacBookPro12,1 MacBookPro13,1 MacBookPro14,1 MacBook8,1 MacBook9,1 MacBook10,1 " ]'
+check "the udev rule has the same list" '[ "$(grep -o "product_name}==\"[^\"]*" "$U")" = "product_name}==\"MacBookAir6,[12]|MacBookAir7,[12]|MacBookPro11,[1-5]|MacBookPro12,1|MacBookPro13,1|MacBookPro14,1|MacBook8,1|MacBook9,1|MacBook10,1" ]'
+check "and only with the camera's chip, on Apple's computers, with the file there" 'for w in "ATTR{vendor}!=\"0x14e4\"" "ATTR{device}!=\"0x1570\"" "ATTR{\[dmi/id\]sys_vendor}!=\"Apple Inc.\"" "TEST!=\"/lib/firmware/facetimehd/firmware.bin\""; do grep -q "^$w, GOTO=" "$U" || exit 1; done'
+if command -v udevadm >/dev/null; then check "udev accepts the rule" 'udevadm verify --resolve-names=never "$U" >/dev/null 2>&1'; fi
+check "nothing but that rule loads the module" '[ ! -e "$T/x/usr/lib/modprobe.d" ] && [ ! -e "$T/x/usr/lib/modules-load.d" ] && [ ! -e "$T/x/etc" ]'
+check "nothing of Apple's: no file but text, and none in the folder for firmware" '[ ! -e "$T/x/usr/lib/firmware" ] && [ ! -e "$T/x/lib" ] && [ -z "$(find "$T/x" -type f -size +0 -exec grep -LI . {} +)" ]'
+check "every patch says why" 'for p in drivers/mac/camera/patches/*.patch; do [ "$(sed -n "/^Subject:/,/^---$/p" "$p" | grep -vcE "^(Subject:|---|Signed-off-by:|)$|^ ")" -ge 2 ] || { echo "$p"; exit 1; }; done'
+if [ -n "$K" ] && command -v make >/dev/null; then
+    check "it compiles for $R" '(cd "$A" && nice ./build.sh "$R" "$K") > "$T/log" 2>&1 || { tail -20 "$T/log"; false; }'
+    check "without warnings" '! grep -q "warning:" "$T/log"'
+    check "it asks for no file by itself: initramfs would warn on every kernel" '! strings "$A/facetimehd-mac.ko" | grep -q "^firmware="'
+    mv "$A/fthd_hw.c" "$T/c"; echo "#error" > "$A/fthd_hw.c"
+    check "a build that fails leaves an empty module and no error" '(cd "$A" && nice ./dkms-build.sh facetimehd-mac "$R" "$K") > "$T/log" 2>&1 && grep -q "lordos_stub=Y" "$A/facetimehd-mac.ko"'
+fi
 [ "$fails" = 0 ] && echo "mac-drivers-test: all passed" || { echo "mac-drivers-test: $fails failed"; exit 1; }

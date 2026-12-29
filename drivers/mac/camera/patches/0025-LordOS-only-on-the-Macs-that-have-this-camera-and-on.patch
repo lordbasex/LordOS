@@ -1,0 +1,119 @@
+From: LordOS
+Subject: LordOS: only on the Macs that have this camera, and only when the
+ package's udev rule asks
+
+- The module checks the model itself, by exact name.
+- No MODULE_DEVICE_TABLE: with one, the kernel would load it for the PCI device alone, on any computer.
+- No debugfs: seventeen files through which root sends debugging commands to the firmware.
+- No MODULE_FIRMWARE: Apple's file is not in LordOS, and update-initramfs would warn about it on every kernel.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_drv.c | 60 +++++++++++++++++++++++++++++++++++-------------------
+ 1 file changed, 39 insertions(+), 21 deletions(-)
+
+diff --git a/fthd_drv.c b/fthd_drv.c
+index 7ff26ac..6542742 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -8,6 +8,7 @@
+  */
+ 
+ #include <linux/delay.h>
++#include <linux/dmi.h>
+ #include <linux/firmware.h>
+ #include <linux/kernel.h>
+ #include <linux/module.h>
+@@ -29,7 +30,6 @@
+ #include "fthd_ringbuf.h"
+ #include "fthd_buffer.h"
+ #include "fthd_v4l2.h"
+-#include "fthd_debugfs.h"
+ 
+ static void fthd_pci_release_mem(struct fthd_private *dev_priv)
+ {
+@@ -414,8 +414,6 @@ static void fthd_pci_remove(struct pci_dev *pdev)
+ 		return;
+ 	pci_set_drvdata(pdev, NULL);
+ 
+-	fthd_debugfs_exit(dev_priv);
+-
+ 	/*
+ 	 * Stops the stream, and every later call of a program that still has
+ 	 * the camera open gets ENODEV. Such a program keeps dev_priv until it
+@@ -520,6 +518,29 @@ static int fthd_firmware_start(struct fthd_private *dev_priv)
+ 
+ }
+ 
++/* The Macs whose camera is this chip. The udev rule of the package has the same list. */
++static const struct dmi_system_id fthd_macs[] = {
++#define MAC(model) { .matches = { DMI_MATCH(DMI_SYS_VENDOR, "Apple Inc."), \
++				  DMI_EXACT_MATCH(DMI_PRODUCT_NAME, model) } }
++	MAC("MacBookAir6,1"),
++	MAC("MacBookAir6,2"),
++	MAC("MacBookAir7,1"),
++	MAC("MacBookAir7,2"),
++	MAC("MacBookPro11,1"),
++	MAC("MacBookPro11,2"),
++	MAC("MacBookPro11,3"),
++	MAC("MacBookPro11,4"),
++	MAC("MacBookPro11,5"),
++	MAC("MacBookPro12,1"),
++	MAC("MacBookPro13,1"),
++	MAC("MacBookPro14,1"),
++	MAC("MacBook8,1"),
++	MAC("MacBook9,1"),
++	MAC("MacBook10,1"),
++	{ }
++#undef MAC
++};
++
+ static int fthd_pci_probe(struct pci_dev *pdev,
+ 			  const struct pci_device_id *entry)
+ {
+@@ -598,8 +619,6 @@ static int fthd_pci_probe(struct pci_dev *pdev,
+ 	release_firmware(dev_priv->fw);
+ 	dev_priv->fw = NULL;
+ 
+-	/* Only for looking inside: the camera works without it */
+-	fthd_debugfs_init(dev_priv);
+ 	return 0;
+ 
+ fail_firmware:
+@@ -654,21 +673,20 @@ static struct pci_driver fthd_pci_driver = {
+ #endif
+ };
+ 
+-module_pci_driver(fthd_pci_driver);
+-
+-MODULE_FIRMWARE(FTHD_FIRMWARE);
+-MODULE_FIRMWARE("facetimehd/1222_01XX.dat");
+-MODULE_FIRMWARE("facetimehd/1571_01XX.dat");
+-MODULE_FIRMWARE("facetimehd/1575_01XX.dat");
+-MODULE_FIRMWARE("facetimehd/1671_01XX.dat");
+-MODULE_FIRMWARE("facetimehd/1674_01XX.dat");
+-MODULE_FIRMWARE("facetimehd/1675_01XX.dat");
+-MODULE_FIRMWARE("facetimehd/1771_01XX.dat");
+-MODULE_FIRMWARE("facetimehd/1871_01XX.dat");
+-MODULE_FIRMWARE("facetimehd/1874_01XX.dat");
+-MODULE_FIRMWARE("facetimehd/8221_01XX.dat");
+-MODULE_FIRMWARE("facetimehd/9112_01XX.dat");
+-MODULE_DEVICE_TABLE(pci, fthd_pci_id_table);
++static int __init fthd_init(void)
++{
++	if (!dmi_check_system(fthd_macs))
++		return -ENODEV;
++	return pci_register_driver(&fthd_pci_driver);
++}
++module_init(fthd_init);
++
++static void __exit fthd_exit(void)
++{
++	pci_unregister_driver(&fthd_pci_driver);
++}
++module_exit(fthd_exit);
++
+ MODULE_AUTHOR("Patrik Jakobsson <patrik.r.jakobsson@gmail.com>");
+-MODULE_DESCRIPTION("FacetimeHD camera driver");
++MODULE_DESCRIPTION("FaceTime HD camera of Intel Macs, LordOS build");
+ MODULE_LICENSE("GPL");

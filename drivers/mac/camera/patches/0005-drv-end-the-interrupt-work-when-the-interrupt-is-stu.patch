@@ -1,0 +1,52 @@
+From: LordOS
+Subject: drv: end the interrupt work when the interrupt is stuck
+
+The outer loop's counter was also the inner loop's, so its limit of 500 was never reached: with an interrupt that can't be
+cleared, or a chip that is gone and reads as all ones, the work never ended. Had it been reached, free_irq() would have been
+called there and once more when the driver was removed.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_drv.c | 19 +++++++++++++------
+ 1 file changed, 13 insertions(+), 6 deletions(-)
+
+diff --git a/fthd_drv.c b/fthd_drv.c
+index cb90efa..ee7ecb1 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -223,10 +223,11 @@ static void fthd_irq_work(struct work_struct *work)
+ 	struct fthd_private *dev_priv = container_of(work, struct fthd_private, irq_work);
+ 	struct fw_channel *chan;
+ 
++	unsigned long end = jiffies + HZ;
+ 	u32 pending;
+-	int i = 0;
++	int i;
+ 
+-	while(i++ < 500) {
++	for (;;) {
+ 		spin_lock_irq(&dev_priv->io_lock);
+ 		pending = FTHD_ISP_REG_READ(ISP_IRQ_STATUS);
+ 		spin_unlock_irq(&dev_priv->io_lock);
+@@ -246,11 +247,17 @@ static void fthd_irq_work(struct work_struct *work)
+ 				continue;
+ 			fthd_handle_irq(dev_priv, chan);
+ 		}
+-	}
+ 
+-	if (i >= 500) {
+-		dev_err(&dev_priv->pdev->dev, "irq stuck, disabling\n");
+-		fthd_irq_uninstall(dev_priv);
++		/* The interrupt is asked for again as soon as it is cleared.
++		 * Mask it in the chip; removing the driver frees it. */
++		if (time_after(jiffies, end)) {
++			dev_err(&dev_priv->pdev->dev,
++				"the camera's interrupt is stuck, disabling it\n");
++			FTHD_ISP_REG_WRITE(0, ISP_IRQ_ENABLE);
++			pci_write_config_dword(dev_priv->pdev, 0x94, 0);
++			return;
++		}
++		cond_resched();
+ 	}
+ 	pci_write_config_dword(dev_priv->pdev, 0x94, 0x200);
+ }
