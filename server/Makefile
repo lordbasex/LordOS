@@ -772,7 +772,7 @@ build/gshort-test: tests/gshort_test.c src/ui/gshort.c src/ui/gshort.h src/wl/ke
 test: build/portal-cast-test
 build/portal-cast-test: tests/portal_cast_test.c tests/privbus.h src/ui/portal.c src/ui/portal.h src/ui/webask.h src/ui/gshort.c src/ui/gshort.h src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/cast/castsm.h src/fplend.h src/bgsave.c src/bgsave.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -Wl,--wrap=csm_insist_closed -Wl,--wrap=csm_insist_wait -o $@ tests/portal_cast_test.c src/ui/portal.c src/ui/gshort.c src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/bgsave.c -lpthread
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -Wl,--wrap=csm_insist_closed -Wl,--wrap=csm_insist_wait -Wl,--wrap=clock_gettime -o $@ tests/portal_cast_test.c src/ui/portal.c src/ui/gshort.c src/wl/keygrab.c src/vault/dbus.c src/hw/jbuf.c src/sec/json.c src/ui/portalcheck.c src/fsops.c src/cast/castsm.c src/bgsave.c -lpthread
 
 # the same requests with the real identity and permission (sec/launchid.c, sec/castperm.c) and real processes that ask
 test: build/portal-id-test

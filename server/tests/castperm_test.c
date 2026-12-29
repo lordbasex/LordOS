@@ -5,6 +5,7 @@
 #include "../src/sec/perms.h"
 #include "../src/pkg/status.h"
 
+#include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -55,6 +56,11 @@ static int run(const char *prog, const char *a, const char *b) {
     return pid;
 }
 static char out[128];
+static int lists_come(void) {               /* 0 while the thread reads: asked again */
+    int r = 0;
+    for (int i = 0; i < 2000 && !(r = castperm_ready()); i++) usleep(1000);
+    return r;
+}
 static int denied(const char *who, int sure, int pid) { return castperm_denied(who, sure, pid, out, sizeof out); }
 
 int main(void) {
@@ -64,6 +70,7 @@ int main(void) {
     snprintf(p, sizeof p, "%s/.config/lordos", home); mkdir(p, 0700);
     perm_init(home);
     lists(1);
+    CHECK(!launchid_own("chrome", "/usr/bin/sleep") && lists_come() == 1);         /* nothing is read by asking */
 
     /* ---- the names a decision is kept under ---- */
     CHECK(castperm_name_ok("desktop:google-chrome") && castperm_name_ok("flatpak:org.mozilla.firefox"));
@@ -143,11 +150,18 @@ int main(void) {
     memset(huge, 'x', sizeof huge); memcpy(huge, "desktop:", 8); huge[sizeof huge - 1] = 0;
     CHECK(castperm_set(huge, CASTPERM_DENY) == -1 && castperm_get(huge) == CASTPERM_ASK && castperm_set("", CASTPERM_DENY) == -1 && castperm_get("") == CASTPERM_ASK);
 
-    /* ---- the lists read ahead, on another thread: the same answers ---- */
+    /* ---- the lists changed: what only they can say isn't said, by this thread, until the other has read them ---- */
     CHECK(castperm_set("desktop:chrome", CASTPERM_DENY) == 0);
-    int ready = 0;
-    for (int i = 0; i < 2000 && !(ready = castperm_ready()); i++) usleep(1000);       /* 0 while the thread reads: asked again */
-    CHECK(ready == 1);
+    sleep(4);                                                                       /* past the moment a table is good for (status.c) */
+    snprintf(p, sizeof p, "%s/new.list", DPKG_INFO);
+    CHECK(close(open(p, O_CREAT | O_WRONLY | O_CLOEXEC, 0644)) == 0 && unlink(p) == 0);
+    CHECK(denied("", 0, other) == -1 && !out[0] && denied("desktop:alone", 0, tl) == -1);
+    CHECK(denied("desktop:chrome", 1, sl) == 1 && denied("desktop:chrome", 0, other) == 1);        /* its own name needs none */
+    CHECK(denied("", 0, 0) == 0 && denied("flatpak:org.x.Y", 1, other) == 0);        /* and nor does who isn't looked at by its file */
+    CHECK(!launchid_own("chrome", "/usr/bin/sleep"));
+    CHECK(denied("", 0, other) == -1);                                              /* asking read nothing */
+    CHECK(castperm_set("desktop:chrome", CASTPERM_ASK) == 0 && denied("", 0, other) == 0 && castperm_set("desktop:chrome", CASTPERM_DENY) == 0);
+    CHECK(lists_come() == 1);
     for (int i = 0; i < 50; i++) { CHECK(denied("", 0, other) && !denied("", 0, tl)); usleep(1000); }
     CHECK(castperm_set("desktop:chrome", CASTPERM_ASK) == 0);
 

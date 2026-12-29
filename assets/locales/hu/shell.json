@@ -287,7 +287,7 @@
   "cast.wholeTitle": "{app} látja a teljes képernyőjét",
   "cast.wholeBody": "Engedélyezte, hogy kérdés nélkül lássa.",
   "cast.manyTitle": "{app} folyton a képernyőjét kéri",
-  "cast.manyBody": "Háromszor megszakította. A LordOS egy percig nem kérdezi meg újra.",
+  "cast.manyBody": "A LordOS egy percig nem kérdezi meg újra.",
   "cast.bodyMany": "Válassza ki a megosztandó képernyőket és ablakokat. Az alkalmazás csak azokat látja, amíg le nem állítja a megosztást.",
   "cast.screens": "Képernyők",
   "cast.windows": "Nyitott ablakok",

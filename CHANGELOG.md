@@ -43,7 +43,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **"Don't allow" is kept, and said.** The program is refused from then on, also its screenshots, however it was started, and what it was sharing ends. A notice says why it can't share, with a button to change it.
     If the answer can't be written down, it holds until the session ends and that is said.
   - **Only you answer.** Someone connected from another computer sees the question and can't answer it, nor can an AI agent. With the session locked every request is refused. A program that insists after
-    three cancelled choosers in a minute waits a minute, and a notice says so. One that takes its own request away and asks again at once waits two seconds, without making the others wait.
+    three cancelled choosers in a minute waits a minute, and a notice says so. One that takes its own request away, or ends, and asks again waits two seconds, and a minute the third time, with the same notice, without making the others wait.
+    Two programs that ask at almost the same time are answered one after the other.
   - **Settings → Privacy, Screen Recording,** lists those programs: Choose each time, Without asking, or Don't allow.
   - **Without asking is yours to turn on.** It is off, the question never offers it, and Privacy says what it gives away before you allow it: "Google Chrome can see your whole screen without asking you." The program then sees the whole
     screen with no list, and a notice says so each time, with Stop sharing. It works with one monitor; with more, for a window, with someone connected from another computer or with an AI agent at work the list comes as always.

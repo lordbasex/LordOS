@@ -291,7 +291,7 @@
   "cast.wholeTitle": "{app} widzi cały Twój ekran",
   "cast.wholeBody": "Masz włączone zezwolenie bez pytania.",
   "cast.manyTitle": "{app} ciągle prosi o Twój ekran",
-  "cast.manyBody": "Anulowano trzy razy. Przez minutę LordOS nie zapyta ponownie.",
+  "cast.manyBody": "Przez minutę LordOS nie zapyta ponownie.",
   "cast.bodyMany": "Wybierz ekrany i okna do udostępnienia. Aplikacja widzi tylko je, dopóki nie przestaniesz udostępniać.",
   "cast.screens": "Ekrany",
   "cast.windows": "Otwarte okna",

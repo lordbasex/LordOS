@@ -46,8 +46,8 @@ const StPkg *status_find(const Status *s, const char *name, size_t n);
 /* The installed package that owns a launcher's .desktop file, from dpkg's file lists
  * (<info>/<package>[:<arch>].list, one absolute path per line; read-only). Only paths directly in
  * /usr/share/applications or /usr/local/share/applications are answered (the only ones Store →
- * Installed asks about; never a home folder). One pass over the lists keeps just the lines in those two
- * folders, cached until the info folder's modification time changes (dpkg replaces a .list by renaming
+ * Installed asks about; never a home folder). One pass over the lists keeps the lines in those two folders, and
+ * the whole list of each package that has one there (dpkg_brought), cached until the info folder's modification time changes (dpkg replaces a .list by renaming
  * it there); bounded: DPKG_OWNER_MAX_LISTS lists, DPKG_OWNER_MAX_ENTRIES entries, lines up to 4 KiB.
  * out gets the package name without its architecture. 0 if found, -1 otherwise. */
 #ifndef DPKG_INFO                /* (tests have their own) */
@@ -56,13 +56,13 @@ const StPkg *status_find(const Status *s, const char *name, size_t n);
 #define DPKG_OWNER_MAX_LISTS 50000
 #define DPKG_OWNER_MAX_ENTRIES 20000
 int dpkg_owner(const char *info, const char *path, char *out, size_t n);
-/* 1 when that installed package brought that file (its list, <info>/<pkg>[:<arch>].list, read now), 0 otherwise. path: as
- * the system resolves it (/usr/bin/x also for a list that still says /bin/x). */
+/* 1 when that installed package, one with a launcher (dpkg_owner's answer), brought that file, 0 otherwise. From the same
+ * lists in memory. path: as the system resolves it (/usr/bin/x also for a list that still says /bin/x). */
 int dpkg_brought(const char *info, const char *pkg, const char *path);
-/* On any thread: reads the lists now, for the dpkg_owner calls that follow (which then don't, unless they changed). 0, or -1
+/* On any thread: reads the lists now, for the dpkg_owner and dpkg_brought calls that follow (which then don't, unless they changed). 0, or -1
  * they can't be read. */
 int  dpkg_owner_warm(const char *info);
-/* On the interface's thread: 1 when dpkg_owner would answer now without reading the lists. */
+/* On the interface's thread: 1 when those would answer now without reading the lists. */
 int  dpkg_owner_ready(const char *info);
 
 /* dpkg's native architecture (amd64, arm64…), according to the machine. */

@@ -291,7 +291,7 @@
   "cast.wholeTitle": "{app} vă vede tot ecranul",
   "cast.wholeBody": "I-ați permis să îl vadă fără să vă întrebe.",
   "cast.manyTitle": "{app} insistă să vă vadă ecranul",
-  "cast.manyBody": "Ați anulat de trei ori. LordOS nu vă mai întreabă timp de un minut.",
+  "cast.manyBody": "LordOS nu vă mai întreabă timp de un minut.",
   "cast.bodyMany": "Alegeți ecranele și ferestrele de partajat. Aplicația vede doar acestea, până când opriți partajarea.",
   "cast.screens": "Ecrane",
   "cast.windows": "Ferestre deschise",

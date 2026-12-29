@@ -287,7 +287,7 @@
   "cast.wholeTitle": "{app} bütün ekranınızı görür",
   "cast.wholeBody": "Ona soruşmadan görməyə icazə vermisiniz.",
   "cast.manyTitle": "{app} ekranınızı təkrar-təkrar istəyir",
-  "cast.manyBody": "Üç dəfə ləğv etdiniz. LordOS bir dəqiqə ərzində yenidən soruşmayacaq.",
+  "cast.manyBody": "LordOS bir dəqiqə ərzində yenidən soruşmayacaq.",
   "cast.bodyMany": "Paylaşılacaq ekran və pəncərələri seçin. Paylaşmanı dayandırana qədər tətbiq yalnız onları görür.",
   "cast.screens": "Ekranlar",
   "cast.windows": "Açıq pəncərələr",

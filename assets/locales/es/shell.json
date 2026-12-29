@@ -287,7 +287,7 @@
   "cast.wholeTitle": "{app} ve toda tu pantalla",
   "cast.wholeBody": "Le permitiste verla sin preguntarte.",
   "cast.manyTitle": "{app} insiste en ver tu pantalla",
-  "cast.manyBody": "Cancelaste tres veces. LordOS no te vuelve a preguntar durante un minuto.",
+  "cast.manyBody": "LordOS no te vuelve a preguntar durante un minuto.",
   "cast.bodyMany": "Elegí las pantallas y las ventanas que vas a compartir. La app ve solo eso, hasta que dejes de compartir.",
   "cast.screens": "Pantallas",
   "cast.windows": "Ventanas",

@@ -283,7 +283,7 @@
   "cast.wholeTitle": "{app} melihat seluruh layar Anda",
   "cast.wholeBody": "Anda mengizinkannya melihat tanpa bertanya.",
   "cast.manyTitle": "{app} terus meminta layar Anda",
-  "cast.manyBody": "Anda membatalkan tiga kali. LordOS tidak akan bertanya lagi selama satu menit.",
+  "cast.manyBody": "LordOS tidak akan bertanya lagi selama satu menit.",
   "cast.bodyMany": "Pilih layar dan jendela yang ingin dibagikan. Aplikasi hanya melihat itu, sampai Anda berhenti berbagi.",
   "cast.screens": "Layar",
   "cast.windows": "Jendela terbuka",

@@ -136,6 +136,32 @@ int main(void) {
     CHECK(ended == 1 && !portal_session_away() && !hidden);     /* what was shared ended, and its token with it */
     CHECK(asks("a3", t));
     CHECK(api_now() == 0 && api_end == SW_LOCKED && !share_holder());          /* so did the API's, and it may ask again */
+    /* with a chooser on screen: one that doesn't come leaves it there to be answered, one that comes refuses it */
+    const CastSource mon = { .kind = CAST_SRC_MONITOR, .display = 51 };
+    for (int comes = 0; comes < 2; comes++) for (int shot = 0; shot < 2; shot++) {
+        s[0] = 0;
+        emits_cast = emits_shot = 0;
+        if (shot) shot_call("Screenshot"); else cast_start("a9", NULL, s);
+        CHECK(emits_cast + emits_shot == 1);
+        int id = json_id(), was = begun, had = captured;
+        ngot = 0;
+        mirror_session("{\"a\":\"vt\",\"n\":2}");
+        pump(100);
+        CHECK(!last_response());                                /* only asked for */
+        if (comes) {
+            say(RP_UNDISPLAY, -1);
+            pump(100);
+            Got *g = last_response();
+            CHECK(g && g->code == 2);
+        }
+        if (shot) portal_shot_chosen(id, &mon, NULL, "/home/x/a.png"); else portal_cast_chosen(id, &mon, 1);
+        CHECK(shot ? captured == had + !comes : begun == was + !comes);
+        if (shot && !comes) portal_shot_saved(id, 0, NULL);
+        if (comes) say(RP_DISPLAY, card);
+        if (s[0]) session_close(s);
+        pump(100);
+    }
+    hidden = 0;
     /* it does come: the monitor goes, and comes back with the person */
     mirror_session("{\"a\":\"vt\",\"n\":2}");
     say(RP_UNDISPLAY, -1);

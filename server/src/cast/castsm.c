@@ -30,8 +30,15 @@ CsSess *csm_find(CastSm *m, const char *sender, const char *path) {
 }
 
 CsSess *csm_choosing(CastSm *m) {
-    for (int i = 0; i < CSM_MAX; i++) if (m->s[i].st == CS_CHOOSING) return &m->s[i];
+    for (int i = 0; i < CSM_MAX; i++) if (m->s[i].st == CS_CHOOSING && !m->s[i].line) return &m->s[i];
     return NULL;
+}
+
+int csm_up(CastSm *m, CsSess *s) {
+    CsSess *o = csm_choosing(m);
+    if (s->st != CS_CHOOSING || (o && o != s)) return 0;
+    s->line = 0;
+    return 1;
 }
 
 int csm_create(CastSm *m, const char *sender, const char *token, CsSess **out) {
@@ -80,6 +87,7 @@ int csm_start(CastSm *m, CsSess *s, const char *req) {
     if (csm_choosing(m)) return CSM_E_BUSY;                  /* one question on screen at a time */
     snprintf(s->req, sizeof s->req, "%s", req);
     s->st = CS_CHOOSING;
+    s->line = 1;
     return CSM_OK;
 }
 
@@ -259,8 +267,7 @@ void csm_insist_closed(CsInsist *c, const char *who, double now) {
     csm_insist_cancel(c, who, now);
     int i = insist_find(c, who);
     if (i < 0) return;
-    if (c->o[i].until < now + CSM_CLOSED_MS) c->o[i].until = now + CSM_CLOSED_MS;
-    c->o[i].told = 1;
+    if (c->o[i].until < now + CSM_CLOSED_MS) { c->o[i].until = now + CSM_CLOSED_MS; c->o[i].told = 1; }     /* a moment, not worth a notice; the minute is said */
 }
 
 void csm_insist_picked(CsInsist *c, const char *who) { int i = who ? insist_find(c, who) : -1; if (i >= 0) insist_drop(c, i); }

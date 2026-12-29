@@ -283,7 +283,7 @@
   "cast.wholeTitle": "{app} đang xem toàn màn hình của bạn",
   "cast.wholeBody": "Bạn đã cho phép xem mà không cần hỏi.",
   "cast.manyTitle": "{app} liên tục yêu cầu màn hình của bạn",
-  "cast.manyBody": "Bạn đã hủy ba lần. LordOS sẽ không hỏi lại trong một phút.",
+  "cast.manyBody": "LordOS sẽ không hỏi lại trong một phút.",
   "cast.bodyMany": "Chọn các màn hình và cửa sổ để chia sẻ. Ứng dụng chỉ thấy những phần đó, cho đến khi bạn dừng chia sẻ.",
   "cast.screens": "Màn hình",
   "cast.windows": "Cửa sổ đang mở",

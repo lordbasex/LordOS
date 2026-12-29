@@ -341,7 +341,11 @@ work with its own review.
 - **Insisting:** one question at a time; after *Don't Allow* there are no more. After three choosers cancelled in a minute (screenshots count too) LordOS answers "cancelled" alone for
   a minute, and says so once. The count is each program's own; all the ones that can't be told apart share one: after three choosers of one of them are cancelled, another one has to wait that minute too, because LordOS can't tell that
   it is another. Only a cancel on the chooser counts there (the person's, a remote viewer's or an agent's), and choosing something starts it again. A program that takes its own request away
-  while the chooser is up doesn't add to that count, or it could shut the others out; it alone waits, 2 seconds, and a minute after the third time in a minute, with nothing said.
+  while the chooser is up, or leaves the bus with it, doesn't add to that count, or it could shut the others out; it alone waits, 2 seconds, and a minute after the third time in a minute, said with the same notice.
+- **In line:** the answer to who asks may need the packages' lists. A thread reads them (0.3 s at most on that PC); the thread that draws never does. Meanwhile the request waits, up to 15 seconds, and whoever
+  asks next waits behind it, first come, first served (four screenshots, and as many shares as there are sessions). Only once a chooser is on screen is a new request told that another app is asking. If the lists don't
+  come in those 15 seconds, what only they could say is taken for the worst: a program that starts with a script isn't told apart, and while some program has a *Don't Allow*, one that can't be told apart is refused.
+  A *Don't Allow* given without them ends that program's shares by its name at once, and those of an unknown program when the lists say it is the one, or when the 15 seconds are over.
 - **Names:** the name and the icon come from the system's entry of exactly the app LordOS started (a Flatpak's, from the entry it exports), never from the program, a window class, a
   similar id or an entry of the home folder.
 

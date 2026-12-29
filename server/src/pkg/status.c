@@ -268,11 +268,14 @@ int dpkg_running(const char *admin) {
 static const char *const OWN_DIRS[] = { "/usr/share/applications/", "/usr/local/share/applications/" };
 
 typedef struct { char *path; char pkg[128]; } OwnEnt;
+typedef struct { char *files; size_t len; char pkg[128]; } OwnPkg;    /* a package with a launcher: every path it brought, each with its NUL */
 typedef struct {
     char info[512];
     long long mtime;
     OwnEnt *e;
     int n;
+    OwnPkg *p;
+    int np;
     int loaded;
 } OwnTab;
 static OwnTab own;                      /* the interface's thread's */
@@ -297,21 +300,36 @@ static void own_free(OwnTab *o) {
     free(o->e);
     o->e = NULL;
     o->n = 0;
+    for (int i = 0; i < o->np; i++) free(o->p[i].files);
+    free(o->p);
+    o->p = NULL;
+    o->np = 0;
     o->loaded = 0;
 }
 
-/* One .list file: its lines in the two folders. 0 ok, -1 out of memory or the entry bound reached. */
+/* One .list file: its lines in the two folders, and all of them when it has one there. 0 ok, -1 out of memory or the entry bound reached. */
 static int own_read_list(OwnTab *o, const char *file, const char *pkg, int *cap) {
     FILE *f = fopen(file, "re");
     if (!f) return 0;
     char line[4096];
-    int skipping = 0, r = 0;
+    char *all = NULL;
+    size_t len = 0, room = 0;
+    int skipping = 0, r = 0, had = o->n;
     while (fgets(line, sizeof line, f)) {
         size_t l = strlen(line);
         int whole = l && line[l - 1] == '\n';
         if (skipping) { skipping = !whole; continue; }          /* the rest of a line too long to keep */
         if (!whole && !feof(f)) { skipping = 1; continue; }
         if (whole) line[--l] = 0;
+        if (len + l + 1 > room) {
+            size_t nr = (len + l + 1) * 2;
+            char *na = realloc(all, nr);
+            if (!na) { r = -1; break; }
+            all = na;
+            room = nr;
+        }
+        memcpy(all + len, line, l + 1);
+        len += l + 1;
         if (!own_path_ok(line)) continue;
         if (o->n >= DPKG_OWNER_MAX_ENTRIES) { r = -1; break; }
         if (o->n == *cap) {
@@ -328,6 +346,17 @@ static int own_read_list(OwnTab *o, const char *file, const char *pkg, int *cap)
         o->n++;
     }
     fclose(f);
+    if (!r && o->n > had) {
+        OwnPkg *np = realloc(o->p, sizeof *np * (size_t)(o->np + 1));
+        char *fit = np ? realloc(all, len) : NULL;
+        if (np) o->p = np;
+        if (fit) {
+            all = NULL;
+            o->p[o->np] = (OwnPkg){ .files = fit, .len = len };
+            snprintf(o->p[o->np++].pkg, sizeof o->p[0].pkg, "%s", pkg);
+        } else r = -1;
+    }
+    free(all);
     return r;
 }
 
@@ -385,7 +414,7 @@ int dpkg_owner_ready(const char *info) {
     time_t now = own_take();
     struct stat st;
     if (!info || !own.loaded || strcmp(own.info, info)) return 0;
-    if (now < keep_until) return 1;
+    if (now + 1 < keep_until) return 1;     /* and still in the second that follows, when dpkg_owner is asked */
     if (stat(info, &st) || own.mtime != st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec) return 0;
     keep_until = now + 3;                   /* what follows asks without reading, though dpkg starts now */
     return 1;
@@ -412,39 +441,14 @@ int dpkg_owner(const char *info, const char *path, char *out, size_t n) {
     return 0;
 }
 
-static int list_has(const char *file, const char *path) {
-    FILE *f = fopen(file, "re");
-    if (!f) return 0;
-    const char *old = !strncmp(path, "/usr/", 5) ? path + 4 : path;       /* before /bin became a link to /usr/bin */
-    char *line = NULL;
-    size_t cap = 0;
-    ssize_t l;
-    int yes = 0;
-    while (!yes && (l = getline(&line, &cap, f)) > 0) {
-        if (line[l - 1] == '\n') line[l - 1] = 0;
-        yes = !strcmp(line, path) || !strcmp(line, old);
-    }
-    free(line);
-    fclose(f);
-    return yes;
-}
-
 int dpkg_brought(const char *info, const char *pkg, const char *path) {
-    if (!info || !pkg || !path || path[0] != '/' || !path[1] || !deb_valid_name(pkg, strlen(pkg))) return 0;
-    char file[1024];
-    if (snprintf(file, sizeof file, "%s/%s.list", info, pkg) >= (int)sizeof file) return 0;
-    if (!access(file, F_OK)) return list_has(file, path);
-    /* one that can be installed for several architectures has it in its name */
-    DIR *d = opendir(info);
-    if (!d) return 0;
-    struct dirent *de;
-    size_t n = strlen(pkg);
-    int yes = 0;
-    while (!yes && (de = readdir(d))) {
-        size_t l = strlen(de->d_name);
-        if (l < n + 6 || strncmp(de->d_name, pkg, n) || de->d_name[n] != ':' || strcmp(de->d_name + l - 5, ".list")) continue;
-        if (snprintf(file, sizeof file, "%s/%s", info, de->d_name) < (int)sizeof file) yes = list_has(file, path);
+    if (!info || !pkg || !path || path[0] != '/' || !path[1] || own_load(info)) return 0;
+    const char *old = !strncmp(path, "/usr/", 5) ? path + 4 : path;       /* before /bin became a link to /usr/bin */
+    for (int i = 0; i < own.np; i++) {      /* more than one when it is installed for several architectures */
+        const OwnPkg *p = &own.p[i];
+        if (strcmp(p->pkg, pkg)) continue;
+        for (size_t at = 0; at < p->len; at += strlen(p->files + at) + 1)
+            if (!strcmp(p->files + at, path) || !strcmp(p->files + at, old)) return 1;
     }
-    closedir(d);
-    return yes;
+    return 0;
 }

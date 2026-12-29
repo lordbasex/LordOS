@@ -283,7 +283,7 @@
   "cast.wholeTitle": "{app} が画面全体を見ています",
   "cast.wholeBody": "確認なしで見ることを許可しています。",
   "cast.manyTitle": "{app} が画面を繰り返し求めています",
-  "cast.manyBody": "3回キャンセルしました。LordOS は1分間、再び尋ねません。",
+  "cast.manyBody": "LordOS は1分間、再び尋ねません。",
   "cast.bodyMany": "共有する画面とウインドウを選んでください。共有を停止するまで、アプリにはそれだけが見えます。",
   "cast.screens": "画面",
   "cast.windows": "開いているウインドウ",

@@ -40,7 +40,8 @@ int main(void) {
     CHECK(csm_may_remote(s) == 0);
     CHECK(csm_select(&m, s, 0, 0, 0, 0) == CSM_OK && s->types == CSM_TYPE_MONITOR && s->cursor == CSM_CURSOR_HIDDEN);
     CHECK(csm_select(&m, s, CSM_TYPE_WINDOW, 0, 0, 0) == CSM_E_STATE);      /* once */
-    CHECK(csm_start(&m, s, REQ) == CSM_OK && s->st == CS_CHOOSING && csm_choosing(&m) == s);
+    CHECK(csm_start(&m, s, REQ) == CSM_OK && s->st == CS_CHOOSING && !csm_choosing(&m));    /* in line */
+    CHECK(csm_up(&m, s) && csm_choosing(&m) == s && csm_up(&m, s));
     CHECK(csm_start(&m, s, REQ) == CSM_E_STATE);
     uint32_t mon = CSM_TYPE_MONITOR, win = CSM_TYPE_WINDOW, two[2] = { CSM_TYPE_MONITOR, CSM_TYPE_MONITOR };
     CHECK(csm_chosen(&m, s, &win, 1) == CSM_E_ARGS && s->st == CS_CHOOSING);  /* a window when only monitors were asked */
@@ -65,7 +66,10 @@ int main(void) {
     CHECK(csm_start(&m, o, "/r/2") == CSM_OK);
     CsSess *x = made(&m, OTHER, "s1");
     CHECK(x && csm_select(&m, x, 0, 0, 0, 0) == CSM_OK);
-    CHECK(csm_start(&m, x, "/r/3") == CSM_E_BUSY);          /* one chooser on screen at a time */
+    CHECK(csm_up(&m, o) && csm_start(&m, x, "/r/3") == CSM_E_BUSY);         /* one chooser on screen at a time */
+    CHECK(csm_chosen(&m, o, NULL, 0) == CSM_OK && !csm_up(&m, o) && csm_start(&m, o, "/r/2") == CSM_OK);
+    CHECK(csm_start(&m, x, "/r/3") == CSM_OK && csm_up(&m, x) && !csm_up(&m, o) && csm_choosing(&m) == x);  /* both in line: one goes up, the other stays */
+    CHECK(csm_chosen(&m, x, NULL, 0) == CSM_OK && csm_up(&m, o));
     CHECK(csm_chosen(&m, o, NULL, 0) == CSM_OK && o->st == CS_SELECTED && !o->req[0] && !csm_choosing(&m));
     CHECK(csm_start(&m, x, "/r/3") == CSM_OK);
     uint32_t both[2] = { CSM_TYPE_WINDOW, CSM_TYPE_MONITOR };
@@ -276,13 +280,13 @@ int main(void) {
     char nm[16];
     for (int i = 0; i < 100; i++) { snprintf(nm, sizeof nm, "x%d", i); csm_insist_cancel(&in, nm, 20); }
     CHECK(in.n == CSM_INSIST_MAX && csm_insist_wait(&in, "held", 30, &tell));   /* many others don't free one that waits */
-    /* one that takes its own chooser away: a moment, a minute the third time, never said, and nobody without a name */
+    /* one that takes its own chooser away: a moment, and with nothing said; a minute the third time, said once; and nobody without a name */
     memset(&in, 0, sizeof in);
     csm_insist_closed(&in, "pid:7", 1000);
     CHECK(csm_insist_wait(&in, "pid:7", 1001, &tell) && !tell && csm_insist_wait(&in, "pid:7", 999 + CSM_CLOSED_MS, &tell) && !tell);
     CHECK(!csm_insist_wait(&in, "pid:7", 1000 + CSM_CLOSED_MS, &tell) && !csm_insist_wait(&in, "pid:8", 1001, &tell));
     csm_insist_closed(&in, "pid:7", 10000); csm_insist_closed(&in, "pid:7", 20000);
-    CHECK(csm_insist_wait(&in, "pid:7", 19999 + CSM_INSIST_MS, &tell) && !tell && !csm_insist_wait(&in, "pid:7", 20000 + CSM_INSIST_MS, &tell));
+    CHECK(csm_insist_wait(&in, "pid:7", 20001, &tell) && tell && csm_insist_wait(&in, "pid:7", 19999 + CSM_INSIST_MS, &tell) && !tell && !csm_insist_wait(&in, "pid:7", 20000 + CSM_INSIST_MS, &tell));
     csm_insist_closed(&in, "", 1); csm_insist_closed(&in, NULL, 1);
     CHECK(!csm_insist_wait(&in, "", 2, &tell));
     csm_insist_cancel(&in, NULL, 30); csm_insist_picked(&in, NULL);

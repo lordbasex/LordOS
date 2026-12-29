@@ -287,7 +287,7 @@
   "cast.wholeTitle": "{app} ziet je hele scherm",
   "cast.wholeBody": "Je hebt toegestaan dat het dit ziet zonder te vragen.",
   "cast.manyTitle": "{app} blijft om je scherm vragen",
-  "cast.manyBody": "Je hebt drie keer geannuleerd. LordOS vraagt het een minuut lang niet meer.",
+  "cast.manyBody": "LordOS vraagt het een minuut lang niet meer.",
   "cast.bodyMany": "Kies de schermen en vensters om te delen. De app ziet alleen die, tot je stopt met delen.",
   "cast.screens": "Schermen",
   "cast.windows": "Open vensters",

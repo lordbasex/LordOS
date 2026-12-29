@@ -287,7 +287,7 @@
   "cast.wholeTitle": "{app} ser hela din skärm",
   "cast.wholeBody": "Du har tillåtit det utan att bli tillfrågad.",
   "cast.manyTitle": "{app} fortsätter att be om din skärm",
-  "cast.manyBody": "Du avbröt tre gånger. LordOS frågar inte igen på en minut.",
+  "cast.manyBody": "LordOS frågar inte igen på en minut.",
   "cast.bodyMany": "Välj skärmarna och fönstren att dela. Appen ser bara dem, tills du slutar dela.",
   "cast.screens": "Skärmar",
   "cast.windows": "Öppna fönster",

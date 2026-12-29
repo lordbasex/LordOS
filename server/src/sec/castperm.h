@@ -28,13 +28,14 @@ int  castperm_whole(const char *who);
 int  castperm_whole_set(const char *who, int on);
 /* Which package brought what, that the calls above and launchid_of may need (a start script, a program not told apart while
  * some app is refused: castperm_any_no). Reading it is up to a second of a busy disk, so a thread does it, and only when
- * it changed: 1 it is in hand (or can't be had), 0 it is being read: ask again in a moment (ui/portal.c waits, portal_tick). */
+ * it changed: 1 it is in hand (or can't be had), 0 it is being read: ask again in a moment (ui/portal.c waits, portal_tick).
+ * Asked without it, the calls above don't read it: a start script's program isn't told apart, and castperm_denied says -1. */
 int  castperm_ready(void);
 int  castperm_any_no(void);
 /* Refused by the person. who: the name known ("" none); sure: castperm_tell said it. 1 and the refused app in out (for the
  * notice), or 0. A no goes further than the name: with sure, every entry that starts the same program (Chrome's package
  * brings two); without it, whatever name the process has, by the file it runs: the refused app's own program, or one its
- * Debian package brought. */
+ * Debian package brought. -1: only the packages' lists could say so, and they aren't in hand (castperm_ready). */
 int  castperm_denied(const char *who, int sure, int pid, char *out, size_t n);
 
 #endif
