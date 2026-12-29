@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <poll.h>
 #include <pthread.h>
 #include <pwd.h>
 #include <signal.h>
@@ -560,7 +561,9 @@ int vc_app_request(const char *json, int *fds, int nfds) { return ctl(json, fds,
  * socket for its own file and the turn; no bus, and nothing of the session. What it says is about its own vault, and a file made to
  * do harm may be what it has open: its reader takes two events, "unlocked" and "locked", and nothing else gets to lord-server, to the
  * interface, to Mail nor to the safes. Passwords talks to it over a channel of its own (vc_attach_app_of). */
-typedef struct { unsigned no, held[4]; int sock, open; pid_t pid; double at; } Other;      /* no 0: a free place; held: Passwords' channels to it */
+typedef struct { unsigned no, held[4]; int sock, open, reading; pid_t pid; double at; } Other;      /* no 0: a free place; held: Passwords' channels to it */
+/* with mu held: it has said something that isn't known yet (reading: its thread is at it). It may be that it is open: Passwords hears that from it first */
+static int says(const Other *o) { struct pollfd p = { o->sock, POLLIN, 0 }; return o->reading || poll(&p, 1, 0) != 0; }
 static int looked_at(const Other *o) { return o->held[0] || o->held[1] || o->held[2] || o->held[3]; }
 static Other others[VC_OPEN_MAX - 1];
 void vc_set_vaults_hook(void (*fn)(void)) { vaults_hook = fn; vplace_set_list(fn); }
@@ -568,7 +571,8 @@ static void vaults_changed(void) { if (vaults_hook) vaults_hook(); }
 static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
 static Other *other_of(unsigned no) { for (int i = 0; no && i < VC_OPEN_MAX - 1; i++) if (others[i].no == no) return &others[i]; return NULL; }
 /* with mu held: it ends by itself when its channel closes, locking what it has. Its place is free from now on */
-static void other_end(Other *o) { shutdown(o->sock, SHUT_RDWR); o->no = 0; o->open = 0; }
+static void other_end(Other *o) { shutdown(o->sock, SHUT_RDWR); o->no = 0; o->open = o->reading = 0; }
+static void other_reads(unsigned no, int s, int on) { pthread_mutex_lock(&mu); Other *o = other_of(no); if (o && o->sock == s) o->reading = on; pthread_mutex_unlock(&mu); }
 
 typedef struct { int s; unsigned no; pid_t pid; } OtherArg;
 static void *other_loop(void *arg) {
@@ -576,15 +580,18 @@ static void *other_loop(void *arg) {
     free(arg);
     for (;;) {
         VMsg m;
+        struct pollfd p = { a.s, POLLIN, 0 };
+        if (poll(&p, 1, -1) < 0 && errno == EINTR) continue;
+        other_reads(a.no, a.s, 1);
         if (vw_recv(a.s, &m, &vw_malloc)) break;
         for (int i = 0; i < m.nfds; i++) close(m.fds[i]);
         int un = m.kind == VW_EVT && m.json && !strcmp(m.json, "{\"ev\":\"unlocked\",\"v\":\"main\"}"), lk = m.kind == VW_EVT && m.json && !strcmp(m.json, "{\"ev\":\"locked\",\"v\":\"main\"}");
         if (m.json) explicit_bzero(m.json, m.len);
         free(m.json);
-        if (!un && !lk) continue;
+        if (!un && !lk) { other_reads(a.no, a.s, 0); continue; }
         pthread_mutex_lock(&mu);
         Other *o = other_of(a.no);
-        if (o && o->sock == a.s) { o->open = un; if (lk && !looked_at(o)) other_end(o); }
+        if (o && o->sock == a.s) { o->open = un; o->reading = 0; if (lk && !looked_at(o)) other_end(o); }
         pthread_mutex_unlock(&mu);
         if (un) vplace_used(a.no);
         vaults_changed();
@@ -608,7 +615,7 @@ static int other_start(unsigned no) {
     Other *o = NULL, *idle = NULL;
     for (int i = 0; i < VC_OPEN_MAX - 1; i++) {
         if (!others[i].no) o = &others[i];
-        else if (!others[i].open && (!idle || others[i].at < idle->at)) idle = &others[i];
+        else if (!others[i].open && !says(&others[i]) && (!idle || others[i].at < idle->at)) idle = &others[i];
     }
     if (!o && idle) { other_end(idle); o = idle; }       /* one that is locked makes room */
     pthread_mutex_unlock(&mu);

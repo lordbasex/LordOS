@@ -724,7 +724,9 @@ static void base_put(Kd *k, Base *b) {
 }
 static void kd_free(Kd *k) {
     if (!k) return;
+    kdbx_hurry++;                                        /* its turn isn't waited for */
     ready_join(k);
+    kdbx_hurry--;
     k->d.ready = NULL;
     kdbxw_free(&k->d);
     ksnap_free(&k->base);

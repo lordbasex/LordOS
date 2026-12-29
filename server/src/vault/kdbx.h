@@ -68,6 +68,7 @@ typedef struct {
 int  kdbx_composite(const char *password, const uint8_t *keyfile, size_t kflen, uint8_t comp[32], char *err, size_t errn);
 /* around each one, on (1) and off (0), when set: lord-vault waits for its turn there (vault.c kdf_turn) */
 extern void (*kdbx_turn)(int on);
+extern _Atomic int kdbx_hurry;          /* the vault is being closed: a derivation made ahead (kdbxw_ready), the only one there can be then, isn't begun */
 int  kdbx_transform(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32], uint8_t out[32], char *err, size_t errn);
 /* known: what the KDF gives for this very file, when the caller has it (a file it has just written); NULL runs the KDF. */
 int  kdbx_read_raw(const uint8_t *d, size_t len, const uint8_t comp[32], const uint8_t *known, KdbxRaw *r, char *err, size_t errn);

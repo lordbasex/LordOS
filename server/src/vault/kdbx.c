@@ -921,11 +921,12 @@ int kdbx_composite(const char *password, const uint8_t *keyfile, size_t kflen, u
 }
 
 void (*kdbx_turn)(int on);
+_Atomic int kdbx_hurry;
 int kdbx_transform(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32], uint8_t out[32], char *err, size_t errn) {
     ImpList l;
     memset(&l, 0, sizeof l);
     if (kdbx_turn) kdbx_turn(1);
-    int r = transform_v4(kdf, kdflen, comp, out, &l);
+    int r = kdbx_hurry ? fail(&l, "cancelled") : transform_v4(kdf, kdflen, comp, out, &l);
     if (kdbx_turn) kdbx_turn(0);
     return give_err(r, &l, err, errn);
 }
