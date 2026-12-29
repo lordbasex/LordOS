@@ -107,7 +107,7 @@ static int generic_font(int k, int bold, int wait) {
     if (ngeneric[bold] < 0) {
         if (!wait && !fonts_ready()) return -1;
         ngeneric[bold] = 0;
-        static const char *const fams[] = { "Noto Sans", "DejaVu Sans", "Noto Sans Symbols", "Noto Sans Symbols 2", "Noto Sans Math", "FreeSerif" };
+        static const char *const fams[] = { "Noto Sans", "DejaVu Sans", "Noto Sans Symbols", "Noto Sans Math", "FreeSerif" };
         for (size_t i = 0; i < sizeof fams / sizeof *fams; i++) {
             int f = load_family(fams[i], bold);
             if (f >= 0) generic[bold][ngeneric[bold]++] = f;
@@ -124,6 +124,19 @@ static int emoji_font(int wait) {
     }
     return color_font;
 }
+
+/* The second part of Noto's symbols: Debian 13 calls it "Noto Sans Symbols2", others "Noto Sans Symbols 2". Asked last, for what would be an empty box:
+ * it also has many characters that the emoji font draws in colour. */
+static int symbols_font(int wait) {
+    static int font = -2;
+    if (font == -2) {
+        if (!wait && !fonts_ready()) return -1;
+        font = load_family("Noto Sans Symbols2", 0);
+        if (font < 0) font = load_family("Noto Sans Symbols 2", 0);
+    }
+    return font;
+}
+int text_last_fallback(uint32_t cp) { int f = symbols_font(1); return f >= 0 && text_font_has(f, cp) ? f : -1; }
 
 static int mono_cjk[2] = { -2, -2 };
 
@@ -168,6 +181,8 @@ static int font_for_cp(uint32_t cp, uint32_t next, int sc, int primary, int bold
     for (int k = 0; (f = generic_font(k, bold, 0)) >= 0; k++) if (text_font_has(f, cp)) return f;
     int e = emoji_font(0);
     if (e >= 0 && text_font_has(e, cp)) return e;
+    e = symbols_font(0);
+    if (e >= 0 && text_font_has(e, cp)) return e;
     return primary;
 }
 
@@ -201,7 +216,7 @@ int text_covered(const char *s) {
         any = 1;
         if (text_font_has(0, cp) || text_script_fallback(cp, 0) >= 0) continue;
         int e = emoji_font(1);
-        if (e < 0 || !text_font_has(e, cp)) return 0;
+        if ((e < 0 || !text_font_has(e, cp)) && text_last_fallback(cp) < 0) return 0;
     }
     return any;
 }

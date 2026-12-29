@@ -36,6 +36,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Some 1,350 symbols that were an empty box are drawn**, in LordOS's apps and in the Terminal: LordOS asked for the second part of Noto's symbols as "Noto Sans Symbols 2" and Debian 13 calls it "Noto Sans Symbols2", so
+  that font was installed and never used. Without the DejaVu fonts it was some 2,200, some of LordOS's own icons among them. It is asked last, so what was drawn before is drawn as it was, in colour too. And up to 256 fonts
+  are used at a time, not 64: with text in more than some sixty scripts on screen, those that came last were boxes (`build/symbols-font-test`).
 - **半角/全角 on a Japanese keyboard switches the input source (#675)**, as ⌃⌥Space does, over LordOS's apps and Linux ones, with two
   or more input sources. Not tried on a real Japanese keyboard yet.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's

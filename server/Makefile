@@ -1118,6 +1118,10 @@ test: build/engine-test
 test: build/term-damage-test
 build/term-damage-test: tests/term_damage_test.c $(ENGINE_SRC) src/term/term.c src/term/term_paint.c src/term/hold.c src/term/pty.c src/term/pastefilter.c src/term/tcapture.c src/term/tsecret.c src/sec/cgroup.c build/obj/term/vt.o build/obj/ui/stb.o $(HDR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/term_damage_test.c $(ENGINE_SRC) src/term/term.c src/term/term_paint.c src/term/hold.c src/term/pty.c src/term/pastefilter.c src/term/tcapture.c src/term/tsecret.c src/sec/cgroup.c build/obj/term/vt.o build/obj/ui/stb.o -lm -lpthread
+# what the second part of Noto's symbols draws, and that nothing changes without it (fonts_pick is wrapped to hide fonts)
+test: build/symbols-font-test
+build/symbols-font-test: tests/symbols_font_test.c src/ui/textlayout.c src/term/term_paint.c $(filter-out src/ui/textlayout.c,$(ENGINE_SRC)) src/term/term.c src/term/hold.c src/term/pty.c src/term/pastefilter.c src/term/tcapture.c src/term/tsecret.c src/sec/cgroup.c build/obj/term/vt.o build/obj/ui/stb.o $(HDR)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -Wl,--wrap=fonts_pick -o $@ tests/symbols_font_test.c $(filter-out src/ui/textlayout.c,$(ENGINE_SRC)) src/term/term.c src/term/hold.c src/term/pty.c src/term/pastefilter.c src/term/tcapture.c src/term/tsecret.c src/sec/cgroup.c build/obj/term/vt.o build/obj/ui/stb.o -lm -lpthread
 build/engine-test: tests/engine_test.c $(ENGINE_SRC) src/hands/handscur.c src/outputs.c src/bench/lbinput.c src/media/mviews.c build/obj/ui/stb.o $(HDR) tests/drag_golden_cpu.txt tests/drag_golden_gpu.txt
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/engine_test.c $(ENGINE_SRC) src/hands/handscur.c src/outputs.c src/bench/lbinput.c src/media/mviews.c build/obj/ui/stb.o -lm -lpthread
 	./$@ || { rm -f $@; exit 1; }
