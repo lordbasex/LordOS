@@ -44,6 +44,6 @@
     step('the Store says it too', await until(() => [...P.texts.values()].some((s) => s.includes('2026-01-03 10:12'))));
     await sleep(800);
     await shot('store');
-    log('end');
+    log('done');
   })();
 })();
