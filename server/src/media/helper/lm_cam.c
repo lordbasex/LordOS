@@ -202,10 +202,14 @@ LmCam *lm_cam_open_fps(int dev, int want_w, int want_h, int fps, const char **co
 void lm_cam_size(const LmCam *c, int *w, int *h, uint32_t *pixfmt) { *w = c->W; *h = c->H; if (pixfmt) *pixfmt = c->pixfmt; }
 const char *lm_cam_card(const LmCam *c) { return c->card; }
 
-/* One picture, after POLLIN: 1 decoded into frame, 0 none this time, -1 the device went away (unplugged) */
+/* A DQBUF that failed: 0 no picture this time, -1 there won't be any more. ENODEV is a camera that was unplugged or that a
+ * PCI driver took away for sleep; EIO is one whose driver gave it up. Both make poll() return at once, for ever. */
+static int gone(void) { return errno == EAGAIN || errno == EINTR ? 0 : -1; }
+
+/* One picture, after POLLIN: 1 decoded into frame, 0 none this time, -1 the device went away */
 int lm_cam_read(LmCam *c, AVFrame *frame) {
     struct v4l2_buffer b = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE, .memory = V4L2_MEMORY_MMAP };
-    if (xioctl(c->dev, VIDIOC_DQBUF, &b)) return errno == ENODEV ? -1 : 0;
+    if (xioctl(c->dev, VIDIOC_DQBUF, &b)) return gone();
     int got = 0;
     if (b.index < (unsigned)c->nb && c->bufs[b.index].p && b.bytesused > 0) {
         av_frame_unref(frame);
@@ -237,7 +241,7 @@ int lm_cam_read(LmCam *c, AVFrame *frame) {
 
 int lm_cam_read_raw(LmCam *c, void (*out)(void *arg, const uint8_t *p, size_t n), void *arg) {
     struct v4l2_buffer b = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE, .memory = V4L2_MEMORY_MMAP };
-    if (xioctl(c->dev, VIDIOC_DQBUF, &b)) return errno == ENODEV ? -1 : 0;
+    if (xioctl(c->dev, VIDIOC_DQBUF, &b)) return gone();
     int got = b.index < (unsigned)c->nb && c->bufs[b.index].p && b.bytesused > 0 && b.bytesused <= c->bufs[b.index].len &&
               !(b.flags & V4L2_BUF_FLAG_ERROR);
     if (got) out(arg, c->bufs[b.index].p, b.bytesused);
@@ -333,9 +337,14 @@ void lm_camera(const char *params, int dev, int render) {
 #ifdef LM_STUDIO
         stcam_tick();
 #endif
-        if (!(pf[1].revents & POLLIN)) continue;
+        if (!(pf[1].revents & (POLLIN | POLLERR | POLLHUP))) continue;
         int got = lm_cam_read(cam, frame);
-        if (got < 0) { LM_LOG("camera: the device went away"); break; }
+        if (got < 0) {
+            LM_LOG("camera: the device went away");
+            lm_error("camera.failed");
+            mp_sendv(LM_SOCK, MM_STATE, 0, MS_FAILED, 0, 0, 0);
+            break;
+        }
         if (got) {
             int64_t t = (int64_t)(lm_now_ms() - t_start);
 #ifdef LM_STUDIO

@@ -80,6 +80,19 @@ static int is_fido(const char *name) {
     return n > 0 && fidodev_desc_is_fido(desc, (size_t)n);
 }
 
+/* ".../usb1/1-4/1-4.2/1-4.2:1.1/0003:1050:0407.0005/hidraw/hidraw7": the folder of the USB interface is "<port>:<configuration>.<interface>" */
+void fidodev_port_of(const char *p, char *out, size_t n) {
+    out[0] = 0;
+    for (const char *s = p; s && *s; s = strchr(s, '/')) {
+        while (*s == '/') s++;
+        size_t l = strcspn(s, "/"), port = strspn(s, "0123456789-.");
+        unsigned c, i;
+        if (port < 3 || port >= l || port >= n || s[port] != ':' || !memchr(s, '-', port) || sscanf(s + port, ":%u.%u", &c, &i) != 2 || strspn(s + port + 1, "0123456789.") != l - port - 1) continue;
+        memcpy(out, s, port);
+        out[port] = 0;                                      /* the last one: a hub's own interfaces aren't in the path */
+    }
+}
+
 int fidodev_list(FidoDev *out, int max) {
     DIR *dir = opendir(sysroot);
     if (!dir) return 0;
@@ -103,6 +116,10 @@ int fidodev_list(FidoDev *out, int max) {
                 }
             }
         }
+        snprintf(path, sizeof path, "%.400s/%.12s", sysroot, e->d_name);
+        char *real = realpath(path, NULL);
+        if (real) fidodev_port_of(real, f->port, sizeof f->port);
+        free(real);
         if (!f->name[0]) snprintf(f->name, sizeof f->name, "%.12s", e->d_name);
         count++;
     }

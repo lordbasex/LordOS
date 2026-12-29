@@ -153,6 +153,7 @@
   "err.other-key": "This security key doesn't open this safe.",
   "err.pin": "The security key's PIN is wrong.",
   "err.pin-needed": "This security key has a PIN. Type it and try again.",
+  "err.pin-unset": "This security key has no PIN yet. Leave the PIN empty, or set a PIN on the key first.",
   "err.pin-locked": "The security key locked itself after too many wrong PINs. Open the safe another way.",
   "err.no-key": "No security key is plugged in.",
   "err.no-touch": "The security key wasn't touched in time. Try again.",

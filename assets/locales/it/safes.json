@@ -153,6 +153,7 @@
   "err.other-key": "Questa chiave di sicurezza non apre questa cassaforte.",
   "err.pin": "Il PIN della chiave di sicurezza è sbagliato.",
   "err.pin-needed": "Questa chiave di sicurezza ha un PIN. Scrivilo e riprova.",
+  "err.pin-unset": "Questa chiave di sicurezza non ha ancora un PIN. Lascia vuoto il PIN oppure imposta prima un PIN sulla chiave.",
   "err.pin-locked": "La chiave di sicurezza si è bloccata dopo troppi PIN sbagliati. Apri la cassaforte in un altro modo.",
   "err.no-key": "Nessuna chiave di sicurezza collegata.",
   "err.no-touch": "La chiave di sicurezza non è stata toccata in tempo. Riprova.",

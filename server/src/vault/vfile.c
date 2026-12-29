@@ -26,6 +26,7 @@ const char *vf_strerror(int e) {
     case VF_EBADKEY: return "bad-key";
     case VF_ECORRUPT: return "corrupt";
     case VF_ENOMEM: return "memory";
+    case VF_ERANDOM: return "random";
     case VF_ENOSLOT: return "no-slot";
     case VF_EREADONLY: return "read-only";
     case VF_ECHANGED: return "changed-outside";
@@ -75,9 +76,10 @@ void vf_keyfile_hash(const uint8_t *data, size_t len, uint8_t out[32]) {
 
 static const char CROCK[] = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
-void vf_recovery_new(char out[48]) {
+int vf_recovery_new(char out[48]) {
     uint8_t r[25];
-    vc_random(r, sizeof r);
+    out[0] = 0;
+    if (vc_random(r, sizeof r)) { sm_wipe(r, sizeof r); return -1; }
     int o = 0, bits = 0;
     uint32_t acc = 0;
     int chars = 0;
@@ -93,6 +95,7 @@ void vf_recovery_new(char out[48]) {
     }
     out[o] = 0;
     sm_wipe(r, sizeof r);
+    return 0;
 }
 
 /* normalizes what was typed (lowercase, O→0, I/L→1, no dashes or spaces) to 25 bytes */
@@ -356,8 +359,7 @@ int vf_make_slot(const VHeader *h, VSlot *s, int type, const VFactors *f, const 
     memset(s, 0, sizeof *s);
     s->type = (uint8_t)type;
     s->kdf = (type == VS_PASSWORD || type == VS_PASSKEY || type == VS_SESSION) ? VK_ARGON2ID : VK_BLAKE2B;
-    vc_random(s->id, 8);
-    vc_random(s->salt, 16);
+    if (vc_random(s->id, 8) || vc_random(s->salt, 16)) return VF_ERANDOM;
     s->created = (uint64_t)time(NULL);
     snprintf(s->label, sizeof s->label, "%s", label ? label : "");
     if (s->kdf == VK_ARGON2ID) {
@@ -374,7 +376,7 @@ int vf_make_slot(const VHeader *h, VSlot *s, int type, const VFactors *f, const 
     uint8_t kek[32], ad[HDR_MAX];
     int r = slot_kek(s, f, kek);
     if (r) return r > 0 ? VF_ENOSLOT : VF_ENOMEM;
-    vc_random(s->nonce, 24);
+    if (vc_random(s->nonce, 24)) { sm_wipe(kek, sizeof kek); return VF_ERANDOM; }
     size_t adl = wrap_ad(h, s, ad);
     crypto_aead_lock(s->wrapped, s->mac, kek, s->nonce, ad, adl, vk, 32);
     sm_wipe(kek, sizeof kek);
@@ -408,9 +410,9 @@ static void att_ad(const uint8_t vault_id[16], const uint8_t id[16], uint8_t ad[
 int vf_att_seal(const uint8_t vk[32], const uint8_t vault_id[16], const uint8_t id[16], const uint8_t *plain, size_t len,
                 uint8_t *cipher, uint8_t nonce[24], uint8_t mac[16]) {
     uint8_t ak[32], ad[40];
+    if (vc_random(nonce, 24)) return VF_ERANDOM;               /* the same nonce twice with one key would give both texts away */
     subkey(vk, "lordos-vault:attachment", ak);
     att_ad(vault_id, id, ad);
-    vc_random(nonce, 24);
     crypto_aead_lock(cipher, mac, ak, nonce, ad, 40, plain, len);
     sm_wipe(ak, sizeof ak);
     return VF_OK;
@@ -459,7 +461,7 @@ int vf_write_fd(int fd, VHeader *h, const uint8_t vk[32], const uint8_t *plain, 
     uint8_t *ct = malloc(plen ? plen : 1);
     if (!ct) return VF_ENOMEM;
     uint8_t nonce[24], mac[16], bk[32], lenb[8];
-    vc_random(nonce, 24);
+    if (vc_random(nonce, 24)) { free(ct); return VF_ERANDOM; }
     subkey(vk, "lordos-vault:body", bk);
     crypto_aead_lock(ct, mac, bk, nonce, hdr, hl, plain, plen);
     sm_wipe(bk, sizeof bk);

@@ -153,6 +153,7 @@
   "err.other-key": "此安全密钥无法打开此保险箱。",
   "err.pin": "安全密钥的 PIN 不正确。",
   "err.pin-needed": "此安全密钥设有 PIN。请输入后重试。",
+  "err.pin-unset": "此安全密钥尚未设置 PIN。请将 PIN 留空，或先为密钥设置 PIN。",
   "err.pin-locked": "PIN 错误次数过多，安全密钥已自行锁定。请用其他方式打开保险箱。",
   "err.no-key": "没有插入安全密钥。",
   "err.no-touch": "未及时触摸安全密钥。请重试。",

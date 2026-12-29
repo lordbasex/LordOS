@@ -1825,7 +1825,10 @@ hint does), and LordOS doesn't set the connector's HDMI content type. Errors: a 
 - `fifo 3`: a client that sets and waits on the barrier on every commit, with no frame callbacks, at most three
   waiting for their feedback: 182 commits in 3 s (60.5 a second), all presented, none in the same refresh as the one
   before. The same client without fifo (the control) committed 180 a second and 2 of 3 shared a refresh, so the check
-  can fail;
+  can fail. Since 0.8.10.6 the count starts when the window's opening is over: the desktop draws a window's frame, the
+  Dock and the menus for a third of a second or more while the client is already sending, and that was counted as
+  frames missed. It must be 45 a second at least, without the refreshes missed while lord-server's main thread had no
+  processor (as in `timing`, below);
 - `timing`: targets 17–400 ms ahead, presented between 0.9 ms before (within the slack) and 0.5 ms after them; an
   update with no target queued behind a timed one is not shown first. A frame is late when it is shown more than two
   refreshes and 4 ms after its target, not counting the time lord-server's main thread was ready to run and had no
@@ -1833,6 +1836,9 @@ hint does), and LordOS doesn't set the connector's HDMI content type. Errors: a 
   host took, `/proc/stat`). lord-server's own work, and its waits for a disk, a lock or a helper, do count;
 - `canfail` (since 0.8.10.5): the same against `lord-server-test` with its main loop blocked for 50 ms at each target
   (the test hooks' `stall`), first asleep and then using the processor: each of those frames must be found late;
+  since 0.8.10.6 also `fifo` with 50 ms blocked every two frames, which must be found under 45 a second. On a
+  computer so busy that lord-server had no processor for a tenth of the time (or a fifth of the 50 ms), what isn't
+  found is said to be skipped, with the number; with less it is a failure;
 - every protocol error above; a surface destroyed with updates held (behind the barrier, and 10 s ahead): their
   feedback discarded, no error; a surface with no role using the barrier 30 times: no stall; both hints set, changed,
   destroyed and made again: no error;

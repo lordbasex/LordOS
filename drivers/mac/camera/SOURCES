@@ -1,0 +1,24 @@
+# Where every file of lordos-mac-camera that is not LordOS's comes from. tools/iso/mkdeb-mac-camera.sh checks the SHA-256
+# of each one before it builds the package (drivers/mac/mkdeb-common.sh, mac_sources).
+#
+# facetimehd, GPL-2.0 (its LICENSE is COPYING here), https://github.com/patjak/facetimehd
+# commit 4159eef064e4170cbd94fd6c633cbd04bf589c4d (2026-11-20, 0.7.2 and later). fthd_debugfs.[ch] is not used.
+# In LordOS's repository upstream/ has them unmodified, and these are their SHA-256. In the package they are beside this
+# file with patches/ applied, in order. The patches are there too, each with its reason, and every changed file says at its
+# top that it is changed and when. To have the originals again, undo them from the last to the first (patch -R -p1).
+4aac6034a29b57cb4ef0c1a325f64133f35b836cc4bc7800ae5d9b806d260a47  upstream/fthd_buffer.c
+5fc02cddf98104e56f0ffdc4f0c810790a0e1d5af181a00c0cca0b445148d25d  upstream/fthd_buffer.h
+2c8c515754dba6299d8eefcb090fe0f7981236160dd85df2cbeb43c96443d199  upstream/fthd_ddr.c
+8a3210d48ab843e731b92da1f8ec7cf9bcb851a23030ca232d62fd6f06c48ed1  upstream/fthd_ddr.h
+af8e0ed18922da6942664c463494d8ccc642a306a97c469bf8f99c8e4868332c  upstream/fthd_drv.c
+9ce4552cd6a920fc6325271bcd886a44dc85398c0961b08efbf974df0dc50177  upstream/fthd_drv.h
+383ae0c3c5739ad21c2f0aae7ef912992f6aae3da80600a0e7c446950ba3abad  upstream/fthd_hw.c
+d907fa2dfad9a3a12ef8959c3f6193071d984d8bdb585efc02e1110217297023  upstream/fthd_hw.h
+34ea50d81a0155d86230ff5cad77a16db9ce5300f12a4d1967dca470b2a58d8f  upstream/fthd_isp.c
+fb693fa27d42e6e3aa4cecc39dfb93e58f83bdf9e1d017a7fc6d42f43d4b962a  upstream/fthd_isp.h
+f30e9278edf8536659e3739772e0295c9b081819aecf19425991940bd57232a1  upstream/fthd_reg.h
+29e18ee6c9f56ea2199c3ccd058abe41868a036ec54b2ee3cfecfc4995005c60  upstream/fthd_ringbuf.c
+9edb83c7e5504725f17c75ac288ea6933d50e9daee237c47b14aa74366d1a08c  upstream/fthd_ringbuf.h
+2dcf2486f014e7151ac117d265e12342f867d80f5ce0420454e83e0cc8161734  upstream/fthd_v4l2.c
+7ce3de589008926c747fc4ba3640301c8c8589fa6a22e7336e0d437a2915ba56  upstream/fthd_v4l2.h
+b499eddebda05a8859e32b820a64577d91f1de2b52efa2a1575a2cb4000bc259  COPYING

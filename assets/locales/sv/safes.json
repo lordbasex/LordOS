@@ -153,6 +153,7 @@
   "err.other-key": "Den här säkerhetsnyckeln öppnar inte det här kassaskåpet.",
   "err.pin": "Säkerhetsnyckelns PIN är fel.",
   "err.pin-needed": "Den här säkerhetsnyckeln har en PIN. Skriv den och försök igen.",
+  "err.pin-unset": "Den här säkerhetsnyckeln har ingen PIN än. Lämna PIN tomt eller ställ först in en PIN på nyckeln.",
   "err.pin-locked": "Säkerhetsnyckeln låste sig efter för många felaktiga PIN. Öppna kassaskåpet på ett annat sätt.",
   "err.no-key": "Ingen säkerhetsnyckel är ansluten.",
   "err.no-touch": "Säkerhetsnyckeln vidrördes inte i tid. Försök igen.",

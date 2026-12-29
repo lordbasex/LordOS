@@ -104,6 +104,7 @@ int (*safegrow_limited)(unsigned maj, unsigned min) = limited_of;
 
 /* the safe's own, by the path the kernel has for it and checked by its number */
 #ifdef SAFE_TEST
+int safegrow_slow;                          /* as if it took this long, in ms, to say that what is new is on it */
 int safegrow_fails, safegrow_fails_late;     /* as if the disk that holds it had errors: opening its file, or making it longer, ends with this errno */
 #endif
 int safegrow_open_file(const SafeOpen *s) {
@@ -151,6 +152,9 @@ static int lengthen(Grow *x, const SafeOpen *s, uint64_t to, int kind) {
         if (!e && kind == SAFE_TAKEN && pwrite(fd, "", 1, (off_t)at - 1) != 1) e = errno ? -errno : -EIO;
         if (!e && kind != SAFE_HOLES && fdatasync(fd)) e = -errno;
     }
+#ifdef SAFE_TEST
+    if (safegrow_slow) usleep((useconds_t)safegrow_slow * 1000);
+#endif
     if (!e && fsync(fd)) e = -errno;
     close(fd);
     return e;
@@ -258,7 +262,7 @@ static void *follow(void *arg) {
                 pthread_mutex_unlock(&mu);
                 const int little = !safegrow_inside(s.mount, &used, &avail, &files) && avail < safegrow_little;
                 pthread_mutex_lock(&mu);
-                if (little && !l.done && !x->gone && !x->holding) ask(x);
+                if (little && !l.done && !x->gone && !x->holding && x->len < to) ask(x);       /* (else root has taken all of it, and only the disk is awaited) */
             }
             pthread_mutex_unlock(&mu);
             pthread_join(th, NULL);

@@ -1,0 +1,26 @@
+From: LordOS
+Subject: drv: tell the kernel that a piece of a buffer can be longer than 64
+ KB
+
+It can, but without saying so the kernel's DMA debugging complains, and an IOMMU may cut the buffers more than is needed.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_drv.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/fthd_drv.c b/fthd_drv.c
+index 7dae6bc..7ff26ac 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -465,6 +465,10 @@ static int fthd_pci_init(struct fthd_private *dev_priv)
+ 	if (ret)
+ 		goto fail_irq;
+ 
++	/* The chip's page table has an entry for each page, so a piece of a buffer
++	 * may be as long as it likes */
++	dma_set_max_seg_size(&pdev->dev, UINT_MAX);
++
+ 	dev_info(&pdev->dev, "Setting %ubit DMA mask\n", dev_priv->dma_mask);
+ #if LINUX_VERSION_CODE < KERNEL_VERSION(5,18,0)
+ 	pci_set_consistent_dma_mask(pdev, DMA_BIT_MASK(dev_priv->dma_mask));

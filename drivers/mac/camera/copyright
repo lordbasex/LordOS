@@ -1,0 +1,24 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Source: https://github.com/lordbasex/LordOS (drivers/mac/camera), with the parts below
+
+Files: *
+Copyright: LordOS contributors
+License: GPL-2
+
+Files: fthd_*
+Copyright: 2014-2026 Patrik Jakobsson <patrik.r.jakobsson@gmail.com>
+           2015 Sven Schnelle <svens@stackframe.org>
+           the facetimehd contributors
+           LordOS contributors
+License: GPL-2
+Comment: From facetimehd, https://github.com/patjak/facetimehd, commit
+ 4159eef064e4170cbd94fd6c633cbd04bf589c4d, changed by LordOS on 2026-12-28 and
+ 2026-12-29: patches/ beside the source has the changes and SOURCES the SHA-256
+ of every original file.
+ .
+ The camera also needs firmware that is Apple's. It is not in this package and
+ LordOS doesn't distribute it.
+
+License: GPL-2
+ The full text is in /usr/share/common-licenses/GPL-2 and in COPYING beside
+ the source, /usr/src/lordos-mac-camera-*/COPYING.

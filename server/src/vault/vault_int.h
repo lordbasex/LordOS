@@ -28,6 +28,7 @@ typedef struct {
     PendAtt *pend; int npend;
     double last_use;
     int autolock_s;            /* 0 = never (the session keyring) */
+    int took;                  /* the last save found another program's version, and that is what is open now: its ways in and its items, with the same key */
     int placed;                /* it is where the person chose, and lord-server keeps it (vkdbx.h) */
     struct Kd *k;              /* it is a .kdbx, and this is what is open (vkdbx.c) */
     unsigned gen;              /* another number each time it opens, closes or becomes another: a slow answer (a touched key)

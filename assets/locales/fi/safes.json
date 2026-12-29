@@ -153,6 +153,7 @@
   "err.other-key": "Tämä suojausavain ei avaa tätä kassakaappia.",
   "err.pin": "Suojausavaimen PIN on väärä.",
   "err.pin-needed": "Tällä suojausavaimella on PIN. Kirjoita se ja yritä uudelleen.",
+  "err.pin-unset": "Tällä suojausavaimella ei ole vielä PIN-koodia. Jätä PIN tyhjäksi tai aseta avaimelle ensin PIN.",
   "err.pin-locked": "Suojausavain lukittui liian monen väärän PINin jälkeen. Avaa kassakaappi toisella tavalla.",
   "err.no-key": "Suojausavainta ei ole liitetty.",
   "err.no-touch": "Suojausavainta ei kosketettu ajoissa. Yritä uudelleen.",

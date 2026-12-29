@@ -416,8 +416,14 @@ unmodified, approved on 2026-11-10); `lord-server` never parses an SVG.
   quarter pixel. It answers premultiplied BGRA in a sealed memfd and `{"width","height"}`. A symbolic
   icon keeps each pixel's coverage and takes the color, as other desktops do for `-symbolic` icons.
   Errors are codes (`media.svgTooLarge`, `media.svgTooComplex`, `media.notAnImage`).
-- **Time.** A `MW_SVG` job has 3 s (`SVG_JOB_MS` in `media.c`): past that the worker is killed, the
-  icon stays empty, and the next job starts a new worker. A real icon takes a few milliseconds.
+- **Time.** A `MW_SVG` job has 3 s (`SVG_JOB_MS` in `media.c`): past that the worker is killed, and
+  the next job starts a new one. A real icon takes a few milliseconds.
+- **No answer isn't a refusal.** Only an answer of lord-media that says no to the file leaves its icon empty for good. When
+  there was none (killed for being slow, crashed, not started, no room in the queue), the computer may just have been busy: until
+  0.8.10.5-beta that icon stayed empty for the rest of the session. Now it is asked for again by itself while something shows it, after 5 s, 15 s, 1 min and 5 min, and
+  then no more. A file made to hang the helper costs five times 3 s of a worker at the most, over more than six minutes, also when it is shown and hidden
+  over and over (its tries stay with it in the cache). A retry waits until the foreground worker has nothing to do, one runs at a time, and
+  after one with no answer none starts for 5 s, so an icon asked for the first time waits for one of them at the most. The path and the file are checked again each time.
 - **The cache.** The pictures live in lord-server's image cache (`image_get_ext`, `ui/image.c`) under
   path, modification time, size, side and color: the Dock and the bar showing one icon draw it once,
   a file that changes is drawn again, and idle pictures are dropped with the other idle images.
@@ -425,7 +431,8 @@ unmodified, approved on 2026-11-10); `lord-server` never parses an SVG.
   malformed markup, huge and infinite numbers, a huge stroke, tiny dashes, a gradient with NaN stops,
   deep nesting, too many elements and points, a file over 1 MB, and nesting or elements hidden from a
   separate scan in quotes, comments, CDATA, `<?` and `<!`. `build/media-test svg` (`make
-  test-full`): the same kind of files through the real helper and its sandbox. `build/iconfind-test`:
+  test-full`): the same kind of files through the real helper and its sandbox. `build/svgicon-test` (`make test`): what is
+  asked for again, when, and its limits. `build/iconfind-test`:
   the lookup order. `server/tests/iconsrc_test.mjs`: the `src` the SDK builds.
 - **Checked on VM 127**: the volume applet's symbolic tray icon is drawn in the bar's text color.
 

@@ -68,7 +68,7 @@ Released on 12 November 2026.
 
 - **Drag and drop.** Drag files from Files into a Linux app (it gets a copy; hold Shift to move them), from a Linux app into a Files folder, or between Linux apps. Only apps that are not in a sandbox can hand files to LordOS. X11 apps (through Xwayland) take part too, built but not yet checked on our test machine.
 - **Copied files.** Copy in Files and paste in a Linux file manager, or the other way round. Files copied in another app are pasted only after Files asks you, with Cancel as the default.
-- **Your input method inside Linux apps.** LordOS's Korean, Japanese and Chinese input methods now type in GTK and Qt apps, with the candidate list at the caret, and never in password fields.
+- **Your input method inside Linux apps.** LordOS's Korean, Japanese and Chinese input methods now type in GTK and Qt apps, with the candidate list at the caret, and never in password fields. In development for 0.8.10.6: Japanese loanwords stay whole and are offered in katakana.
 - **Tray icons.** Linux apps that put an icon in the tray show it next to LordOS's status items, with its menu. An icon that exists only as SVG is drawn too, in the bar's colour (checked with the volume applet).
 - **Now Playing and the media keys.** Browsers, video and music players appear in Control Center's Now Playing with their title, cover and controls, and the play/pause, next and previous keys reach them.
 - **Dialogs and links.** A Linux app's dialog opens over its window and moves with it, and a link opened from LordOS brings forward the browser that is already open. A window can't take the focus by itself. Since 0.8.9.6, launching an app that is already running, such as Google Chrome, brings its window forward even when it is on another desktop.

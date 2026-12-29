@@ -1,0 +1,108 @@
+From: LordOS
+Subject: isp: validate the table of channels the firmware gives
+
+Its offset, each ring's offset and size, the interrupt number and the name were used as they came. A ring outside the chip's
+memory was read out of the mapping, a name without an end was copied past the structure, and an interrupt number over 3
+stopped the kernel on purpose (BUG_ON).
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_drv.c |  3 ---
+ fthd_isp.c | 32 +++++++++++++++++++++++---------
+ 2 files changed, 23 insertions(+), 12 deletions(-)
+
+diff --git a/fthd_drv.c b/fthd_drv.c
+index 476cf24..5355e06 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -248,9 +248,6 @@ static void fthd_irq_work(struct work_struct *work)
+ 
+ 		for(i = 0; i < dev_priv->num_channels; i++) {
+ 			chan = dev_priv->channels[i];
+-
+-
+-			BUG_ON(chan->source > 3);
+ 			if (!((0x10 << chan->source) & pending))
+ 				continue;
+ 			fthd_handle_irq(dev_priv, chan);
+diff --git a/fthd_isp.c b/fthd_isp.c
+index f1b9eb0..83bb4c5 100644
+--- a/fthd_isp.c
++++ b/fthd_isp.c
+@@ -218,6 +218,7 @@ static void isp_free_channel_info(struct fthd_private *priv)
+ 	}
+ 	kfree(priv->channels);
+ 	priv->channels = NULL;
++	priv->num_channels = 0;
+ }
+ 
+ static struct fw_channel *isp_get_chan_index(struct fthd_private *priv, const char *name)
+@@ -230,16 +231,16 @@ static struct fw_channel *isp_get_chan_index(struct fthd_private *priv, const ch
+ 	return NULL;
+ }
+ 
+-static int isp_fill_channel_info(struct fthd_private *dev_priv, int offset, int num_channels)
++static int isp_fill_channel_info(struct fthd_private *dev_priv, u32 offset, int num_channels)
+ {
+ 	struct isp_channel_info info;
+ 	struct fw_channel *chan;
+-	int i;
++	int i, ret = -ENOMEM;
+ 
+-	if (!num_channels)
++	if (num_channels <= 0 || !fthd_s2_mem_ok(dev_priv, offset, num_channels * 256))
+ 		return -EINVAL;
+ 
+-	dev_priv->channels = kzalloc(num_channels * sizeof(struct fw_channel *), GFP_KERNEL);
++	dev_priv->channels = kcalloc(num_channels, sizeof(struct fw_channel *), GFP_KERNEL);
+ 	if (!dev_priv->channels)
+ 		goto out;
+ 
+@@ -248,16 +249,28 @@ static int isp_fill_channel_info(struct fthd_private *dev_priv, int offset, int
+ 	for(i = 0; i < num_channels; i++) {
+ 		FTHD_S2_MEMCPY_FROMIO(&info, offset + i * 256, sizeof(info));
+ 
++		pr_debug("Channel %d: %.*s, type %u, source %u, size %u, offset %x\n",
++			 i, (int)sizeof(info.name), info.name, info.type, info.source, info.size, info.offset);
++
++		/* All of it comes from the firmware: the ring must be inside
++		 * the chip's memory and the interrupt one of the four. */
++		if (info.type > FW_CHAN_TYPE_UNI_IN || info.source > 3 || !info.size ||
++		    info.size > dev_priv->s2_mem_len / FTHD_RINGBUF_ENTRY_SIZE ||
++		    !fthd_s2_mem_ok(dev_priv, info.offset, info.size * FTHD_RINGBUF_ENTRY_SIZE)) {
++			dev_err(&dev_priv->pdev->dev,
++				"channel %d is not valid: type %u, source %u, size %u, offset %x\n",
++				i, info.type, info.source, info.size, info.offset);
++			ret = -EINVAL;
++			goto out;
++		}
++
+ 		chan = kzalloc(sizeof(struct fw_channel), GFP_KERNEL);
+ 		if (!chan)
+ 			goto out;
+ 
+ 		dev_priv->channels[i] = chan;
+ 
+-		pr_debug("Channel %d: %s, type %d, source %d, size %d, offset %x\n",
+-			 i, info.name, info.type, info.source, info.size, info.offset);
+-
+-		chan->name = kstrdup(info.name, GFP_KERNEL);
++		chan->name = kstrndup(info.name, sizeof(info.name), GFP_KERNEL);
+ 		if (!chan->name)
+ 			goto out;
+ 
+@@ -282,12 +295,13 @@ static int isp_fill_channel_info(struct fthd_private *dev_priv, int offset, int
+ 	    || !dev_priv->channel_buf_h2t || !dev_priv->channel_buf_t2h
+ 	    || !dev_priv->channel_io_t2h) {
+ 		dev_err(&dev_priv->pdev->dev, "did not find all of the required channels\n");
++		ret = -ENODEV;
+ 		goto out;
+ 	}
+ 	return 0;
+ out:
+ 	isp_free_channel_info(dev_priv);
+-	return -ENOMEM;
++	return ret;
+ }
+ 
+ static int fthd_isp_cmd(struct fthd_private *dev_priv, enum fthd_isp_cmds command, void *buf,

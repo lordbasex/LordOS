@@ -1643,7 +1643,10 @@ static void s_first(void) {                 /* from the version before */
     CHECK(!run_all(), "%s", err);
     __atomic_store_n(&broken[1], 1, __ATOMIC_SEQ_CST);
     CHECK(!API(backup_run_now_at(AT(1, 0), err, sizeof err)) && WAIT(!busy() && !DD(1, 0)->last.ok, 5), "%s", err);
-    turn(300);                              /* (what is remembered is saved after the event) */
+    /* what is remembered is saved after the event, and this process ends here: until the file has it (turn comes back with the event) */
+    int there = 0;
+    for (int i = 0; i < 500 && !(there = strstr(get(in_home(".local/state/lordos/backup-state.json")), "backup.snapshotFailed") != NULL); i++) usleep(10000);
+    CHECK(there, "the failure is remembered: %s", get(in_home(".local/state/lordos/backup-state.json")));
 }
 static void s_again(void) {                 /* the same settings; one disk isn't there */
     set_mode(0, OUT);
@@ -1657,6 +1660,22 @@ static void s_again(void) {                 /* the same settings; one disk isn't
     CHECK(strstr(status(), "\"settings\":\"ok\"") != NULL, "right");
     free(j);
     free(o);
+}
+/* the failure of another session, when it ended before copying anything */
+static void s_early(void) {
+    start();
+    CHECK(!set_jobs("[{\"name\":\"\",\"icon\":\"home\",\"sources\":[\"\"],\"exclude\":[\"Docs\"],\"dests\":[{\"path\":\"@0\",\"include\":[\"Docs\"],\"interval\":\"manual\",\"at\":null,\"encrypt\":false}]}]"), "%s", err);
+    CHECK(WAIT(!pending() && ndests == 1 && !busy(), 5) && strstr(saved(), id_of(0, 0)), "taken");
+    CHECK(!run_all() && !ran_now()[0] && says(id_of(0, 0), "backup.allExcluded"), "nothing is copied: %s", ran_now());
+    int there = 0;
+    for (int i = 0; i < 500 && !(there = strstr(get(in_home(".local/state/lordos/backup-state.json")), "backup.allExcluded") != NULL); i++) usleep(10000);
+    CHECK(there, "it is remembered: %s", get(in_home(".local/state/lordos/backup-state.json")));
+}
+static void s_early_again(void) {
+    LATER(60);                              /* (the other session's clock went on) */
+    start();
+    CHECK(WAIT(ndests == 1 && dests[0]->disk.known, 5), "it is there");
+    CHECK(says(id_of(0, 0), "\"state\":\"failed\"") && says(id_of(0, 0), "backup.allExcluded"), "said after starting again: %.700s", about(id_of(0, 0)));
 }
 static void s_older(void) {                 /* an older LordOS changed something meanwhile */
     old_file("weekly");
@@ -1853,7 +1872,7 @@ static const struct { const char *name; void (*fn)(void); int same; } cases[] = 
     { "encrypted", c_encrypted, 0 }, { "choices", c_choices, 0 }, { "edited", c_edited, 0 }, { "source-link", c_source_link, 0 }, { "source-names", c_source_names, 0 }, { "odd-disk", c_odd_disk, 0 }, { "ask-encrypt", c_ask_encrypt, 0 }, { "ask-left", c_ask_left, 0 },
     { "found", c_found, 0 }, { "found-again", c_found_again, 1 }, { "found-elsewhere", c_found_elsewhere, 0 }, { "found-next", c_found_next, 1 },
     { "planted", c_planted, 0 }, { "planted-again", c_planted_again, 1 }, { "planted-older", c_planted_older, 1 }, { "planted-damaged", c_planted_damaged, 1 }, { "planted-lost", c_planted_lost, 1 }, { "marks", c_marks, 0 }, { "points", c_points, 0 }, { "saving", c_saving, 0 }, { "many", c_many, 0 }, { "cut", c_cut, 0 },
-    { "start-first", s_first, 0 }, { "start-again", s_again, 1 }, { "start-older", s_older, 1 }, { "start-damaged", s_damaged, 1 }, { "start-damaged-off", s_damaged_off, 1 }, { "start-damaged-again", s_damaged_again, 1 }, { "start-newer", s_newer, 1 }, { "start-unread", s_unread, 1 }, { "start-unread-old", s_unread_old, 1 }, { "start-unread-one", s_unread_one, 1 }, { "start-unread-kept", s_unread_kept, 1 },
+    { "early", s_early, 0 }, { "early-again", s_early_again, 1 }, { "start-first", s_first, 0 }, { "start-again", s_again, 1 }, { "start-older", s_older, 1 }, { "start-damaged", s_damaged, 1 }, { "start-damaged-off", s_damaged_off, 1 }, { "start-damaged-again", s_damaged_again, 1 }, { "start-newer", s_newer, 1 }, { "start-unread", s_unread, 1 }, { "start-unread-old", s_unread_old, 1 }, { "start-unread-one", s_unread_one, 1 }, { "start-unread-kept", s_unread_kept, 1 },
 };
 
 #ifdef __SANITIZE_THREAD__

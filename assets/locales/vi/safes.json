@@ -153,6 +153,7 @@
   "err.other-key": "Khóa bảo mật này không mở được két này.",
   "err.pin": "Mã PIN của khóa bảo mật không đúng.",
   "err.pin-needed": "Khóa bảo mật này có mã PIN. Hãy nhập mã rồi thử lại.",
+  "err.pin-unset": "Khóa bảo mật này chưa có mã PIN. Hãy để trống mã PIN hoặc đặt mã PIN cho khóa trước.",
   "err.pin-locked": "Khóa bảo mật đã tự khóa sau quá nhiều lần nhập sai mã PIN. Hãy mở két bằng cách khác.",
   "err.no-key": "Chưa cắm khóa bảo mật nào.",
   "err.no-touch": "Khóa bảo mật không được chạm kịp lúc. Hãy thử lại.",
