@@ -199,7 +199,8 @@ static void together(void) {
     check(count() == 3, "nor that one");
     /* one is killed */
     pid_t v[32];
-    int n = helpers(v, 32);
+    int many_ = helpers(v, 32), n = wait_helpers(3) ? helpers(v, 32) : -1;      /* the ones that weren't added are still ending, a busy moment later */
+    if (many_ != 3) printf("  %d at first\n", many_);
     pid_t last_one = 0;
     for (int i = 0; i < n; i++) if (v[i] > last_one) last_one = v[i];
     check(n == 3, "three processes");
