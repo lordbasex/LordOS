@@ -25,8 +25,8 @@ cmp('example.com', 'https://www.example.com', 'site');
 cmp('https://a.example.co.uk', 'https://b.example.co.uk', 'site');
 
 // https is never given up
-cmp('https://example.com', 'http://example.com', 'insecure');
-cmp('example.com', 'http://example.com', 'insecure');
+cmp('https://example.com', 'http://example.com', null);
+cmp('example.com', 'http://example.com', null);
 cmp('https://accounts.example.com', 'http://www.example.com', null);
 cmp('http://accounts.example.com', 'https://www.example.com', null);
 cmp('http://accounts.example.com', 'http://www.example.com', null);
