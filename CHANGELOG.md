@@ -58,6 +58,32 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### In development
 
+- **Each app's microphone and camera, chosen in its Settings window.** Voice Recorder had one; Camera, Screenshots and LordOS Studio
+  have one too now, all with the same piece (`sdk/sourcepicker.jsx`, its rules in `sdk/sourcemodel.js`), and Personal Voice shows it in
+  its sheet. The first entry is the automatic one and says what it is now: "The system's (now: …)", "Automatic (now: …)".
+  - **A live level** under the microphone, to see that it hears you. It listens only while that window is on screen and only when the
+    app has the microphone permission; nothing is recorded. It is shared with Settings → Sound: one window shows it at a time.
+  - **Camera:** its videos are recorded with the microphone you choose; until now they always used the system's. The camera is chosen
+    there as well, with its picture; the window keeps its name and a gear.
+  - **Screenshots:** a new Settings window with the microphone and the Print Screen key. The toolbar's Options menu is shorter: it keeps
+    "Record with the microphone" on or off, and the lists moved to Settings….
+  - **LordOS Studio:** the camera and "Every app" moved to its Settings window; the effects stay where they were.
+  - **An unplugged one stays chosen:** the list says "(not connected)", the window says what is used meanwhile, and it comes back by
+    itself.
+  - **An AI agent changes none of it**, at any level of Hands: not which microphone or camera, nor turning on "Record with the
+    microphone" or the camera for every app. The controls are out of its reach and the change is refused where it is saved
+    (`capturePatch`, `sdk/handsdeny.js`). Turning one off is let through.
+  - **Fixed:** with the chosen microphone unplugged, choosing "The system's" in Voice Recorder wasn't saved, and the old one came back
+    (0.8.10.5). Screenshots had no way back to the system's microphone. Camera remembered `/dev/videoN`, which can be another camera
+    after a restart: it keeps the camera itself now, and the old choice is carried over (settings migration 14).
+  - **Fixed, underneath:** turning the level off and on again very quickly could leave a second listening stream open with nothing on
+    screen saying so. `lord.media.audioRecord` and `screenRecord` passed the microphone's name on unchecked; the three recordings now
+    take only a microphone that is connected, never what the computer plays (`snd_mic_source`). Forbidding LordOS's apps
+    the microphone in the firewall ends a level that is showing, as it already ended a recording.
+  - For developers: `lord.media.cameraRecord` takes `source`, `lord.sound.meter` takes the app it is for, and the SDK's `sound.meter` is
+    replaced by `useMicLevel`. Tests: `build/mic-source-test`, `tests/mic_source_headless.sh` (a pretend sound server),
+    `tests/source_model_test.mjs`, `tests/source_settings_scene.mjs`, `tests/hands_deny_test.mjs`. Not tried yet with real microphones
+    and cameras.
 - **The installer warns before it turns off the Touch Bar and the camera of four laptops.** On MacBookPro13,2, 13,3, 14,2 and 14,3 the Touch
   Bar (with Escape and F1 to F12), the camera and the light sensor start from files on the disk's EFI partition. "Erase the disk" deleted it
   without a word, and they stopped working until the system the computer came with was installed again and started once.

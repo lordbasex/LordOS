@@ -1242,6 +1242,14 @@ build/bidi-test: tests/bidi_test.c src/ui/bidi.c src/ui/unicode.c src/ui/graphem
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/bidi_test.c src/ui/bidi.c src/ui/unicode.c src/ui/grapheme.c src/ui/caret.c
 build/sound-test: tests/sound_test.c src/sound/pulse.c src/sound/sndcard.c src/sound/pulse.h src/sound/sndcard.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/sound_test.c src/sound/pulse.c src/sound/sndcard.c
+# which microphone a recording opens (snd_mic_source) and the level meter's stream, against a pretend sound server
+# (tests/pulse_fake.h); build/pulse-fake is that server alone, for tests/mic_source_headless.sh
+MIC_SOURCE_SRC := src/sound/snd.c src/sound/spectrum.c src/sec/capgate.c src/sound/sndcard.c src/sound/pulse.c src/media/maudio.c src/media/mpulse.c
+build/mic-source-test: tests/mic_source_test.c tests/pulse_fake.h $(MIC_SOURCE_SRC) src/sound/snd.h src/sound/pulse.h src/media/media_int.h src/media/mpulse.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/mic_source_test.c $(MIC_SOURCE_SRC) -lm
+build/pulse-fake: tests/pulse_fake.c tests/pulse_fake.h src/sound/pulse.c src/sound/pulse.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/pulse_fake.c src/sound/pulse.c
+test: build/mic-source-test build/pulse-fake
 build/sound-cli: tests/sound_cli.c src/sound/snd.c src/sound/spectrum.c src/sec/capgate.c src/sound/sndcard.c src/sound/pulse.c src/sound/snd.h src/sound/pulse.h src/sound/sndcard.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/sound_cli.c src/sound/snd.c src/sound/spectrum.c src/sec/capgate.c src/sound/sndcard.c src/sound/pulse.c -lm
 NET_SRC := src/net/nl.c src/net/crypto.c src/net/state.c src/net/sys.c src/net/dhcp.c src/net/wifi.c src/net/wg.c src/net/ovpn.c src/net/vpn.c src/net/forti.c src/net/vici.c src/net/ipsec.c src/net/vpnproc.c src/net/actions.c src/net/ifwatch.c src/net/wake.c src/net/nmtake.c src/net/ifdtake.c

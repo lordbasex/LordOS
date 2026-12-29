@@ -250,6 +250,14 @@ EOF
     else run "toolkit-audit x11.py" python3 -I ../tools/toolkit-audit/x11_test.py; fi
 
     run "sound-test" build/sound-test
+    run "mic-source-test (the microphone a recording opens, the level meter; a pretend sound server)" build/mic-source-test
+    # the same from the call: lord.media.cameraRecord and audioRecord, lord.sound.meter, to the sound server
+    sh tests/mic_source_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "mic-source (tests/mic_source_scene, headless lord-server-test: the chosen microphone, never a monitor, permission, agent)" ;;
+        77) skip "mic-source" "build/lord-server-test, build/pulse-fake and build/lord-media (make)" ;;
+        *) bad "mic-source (tests/mic_source_scene, headless lord-server-test)"; cat "$T/out" ;;
+    esac
     # lordos-issue's parsers of untrusted text (packaging/bin/lordos-issue): the WAYLAND_DEBUG scrubbing, the programs on the
     # Wayland and X11 sockets, lordos-testbench --globals' summary, --app with a fake program (tests/data/lordos-issue)
     run "session-keep-test (lordos-keep@.service and its PAM file, as approved)" bash tests/session_keep_test.sh
@@ -1875,6 +1883,11 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "recorder-mic-scene (apps/recorder/Settings.jsx, micmodel.js)" node tests/menubar_test.mjs recorder_mic_scene.mjs
     else skip "recorder-mic-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.10.6) the microphone and the camera in every app's settings window: what a person chooses, what an agent can't
+    if have node; then run "source-model-test (sdk/sourcemodel.js)" node tests/source_model_test.mjs; fi
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "source-settings-scene (sdk/sourcepicker.jsx in Recorder, Camera, Screenshots, Studio, Personal Voice; Hands refused)" node tests/menubar_test.mjs source_settings_scene.mjs
+    else skip "source-settings-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) Camera with every region a theme may draw stubbed (tests/app_skin_helpers.js)
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "camera-skin-scene (apps/camera regions)" node tests/menubar_test.mjs camera_skin_scene.mjs

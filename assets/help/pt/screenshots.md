@@ -22,7 +22,8 @@ Capturas de tela e gravação da tela.
 - **Opções** da barra: onde salvar (Mesa, Documentos, Imagens, Área de transferência, Mail, o
   editor de marcação ou outra pasta), um temporizador de 5 ou 10 segundos, o microfone para as
   gravações, a miniatura flutuante, lembrar a última seleção (ela volta com alças para ajustar;
-  Enter a captura), o ponteiro nas gravações e suas capturas recentes.
+  Enter a captura), o ponteiro nas gravações e suas capturas recentes. Ali mesmo, em **Configurações…**, você escolhe
+  com qual microfone grava e o que faz a tecla **Print Screen**.
 - Por padrão a captura vai para `~/Imagens/Capturas`, e aparece uma **miniatura** no canto por
   alguns segundos: um clique abre o **editor** para adicionar setas, retângulos, texto ou
   desfoque.

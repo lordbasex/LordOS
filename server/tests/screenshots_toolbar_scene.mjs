@@ -12,6 +12,7 @@ import { settings } from '../../sdk/settings.js';
 import { Toolbar, menuRows } from '../../apps/screenshots/toolbar.jsx';
 import { bar, recent } from '../../apps/screenshots/state.js';
 import shotsEn from '../../assets/locales/en/screenshots.json';
+import sourcesEn from '../../assets/locales/en/sources.json';
 
 const { texts, parents, removed, styles } = globalThis.__lordTest;
 const h = React.createElement;
@@ -19,7 +20,7 @@ const flush = async () => { for (let i = 0; i < 20; i++) await new Promise((res)
 const check = (name, ok, detail = '') => console.log(ok ? `ok ${name}` : `FAIL ${name} ${detail}`);
 
 const shellCatalog = lord.locale.catalog;
-lord.locale.catalog = (lang, ns) => (lang === 'en' && ns === 'screenshots' ? JSON.stringify(shotsEn) : shellCatalog(lang, ns));
+lord.locale.catalog = (lang, ns) => (lang === 'en' && ns === 'screenshots' ? JSON.stringify(shotsEn) : lang === 'en' && ns === 'sources' ? JSON.stringify(sourcesEn) : shellCatalog(lang, ns));
 
 const inTree = (id) => { for (let n = id; n; n = parents.get(n)) if (removed.has(n)) return false; return true; };
 const textNode = (s) => [...texts].find(([id, x]) => x === s && inTree(id))?.[0] || null;
@@ -68,11 +69,11 @@ await clickText('Capture', () => ran.includes('primary'));
 check('Capture runs the primary action', ran.includes('primary'), ran.join());
 
 await clickText('Options', () => shown('Save to'));
-check('Options opens its menu', shown('Save to') && shown('Timer') && shown('Microphone') && shown('Remember Last Selection'));
+check('Options opens its menu', shown('Save to') && shown('Timer') && shown('Record with the microphone') && shown('Remember Last Selection'));
 check('Save to lists the places', ['Desktop', 'Documents', 'Pictures', 'Clipboard', 'Markup Editor', 'Other Location…'].every(shown));
-check('the microphones are listed', shown('Built-in Microphone') && shown('USB Headset') && !shown('Monitor'));
+check('which microphone is in Settings…', shown('Settings…') && !shown('Print Screen Key'));
 const rows = menuRows({ ...settings.get().screenshots, saveTo: 'clipboard', timer: 0, mic: false, thumbnail: true, remember: false, pointer: true, otherDir: '' }, 'main',
-  { mics: [], recents: [], front: null, protectedCount: 0, actions });
+  { recents: [], front: null, protectedCount: 0, actions });
 check('the old "only copy" reads as Clipboard, checked', rows.find((r) => r.key === 'save.clipboard')?.checked === true);
 check('sections are apart: a separator before Timer', rows[rows.findIndex((r) => r.header === 'Timer') - 1]?.sep === true);
 await clickText('Desktop', () => settings.get().screenshots.saveTo === 'desktop');
@@ -83,18 +84,10 @@ check('the timer is saved', settings.get().screenshots.timer === 10);
 check('the open menu checks 10 Seconds at once (#237)', checked('10 Seconds') && !checked('5 Seconds'));
 await clickText('5 Seconds', () => settings.get().screenshots.timer === 5);
 check('and then 5 Seconds, still open (#237)', shown('Save to') && checked('5 Seconds') && !checked('10 Seconds'));
-await clickText('USB Headset', () => settings.get().screenshots.mic === true);
-check('the microphone is on, that one', settings.get().screenshots.mic === true && settings.get().screenshots.micSource === 'alsa_input.usb');
+await clickText('Record with the microphone', () => settings.get().screenshots.mic === true);
+check('the microphone is on, the system\'s', settings.get().screenshots.mic === true && !settings.get().screenshots.micSource);
 await clickText('Remember Last Selection', () => settings.get().screenshots.remember === true);
 check('Remember Last Selection is saved', settings.get().screenshots.remember === true);
-// GitHub #202: what the Print Screen key does, the whole screen by default
-check('the Print Screen Key section is listed', shown('Print Screen Key') && shown('Show the Toolbar') && shown('Do Nothing'));
-check('the whole screen is checked by default', menuRows({ ...settings.get().screenshots }, 'main', { mics: [], recents: [], front: null, protectedCount: 0, actions })
-  .find((r) => r.key === 'print.full')?.checked === true);
-await clickText('Do Nothing', () => settings.get().screenshots.printKey === 'none');
-check('Do Nothing is saved', settings.get().screenshots.printKey === 'none', JSON.stringify(settings.get().screenshots.printKey));
-await clickText('Show the Toolbar', () => settings.get().screenshots.printKey === 'toolbar');
-check('the toolbar is saved', settings.get().screenshots.printKey === 'toolbar');
 await clickText('Other Location…', () => ran.includes('folder'));
 check('Other Location asks for a folder', ran.includes('folder'));
 check('and the menu closes for the dialog', !shown('Save to'));

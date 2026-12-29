@@ -6,7 +6,8 @@
 // (sdk/studio.jsx StudioWindow; settings.studio), so the window, the popover and every app that chose the "LordOS
 // Studio" camera agree. It runs in the desktop's own process like Settings and uses the desktop-only lord.studio; it
 // is listed only where LordOS Studio can work (available below).
-import { View, useTheme, StudioWindow, studioAvailable, SkinHeader, appName, getApp } from '@lordos/sdk';
+import { View, useTheme, StudioWindow, StudioSettings, openStudioSettings, studioAvailable, SkinHeader, appName, getApp, useAppWindow, useKeyboard, wm, t as tr } from '@lordos/sdk';
+import { useEffect } from 'react';
 
 // the launcher and search list it only where lord-studio and its model are installed (sdk/windows.js listApps)
 export const available = () => studioAvailable();
@@ -32,9 +33,17 @@ export function Icon({ size: s }) {
 }
 
 // (0.8.9.6.2) app skins (docs/THEMES-GUIDE.md, "App skins → the shared shapes"): a header a theme may add above the app
-export default function Studio() { return <SkinHeader app="studio" title={appName(getApp('studio'))}><StudioMain /></SkinHeader>; }
+export default function Studio() {
+  const { args } = useAppWindow();
+  if (args?.settings) return <StudioSettings />;
+  return <SkinHeader app="studio" title={appName(getApp('studio'))}><StudioMain /></SkinHeader>;
+}
 
 function StudioMain() {
   const th = useTheme();
+  const { id } = useAppWindow();
+  // the camera and Every app: the gear, the app menu's Settings… and ❖,
+  useEffect(() => { wm.setMenus(id, [{ label: tr('files.menu.file'), items: [{ label: tr('shell.app.settings'), hint: '❖,', onClick: openStudioSettings }] }]); });
+  useKeyboard((e) => { if (e.meta && (e.base || e.key) === ',') openStudioSettings(); });
   return <StudioWindow th={th} />;
 }

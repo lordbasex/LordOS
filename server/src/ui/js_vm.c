@@ -2819,9 +2819,8 @@ static void snd_retry(Sess *s, MediaSrc *ms) {
  * default, and an input must be a microphone, never an output's monitor (the microphone permission doesn't cover
  * what this computer plays) */
 static const char *snd_target(int kind, const char *chosen) {
-    if (!chosen[0] || snd_device_present(kind, chosen) != 1) return "";
-    if (kind == SND_SOURCE && !snd_source_is_input(chosen)) return "";
-    return chosen;
+    if (kind == SND_SOURCE) return snd_mic_source(chosen);
+    return chosen[0] && snd_device_present(kind, chosen) == 1 ? chosen : "";
 }
 
 /* ---- host USB devices (6.6) ----
