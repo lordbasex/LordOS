@@ -24,14 +24,16 @@
 #include "stb_image.h"
 #include "pngcheck.h"
 
-enum { IMG_READY, IMG_PENDING, IMG_FAILED };
+enum { IMG_READY, IMG_PENDING, IMG_FAILED, IMG_LATER };
 
 struct Image {
     char *path;
     int max;                        /* a thumbnail: decoded to fit max x max (0: the file's own size) */
     int refs;                       /* holders (nodes, callers); at 0 it is idle and may be dropped */
-    int state;                      /* IMG_READY, IMG_PENDING (a worker is decoding it), IMG_FAILED */
+    int state;                      /* IMG_READY, IMG_PENDING (a worker is decoding it), IMG_FAILED, IMG_LATER (image_ext_late) */
     unsigned job;                   /* IMG_PENDING: its request */
+    int late;                       /* image_ext_late: how many times its maker gave no answer */
+    double due;                     /* IMG_LATER: when it may be asked for again (ms) */
     int fresh;                      /* image_async_dispatch: just got its pixels */
     unsigned long used;             /* when it last went idle (LRU) */
     int w, h, opaque;
@@ -54,15 +56,15 @@ static size_t img_bytes(const Image *i) {
 
 static void img_free(Image *i) { free(i->path); free(i->px); free(i->scaled); free(i->scaled2); free(i); }
 
-/* Drops idle images, the longest idle first, until they fit the budget. A pending one never waits idle (dropped at
- * once in image_release), so this only frees decoded pixels. */
+/* Drops idle images, the longest idle first, until they fit the budget. A pending one is left alone: a thumbnail
+ * never waits idle (dropped at once in image_release), and one made elsewhere is dropped here once it's answered. */
 static void trim(void) {
     for (;;) {
         size_t bytes = 0;
         int n = 0;
         Image *old = NULL;
         for (Image *i = images; i; i = i->next) {
-            if (i->refs > 0) continue;
+            if (i->refs > 0 || i->state == IMG_PENDING) continue;
             bytes += img_bytes(i);
             n++;
             if (!old || i->used < old->used) old = i;
@@ -327,11 +329,47 @@ Image *image_get_ext(const char *key, int *created) {
     return img;
 }
 
+static Image *ext_pending(const char *key) {
+    for (Image *i = images; i; i = i->next) if (i->max == -1 && i->state == IMG_PENDING && !strcmp(i->path, key)) return i;
+    return NULL;
+}
+
+/* Its maker gave no answer (killed for being slow, crashed, not started), which says nothing of the picture: it can be
+ * asked for again once waits[] ms have gone by, a longer wait each time; after the nwaits-th it stays failed. The count
+ * is the image's own and it stays in the cache, so showing the picture again never starts it over. */
+void image_ext_late(const char *key, double now, const int *waits, int nwaits) {
+    Image *img = ext_pending(key);
+    if (!img) return;
+    img->state = img->late < nwaits ? IMG_LATER : IMG_FAILED;
+    if (img->state == IMG_LATER) img->due = now + waits[img->late++];
+}
+
+/* The key of the image to ask for again now, if any: shown by somebody and the longest due. It's pending from here on:
+ * the caller ends it with image_ext_done or image_ext_late. */
+const char *image_ext_again(double now) {
+    Image *img = NULL;
+    for (Image *i = images; i; i = i->next)
+        if (i->state == IMG_LATER && i->refs > 0 && i->due <= now && (!img || i->due < img->due)) img = i;
+    if (!img) return NULL;
+    img->state = IMG_PENDING;
+    return img->path;
+}
+
+/* ms until image_ext_again has something (0: now), -1 if nothing waits */
+double image_ext_wait(double now) {
+    double d = -1;
+    for (Image *i = images; i; i = i->next) {
+        if (i->state != IMG_LATER || i->refs <= 0) continue;
+        double left = i->due > now ? i->due - now : 0;
+        if (d < 0 || left < d) d = left;
+    }
+    return d;
+}
+
 /* The pixels of the image waiting under key (w x h premultiplied ARGB, copied), or argb NULL: it failed and stays
  * empty (asked again only once it's dropped). Nothing if nobody waits for it any more. */
 void image_ext_done(const char *key, int w, int h, const uint32_t *argb) {
-    Image *img = NULL;
-    for (Image *i = images; i; i = i->next) if (i->max == -1 && i->state == IMG_PENDING && !strcmp(i->path, key)) { img = i; break; }
+    Image *img = ext_pending(key);
     if (!img) return;
     img->state = IMG_FAILED;
     if (!argb || w <= 0 || h <= 0 || (long long)w * h > IMG_MAX_PIXELS || !(img->px = malloc((size_t)w * h * 4))) return;
@@ -346,6 +384,7 @@ void image_ext_done(const char *key, int w, int h, const uint32_t *argb) {
         if (nd && nd->img == img) node_invalidate(nd);
     }
     ui.dirty = 1;
+    if (img->refs <= 0) trim();
 }
 
 int image_async_fd(void) { return efd; }
@@ -456,8 +495,8 @@ void image_release(Image *img) {
     if (--img->refs > 0) return;
     img->refs = 0;
     img->used = ++tick;
-    if (img->state == IMG_PENDING) {
-        if (img->max > 0) cancel(img->job);     /* an image made elsewhere (max -1): its answer finds nobody */
+    if (img->state == IMG_PENDING && img->max > 0) {      /* one made elsewhere (max -1) is being made already: kept for its answer */
+        cancel(img->job);
         for (Image **pp = &images; *pp; pp = &(*pp)->next) if (*pp == img) { *pp = img->next; break; }
         img_free(img);
         return;
