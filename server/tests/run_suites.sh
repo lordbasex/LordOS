@@ -408,6 +408,7 @@ EOF
     if have node; then run "safe-model-test (sdk/safemodel.js, safes: names, places, states, the sidebar, closing, ways, errors)" node tests/safe_model_test.mjs; fi
     if have node; then run "securitykey-model-test (sdk/securitykeymodel.js, what a sheet asks for about the security key that is plugged in)" node tests/securitykey_model_test.mjs; fi
     if have node; then run "safe-settings-model-test (sdk/safesettingsmodel.js, a safe's settings: what it needs to be opened, every change step by step, never left with nothing that opens it)" node tests/safe_settings_model_test.mjs; fi
+    if have node; then run "name-list-test (sdk/namelistmodel.js, names in a sentence in every language)" node tests/name_list_test.mjs; fi
     if have node; then run "files-split-model-test (apps/files/splitmodel.js, the split view: two panes, swap, F3/Tab/F5/F6, copy/move to the other pane)" node tests/files_split_model_test.mjs; fi
     if have node; then run "trash-menu-model-test (sdk/trashmenumodel.js, the Trash's quick menu, #303)" node tests/trash_menu_model_test.mjs; fi
     if have node; then run "calculator-model-test (apps/calculator/model.js, % and ±, #271)" node tests/calculator_model_test.mjs; fi

@@ -114,6 +114,30 @@ export function sinceThen(was, ways) {
   return { now, gone: (was || []).filter((w) => !now.some((x) => x.id === w.id && x.added === w.added)) };
 }
 
+// One security key in its old way and in its new one, while a change to "both together" isn't finished: { both, alone }, or null. The new way takes the name of the
+// old one, and two keys never get the same name when they are added; where there are more than these two of that name, which goes with which isn't known
+export function sameKey(ways, w) {
+  if (!w?.label || (w.kind !== 'key' && w.kind !== 'both')) return null;
+  const l = keysOf(ways).filter((x) => x.label === w.label), both = l.find((x) => x.kind === 'both'), alone = l.find((x) => x.kind === 'key');
+  return l.length === 2 && both && alone ? { both, alone } : null;
+}
+// the keys as things, one row for each: [{ way, alone: the way of the same key that still opens it by itself, or null }]
+export const keyRows = (ways) => keysOf(ways).filter((w) => sameKey(ways, w)?.alone !== w).map((w) => ({ way: w, alone: sameKey(ways, w)?.alone || null }));
+
+// The ways, each with `shown`: what it is called, and when others are called the same, when it was added too: the day, or the time also when the day is the same,
+// or a number where it isn't known. name(w): what it is called; date(ms), time(ms, seconds): as the person reads them
+export function named(ways, name, date, time) {
+  const all = ways || [];
+  const at = (w, l) => {
+    if (!w.added) return String(l.filter((x) => !x.added).indexOf(w) + 1);
+    const day = date(w.added), same = l.filter((x) => x !== w && x.added && date(x.added) === day);
+    return !same.length ? day : `${day} ${time(w.added, same.some((x) => time(x.added, false) === time(w.added, false)))}`;
+  };
+  return all.map((w) => { const n = name(w), l = all.filter((x) => name(x) === n); return { ...w, shown: l.length < 2 || sameKey(all, w) ? n : `${n} (${at(w, l)})` }; });
+}
+// what no longer opens the safe and has to be said: not a key that is still there in its other way
+export const goneFor = (now, gone) => gone.filter((w) => !sameKey([...now, w], w));
+
 // why a way can't be taken off: '' it can; 'recovery' it is only replaced; 'last' nothing else but the recovery key would be left
 export const whyStays = (ways, id) => { const w = (ways || []).find((x) => x.id === id); return !w ? 'last' : w.kind === 'recovery' ? 'recovery' : canRemove(ways, id) ? '' : 'last'; };
 // one security key, and without it only the recovery key: a second one is worth having
@@ -156,6 +180,7 @@ export function copiesOf({ rel, jobs, now, sets = [], list, ls, changed = 0, par
   if (!all.length) return partial ? more : { state: 'none' };
   const its = all.filter(({ j, d }) => rel && j.sources.some((x) => under(x, rel)) && !(j.exclude || []).some((x) => under(x, rel)) && (!d.include || d.include.some((x) => under(x, rel))));
   if (!its.length) return partial && rel ? more : { state: 'outside' };
+  if (/[\0-\x1f\x7f]/.test(rel)) return more;                 // Backups can't be asked for such a name
   const cut = rel.lastIndexOf('/'), dir = cut < 0 ? '' : rel.slice(0, cut), name = rel.slice(cut + 1);
   let time = 0, before = false;
   const found = new Set();
@@ -167,8 +192,12 @@ export function copiesOf({ rel, jobs, now, sets = [], list, ls, changed = 0, par
     if (s.keys && !(sets.find((x) => x.id === s.keys)?.open > 0)) { found.add('locked'); continue; }
     let why = '';
     const names = (id) => {
-      try { return ls(id, dir, at); } catch (e) {
-        if (e?.code === 'backup.openFirst') why = 'locked'; else if (e?.code !== 'backup.badPath') why = why || 'unknown';      // (badPath: that folder isn't in that one)
+      try {
+        const l = ls(id, dir, at);
+        if (l?.length >= LS_MAX) why = why || 'unknown';       // there may be more in it
+        return l;
+      } catch (e) {
+        if (e?.code === 'backup.openFirst') why = 'locked'; else if (e?.code !== 'backup.badPath') why = why || 'unknown';      // (badPath: that folder isn't in that one, and nothing else: server/src/backup/backup.c ls_read)
         return [];
       }
     };
@@ -186,4 +215,5 @@ export function copiesOf({ rel, jobs, now, sets = [], list, ls, changed = 0, par
   for (const x of ['reading', 'locked', 'unknown', 'away']) if (found.has(x)) return x === 'locked' || x === 'unknown' ? { state: 'unknown', why: x === 'locked' ? x : '' } : { state: x };
   return partial ? more : { state: 'never' };
 }
+const LS_MAX = 20000;                                 // what Backups lists of a folder
 const UNREAD = ['backup.keysLost', 'backup.keysLeftOut', 'backup.keysUnread', 'backup.keysOther', 'backup.keysGone', 'backup.readFailed'];

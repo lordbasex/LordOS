@@ -60,5 +60,10 @@
         "numeric": "{dd}/{mm}/{yyyy}"
       }
     }
+  },
+  "list": {
+    "two": " en ",
+    "middle": ", ",
+    "end": " en "
   }
 }

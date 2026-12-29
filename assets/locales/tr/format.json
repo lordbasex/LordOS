@@ -53,5 +53,10 @@
   },
   "decimal": ",",
   "group": ".",
-  "hour12": false
+  "hour12": false,
+  "list": {
+    "two": " ve ",
+    "middle": ", ",
+    "end": " ve "
+  }
 }

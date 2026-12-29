@@ -457,6 +457,10 @@ which encrypts nothing. Every name, date and number is made up. Off screen, Span
 - **Whose window it is.** The window belongs to the safe with that LUKS uuid (`info`'s `uuid`), not to a path or a name. When a file or a folder above it is renamed or moved, it goes with it only if the file that is
   there now has the same uuid, and only for moves made while it is open: *Papers* renamed *Old papers*, and a new *Papers* made after, are two safes. If the file goes, or another safe is in its place, what was read
   last stays, with why and **Try Again**, and nothing in the window acts on that file: a sheet that was open closes when it is another safe. The person asking for it again at that path opens the safe that is there.
+- **A change that wasn't finished is said once,** with what opens the safe now and, where the safe already needs both together, *Terminar* and *Deshacer*.
+- **Which key is which.** A key added without a name gets its model's, and *(2)*, *(3)* when that name is taken (`safeconf_newname`). Two that are called the same show the day they were added after the name, and the time if it
+  was the same day. While a change to "both together" isn't finished, a key is there in two ways with the same name: it is shown as one, that *todavía la abre sola*. With a third of that name, which goes with which isn't known, and
+  each one is shown. *Conectada ahora* needs `keyState`'s `mine`, which is optional: without it, nothing is said.
 - **What an agent does elsewhere doesn't touch it:** a read that is refused because an agent's input was being handled is made again a moment later, and the sheet that is open stays as it was.
 - **Changing a password for the same one changes nothing:** it is said, and nothing is asked of the safe.
 - **A recovery key made in a change that is then cancelled opens nothing.** The window says so, or the person would keep a paper that is no use.

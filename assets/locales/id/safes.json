@@ -452,6 +452,7 @@
   "cfg.recovery.seenOpen": "Tutup brankas, lalu buka “Cadangan dan perawatan”.",
   "cfg.renew.open": "Pindahkan Semuanya…",
   "cfg.bring.first": "“{key}” harus ada di sini sekali, agar tetap dapat membuka brankas.",
+  "cfg.key.now": "terhubung sekarang",
   "cfg.key.alone": "Ini saja masih dapat membukanya",
   "sk.looking": "Mencari kunci…",
   "sk.insert": "Colokkan kunci keamanan Anda",

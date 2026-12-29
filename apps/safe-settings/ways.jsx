@@ -1,8 +1,8 @@
 // ways.jsx — "Keys and password": what is needed to open the safe, and each thing that opens it (docs/SAFE-SETTINGS.md 4).
-import { useState } from 'react';
-import { View, Toggle, wm, getApp, useNarrow, safes, safeCan, safeParts, RecoveryDates, safeSettingsModel as S, t as tr } from '@lordos/sdk';
+import { useEffect, useState } from 'react';
+import { View, Toggle, wm, getApp, useNarrow, safes, safeCan, watchKeys, safeParts, RecoveryDates, safeSettingsModel as S, t as tr } from '@lordos/sdk';
 import { Card, Item, Choice, Note, Btn, T, Rest } from './ui.jsx';
-import { wayName } from './change.jsx';
+import { wayName, halfway, opensNow } from './change.jsx';
 import { addedOn, usedOn, asksPin, day } from './sheets.jsx';
 
 // what a choice will do, before it is begun
@@ -11,15 +11,31 @@ function whatChanges(all, to) {
   return [...new Set(add.map((a) => `safes.cfg.will.add.${a.kind}`)), ...new Set(remove.map((w) => `safes.cfg.will.remove.${w.kind}`)), remove.length ? 'safes.cfg.will.last' : 'safes.cfg.will.files', weaker ? 'safes.cfg.will.weaker' : ''].filter(Boolean).map((k) => tr(k)).join(' ');
 }
 
+// The rows of the key that is plugged in: their ids. It says so by itself, without its PIN or a touch, where lord-server can ask it (sdk/safenative.js keyState `mine`);
+// where it can't, that is asked once and no more
+let tells = true;
+function usePlugged(path, on) {
+  const [mine, setMine] = useState([]), [turn, setTurn] = useState(0);
+  useEffect(() => watchKeys(() => setTurn((n) => n + 1)), []);
+  useEffect(() => {
+    let live = true;
+    setMine([]);
+    if (on && tells && safeCan('keyState')) safes.keyState(path).then((r) => { if (Array.isArray(r?.mine)) { if (live) setMine(r.mine); } else if (r?.keys === 1) tells = false; }, () => {});
+    return () => { live = false; };
+  }, [path, on, turn]);
+  return mine;
+}
+
 const line = (...l) => l.filter(Boolean).join(' · ');
 
-export function Ways({ ctx, pick, onPick, locked, onSheet, modes, leave, onLeave, going }) {
+export function Ways({ ctx, pick, onPick, locked, onSheet, modes, leave, onLeave, going, half, here, unread }) {
   const { all, info } = ctx, narrow = useNarrow(640);
   const { mode: now, unfinished } = S.modeOf(all), to = pick || now, both = now === 'both';
   const keys = S.keysOf(all), passwords = all.filter((w) => w.kind === 'password'), recovery = all.filter((w) => w.kind === 'recovery');
   const notice = S.pinNotice(ctx.path, all, leave), look = safeCan('rename');
   const doubtful = S.doubtful(all), bothAgain = () => onSheet({ kind: 'to', to: 'both' });
   const [error, setError] = useState('');
+  const mine = usePlugged(ctx.path, here && !going && !pick && keys.length > 0), rows = S.keyRows(all);
   const choices = (
     <Card title={tr('safes.cfg.needed')}>
       {modes.map((m, i) => <Choice key={m} on={to === m} disabled={locked} was={pick && now === m ? tr('safes.cfg.now') : ''} title={tr(`safes.cfg.mode.${m}`)} sub={tr(`safes.cfg.mode.${m}.what`)} last={i === modes.length - 1}
@@ -34,7 +50,7 @@ export function Ways({ ctx, pick, onPick, locked, onSheet, modes, leave, onLeave
     {info.neededBoth && !going ? <Note warn title={tr('safes.cfg.lessNow')} actions={safeCan('begin') ? [<Btn key="a" primary label={tr('safes.cfg.lessNow.go')} disabled={locked} onClick={bothAgain} />] : undefined}>{tr('safes.cfg.lessNowWhy')}</Note> : null}
     {doubtful.length && !going ? <Note warn icon="usbkey" title={tr('safes.cfg.doubt', { key: wayName(doubtful[0]) })} actions={[<Btn key="a" primary label={tr('safes.cfg.doubt.go')} disabled={locked} onClick={bothAgain} />, ...(S.whyStays(all, doubtful[0].id) ? [] : [<Btn key="b" label={tr('safes.cfg.remove')} disabled={locked} onClick={() => onSheet({ kind: 'remove', way: doubtful[0] })} />])]}>{tr('safes.cfg.doubtWhy')}</Note> : null}
     {!going ? S.unsure(all).map((w) => <Note key={w.id} warn title={tr('safes.cfg.doubt', { key: wayName(w) })} actions={S.whyStays(all, w.id) ? undefined : [<Btn key="b" label={tr('safes.cfg.remove')} disabled={locked} onClick={() => onSheet({ kind: 'remove', way: w })} />]}>{tr('safes.cfg.doubtPlain')}</Note>) : null}
-    {unfinished && !going && safeCan('begin') ? <Note warn title={tr('safes.cfg.unfinished')} actions={[<Btn key="a" primary label={tr('safes.cfg.finish')} disabled={locked} onClick={() => onSheet({ kind: 'to', to: 'both' })} />, <Btn key="b" label={tr('safes.cfg.undo')} disabled={locked} onClick={() => onSheet({ kind: 'undo' })} />]}>{tr('safes.cfg.unfinishedWhy')}</Note> : null}
+    {unfinished && !going && safeCan('begin') ? <Note warn title={tr('safes.cfg.unfinished')} actions={[<Btn key="a" primary label={tr('safes.cfg.finish')} disabled={locked} onClick={() => onSheet({ kind: 'to', to: 'both' })} />, <Btn key="b" label={tr('safes.cfg.undo')} disabled={locked} onClick={() => onSheet({ kind: 'undo' })} />]}>{opensNow(half || halfway(all), unread ? null : all)}</Note> : null}
     {notice && !going ? <Note warn icon="usbkey" title={tr('safes.cfg.hasPin', { key: wayName(notice) })} actions={[<Btn key="a" primary label={tr('safes.cfg.key.askPin')} disabled={locked} onClick={() => onSheet({ kind: 'pin', way: notice })} />, <Btn key="b" label={tr('safes.cfg.hasPin.leave')} onClick={() => onLeave(notice)} />]}>{tr('safes.cfg.hasPinWhy')}</Note> : null}
     {choices}
     <Card title={tr(both ? 'safes.cfg.opensBoth' : 'safes.cfg.opens')}>
@@ -46,9 +62,10 @@ export function Ways({ ctx, pick, onPick, locked, onSheet, modes, leave, onLeave
           <Btn label={tr('safes.new.change')} disabled={locked} onClick={() => onSheet({ kind: 'password', way: w })} />
         </Item>
       ))}
-      {keys.map((w) => (
-        <Item key={w.id} stack={narrow} icon="usbkey" title={wayName(w)} sub={w.back ? tr('safes.cfg.key.back')  : line(unfinished && w.kind === 'key' ? tr('safes.cfg.key.alone') : '', addedOn(w), asksPin(w), usedOn(w))} last={w === keys[keys.length - 1]}>
-          {w.hasPin && w.pin === false && w !== notice ? <Btn label={tr('safes.cfg.key.askPin')} disabled={locked} onClick={() => onSheet({ kind: 'pin', way: w })} /> : null}
+      {rows.map(({ way: w, alone }, i) => (
+        <Item key={w.id} stack={narrow} icon="usbkey" title={wayName(w)} last={i === rows.length - 1}
+          sub={w.back ? tr('safes.cfg.key.back') : line(unfinished && (alone || w.kind === 'key') ? tr('safes.cfg.key.alone') : '', addedOn(alone || w), asksPin(w), usedOn({ used: Math.max(w.used || 0, alone?.used || 0) }), mine.includes(w.id) || mine.includes(alone?.id) ? tr('safes.cfg.key.now') : '')}>
+          {w.hasPin && w.pin === false && w !== notice && !alone ? <Btn label={tr('safes.cfg.key.askPin')} disabled={locked} onClick={() => onSheet({ kind: 'pin', way: w })} /> : null}
           <Btn label={tr('safes.cfg.look')} onClick={() => onSheet({ kind: 'key', way: w })} />
         </Item>
       ))}

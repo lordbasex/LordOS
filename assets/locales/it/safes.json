@@ -453,6 +453,7 @@
   "cfg.recovery.seenOpen": "Chiudi la cassaforte, poi vai a “Copie e manutenzione”.",
   "cfg.renew.open": "Sposta tutto…",
   "cfg.bring.first": "“{key}” deve essere qui una volta, per continuare ad aprire la cassaforte.",
+  "cfg.key.now": "collegata ora",
   "cfg.key.alone": "La apre ancora da sola",
   "sk.looking": "Ricerca della chiave…",
   "sk.insert": "Collega la tua chiave di sicurezza",

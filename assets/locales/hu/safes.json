@@ -453,6 +453,7 @@
   "cfg.recovery.seenOpen": "Zárd be a széfet, majd nyisd meg ezt: „Másolatok és karbantartás”.",
   "cfg.renew.open": "Minden áthelyezése…",
   "cfg.bring.first": "A(z) „{key}” kulcsnak egyszer itt kell lennie, hogy továbbra is nyissa a széfet.",
+  "cfg.key.now": "most csatlakoztatva",
   "cfg.key.alone": "Magában is nyitja még",
   "sk.looking": "A kulcs keresése…",
   "sk.insert": "Csatlakoztasd a biztonsági kulcsodat",

@@ -62,8 +62,9 @@
 //   tryWay(path, json, fields)    → id; json { way }: does it open it? Nothing is written in the safe
 //   keep(path, json, fields)      → id; json { way: 'password' | 'both' }: its password goes to Passwords, tried first   forget(path) → id: it is taken out of there
 //   check(path, json, fields)     → id; json { way }: a closed one is looked at, read only. done: { ok, header: 'both' | 'one' }
-//   keyState()                    → id; the security keys that are plugged in, at once: done { keys: 0 }, { keys: 2… }, or { keys: 1, name, pin, tries, min, always } with only one. name: the
-//                                       product's, never a serial number. No touch, and no try is spent. Only this computer's own person: else 'afar', as every optional call
+//   keyState(path)                → id; the security keys that are plugged in, at once: done { keys: 0 }, { keys: 2… }, or { keys: 1, name, pin, tries, min, always } with only one. name: the
+//                                       product's, never a serial number. No touch, and no try is spent. With the path of a safe it may say mine: [ids], the
+//                                       ways of it that are that key's, as the key says without its PIN; never one that needs more. path '': no safe. Only this computer's own person: else 'afar', as every optional call
 //   keyPin(json, fields)          → id; json {}: gives that key its PIN, or another one. done: { tries }
 //   renew(path, json, fields)     → id; json { way, to, password, key, both, keep }: everything goes to a new safe. 'progress' as shrink; done: { path, recovery, files }
 //   setClosing(path, json)        → bool; json { sleep, lock, idle, key }: kept by lord-server for this safe, out of
@@ -162,7 +163,7 @@ export const CALLS = Object.freeze({
   keep: { optional: true, path: true, json: ['way'], fields: ['password', 'pin'], person: true },
   forget: { optional: true, path: true, person: true },
   check: { optional: true, path: true, json: ['way'], fields: ['password', 'recovery', 'pin'], person: true },
-  keyState: { optional: true, person: true },
+  keyState: { path: true, optional: true, person: true },
   keyPin: { optional: true, json: [], fields: ['pin', 'newPin', 'repeat'], person: true },
   renew: { optional: true, path: true, json: ['way', 'to', 'password', 'key', 'both', 'keep'], fields: ['password', 'recovery', 'pin', 'newPassword', 'repeat', 'newPin'], person: true },
   publish: { sync: true },

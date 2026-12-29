@@ -326,20 +326,23 @@
     globalThis.SCENE_NO_KEYBOARD = true;
     await sleep(1800);
     await click('files.cancel', null, 1500);
-    step('closed from a remote desktop: it can\'t be taken off from there, and what opens it now is said', (await kinds()) === 'both key recovery' && says(`${T('safes.cfg.halfway')} ${starts('safes.cfg.halfway.now')}${D}`) && !says(starts('safes.cfg.halfway.gone')), await kinds());
+    step('closed from a remote desktop: it can\'t be taken off from there, and what opens it now is said', (await kinds()) === 'both key recovery' && shown(T('safes.cfg.unfinished')) && says(`${starts('safes.cfg.halfway.now')}${D}`) && !says(starts('safes.cfg.halfway.gone')), await kinds());
     await shot('n-halfway-afar');
     globalThis.SCENE_NO_KEYBOARD = false;
     await sleep(3500);
-    step('and at this computer again it goes by itself, with what was said', (await kinds()) === 'key recovery' && !says(T('safes.cfg.halfway')), await kinds());
+    step('and at this computer again it goes by itself, with what was said', (await kinds()) === 'key recovery' && !shown(T('safes.cfg.unfinished')), await kinds());
     await both(); await joining(); await click('safes.cfg.next', null, 900);
-    X.fail('undo', 'failed');
+    X.fail('undo', 'failed'); X.tells = true;
     await click('files.cancel', null, 1300);
-    step('it couldn\'t be taken off: every way that opens it now is named, and which one needs the password too', says(`${starts('safes.cfg.halfway.now')}${D}`) && says(T('safes.cfg.halfway.both', { key: D })) && !says(starts('safes.cfg.halfway.gone')));
+    const alone = (key) => `${key} (${sdk.inSentence(T('safes.cfg.key.alone'))})`;
+    step('it couldn\'t be taken off: every way that opens it now is named, and which one needs the password too', says(`${starts('safes.cfg.halfway.now')}${alone(D)}`) && !says(T('safes.cfg.halfway.both', { key: D })) && !says(starts('safes.cfg.halfway.gone')));
+    step('it is said once, with what finishes it and what undoes it', ids(T('safes.cfg.unfinished')).length === 1 && ids(T('safes.cfg.finish')).length === 1 && ids(T('safes.cfg.undo')).length === 1 && !shown(T('files.close')));
+    step('a key in its old way and in its new one is one key, and the one that is plugged in', ids(D).length === 1 && says(T('safes.cfg.key.alone')) && says(T('safes.cfg.key.now')));
     await shot('n-halfway');
     X.set(F, X.ways(F).filter((w) => w.kind !== 'key'));
     sdk.safeMoved(F, `${F}.x`);                                      // it looks where it went, and reads this one again
     await sleep(900);
-    step('and what doesn\'t any more, as the list changes', says(`${starts('safes.cfg.halfway.now')}${T('safes.cfg.halfway.both', { key: D })}`) && says(T('safes.cfg.halfway.gone', { ways: D })));
+    step('and what doesn\'t any more, as the list changes', says(`${starts('safes.cfg.halfway.now')}${T('safes.cfg.halfway.both', { key: D })}`) && !says(starts('safes.cfg.halfway.gone')) && !shown(T('safes.cfg.finish')) && ids(T('safes.cfg.unfinished')).length === 1);
     await shot('n-halfway-gone');
     // the window has gone, and what was added couldn't be taken off: a notice says the same
     await both(); await joining(); await click('safes.cfg.next', null, 900);
@@ -348,10 +351,38 @@
     await shut();
     const told = () => sdk.notifications.get().filter((n) => !old.includes(n.id)).map((n) => String(n.body).replace(/\u200f/g, ''));
     await until(() => told().length > 0);
-    step('with no window it is told in a notice, with what opens it now', told().length === 1 && told()[0].startsWith(T('safes.cfg.halfway')) && told()[0].includes(T('safes.cfg.halfway.both', { key: D })), JSON.stringify(told()));
+    step('with no window it is told in a notice, with what opens it now', told().length === 1 && told()[0].startsWith(T('safes.cfg.halfway')) && told()[0].includes(alone(D)), JSON.stringify(told()));
     win = null;
     await shot('n-halfway-notice');
     for (const n of sdk.notifications.get()) sdk.dismissNotification(n.id);
+
+    // the answer of a change comes when the window is already another safe's (that took the place of this one's file): nothing of it is written there
+    {
+      await both(); await joining(); await click('safes.cfg.next', null, 900);
+      const was = { undo: sdk.safes.undo, info: sdk.safes.info };
+      let release = null;
+      sdk.safes.undo = () => new Promise((r) => { release = r; });
+      await click('files.cancel', null, 500);
+      sdk.safes.info = (p) => was.info(p).then((i) => ({ ...i, uuid: '5afe0000-0000-4000-8000-00000000beef', ways: [{ id: 'z', kind: 'key', label: 'Key of the other', added: day }, { id: 'r', kind: 'recovery', label: '', added: day }] }));
+      sdk.openSafeSettings(F, 'ways');
+      await until(() => shown('Key of the other'));
+      const here = settingsWindows().length, n0 = sdk.notifications.get().map((n) => n.id);
+      release?.({ ways: [{ id: 'k', kind: 'key', label: 'Key of before', added: day }, { id: 'r', kind: 'recovery', label: '', added: day }], left: '', back: true });
+      await sleep(700);
+      step('a late answer isn\'t written in another safe\'s window', !!release && here === 1 && shown('Key of the other') && !shown('Key of before') && !shown(T('safes.cfg.recovery.undone')));
+      step('and what it had to say goes to a notice', sdk.notifications.get().some((n) => !n0.includes(n.id) && String(n.body).replace(/\u200f/g, '') === T('safes.cfg.recovery.undone')));
+      Object.assign(sdk.safes, was);
+      for (const n of sdk.notifications.get()) sdk.dismissNotification(n.id);
+    }
+
+    // two keys that are called the same, of before each had a name of its own: told apart wherever they are named
+    const early = new Date(2026, 11, 9, 10, 5).getTime();
+    set({ id: 'k1', kind: 'key', label: D, dev: 'x', pin: false, added: early }, { id: 'k2', kind: 'key', label: D, dev: D, pin: false, added: early + 86400000 });
+    await reopen();
+    const day = (ms) => `${D} (${sdk.formatDate(new Date(ms), 'numeric')})`.replace(/\u200f/g, '');
+    step('two of one name are told apart by their day, and which one is plugged in is said', shown(day(early)) && shown(day(early + 86400000)) && !shown(D) && says(T('safes.cfg.key.now')));
+    await shot('n-twins');
+    X.tells = false;
 
     // a change that was cut
     set({ id: 'k', kind: 'key', label: D, dev: D, pin: false }, { id: 'b', kind: 'both', label: D, dev: D, len: 16, pin: false });

@@ -452,6 +452,7 @@
   "cfg.recovery.seenOpen": "금고를 닫은 다음 ‘사본과 관리’로 이동하십시오.",
   "cfg.renew.open": "모두 옮기기…",
   "cfg.bring.first": "‘{key}’(으)로 계속 금고를 열 수 있게 하려면 여기서 한 번 사용해야 합니다.",
+  "cfg.key.now": "지금 연결됨",
   "cfg.key.alone": "아직 단독으로 열림",
   "sk.looking": "보안 키를 찾는 중…",
   "sk.insert": "보안 키를 연결하십시오",

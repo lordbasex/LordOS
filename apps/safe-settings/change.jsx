@@ -2,25 +2,33 @@
 // taken off last, each confirmed with one of the ways that stays. Used by the sheets (sheets.jsx) and the assistant (assistant.jsx).
 //
 // ctx, from the window: { path, name, all: its ways now, info, ways(list): there are these now, reread(): the list is what the file says, note(text): said
-// over the list, or halfway(…), ask(a): a sheet of sdk/safesheets.jsx (the recovery key, busy…), live(): is the window still there }
+// over the list, or halfway(…), ask(a): a sheet of sdk/safesheets.jsx (the recovery key, busy…), live(): is the window still there, and still this
+// safe's: when it isn't, the others do nothing }
 import { useEffect, useRef, useState } from 'react';
-import { safes, safeParts, safeModel as M, safeSettingsModel as S, notify, oweRecovery, formatDate, formatTime, locale, t as tr } from '@lordos/sdk';
+import { safes, safeParts, safeModel as M, safeSettingsModel as S, notify, oweRecovery, formatDate, formatTime, formatList, inSentence, t as tr } from '@lordos/sdk';
 
 export const { Secret, NewPassword, Unlock, useUnlock, useSafeKey, useKeyEntry, SafeKey, Step, Problem, Waiting } = safeParts;
-export const wayName = (w) => (w?.label ? w.label : tr(safeParts.WAY_LABEL[w?.kind] || safeParts.WAY_LABEL.key));
+export const plainName = (w) => (w?.label ? w.label : tr(safeParts.WAY_LABEL[w?.kind] || safeParts.WAY_LABEL.key));
+// two that are called the same are told apart (named, over the whole list)
+export const wayName = (w) => w?.shown || plainName(w);
+export const named = (ways) => S.named(ways, plainName, (x) => formatDate(new Date(x), 'numeric'), (x, seconds) => formatTime(new Date(x), { seconds }));
 
 // A change that was left in the middle: the note says what opens the safe, from the list as it is when it is drawn, and what no longer does. was: the ways when it began
 export const halfway = (was) => ({ was });
 // (all null: the file can't be read now, so what opens it isn't known)
-export function halfwayText({ was }, all) {
-  if (!all) return tr('safes.cfg.halfway');
-  const { now, gone } = S.sinceThen(was, all), both = [...now, ...gone], date = (w) => (w.added ? new Date(w.added) : null), lang = String(locale.get().lang).split('-')[0];
-  // a key that needs the password too says it, or it would read as one that opens alone. Two with the same name are told apart by when they were added
-  const called = (w) => (w.kind === 'both' && w.label ? tr('safes.cfg.halfway.both', { key: w.label }) : wayName(w));
-  const name = (w) => { const n = called(w), d = date(w); return d && both.filter((x) => called(x) === n).length > 1 ? `${n} (${formatDate(d, 'numeric')} ${formatTime(d)})` : n; };
-  const list = (l) => l.map(name).join(['ar', 'fa', 'ur'].includes(lang) ? '، ' : ['ja', 'zh'].includes(lang) ? '、' : ', ');
-  return [tr('safes.cfg.halfway'), now.length ? tr('safes.cfg.halfway.now', { ways: list(now) }) : '', gone.length ? tr('safes.cfg.halfway.gone', { ways: list(gone) }) : ''].filter(Boolean).join(' ');
+export function opensNow({ was }, all) {
+  if (!all) return '';
+  const l = S.sinceThen(was, all), gone = S.goneFor(l.now, l.gone), both = named([...l.now, ...gone]), now = both.slice(0, l.now.length);
+  // a key that needs the password too says it, or it would read as one that opens alone; one that still does, as well. It is one key, also where it is there in two ways
+  const called = (w) => {
+    const name = w.label ? wayName(w) : inSentence(wayName(w));
+    return S.sameKey(now, w) ? `${name} (${inSentence(tr('safes.cfg.key.alone'))})` : w.kind === 'both' ? tr('safes.cfg.halfway.both', { key: name }) : name;
+  };
+  const list = (x) => formatList(x.map(called));
+  return [now.length ? tr('safes.cfg.halfway.now', { ways: list(now.filter((w) => S.sameKey(now, w)?.alone !== w)) }) : '', gone.length ? tr('safes.cfg.halfway.gone', { ways: list(both.slice(l.now.length)) }) : ''].filter(Boolean).join(' ');
 }
+// with no title over it: in a notice
+export const halfwayText = (note, all) => [tr('safes.cfg.halfway'), opensNow(note, all)].filter(Boolean).join(' ');
 
 // → { busy, step, problem, add(args, fields, ok), remove(way, proof, fields, ok), recovery(proof, fields, ok), fail(code), clear(), cancel() }
 // ok(ways): it was made, and it is in the file. onOver(): what is there now isn't known, or only half of it was done: the note says it, and the sheet goes

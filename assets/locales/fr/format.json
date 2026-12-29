@@ -69,5 +69,10 @@
     "fr_BE": {
       "group": "."
     }
+  },
+  "list": {
+    "two": " et ",
+    "middle": ", ",
+    "end": " et "
   }
 }

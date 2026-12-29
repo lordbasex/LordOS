@@ -453,6 +453,7 @@
   "cfg.recovery.seenOpen": "Isara ang kaha, at pagkatapos ay pumunta sa “Mga backup at pangangalaga”.",
   "cfg.renew.open": "Ilipat ang Lahat…",
   "cfg.bring.first": "Kailangang narito ang “{key}” nang isang beses, para patuloy nitong mabuksan ang kaha.",
+  "cfg.key.now": "nakakonekta ngayon",
   "cfg.key.alone": "Sapat pa rin ito para buksan ang kaha",
   "sk.looking": "Hinahanap ang key…",
   "sk.insert": "Isaksak ang security key mo",

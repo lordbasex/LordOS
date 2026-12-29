@@ -3386,7 +3386,8 @@ static char *ls_sealed(const Dest *d, const char *id, const char *rel, char *err
     int fd = bk_open(d->machine, 0, at), r = 0;
     BkView *v = fd >= 0 ? bst_view(fd, &u->k, id, no, sizeof no) : NULL;
     if (!v) lerr_set(err, en, "backup.noSuchBackup", NULL);
-    else if (bst_stat(v, rel, &st) || !S_ISDIR(st.st_mode)) lerr_set(err, en, errno == ENOENT ? "backup.badPath" : "backup.readFailed", NULL);
+    else if (bst_stat(v, rel, &st)) lerr_set(err, en, errno == ENOENT ? "backup.badPath" : "backup.readFailed", NULL);
+    else if (!S_ISDIR(st.st_mode)) lerr_set(err, en, S_ISLNK(st.st_mode) ? "backup.readFailed" : "backup.badPath", NULL);
     else if ((r = bst_under(v, rel, ent_under, &l)) < 0) lerr_set(err, en, "backup.readFailed", NULL);
     else r = 1;
     if (*u->stop) { lerr_set(err, en, "backup.openFirst", NULL); r = 0; }
@@ -3398,28 +3399,48 @@ static char *ls_sealed(const Dest *d, const char *id, const char *rel, char *err
     return j;
 }
 
-/* a folder of a backup, read from the disk (ls_main's thread) */
+/* realpath(snap/rel) failed: is it that there is no such folder in that backup? Not when a disk or a permission said no, nor when it goes through a link */
+static int not_there(const char *snap, const char *rel, int why) {
+    if (why != ENOENT && why != ENOTDIR) return 0;
+    char p[PATH_MAX];
+    struct stat st;
+    for (size_t i = 1; rel[0]; i++) {
+        if (rel[i] && rel[i] != '/') continue;
+        if (pathf(p, sizeof p, "%s/%.*s", snap, (int)i, rel)) return 0;
+        if (lstat(p, &st)) return errno == ENOENT || errno == ENOTDIR;
+        if (S_ISLNK(st.st_mode)) return 0;
+        if (!rel[i]) break;
+    }
+    return why == ENOTDIR;
+}
+
+/* A folder of a backup, read from the disk (ls_main's thread). "backup.badPath": it isn't in that backup, which a safe's settings take as "it has no copy
+ * there"; anything else that goes wrong is "backup.readFailed" */
 static char *ls_read(const char *machine, const char *id, const char *rel, int enc, char *err, size_t en) {
     char p0[PATH_MAX], snap[PATH_MAX], dir[PATH_MAX], real[PATH_MAX];
     struct stat sst;
     if (!machine[0] || pathf(p0, sizeof p0, "%s/%s", machine, id) || lstat(p0, &sst) || !S_ISDIR(sst.st_mode) || !realpath(p0, snap)) { lerr_set(err, en, "backup.noSuchBackup", NULL); return NULL; }
-    if (pathf(dir, sizeof dir, "%s%s%s", snap, rel[0] ? "/" : "", rel)) { lerr_set(err, en, "backup.badPath", NULL); return NULL; }
+    if (pathf(dir, sizeof dir, "%s%s%s", snap, rel[0] ? "/" : "", rel)) { lerr_set(err, en, "backup.readFailed", NULL); return NULL; }
     size_t sl = strlen(snap);
-    if (!realpath(dir, real) || strncmp(real, snap, sl) || (real[sl] && real[sl] != '/')) { lerr_set(err, en, "backup.badPath", NULL); return NULL; }
+    if (!realpath(dir, real)) { lerr_set(err, en, not_there(snap, rel, errno) ? "backup.badPath" : "backup.readFailed", NULL); return NULL; }
+    if (strncmp(real, snap, sl) || (real[sl] && real[sl] != '/')) { lerr_set(err, en, "backup.readFailed", NULL); return NULL; }
     DIR *d = opendir(real);
-    if (!d) { lerr_set(err, en, "backup.readFailed", NULL); return NULL; }
+    if (!d) { lerr_set(err, en, errno == ENOTDIR || errno == ENOENT ? "backup.badPath" : "backup.readFailed", NULL); return NULL; }
     Ents l = { 0 };
     struct dirent *e;
-    while (l.n < 20000 && (e = readdir(d))) {
+    while (errno = 0, l.n < 20000 && (e = readdir(d))) {
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
         char p[PATH_MAX];
         struct stat st;
-        if ((size_t)snprintf(p, sizeof p, "%s/%s", real, e->d_name) >= sizeof p || lstat(p, &st)) continue;
+        if ((size_t)snprintf(p, sizeof p, "%s/%s", real, e->d_name) >= sizeof p) continue;
+        if (lstat(p, &st)) { if (errno == ENOENT) continue; memset(&st, 0, sizeof st); }     /* it is there, and nothing more is known of it */
         uint64_t size = (uint64_t)st.st_size;
         if (enc && S_ISREG(st.st_mode) && bkc_plain_size((uint64_t)st.st_size, &size)) size = 0;
-        if (ent_add(&l, e->d_name, &st, (double)size) < 0) break;
+        if (ent_add(&l, e->d_name, &st, (double)size) < 0) { errno = ENOMEM; break; }
     }
+    int bad = errno;                         /* the disk stopped in the middle: half a folder isn't its list */
     closedir(d);
+    if (bad) { for (size_t i = 0; i < l.n; i++) free(l.v[i].name); free(l.v); lerr_set(err, en, "backup.readFailed", NULL); return NULL; }
     return ents_json(&l, err, en);
 }
 

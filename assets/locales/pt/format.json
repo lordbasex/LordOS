@@ -58,5 +58,10 @@
     "pt_PT": {
       "group": " "
     }
+  },
+  "list": {
+    "two": " e ",
+    "middle": ", ",
+    "end": " e "
   }
 }

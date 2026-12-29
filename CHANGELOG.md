@@ -23,7 +23,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     whether there are some from before the last change, which open with what opened it then.
   - **The window goes with its own safe.** It knows it by the number inside the file, not by its name or its place: renamed or moved, or with a folder above it moved, the window follows; another safe with the same
     name is never taken for it. If the file can't be read any more, what was read last stays, with the reason and Try Again, and nothing can be changed meanwhile.
-  - **A change left in the middle says what opens the safe now,** by name, and what no longer does. Closing the window while a request is on its way takes off what it had added; from a remote desktop, that waits until you are
+  - **Two security keys of the same model aren't called the same.** The second one added is *YubiKey 5C NFC (2)*. Two that already had the same name are told apart by the day they were added, in the list and in every
+    sentence. A key in its old way and in its new one, while a change isn't finished, is one key that *still opens it alone*. Which one is plugged in is said where `lord-server` can ask the key.
+  - **Names in a sentence are written as each language does,** with its own "and" before the last one (`formatList`, from each language's `format.json`).
+  - **A change left in the middle says what opens the safe now,** by name, and what no longer does, in one note, with Finish and Undo where it needs both. Closing the window while a request is on its way takes off what it had added; from a remote desktop, that waits until you are
     at this computer. Changing a password for the same one is said, and changes nothing.
   - **"It isn't in your latest backups" is said only when all of them were read.** With several places, each is looked at; when one is locked or can't be read, the window says that it can't be known, and why.
   - **Only the person, and only at this computer:** what opens a safe and when it closes can't be changed by an AI agent, from a remote desktop or while the session is shared. The window says why. Opening, closing and using a safe

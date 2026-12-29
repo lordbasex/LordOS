@@ -453,6 +453,7 @@
   "cfg.recovery.seenOpen": "Sluit de kluis en ga daarna naar ‘Kopieën en onderhoud’.",
   "cfg.renew.open": "Alles verplaatsen…",
   "cfg.bring.first": "‘{key}’ moet één keer hier zijn, zodat hij de kluis blijft openen.",
+  "cfg.key.now": "nu aangesloten",
   "cfg.key.alone": "Opent hem nog in zijn eentje",
   "sk.looking": "Sleutel zoeken…",
   "sk.insert": "Sluit je beveiligingssleutel aan",

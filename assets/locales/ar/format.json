@@ -77,5 +77,10 @@
       "decimal": ",",
       "group": "."
     }
+  },
+  "list": {
+    "two": " و",
+    "middle": " و",
+    "end": " و"
   }
 }

@@ -453,6 +453,7 @@
   "cfg.recovery.seenOpen": "Fermez le coffre, puis allez dans « Copies et entretien ».",
   "cfg.renew.open": "Tout déplacer…",
   "cfg.bring.first": "« {key} » doit être ici une fois, pour continuer à ouvrir le coffre.",
+  "cfg.key.now": "connectée maintenant",
   "cfg.key.alone": "Suffit encore pour l’ouvrir",
   "sk.looking": "Recherche de la clé…",
   "sk.insert": "Branchez votre clé de sécurité",

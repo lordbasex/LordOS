@@ -452,6 +452,7 @@
   "cfg.recovery.seenOpen": "请关闭保险箱，然后前往“副本和维护”。",
   "cfg.renew.open": "移动所有内容…",
   "cfg.bring.first": "“{key}”需要在这里使用一次，才能继续打开保险箱。",
+  "cfg.key.now": "当前已连接",
   "cfg.key.alone": "仍可单独打开",
   "sk.looking": "正在查找安全密钥…",
   "sk.insert": "插入您的安全密钥",

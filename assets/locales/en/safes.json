@@ -453,6 +453,7 @@
   "cfg.recovery.seenOpen": "Close the safe, and then go to “Copies and care”.",
   "cfg.renew.open": "Move Everything…",
   "cfg.bring.first": "“{key}” has to be here once, so that it goes on opening the safe.",
+  "cfg.key.now": "connected now",
   "cfg.key.alone": "Still opens it alone",
   "sk.looking": "Looking for the key…",
   "sk.insert": "Plug in your security key",

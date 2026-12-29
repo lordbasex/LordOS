@@ -65,7 +65,7 @@ typedef struct {
 } Answer;
 
 typedef struct {
-    int used, id, what, admin, admin_done, cancelled, rooted, silent;
+    int used, id, what, admin, admin_done, cancelled, rooted, silent, by_model;      /* by_model: the label is the key's model, nobody typed it */
     char why[12];                           /* it closes by itself: which moment */
     char path[PATH_MAX], real[PATH_MAX];    /* as it was asked for; where it really is */
     double size;
@@ -1012,7 +1012,7 @@ static void look_for_key(Op *o, double now) {
     if (fd >= 0) {
         if (o->nused < 4) snprintf(o->used_dev[o->nused++], sizeof o->used_dev[0], "%s", d[pick].path);
         snprintf(o->last_dev, sizeof o->last_dev, "%s", d[pick].path);
-        if (want == 3 && !o->label[0]) snprintf(o->label, sizeof o->label, "%.63s", d[pick].name);
+        if (want == 3 && !o->label[0]) { snprintf(o->label, sizeof o->label, "%.63s", d[pick].name); o->by_model = 1; }
     }
     pthread_mutex_lock(&mu);
     o->want = 0;
@@ -1032,6 +1032,7 @@ static void learn(Op *o) {
         if (!a->way[s]) memset(&c.way[s], 0, sizeof c.way[s]);
         else if (o->what == SAFE_CREATE || (o->what == SAFE_ADD && s == a->made) || (o->what == SAFE_NEWRECOVERY && a->way[s] == W_RECOVERY)) {
             memset(&c.way[s], 0, sizeof c.way[s]);
+            if (o->by_model && o->label[0]) { char l[64]; safeconf_newname(&c, o->label, l); snprintf(o->label, sizeof o->label, "%s", l); o->by_model = 0; }
             c.way[s].added = wall_ms();
             if ((o->what == SAFE_ADD || o->what == SAFE_CREATE) && (o->what == SAFE_ADD || a->way[s] == W_KEY)) snprintf(c.way[s].label, sizeof c.way[s].label, "%s", o->label);
         }

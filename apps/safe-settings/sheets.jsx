@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { View, TextInput, usePassword, samePasswords, formatDate, formatTime, useNarrow, safes, safeCan, RecoveryReason, safeModel as M, safeSettingsModel as S, t as tr } from '@lordos/sdk';
 import { Sheet, Card, Item, Note, Pill, Btn, T, Choice } from './ui.jsx';
-import { useChange, wayName, Secret, NewPassword, Unlock, useUnlock, Step, Problem } from './change.jsx';
+import { useChange, wayName, plainName, Secret, NewPassword, Unlock, useUnlock, Step, Problem } from './change.jsx';
 
 export const day = (ms) => formatDate(new Date(ms), 'numeric');
 export const addedOn = (w) => (w.added ? tr('safes.cfg.added', { date: day(w.added) }) : tr('safes.cfg.addedElsewhere'));
@@ -101,28 +101,31 @@ export function ChangePassword({ ctx, way, onClose }) {
 export const usedOn = (w) => (w.used ? tr('safes.cfg.used', { date: day(w.used) }) : '');
 export const asksPin = (w) => (w.pin === undefined ? '' : tr(w.pin ? 'safes.cfg.key.asks' : 'safes.cfg.key.touch'));
 export function KeySheet({ ctx, way, locked, onClose, onPin, onRemove, onKeyPin }) {
-  const why = S.whyStays(ctx.all, way.id), narrow = useNarrow(640);
+  // the same key in two ways, until the change is finished or undone: its name is of both, and neither is taken off from here
+  const pair = S.sameKey(ctx.all, way), it = pair ? [pair.both, pair.alone] : [way];
+  const why = pair ? 'pair' : S.whyStays(ctx.all, way.id), narrow = useNarrow(640);
   const isKey = way.kind !== 'password', named = safeCan('rename') && !locked;
-  const [name, setName] = useState(wayName(way)), [error, setError] = useState('');
-  const changed = named && name.trim() && name.trim() !== wayName(way);
+  const [name, setName] = useState(plainName(way)), [error, setError] = useState('');
+  const changed = named && name.trim() && name.trim() !== plainName(way);
   const save = () => {
     if (!changed) return;
-    if (!safes.rename(ctx.path, way.id, name.trim())) { setError(tr('safes.err.failed')); return; }
+    if (!it.every((w) => safes.rename(ctx.path, w.id, name.trim()))) { setError(tr('safes.err.failed')); return; }
     ctx.reread(); onClose();
   };
+  const used = Math.max(...it.map((w) => w.used || 0)), since = pair ? pair.alone.added : way.added;
   const own = { password: 'safes.cfg.password.remove', key: 'safes.cfg.key.remove', both: 'safes.cfg.key.remove' }[way.kind];
   return (
     <Sheet title={wayName(way)} subtitle={tr(isKey ? 'safes.cfg.key.of' : 'safes.cfg.password.of', { name: ctx.name })} onClose={onClose}
       footer={changed ? <><Pill label={tr('files.cancel')} onClick={onClose} /><Pill primary label={tr('safes.cfg.save')} onClick={save} /></> : <Pill primary label={tr('files.close')} onClick={onClose} />}>
       <Card>
         {named ? <Item stack={narrow} title={tr('safes.cfg.name')} sub={tr('safes.cfg.name.why')}><View style={{ width: 230 }}><TextInput value={name} spellCheck={false} onChange={(v) => { setName(M.fitLabel(v)); setError(''); }} onSubmit={save} onCancel={onClose} accessibilityLabel={tr('safes.cfg.name')} /></View></Item> : null}
-        <Item title={tr('safes.cfg.key.added')} sub={way.added ? day(way.added) : tr('safes.cfg.addedElsewhere')} />
-        {safeCan('rename') ? <Item title={tr('safes.cfg.key.used')} sub={way.used ? tr('safes.cfg.key.usedHere', { date: day(way.used), time: formatTime(new Date(way.used)) }) : tr('safes.cfg.key.unused')} /> : null}
+        <Item title={tr('safes.cfg.key.added')} sub={since ? day(since) : tr('safes.cfg.addedElsewhere')} />
+        {safeCan('rename') ? <Item title={tr('safes.cfg.key.used')} sub={used ? tr('safes.cfg.key.usedHere', { date: day(used), time: formatTime(new Date(used)) }) : tr('safes.cfg.key.unused')} /> : null}
         {isKey ? <Item stack={narrow || safeCan('keyPin')} title={tr('safes.cfg.key.pin')} sub={way.pin === true ? tr('safes.cfg.key.asksWhy') : way.pin === false ? tr('safes.cfg.key.touchWhy') : tr('safes.cfg.key.pinWhy')}>
-          {way.pin === true ? null : <Btn label={tr('safes.cfg.key.askPin')} disabled={locked} onClick={onPin} />}
+          {way.pin === true || pair ? null : <Btn label={tr('safes.cfg.key.askPin')} disabled={locked} onClick={onPin} />}
           {safeCan('keyPin') ? <Btn label={tr('safes.cfg.keyPin.open')} disabled={locked} onClick={onKeyPin} /> : null}
         </Item> : null}
-        <Item stack={narrow} title={tr(own)} sub={why ? tr('safes.cfg.key.only') : tr(isKey ? 'safes.cfg.key.removeWhy' : 'safes.cfg.password.removeWhy')} last><Btn danger label={tr('safes.cfg.remove')} disabled={locked || !!why} onClick={onRemove} /></Item>
+        <Item stack={narrow} title={tr(own)} sub={why ? tr(pair ? 'safes.cfg.unfinishedWhy' : 'safes.cfg.key.only') : tr(isKey ? 'safes.cfg.key.removeWhy' : 'safes.cfg.password.removeWhy')} last><Btn danger label={tr('safes.cfg.remove')} disabled={locked || !!why} onClick={onRemove} /></Item>
       </Card>
       <Problem>{error}</Problem>
     </Sheet>

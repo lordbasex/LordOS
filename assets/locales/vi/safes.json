@@ -452,6 +452,7 @@
   "cfg.recovery.seenOpen": "Hãy đóng két, rồi vào “Bản sao và bảo trì”.",
   "cfg.renew.open": "Chuyển mọi thứ…",
   "cfg.bring.first": "“{key}” cần có mặt ở đây một lần để tiếp tục mở được két.",
+  "cfg.key.now": "đang kết nối",
   "cfg.key.alone": "Vẫn một mình mở được két",
   "sk.looking": "Đang tìm khóa bảo mật…",
   "sk.insert": "Hãy cắm khóa bảo mật của bạn",

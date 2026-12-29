@@ -18,6 +18,7 @@
 // and data (each language's format.json).
 import { createStore, useStore } from './store.js';
 import { settings } from './settings.js';
+import { joinList, midSentence } from './namelistmodel.js';
 import { fromGlibc, regionFromEnv } from './regionformat.js';
 import { compareNames } from './collate.js';
 import { PLURALS } from './plurals.js';
@@ -241,6 +242,11 @@ export function weekdayName(wd, short = true) {
   const f = formats();
   return (short ? f.weekdaysShort : f.weekdays)?.[wd] ?? String(wd);
 }
+
+// names in a sentence: "A, B and C", by the language of the interface (namelistmodel.js)
+export const formatList = (items) => { const { lang } = locale.get(); return joinList(items, (catalog(lang, 'format') || {}).list || (catalog(lang.split('-')[0], 'format') || {}).list, lang); };
+// a label that begins with a common noun, inside a sentence
+export const inSentence = (s) => midSentence(s, locale.get().lang);
 
 export function formatTime(d, { seconds = false } = {}) {
   const f = formats();

@@ -453,6 +453,7 @@
   "cfg.recovery.seenOpen": "Kasayı kapatın, ardından “Kopyalar ve bakım” bölümüne gidin.",
   "cfg.renew.open": "Her Şeyi Taşı…",
   "cfg.bring.first": "Kasayı açmaya devam etmesi için “{key}” anahtarının bir kez burada olması gerekiyor.",
+  "cfg.key.now": "şu anda takılı",
   "cfg.key.alone": "Hâlâ tek başına açıyor",
   "sk.looking": "Anahtar aranıyor…",
   "sk.insert": "Güvenlik anahtarınızı takın",

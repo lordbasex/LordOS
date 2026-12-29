@@ -277,6 +277,26 @@ int main(void) {
     put("{\"x\":{},\"0123abcd-0000-4000-8000-0123456789ab\":{\"idle\":7,\"ways\":{\"99\":{\"label\":\"x\"},\"-1\":{}}},\"0123abcd-0000-4000-8000-0123456789a\":{\"lock\":true}}", "/home/.config/lordos/safes.json");
     safeconf_load(real);
     check(safeconf_get(id1)->idle == 0 && safeconf_get(id1)->sleep, "what isn't one of the choices is the usual one");
+    {
+        SafeConf x;
+        char l[64], longest[80];
+        memset(&x, 0, sizeof x);
+        safeconf_newname(&x, "YubiKey 5C NFC", l);
+        check(!strcmp(l, "YubiKey 5C NFC"), "the first of a model: %s", l);
+        snprintf(x.way[0].label, sizeof x.way[0].label, "%s", l);
+        safeconf_newname(&x, "YubiKey 5C NFC", l);
+        check(!strcmp(l, "YubiKey 5C NFC (2)"), "the second: %s", l);
+        snprintf(x.way[4].label, sizeof x.way[4].label, "%s", l);
+        safeconf_newname(&x, "YubiKey 5C NFC", l);
+        check(!strcmp(l, "YubiKey 5C NFC (3)"), "the third: %s", l);
+        memset(&x.way[0], 0, sizeof x.way[0]);
+        safeconf_newname(&x, "YubiKey 5C NFC", l);
+        check(!strcmp(l, "YubiKey 5C NFC"), "a name that is free again: %s", l);
+        memset(longest, 'a', 53);
+        strcpy(longest + 53, "\xc3\xb1zzzzzz");
+        safeconf_newname(&x, longest, l);
+        check(strlen(l) == 53, "cut between letters: %s", l);
+    }
     /* a file planted by a program of theirs: every way there can be, names that grow six times when they are written, and dates of 300 digits
      * (the scan's F4). It is written again without a byte past the end (build/safe-list-test has the address sanitizer) */
     for (int k = 0; k < 4; k++) {

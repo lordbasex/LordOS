@@ -27,6 +27,8 @@ const SafeConf *safeconf_get(const char *uuid);      /* never NULL: the defaults
 void safeconf_set(const SafeConf *c);                /* and saves */
 void safeconf_unnoted(const char *uuid, const char *path);    /* the mark, or "" without it */
 void safeconf_is_at(const char *uuid, const char *path);      /* this one is there: a mark of another one, made there before, no longer says where it is */
+/* a name for a new key: its model's, or "… (2)", "… (3)" when another way of this safe has it. out: as a label */
+void safeconf_newname(const SafeConf *c, const char *model, char out[64]);
 const SafeConf *safeconf_at(int i);                  /* each of them, from 0; NULL after the last */
 void safeconf_wait(void);                            /* any thread: until what was set is on the disk */
 

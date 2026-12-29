@@ -453,6 +453,7 @@
   "cfg.recovery.seenOpen": "Schließe den Tresor und gehe dann zu „Backups und Pflege“.",
   "cfg.renew.open": "Alles bewegen …",
   "cfg.bring.first": "„{key}“ muss einmal hier sein, damit er den Tresor weiterhin öffnet.",
+  "cfg.key.now": "jetzt eingesteckt",
   "cfg.key.alone": "Öffnet ihn noch allein",
   "sk.looking": "Schlüssel wird gesucht …",
   "sk.insert": "Stecke deinen Sicherheitsschlüssel ein",

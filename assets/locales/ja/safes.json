@@ -452,6 +452,7 @@
   "cfg.recovery.seenOpen": "金庫を閉じてから、“コピーとメンテナンス”に進んでください。",
   "cfg.renew.open": "すべてを移す…",
   "cfg.bring.first": "“{key}”で引き続き金庫を開けるようにするには、ここで一度使う必要があります。",
+  "cfg.key.now": "現在接続中",
   "cfg.key.alone": "まだ単独で開けます",
   "sk.looking": "セキュリティキーを探しています…",
   "sk.insert": "セキュリティキーを差し込んでください",

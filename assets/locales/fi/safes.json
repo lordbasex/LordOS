@@ -453,6 +453,7 @@
   "cfg.recovery.seenOpen": "Sulje kassakaappi ja siirry sitten kohtaan ”Kopiot ja ylläpito”.",
   "cfg.renew.open": "Siirrä kaikki…",
   "cfg.bring.first": "Avaimen ”{key}” on oltava täällä kerran, jotta se avaa kassakaapin jatkossakin.",
+  "cfg.key.now": "liitetty nyt",
   "cfg.key.alone": "Avaa sen vielä yksin",
   "sk.looking": "Etsitään avainta…",
   "sk.insert": "Liitä suojausavaimesi",

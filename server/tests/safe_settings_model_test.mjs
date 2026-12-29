@@ -142,6 +142,8 @@ same('where its file can go', [go({}), go({ to: '/a/P.safe' }), go({ taken: true
   same('it wasn\'t in that backup', copies({ a: no, b: { ls: 'backup.badPath' } }), { state: 'never' });
   for (const [what, b] of [['can\'t be read', { ls: 'backup.readFailed' }], ['can\'t be listed', { ...no, bad: true }], ['others that aren\'t of this one', { ...no, is: { others: 1 } }], ['a damaged one', { ...no, is: { damaged: [{}] } }], ['its keys are lost', { ...no, is: { why: 'backup.keysLost' } }], ['by a newer LordOS', { ...no, is: { newer: 1 } }]])
     same(`not known: ${what}`, copies({ a: no, b }), { state: 'unknown', why: '' });
+  same('a name that Backups can\'t be asked for', S.copiesOf({ rel: 'a\tb/P.safe', jobs: [{ id: 'j', sources: [''], exclude: [], dests: [D('a')] }], now: () => ok1, list: () => [{ id: 1, time: 1 }], ls: () => [] }), { state: 'unknown', why: '' });
+  same('a folder too long to be listed whole', copies({ a: no, b: { ls: Array.from({ length: 20000 }, () => ({ name: 'x' })) } }), { state: 'unknown', why: '' });
   same('its disk isn\'t here', copies({ a: no, b: { ...no, is: { available: false } } }), { state: 'away' });
   same('not looked at yet', [copies({ a: no, b: { ...no, is: { available: null } } }), copies({ a: no, b: { ls: null } })], [{ state: 'reading' }, { state: 'reading' }]);
   // over every status that Backups' own tests have, with their settings
@@ -155,6 +157,16 @@ same('where its file can go', [go({}), go({ to: '/a/P.safe' }), go({ taken: true
   same('and with keys', [0, 1].map((open) => real(all.one, none, (s) => { s.jobs[0].dests[0].keys = 'k'; s.keySets = [{ id: 'k', open }]; })), [{ state: 'unknown', why: 'locked' }, { state: 'never' }]);
   const only = (rel, job) => S.copiesOf({ rel, jobs: [{ id: 'j', sources: ['Documents'], exclude: ['Documents/tmp'], dests: [D('a', { include: ['Documents/work'] })], ...job }], now: () => ok1, list: () => [], ls: () => [] }).state;
   same('what is copied', [only('Documents/work/P.safe'), only('Documents/P.safe'), only('Documents/tmp/P.safe'), only('Documents2/P.safe'), only(''), only('Documents/work/P.safe', { dests: [] })], ['never', 'outside', 'outside', 'outside', 'outside', 'none']);
+}
+{
+  const at = (id, kind, label, added = 0) => ({ id, kind, label, added }), name = (w) => w.label || w.kind, shown = (l) => S.named(l, name, (ms) => `d${Math.floor(ms / 100)}`, (ms, s) => (s ? `t${ms}` : `m${Math.floor(ms / 10)}`)).map((w) => w.shown);
+  const k = at('a', 'key', 'Y', 100), b = at('b', 'both', 'Y', 900), k2 = at('c', 'key', 'Y', 300), r = at('r', 'recovery', '', 5);
+  same('one key in two ways is one', [S.keyRows([k, b, r]).map((x) => [x.way.id, x.alone?.id]), shown([k, b, r])], [[['b', 'a']], ['Y', 'Y', 'recovery']]);
+  same('with a third of that name, which is which isn\'t known', [S.keyRows([k, k2, b]).length, shown([k, k2, b])], [3, ['Y (d1)', 'Y (d3)', 'Y (d9)']]);
+  same('with no name nothing is taken for the same', S.keyRows([at('a', 'key', ''), at('b', 'both', '')]).length, 2);
+  same('the same day: the time too; the same minute: its seconds', [shown([k, at('c', 'key', 'Y', 150)]), shown([k, at('c', 'key', 'Y', 101)])], [['Y (d1 m10)', 'Y (d1 m15)'], ['Y (d1 t100)', 'Y (d1 t101)']]);
+  same('no date: a number', shown([at('a', 'key', 'Y'), at('c', 'key', 'Y'), k]), ['Y (1)', 'Y (2)', 'Y (d1)']);
+  same('what is gone', [S.goneFor([b], [k]), S.goneFor([k2, b], [k]).length, S.goneFor([r], [k]).length], [[], 1, 1]);
 }
 same('a section', ['ways', 'closing', 'file', 'care', 'x', undefined].map(S.sectionOf), ['ways', 'closing', 'file', 'care', 'ways', 'ways']);
 same('a name of 60 bytes at most, whole letters', [fitLabel('Llave de casa'), fitLabel('ñ'.repeat(40)).length, fitLabel('🔑'.repeat(20)), fitLabel(null)], ['Llave de casa', 30, '🔑'.repeat(15), '']);

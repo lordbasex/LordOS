@@ -136,5 +136,16 @@ void safeconf_is_at(const char *uuid, const char *path) {
     for (int i = 0; i < n; i++) if (!strcmp(list[i].unnoted, path) && strcmp(list[i].uuid, uuid)) { memset(list[i].unnoted, 0, sizeof list[i].unnoted); list[i].unnoted[0] = '?'; moved = 1; }
     if (moved) save();
 }
+void safeconf_newname(const SafeConf *c, const char *model, char out[64]) {
+    size_t len = strlen(model);
+    if (len > 54) { len = 54; while (len && ((unsigned char)model[len] & 0xc0) == 0x80) len--; }     /* room for the number, between letters */
+    snprintf(out, 64, "%.*s", (int)len, model);
+    for (int k = 2; k <= SAFECONF_WAYS + 1; k++) {
+        int had = 0;
+        for (int s = 0; s < SAFECONF_WAYS && !had; s++) had = !strcmp(c->way[s].label, out);
+        if (!had) return;
+        snprintf(out, 64, "%.*s (%d)", (int)len, model, k);
+    }
+}
 const SafeConf *safeconf_at(int i) { return i >= 0 && i < n ? &list[i] : NULL; }
 void safeconf_wait(void) { if (file[0]) bgsave_flush(file); }

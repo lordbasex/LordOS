@@ -294,6 +294,26 @@ int main(void) {
     err[0] = 0;
     for (double e = now_s() + 10; !err[0] && now_s() < e; turn(10)) free(backup_ls_json(id2, "Nothing", err, sizeof err));
     CHECK(!strncmp(err, "backup.badPath", 14), "a folder that isn't there: %s", err);
+    /* only a folder that isn't in the backup is "not there": one that can't be read, or that goes out by a link, isn't */
+    {
+        char m[PATH_MAX + 200], q[PATH_MAX + 300];
+        snprintf(m, sizeof m, "%s/" BK_DIRNAME "/%s-tester/%s", D, host, id2);
+        const char *const what[] = { "Documents/a.txt/In", "Shut/In", "Out", "Out/In", "Dangling" };
+        armed = 0;
+        chmod(m, 0700);
+        snprintf(q, sizeof q, "%s/Shut", m); CHECK(!mkdir(q, 0700), "made");
+        snprintf(q, sizeof q, "%s/Shut/In", m); CHECK(!mkdir(q, 0700), "made");
+        snprintf(q, sizeof q, "%s/Out", m); CHECK(!symlink("/usr", q), "made");
+        snprintf(q, sizeof q, "%s/Dangling", m); CHECK(!symlink("/nowhere/at/all", q), "made");
+        snprintf(q, sizeof q, "%s/Shut", m); chmod(q, 0);
+        armed = 1;
+        for (int i = getuid() ? 0 : 2; i < 5; i++) {
+            err[0] = 0;
+            for (double e = now_s() + 10; !err[0] && now_s() < e; turn(10)) free(backup_ls_json(id2, what[i], err, sizeof err));
+            CHECK(!strncmp(err, i ? "backup.readFailed" : "backup.badPath", i ? 17 : 14), "%s: %s", what[i], err);
+        }
+        armed = 0; chmod(q, 0700); armed = 1;
+    }
     /* where a restore may not write: refused when it begins */
     err[0] = 0;
     CHECK(!backup_restore(id2, "Documents", 0, " (r)", "/etc", err, sizeof err), "asked");

@@ -12,7 +12,7 @@ import { Closing, closingLine } from './closing.jsx';
 import { File } from './file.jsx';
 import { Care } from './care.jsx';
 import { AddKey, WhatFor, ChangePassword, KeySheet, AskPin, RemoveWay, NewRecovery } from './sheets.jsx';
-import { halfwayText } from './change.jsx';
+import { opensNow, named } from './change.jsx';
 import { Assistant } from './assistant.jsx';
 import { Guided, GuidedPassword, GuidedPin, UndoChange } from './guided.jsx';
 import { CheckRecovery, Keep, CheckSafe, Renew, KeyPin } from './checks.jsx';
@@ -29,7 +29,7 @@ function useHere() {
 
 // Whose settings these are: the LUKS uuid in the header, never the path or the name, which another safe may have by now. The first that is read at the path
 // it was opened for is the one. → { own(info): is that file this safe, wrong: it isn't, going: a move is being looked at,
-// again(): read it once more }. onOther(anew): what was begun was for the safe of before; anew, the window is now the other one's
+// again(): read it once more, is(uuid): is the window that one's now }. onOther(anew): what was begun was for the safe of before; anew, the window is now the other one's
 function useSame({ path, setPath, args, reread, onOther }) {
   const [uuid, setUuid] = useWindowState('uuid', '');
   const [going, setGoing] = useState(false), [wrong, setWrong] = useState(false);
@@ -72,7 +72,7 @@ function useSame({ path, setPath, args, reread, onOther }) {
     });
     return () => { turn = -1; clearTimeout(timer); stop(); };
   }, []);
-  return { own, wrong, going, again: () => again.current() };
+  return { own, wrong, going, is: (u) => who.current === u, again: () => again.current() };
 }
 
 export default function SafeSettings() {
@@ -100,8 +100,13 @@ export default function SafeSettings() {
   useEffect(() => { settingsShows(id, path); return () => settingsShows(id, null); }, [id, path]);
   useEffect(() => { if (args?.section) { setPage(S.sectionOf(args.section)); setPick(null); } }, [args]);
   useEffect(() => { setError(''); }, [page]);
-  const all = info?.ways || [];
-  const ctx = useMemo(() => ({ path, name, info, all, ways: (ways) => patch({ ways }), reread, live: () => up.current, note: setNote, ask: setAsked, owe: (at, code) => oweRecovery(at, { code }) }), [path, info]);
+  const all = useMemo(() => named(info?.ways), [info]);
+  // What a sheet is given is of the safe it was opened for. A change that answers when the window is already another's writes nothing in it, and what it has to
+  // say goes to a notice with its own name, as when the window has gone
+  const ctx = useMemo(() => {
+    const whose = info?.uuid || '', live = () => up.current && same.is(whose), its = (fn) => (...a) => { if (live()) fn(...a); };
+    return { path, name, info, all, ways: its((ways) => patch({ ways })), reread: its(reread), live, note: its(setNote), ask: its(setAsked), owe: (at, code) => oweRecovery(at, { code }) };
+  }, [path, info]);
   const closing = info?.closing || M.CLOSING_DEFAULT;
   const changed = !!draft && !S.sameClosing(draft, closing);
   const save = () => {
@@ -116,6 +121,8 @@ export default function SafeSettings() {
   // one confirmation for a whole change, and the two together: where this lord-server can (sdk/safenative.js begin)
   const guided = safeCan('begin'), modes = S.modesFor({ both: guided }, S.modeOf(all).mode);
   const mode = S.modeOf(all).mode;
+  // a change that wasn't finished is said once: by the note that can finish it or undo it, where there is one (ways.jsx)
+  const half = note && typeof note !== 'string' ? note : null, one = !!half && page === 'ways' && !pick && guided && S.modeOf(all).unfinished && !sheet;
   const hint = { ways: info ? tr(`safes.cfg.mode.${mode}.line`) : '', closing: info ? closingLine(closing) : '', file: tr('safes.cfg.file.line'), care: tr('safes.cfg.care.line') };
   const go = (s) => { setPage(s); if (side.narrow) side.close(); };
   const begin = (to) => { setPick(null); setNote(''); setSheet({ kind: 'to', to }); };
@@ -166,12 +173,12 @@ export default function SafeSettings() {
         </View>
         <ScrollView style={{ flex: 1 }} contentStyle={{ gap: 14 }}>
           {!here && (page === 'ways' || page === 'closing') ? <Note warn icon="lock" title={tr('safes.cfg.afar')}>{tr('safes.cfg.afarWhy')}</Note> : null}
-          {note ? <Note warn icon="lock" actions={<Pill label={tr('files.close')} onClick={() => setNote('')} />}>{typeof note === 'string' ? note : halfwayText(note, failed ? null : all)}</Note> : null}
+          {note && !one ? <Note warn icon="lock" title={half ? tr('safes.cfg.unfinished') : undefined} actions={<Pill label={tr('files.close')} onClick={() => setNote('')} />}>{half ? opensNow(half, failed ? null : all) : note}</Note> : null}
           {failed ? <Note warn title={safeParts.errText(failed)} actions={<Pill label={tr('remotedesk.tryAgain')} disabled={same.going} onClick={same.again} />}>{tr('safes.cfg.lastKnown')}</Note> : null}
           {!info ? <safeParts.Waiting /> : page === 'closing' ? <Closing value={draft || closing} onChange={setDraft} locked={still} keys={S.keysOf(all).length > 0} />
             : page === 'file' ? <File ctx={ctx} open={open} still={gone} onCloseSafe={shut} closing={shutting} onFolder={setFolder} />
               : page === 'care' ? <Care ctx={ctx} open={open} locked={still} gone={gone} onCloseSafe={shut} closing={shutting} onSheet={setSheet} />
-                : <Ways ctx={ctx} pick={pick} onPick={setPick} locked={still} modes={modes} leave={prefs.safes?.leavePin} onLeave={leaveIt} going={!!sheet} onSheet={(s) => { setNote(''); setSheet(s); }} />}
+                : <Ways ctx={ctx} pick={pick} onPick={setPick} locked={still} modes={modes} leave={prefs.safes?.leavePin} onLeave={leaveIt} going={!!sheet} half={half} here={here} unread={!!failed} onSheet={(s) => { setNote(''); setSheet(s); }} />}
           <safeParts.Problem>{error}</safeParts.Problem>
         </ScrollView>
         {page === 'ways' && pick ? <Foot><Pill label={tr('files.cancel')} onClick={() => setPick(null)} /><Pill primary label={tr('safes.cfg.continue')} disabled={still} onClick={() => begin(pick)} /></Foot>

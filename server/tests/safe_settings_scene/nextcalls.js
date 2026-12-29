@@ -16,6 +16,8 @@ export function withNextCalls(safe, control, inner) {
   next.fail = (call, code) => { fails[call] = code; };
   const say = (call) => { const c = fails[call]; if (c) { delete fails[call]; stop(c); } };
   const id = (kind) => `${kind[0]}${n++}x`;
+  // a key with no name of its own gets its model's, or "… (2)" when it is taken, as lord-server does
+  const free = (s, model) => { let l = model; for (let i = 2; list(s).some((w) => w.label === l); i++) l = `${model} (${i})`; return l; };
   const list = (s) => {
     if (!s.ways) s.ways = [...s.passwords.map((len) => ({ id: id('password'), kind: 'password', label: '', len, added: s.at })), ...s.keys.map((dev) => ({ id: id('key'), kind: 'key', label: dev, dev, pin: false, added: s.at })), { id: 'r', kind: 'recovery', label: '', added: s.at }];
     return s.ways;
@@ -77,7 +79,7 @@ export function withNextCalls(safe, control, inner) {
     return run(fields, () => { say('addWay'); got = read(fields, true); pin = chars(fields.pin); if (a.kind === 'password') len = newPassword(fields); if (a.proof === 'password' || a.proof === 'recovery') opens(s, a.proof, got); },
       (c) => touch(a.proof, c, () => late(c, () => {
         used(opens(s, a.proof, got));
-        const add = () => { list(s).push({ id: id(a.kind), kind: a.kind, label: a.label || (a.kind === 'key' ? next.plugged : ''), added: Date.now(), ...(a.kind === 'key' ? { dev: next.plugged, pin: pin > 0 } : { len }) }); c.done(half({ ways: seen(s) })); };
+        const add = () => { list(s).push({ id: id(a.kind), kind: a.kind, label: a.label || (a.kind === 'key' ? free(s, next.plugged) : ''), added: Date.now(), ...(a.kind === 'key' ? { dev: next.plugged, pin: pin > 0 } : { len }) }); c.done(half({ ways: seen(s) })); };
         if (a.kind === 'key') key(c, add); else add();
       })));
   };
@@ -132,7 +134,7 @@ export function withNextCalls(safe, control, inner) {
         if (at.made.some((i) => all.find((w) => w.id === i)?.dev === next.plugged)) stop('same-key');
         if (!old && a.label == null && !both) stop('other-key');
         // a new password: every key again, by its public half
-        for (const w of both ? all.filter((x) => at.goes.includes(x.id)) : [old || { dev: next.plugged, label: a.label || next.plugged }]) { all.push({ id: id(a.kind), kind: a.kind, label: w.label, dev: w.dev, pin: both ? w.pin : pin > 0, added: Date.now(), ...(a.kind === 'both' ? { len } : null) }); made.push(all[all.length - 1].id); }
+        for (const w of both ? all.filter((x) => at.goes.includes(x.id)) : [old || { dev: next.plugged, label: a.label || free(s, next.plugged) }]) { all.push({ id: id(a.kind), kind: a.kind, label: w.label, dev: w.dev, pin: both ? w.pin : pin > 0, added: Date.now(), ...(a.kind === 'both' ? { len } : null) }); made.push(all[all.length - 1].id); }
         if (old) at.bring = at.bring.filter((i) => i !== old.id);
       }
       if (len) at.len = len;
@@ -162,7 +164,7 @@ export function withNextCalls(safe, control, inner) {
   safe.keep = (path, json, fields) => { const { way } = JSON.parse(json), s = need(path); let got; return run(fields, () => { if (next.vault) stop('vault-locked'); got = read(fields); if (way === 'password') opens(s, way, got); }, (c) => touch(way, c, () => late(c, () => { opens(s, way, got); s.kept = true; c.done({ kept: true }); }))); };
   safe.forget = (path) => run(null, () => { if (next.vault) stop('vault-locked'); }, (c) => { need(path).kept = false; c.done({ kept: false }); });
   safe.check = (path, json, fields) => { const { way } = JSON.parse(json), s = need(path); let got; return run(fields, () => { if (open.has(path)) stop('in-use'); got = read(fields); if (way === 'password' || way === 'recovery') opens(s, way, got); }, (c) => touch(way, c, () => late(c, () => { opens(s, way, got); const ok = !(k.damaged || []).includes(path); if (ok) s.checked = Date.now(); c.done({ ok, header: next.header || 'both' }); }))); };
-  safe.keyState = () => { next.asks++; return run(null, () => say('keyState'), (c) => { const d = next.keys[next.plugged]; c.done(here.length !== 1 ? { keys: here.length } : { keys: 1, name: next.plugged, pin: d.pin > 0, tries: d.tries, min: 4, always: !!d.always }); }); };
+  safe.keyState = (path) => { next.asks++; return run(null, () => say('keyState'), (c) => { const d = next.keys[next.plugged]; c.done(here.length !== 1 ? { keys: here.length } : { keys: 1, name: next.plugged, pin: d.pin > 0, tries: d.tries, min: 4, always: !!d.always, ...(next.tells && path ? { mine: list(need(path)).filter((w) => w.dev === next.plugged).map((w) => w.id) } : null) }); }); };
   safe.keyPin = (json, fields) => { let old, pin; return run(fields, () => { const d = next.keys[next.plugged]; old = chars(fields.pin); pin = chars(fields.newPin); if (d.pin && !old) stop('pin-needed'); if (pin < 4) stop('pin-short'); if (d.pin && old !== d.pin) { k.tries = --d.tries; stop('pin'); } if (!inner.secret().same(fields.newPin, fields.repeat)) stop('mismatch'); }, (c) => { const d = next.keys[next.plugged]; d.pin = pin; d.tries = 8; c.done({ tries: 8 }); }); };
   safe.renew = (path, json, fields) => {
     const a = JSON.parse(json), s = need(path);

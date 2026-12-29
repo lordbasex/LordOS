@@ -454,6 +454,7 @@
   "cfg.recovery.seenOpen": "Zamknij sejf, a potem przejdź do „Kopie i konserwacja”.",
   "cfg.renew.open": "Przenieś wszystko…",
   "cfg.bring.first": "„{key}” musi tu być ten jeden raz, aby nadal otwierał sejf.",
+  "cfg.key.now": "teraz podłączony",
   "cfg.key.alone": "Nadal otwiera samodzielnie",
   "sk.looking": "Szukanie klucza…",
   "sk.insert": "Podłącz swój klucz bezpieczeństwa",

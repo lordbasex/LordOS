@@ -80,5 +80,10 @@
       },
       "hour12": false
     }
+  },
+  "list": {
+    "two": " and ",
+    "middle": ", ",
+    "end": ", and "
   }
 }

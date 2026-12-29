@@ -453,6 +453,7 @@
   "cfg.recovery.seenOpen": "Stäng kassaskåpet och gå sedan till ”Kopior och underhåll”.",
   "cfg.renew.open": "Flytta allt…",
   "cfg.bring.first": "”{key}” måste finnas här en gång för att fortsätta öppna kassaskåpet.",
+  "cfg.key.now": "ansluten nu",
   "cfg.key.alone": "Öppnar det fortfarande på egen hand",
   "sk.looking": "Söker efter nyckeln…",
   "sk.insert": "Anslut din säkerhetsnyckel",

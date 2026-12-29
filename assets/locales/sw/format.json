@@ -55,5 +55,10 @@
   "group": ",",
   "hour12": true,
   "am": "AM",
-  "pm": "PM"
+  "pm": "PM",
+  "list": {
+    "two": " na ",
+    "middle": ", ",
+    "end": " na "
+  }
 }

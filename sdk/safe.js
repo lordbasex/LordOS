@@ -321,7 +321,8 @@ export const safes = {
   forget: (path) => ask('forget', path),
   check: (path, args, fields, step) => chain(ask('check', path, { args, fields, step }), (r) => ({ ok: r.ok === true, header: r.header === 'one' ? 'one' : 'both' })),
   // what is plugged in, as securitykeymodel.js keyAt reads it. It doesn't wait for a key, touch it or spend a try
-  keyState: () => ask('keyState', ''),
+  // path: also which ways of that safe are of the key that is plugged in (mine)
+  keyState: (path) => ask('keyState', typeof path === 'string' ? path : ''),
   keyPin: (fields, step) => ask('keyPin', '', { fields, step }),
   renew: (path, args, fields, step) => chain(ask('renew', path, { args, fields, step }), (r) => {
     rememberSafe(String(r.path || ''));

@@ -453,6 +453,7 @@
   "cfg.recovery.seenOpen": "Tanca la caixa forta, i després ves a «Còpies i manteniment».",
   "cfg.renew.open": "Mou-ho tot…",
   "cfg.bring.first": "«{key}» ha de ser aquí una vegada, perquè continuï obrint la caixa forta.",
+  "cfg.key.now": "connectada ara",
   "cfg.key.alone": "Encara l’obre tota sola",
   "sk.looking": "S’està buscant la clau…",
   "sk.insert": "Connecta la teva clau de seguretat",

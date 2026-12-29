@@ -58,5 +58,10 @@
     "digits": "۰۱۲۳۴۵۶۷۸۹",
     "decimal": "٫",
     "group": "٬"
+  },
+  "list": {
+    "two": " و ",
+    "middle": "، ",
+    "end": "، و "
   }
 }
