@@ -30,7 +30,10 @@ The report has no serial numbers, MAC or IP addresses, host, user or network nam
 
 How to read the result column of the reports: each report lists the state of `gpu`, `display`, `storage`, `network`,
 `wifi`, `bluetooth`, `audio`, `power`, `isolation` and `suspend` as *works*, *limits* (works with a limit, with a
-reason), *absent* (no such hardware) or *unchecked*. "All works" means every row present is *works*. **Suspend is
+reason), *no* (the hardware is there and has no driver), *absent* (no such hardware) or *unchecked*. From 0.8.10.6 (in development) there are also
+`camera` and `touchpad`, and `keyboardLight` and `touchBar` on a computer that has them; *works* means that the system has a driver on it, not that
+somebody saw the picture. `system.parts` has the counts behind them, how many times the computer slept and woke since it started, and which optional
+driver packages are installed; `system.machine.efiBits` says if its UEFI firmware is of 32 or 64 bits. "All works" means every row present is *works*. **Suspend is
 *unchecked* in every report so far**: nobody has sent a report made after a suspend and resume.
 
 ## The maintainer's machine

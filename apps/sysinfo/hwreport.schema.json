@@ -19,7 +19,7 @@
       "items": {
         "type": "object", "additionalProperties": false, "required": ["id", "state"],
         "properties": {
-          "id": { "enum": ["gpu", "display", "storage", "network", "wifi", "bluetooth", "audio", "power", "isolation", "suspend"] },
+          "id": { "enum": ["gpu", "display", "storage", "network", "wifi", "bluetooth", "audio", "power", "isolation", "suspend", "camera", "touchpad", "keyboardLight", "touchBar"] },
           "state": { "enum": ["works", "limits", "no", "absent", "unchecked"] },
           "note": { "anyOf": [{ "type": "null" }, { "type": "string", "maxLength": 48, "pattern": "^[a-zA-Z0-9._-]*$" }] }
         }
@@ -89,6 +89,7 @@
             "biosVendor": { "$ref": "#/$defs/text" }, "biosVersion": { "$ref": "#/$defs/text" }, "biosDate": { "$ref": "#/$defs/text" },
             "firmware": { "enum": ["", "uefi", "bios", "dt"] },
             "secureBoot": { "type": ["boolean", "null"] },
+            "efiBits": { "enum": [32, 64] },
             "virtualization": { "enum": ["", "vm", "kvm", "vmware", "virtualbox", "hyper-v", "xen", "parallels"] }
           }
         },
@@ -181,6 +182,14 @@
           "type": "object", "additionalProperties": false, "properties": {
             "model": { "$ref": "#/$defs/text" }, "revision": { "$ref": "#/$defs/hex" },
             "throttled": { "$ref": "#/$defs/optCount" }, "underVoltageAlarm": { "type": ["boolean", "null"] } }
+        },
+        "parts": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "cameras": { "$ref": "#/$defs/count" }, "touchpad": { "type": "boolean" }, "keyboardLight": { "type": "boolean" },
+            "touchBar": { "type": "boolean" }, "wakes": { "$ref": "#/$defs/optCount" },
+            "packages": { "type": "array", "maxItems": 8, "items": { "enum": ["broadcom-sta-dkms", "lordos-mac", "lordos-mac-audio", "lordos-mac-audio12", "lordos-mac-bluetooth", "lordos-mac-camera", "lordos-mac-touchbar"] } }
+          }
         },
         "software": {
           "type": "object", "additionalProperties": false,

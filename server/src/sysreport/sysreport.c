@@ -234,6 +234,8 @@ static void collect_machine(SysReport *r, const char *root, const char *cpuinfo)
     if (exists(root, "/sys/firmware/efi")) snprintf(m->firmware, sizeof m->firmware, "uefi");
     else if (m->bios_vendor[0]) snprintf(m->firmware, sizeof m->firmware, "bios");
     else if (m->model[0]) snprintf(m->firmware, sizeof m->firmware, "dt");
+    long long bits = attr_num(root, "/sys/firmware/efi", "fw_platform_size", 0);
+    m->efi_bits = bits == 32 || bits == 64 ? (int)bits : 0;
     m->secure_boot = -1;
     snprintf(p, sizeof p, "%s/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c", root);
     size_t len = 0;
@@ -995,6 +997,73 @@ static void collect_software(SysReport *r, const char *root) {
     collect_boot(s, root);
 }
 
+/* ---- the parts no other list shows ---- */
+
+/* Bit `bit` of <dir>/capabilities/key: hexadecimal words, the highest first (as periph.c, which is on screen only). */
+static int key_bit(const char *root, const char *dir, int bit) {
+    char v[1024], p[320];
+    snprintf(p, sizeof p, "%s/capabilities", dir);
+    attr(root, p, "key", v, sizeof v);
+    const int w = (int)sizeof(long) * 8;
+    int word = 0;
+    for (char *e = v + strlen(v); e > v; word++) {
+        char *s = e;
+        while (s > v && s[-1] != ' ') s--;
+        if (word == bit / w) return (int)((strtoul(s, NULL, 16) >> (bit % w)) & 1);
+        e = s;
+        while (e > v && e[-1] == ' ') e--;
+    }
+    return 0;
+}
+
+static void collect_parts(SysReport *r, const char *root) {
+    SrParts *x = &r->parts;
+    char d[320], drv[32], **e;
+    int n = list_dir(root, "/sys/class/video4linux", &e);
+    for (int i = 0; i < n; i++) {
+        snprintf(d, sizeof d, "/sys/class/video4linux/%s", e[i]);
+        if (attr_num(root, d, "index", 0) != 0) continue;     /* a camera's second node, for its metadata */
+        snprintf(d, sizeof d, "/sys/class/video4linux/%s/device", e[i]);
+        link_base(root, d, "driver", drv, sizeof drv);
+        if (!strcmp(drv, "uvcvideo") || !strncmp(drv, "facetimehd", 10)) x->cameras++;
+    }
+    free_list(e, n);
+
+    n = list_dir(root, "/sys/class/input", &e);
+    for (int i = 0; i < n && !x->touchpad; i++) {
+        if (strncmp(e[i], "input", 5)) continue;
+        snprintf(d, sizeof d, "/sys/class/input/%s", e[i]);
+        x->touchpad = key_bit(root, d, 330) && key_bit(root, d, 325);     /* BTN_TOUCH, BTN_TOOL_FINGER */
+    }
+    free_list(e, n);
+
+    n = list_dir(root, "/sys/class/leds", &e);
+    for (int i = 0; i < n; i++) if (strstr(e[i], "::kbd_backlight")) x->kbd_light = 1;
+    free_list(e, n);
+
+    /* the Touch Bar: HID devices of Apple's T1 (05ac:8600) or T2 (05ac:8302), driven by our module or the kernel's */
+    x->touch_bar = -1;
+    n = list_dir(root, "/sys/bus/hid/devices", &e);
+    for (int i = 0; i < n; i++) {
+        if (!strstr(e[i], ":05AC:8600.") && !strstr(e[i], ":05AC:8302.")) continue;
+        if (x->touch_bar < 0) x->touch_bar = 0;
+        snprintf(d, sizeof d, "/sys/bus/hid/devices/%s", e[i]);
+        link_base(root, d, "driver", drv, sizeof drv);
+        if (!strcmp(drv, "hid-touchbar-mac") || !strcmp(drv, "hid-appletb-kbd")) x->touch_bar = 1;
+    }
+    free_list(e, n);
+
+    x->wakes = (int)attr_num(root, "/sys/power/suspend_stats", "success", -1);
+
+    /* installed: dpkg keeps <package>.md5sums while the package's files are there */
+    static const char *const pk[] = { "broadcom-sta-dkms", "lordos-mac", "lordos-mac-audio", "lordos-mac-audio12", "lordos-mac-bluetooth",
+                                      "lordos-mac-camera", "lordos-mac-touchbar" };
+    for (size_t i = 0; i < sizeof pk / sizeof *pk; i++) {
+        snprintf(d, sizeof d, "/var/lib/dpkg/info/%s.md5sums", pk[i]);
+        if (exists(root, d)) snprintf(x->pkg[x->npkg++], sizeof x->pkg[0], "%s", pk[i]);
+    }
+}
+
 /* ---- all of it ---- */
 
 void sysreport_collect(SysReport *r, const char *root, const char *pci_ids, const char *usb_ids) {
@@ -1032,6 +1101,7 @@ void sysreport_collect(SysReport *r, const char *root, const char *pci_ids, cons
     collect_thermal(r, root);
     collect_pi(r, root, ci);
     collect_software(r, root);
+    collect_parts(r, root);
 
     ids_close(&pci);
     ids_close(&usb);

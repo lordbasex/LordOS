@@ -38,6 +38,7 @@ char *sysreport_json(const SysReport *r) {
     js(&b, &g, "firmware", m->firmware);
     jkey(&b, &g, "secureBoot"); hb_printf(&b, "%s", m->secure_boot < 0 ? "null" : m->secure_boot ? "true" : "false");
     js(&b, &g, "virtualization", m->virt);
+    if (m->efi_bits) ji(&b, &g, "efiBits", m->efi_bits);
     hb_printf(&b, "}");
 
     const SrCpu *c = &r->cpu;
@@ -174,6 +175,15 @@ char *sysreport_json(const SysReport *r) {
         else { jkey(&b, &g, "underVoltageAlarm"); hb_printf(&b, "null"); }
         hb_printf(&b, "}");
     }
+
+    const SrParts *q = &r->parts;
+    jkey(&b, &f, "parts"); hb_printf(&b, "{"); g = 1;
+    ji(&b, &g, "cameras", q->cameras); jb(&b, &g, "touchpad", q->touchpad); jb(&b, &g, "keyboardLight", q->kbd_light);
+    if (q->touch_bar >= 0) jb(&b, &g, "touchBar", q->touch_bar);
+    jn(&b, &g, "wakes", q->wakes, -1);
+    jkey(&b, &g, "packages"); hb_printf(&b, "[");
+    for (int i = 0; i < q->npkg; i++) { if (i) hb_printf(&b, ","); hb_str(&b, q->pkg[i]); }
+    hb_printf(&b, "]}");
 
     const SrSoftware *s = &r->sw;
     jkey(&b, &f, "software"); hb_printf(&b, "{"); g = 1;

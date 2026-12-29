@@ -76,7 +76,8 @@ export function compatibility(r) {
   else add('network', nets.some((n) => n.up) ? 'works' : 'limits', nets.some((n) => n.up) ? null : 'notConnected');
 
   const wifi = (rep.network || []).filter((n) => n.kind === 'wifi');
-  if (!wifi.length) add('wifi', 'absent');
+  // a Wi-Fi card with no driver has no interface: it is in the PCI list, class 0280 (Broadcom's in many Macs)
+  if (!wifi.length) { if ((rep.pci || []).some((p) => /^0?28/.test(p.class || '') && !p.driver)) add('wifi', 'no', 'noDriver'); else add('wifi', 'absent'); }
   else add('wifi', wifi.every((n) => n.driver) ? 'works' : 'limits', wifi.every((n) => n.driver) ? null : 'noDriver', { driver: wifi[0].driver || '' });
 
   const bt = rep.bluetooth || [];
@@ -98,6 +99,18 @@ export function compatibility(r) {
   else add('isolation', missing.length ? 'limits' : 'works', missing.length ? `missing.${missing[0]}` : null, { abi: ll || 0 });
 
   add('suspend', 'unchecked');
+
+  // the parts a Mac may lack a driver for (0.8.10.6, docs/MAC-SUPPORT.md); a report of an older version has none of these rows.
+  // "works" here is what it is above: the system has a driver on it, not that somebody saw the picture.
+  const parts = rep.parts;
+  if (parts) {
+    const bare = (rep.pci || []).some((p) => p.vendorId === '14e4' && p.deviceId === '1570' && !p.driver)       // FaceTime HD
+      || (rep.usb || []).some((u) => u.vendorId === '05ac' && u.productId === '8300');                           // iSight before its firmware
+    if (parts.cameras > 0) add('camera', 'works'); else if (bare) add('camera', 'no', 'noDriver'); else add('camera', 'absent');
+    add('touchpad', parts.touchpad ? 'works' : 'absent');
+    if (parts.keyboardLight) add('keyboardLight', 'works');
+    if (typeof parts.touchBar === 'boolean') { if (parts.touchBar) add('touchBar', 'works'); else add('touchBar', 'no', 'noDriver'); }
+  }
   return out;
 }
 

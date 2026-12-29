@@ -55,7 +55,7 @@ const badCases = {
   'no system': (r) => { delete r.system; },
   'a control character': (r) => { r.system.cpu.model = 'Core\u0007'; },
   'a too long text': (r) => { r.system.cpu.model = 'x'.repeat(129); },
-  'an unknown compatibility row': (r) => { r.compatibility.push({ id: 'camera', state: 'works' }); },
+  'an unknown compatibility row': (r) => { r.compatibility.push({ id: 'toaster', state: 'works' }); },
   'a bad state': (r) => { r.compatibility[0].state = 'great'; },
   'a string count': (r) => { r.system.cpu.threads = '12'; },
   'a fractional count': (r) => { r.system.cpu.threads = 1.5; },
@@ -98,6 +98,16 @@ eq('format, version, source', [built.format, built.version, built.source, built.
 eq('the bench keeps only listed fields', built.bench.results['cpu.js.1'], { value: 50, unit: 'runs/s' });
 ok('live from LordBench\'s flag', built.live === true);
 eq('a bench of another version is left out', buildShareReport({ report: raw, bench: { ...bench, lordos: '0.8.6-beta' }, compat: [], schema, date: '2026-10-28' }).bench, null);
+{ // the parts of a Mac (0.8.10.6): shared as counts, yes or no and a closed list; an older report has none and is still valid
+  const parts = { cameras: 1, touchpad: true, keyboardLight: true, touchBar: false, wakes: 2, packages: ['lordos-mac-audio', 'secret-package'], name: 'SECRET' };
+  const mac = { ...raw, machine: { ...raw.machine, efiBits: 32 }, parts };
+  const rep = buildShareReport({ report: mac, compat: compatibility(mac), schema, date: '2026-12-29' });
+  eq('parts: only what the schema lists', rep.system.parts, { cameras: 1, touchpad: true, keyboardLight: true, touchBar: false, wakes: 2, packages: ['lordos-mac-audio'] });
+  eq('parts: the EFI', [rep.system.machine.efiBits, 'efiBits' in (built.system.machine || {})], [32, false]);
+  eq('parts: the rows', rep.compatibility.slice(-4).map((c) => [c.id, c.state, c.note]), [['camera', 'works', null], ['touchpad', 'works', null], ['keyboardLight', 'works', null], ['touchBar', 'no', 'noDriver']]);
+  eq('parts: the checker takes it', checkReport(rep, schema, { today: '2026-12-30' }).errors, []);
+  ok('parts: a report without them has no such rows', !built.compatibility.some((c) => ['camera', 'touchpad', 'keyboardLight', 'touchBar'].includes(c.id)));
+}
 ok('live from the report', buildShareReport({ report: { ...raw, software: { ...raw.software, live: true } }, compat: [], schema, date: '2026-10-28' }).live);
 ok('not live', !buildShareReport({ report: raw, compat: [], schema, date: '2026-10-28' }).live);
 eq('the boot medium is shared as a class', [built.system.software.bootMedium, built.system.software.bootLinkMbps, built.system.software.bootToRam, 'bootDevice' in built.system.software], ['internal', null, false, false]);

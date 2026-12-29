@@ -148,7 +148,8 @@ Thresholds are constants in `apps/sysinfo/checks.js`, signed with the theme bund
 
 ### Compatibility
 
-A panel per component (GPU, display, storage, network, Wi-Fi, Bluetooth, audio, power, suspend)
+A panel per component (GPU, display, storage, network, Wi-Fi, Bluetooth, audio, power, suspend; from
+0.8.10.6 also camera and touchpad, and the keyboard light and touch bar of a computer that has them)
 with its state: **Works**, **Works with limits** (and which), **Doesn't work**, **Not checked**. In
 0.8.5 it comes only from this machine's detection and checks; from 0.8.7 it also shows what other
 users confirmed for the same device and LordOS version, marked as community data.

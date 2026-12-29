@@ -39,6 +39,7 @@ typedef struct {
     char bios_vendor[SR_NAME], bios_version[SR_NAME], bios_date[24];
     char model[SR_NAME];                /* device tree model (ARM boards) */
     char firmware[8];                   /* "uefi", "bios", "dt" (device tree), "" */
+    int efi_bits;                       /* 32 or 64: the firmware of a UEFI start; 0 unknown or not UEFI */
     int secure_boot;                    /* 1 on, 0 off, -1 unknown */
     char virt[24];                      /* hypervisor ("kvm", "vmware"…), "" bare metal or unknown */
 } SrMachine;
@@ -162,6 +163,17 @@ typedef struct {
     int is_pi;
 } SrPi;
 
+/* Parts that no list above shows (docs/MAC-SUPPORT.md): counts and yes or no, never a name. */
+typedef struct {
+    int cameras;                        /* video devices of a USB or FaceTime HD camera */
+    int touchpad;                       /* an input device that is one */
+    int kbd_light;                      /* a keyboard light the kernel can change */
+    int touch_bar;                      /* -1 none, 0 no driver on it, 1 driven */
+    int wakes;                          /* times it slept and woke since it started, -1 unknown */
+    int npkg;
+    char pkg[8][24];                    /* the optional Mac packages that are installed (a closed list) */
+} SrParts;
+
 typedef struct {
     int schema;
     char date[16];                      /* YYYY-MM-DD, filled by sysreport_collect */
@@ -179,6 +191,7 @@ typedef struct {
     int npower;   SrPower power[SR_MAX_POWER];
     int nthermal; SrThermal thermal[SR_MAX_THERMAL];
     SrPi pi;
+    SrParts parts;
     SrSoftware sw;
 } SysReport;
 

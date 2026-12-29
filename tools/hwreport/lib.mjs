@@ -298,7 +298,7 @@ export function commentBody(result, { fileName = '' } = {}) {
       `| LordOS | ${code(s.lordos)}${s.live ? ' — live session' : ''}${s.boot ? ` — started from ${code(s.boot)}` : ''} |`,
       `| CPU | ${code(s.cpu)}${s.threads ? ` — ${s.threads} threads` : ''} |`,
       `| GPU | ${code(s.gpu)} |`,
-      `| Compatibility | ${s.compat.length ? s.compat.slice(0, 12).map(code).join(' ') : '—'} |`,
+      `| Compatibility | ${s.compat.length ? s.compat.slice(0, 16).map(code).join(' ') : '—'} |`,
       `| LordBench | ${s.bench ? code(s.bench) : 'not included'} |`,
       `| Toolkits | ${s.toolkits ? (s.toolkits.length ? s.toolkits.slice(0, 9).map(code).join(' ') : 'none ran') : 'not included'} |`, '');
   }

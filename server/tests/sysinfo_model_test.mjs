@@ -202,5 +202,17 @@ eq('not a bench report', [evaluateBench(null), evaluateBench({ tool: 'x' }), eva
 eq('a Pi 5, 16 GB, from Sony UK', piBoard('e04171'), { product: 'Raspberry Pi 5 Model B', chip: 'BCM2712', maker: 'Sony UK', memoryGB: 16, version: '1.1' });
 eq('an old-style or unreadable code says nothing', [piBoard('a02082x'.slice(0, 0)), piBoard('000e'), piBoard(null)], [null, null, null]);
 
+{ // the parts that a Mac may lack a driver for (0.8.10.6)
+  const rows = (r) => Object.fromEntries(compatibility(r).map((x) => [x.id, x.note ? `${x.state} ${x.note}` : x.state]));
+  const parts = { cameras: 0, touchpad: false, keyboardLight: false, wakes: 0, packages: [] };
+  const a = rows({ parts });
+  eq('parts: a desktop with none', [a.camera, a.touchpad, a.keyboardLight, a.touchBar], ['absent', 'absent', undefined, undefined]);
+  eq('parts: an older report has no such rows', rows({}).camera, undefined);
+  const hd = (driver) => rows({ parts: { ...parts, cameras: driver ? 1 : 0 }, pci: [{ class: '048000', vendorId: '14e4', deviceId: '1570', driver }] }).camera;
+  eq('parts: the PCI camera, without and with its driver', [hd(''), hd('facetimehd_mac')], ['no noDriver', 'works']);
+  eq('parts: an iSight without its firmware', rows({ parts, usb: [{ vendorId: '05ac', productId: '8300', driver: '' }] }).camera, 'no noDriver');
+  eq('Wi-Fi: a card without a driver is not "not present"', [rows({ pci: [{ class: '028000', driver: '' }] }).wifi, rows({ pci: [{ class: '028000', driver: 'iwlwifi' }] }).wifi, rows({ pci: [{ class: '020000', driver: '' }] }).wifi], ['no noDriver', 'absent', 'absent']);
+}
+
 console.log(`sysinfo-model-test: ${n - bad} ok, ${bad} failed`);
 process.exit(bad ? 1 : 0);

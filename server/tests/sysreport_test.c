@@ -1144,6 +1144,52 @@ static void test_boot(void) {
 }
 
 /* The kernel command line, by whole words (the live ISO's "Check this computer": lordos.check=1). */
+/* The parts a Mac may lack a driver for (0.8.10.6): a laptop of 2017 with a T1 chip, then the same with nothing. */
+static void test_parts(void) {
+    char root[] = "/tmp/sysreport-parts-XXXXXX";
+    if (!mkdtemp(root)) { printf("mkdtemp\n"); exit(2); }
+    char *json, *md;
+    SysReport *r = run(root, &json, &md);
+    CHECK(!r->parts.cameras && !r->parts.touchpad && !r->parts.kbd_light && r->parts.touch_bar == -1 && r->parts.wakes == -1 && !r->parts.npkg && !r->machine.efi_bits, "parts: an empty tree has none");
+    CHECK(contains(json, "\"parts\":{\"cameras\":0,\"touchpad\":false,\"keyboardLight\":false,\"wakes\":null,\"packages\":[]}"), "parts: empty json");
+    CHECK(!contains(json, "efiBits"), "parts: no efiBits without a UEFI start");
+    free(json); free(md); free(r);
+
+    put(root, "sys/firmware/efi/fw_platform_size", "32\n");
+    put(root, "sys/class/video4linux/video0/index", "0\n");
+    put(root, "sys/class/video4linux/video0/name", "FaceTime SECRET-CAM\n");
+    driver(root, "sys/class/video4linux/video0/device", "uvcvideo");
+    put(root, "sys/class/video4linux/video1/index", "1\n");
+    driver(root, "sys/class/video4linux/video1/device", "uvcvideo");
+    put(root, "sys/class/video4linux/video2/index", "0\n");          /* a virtual one: no driver */
+    put(root, "sys/class/video4linux/video3/index", "0\n");
+    driver(root, "sys/class/video4linux/video3/device", "facetimehd_mac");
+    input_node(root, 5, "usb/1-1", "0003\n", "SECRET pad\n", "e520 10000 0 0 0 0\n", "0\n");
+    mkdirs_in(root, "sys/class/leds/spi::kbd_backlight");
+    mkdirs_in(root, "sys/bus/hid/devices/0003:05AC:8600.0001");
+    driver(root, "sys/bus/hid/devices/0003:05AC:8600.0001", "hid-generic");
+    put(root, "sys/power/suspend_stats/success", "3\n");
+    put(root, "var/lib/dpkg/info/lordos-mac-audio.md5sums", "x\n");
+    put(root, "var/lib/dpkg/info/lordos-mac-camera.list", "/.\n");      /* removed, its settings left: not installed */
+    put(root, "var/lib/dpkg/info/secret-package.md5sums", "x\n");
+    r = run(root, &json, &md);
+    CHECK(r->machine.efi_bits == 32 && contains(json, "\"efiBits\":32"), "parts: a 32-bit EFI");
+    CHECK(r->parts.cameras == 2, "parts: cameras %d", r->parts.cameras);
+    CHECK(r->parts.touchpad && r->parts.kbd_light && r->parts.wakes == 3, "parts: touchpad %d light %d wakes %d", r->parts.touchpad, r->parts.kbd_light, r->parts.wakes);
+    CHECK(r->parts.touch_bar == 0, "parts: a T1 with no driver of its own: %d", r->parts.touch_bar);
+    CHECK(contains(json, "\"packages\":[\"lordos-mac-audio\"]"), "parts: only the installed package of the list");
+    CHECK(!contains(json, "SECRET") && !contains(json, "secret-package"), "parts: no names");
+    free(json); free(md); free(r);
+
+    mkdirs_in(root, "sys/bus/hid/devices/0003:05AC:8600.0002");
+    driver(root, "sys/bus/hid/devices/0003:05AC:8600.0002", "hid-touchbar-mac");
+    put(root, "sys/firmware/efi/fw_platform_size", "33\n");
+    r = run(root, &json, &md);
+    CHECK(r->parts.touch_bar == 1 && contains(json, "\"touchBar\":true") && !r->machine.efi_bits, "parts: driven");
+    free(json); free(md); free(r);
+    rmtree(root);
+}
+
 static void test_cmdline_has(void) {
     const char *w = "lordos.check=1";
     CHECK(sysreport_cmdline_has("boot=live lordos.check=1 lordos.lang=en\n", w), "cmdline: in the middle");
@@ -1197,6 +1243,7 @@ int main(int argc, char **argv) {
     test_periph();
     test_empty();
     test_boot();
+    test_parts();
     test_cmdline_has();
     printf("sysreport-test: %d ok, %d failed\n", n_ok, n_bad);
     return n_bad ? 1 : 0;

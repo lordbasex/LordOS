@@ -37,7 +37,7 @@ body:
     id: notes
     attributes:
       label: Anything else? (optional)
-      description: What worked or didn't that the report can't know, for example suspend, the webcam or a specific monitor.
+      description: What worked or didn't that the report can't know, for example suspend, the webcam's picture, the sound, the keyboard's light or a specific monitor.
   - type: checkboxes
     id: confirm
     attributes:

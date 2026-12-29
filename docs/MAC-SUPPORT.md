@@ -307,7 +307,7 @@ makes sound, shows a picture or wakes up, only a real one can tell.** The commun
 **If LordOS starts**, from the USB stick too:
 
 1. Open **System Information → Report → Share on GitHub**. It shows what will be shared, saves the report and opens the form in your browser. You send it, with your own account.
-2. The report has the model and what LordOS detected. It has no serial number, user name or network names.
+2. The report has the model, which parts have a driver, the optional packages installed and how many times it slept and woke. It has no serial number, user name or network names.
 3. LordOS can't know if you hear the sound or see the camera's picture. In **Anything else?** write what works and what doesn't: Wi-Fi, speakers, headphones, microphone, camera, Bluetooth, keyboard and its
    light, trackpad, Touch Bar, sleep and waking up.
 

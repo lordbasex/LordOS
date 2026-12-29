@@ -183,7 +183,11 @@
         "audio": "Audio",
         "power": "Battery",
         "isolation": "App isolation",
-        "suspend": "Suspend"
+        "suspend": "Suspend",
+        "camera": "Camera",
+        "touchpad": "Touchpad",
+        "keyboardLight": "Keyboard light",
+        "touchBar": "Touch bar"
       },
       "perf": {
         "cpu": "CPU (all cores)",
@@ -764,7 +768,11 @@
         "audio": "Sonido",
         "power": "Batería",
         "isolation": "Aislamiento de apps",
-        "suspend": "Suspensión"
+        "suspend": "Suspensión",
+        "camera": "Cámara",
+        "touchpad": "Panel táctil",
+        "keyboardLight": "Luz del teclado",
+        "touchBar": "Barra táctil"
       },
       "perf": {
         "cpu": "CPU (todos los núcleos)",
@@ -1345,7 +1353,11 @@
         "audio": "Som",
         "power": "Bateria",
         "isolation": "Isolamento de apps",
-        "suspend": "Suspensão"
+        "suspend": "Suspensão",
+        "camera": "Câmera",
+        "touchpad": "Touchpad",
+        "keyboardLight": "Luz do teclado",
+        "touchBar": "Barra de toque"
       },
       "perf": {
         "cpu": "CPU (todos os núcleos)",
