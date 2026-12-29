@@ -33,7 +33,7 @@ import { useTheme } from './theme.js';
 import { t, formatDate, formatTime, weekdayName, appName } from './i18n.js';
 import { monitor } from './monitor.js';
 import { componentLabel } from './netmodel.js';
-import { notify, dismissNotification } from './notify.js';
+import { notify, dismissNotification, updateNotification, notifyHistory } from './notify.js';
 import { linuxAppFor, linuxAppOf, flatpakAppFor, flatpakAppOf, shortAppName, windowAppName, webAppIcon } from './apps.js';
 import { admin } from './admin.js';
 import { registerStatusItem, statusPanelAt } from './statusitems.js';
@@ -60,7 +60,7 @@ import { wm, getApp, windows } from './windows.js';
 import { linuxPlayersChanged, userDirs } from './media.js';
 import { trayEvent } from './trayitems.jsx';
 import { globalShortcutsEvent } from './globalshortcuts.jsx';
-import { castEvent, castNames, unknownAppName } from './screencast.jsx';
+import { castEvent, castNames, castRuns, castStop, unknownAppName } from './screencast.jsx';
 import { castAskerName, castNoticeDue, shotFreeName, shotStamp } from './screencastmodel.js';
 import { mkdir as fsMkdir, stat as fsStat } from './fs.js';
 import { linuxCapture, studioUse, cameraUse } from './privacy.js';
@@ -585,13 +585,28 @@ function castRefused(who, why) {
   notify({ label: app, icon: castIcon(who), title: t('shell.cast.refusedTitle', { app }), body: t('shell.cast.refusedBody', { choice: t('privacy.deny') }),
     actions: [{ id: 'settings', label: t('shell.cast.refusedChange'), run: () => wm.open('settings', { args: { section: 'privacy', page: 'screen', nonce: Date.now() } }) }] });
 }
+// A program with "without asking" (Settings > Privacy) began to see the whole screen: said each time, with a way to end it
+// that goes when the share does. A browser begins twice for one share (its own dialog's picture first): the centre keeps one.
+const castWholes = new Map();       // the share's id -> { n: its notice's, who, ended }
+const CAST_AGAIN_MS = 60000;
+function castWhole(id, who) {
+  for (const [k, w] of castWholes) if (w.ended && w.who === who && Date.now() - w.ended < CAST_AGAIN_MS) { castWholes.delete(k); notifyHistory.set((l) => l.filter((x) => x.id !== w.n)); }
+  castWholes.set(id, { who, ended: 0, n: notify({ label: castAsker({ who }), icon: castIcon(who), title: t('shell.cast.wholeTitle', { app: castAsker({ who }) }), body: t('shell.cast.wholeBody'), timeout: 10000,
+    actions: [{ id: 'stop', label: t('shell.capture.stopSharing'), run: () => castStop(id) }] }) });
+}
+castRuns.subscribe(() => {
+  for (const [id, w] of castWholes) {
+    if (w.ended) { if (Date.now() - w.ended >= CAST_AGAIN_MS) castWholes.delete(id); }
+    else if (!castRuns.get().some((r) => r.id === id)) { w.ended = Date.now(); dismissNotification(w.n); updateNotification(w.n, { actions: [] }); }
+  }
+});
 function castIcon(who) {
   const w = String(who || '');
   const web = w.startsWith('desktop:') && !linuxAppOf(w.slice(8)) ? webOf(w.slice(8)) : null;
   if (web) return webAppIcon(web);
   return (w.startsWith('desktop:') ? linuxAppOf(w.slice(8)) : w.startsWith('flatpak:') ? flatpakAppOf(w.slice(8)) : null)?.Icon || null;
 }
-castNames({ app: castAsker, window: windowAppName, shotPath, icon: castIcon, refused: castRefused });
+castNames({ app: castAsker, window: windowAppName, shotPath, icon: castIcon, refused: castRefused, whole: castWhole });
 
 // lord-server's list of what Linux apps capture, named as the ScreenCast chooser names an app; with no app, LordOS's own
 // listening (sys "lordos": the sound level meter, the sound wave), the sound system's own processes (sys "sound") or the program's executable (exe), '' and neither an unknown program
@@ -989,7 +1004,7 @@ globalThis.__lordHw = (kind, data) => {
     case 'portal-open': portalOpen(data); break;
     case 'portal-open-gone': portalOpens.set(portalOpens.get().filter((x) => x.id !== data?.id)); break;
     case 'portal-shortcuts': case 'portal-shortcuts-gone': case 'portal-shortcuts-changed': globalShortcutsEvent(kind, data); break;
-    case 'portal-cast': case 'portal-cast-gone': case 'portal-casts': case 'portal-cast-refused': castEvent(kind, data); break;   // ScreenCast (screencast.jsx)
+    case 'portal-cast': case 'portal-cast-gone': case 'portal-casts': case 'portal-cast-refused': case 'portal-cast-whole': castEvent(kind, data); break;   // ScreenCast (screencast.jsx)
     case 'portal-shot': case 'portal-shot-gone': case 'portal-shot-taken': castEvent(kind, data); break;   // Screenshot (screencast.jsx)
     // what Linux apps capture through PipeWire (server/src/sec/pwguard.c): the capture indicator (capturestatus.jsx)
     case 'capture-use': linuxCapture.set(captureUseList(data)); break;

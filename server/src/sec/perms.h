@@ -27,6 +27,7 @@ typedef enum {
     PERM_SHORTCUTS,     /* take ❖ and ⌥Tab while in front: a Linux app or a LordOS window, never a manifest's (wl/kbinhibit.h) */
     PERM_IDLE,          /* be told the person is away (ext-idle-notify): asked by lord-server only, never a manifest's (wl/idlenotify.h) */
     PERM_VR,            /* lease a VR headset's connector (drm-lease-v1): asked by lord-server only, never a manifest's (wl/drmlease.c) */
+    PERM_SCREEN_WHOLE,  /* a Linux program's: the whole screen without the chooser (sec/castperm.h); only the person's, in Privacy, never a manifest's */
     PERM_COUNT,
 } Perm;
 

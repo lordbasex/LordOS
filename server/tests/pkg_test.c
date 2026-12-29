@@ -999,7 +999,8 @@ static void test_dpkg_owner(const char *dir) {
     mkdir(info, 0755);
     write_list(info, "zapzap.list", "/.\n/usr\n/usr/share\n/usr/share/applications\n/usr/share/applications/com.rtosta.zapzap.desktop\n"
                                     "/usr/share/icons/hicolor/scalable/apps/com.rtosta.zapzap.svg\n");
-    write_list(info, "vlc-bin:amd64.list", "/usr/bin/vlc\n");
+    write_list(info, "vlc-bin:amd64.list", "/usr/bin/vlc\n/usr/share/applications/vlc-bin.desktop\n");
+    write_list(info, "vlc-data.list", "/usr/share/vlc/lua\n");
     write_list(info, "vlc.list", "/usr/share/applications/vlc.desktop\n/usr/share/applications/vlc-extra/x.desktop\n");
     write_list(info, "local-tool.list", "/usr/local/share/applications/local-tool.desktop");    /* no final newline */
     write_list(info, "libfoo1:amd64.list", "/usr/share/applications/foo-viewer.desktop\n");
@@ -1029,6 +1030,7 @@ static void test_dpkg_owner(const char *dir) {
     /* what a package brought, any file */
     CHECK(dpkg_brought(info, "chromey", "/opt/chromey/chromey") && dpkg_brought(info, "chromey", "/usr/share/applications/chromey.desktop"), "a file of the package's");
     CHECK(dpkg_brought(info, "vlc-bin", "/usr/bin/vlc"), "a list with the architecture in its name");
+    CHECK(!dpkg_brought(info, "vlc-data", "/usr/share/vlc/lua"), "a package with no launcher isn't kept");
     CHECK(dpkg_brought(info, "chromey", "/usr/bin/oldey"), "a list from before /bin was a link");
     CHECK(!dpkg_brought(info, "vlc", "/usr/bin/vlc") && !dpkg_brought(info, "vlc-bi", "/usr/bin/vlc"), "another package's, also with a name that starts alike");
     CHECK(!dpkg_brought(info, "chromey", "/opt/chromey/chrome") && !dpkg_brought(info, "chromey", "/opt/chromey/chromey2") && !dpkg_brought(info, "chromey", ""), "an exact match only");

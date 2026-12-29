@@ -22,23 +22,27 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 static int fails, passes;
 #define CHECK(x) do { if (!(x)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); fails++; } else passes++; } while (0)
 
 static char last_kind[64], last_json[8192];
-static int emits_cast, emits_shot, emits_taken, emits_note, emits_note_close;
+static int emits_cast, emits_runs, emits_shot, emits_taken, emits_note, emits_note_close;
 void hw_emit(const char *kind, const char *json) {
     snprintf(last_kind, sizeof last_kind, "%s", kind);
     snprintf(last_json, sizeof last_json, "%s", json);
     emits_cast += !strcmp(kind, "portal-cast");
+    emits_runs += !strcmp(kind, "portal-casts");
     emits_shot += !strcmp(kind, "portal-shot");
     emits_note += !strcmp(kind, "notify");
     emits_note_close += !strcmp(kind, "notify-close");
     emits_taken += !strcmp(kind, "portal-shot-taken");
 }
 int wl_focus_pid(void) { return 0; }
+static double pressed;                      /* the person's last press in the asking program, by the clock of ms_now */
+double wl_press_ms(unsigned pid) { return pid ? pressed : 0; }
 int wl_foreign_surface(const char *h) { (void)h; return 0; }
 static const char *fake_app = "flatpak:org.chromium.Chromium";
 static int screen_blocked;
@@ -66,6 +70,11 @@ int __wrap_csm_insist_wait(CsInsist *c, const char *who, double now, int *tell) 
     return __real_csm_insist_wait(c, who, now, tell);
 }
 #ifndef PORTAL_REAL_ID
+/* the clock goes on by itself, and as much more as a test says */
+static long skew_s;
+int __real_clock_gettime(clockid_t c, struct timespec *t);
+int __wrap_clock_gettime(clockid_t c, struct timespec *t);
+int __wrap_clock_gettime(clockid_t c, struct timespec *t) { int r = __real_clock_gettime(c, t); if (!r && c == CLOCK_MONOTONIC) t->tv_sec += skew_s; return r; }
 /* a Linux program's own yes or no (sec/castperm.h): told_app is who the launcher started; by_file, a refused app whose
  * program an unknown process runs */
 static const char *told_app, *by_file;
@@ -80,16 +89,21 @@ int castperm_tell(int pid, int pidfd, const char *scope, char *out, size_t n) {
 int castperm_get(const char *who) { return who && !strncmp(who, "flatpak:", 8) ? CASTPERM_ALLOW : told_app && who && !strcmp(who, told_app) ? perm_state : 0; }
 int castperm_set(const char *who, int state) { (void)who; perm_sets++; if (perm_unsaved) return -1; perm_state = state; return 0; }
 int castperm_any_no(void) { return 0; }
+static int whole_on;                        /* "the whole screen without asking" */
+int castperm_whole(const char *who) { return whole_on && castperm_get(who) == CASTPERM_ALLOW; }
 static int lists_slow;                      /* the packages' lists are being read */
 int castperm_ready(void) { return !lists_slow; }
 static int denied_pid;
 int castperm_denied(const char *who, int sure, int pid, char *out, size_t n) {
     denied_pid = pid;
     const char *w = castperm_get(who) == CASTPERM_DENY ? who : !sure && pid > 0 ? by_file : NULL;
-    snprintf(out, n, "%s", w ? w : "");
-    return w != NULL;
+    int unsaid = w && w == by_file && lists_slow;      /* only the lists could say it */
+    snprintf(out, n, "%s", w && !unsaid ? w : "");
+    return unsaid ? -1 : w != NULL;
 }
 #endif
+static int alone;                           /* main.c: one display, nobody watching, the person's own click */
+int portal_cast_alone(uint32_t *display) { if (alone) *display = 77; return alone; }
 int restrict_blocks(const char *fwid, uint32_t flag) { (void)fwid; (void)flag; return screen_blocked; }
 int cast_available(void) { return 1; }
 static int begun, begun_n, begun_id;
@@ -281,6 +295,19 @@ static void add_match(void) {
 static int json_id(void) { const char *p = strstr(last_json, "\"id\":"); return p ? atoi(p + 5) : 0; }
 
 static uint32_t cast_types = 1;             /* what the next session asks for: 1 monitor, 2 window */
+static char start_req[400];                 /* the last Start's request */
+static void start_again(const char *session) {
+    DBuf b; dw_init(&b);
+    dw_str(&b, session);
+    dw_str(&b, "");
+    size_t a = dw_arr_begin(&b, 8);
+    opt_s(&b, "handle_token", "c3");
+    dw_arr_end(&b, a);
+    ngot = 0;
+    call("org.freedesktop.portal.ScreenCast", "Start", "osa{sv}", &b, start_req, NULL);
+    dw_free(&b);
+    pump(200);
+}
 /* CreateSession + SelectSources (cast_types, persist 2, the restore token if any) + Start: the session's path */
 static void cast_start(const char *stoken, const char *restore, char *session) {
     char req[400], err[128];
@@ -304,21 +331,19 @@ static void cast_start(const char *stoken, const char *restore, char *session) {
     dw_arr_end(&b, a);
     call("org.freedesktop.portal.ScreenCast", "SelectSources", "oa{sv}", &b, req, err);
     dw_free(&b);
-    dw_init(&b);
-    dw_str(&b, session);
-    dw_str(&b, "");
-    a = dw_arr_begin(&b, 8);
-    opt_s(&b, "handle_token", "c3");
-    dw_arr_end(&b, a);
-    ngot = 0;
-    call("org.freedesktop.portal.ScreenCast", "Start", "osa{sv}", &b, req, err);
-    dw_free(&b);
-    pump(200);
+    start_again(session);
 }
 
 static void session_close(const char *session) {
     DHdr h = { .type = DBUS_CALL, .path = session, .iface = "org.freedesktop.portal.Session", .member = "Close",
                .dest = "org.freedesktop.portal.Desktop", .sig = NULL };
+    dbus_send(&app, &h, NULL);
+    dbus_flush(&app);
+    pump(150);
+}
+
+__attribute__((unused)) static void request_away(const char *path) {
+    DHdr h = { .type = DBUS_CALL, .path = path, .iface = "org.freedesktop.portal.Request", .member = "Close", .dest = "org.freedesktop.portal.Desktop" };
     dbus_send(&app, &h, NULL);
     dbus_flush(&app);
     pump(150);
@@ -338,15 +363,16 @@ static int shared(const char *stoken, char *session, char *token) {
     return id;
 }
 
+static char shot_req[400] __attribute__((unused));
 static void shot_call(const char *member) {
-    char req[400], err[128];
+    char err[128];
     DBuf b; dw_init(&b);
     dw_str(&b, "");
     size_t a = dw_arr_begin(&b, 8);
     opt_s(&b, "handle_token", "s1");
     dw_arr_end(&b, a);
     ngot = 0;
-    call("org.freedesktop.portal.Screenshot", member, "sa{sv}", &b, req, err);
+    call("org.freedesktop.portal.Screenshot", member, "sa{sv}", &b, shot_req, err);
     dw_free(&b);
     pump(150);
 }
@@ -375,31 +401,39 @@ static void refused_away(const char *stoken, const char *token) {
 }
 
 /* a connection to the bus of a process of its own */
-static int bus_socket(void) {
+static int bus_socket(int fd) {
     struct sockaddr_un a = { .sun_family = AF_UNIX };
     const char *p = getenv("DBUS_SESSION_BUS_ADDRESS");
     p = p ? strstr(p, "path=") : NULL;
     if (!p) return -1;
     snprintf(a.sun_path, sizeof a.sun_path, "%.*s", (int)strcspn(p + 5, ",;"), p + 5);
-    return connect(3, (struct sockaddr *)&a, sizeof a);
+    return connect(fd, (struct sockaddr *)&a, sizeof a);
 }
 static pid_t helper;                        /* the process the bus says the connection is of */
-static int connect_as_helper(DConn *c) {
-    int fd = socket(AF_UNIX, SOCK_STREAM, 0), ok[2];
-    if (fd < 0 || pipe(ok)) return -1;
+static int hfd[4], hnext;
+/* n connections of one process, the first of them open */
+static int helper_connects(DConn *c, int n) {
+    int ok[2];
+    for (int i = 0; i < 4; i++) hfd[i] = i < n ? socket(AF_UNIX, SOCK_STREAM, 0) : -1;
+    if (pipe(ok)) return -1;
     helper = fork();
     if (helper == 0) {
-        dup2(fd, 3);
-        char r = bus_socket() ? 'n' : 'y';
+        char r = 'y';
+        for (int i = 0; i < n; i++) if (bus_socket(hfd[i])) r = 'n';
         if (write(ok[1], &r, 1) != 1) _exit(1);
         for (;;) pause();
     }
     char r = 0;
     close(ok[1]);
-    ssize_t n = read(ok[0], &r, 1);
+    ssize_t got1 = read(ok[0], &r, 1);
     close(ok[0]);
-    return n == 1 && r == 'y' ? dbus_open(c, fd, 2000) : -1;
+    hnext = 1;
+    return got1 == 1 && r == 'y' ? dbus_open(c, hfd[0], 2000) : -1;
 }
+static int helper_again(DConn *c) { return dbus_open(c, hfd[hnext++], 2000); }
+static void helper_leaves(DConn *c) { shutdown(c->fd, SHUT_RDWR); dbus_close(c); }      /* the process has it too */
+static void helper_end(void) { kill(helper, SIGKILL); waitpid(helper, NULL, 0); while (hnext < 4 && hfd[hnext] >= 0) close(hfd[hnext++]); }
+static int connect_as_helper(DConn *c) { return helper_connects(c, 1); }
 
 /* A scope is read by the pid's number: it counts only while the bus's pidfd says that is still the process that asks. */
 static void test_ended(void) {
@@ -464,6 +498,26 @@ static void test_insist(void) {
     CHECK(emits_cast == 1);
     portal_cast_chosen(json_id(), NULL, 0);
     session_close(s);
+    /* the person passes over the tabs of the program's own dialog and cancels each one's chooser: they aren't shut out */
+    fake_app = "flatpak:org.example.Tabs";
+    for (int k = 0; k < 2; k++) {                               /* k: one press only, good for one chooser */
+        int shown = 0;
+        skew_s += 61;
+        for (int i = 0; i < 12; i++) {
+            struct timespec t;
+            clock_gettime(CLOCK_MONOTONIC, &t);
+            if (!k || !i) pressed = (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
+            emits_cast = emits_shot = 0;
+            if (i == 1) shot_call("Screenshot"); else cast_start("i5", NULL, s);
+            shown += emits_cast + emits_shot;
+            if (emits_shot) portal_shot_chosen(json_id(), NULL, NULL, NULL);
+            else if (emits_cast) portal_cast_chosen(json_id(), NULL, 0);
+            if (i != 1) session_close(s);
+        }
+        CHECK(shown == (k ? 4 : 9));                            /* a third each; and not without end */
+    }
+    pressed = 0;
+    skew_s += 61;
     for (int i = 0; i < 5; i++) {                               /* choosing in between: no limit */
         emits_cast = 0;
         cast_start("i4", NULL, s);
@@ -471,6 +525,54 @@ static void test_insist(void) {
         if (i % 2) portal_cast_chosen(json_id(), NULL, 0); else portal_cast_chosen(json_id(), &mon, 1);
         session_close(s);
     }
+}
+
+/* "The whole screen without asking": no chooser, a notice each time it starts, and every way back to the chooser. */
+static void test_whole(void) {
+    char s[400];
+    fake_app = NULL;
+    told_app = "desktop:google-chrome";
+    perm_state = CASTPERM_ALLOW;
+    whole_on = alone = 1;
+    for (int k = 0; k < 2; k++) {                               /* each time, not only the first */
+        emits_cast = 0;
+        int was = begun;
+        cast_start("w1", NULL, s);
+        CHECK(emits_cast == 0 && begun == was + 1 && begun_n == 1 && begun_src[0].kind == CAST_SRC_MONITOR && begun_src[0].display == 77);
+        CHECK(strcmp(last_kind, "portal-cast-whole") != 0);     /* said when it is true: once it runs */
+        portal_cast_streams(begun_id, &(CastStreamInfo){ .node = 40, .w = 1440, .h = 900, .kind = CAST_SRC_MONITOR }, 1);
+        CHECK(!strcmp(last_kind, "portal-cast-whole") && strstr(last_json, "\"who\":\"desktop:google-chrome\"") && json_id() == begun_id);
+        pump(100);
+        Got *g = last_response();
+        CHECK(g && g->code == 0 && !g->token[0]);               /* nothing to come back with */
+        session_close(s);
+    }
+    /* asks_again: 1 the chooser */
+    alone = 0; CHECK(asks_again("w2", NULL)); alone = 1;        /* two displays, somebody watching, an agent's click */
+    whole_on = 0; CHECK(asks_again("w3", NULL)); whole_on = 1;
+    cast_types = 2; CHECK(asks_again("w4", NULL));              /* a window */
+    cast_types = 3; CHECK(asks_again("w5", NULL)); cast_types = 1;
+    told_app = NULL; CHECK(asks_again("w6", NULL));             /* a program that can't be told apart */
+    fake_app = "desktop:lordos-web-meeting"; CHECK(asks_again("w7", NULL)); fake_app = NULL;    /* named, not told for sure */
+    told_app = "desktop:google-chrome";
+    screen_blocked = 1;                                         /* a restriction wins */
+    emits_cast = 0;
+    int was = begun;
+    cast_start("w8", NULL, s);
+    CHECK(emits_cast == 0 && begun == was && last_response() && last_response()->code == 2);
+    screen_blocked = 0;
+    portal_cast_away(1); refused_away("w9", NULL); portal_cast_away(0);         /* and the lock */
+    perm_state = CASTPERM_DENY;
+    cast_start("w10", NULL, s);
+    CHECK(emits_cast == 0 && begun == was && last_response() && last_response()->code == 2);
+    shot_call("Screenshot");                                    /* a picture of it: refused, and with a yes, asked as always */
+    CHECK(strcmp(last_kind, "portal-shot") != 0);
+    perm_state = CASTPERM_ALLOW;
+    shot_call("Screenshot");
+    CHECK(!strcmp(last_kind, "portal-shot"));
+    portal_shot_chosen(json_id(), NULL, NULL, NULL);
+    whole_on = alone = 0;
+    told_app = NULL;
 }
 
 /* A program that takes its own chooser away has to wait a moment, more each time; nobody else does. */
@@ -486,9 +588,9 @@ static void test_closes(void) {
         session_close(s);
         emits_cast = 0;
         last_kind[0] = 0;
-        cast_start("c2", NULL, s);                              /* at once: nothing on screen, nothing said */
+        cast_start("c2", NULL, s);                              /* at once: nothing on screen; said when it is a minute */
         g = last_response();
-        CHECK(emits_cast == 0 && g && g->code == 1 && !last_kind[0]);
+        CHECK(emits_cast == 0 && g && g->code == 1 && !strcmp(last_kind, i < 2 ? "" : "portal-cast-refused"));
         session_close(s);                                       /* with no chooser up: no count */
         if (i < 2) pump((int)CSM_CLOSED_MS + 100);
     }
@@ -517,6 +619,35 @@ static void test_closes(void) {
     g = last_response();
     CHECK(emits_cast == 0 && g && g->code == 1);
     session_close(s);
+    skew_s += 61;
+    /* leaving the bus with it is taking it away; and the minute is said, once, to a program told apart too */
+    for (int known = 0; known < 2; known++) {
+        fake_app = known ? "flatpak:org.example.Leaves" : NULL;
+        for (int i = 0; i < 4; i++) {
+            CHECK((i ? helper_again(&app) : helper_connects(&app, 4)) == 0);
+            add_match();
+            emits_cast = emits_shot = 0;
+            last_kind[0] = 0;
+            if (i == 1) shot_call("Screenshot"); else cast_start("c6", NULL, s);
+            if (i < 3) CHECK(emits_cast + emits_shot == 1);
+            else {
+                g = last_response();
+                CHECK(emits_cast == 0 && g && g->code == 1 && !strcmp(last_kind, "portal-cast-refused") &&
+                      !strcmp(last_json, known ? "{\"who\":\"flatpak:org.example.Leaves\",\"many\":true}" : "{\"who\":\"\",\"many\":true}"));
+                session_close(s);
+                last_kind[0] = 0;
+                cast_start("c7", NULL, s);
+                g = last_response();
+                CHECK(g && g->code == 1 && !last_kind[0]);
+            }
+            DConn gone = app;
+            app = first;
+            helper_leaves(&gone);
+            pump(150);
+            if (i < 2) skew_s += 3;                             /* past the moment, not the minute */
+        }
+        helper_end();
+    }
     closes_count = 0;
 }
 
@@ -553,6 +684,23 @@ static void test_lists(void) {
         Got *g = last_response();
         if (k) CHECK(g && g->code == 2);
     }
+    /* the request closed and asked again in the same session: a whole wait of its own, and it isn't one taken away */
+    for (int shot = 0; shot < 2; shot++) {
+        lists_slow = 1;
+        emits_cast = emits_shot = 0;
+        if (shot) shot_call("Screenshot"); else cast_start("q4", NULL, s);
+        skew_s += 10;
+        request_away(shot ? shot_req : start_req);
+        CHECK(portal_timeout() < 0 && !last_response());
+        if (shot) shot_call("Screenshot"); else start_again(s);
+        skew_s += 10;
+        pump(100);
+        CHECK(emits_cast + emits_shot == 0 && !last_response() && portal_timeout() > 0);
+        skew_s += 6;
+        pump(100);
+        CHECK(emits_cast + emits_shot == 1);
+        if (shot) portal_shot_chosen(json_id(), NULL, NULL, NULL); else { portal_cast_chosen(json_id(), &mon, 1); session_close(s); }
+    }
     /* a screenshot; and one whose process ends while it waits is nobody any more */
     lists_slow = 1;
     emits_shot = 0;
@@ -578,6 +726,167 @@ static void test_lists(void) {
     dbus_close(&app);
     app = first;
     pump(100);
+}
+
+/* While one only waits for the lists, whoever asks waits behind it, first come first served; once a chooser is on screen, a
+ * new request is told so. */
+static void swap(DConn *o) { DConn t = app; app = *o; *o = t; }
+static void test_line(void) {
+    char s[400], s2[400], err[128], req[400], one_req[400];
+    const CastSource mon = { .kind = CAST_SRC_MONITOR, .display = 51 };
+    DConn other;                            /* the one that isn't talking */
+    fake_app = "flatpak:org.example.App";
+    told_app = NULL;
+    CHECK(connect_as_helper(&other) == 0);
+    lists_slow = 1;
+    emits_cast = emits_shot = 0;
+    cast_start("n1", NULL, s);
+    swap(&other);
+    add_match();
+    shot_call("Screenshot");
+    CHECK(!last_response());                                    /* neither refused nor answered */
+    shot_call("PickColor");
+    CHECK(!last_response());
+    cast_start("n2", NULL, s2);
+    CHECK(!last_response() && emits_cast == 0 && emits_shot == 0);
+    lists_slow = 0;
+    pump(100);
+    CHECK(emits_cast == 1 && emits_shot == 0 && !strcmp(last_kind, "portal-cast") && portal_timeout() > 50);
+    int one = json_id(), was = begun;
+    DBuf b; dw_init(&b);
+    dw_str(&b, "");
+    size_t a = dw_arr_begin(&b, 8);
+    dw_arr_end(&b, a);
+    call("org.freedesktop.portal.Screenshot", "Screenshot", "sa{sv}", &b, req, err);     /* now one is on screen */
+    dw_free(&b);
+    CHECK(!strcmp(err, "org.freedesktop.portal.Error.Failed"));
+    portal_cast_chosen(one, &mon, 1);
+    CHECK(begun == was + 1 && begun_id == one);
+    pump(100);
+    CHECK(emits_cast == 1 && emits_shot == 1 && !strcmp(last_kind, "portal-shot") && strstr(last_json, "\"color\":false"));
+    portal_shot_chosen(json_id(), NULL, NULL, NULL);
+    pump(100);                                                  /* the session asked before the picked color got its turn to ask */
+    CHECK(emits_cast == 2 && emits_shot == 1);
+    portal_cast_chosen(json_id(), &mon, 1);
+    pump(100);
+    CHECK(emits_shot == 2 && strstr(last_json, "\"color\":true"));
+    portal_shot_chosen(json_id(), NULL, NULL, NULL);            /* a color's isn't a picture's answer */
+    portal_color_chosen(json_id(), NULL, 0, 0);
+    pump(50);
+    CHECK(portal_timeout() < 0);
+    /* a screenshot first, and a share that waited for the lists with it: behind it all the same */
+    session_close(s2);
+    lists_slow = 1;
+    emits_cast = emits_shot = 0;
+    shot_call("Screenshot");
+    cast_start("n6", NULL, s2);
+    lists_slow = 0;
+    pump(100);
+    CHECK(emits_shot == 1 && emits_cast == 0);
+    portal_shot_chosen(json_id(), NULL, NULL, NULL);
+    pump(150);
+    CHECK(emits_shot == 1 && emits_cast == 1);
+    portal_cast_chosen(json_id(), NULL, 0);
+    /* in line, and closed, locked or gone: nothing of it comes up, and the other's does */
+    for (int k = 0; k < 3; k++) {
+        swap(&other);                                          /* the first one again */
+        session_close(s);
+        skew_s += 61;                                           /* the cancels of before don't count */
+        lists_slow = 1;
+        cast_start("n4", NULL, s);
+        swap(&other);
+        session_close(s2);
+        ngot = 0;
+        for (int i = 0; i < 2; i++) {
+            dw_init(&b);
+            dw_str(&b, "");
+            a = dw_arr_begin(&b, 8);
+            opt_s(&b, "handle_token", i ? "t2" : "t1");
+            dw_arr_end(&b, a);
+            call("org.freedesktop.portal.Screenshot", i ? "PickColor" : "Screenshot", "sa{sv}", &b, i ? req : one_req, err);
+            dw_free(&b);
+        }
+        cast_start("n5", NULL, s2);
+        ngot = 0;
+        if (k == 0) { request_away(req); request_away(one_req); session_close(s2); }
+        else if (k == 1) {
+            portal_cast_away(1);
+            pump(100);
+            portal_cast_away(0);
+            int refused = 0;
+            for (int i = 0; i < ngot; i++) refused += got[i].code == 2;
+            CHECK(refused == 3);                                /* the first one's went to its own connection */
+        } else { helper_leaves(&app); app = other; pump(100); }
+        emits_cast = emits_shot = 0;
+        lists_slow = 0;
+        pump(150);
+        CHECK(emits_cast == (k != 1));
+        if (emits_cast) portal_cast_chosen(json_id(), NULL, 0);
+        pump(150);
+        CHECK(emits_cast == (k != 1) && emits_shot == 0 && portal_timeout() < 0);
+    }
+    session_close(s);                                           /* the second one has gone */
+    helper_end();
+}
+
+/* The lists never come: after a while the request goes on without them, as nobody known; and what only they could say about
+ * a refused program is taken for a no. */
+static void test_no_lists(void) {
+    char s[400];
+    const CastSource mon = { .kind = CAST_SRC_MONITOR, .display = 51 };
+    fake_app = told_app = NULL;
+    lists_slow = 1;
+    emits_cast = 0;
+    cast_start("z1", NULL, s);
+    skew_s += 14;
+    pump(100);
+    CHECK(emits_cast == 0 && !last_response());
+    skew_s += 2;
+    pump(100);
+    CHECK(emits_cast == 1 && strstr(last_json, "\"who\":\"\"") && portal_timeout() < 0);
+    portal_cast_chosen(json_id(), &mon, 1);
+    portal_cast_streams(begun_id, &(CastStreamInfo){ .node = 40, .w = 1440, .h = 900, .kind = CAST_SRC_MONITOR }, 1);
+    pump(50);
+    by_file = "desktop:google-chrome";
+    for (int shot = 0; shot < 2; shot++) {
+        char s2[400] = "";
+        emits_cast = emits_shot = 0;
+        last_kind[0] = 0;
+        if (shot) shot_call("Screenshot"); else cast_start("z2", NULL, s2);
+        CHECK(!last_response());
+        skew_s += 16;
+        pump(100);
+        Got *g = last_response();
+        CHECK(emits_cast + emits_shot == 0 && g && g->code == 2 && !last_kind[0]);
+        if (!shot) session_close(s2);
+    }
+    /* "Don't Allow", with a program of no name sharing: it ends when the lists say it is the one, or when they don't come */
+    for (int late = 0; late < 2; late++) {
+        if (late) {
+            lists_slow = 0;
+            by_file = NULL;
+            cast_start("z3", NULL, s);
+            portal_cast_chosen(json_id(), &mon, 1);
+            portal_cast_streams(begun_id, &(CastStreamInfo){ .node = 40, .w = 1440, .h = 900, .kind = CAST_SRC_MONITOR }, 1);
+            pump(50);
+            lists_slow = 1;
+            by_file = "desktop:google-chrome";
+        }
+        told_app = "desktop:google-chrome";
+        perm_state = CASTPERM_DENY;
+        emits_runs = 0;
+        portal_cast_perm(told_app);
+        pump(100);
+        CHECK(emits_runs == 0 && portal_timeout() > 0);        /* goes on for now */
+        if (late) skew_s += 16; else lists_slow = 0;
+        pump(100);
+        CHECK(emits_runs == 1 && portal_timeout() < 0);        /* and it ended */
+        perm_state = 0;
+        told_app = NULL;
+        session_close(s);
+    }
+    lists_slow = 0;
+    by_file = NULL;
 }
 
 /* Locked, or another user's turn: refused, and what was on screen goes. */
@@ -1296,7 +1605,10 @@ int main(void) {
     test_permission();
     test_ended();
     test_away();
+    test_whole();
     test_lists();
+    test_line();
+    test_no_lists();
     test_closes();
     test_insist();
 

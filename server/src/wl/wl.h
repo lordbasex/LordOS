@@ -90,6 +90,7 @@ int  wl_hands_isolated_keys(void);    /* Hands: the isolated app with the keyboa
 int  wl_textinput_secret(void);         /* its focused field said it is a password, a PIN or hidden text (text-input-v3) */
 const char *wl_focus_app(void);         /* the isolated app with the keyboard, or NULL */
 int  wl_focus_pid(void);                 /* the process of the app with the keyboard, 0 if none (ui/portal.c) */
+double wl_press_ms(unsigned pid);        /* when the person's last press, key or touch went to a window of that process (CLOCK_MONOTONIC ms); 0: it wasn't the last one's */
 int  wl_surface_pid(int id);             /* the process of window id (its client), 0 if none (lord.webapps.owner) */
 const char *wl_focus_primary(size_t *n);    /* the text the app with the keyboard selected (primary selection), or NULL */
 /* The primary selection (select to copy, middle click to paste), for LordOS's own text fields and the Terminal:

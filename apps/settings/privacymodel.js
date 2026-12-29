@@ -21,11 +21,12 @@ export function privacyApps(perm, { packages = [], systemApps = [], decisions = 
 export const permChoices = (builtinDefault) => (builtinDefault === 'allow' ? ['allow', 'deny'] : ['allow', 'ask', 'deny']);
 
 // A Linux program's or a Flatpak app's permission to share the screen (server/src/sec/castperm.h): a row once it was asked
-// about. Yes means that the person chooses what to show each time, so that is what the button says.
+// about. Yes means that the person chooses what to show each time, so that is what the button says; without asking
+// ("screen-whole") is a yes with no chooser for the whole screen.
 export const isLinuxScreen = (id, perm) => perm === 'screen' && /^(desktop|flatpak):[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(String(id || ''));
 // [[value, text key]] of a row
 export function rowChoices(id, perm, builtinDefault) {
-  if (isLinuxScreen(id, perm)) return [['allow', 'privacy.eachTime'], ['deny', 'privacy.deny']];
+  if (isLinuxScreen(id, perm)) return [['allow', 'privacy.eachTime'], ['whole', 'privacy.wholeShort'], ['deny', 'privacy.deny']];
   const label = { allow: 'privacy.allowShort', ask: 'privacy.askShort', deny: 'privacy.denyShort' };
   return permChoices(builtinDefault).map((k) => [k, label[k]]);
 }
@@ -49,3 +50,12 @@ export const privacyExtras = (sections) => (sections || []).filter((s) => !priva
   .map((s) => ({ id: s.id, group: s.group, icon: s.icon || 'info', label: s.label, Component: s.Component }));
 // the registered sections a row draws, in their order
 export const privacySlots = (sections, id) => (sections || []).filter((s) => (privacyRow(s.row) ? s.row === id : s.id === id));
+
+// ---- a Linux program's row ----
+// Which of its three a Linux program's row is on, and choosing one: true when it was written down. perms: the SDK's.
+export const screenValue = (perms, id) => { const v = perms.get(id, 'screen'); return v === 'allow' && perms.get(id, 'screen-whole') === 'allow' ? 'whole' : v; };
+export function screenSet(perms, id, v) {
+  if (v !== 'whole') return !!perms.set(id, 'screen', v);           // lord-server turns the other off with any answer
+  if (perms.get(id, 'screen') !== 'allow' && !perms.set(id, 'screen', 'allow')) return false;
+  return !!perms.set(id, 'screen-whole', 'allow');
+}

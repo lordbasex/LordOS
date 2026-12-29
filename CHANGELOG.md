@@ -43,16 +43,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **"Don't allow" is kept, and said.** The program is refused from then on, also its screenshots, however it was started, and what it was sharing ends. A notice says why it can't share, with a button to change it.
     If the answer can't be written down, it holds until the session ends and that is said.
   - **Only you answer.** Someone connected from another computer sees the question and can't answer it, nor can an AI agent. With the session locked every request is refused. A program that insists after
-    three cancelled choosers in a minute waits a minute, and a notice says so. One that takes its own request away and asks again at once waits two seconds, without making the others wait.
-  - **Settings → Privacy, Screen Recording,** lists those programs: Choose each time, or Don't allow.
+    three cancelled choosers in a minute waits a minute, and a notice says so. The ones you open yourself, such as passing over the tabs of Chrome's dialog, count a third. One that takes its own request away, or ends, and asks again waits two seconds, and a minute the third time, with the same notice, without making the others wait.
+    Two programs that ask at almost the same time are answered one after the other.
+  - **Settings → Privacy, Screen Recording,** lists those programs: Choose each time, Without asking, or Don't allow.
+  - **Without asking is yours to turn on.** It is off, the question never offers it, and Privacy says what it gives away before you allow it: "Google Chrome can see your whole screen without asking you." The program then sees the whole
+    screen with no list, and a notice says so each time, with Stop sharing. It works with one monitor; with more, for a window, with someone connected from another computer or with an AI agent at work the list comes as always.
   - **Which program it is, for sure.** LordOS keeps a handle of the very process it started from the Dock, the launcher or a link, and compares it with the one the session bus names. Chrome was
     "an unknown program" until now because it leaves the place LordOS knew it by. One started from a terminal, one with an entry in the home folder and one that is a script (Python apps, Steam)
     are still unknown: each request shows the chooser with its warning, and no permission is kept for them. A Flatpak app is known by its sandbox.
-  - **What it isn't.** Allowing never shows anything by itself, the chooser is always there. The limits, such as a program that changed Chrome's own files in the home folder, are in docs/LINUX-APP-PERMISSIONS.md.
+  - **What it isn't.** Allowing never shows anything by itself: the chooser is always there, unless you turned on Without asking. The limits, such as a program that changed Chrome's own files in the home folder, are in docs/LINUX-APP-PERMISSIONS.md.
   - Tried with Google Chrome 159 in a virtual machine with two monitors: opened from the Dock and from a terminal, refused while it shared, its file replaced while it ran, a second Chrome started with
-    debugging options, and a monitor plugged in and out during a share. Also with Chromium 156, Firefox ESR 153 and OBS Studio 30.2, a viewer of the remote desktop that clicks Allow, three cancelled choosers, and the screen locked with the question up. Not tried on a Raspberry Pi, nor with Zoom.
+    debugging options, and a monitor plugged in and out during a share. Also with Chromium 156, Firefox ESR 153 and OBS Studio 30.2, a viewer of the remote desktop that clicks Allow, three cancelled choosers, and the screen locked with the question up. Without asking, with Chromium: shared with the notice, ended with its button, and the list as always for a window, with a viewer connected and with a second monitor. Not tried on a Raspberry Pi, nor with Zoom.
   - Tests: `build/launchid-test`, `build/castperm-test`, `build/portal-cast-test`, `build/portal-id-test` (real processes over a private bus, and a thousand requests), `build/portal-away-test` (around a lock, a console and a user switch), `build/castsm-test`, `build/viewerinput-test`,
-    `tests/screencast_browser.py` (a real Chrome, fourteen cases), `tests/screencast_model_test.mjs`, `tests/screencast_scene.mjs`, `tests/privacy_model_test.mjs`.
+    `tests/screencast_browser.py` (a real Chrome, fourteen cases), `tests/screencast_model_test.mjs`, `tests/screencast_scene.mjs`, `tests/notify_expiry_scene.mjs`, `tests/privacy_model_test.mjs`.
 
 ### Changed
 
@@ -75,6 +78,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Fixed: Ctrl+Alt+F1 on the desktop left the screen-sharing API refusing.** That key asks for the console the desktop itself is on, so nothing changes on screen, but `share.c` took the session for locked and answered every app that uses
+  the API (docs/SCREEN-SHARING.md) "locked" until the next sign-in. Now asking for a console ends what is being shared, as before, and new shares are refused only once the monitor really leaves the session. Test: `build/portal-away-test`.
 - **Sharing the screen from Google Chrome or Chromium asks once.** In a call (Google Meet, for example), LordOS's chooser opened twice for one share of the
   screen, and three times when Chrome's own dialog passed by its Window tab.
   - **Why.** Chrome shares once to show a preview in its dialog, closes it when Share is pressed and asks again a moment later. LordOS already remembered the choice for such a

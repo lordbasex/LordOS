@@ -993,11 +993,13 @@ No Linux app can copy the screen on its own: the compositor offers no capture pr
 `xdg-desktop-portal`). The consent rules:
 
 - **One question about the program, once** (0.8.10.6, in development): "Allow Google Chrome to share your screen?". It is kept under
-  Settings → Privacy, Screen Recording, as "Choose each time" or "Don't allow". Only for a program LordOS can tell for sure
+  Settings → Privacy, Screen Recording, as "Choose each time", "Without asking" or "Don't allow". Only for a program LordOS can tell for sure
   ([LINUX-APP-PERMISSIONS.md](LINUX-APP-PERMISSIONS.md) 2.3). Yes shows nothing by itself. No holds for the program however it was started, for
   screenshots too, and ends what it shares.
+- **Without asking** (0.8.10.6, in development) is off until the person turns it on there, and says what it gives away: that program sees the whole screen with no chooser. Only with one display, only for the whole
+  screen, never with a remote viewer connected or an agent at work; a notice with *Stop sharing* says it each time.
 - **Only the person at the computer answers.** Someone who looks at the session from another place, or an AI agent, sees the question and the chooser and can't
-  answer (0.8.10.6, in development). While the session is locked every request is refused. A program that was cancelled three times in a minute waits a minute.
+  answer (0.8.10.6, in development). While the session is locked every request is refused. A program that was cancelled three times in a minute, or that took its own request away three times, waits a minute.
 - **A chooser for every share.** `Start` shows LordOS's own chooser (the displays and the open windows, each with a live
   picture); nothing is shared until the person clicks one (and presses Share when the app asked for several), and Cancel answers 1. A choice is never written down. It is
   remembered for seconds and once, in memory, because browsers ask twice for one share: for the app LordOS verified, or,

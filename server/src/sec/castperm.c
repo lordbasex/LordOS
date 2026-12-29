@@ -51,8 +51,21 @@ int castperm_get(const char *who) {
     return s == PERM_ALLOW ? CASTPERM_ALLOW : s == PERM_DENY ? CASTPERM_DENY : CASTPERM_ASK;
 }
 
+int castperm_whole(const char *who) {
+    return castperm_get(who) == CASTPERM_ALLOW && castperm_name_ok(who) && held_find(who) < 0 && perm_get(who, PERM_SCREEN_WHOLE) == PERM_ALLOW;
+}
+int castperm_whole_set(const char *who, int on) {
+    if (!castperm_name_ok(who)) return -1;
+    if (!on) return perm_get(who, PERM_SCREEN_WHOLE) == PERM_ASK ? 0 : perm_set(who, PERM_SCREEN_WHOLE, PERM_ASK);
+    if (castperm_get(who) != CASTPERM_ALLOW || held_find(who) >= 0) return -1;
+    if (!perm_set(who, PERM_SCREEN_WHOLE, PERM_ALLOW)) return 0;
+    perm_set(who, PERM_SCREEN_WHOLE, PERM_ASK);
+    return -1;
+}
+
 int castperm_set(const char *who, int state) {
     if (!who || !who[0] || strlen(who) >= sizeof held[0].who) return -1;
+    castperm_whole_set(who, 0);             /* any answer: it goes with the old one (written with what follows, or that says it wasn't) */
     int h = held_find(who);
     int kept = castperm_name_ok(who) &&
                !perm_set(who, PERM_SCREEN, state == CASTPERM_ALLOW ? PERM_ALLOW : state == CASTPERM_DENY ? PERM_DENY : PERM_ASK);
@@ -65,12 +78,15 @@ int castperm_set(const char *who, int state) {
     return -1;
 }
 
-/* The entry's Debian package, and whether it brought exe. */
+/* The entry's Debian package, and whether it brought exe. -1: the lists aren't in hand (castperm_ready), and they are never
+ * read here, on the thread that draws. */
 static int entry_brought(const char *id, const char *exe) {
     char file[PATH_MAX], pkg[128];
-    return !apps_system_file(id, file, sizeof file) && !dpkg_owner(DPKG_INFO, file, pkg, sizeof pkg) && dpkg_brought(DPKG_INFO, pkg, exe);
+    if (apps_system_file(id, file, sizeof file)) return 0;
+    if (!dpkg_owner_ready(DPKG_INFO)) return -1;
+    return !dpkg_owner(DPKG_INFO, file, pkg, sizeof pkg) && dpkg_brought(DPKG_INFO, pkg, exe);
 }
-int launchid_own(const char *app, const char *exe) { return entry_brought(app, exe); }
+int launchid_own(const char *app, const char *exe) { return entry_brought(app, exe) > 0; }
 
 /* The packages' lists, read by a thread: with none of them in memory yet that is some tenths of a second of the disk, which
  * the thread that draws must not wait for. */
@@ -119,7 +135,7 @@ int castperm_denied(const char *who, int sure, int pid, char *out, size_t n) {
     if (sure && strncmp(who, "desktop:", 8)) return 0;              /* a Flatpak app: its scope says all there is */
     static PermEntry all[512];
     char mine[PATH_MAX] = "", prog[PATH_MAX];
-    int m = perm_list(all, 512), read = 0;
+    int m = perm_list(all, 512), read = 0, maybe = 0;
     for (int i = 0; i < nheld + m; i++) {
         const PermEntry *e = i < nheld ? NULL : &all[i - nheld];
         const char *app = e ? e->app : held[i].who;
@@ -131,7 +147,8 @@ int castperm_denied(const char *who, int sure, int pid, char *out, size_t n) {
         }
         int same = !apps_system_program(app + 8, prog, sizeof prog) && !strcmp(prog, mine);
         if (!same && !sure) same = entry_brought(app + 8, mine);        /* the program its package brought (Chrome's entry starts a script) */
-        if (same) { snprintf(out, n, "%s", app); return 1; }
+        if (same > 0) { snprintf(out, n, "%s", app); return 1; }
+        if (same < 0) maybe = -1;
     }
-    return 0;
+    return maybe;
 }

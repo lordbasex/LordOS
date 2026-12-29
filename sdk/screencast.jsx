@@ -45,7 +45,7 @@ export const shotTaken = createStore([]);
 
 // The names: the app's (from its verified id, `who`; '' when lord-server couldn't tell) and a window's app.
 // sdk/hardware.jsx hands them over from sdk/apps.js, which loads the whole app registry this file has no need of.
-let names = { app: () => '', window: () => '', shotPath: () => null, icon: () => null, refused: () => {} };
+let names = { app: () => '', window: () => '', shotPath: () => null, icon: () => null, refused: () => {}, whole: () => {} };
 export function castNames(n) { names = { ...names, ...n }; }
 const verified = (p) => (typeof p?.who === 'string' && p.who ? names.app(p) : '');
 // The chooser names only `who` (verified); the indicator (castAppName) also what lord-server told from the kernel without a
@@ -59,6 +59,7 @@ export const castAppName = (p) => castWhoName(p, { app: (who) => names.app({ who
 export function castEvent(kind, data) {
   if (kind === 'portal-cast') { castNote.set(''); castAsk.set(data && data.id ? data : null); } else if (kind === 'portal-cast-refused') { if (data?.who || data?.many) names.refused(data.who || '', data.many ? 'many' : ''); }
   else if (kind === 'portal-cast-gone') { if (castAsk.get()?.id === data?.id) castAsk.set(null); }
+  else if (kind === 'portal-cast-whole') { if (data?.who) names.whole(data.id, data.who); }
   else if (kind === 'portal-casts') castRuns.set(Array.isArray(data) ? data.map((r) => ({ ...r, name: castAppName(r) })) : []);
   else if (kind === 'portal-shot') {
     if (!data || !data.id) return;

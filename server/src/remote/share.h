@@ -46,7 +46,7 @@ void share_tick(void);                  /* limits, the grant still holding, the 
 double share_timeout(void);             /* ms until share_tick has work, -1 none */
 
 /* Session state, called synchronously where it changes, before any other frame can go out. */
-typedef enum { SHARE_S_LOCK, SHARE_S_SWITCH, SHARE_S_LEFT, SHARE_S_SHOWN } ShareSession;
+typedef enum { SHARE_S_LOCK, SHARE_S_CONSOLE /* asked for only: the shares end, and the monitor says the rest */, SHARE_S_SWITCH, SHARE_S_LEFT, SHARE_S_SHOWN } ShareSession;
 void share_session(ShareSession what);
 
 /* mirror.c: the holder as one more viewer of the session's encoder */

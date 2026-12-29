@@ -39,8 +39,10 @@ typedef struct {
     uint32_t types, cursor;
     int multiple;
     uint32_t persist;                   /* asked for; only ever a transient restore token (csm_token_issue) */
+    int line;                           /* CS_CHOOSING, and nothing on screen yet: who asks is being worked out, or another's chooser is up (csm_up) */
     char restore[33];                   /* SelectSources' restore_token (32 hex), "" none */
-    int restored;                       /* this Start was answered from a token: no new one is given */
+    int restored;                       /* this Start was answered from a token, or with no chooser (whole): no new one is given */
+    int whole;                          /* its program sees the whole screen without asking (csm_whole): said when it starts */
 } CsSess;
 
 /* Restore tokens: only in memory (never written anywhere), for the very sources the person picked and once: the next
@@ -100,7 +102,8 @@ CsSess *csm_find(CastSm *m, const char *sender, const char *path);
 CsSess *csm_by_id(CastSm *m, int id);
 /* SelectSources: types 0 means monitor; cursor 0 means hidden. persist is accepted and not kept. */
 int  csm_select(CastSm *m, CsSess *s, uint32_t types, int multiple, uint32_t cursor, uint32_t persist);
-/* Start: the chooser for request handle req. Only one chooser at a time (CSM_E_BUSY). */
+/* Start: the chooser for request handle req, in line until csm_up. Only one chooser at a time: CSM_E_BUSY while one is on
+ * screen; while the others are only in line, one more joins them. */
 int  csm_start(CastSm *m, CsSess *s, const char *req);
 /* The person's answer: n sources of these kinds (CSM_TYPE_*), or n = 0 for Cancel. 0, or an error when the picks
  * don't fit what was selected (the shell is trusted, the check still holds). */
@@ -117,8 +120,10 @@ int  csm_may_remote(const CsSess *s);
 void csm_end(CsSess *s);
 /* The app's bus name went away: the ids of its sessions (up to max), each to end by the caller. */
 int  csm_gone(CastSm *m, const char *sender, int *ids, int max);
-/* The session whose chooser is up, or NULL. */
+/* The session whose chooser is on screen, or NULL. */
 CsSess *csm_choosing(CastSm *m);
+/* Its turn to be on screen: 1, or 0 while another's chooser is (it stays in line). */
+int  csm_up(CastSm *m, CsSess *s);
 
 /* Before the chooser: who asked decides what happens (portal.c cast_ask), failing closed like sec/pwguard.c.
  *   identified          the sender is an app LordOS verified (its launcher's scope, appid_of_pid), never what the
@@ -132,17 +137,23 @@ int csm_gate(int identified, int restricted, int restricted_running);
 
 /* ---- a program that insists ---- after CSM_INSIST_N choosers the person cancelled in CSM_INSIST_MS, the next ones are
  * answered "cancelled" with nothing on screen for CSM_INSIST_MS. By the app (who); every program that can't be told apart
- * ("") counts as one. A choice of the person's starts its count again. */
+ * ("") counts as one. A choice of the person's starts its count again. asked: the chooser came with the person's own press in
+ * that program (Chrome opens one for each tab of its dialog that is clicked), and that many of those weigh as one. */
 #define CSM_INSIST_N 3
+#define CSM_INSIST_ASKED 3
 #define CSM_INSIST_MS 60000.0
 #define CSM_INSIST_MAX 16
-typedef struct { char who[CSM_WHO_MAX]; double at[CSM_INSIST_N], until; int n, told; } CsInsistOne;
+typedef struct { char who[CSM_WHO_MAX]; double at[CSM_INSIST_N * CSM_INSIST_ASKED], until; int n, told; } CsInsistOne;
 typedef struct { CsInsistOne o[CSM_INSIST_MAX]; int n; } CsInsist;
-void csm_insist_cancel(CsInsist *c, const char *who, double now);
+/* May this Start go on with no chooser? Only a program told apart for sure, allowed, with "the whole screen without asking"
+ * turned on for it; that asks for the whole screen and nothing else; with one display and nobody but the person at the
+ * computer there (alone: ui/portal.h portal_cast_alone). */
+int  csm_whole(const CsSess *s, int sure, int turned_on, int alone);
+void csm_insist_cancel(CsInsist *c, const char *who, int asked, double now);
 void csm_insist_picked(CsInsist *c, const char *who);
-/* It took away itself a chooser that was on screen: as a cancel, but told to nobody and with CSM_CLOSED_MS at least before
- * the next one, so that one that does it all the time isn't a nuisance. who: that program alone, never "" (the others that
- * can't be told apart did nothing). */
+/* It took away itself a chooser that was on screen: as a cancel nobody asked for, and with CSM_CLOSED_MS at least before the
+ * next one, so that one that does it all the time isn't a nuisance; only a whole minute is told. who: that program alone,
+ * never "" (the others that can't be told apart did nothing). */
 #define CSM_CLOSED_MS 2000.0
 void csm_insist_closed(CsInsist *c, const char *who, double now);
 /* 1 while it must wait; tell is 1 the first time of each wait (the person is told once). */

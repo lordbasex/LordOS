@@ -880,6 +880,15 @@ static int test_watched;                /* "watched 1" (testhooks.h): as if a vi
 static int session_watched(void) { return test_watched || mirror_viewers() || share_holder(); }
 static int secfield_usable(void) { return secfield_local_keyboard && !session_watched(); }
 
+/* One display lit and nobody but the person at this computer there: the only time a program with "the whole screen without
+ * asking" goes on with no chooser (ui/portal.h). */
+int portal_cast_alone(uint32_t *display) {
+    const DisplayPlan *p = display_current();
+    if (p->n != 1 || p->mirror || mirror_viewers() || share_holder() || viewer_owns_input() || hands_agent_owns_input()) return 0;
+    *display = p->o[0].conn;
+    return 1;
+}
+
 static void remote_type(int code, int value, int viewer) {
     Server *s = remote_server;
     if (cube_guard_input(CUBE_IN_REMOTE)) return;

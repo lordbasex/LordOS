@@ -39,6 +39,7 @@ void hw_emit(const char *kind, const char *json) {
 static const char *fake_app = "linux:org.gnome.Epiphany";
 static int fake_focus = 1;              /* the pid with the keyboard */
 int wl_focus_pid(void) { return fake_focus; }
+double wl_press_ms(unsigned pid) { (void)pid; return 0; }
 int wl_foreign_surface(const char *h) { (void)h; return 0; }
 int appid_of_pid(unsigned pid, char *out, size_t n) {
     if (pid == 1 || (int)pid == fake_focus) { snprintf(out, n, "linux:org.gnome.Epiphany"); return 0; }
@@ -61,6 +62,8 @@ int castperm_tell(int pid, int pidfd, const char *scope, char *out, size_t n) { 
 int castperm_get(const char *who) { (void)who; return 0; }
 int castperm_any_no(void) { return 0; }
 int castperm_ready(void) { return 1; }
+int castperm_whole(const char *who) { (void)who; return 0; }
+int portal_cast_alone(uint32_t *display) { (void)display; return 0; }
 int castperm_set(const char *who, int state) { (void)who; (void)state; return 0; }
 int castperm_denied(const char *who, int sure, int pid, char *out, size_t n) { (void)who; (void)sure; (void)pid; if (n) out[0] = 0; return 0; }
 int portal_shot_capture(int tag, const CastSource *src, const int *area, const char *path) { (void)tag; (void)src; (void)area; (void)path; return 0; }

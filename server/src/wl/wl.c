@@ -3098,13 +3098,17 @@ static void bind_activation(struct wl_client *c, void *data, uint32_t ver, uint3
 /* An input serial for this client: remembered so its activation requests can name it. real_input is 1 for a
  * real press (key or button), 0 for a focus enter; only real input lets the clipboard rule (xact_input_recent)
  * count it, so a focus change alone never stands in for the person pressing a key. */
+static pid_t client_pid(struct wl_client *c);
+static struct { pid_t pid; double at; } last_press;     /* the last one of the person's, and to whose window (wl_press_ms) */
+static void press_note(struct wl_client *c) { if (!hands_injecting()) { last_press.pid = client_pid(c); last_press.at = xact_now(); } }
 static uint32_t input_serial(struct wl_client *c, int real_input) {
     uint32_t s = wl_display_next_serial(dpy);
+    if (real_input) press_note(c);
     xact_note_serial(s, c, xact_now(), real_input);
     return s;
 }
 /* a real touch-down press, noted for wl_input.c (the touch focus client) */
-void wl__note_real_input(struct wl_client *c, uint32_t serial) { xact_note_serial(serial, c, xact_now(), 1); }
+void wl__note_real_input(struct wl_client *c, uint32_t serial) { press_note(c); xact_note_serial(serial, c, xact_now(), 1); }
 /* A client that left: its serials stop counting (another one may get the same address). What is known of a
  * client from its connection, looked at once, while its pid is still the one that connected: sandboxed
  * (dndg_pid_sandboxed), and who it is for the keyboard shortcuts (kbi_identity: "" when it can't be told). */
@@ -3116,7 +3120,6 @@ typedef struct { struct wl_listener gone; int sandboxed; char who[KBI_ID_MAX]; i
                  int eager; unsigned fetched, pasted; } ClientInfo;
 static struct wl_listener client_created;
 static void dnd_client_gone(struct wl_client *c);
-static pid_t client_pid(struct wl_client *c);
 static int droid_client(struct wl_client *c);
 static void droid_client_gone(struct wl_client *c);
 static void droid_window_gone(Surf *s);
@@ -7492,6 +7495,7 @@ static int client_from(struct wl_client *c) {
 }
 
 const char *wl_focus_app(void) { return dpy && key_focus ? app_of_client(key_focus->client) : NULL; }
+double wl_press_ms(unsigned pid) { return pid && last_press.pid == (pid_t)pid ? last_press.at : 0; }
 int wl_focus_pid(void) { return dpy && key_focus ? (int)client_pid(key_focus->client) : 0; }
 int wl_surface_pid(int id) { Surf *s = dpy ? find(id) : NULL; return s ? (int)client_pid(s->client) : 0; }
 

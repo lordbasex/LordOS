@@ -5,6 +5,7 @@ import { View, t, useLocale, useTheme, Segmented, useStore, perms, permsRev, pri
 import { Stack, Section, SettingRow, Note, StatusDot, tint } from './ui.jsx';
 import { HistorySection } from './History.jsx';
 import { privacyApps, rowChoices, isLinuxScreen, privacyRow, privacySlots } from './privacymodel.js';
+import { ScreenRow } from './ScreenRow.jsx';
 
 // A Linux app's "shortcuts" name: the installed app's whose .desktop entry runs the program (or Flatpak app)
 // lord-server checked it is (lord.wayland.shortcutsName reads the entries once per key), else the identity's short
@@ -70,11 +71,11 @@ function PermSection({ perm, title }) {
   if (!apps.length) return null;
   return (
     <Section title={title ? tr(`privacy.perm.${perm}`) : undefined} footer={title ? tr(`privacy.permHint.${perm}`) : undefined}>
-      {apps.map(([id, name]) => (
+      {apps.map(([id, name]) => (isLinuxScreen(id, perm) ? <ScreenRow key={id} id={id} name={name} Row={PermRow} /> :
         <PermRow key={id} app={id} name={name} hint={BY_IDENTITY.has(perm) ? shortcutsWhoText(id) || undefined : undefined}>
           <Segmented small final value={perms.get(id, perm)} onChange={(s) => perms.set(id, perm, s)}
             options={rowChoices(id, perm, perms.builtinDefault(id, perm)).map(([k, label]) => [k, tr(label)])} />
-          </PermRow>
+        </PermRow>
       ))}
     </Section>
   );

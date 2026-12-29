@@ -95,6 +95,7 @@ synchronously in the call that changes it, before another frame is composed:
 | Event | Where | Result |
 |---|---|---|
 | Lock | `mirror_session` | `SHARE_END {locked}` |
+| A text console is asked for (Ctrl+Alt+Fn) | `mirror_session` | `SHARE_END {locked}` for a running share; the state isn't set, because the console may not come (Ctrl+Alt+F1 is the desktop itself). If it does, the monitor leaves |
 | Switch user | `mirror_session` | `SHARE_END {away}` |
 | The monitor leaves (`RP_UNDISPLAY`) | `mirror.c` | `away`, or stays `locked` |
 | `lord-sessiond`'s seat connection ends | `mirror.c` | `away`, or stays `locked` |

@@ -588,8 +588,8 @@ void share_session(ShareSession what) {
         return;
     }
     if (what == SHARE_S_LOCK) session = SW_LOCKED;
-    else if (session != SW_LOCKED) session = SW_AWAY;   /* a lock stays a lock when the monitor then leaves */
-    for (int i = 0; i < MAX_CONN; i++) if (cn[i].fd >= 0) end_share(&cn[i], session, 1);
+    else if (what != SHARE_S_CONSOLE && session != SW_LOCKED) session = SW_AWAY;    /* a lock stays a lock when the monitor then leaves */
+    for (int i = 0; i < MAX_CONN; i++) if (cn[i].fd >= 0) end_share(&cn[i], session ? session : SW_LOCKED, 1);
 }
 
 /* ---- mirror.c ---- */

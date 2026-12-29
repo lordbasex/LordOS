@@ -40,7 +40,8 @@ int main(void) {
     CHECK(csm_may_remote(s) == 0);
     CHECK(csm_select(&m, s, 0, 0, 0, 0) == CSM_OK && s->types == CSM_TYPE_MONITOR && s->cursor == CSM_CURSOR_HIDDEN);
     CHECK(csm_select(&m, s, CSM_TYPE_WINDOW, 0, 0, 0) == CSM_E_STATE);      /* once */
-    CHECK(csm_start(&m, s, REQ) == CSM_OK && s->st == CS_CHOOSING && csm_choosing(&m) == s);
+    CHECK(csm_start(&m, s, REQ) == CSM_OK && s->st == CS_CHOOSING && !csm_choosing(&m));    /* in line */
+    CHECK(csm_up(&m, s) && csm_choosing(&m) == s && csm_up(&m, s));
     CHECK(csm_start(&m, s, REQ) == CSM_E_STATE);
     uint32_t mon = CSM_TYPE_MONITOR, win = CSM_TYPE_WINDOW, two[2] = { CSM_TYPE_MONITOR, CSM_TYPE_MONITOR };
     CHECK(csm_chosen(&m, s, &win, 1) == CSM_E_ARGS && s->st == CS_CHOOSING);  /* a window when only monitors were asked */
@@ -65,7 +66,10 @@ int main(void) {
     CHECK(csm_start(&m, o, "/r/2") == CSM_OK);
     CsSess *x = made(&m, OTHER, "s1");
     CHECK(x && csm_select(&m, x, 0, 0, 0, 0) == CSM_OK);
-    CHECK(csm_start(&m, x, "/r/3") == CSM_E_BUSY);          /* one chooser on screen at a time */
+    CHECK(csm_up(&m, o) && csm_start(&m, x, "/r/3") == CSM_E_BUSY);         /* one chooser on screen at a time */
+    CHECK(csm_chosen(&m, o, NULL, 0) == CSM_OK && !csm_up(&m, o) && csm_start(&m, o, "/r/2") == CSM_OK);
+    CHECK(csm_start(&m, x, "/r/3") == CSM_OK && csm_up(&m, x) && !csm_up(&m, o) && csm_choosing(&m) == x);  /* both in line: one goes up, the other stays */
+    CHECK(csm_chosen(&m, x, NULL, 0) == CSM_OK && csm_up(&m, o));
     CHECK(csm_chosen(&m, o, NULL, 0) == CSM_OK && o->st == CS_SELECTED && !o->req[0] && !csm_choosing(&m));
     CHECK(csm_start(&m, x, "/r/3") == CSM_OK);
     uint32_t both[2] = { CSM_TYPE_WINDOW, CSM_TYPE_MONITOR };
@@ -235,42 +239,69 @@ int main(void) {
         CHECK(csm_token_drop(&t, NULL) == 1 && csm_token_take(&t, key, ta, 1001, got, sizeof got) == -1);
     }
 
+    /* ---- the whole screen without asking ---- */
+    {
+        CsSess w = { .st = CS_CHOOSING, .types = CSM_TYPE_MONITOR };
+        CHECK(csm_whole(&w, 1, 1, 1));
+        CHECK(!csm_whole(&w, 0, 1, 1) && !csm_whole(&w, 1, 0, 1) && !csm_whole(&w, 1, 1, 0) && !csm_whole(NULL, 1, 1, 1));
+        w.types = CSM_TYPE_MONITOR | CSM_TYPE_WINDOW;           /* something is to be chosen */
+        CHECK(!csm_whole(&w, 1, 1, 1));
+        w.types = CSM_TYPE_WINDOW;
+        CHECK(!csm_whole(&w, 1, 1, 1));
+        w.types = 0;
+        CHECK(!csm_whole(&w, 1, 1, 1));
+        w.types = CSM_TYPE_MONITOR; w.st = CS_STARTING;
+        CHECK(!csm_whole(&w, 1, 1, 1));
+    }
+
     /* ---- a program that insists ---- */
     CsInsist in;
     int tell;
     memset(&in, 0, sizeof in);
-    csm_insist_cancel(&in, "", 1000);
-    csm_insist_cancel(&in, "", 20000);
+    csm_insist_cancel(&in, "", 0, 1000);
+    csm_insist_cancel(&in, "", 0, 20000);
     CHECK(!csm_insist_wait(&in, "", 20001, &tell) && !tell);
-    csm_insist_cancel(&in, "", 60000);                          /* the third in a minute */
+    csm_insist_cancel(&in, "", 0, 60000);                          /* the third in a minute */
     CHECK(csm_insist_wait(&in, "", 60001, &tell) && tell && csm_insist_wait(&in, "", 119999, &tell) && !tell);     /* said once */
     CHECK(!csm_insist_wait(&in, "desktop:a", 60001, &tell));    /* nobody else */
     CHECK(!csm_insist_wait(&in, "", 120000, &tell));            /* a minute, no more */
-    csm_insist_cancel(&in, "", 120001);
+    csm_insist_cancel(&in, "", 0, 120001);
     CHECK(!csm_insist_wait(&in, "", 120002, &tell));            /* and it counts from none again */
     memset(&in, 0, sizeof in);
-    for (int i = 0; i < 10; i++) csm_insist_cancel(&in, "a", i * 30000.0 + 1);
+    for (int i = 0; i < 10; i++) csm_insist_cancel(&in, "a", 0, i * 30000.0 + 1);
     CHECK(!csm_insist_wait(&in, "a", 270002, &tell));           /* two in any minute: never */
     memset(&in, 0, sizeof in);
-    csm_insist_cancel(&in, "a", 1); csm_insist_cancel(&in, "a", 2);
+    csm_insist_cancel(&in, "a", 0, 1); csm_insist_cancel(&in, "a", 0, 2);
     csm_insist_picked(&in, "a");
-    csm_insist_cancel(&in, "a", 3); csm_insist_cancel(&in, "a", 4);
+    csm_insist_cancel(&in, "a", 0, 3); csm_insist_cancel(&in, "a", 0, 4);
     CHECK(!csm_insist_wait(&in, "a", 5, &tell));                /* a choice in between: the count starts again */
     memset(&in, 0, sizeof in);
-    for (int i = 0; i < 3; i++) csm_insist_cancel(&in, "held", 10);
+    for (int i = 0; i < 3; i++) csm_insist_cancel(&in, "held", 0, 10);
     char nm[16];
-    for (int i = 0; i < 100; i++) { snprintf(nm, sizeof nm, "x%d", i); csm_insist_cancel(&in, nm, 20); }
+    for (int i = 0; i < 100; i++) { snprintf(nm, sizeof nm, "x%d", i); csm_insist_cancel(&in, nm, 0, 20); }
     CHECK(in.n == CSM_INSIST_MAX && csm_insist_wait(&in, "held", 30, &tell));   /* many others don't free one that waits */
-    /* one that takes its own chooser away: a moment, a minute the third time, never said, and nobody without a name */
+    /* the ones the person's own press opened weigh a third */
+    memset(&in, 0, sizeof in);
+    for (int i = 0; i < 8; i++) csm_insist_cancel(&in, "tabs", 1, 100 + i);
+    CHECK(!csm_insist_wait(&in, "tabs", 200, &tell));
+    csm_insist_cancel(&in, "tabs", 1, 201);
+    CHECK(csm_insist_wait(&in, "tabs", 202, &tell) && tell);
+    memset(&in, 0, sizeof in);
+    for (int i = 0; i < 3; i++) csm_insist_cancel(&in, "both", 1, 100 + i);
+    csm_insist_cancel(&in, "both", 0, 110);
+    CHECK(!csm_insist_wait(&in, "both", 111, &tell));
+    csm_insist_cancel(&in, "both", 0, 112);
+    CHECK(csm_insist_wait(&in, "both", 113, &tell));
+    /* one that takes its own chooser away: a moment, and with nothing said; a minute the third time, said once; and nobody without a name */
     memset(&in, 0, sizeof in);
     csm_insist_closed(&in, "pid:7", 1000);
     CHECK(csm_insist_wait(&in, "pid:7", 1001, &tell) && !tell && csm_insist_wait(&in, "pid:7", 999 + CSM_CLOSED_MS, &tell) && !tell);
     CHECK(!csm_insist_wait(&in, "pid:7", 1000 + CSM_CLOSED_MS, &tell) && !csm_insist_wait(&in, "pid:8", 1001, &tell));
     csm_insist_closed(&in, "pid:7", 10000); csm_insist_closed(&in, "pid:7", 20000);
-    CHECK(csm_insist_wait(&in, "pid:7", 19999 + CSM_INSIST_MS, &tell) && !tell && !csm_insist_wait(&in, "pid:7", 20000 + CSM_INSIST_MS, &tell));
+    CHECK(csm_insist_wait(&in, "pid:7", 20001, &tell) && tell && csm_insist_wait(&in, "pid:7", 19999 + CSM_INSIST_MS, &tell) && !tell && !csm_insist_wait(&in, "pid:7", 20000 + CSM_INSIST_MS, &tell));
     csm_insist_closed(&in, "", 1); csm_insist_closed(&in, NULL, 1);
     CHECK(!csm_insist_wait(&in, "", 2, &tell));
-    csm_insist_cancel(&in, NULL, 30); csm_insist_picked(&in, NULL);
+    csm_insist_cancel(&in, NULL, 0, 30); csm_insist_picked(&in, NULL);
     CHECK(!csm_insist_wait(&in, NULL, 30, &tell));
 
     printf("castsm-test: %d/%d\n", ok, ok + bad);

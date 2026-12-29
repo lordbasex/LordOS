@@ -59,7 +59,8 @@ static JSValue f_perm_set(JSContext *c, JSValueConst t, int argc, JSValueConst *
     PermState ns = state_from(st);
     /* a Linux app's "shortcuts" goes by the identity lord-server checked (wl/kbinhibit.h); everything else by an .lpk id */
     int named = app && (lpk_valid_id(app) || ((p == PERM_SHORTCUTS || p == PERM_IDLE || p == PERM_VR) && kbi_key_valid(app)) ||
-                        (p == PERM_SCREEN && castperm_name_ok(app)));       /* a Linux app's, asked by the ScreenCast portal */
+                        ((p == PERM_SCREEN || p == PERM_SCREEN_WHOLE) && castperm_name_ok(app)));       /* a Linux app's, asked by the ScreenCast portal */
+    if (p == PERM_SCREEN_WHOLE && (!named || !castperm_name_ok(app) || ns == PERM_DENY)) named = 0;     /* on or off, and a Linux app's only */
     /* Android's camera is a capture control (X23): the "on" is refused to anything an AI agent set off, a timer of its
      * input too (hands.h hands_capture_on_refused), as LordOS Studio's camera for every app is */
     int droidcam = named && p == PERM_CAMERA && !strcmp(app, DROIDCAM_APP);
@@ -69,14 +70,14 @@ static JSValue f_perm_set(JSContext *c, JSValueConst t, int argc, JSValueConst *
         if (st) JS_FreeCString(c, st);
         return js_throw_code(c, "hands.refused", NULL);
     }
-    int screen = named && p == PERM_SCREEN && castperm_name_ok(app);
+    int whole = named && p == PERM_SCREEN_WHOLE, screen = whole || (named && p == PERM_SCREEN && castperm_name_ok(app));
     if (screen && ns != PERM_DENY && viewer_owns_input()) {     /* the person at this computer's, as the question is; refusing is anybody's */
         JS_FreeCString(c, app);
         JS_FreeCString(c, pn);
         if (st) JS_FreeCString(c, st);
         return js_throw_code(c, "portal.viewer", NULL);
     }
-    int ok = named && p >= 0 && (screen ? castperm_set(app, ns == PERM_ALLOW ? CASTPERM_ALLOW : ns == PERM_DENY ? CASTPERM_DENY : CASTPERM_ASK)
+    int ok = named && p >= 0 && (whole ? castperm_whole_set(app, ns == PERM_ALLOW) : screen ? castperm_set(app, ns == PERM_ALLOW ? CASTPERM_ALLOW : ns == PERM_DENY ? CASTPERM_DENY : CASTPERM_ASK)
                                         : perm_set(app, (Perm)p, ns)) == 0;
     if (ok && droidcam) mdroidcam_changed();                    /* off: the camera is closed now */
     if (ok && ns != PERM_ALLOW) brokersrv_revoke(app, pn);      /* the isolated app releases the device instantly */

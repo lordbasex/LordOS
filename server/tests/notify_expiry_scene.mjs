@@ -5,6 +5,8 @@
 // (openNotification) runs its default action, as a click on its banner does (QA of 0.8.9.6.2: WhatsApp's message in the
 // centre did nothing). Prints "ok <name>" or "FAIL <name>".
 import './sentinela_scene_stubs.js';
+import '../../sdk/hardware.jsx';
+import { castRuns, castEvent } from '../../sdk/screencast.jsx';
 import { notify, notifications, notifyHistory, dismissNotification, openNotification } from '../../sdk/notify.js';
 
 const check = (name, ok, detail = '') => console.log(ok ? `ok ${name}` : `FAIL ${name} ${detail}`);
@@ -45,4 +47,25 @@ check('notify-centre: no default action, nothing happens', openNotification(noti
 // a button from the centre runs and leaves the history
 const h1 = notifyHistory.get().find((n) => n.id === id);
 check('notify-centre: a button from the centre', !!h1 && openNotification(h1, h1.actions[0]) === true && ran === 2 && !notifyHistory.get().some((n) => n.id === id));
+// a program that sees the whole screen without asking (sdk/hardware.jsx castWhole): the notice's button ends that very
+// share, and both the banner and the button go when it is over
+const stopped = [];
+lord.portal = { ...lord.portal, cast: () => {}, castStop: (n) => stopped.push(n) };
+castEvent('portal-casts', [{ id: 31, who: 'desktop:x' }]);
+__lordHw('portal-cast-whole', { id: 31, who: 'desktop:x' });
+const whole = () => notifyHistory.get()[0];
+const wid = whole()?.id;
+check('without asking: a notice with Stop sharing', notifications.get().some((n) => n.id === wid) && whole().actions.length === 1, JSON.stringify(whole()?.title));
+whole().actions[0].run();
+check('without asking: the button ends that share', stopped.join() === '31', stopped.join());
+castEvent('portal-casts', [{ id: 32, who: 'desktop:x' }]);
+check('without asking: over, the banner goes and the centre keeps it without the button', !castRuns.get().some((r) => r.id === 31) && !notifications.get().some((n) => n.id === wid)
+  && notifyHistory.get().find((n) => n.id === wid)?.actions?.length === 0);
+castEvent('portal-casts', [{ id: 33, who: 'desktop:x' }]);
+__lordHw('portal-cast-whole', { id: 33, who: 'desktop:x' });
+check('without asking: the same program at once again, one entry', !notifyHistory.get().some((n) => n.id === wid) && whole().actions.length === 1 && whole().id !== wid);
+castEvent('portal-casts', [{ id: 33, who: 'desktop:x' }, { id: 34, who: 'desktop:y' }]);
+const first = whole().id;
+__lordHw('portal-cast-whole', { id: 34, who: 'desktop:y' });
+check('without asking: another program has its own', notifyHistory.get().some((n) => n.id === first) && whole().id !== first);
 process.exit(0);
