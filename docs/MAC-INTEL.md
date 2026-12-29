@@ -1,10 +1,13 @@
-# LordOS on Intel Macs, 2006 to 2020
+# LordOS on Intel Macs, 2006 to 2020: the technical detail
+
+**Looking for whether your Mac is supported? Start with [MAC-SUPPORT.md](MAC-SUPPORT.md).** This page has the chips, the drivers and the known problems of each model.
 
 **In development for 0.8.10.6; in no release yet. The latest release is 0.8.10.5-beta**, and it has none of the optional packages
 or the 32-bit start described here.
 
 **Nobody at LordOS has any of these Macs, and most of them haven't been tried by anybody.** This page says what *should* happen, from the
-chips each model has and the drivers in Debian 13 and in our packages. If you have one, [your report](#tell-us) is what is missing here.
+chips each model has and the drivers in Debian 13 and in our packages. We check it in virtual machines and with automatic tests; whether a driver works on a real Mac, only a report from
+one can tell. A row changes only with a report, linked. If you have one of these Macs, [yours](#tell-us) is what is missing here.
 
 | Of the 115 models with a 64-bit processor | |
 |---|---|
@@ -41,8 +44,8 @@ Don't publish the serial number that is on the same screen.
   corrected, and the correction wasn't confirmed.
 - **"Left errors in public logs"** is about the free driver for GeForce cards, `nouveau`: the errors are in logs that owners published with other systems. We don't
   know if those people noticed anything.
-- LordOS recommends 4 processor threads and 4 GB of memory. Macs marked "2 threads" are below that and will be slow. Many before 2012
-  came with less than 4 GB.
+- **The minimum is 4 threads and 4 GB of memory.** **84 of the 115** reach it, 16 of them with a T2 chip, and 31 don't: they say **below the minimum** under "Chip". LordOS may start on those, slowly
+  and without support. Under "Chip" are the cores and threads of the processors sold in each model, all of the Mac's processors together. The memory of each one is in [MAC-SUPPORT.md](MAC-SUPPORT.md).
 
 One more person reported that "everything" works on a MacBook Pro of 2012 (#2), without saying which of the four models it is, so none of them is marked.
 
@@ -78,191 +81,191 @@ no public report of it. Three laptops counted under "optional package" also have
 
 | Mac | Chip | Graphics (driver) | Wi-Fi | Sound | Camera | Bluetooth | Keyboard, trackpad | Optional packages | Doesn't work, or a known doubt | Tried with LordOS? |
 |---|---|---|---|---|---|---|---|---|---|---|
-| iMac 17"/20"<br>`iMac5,1` | Core 2 Duo T7400, 2 threads; **32-bit EFI** | Radeon X1600 (`radeon`) | BCM4321 **by hand** | yes | iSight **by hand** | yes | external | — | Wi-Fi: LordOS offers no driver | No |
-| iMac 17" (Intel graphics)<br>`iMac5,2` | Core 2 Duo T5600, 2 threads; **32-bit EFI** | Intel GMA 950 (`i915`) | BCM4311 **by hand** | yes | iSight **by hand** | **?** | external | — | Wi-Fi: LordOS offers no driver | No |
-| iMac 24"<br>`iMac6,1` | Core 2 Duo T7400, 2 threads; **32-bit EFI** | GeForce 7300/7600 GT (`nouveau`) | BCM4321 **by hand** | yes | iSight **by hand** | yes | external | — | Wi-Fi: LordOS offers no driver | No |
-| MacBook 13"<br>`MacBook2,1` | Core 2 Duo T5600–T7400, 2 threads; **32-bit EFI** | Intel GMA 950 (`i915`) | Atheros | yes | iSight **by hand** | yes | yes | — | — | No |
-| MacBook Pro 17"<br>`MacBookPro2,1` | Core 2 Duo T7600, 2 threads; **32-bit EFI** | Radeon X1600 (`radeon`) | Atheros | yes | iSight **by hand** | yes | yes | — | — | No |
-| MacBook Pro 15"<br>`MacBookPro2,2` | Core 2 Duo T7400–T7600, 2 threads; **32-bit EFI** | Radeon X1600 (`radeon`) | Atheros | yes | iSight **by hand** | yes | yes | — | — | No |
-| Mac Pro<br>`MacPro1,1` | 2× Xeon 5130–5160; **32-bit EFI** | GeForce 7300 GT… (`radeon`, `amdgpu` or `nouveau`) | BCM4321 **by hand** | yes | none | optional part | external | — | Wi-Fi: LordOS offers no driver | No |
-| Xserve<br>`Xserve1,1` | 2× Xeon 5100; **32-bit EFI** | Radeon X1300 (`radeon`) | none | none | none | none | external | — | — | No |
+| iMac 17"/20"<br>`iMac5,1` | Core 2 Duo T7400; 2 cores, 2 threads; **below the minimum**; **32-bit EFI** | Radeon X1600 (`radeon`) | BCM4321 **by hand** | yes | iSight **by hand** | yes | external | — | Wi-Fi: LordOS offers no driver | No |
+| iMac 17" (Intel graphics)<br>`iMac5,2` | Core 2 Duo T5600; 2 cores, 2 threads; **below the minimum**; **32-bit EFI** | Intel GMA 950 (`i915`) | BCM4311 **by hand** | yes | iSight **by hand** | **?** | external | — | Wi-Fi: LordOS offers no driver | No |
+| iMac 24"<br>`iMac6,1` | Core 2 Duo T7400; 2 cores, 2 threads; **below the minimum**; **32-bit EFI** | GeForce 7300/7600 GT (`nouveau`) | BCM4321 **by hand** | yes | iSight **by hand** | yes | external | — | Wi-Fi: LordOS offers no driver | No |
+| MacBook 13"<br>`MacBook2,1` | Core 2 Duo T5600–T7400; 2 cores, 2 threads; **below the minimum**; **32-bit EFI** | Intel GMA 950 (`i915`) | Atheros | yes | iSight **by hand** | yes | yes | — | — | No |
+| MacBook Pro 17"<br>`MacBookPro2,1` | Core 2 Duo T7600; 2 cores, 2 threads; **below the minimum**; **32-bit EFI** | Radeon X1600 (`radeon`) | Atheros | yes | iSight **by hand** | yes | yes | — | — | No |
+| MacBook Pro 15"<br>`MacBookPro2,2` | Core 2 Duo T7400–T7600; 2 cores, 2 threads; **below the minimum**; **32-bit EFI** | Radeon X1600 (`radeon`) | Atheros | yes | iSight **by hand** | yes | yes | — | — | No |
+| Mac Pro<br>`MacPro1,1` | 2× Xeon 5130–5160; 4 cores, 4 threads; **32-bit EFI** | GeForce 7300 GT… (`radeon`, `amdgpu` or `nouveau`) | BCM4321 **by hand** | yes | none | optional part | external | — | Wi-Fi: LordOS offers no driver | No |
+| Xserve<br>`Xserve1,1` | 2× Xeon 5100; 4 cores, 4 threads; **32-bit EFI** | Radeon X1300 (`radeon`) | none | none | none | none | external | — | — | No |
 
 ### 2007
 
 | Mac | Chip | Graphics (driver) | Wi-Fi | Sound | Camera | Bluetooth | Keyboard, trackpad | Optional packages | Doesn't work, or a known doubt | Tried with LordOS? |
 |---|---|---|---|---|---|---|---|---|---|---|
-| iMac 20"/24" (aluminium)<br>`iMac7,1` | Core 2 Duo T7300–T7700, 2 threads | Radeon HD 2400/2600 (`radeon`) | BCM4321 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
-| MacBook 13"<br>`MacBook3,1` | Core 2 Duo T7300–T7500, 2 threads | Intel GMA X3100 (`i915`) | BCM4321 **pkg** | yes | iSight **by hand** | yes | yes | Broadcom Wi-Fi | — | No |
-| MacBook Pro 15"/17"<br>`MacBookPro3,1` | Core 2 Duo T7500–T7800, 2 threads | GeForce 8600M GT (`nouveau`) | Atheros | yes | yes | yes | yes | — | — | No |
-| Mac mini<br>`Macmini2,1` | Core 2 Duo T5600–T7200, 2 threads; **32-bit EFI** | Intel GMA 950 (`i915`) | Atheros | yes | none | yes | external | — | — | No |
-| Mac Pro (8-core)<br>`MacPro2,1` | 2× Xeon X5365; **32-bit EFI** | GeForce 7300 GT… (`radeon`, `amdgpu` or `nouveau`) | BCM4321 **by hand** | yes | none | optional part | external | — | Wi-Fi: LordOS offers no driver | No |
+| iMac 20"/24" (aluminium)<br>`iMac7,1` | Core 2 Duo T7300–T7700; 2 cores, 2 threads; **below the minimum** | Radeon HD 2400/2600 (`radeon`) | BCM4321 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
+| MacBook 13"<br>`MacBook3,1` | Core 2 Duo T7300–T7500; 2 cores, 2 threads; **below the minimum** | Intel GMA X3100 (`i915`) | BCM4321 **pkg** | yes | iSight **by hand** | yes | yes | Broadcom Wi-Fi | — | No |
+| MacBook Pro 15"/17"<br>`MacBookPro3,1` | Core 2 Duo T7500–T7800; 2 cores, 2 threads; **below the minimum** | GeForce 8600M GT (`nouveau`) | Atheros | yes | yes | yes | yes | — | — | No |
+| Mac mini<br>`Macmini2,1` | Core 2 Duo T5600–T7200; 2 cores, 2 threads; **below the minimum**; **32-bit EFI** | Intel GMA 950 (`i915`) | Atheros | yes | none | yes | external | — | — | No |
+| Mac Pro (8-core)<br>`MacPro2,1` | 2× Xeon X5365; 8 cores, 8 threads; **32-bit EFI** | GeForce 7300 GT… (`radeon`, `amdgpu` or `nouveau`) | BCM4321 **by hand** | yes | none | optional part | external | — | Wi-Fi: LordOS offers no driver | No |
 
 ### 2008
 
 | Mac | Chip | Graphics (driver) | Wi-Fi | Sound | Camera | Bluetooth | Keyboard, trackpad | Optional packages | Doesn't work, or a known doubt | Tried with LordOS? |
 |---|---|---|---|---|---|---|---|---|---|---|
-| MacBook Air 13"<br>`MacBookAir1,1` | Core 2 Duo P7500–P7700, 2 threads; **32-bit EFI** | Intel GMA X3100 (`i915`) | BCM4321 **by hand** | yes | yes | yes | yes | — | Wi-Fi: LordOS offers no driver, and there is no network port | No |
-| MacBook Air 13" (late 2008 and 2009)<br>`MacBookAir2,1` | Core 2 Duo SL9300–SL9600, 2 threads | GeForce 9400M (`nouveau`) | BCM4321 **by hand** | yes | yes | yes | yes | — | Wi-Fi: LordOS offers no driver, and there is no network port | No |
-| MacBook 13" (white or black)<br>`MacBook4,1` | Core 2 Duo T8100–T8300, 2 threads | Intel GMA X3100 (`i915`) | BCM4321 **pkg** | yes | iSight **by hand** | yes | yes | Broadcom Wi-Fi | — | No |
-| MacBook 13" (aluminium)<br>`MacBook5,1` | Core 2 Duo P7350–P8600, 2 threads | GeForce 9400M (`nouveau`) | BCM4322 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
-| MacBook Pro 15"/17"<br>`MacBookPro4,1` | Core 2 Duo T8300–T9500, 2 threads | GeForce 8600M GT (`nouveau`) | BCM4321 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
-| MacBook Pro 15" (unibody)<br>`MacBookPro5,1` | Core 2 Duo P8600–T9550, 2 threads | GeForce 9400M + 9600M GT (`nouveau`) | BCM4322 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | `nouveau` left errors in public logs | No |
-| iMac 20"/24" / GeForce<br>`iMac8,1` | Core 2 Duo E8135–E8335; Core 2 Extreme, 2 threads | Radeon HD 2400/2600 or GeForce 8800 GS (`radeon` or `nouveau`) | BCM4321 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
-| Mac Pro<br>`MacPro3,1` | 1–2× Xeon E5462–X5482 | Radeon HD 2600 XT… (`radeon`, `amdgpu` or `nouveau`) | BCM4322 **pkg** | yes | none | optional part | external | Broadcom Wi-Fi | — | No |
-| Xserve<br>`Xserve2,1` | 1–2× Xeon 5400 | Radeon X1300 **?** | none | none | none | none | external | — | no public report of this model anywhere | No |
+| MacBook Air 13"<br>`MacBookAir1,1` | Core 2 Duo P7500–P7700; 2 cores, 2 threads; **below the minimum**; **32-bit EFI** | Intel GMA X3100 (`i915`) | BCM4321 **by hand** | yes | yes | yes | yes | — | Wi-Fi: LordOS offers no driver, and there is no network port | No |
+| MacBook Air 13" (late 2008 and 2009)<br>`MacBookAir2,1` | Core 2 Duo SL9300–SL9600; 2 cores, 2 threads; **below the minimum** | GeForce 9400M (`nouveau`) | BCM4321 **by hand** | yes | yes | yes | yes | — | Wi-Fi: LordOS offers no driver, and there is no network port | No |
+| MacBook 13" (white or black)<br>`MacBook4,1` | Core 2 Duo T8100–T8300; 2 cores, 2 threads; **below the minimum** | Intel GMA X3100 (`i915`) | BCM4321 **pkg** | yes | iSight **by hand** | yes | yes | Broadcom Wi-Fi | — | No |
+| MacBook 13" (aluminium)<br>`MacBook5,1` | Core 2 Duo P7350–P8600; 2 cores, 2 threads; **below the minimum** | GeForce 9400M (`nouveau`) | BCM4322 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
+| MacBook Pro 15"/17"<br>`MacBookPro4,1` | Core 2 Duo T8300–T9500; 2 cores, 2 threads; **below the minimum** | GeForce 8600M GT (`nouveau`) | BCM4321 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
+| MacBook Pro 15" (unibody)<br>`MacBookPro5,1` | Core 2 Duo P8600–T9550; 2 cores, 2 threads; **below the minimum** | GeForce 9400M + 9600M GT (`nouveau`) | BCM4322 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | `nouveau` left errors in public logs | No |
+| iMac 20"/24" / GeForce<br>`iMac8,1` | Core 2 Duo E8135–E8335; Core 2 Extreme; 2 cores, 2 threads; **below the minimum** | Radeon HD 2400/2600 or GeForce 8800 GS (`radeon` or `nouveau`) | BCM4321 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
+| Mac Pro<br>`MacPro3,1` | 1–2× Xeon E5462–X5482; 4 or 8 cores, 4 or 8 threads | Radeon HD 2600 XT… (`radeon`, `amdgpu` or `nouveau`) | BCM4322 **pkg** | yes | none | optional part | external | Broadcom Wi-Fi | — | No |
+| Xserve<br>`Xserve2,1` | 1–2× Xeon 5400; 4 or 8 cores, 4 or 8 threads | Radeon X1300 **?** | none | none | none | none | external | — | no public report of this model anywhere | No |
 
 ### 2009
 
 | Mac | Chip | Graphics (driver) | Wi-Fi | Sound | Camera | Bluetooth | Keyboard, trackpad | Optional packages | Doesn't work, or a known doubt | Tried with LordOS? |
 |---|---|---|---|---|---|---|---|---|---|---|
-| MacBook 13" (white)<br>`MacBook5,2` | Core 2 Duo P7350–P7450, 2 threads | GeForce 9400M (`nouveau`) | BCM4322 **pkg** | yes | iSight **by hand** | yes | yes | Broadcom Wi-Fi | `nouveau` left errors in public logs | No |
-| MacBook 13" (unibody)<br>`MacBook6,1` | Core 2 Duo P7550, 2 threads | GeForce 9400M (`nouveau`) | BCM43224 | yes | yes | yes | yes | — | — | No |
-| MacBook Pro 17"<br>`MacBookPro5,2` | Core 2 Duo T9550–T9900, 2 threads | GeForce 9400M + 9600M GT (`nouveau`) | BCM4322 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
-| MacBook Pro 15" (two GPUs)<br>`MacBookPro5,3` | Core 2 Duo P8800–T9900, 2 threads | GeForce 9400M + 9600M GT (`nouveau`) | BCM4322 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | `nouveau` left errors in public logs | No |
-| MacBook Pro 15"<br>`MacBookPro5,4` | Core 2 Duo P8700, 2 threads | GeForce 9400M (`nouveau`) | BCM4322 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
-| MacBook Pro 13"<br>`MacBookPro5,5` | Core 2 Duo P7550–P8700, 2 threads | GeForce 9400M (`nouveau`) | BCM4322 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | `nouveau` left errors in public logs | No |
-| Mac mini + Server<br>`Macmini3,1` | Core 2 Duo P7350–P8700, 2 threads | GeForce 9400M (`nouveau`) | BCM4321 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
-| iMac 20"/24"<br>`iMac9,1` | Core 2 Duo E8135–E8435, 2 threads | GeForce 9400M / GT 120–130 (`nouveau`) | BCM4322 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | `nouveau` left errors in public logs | No |
-| iMac 21.5"/27" / Radeon<br>`iMac10,1` | Core 2 Duo E7600…, 2 threads | GeForce 9400M or Radeon HD 4670 (`nouveau` or `radeon`) | Atheros | yes | yes | yes | external | — | `nouveau` left errors in public logs | No |
-| iMac 27"<br>`iMac11,1` | Core i5-750 / i7-860 | Radeon HD 4850 (`radeon`) | Atheros | yes | yes | yes | external | — | — | No |
-| Mac Pro<br>`MacPro4,1` | 1–2× Xeon W3520–X5570 | GeForce GT 120… (`radeon`, `amdgpu` or `nouveau`) | BCM4322 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
-| Xserve<br>`Xserve3,1` | 1–2× Xeon 5500 | GeForce GT 120 (`nouveau`) | none | none | none | none | external | — | — | No |
+| MacBook 13" (white)<br>`MacBook5,2` | Core 2 Duo P7350–P7450; 2 cores, 2 threads; **below the minimum** | GeForce 9400M (`nouveau`) | BCM4322 **pkg** | yes | iSight **by hand** | yes | yes | Broadcom Wi-Fi | `nouveau` left errors in public logs | No |
+| MacBook 13" (unibody)<br>`MacBook6,1` | Core 2 Duo P7550; 2 cores, 2 threads; **below the minimum** | GeForce 9400M (`nouveau`) | BCM43224 | yes | yes | yes | yes | — | — | No |
+| MacBook Pro 17"<br>`MacBookPro5,2` | Core 2 Duo T9550–T9900; 2 cores, 2 threads; **below the minimum** | GeForce 9400M + 9600M GT (`nouveau`) | BCM4322 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
+| MacBook Pro 15" (two GPUs)<br>`MacBookPro5,3` | Core 2 Duo P8800–T9900; 2 cores, 2 threads; **below the minimum** | GeForce 9400M + 9600M GT (`nouveau`) | BCM4322 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | `nouveau` left errors in public logs | No |
+| MacBook Pro 15"<br>`MacBookPro5,4` | Core 2 Duo P8700; 2 cores, 2 threads; **below the minimum** | GeForce 9400M (`nouveau`) | BCM4322 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
+| MacBook Pro 13"<br>`MacBookPro5,5` | Core 2 Duo P7550–P8700; 2 cores, 2 threads; **below the minimum** | GeForce 9400M (`nouveau`) | BCM4322 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | `nouveau` left errors in public logs | No |
+| Mac mini + Server<br>`Macmini3,1` | Core 2 Duo P7350–P8700; 2 cores, 2 threads; **below the minimum** | GeForce 9400M (`nouveau`) | BCM4321 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
+| iMac 20"/24"<br>`iMac9,1` | Core 2 Duo E8135–E8435; 2 cores, 2 threads; **below the minimum** | GeForce 9400M / GT 120–130 (`nouveau`) | BCM4322 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | `nouveau` left errors in public logs | No |
+| iMac 21.5"/27" / Radeon<br>`iMac10,1` | Core 2 Duo E7600…; 2 cores, 2 threads; **below the minimum** | GeForce 9400M or Radeon HD 4670 (`nouveau` or `radeon`) | Atheros | yes | yes | yes | external | — | `nouveau` left errors in public logs | No |
+| iMac 27"<br>`iMac11,1` | Core i5-750 / i7-860; 4 cores, 4 or 8 threads | Radeon HD 4850 (`radeon`) | Atheros | yes | yes | yes | external | — | — | No |
+| Mac Pro<br>`MacPro4,1` | 1–2× Xeon W3520–X5570; 4 or 8 cores, 8 or 16 threads | GeForce GT 120… (`radeon`, `amdgpu` or `nouveau`) | BCM4322 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
+| Xserve<br>`Xserve3,1` | 1–2× Xeon 5500; 4 or 8 cores, 8 or 16 threads | GeForce GT 120 (`nouveau`) | none | none | none | none | external | — | — | No |
 
 ### 2010
 
 | Mac | Chip | Graphics (driver) | Wi-Fi | Sound | Camera | Bluetooth | Keyboard, trackpad | Optional packages | Doesn't work, or a known doubt | Tried with LordOS? |
 |---|---|---|---|---|---|---|---|---|---|---|
-| MacBook 13"<br>`MacBook7,1` | Core 2 Duo P8600, 2 threads | GeForce 320M (`nouveau`) | BCM43224 | yes | yes | yes | yes | — | — | No |
-| MacBook Air 11"<br>`MacBookAir3,1` | Core 2 Duo SU9400…, 2 threads | GeForce 320M (`nouveau`) | BCM43224 | yes | yes | yes | yes | — | — | No |
-| MacBook Air 13"<br>`MacBookAir3,2` | Core 2 Duo SL9400–SL9600, 2 threads | GeForce 320M (`nouveau`) | BCM43224 | yes | yes | yes | yes | — | — | No |
-| MacBook Pro 17"<br>`MacBookPro6,1` | Core i5-540M / i7-620M | Intel HD + GeForce GT 330M (`i915` + `nouveau`) | BCM43224 | yes | yes | yes | yes | — | `nouveau` left errors in public logs | No |
-| MacBook Pro 15"<br>`MacBookPro6,2` | Core i5-520M / i7-620M | Intel HD + GeForce GT 330M (`i915` + `nouveau`) | BCM43224 | yes | yes | yes | yes | — | `nouveau` left errors in public logs | No |
-| MacBook Pro 13"<br>`MacBookPro7,1` | Core 2 Duo P8600–P8800, 2 threads | GeForce 320M (`nouveau`) | BCM4322 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | `nouveau` left errors in public logs | Reported by a user: **the stick froze it** at the start (#383) |
-| Mac mini + Server<br>`Macmini4,1` | Core 2 Duo P8600–P8800, 2 threads | GeForce 320M (`nouveau`) | BCM43224 | yes | none | yes | external | — | `nouveau` left errors in public logs | No |
-| iMac 21.5"<br>`iMac11,2` | Core i3-540/550, i5-680 | Radeon HD 4670/5670 (`radeon`) | Atheros | yes | yes | yes | external | — | — | No |
-| iMac 27"<br>`iMac11,3` | Core i3-550, i5-760, i7-870 | Radeon HD 5670/5750 (`radeon`) | Atheros | yes | yes | yes | external | — | — | No |
-| Mac Pro (2010, 2012)<br>`MacPro5,1` | 1–2× Xeon W3530–X5675 | Radeon HD 5770/5870… (`radeon`, `amdgpu` or `nouveau`) | BCM4322 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
+| MacBook 13"<br>`MacBook7,1` | Core 2 Duo P8600; 2 cores, 2 threads; **below the minimum** | GeForce 320M (`nouveau`) | BCM43224 | yes | yes | yes | yes | — | — | No |
+| MacBook Air 11"<br>`MacBookAir3,1` | Core 2 Duo SU9400…; 2 cores, 2 threads; **below the minimum** | GeForce 320M (`nouveau`) | BCM43224 | yes | yes | yes | yes | — | — | No |
+| MacBook Air 13"<br>`MacBookAir3,2` | Core 2 Duo SL9400–SL9600; 2 cores, 2 threads; **below the minimum** | GeForce 320M (`nouveau`) | BCM43224 | yes | yes | yes | yes | — | — | No |
+| MacBook Pro 17"<br>`MacBookPro6,1` | Core i5-540M / i7-620M; 2 cores, 4 threads | Intel HD + GeForce GT 330M (`i915` + `nouveau`) | BCM43224 | yes | yes | yes | yes | — | `nouveau` left errors in public logs | No |
+| MacBook Pro 15"<br>`MacBookPro6,2` | Core i5-520M / i7-620M; 2 cores, 4 threads | Intel HD + GeForce GT 330M (`i915` + `nouveau`) | BCM43224 | yes | yes | yes | yes | — | `nouveau` left errors in public logs | No |
+| MacBook Pro 13"<br>`MacBookPro7,1` | Core 2 Duo P8600–P8800; 2 cores, 2 threads; **below the minimum** | GeForce 320M (`nouveau`) | BCM4322 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | `nouveau` left errors in public logs | Reported by a user: **the stick froze it** at the start (#383) |
+| Mac mini + Server<br>`Macmini4,1` | Core 2 Duo P8600–P8800; 2 cores, 2 threads; **below the minimum** | GeForce 320M (`nouveau`) | BCM43224 | yes | none | yes | external | — | `nouveau` left errors in public logs | No |
+| iMac 21.5"<br>`iMac11,2` | Core i3-540/550, i5-680; 2 cores, 4 threads | Radeon HD 4670/5670 (`radeon`) | Atheros | yes | yes | yes | external | — | — | No |
+| iMac 27"<br>`iMac11,3` | Core i3-550, i5-760, i7-870; 2 or 4 cores, 4 or 8 threads | Radeon HD 5670/5750 (`radeon`) | Atheros | yes | yes | yes | external | — | — | No |
+| Mac Pro (2010, 2012)<br>`MacPro5,1` | 1–2× Xeon W3530–X5675; 4 to 12 cores, 8 to 24 threads | Radeon HD 5770/5870… (`radeon`, `amdgpu` or `nouveau`) | BCM4322 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
 
 ### 2011
 
 | Mac | Chip | Graphics (driver) | Wi-Fi | Sound | Camera | Bluetooth | Keyboard, trackpad | Optional packages | Doesn't work, or a known doubt | Tried with LordOS? |
 |---|---|---|---|---|---|---|---|---|---|---|
-| MacBook Air 11"<br>`MacBookAir4,1` | Core i5-2467M | Intel HD 3000 (`i915`) | BCM43224 | yes | yes | yes | yes | — | — | No |
-| MacBook Air 13"<br>`MacBookAir4,2` | Core i5-2557M | Intel HD 3000 (`i915`) | BCM43224 | yes | yes | yes | yes | — | — | Reported by a user: works, with kernel 7.3.8 (#694) |
-| MacBook Pro 13"<br>`MacBookPro8,1` | Core i5-2415M … i7-2640M | Intel HD 3000 (`i915`) | BCM4331 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
-| MacBook Pro 15"<br>`MacBookPro8,2` | Core i7-2635QM … 2760QM | HD 3000 + Radeon HD 6490M–6770M (`i915` + `radeon`) | BCM4331 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
-| MacBook Pro 17"<br>`MacBookPro8,3` | Core i7-2720QM … 2860QM | HD 3000 + Radeon HD 6750M–6770M (`i915` + `radeon`) | BCM4331 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
-| Mac mini<br>`Macmini5,1` | Core i5-2415M | Intel HD 3000 (`i915`) | BCM4331 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
-| Mac mini (Radeon)<br>`Macmini5,2` | Core i5-2520M | HD 3000 + Radeon HD 6630M (`i915` + `radeon`) | BCM4331 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
-| Mac mini Server<br>`Macmini5,3` | Core i7-2635QM | Intel HD 3000 (`i915`) | BCM4331 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
-| iMac 21.5"<br>`iMac12,1` | Core i3-2100, i5-2400S… | HD 3000/2000 + Radeon HD 6750M… (`i915` + `radeon`) | Atheros | yes | yes | yes | external | — | — | No |
-| iMac 27"<br>`iMac12,2` | Core i5-2500S/2400, i7-2600 | HD 3000/2000 + Radeon HD 6770M/6970M (`i915` + `radeon`) | Atheros | yes | yes | yes | external | — | — | No |
+| MacBook Air 11"<br>`MacBookAir4,1` | Core i5-2467M; 2 cores, 4 threads | Intel HD 3000 (`i915`) | BCM43224 | yes | yes | yes | yes | — | — | No |
+| MacBook Air 13"<br>`MacBookAir4,2` | Core i5-2557M; 2 cores, 4 threads | Intel HD 3000 (`i915`) | BCM43224 | yes | yes | yes | yes | — | — | Reported by a user: works, with kernel 7.3.8 (#694) |
+| MacBook Pro 13"<br>`MacBookPro8,1` | Core i5-2415M … i7-2640M; 2 cores, 4 threads | Intel HD 3000 (`i915`) | BCM4331 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
+| MacBook Pro 15"<br>`MacBookPro8,2` | Core i7-2635QM … 2760QM; 4 cores, 8 threads | HD 3000 + Radeon HD 6490M–6770M (`i915` + `radeon`) | BCM4331 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
+| MacBook Pro 17"<br>`MacBookPro8,3` | Core i7-2720QM … 2860QM; 4 cores, 8 threads | HD 3000 + Radeon HD 6750M–6770M (`i915` + `radeon`) | BCM4331 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
+| Mac mini<br>`Macmini5,1` | Core i5-2415M; 2 cores, 4 threads | Intel HD 3000 (`i915`) | BCM4331 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
+| Mac mini (Radeon)<br>`Macmini5,2` | Core i5-2520M; 2 cores, 4 threads | HD 3000 + Radeon HD 6630M (`i915` + `radeon`) | BCM4331 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
+| Mac mini Server<br>`Macmini5,3` | Core i7-2635QM; 4 cores, 8 threads | Intel HD 3000 (`i915`) | BCM4331 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
+| iMac 21.5"<br>`iMac12,1` | Core i3-2100, i5-2400S…; 2 or 4 cores, 4 or 8 threads | HD 3000/2000 + Radeon HD 6750M… (`i915` + `radeon`) | Atheros | yes | yes | yes | external | — | — | No |
+| iMac 27"<br>`iMac12,2` | Core i5-2500S/2400, i7-2600; 4 cores, 4 or 8 threads | HD 3000/2000 + Radeon HD 6770M/6970M (`i915` + `radeon`) | Atheros | yes | yes | yes | external | — | — | No |
 
 ### 2012
 
 | Mac | Chip | Graphics (driver) | Wi-Fi | Sound | Camera | Bluetooth | Keyboard, trackpad | Optional packages | Doesn't work, or a known doubt | Tried with LordOS? |
 |---|---|---|---|---|---|---|---|---|---|---|
-| MacBook Air 11"<br>`MacBookAir5,1` | Core i5-3317U, i7-3667U | Intel HD 4000 (`i915`) | BCM43224 | yes | yes | yes | yes | — | — | No |
-| MacBook Air 13"<br>`MacBookAir5,2` | Core i5-3427U, i7-3667U | Intel HD 4000 (`i915`) | BCM43224 | yes | yes | yes | yes | — | — | No |
-| MacBook Pro 15"<br>`MacBookPro9,1` | Core i7-3615QM … 3820QM | HD 4000 + GeForce GT 650M (`i915` + `nouveau`) | BCM4331 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | `nouveau` left errors in public logs | No |
-| MacBook Pro 13"<br>`MacBookPro9,2` | Core i5-3210M, i7-3520M | Intel HD 4000 (`i915`) | BCM4331 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
-| MacBook Pro Retina 15"<br>`MacBookPro10,1` | Core i7-3615QM … 3840QM | HD 4000 + GeForce GT 650M (`i915` + `nouveau`) | BCM4331 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
-| MacBook Pro Retina 13"<br>`MacBookPro10,2` | Core i5-3210M … i7-3540M | Intel HD 4000 (`i915`) | BCM4331 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
-| Mac mini<br>`Macmini6,1` | Core i5-3210M | Intel HD 4000 (`i915`) | BCM4331 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
-| Mac mini + Server<br>`Macmini6,2` | Core i7-3615QM/3720QM | Intel HD 4000 (`i915`) | BCM4331 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
-| iMac 21.5"<br>`iMac13,1` | Core i5-3330S… | GeForce GT 640M/650M (`nouveau`) | BCM4331 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
-| iMac 27"<br>`iMac13,2` | Core i5-3470S, i7-3770 | GeForce GTX 660M–680MX (`nouveau`) | BCM4331 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
+| MacBook Air 11"<br>`MacBookAir5,1` | Core i5-3317U, i7-3667U; 2 cores, 4 threads | Intel HD 4000 (`i915`) | BCM43224 | yes | yes | yes | yes | — | — | No |
+| MacBook Air 13"<br>`MacBookAir5,2` | Core i5-3427U, i7-3667U; 2 cores, 4 threads | Intel HD 4000 (`i915`) | BCM43224 | yes | yes | yes | yes | — | — | No |
+| MacBook Pro 15"<br>`MacBookPro9,1` | Core i7-3615QM … 3820QM; 4 cores, 8 threads | HD 4000 + GeForce GT 650M (`i915` + `nouveau`) | BCM4331 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | `nouveau` left errors in public logs | No |
+| MacBook Pro 13"<br>`MacBookPro9,2` | Core i5-3210M, i7-3520M; 2 cores, 4 threads | Intel HD 4000 (`i915`) | BCM4331 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
+| MacBook Pro Retina 15"<br>`MacBookPro10,1` | Core i7-3615QM … 3840QM; 4 cores, 8 threads | HD 4000 + GeForce GT 650M (`i915` + `nouveau`) | BCM4331 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
+| MacBook Pro Retina 13"<br>`MacBookPro10,2` | Core i5-3210M … i7-3540M; 2 cores, 4 threads | Intel HD 4000 (`i915`) | BCM4331 **pkg** | yes | yes | yes | yes | Broadcom Wi-Fi | — | No |
+| Mac mini<br>`Macmini6,1` | Core i5-3210M; 2 cores, 4 threads | Intel HD 4000 (`i915`) | BCM4331 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
+| Mac mini + Server<br>`Macmini6,2` | Core i7-3615QM/3720QM; 4 cores, 8 threads | Intel HD 4000 (`i915`) | BCM4331 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
+| iMac 21.5"<br>`iMac13,1` | Core i5-3330S…; 4 cores, 4 or 8 threads | GeForce GT 640M/650M (`nouveau`) | BCM4331 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
+| iMac 27"<br>`iMac13,2` | Core i5-3470S, i7-3770; 4 cores, 4 or 8 threads | GeForce GTX 660M–680MX (`nouveau`) | BCM4331 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
 
 ### 2013
 
 | Mac | Chip | Graphics (driver) | Wi-Fi | Sound | Camera | Bluetooth | Keyboard, trackpad | Optional packages | Doesn't work, or a known doubt | Tried with LordOS? |
 |---|---|---|---|---|---|---|---|---|---|---|
-| iMac 21.5" (education)<br>`iMac13,3` | Core i3-3225 | Intel HD 4000 (`i915`) | BCM4331 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
-| MacBook Air 11" (2013, 2014)<br>`MacBookAir6,1` | Core i5-4250U/4260U… | Intel HD 5000 (`i915`) | BCM4360 **pkg** | yes | FaceTime HD **pkg** | yes | yes | Broadcom Wi-Fi; camera, and Apple's file | — | No |
-| MacBook Air 13" (2013, 2014)<br>`MacBookAir6,2` | Core i5-4250U/4260U… | Intel HD 5000 (`i915`) | BCM4360 **pkg** | yes | FaceTime HD **pkg** | yes | yes | Broadcom Wi-Fi; camera, and Apple's file | — | No |
-| MacBook Pro Retina 13" (2013, 2014)<br>`MacBookPro11,1` | Core i5-4258U/4278U… | Intel Iris 5100 (`i915`) | BCM4360 **pkg** | yes | FaceTime HD **pkg** | yes | yes | Broadcom Wi-Fi; camera, and Apple's file | — | No |
-| MacBook Pro Retina 15" (2013, 2014)<br>`MacBookPro11,2` | Core i7-4750HQ/4770HQ | Intel Iris Pro 5200 (`i915`) | BCM4360 **pkg** | yes | FaceTime HD **pkg** | yes | yes | Broadcom Wi-Fi; camera, and Apple's file | — | No |
-| MacBook Pro Retina 15" (two GPUs)<br>`MacBookPro11,3` | Core i7-4850HQ/4870HQ | Iris Pro + GeForce GT 750M (`i915` + `nouveau`) | BCM4360 **pkg** | yes | FaceTime HD **pkg** | yes | yes | Broadcom Wi-Fi; camera, and Apple's file | — | No |
-| iMac 21.5"<br>`iMac14,1` | Core i5-4570R | Intel Iris Pro 5200 (`i915`) | BCM4360 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
-| iMac 27"<br>`iMac14,2` | Core i5-4570/4670, i7-4771 | GeForce GT 755M–GTX 780M (`nouveau`) | BCM4360 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
-| iMac 21.5" (GeForce)<br>`iMac14,3` | Core i5-4570S, i7-4770S | GeForce GT 750M (`nouveau`) | BCM4360 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
-| Mac Pro (cylinder)<br>`MacPro6,1` | Xeon E5-1620 v2 … E5-2697 v2 | 2× FirePro D300/D500/D700 (`radeon`) | BCM4360 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
+| iMac 21.5" (education)<br>`iMac13,3` | Core i3-3225; 2 cores, 4 threads | Intel HD 4000 (`i915`) | BCM4331 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
+| MacBook Air 11" (2013, 2014)<br>`MacBookAir6,1` | Core i5-4250U/4260U…; 2 cores, 4 threads | Intel HD 5000 (`i915`) | BCM4360 **pkg** | yes | FaceTime HD **pkg** | yes | yes | Broadcom Wi-Fi; camera, and Apple's file | — | No |
+| MacBook Air 13" (2013, 2014)<br>`MacBookAir6,2` | Core i5-4250U/4260U…; 2 cores, 4 threads | Intel HD 5000 (`i915`) | BCM4360 **pkg** | yes | FaceTime HD **pkg** | yes | yes | Broadcom Wi-Fi; camera, and Apple's file | — | No |
+| MacBook Pro Retina 13" (2013, 2014)<br>`MacBookPro11,1` | Core i5-4258U/4278U…; 2 cores, 4 threads | Intel Iris 5100 (`i915`) | BCM4360 **pkg** | yes | FaceTime HD **pkg** | yes | yes | Broadcom Wi-Fi; camera, and Apple's file | — | No |
+| MacBook Pro Retina 15" (2013, 2014)<br>`MacBookPro11,2` | Core i7-4750HQ/4770HQ; 4 cores, 8 threads | Intel Iris Pro 5200 (`i915`) | BCM4360 **pkg** | yes | FaceTime HD **pkg** | yes | yes | Broadcom Wi-Fi; camera, and Apple's file | — | No |
+| MacBook Pro Retina 15" (two GPUs)<br>`MacBookPro11,3` | Core i7-4850HQ/4870HQ; 4 cores, 8 threads | Iris Pro + GeForce GT 750M (`i915` + `nouveau`) | BCM4360 **pkg** | yes | FaceTime HD **pkg** | yes | yes | Broadcom Wi-Fi; camera, and Apple's file | — | No |
+| iMac 21.5"<br>`iMac14,1` | Core i5-4570R; 4 cores, 4 threads | Intel Iris Pro 5200 (`i915`) | BCM4360 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
+| iMac 27"<br>`iMac14,2` | Core i5-4570/4670, i7-4771; 4 cores, 4 or 8 threads | GeForce GT 755M–GTX 780M (`nouveau`) | BCM4360 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
+| iMac 21.5" (GeForce)<br>`iMac14,3` | Core i5-4570S, i7-4770S; 4 cores, 4 or 8 threads | GeForce GT 750M (`nouveau`) | BCM4360 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
+| Mac Pro (cylinder)<br>`MacPro6,1` | Xeon E5-1620 v2 … E5-2697 v2; 4 to 12 cores, 8 to 24 threads | 2× FirePro D300/D500/D700 (`radeon`) | BCM4360 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
 
 ### 2014
 
 | Mac | Chip | Graphics (driver) | Wi-Fi | Sound | Camera | Bluetooth | Keyboard, trackpad | Optional packages | Doesn't work, or a known doubt | Tried with LordOS? |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Mac mini<br>`Macmini7,1` | Core i5-4260U … i7-4578U | Intel HD 5000 / Iris 5100 (`i915`) | BCM4360 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
-| iMac 21.5"<br>`iMac14,4` | Core i5-4260U | Intel HD 5000 (`i915`) | BCM4360 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
-| iMac 27" 5K (2014, 2015)<br>`iMac15,1` | Core i5-4590/4690, i7-4790K | Radeon R9 M290X/M295X (`radeon` or `amdgpu`) | BCM4360 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | full picture, but not at 5K or 4K | No |
+| Mac mini<br>`Macmini7,1` | Core i5-4260U … i7-4578U; 2 cores, 4 threads | Intel HD 5000 / Iris 5100 (`i915`) | BCM4360 **pkg** | yes | none | yes | external | Broadcom Wi-Fi | — | No |
+| iMac 21.5"<br>`iMac14,4` | Core i5-4260U; 2 cores, 4 threads | Intel HD 5000 (`i915`) | BCM4360 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | — | No |
+| iMac 27" 5K (2014, 2015)<br>`iMac15,1` | Core i5-4590/4690, i7-4790K; 4 cores, 4 or 8 threads | Radeon R9 M290X/M295X (`radeon` or `amdgpu`) | BCM4360 **pkg** | yes | yes | yes | external | Broadcom Wi-Fi | full picture, but not at 5K or 4K | No |
 
 ### 2015
 
 | Mac | Chip | Graphics (driver) | Wi-Fi | Sound | Camera | Bluetooth | Keyboard, trackpad | Optional packages | Doesn't work, or a known doubt | Tried with LordOS? |
 |---|---|---|---|---|---|---|---|---|---|---|
-| MacBook 12"<br>`MacBook8,1` | Core M-5Y31 … 5Y71 | Intel HD 5300 (`i915`) | BCM4350 | CS4208 **pkg** | FaceTime HD **pkg** | **no** | **?** | sound, 12-inch; camera, and Apple's file | Bluetooth; keyboard and trackpad: reported to need a change that LordOS does not make | No |
-| MacBook Air 11"<br>`MacBookAir7,1` | Core i5-5250U, i7-5650U | Intel HD 6000 (`i915`) | BCM4360 **pkg** | yes | FaceTime HD **pkg** | yes | yes | Broadcom Wi-Fi; camera, and Apple's file | — | No |
-| MacBook Air 13" (2015, 2017)<br>`MacBookAir7,2` | Core i5-5250U/5350U… | Intel HD 6000 (`i915`) | BCM4360 **pkg** | yes | FaceTime HD **pkg** | yes | yes | Broadcom Wi-Fi; camera, and Apple's file | — | No |
-| MacBook Pro Retina 15"<br>`MacBookPro11,4` | Core i7-4770HQ | Intel Iris Pro 5200 (`i915`) | BCM43602 | yes | FaceTime HD **pkg** | yes | yes | camera, and Apple's file | — | Reported by a user: works (#136) |
-| MacBook Pro Retina 15" (Radeon)<br>`MacBookPro11,5` | Core i7-4870HQ/4980HQ | Iris Pro + Radeon R9 M370X (`i915` + `radeon`) | BCM43602 | yes | FaceTime HD **pkg** | yes | yes | camera, and Apple's file | — | No |
-| MacBook Pro Retina 13"<br>`MacBookPro12,1` | Core i5-5257U… | Intel Iris 6100 (`i915`) | BCM43602 | yes | FaceTime HD **pkg** | yes | yes | camera, and Apple's file | — | Reported by two users: works (#155, #21) |
-| iMac 21.5"<br>`iMac16,1` | Core i5-5250U | Intel HD 6000 (`i915`) | BCM43602 | yes | yes | yes | external | — | — | No |
-| iMac 21.5" 4K<br>`iMac16,2` | Core i5-5575R/5675R… | Intel Iris Pro 6200 (`i915`) | BCM43602 | yes | yes | yes | external | — | — | No |
-| iMac 27" 5K<br>`iMac17,1` | Core i5-6500/6600, i7-6700K | Radeon R9 M380–M395X (`radeon` or `amdgpu`) | BCM43602 | yes | yes | yes | external | — | full picture, but not at 5K or 4K | No |
+| MacBook 12"<br>`MacBook8,1` | Core M-5Y31 … 5Y71; 2 cores, 4 threads | Intel HD 5300 (`i915`) | BCM4350 | CS4208 **pkg** | FaceTime HD **pkg** | **no** | **?** | sound, 12-inch; camera, and Apple's file | Bluetooth; keyboard and trackpad: reported to need a change that LordOS does not make | No |
+| MacBook Air 11"<br>`MacBookAir7,1` | Core i5-5250U, i7-5650U; 2 cores, 4 threads | Intel HD 6000 (`i915`) | BCM4360 **pkg** | yes | FaceTime HD **pkg** | yes | yes | Broadcom Wi-Fi; camera, and Apple's file | — | No |
+| MacBook Air 13" (2015, 2017)<br>`MacBookAir7,2` | Core i5-5250U/5350U…; 2 cores, 4 threads | Intel HD 6000 (`i915`) | BCM4360 **pkg** | yes | FaceTime HD **pkg** | yes | yes | Broadcom Wi-Fi; camera, and Apple's file | — | No |
+| MacBook Pro Retina 15"<br>`MacBookPro11,4` | Core i7-4770HQ; 4 cores, 8 threads | Intel Iris Pro 5200 (`i915`) | BCM43602 | yes | FaceTime HD **pkg** | yes | yes | camera, and Apple's file | — | Reported by a user: works (#136) |
+| MacBook Pro Retina 15" (Radeon)<br>`MacBookPro11,5` | Core i7-4870HQ/4980HQ; 4 cores, 8 threads | Iris Pro + Radeon R9 M370X (`i915` + `radeon`) | BCM43602 | yes | FaceTime HD **pkg** | yes | yes | camera, and Apple's file | — | No |
+| MacBook Pro Retina 13"<br>`MacBookPro12,1` | Core i5-5257U…; 2 cores, 4 threads | Intel Iris 6100 (`i915`) | BCM43602 | yes | FaceTime HD **pkg** | yes | yes | camera, and Apple's file | — | Reported by two users: works (#155, #21) |
+| iMac 21.5"<br>`iMac16,1` | Core i5-5250U; 2 cores, 4 threads | Intel HD 6000 (`i915`) | BCM43602 | yes | yes | yes | external | — | — | No |
+| iMac 21.5" 4K<br>`iMac16,2` | Core i5-5575R/5675R…; 4 cores, 4 or 8 threads | Intel Iris Pro 6200 (`i915`) | BCM43602 | yes | yes | yes | external | — | — | No |
+| iMac 27" 5K<br>`iMac17,1` | Core i5-6500/6600, i7-6700K; 4 cores, 4 or 8 threads | Radeon R9 M380–M395X (`radeon` or `amdgpu`) | BCM43602 | yes | yes | yes | external | — | full picture, but not at 5K or 4K | No |
 
 ### 2016
 
 | Mac | Chip | Graphics (driver) | Wi-Fi | Sound | Camera | Bluetooth | Keyboard, trackpad | Optional packages | Doesn't work, or a known doubt | Tried with LordOS? |
 |---|---|---|---|---|---|---|---|---|---|---|
-| MacBook 12"<br>`MacBook9,1` | Core m3-6Y30, m5-6Y54… | Intel HD 515 (`i915`) | BCM4350 | CS4208 **pkg** | FaceTime HD **pkg** | **pkg** | yes | sound, 12-inch; camera, and Apple's file; Bluetooth | speakers stay off | No |
-| MacBook Pro 13" (no Touch Bar)<br>`MacBookPro13,1` | Core i5-6360U… | Intel Iris 540 (`i915`) | BCM4350 | CS8409 **pkg** | FaceTime HD **pkg** | **pkg** | yes | sound; camera, and Apple's file; Bluetooth | — | No |
-| MacBook Pro 13" (Touch Bar)<br>`MacBookPro13,2` | Core i5-6267U…; **T1** | Intel Iris 550 (`i915`) | BCM43602 | CS8409 **pkg** | yes, while Apple's EFI files are there | yes | yes | sound; Touch Bar | 5 GHz Wi-Fi: not possible for us; sound: one report of failure outside LordOS; Touch ID | No |
-| MacBook Pro 15" (Touch Bar)<br>`MacBookPro13,3` | Core i7-6700HQ … 6920HQ; **T1** | HD 530 + Radeon Pro 450–460 (`i915` + `amdgpu`) | BCM43602 | CS8409 **pkg** | yes, while Apple's EFI files are there | yes | yes | sound; Touch Bar | 5 GHz Wi-Fi: not possible for us; Touch ID | No |
+| MacBook 12"<br>`MacBook9,1` | Core m3-6Y30, m5-6Y54…; 2 cores, 4 threads | Intel HD 515 (`i915`) | BCM4350 | CS4208 **pkg** | FaceTime HD **pkg** | **pkg** | yes | sound, 12-inch; camera, and Apple's file; Bluetooth | speakers stay off | No |
+| MacBook Pro 13" (no Touch Bar)<br>`MacBookPro13,1` | Core i5-6360U…; 2 cores, 4 threads | Intel Iris 540 (`i915`) | BCM4350 | CS8409 **pkg** | FaceTime HD **pkg** | **pkg** | yes | sound; camera, and Apple's file; Bluetooth | — | No |
+| MacBook Pro 13" (Touch Bar)<br>`MacBookPro13,2` | Core i5-6267U…; 2 cores, 4 threads; **T1** | Intel Iris 550 (`i915`) | BCM43602 | CS8409 **pkg** | yes, while Apple's EFI files are there | yes | yes | sound; Touch Bar | 5 GHz Wi-Fi: not possible for us; sound: one report of failure outside LordOS; Touch ID | No |
+| MacBook Pro 15" (Touch Bar)<br>`MacBookPro13,3` | Core i7-6700HQ … 6920HQ; 4 cores, 8 threads; **T1** | HD 530 + Radeon Pro 450–460 (`i915` + `amdgpu`) | BCM43602 | CS8409 **pkg** | yes, while Apple's EFI files are there | yes | yes | sound; Touch Bar | 5 GHz Wi-Fi: not possible for us; Touch ID | No |
 
 ### 2017
 
 | Mac | Chip | Graphics (driver) | Wi-Fi | Sound | Camera | Bluetooth | Keyboard, trackpad | Optional packages | Doesn't work, or a known doubt | Tried with LordOS? |
 |---|---|---|---|---|---|---|---|---|---|---|
-| MacBook 12"<br>`MacBook10,1` | Core m3-7Y32, i5-7Y54… | Intel HD 615 (`i915`) | BCM4350 | CS4208 **pkg** | FaceTime HD **pkg** | **pkg** | yes | sound, 12-inch; camera, and Apple's file; Bluetooth | speakers stay off | No |
-| MacBook Pro 13" (no Touch Bar)<br>`MacBookPro14,1` | Core i5-7360U, i7-7660U | Intel Iris Plus 640 (`i915`) | BCM4350 | CS8409 **pkg** | FaceTime HD **pkg** | **pkg** | yes | sound; camera, and Apple's file; Bluetooth | microphone: reported not to work | No |
-| MacBook Pro 13" (Touch Bar)<br>`MacBookPro14,2` | Core i5-7267U, i7-7567U; **T1** | Intel Iris Plus 650 (`i915`) | BCM43602 | CS8409 **pkg** | yes, while Apple's EFI files are there | yes | yes | sound; Touch Bar | 5 GHz Wi-Fi: not possible for us; sound: reports outside LordOS disagree (all speakers, or 2 of 4); Touch ID | No |
-| MacBook Pro 15" (Touch Bar)<br>`MacBookPro14,3` | Core i7-7700HQ … 7920HQ; **T1** | HD 630 + Radeon Pro 555/560 (`i915` + `amdgpu`) | BCM43602 | CS8409 **pkg** | yes, while Apple's EFI files are there | yes | yes | sound; Touch Bar | 5 GHz Wi-Fi: not possible for us; Touch ID | No |
-| iMac 21.5"<br>`iMac18,1` | Core i5-7360U | Intel Iris Plus 640 (`i915`) | BCM43602 | CS8409 **pkg** | yes | yes | external | sound | — | No |
-| iMac 21.5" 4K<br>`iMac18,2` | Core i5-7400/7500, i7-7700 | Radeon Pro 555/560 (`amdgpu`) | BCM43602 | CS8409 **pkg** | yes | yes | external | sound | full picture, but not at 5K or 4K | No |
-| iMac 27" 5K<br>`iMac18,3` | Core i5-7500…, i7-7700K | Radeon Pro 570–580 (`amdgpu`) | BCM43602 | CS8409 **pkg** | yes | yes | external | sound | full picture, but not at 5K or 4K; some units get no sound | No |
-| iMac Pro 27" 5K<br>`iMacPro1,1` | Xeon W-2140B … W-2191B; **T2** | Radeon Pro Vega 56/64 (`amdgpu`) | BCM4364 **later** | **later** | **later** | **later** | external | — | not supported yet (T2 chip); full picture, but not at 5K or 4K | No |
+| MacBook 12"<br>`MacBook10,1` | Core m3-7Y32, i5-7Y54…; 2 cores, 4 threads | Intel HD 615 (`i915`) | BCM4350 | CS4208 **pkg** | FaceTime HD **pkg** | **pkg** | yes | sound, 12-inch; camera, and Apple's file; Bluetooth | speakers stay off | No |
+| MacBook Pro 13" (no Touch Bar)<br>`MacBookPro14,1` | Core i5-7360U, i7-7660U; 2 cores, 4 threads | Intel Iris Plus 640 (`i915`) | BCM4350 | CS8409 **pkg** | FaceTime HD **pkg** | **pkg** | yes | sound; camera, and Apple's file; Bluetooth | microphone: reported not to work | No |
+| MacBook Pro 13" (Touch Bar)<br>`MacBookPro14,2` | Core i5-7267U, i7-7567U; 2 cores, 4 threads; **T1** | Intel Iris Plus 650 (`i915`) | BCM43602 | CS8409 **pkg** | yes, while Apple's EFI files are there | yes | yes | sound; Touch Bar | 5 GHz Wi-Fi: not possible for us; sound: reports outside LordOS disagree (all speakers, or 2 of 4); Touch ID | No |
+| MacBook Pro 15" (Touch Bar)<br>`MacBookPro14,3` | Core i7-7700HQ … 7920HQ; 4 cores, 8 threads; **T1** | HD 630 + Radeon Pro 555/560 (`i915` + `amdgpu`) | BCM43602 | CS8409 **pkg** | yes, while Apple's EFI files are there | yes | yes | sound; Touch Bar | 5 GHz Wi-Fi: not possible for us; Touch ID | No |
+| iMac 21.5"<br>`iMac18,1` | Core i5-7360U; 2 cores, 4 threads | Intel Iris Plus 640 (`i915`) | BCM43602 | CS8409 **pkg** | yes | yes | external | sound | — | No |
+| iMac 21.5" 4K<br>`iMac18,2` | Core i5-7400/7500, i7-7700; 4 cores, 4 or 8 threads | Radeon Pro 555/560 (`amdgpu`) | BCM43602 | CS8409 **pkg** | yes | yes | external | sound | full picture, but not at 5K or 4K | No |
+| iMac 27" 5K<br>`iMac18,3` | Core i5-7500…, i7-7700K; 4 cores, 4 or 8 threads | Radeon Pro 570–580 (`amdgpu`) | BCM43602 | CS8409 **pkg** | yes | yes | external | sound | full picture, but not at 5K or 4K; some units get no sound | No |
+| iMac Pro 27" 5K<br>`iMacPro1,1` | Xeon W-2140B … W-2191B; 8 to 18 cores, 16 to 36 threads; **T2** | Radeon Pro Vega 56/64 (`amdgpu`) | BCM4364 **later** | **later** | **later** | **later** | external | — | not supported yet (T2 chip); full picture, but not at 5K or 4K | No |
 
 ### 2018
 
 | Mac | Chip | Graphics (driver) | Wi-Fi | Sound | Camera | Bluetooth | Keyboard, trackpad | Optional packages | Doesn't work, or a known doubt | Tried with LordOS? |
 |---|---|---|---|---|---|---|---|---|---|---|
-| MacBook Air Retina 13"<br>`MacBookAir8,1` | Core i5-8210Y; **T2** | Intel UHD 617 (`i915`) | BCM4355 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
-| MacBook Pro 15" (2018, 2019)<br>`MacBookPro15,1` | Core i7-8750H … i9-9880H; **T2** | UHD 630 + Radeon Pro 555X/560X (`i915` + `amdgpu`) | BCM4364 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
-| MacBook Pro 13" (4 ports; 2018 and 2019)<br>`MacBookPro15,2` | Core i5-8259U … i7-8569U; **T2** | Intel Iris Plus 655 (`i915`) | BCM4364 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
-| Mac mini<br>`Macmini8,1` | Core i3-8100B … i7-8700B; **T2** | Intel UHD 630 (`i915`) | BCM4364 **later** | **later** | none | **later** | external | — | not supported yet (T2 chip) | No |
+| MacBook Air Retina 13"<br>`MacBookAir8,1` | Core i5-8210Y; 2 cores, 4 threads; **T2** | Intel UHD 617 (`i915`) | BCM4355 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
+| MacBook Pro 15" (2018, 2019)<br>`MacBookPro15,1` | Core i7-8750H … i9-9880H; 6 or 8 cores, 12 or 16 threads; **T2** | UHD 630 + Radeon Pro 555X/560X (`i915` + `amdgpu`) | BCM4364 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
+| MacBook Pro 13" (4 ports; 2018 and 2019)<br>`MacBookPro15,2` | Core i5-8259U … i7-8569U; 4 cores, 8 threads; **T2** | Intel Iris Plus 655 (`i915`) | BCM4364 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
+| Mac mini<br>`Macmini8,1` | Core i3-8100B … i7-8700B; 4 or 6 cores, 4 to 12 threads; **T2** | Intel UHD 630 (`i915`) | BCM4364 **later** | **later** | none | **later** | external | — | not supported yet (T2 chip) | No |
 
 ### 2019
 
 | Mac | Chip | Graphics (driver) | Wi-Fi | Sound | Camera | Bluetooth | Keyboard, trackpad | Optional packages | Doesn't work, or a known doubt | Tried with LordOS? |
 |---|---|---|---|---|---|---|---|---|---|---|
-| MacBook Air Retina 13"<br>`MacBookAir8,2` | Core i5-8210Y; **T2** | Intel UHD 617 (`i915`) | BCM4355 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
-| MacBook Pro 15" (Vega)<br>`MacBookPro15,3` | Core i9-9880H…; **T2** | UHD 630 + Radeon Pro Vega 16/20 (`i915` + `amdgpu`) | BCM4364 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
-| MacBook Pro 13" (2 ports)<br>`MacBookPro15,4` | Core i5-8257U…; **T2** | Intel Iris Plus 645 (`i915`) | BCM4377 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
-| MacBook Pro 16"<br>`MacBookPro16,1` | Core i7-9750H … i9-9980HK; **T2** | UHD 630 + Radeon Pro 5300M/5500M (`i915` + `amdgpu`) | BCM4364 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
-| iMac 27" 5K<br>`iMac19,1` | Core i5-8500…, i9-9900K | Radeon Pro 570X–580X, Vega 48 (`amdgpu`) | BCM4364 **by hand** | CS8409 **pkg** | yes | yes | external | sound | full picture, but not at 5K or 4K; Wi-Fi needs files from the Mac's own macOS | No |
-| iMac 21.5" 4K<br>`iMac19,2` | Core i3-8100, i5-8500… | Radeon Pro 555X/560X, Vega 20 (`amdgpu`) | BCM4364 **by hand** | CS8409 **pkg** | yes | yes | external | sound | full picture, but not at 5K or 4K; Wi-Fi needs files from the Mac's own macOS | No |
-| Mac Pro (tower or rack)<br>`MacPro7,1` | Xeon W-3223 … W-3275M; **T2** | Radeon Pro 580X… (`radeon`, `amdgpu` or `nouveau`) | BCM4364 **later** | **later** | none | **later** | external | — | not supported yet (T2 chip) | No |
+| MacBook Air Retina 13"<br>`MacBookAir8,2` | Core i5-8210Y; 2 cores, 4 threads; **T2** | Intel UHD 617 (`i915`) | BCM4355 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
+| MacBook Pro 15" (Vega)<br>`MacBookPro15,3` | Core i9-9880H…; 6 or 8 cores, 12 or 16 threads; **T2** | UHD 630 + Radeon Pro Vega 16/20 (`i915` + `amdgpu`) | BCM4364 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
+| MacBook Pro 13" (2 ports)<br>`MacBookPro15,4` | Core i5-8257U…; 4 cores, 8 threads; **T2** | Intel Iris Plus 645 (`i915`) | BCM4377 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
+| MacBook Pro 16"<br>`MacBookPro16,1` | Core i7-9750H … i9-9980HK; 6 or 8 cores, 12 or 16 threads; **T2** | UHD 630 + Radeon Pro 5300M/5500M (`i915` + `amdgpu`) | BCM4364 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
+| iMac 27" 5K<br>`iMac19,1` | Core i5-8500…, i9-9900K; 6 or 8 cores, 6 or 16 threads | Radeon Pro 570X–580X, Vega 48 (`amdgpu`) | BCM4364 **by hand** | CS8409 **pkg** | yes | yes | external | sound | full picture, but not at 5K or 4K; Wi-Fi needs files from the Mac's own macOS | No |
+| iMac 21.5" 4K<br>`iMac19,2` | Core i3-8100, i5-8500…; 4 or 6 cores, 4 to 12 threads | Radeon Pro 555X/560X, Vega 20 (`amdgpu`) | BCM4364 **by hand** | CS8409 **pkg** | yes | yes | external | sound | full picture, but not at 5K or 4K; Wi-Fi needs files from the Mac's own macOS | No |
+| Mac Pro (tower or rack)<br>`MacPro7,1` | Xeon W-3223 … W-3275M; 8 to 28 cores, 16 to 56 threads; **T2** | Radeon Pro 580X… (`radeon`, `amdgpu` or `nouveau`) | BCM4364 **later** | **later** | none | **later** | external | — | not supported yet (T2 chip) | No |
 
 ### 2020
 
 | Mac | Chip | Graphics (driver) | Wi-Fi | Sound | Camera | Bluetooth | Keyboard, trackpad | Optional packages | Doesn't work, or a known doubt | Tried with LordOS? |
 |---|---|---|---|---|---|---|---|---|---|---|
-| MacBook Air Retina 13"<br>`MacBookAir9,1` | Core i3-1000NG4, i5-1030NG7…; **T2** | Intel Iris Plus (`i915`) | BCM4377 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
-| MacBook Pro 13" (10th gen, 4 ports)<br>`MacBookPro16,2` | Core i5-1038NG7, i7-1068NG7; **T2** | Intel Iris Plus (`i915`) | BCM4364 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
-| MacBook Pro 13" (8th gen, 2 ports)<br>`MacBookPro16,3` | Core i5-8257U…; **T2** | Intel Iris Plus 645 (`i915`) | BCM4377 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
-| MacBook Pro 16" (5600M)<br>`MacBookPro16,4` | Core i7-9750H … i9-9980HK; **T2** | UHD 630 + Radeon Pro 5600M (`i915` + `amdgpu`) | BCM4364 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
-| iMac 27" 5K<br>`iMac20,1` | Core i5-10500 … i9-10910; **T2** | Radeon Pro 5300/5500 XT (`amdgpu`) | BCM4364 **later** | **later** | **later** | **later** | external | — | not supported yet (T2 chip); full picture, but not at 5K or 4K | No |
-| iMac 27" 5K (5700)<br>`iMac20,2` | Core i7-10700K, i9-10910; **T2** | Radeon Pro 5700/5700 XT **?** | BCM4364 **later** | **later** | **later** | **later** | external | — | not supported yet (T2 chip) | No |
+| MacBook Air Retina 13"<br>`MacBookAir9,1` | Core i3-1000NG4, i5-1030NG7…; 2 or 4 cores, 4 or 8 threads; **T2** | Intel Iris Plus (`i915`) | BCM4377 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
+| MacBook Pro 13" (10th gen, 4 ports)<br>`MacBookPro16,2` | Core i5-1038NG7, i7-1068NG7; 4 cores, 8 threads; **T2** | Intel Iris Plus (`i915`) | BCM4364 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
+| MacBook Pro 13" (8th gen, 2 ports)<br>`MacBookPro16,3` | Core i5-8257U…; 4 cores, 8 threads; **T2** | Intel Iris Plus 645 (`i915`) | BCM4377 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
+| MacBook Pro 16" (5600M)<br>`MacBookPro16,4` | Core i7-9750H … i9-9980HK; 6 or 8 cores, 12 or 16 threads; **T2** | UHD 630 + Radeon Pro 5600M (`i915` + `amdgpu`) | BCM4364 **later** | **later** | **later** | **later** | **later** | — | not supported yet (T2 chip) | No |
+| iMac 27" 5K<br>`iMac20,1` | Core i5-10500 … i9-10910; 6 to 10 cores, 12 to 20 threads; **T2** | Radeon Pro 5300/5500 XT (`amdgpu`) | BCM4364 **later** | **later** | **later** | **later** | external | — | not supported yet (T2 chip); full picture, but not at 5K or 4K | No |
+| iMac 27" 5K (5700)<br>`iMac20,2` | Core i7-10700K, i9-10910; 8 or 10 cores, 16 or 20 threads; **T2** | Radeon Pro 5700/5700 XT **?** | BCM4364 **later** | **later** | **later** | **later** | external | — | not supported yet (T2 chip) | No |
 
 ## The optional packages
 
@@ -357,8 +360,9 @@ LordOS needs a 64-bit processor. These have a Core Solo or Core Duo, which are 3
 
 We need people with these Macs, above all with a model that says "No" in the last column. The live system is enough for a first report; you don't need to install.
 
-1. Open an [issue](https://github.com/lordbasex/LordOS/issues) with the identifier of your Mac and its memory. **System Information → Report → Share on GitHub** prepares a report without serial numbers; read it before you send it.
-2. Say what you tried and what happened, in your words: picture, Wi-Fi at 2.4 and 5 GHz, speakers, headphones, microphone, camera, Bluetooth, keyboard and its light,
+1. If LordOS starts, open **System Information → Report → Share on GitHub**. It saves a report with the model and without serial numbers, and opens the form; you send it. If it doesn't start, open a
+   [bug report](https://github.com/lordbasex/LordOS/issues/new?template=bug_report.yml) with the model, its memory and what you see.
+2. The report has what LordOS detected, not whether you hear the sound. In **Anything else?** say what you tried and what happened, in your words: picture, Wi-Fi at 2.4 and 5 GHz, speakers, headphones, microphone, camera, Bluetooth, keyboard and its light,
    trackpad, sleep and waking up. "It didn't start" helps as much as "it works".
 3. Leave out the serial number, network names and photos of yourself.
 
