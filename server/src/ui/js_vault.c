@@ -12,6 +12,8 @@
  *   lord.vault.fidoDevices()                   → [{ path, name, vid, pid }] (without opening them)
  *   lord.vault.fidoAttach(app)                 → { ok, name } — only with the app's usb permission:
  *       lord-server opens /dev/hidrawN and passes the fd to lord-vault; the app never sees it.
+ *   lord.vault.fillList()                      → id: the items of every open vault, without a secret, for a sign-in
+ *       (vault/vfill.h); its answer comes through poll ("rep", vault 0). 0: as with one vault, the principal's requests
  *   lord.vault.promptDone(prompt, ok)          → answer to Secret Service's unlock prompt
  * Everything is validated here; none of this runs programs or opens caller paths without validating them. */
 #include "js_hands.h"
@@ -27,6 +29,7 @@
 #include "../sec/perms.h"
 #include "../vault/vclient.h"
 #include "../vault/vplace.h"
+#include "../vault/vfill.h"
 #include "../safe/safelist.h"
 #include "../secret/secfield.h"
 #include "../secret/secuse.h"
@@ -42,6 +45,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 static int open_read(const char *path) {
@@ -145,11 +149,26 @@ static void polled(uint32_t id, int evt, const char *json, size_t n, void *x) {
     if (!JS_IsObject(p->list)) p->list = JS_NewArray(p->c);
     vaultch_msg(p->c, p->list, id, evt ? "evt" : "rep", 0, json, n);
 }
+static double now_ms(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec * 1e3 + ts.tv_nsec / 1e6; }
 static JSValue f_poll(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
     Polled p = { c, JS_NULL };
     vc_poll_each(polled, &p);
+    char *j;
+    uint32_t id;
+    size_t n;
+    while ((j = vfill_take(now_ms(), &id, &n))) { polled(id, 0, j, n, &p); explicit_bzero(j, n); free(j); }
     return p.list;
+}
+
+static JSValue f_fill_list(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    HANDS_GUARD(c);                         /* never on an AI agent's input, nor on the answer to one, as request */
+    if (js_run_origin() >= HANDS_ORIGIN_AGENT) return js_throw_code(c, "hands.refused", NULL);
+    (void)t; (void)argc; (void)argv;
+    int err = 0;
+    uint32_t id = vfill_start(now_ms(), &err);
+    if (err) return js_throw_code(c, "vault.unavailable", NULL);
+    return JS_NewUint32(c, id);
 }
 
 static JSValue f_pending(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -207,7 +226,7 @@ static JSValue f_prompt_done(JSContext *c, JSValueConst t, int argc, JSValueCons
 /* offer(path) → what the file is, to ask the person about it in Passwords (vplace.h vplace_offer). The shell's only: an isolated or a
  * Linux app can ask for a file to be opened, as with any other. Never on an agent's input, nor with a remote viewer here */
 static int (*alone_fn)(void);
-void js_vault_set_alone(int (*fn)(void)) { alone_fn = fn; }
+void js_vault_set_alone(int (*fn)(void)) { alone_fn = fn; vfill_set_alone(fn); }
 static JSValue f_offer(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     HANDS_GUARD(c);
     (void)t;
@@ -223,6 +242,7 @@ static JSValue f_offer(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
 
 static const JSCFunctionListEntry vault_funcs[] = {
     JS_CFUNC_DEF("offer", 1, f_offer),
+    JS_CFUNC_DEF("fillList", 0, f_fill_list),
     JS_CFUNC_DEF("available", 0, f_available),
     JS_CFUNC_DEF("request", 2, f_request),
     JS_CFUNC_DEF("poll", 0, f_poll),

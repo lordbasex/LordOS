@@ -63,6 +63,8 @@ int   vplace_folder(unsigned no);                            /* its folder, open
 int   vplace_serve_of(unsigned no, int sock);
 int   vplace_set(unsigned no, const char *name, const char *color, const char *icon, int typed);
 void  vplace_used(unsigned no);
+int   vplace_names(unsigned no[], char name[][121], int max, unsigned *save);     /* the list, in its order (121: VLIST_NAME), and where the last sign-in was saved from outside Passwords (vfill.h) */
+void  vplace_saved_in(unsigned no);
 const char *vplace_remove(unsigned no, int versions);        /* NULL, or why not: "main", "waiting", "io", "not-found", "no-file" (its versions, without its file at hand) */
 
 /* Why a place can't be used, as a code for the interface (place.<code> in the catalogs), or NULL when it can. existing:

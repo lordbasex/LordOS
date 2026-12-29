@@ -312,6 +312,15 @@ void tcap_drop(int sid) {
     if (s) wipe(s);
 }
 
+void tcap_drop_all(void (*offered)(int sid)) {
+    for (int i = 0; i < CAP_SLOTS; i++) {
+        int sid = slots[i].sid, was = slots[i].st;
+        if (was == ST_FREE) continue;
+        wipe(&slots[i]);
+        if (was == ST_OFFERED && offered) offered(sid);
+    }
+}
+
 int tcap_pending(void) {
     for (int i = 0; i < CAP_SLOTS; i++) if (slots[i].st != ST_FREE) return 1;
     return 0;

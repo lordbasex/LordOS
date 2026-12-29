@@ -36,11 +36,12 @@ export function entryMatches(e, host) {
   return !/^\d+$/.test(first) && first.length > 2 && title.includes(first);
 }
 
-// Logins not in the trash, those for the host first (marked match), then the rest by title.
+// Logins not in the trash, those for the host first (marked match), then the rest by title. Of several open vaults
+// (sdk/vaultfill.js) each keeps its own, and equal titles stay in the vaults' order.
 export function rankEntries(entries, host) {
   return (entries || [])
     .filter((e) => e && !e.trash && LOGIN_CATS.includes(e.cat))
-    .map((e) => ({ id: e.id, title: e.title || '', sub: e.sub || '', match: entryMatches(e, host) }))
+    .map((e) => ({ id: e.id, title: e.title || '', sub: e.sub || '', match: entryMatches(e, host), ...(e.vault === undefined ? null : { vault: e.vault }) }))
     .sort((a, b) => (b.match - a.match) || compareNames(a.title, b.title));
 }
 

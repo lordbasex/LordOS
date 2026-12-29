@@ -2139,6 +2139,19 @@ void vplace_used(unsigned no) {
     if (v && list.n > 1 && v->used != now) { for (int i = 0; i < list.n; i++) if (list.v[i].used >= now) now = list.v[i].used + 1; v->used = now; list_write(); }
     pthread_mutex_unlock(&lmu);
 }
+int vplace_names(unsigned no[], char name[][VLIST_NAME], int max, unsigned *save) {
+    int n = 0;
+    pthread_mutex_lock(&lmu);
+    for (; n < list.n && n < max; n++) { no[n] = list.v[n].no; memcpy(name[n], list.v[n].name, VLIST_NAME); }
+    *save = list.save;
+    pthread_mutex_unlock(&lmu);
+    return n;
+}
+void vplace_saved_in(unsigned no) {
+    pthread_mutex_lock(&lmu);
+    if (list.n > 1 && list.save != no && vlist_find(&list, no)) { list.save = no; list_write(); }      /* if it can't be written it is known until the session ends */
+    pthread_mutex_unlock(&lmu);
+}
 int vplace_known(unsigned no) { pthread_mutex_lock(&lmu); Vp *v = vp_of(no); int r = v != NULL; pthread_mutex_unlock(&lmu); return r; }
 int vplace_is_fresh(unsigned no) { pthread_mutex_lock(&lmu); Vp *v = vp_of(no); int r = v && v->fresh; pthread_mutex_unlock(&lmu); return r; }
 int vplace_copy_of(unsigned no) { pthread_mutex_lock(&lmu); Vp *v = vp_of(no); int r = v ? v->same : -1; pthread_mutex_unlock(&lmu); return r; }

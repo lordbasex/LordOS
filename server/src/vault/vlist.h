@@ -46,6 +46,7 @@ void vlist_drop(VList *l, unsigned no);
 /* A name as it may be shown: no control character, none that turns the text round, no spaces at the ends, whole letters, at most
  * VLIST_NAME - 1 bytes. 0 when nothing is left of it */
 int  vlist_name(const char *in, char out[VLIST_NAME]);
+int  vlist_clean(const char *in, char *out, size_t cap);     /* the same for any text, at most cap - 1 bytes */
 int  vlist_color_ok(const char *s);                          /* "#rrggbb" */
 int  vlist_icon_ok(const char *s);
 const char *vlist_icon_or(const char *s);                    /* s, or the default */

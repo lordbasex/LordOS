@@ -26,6 +26,14 @@ int secvault_keyring(const char *owner, const char *service, const char *account
 #define SECVAULT_ASYNC 8
 typedef void (*SecVaultDone)(int result, const char *text, size_t bytes, void *ctx);
 int secvault_keyring_async(const char *owner, const char *service, const char *account, SecVaultDone done, void *ctx);
+/* A Passwords entry of one of the person's vaults, by its number (vault/vfill.h), into use, and one saved there: from that vault or from none
+ * (LOCKED when it isn't in the list or is locked, also if it locks before it answers). Neither waits; no answer in SECVAULT_OF_S is FAILED,
+ * and what comes later is dropped */
+#define SECVAULT_OF_S 10
+int secvault_entry_of(unsigned no, const char *entry, SecVaultDone done, void *ctx);
+int secvault_entry_save_of(unsigned no, const char *entry, size_t entry_n, const char *text, size_t bytes, SecVaultDone done, void *ctx);
+int secvault_pending(void);            /* of those two: the main loop waits for lord-vault's answers */
+void secvault_tick(void);              /* and tells the ones that waited too long */
 /* a private answer of lord-vault's (sec/brokerkr.c brokerkr_tick passes on what is not its own): 1 if it was one of
  * these. The answer is the caller's to wipe and free. */
 int secvault_reply(unsigned id, const char *rep, size_t len);

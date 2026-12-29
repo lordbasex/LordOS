@@ -16,6 +16,7 @@
 #include "broker_int.h"
 #include "json.h"
 #include "../vault/vclient.h"
+#include "../vault/vfill.h"
 #include "../term/termfill.h"
 #include "../secret/secvault.h"
 
@@ -297,11 +298,12 @@ void brokerkr_tick(void) {
         for (int i = 0; i < KR_MAX; i++)
             if ((rq[i].st == ST_REQ || rq[i].st == ST_SHARE || rq[i].st == ST_RETRY) && rq[i].vid == (int)id) { on_reply(&rq[i], rep, len); mine = 1; break; }
         /* not the broker's: a keyring read lord-server did not wait for (secret/secvault.h), or Passwords in the Terminal
-         * (term/termfill.c) */
-        if (!mine && !secvault_reply(id, rep, len)) termfill_reply(id, rep, len);
+         * (term/termfill.c), or what the open vaults have for a sign-in (vault/vfill.c) */
+        if (!mine && !secvault_reply(id, rep, len) && !vfill_reply(id, rep, len)) termfill_reply(id, rep, len);
         explicit_bzero(rep, len);
         free(rep);
     }
+    secvault_tick();
 }
 
 int brokerkr_resolve(uint32_t prompt, int allow) {
@@ -328,5 +330,5 @@ void brokerkr_conn_closed(int conn) {
 
 int brokerkr_pollfd(void) {
     for (int i = 0; i < KR_MAX; i++) if (rq[i].st == ST_REQ || rq[i].st == ST_SHARE || rq[i].st == ST_RETRY) return vc_private_fd();
-    return termfill_pending() ? vc_private_fd() : -1;
+    return termfill_pending() || vfill_pending() || secvault_pending() ? vc_private_fd() : -1;
 }

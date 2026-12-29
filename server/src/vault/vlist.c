@@ -28,15 +28,16 @@ static int shows(unsigned c) {
     return !(c < 0x20 || (c >= 0x7f && c < 0xa0) || c == 0xad || c == 0x61c || (c >= 0x200b && c <= 0x200f && c != 0x200c && c != 0x200d) || (c >= 0x2028 && c <= 0x202e) ||
              (c >= 0x2060 && c <= 0x206f) || c == 0xfeff || (c >= 0xfff9 && c <= 0xfffb) || (c >= 0xe0000 && c <= 0xe007f));
 }
-int vlist_name(const char *in, char out[VLIST_NAME]) {
+int vlist_name(const char *in, char out[VLIST_NAME]) { return vlist_clean(in, out, VLIST_NAME); }
+int vlist_clean(const char *in, char *out, size_t cap) {
     size_t o = 0;
     unsigned c = 0;
     out[0] = 0;
     for (const unsigned char *s = (const unsigned char *)(in ? in : ""); *s;) {
         int n = letter(s, &c);
         if (!n) { s++; continue; }
-        if (c == '\t' || c == '\n') { if (o && out[o - 1] != ' ' && o + 1 < VLIST_NAME) out[o++] = ' '; }
-        else if (shows(c) && (o || c != ' ')) { if (o + (size_t)n >= VLIST_NAME) break; memcpy(out + o, s, (size_t)n); o += (size_t)n; }
+        if (c == '\t' || c == '\n') { if (o && out[o - 1] != ' ' && o + 1 < cap) out[o++] = ' '; }
+        else if (shows(c) && (o || c != ' ')) { if (o + (size_t)n >= cap) break; memcpy(out + o, s, (size_t)n); o += (size_t)n; }
         s += n;
     }
     while (o && out[o - 1] == ' ') o--;

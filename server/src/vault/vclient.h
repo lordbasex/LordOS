@@ -51,7 +51,7 @@ int   vc_fido_state_of(unsigned no, char *name, size_t n);       /* how many sec
 /* an item from one open vault to another (vmove.h; AGENTS.md "Several vaults", V4): a pipe, an end for each lord-vault, and nothing of it
  * here. Its number, or -1: one of them isn't open */
 int   vc_move_pipe(unsigned from, unsigned to);
-int   vc_vault_open(unsigned no);                        /* another vault: is it unlocked */
+unsigned vc_vault_open(unsigned no);                     /* 0 locked; else which opening this is, never the same twice */
 char *vc_vaults_json(void);                              /* the list (vplace_list_json), with "open" for the others; malloc */
 const char *vc_vault_remove(unsigned no, int versions);  /* out of the list: NULL, or why not */
 void  vc_set_vaults_hook(void (*fn)(void));              /* the list, or something in it, changed. From any thread */
@@ -62,6 +62,13 @@ void  vc_set_vaults_hook(void (*fn)(void));              /* the list, or somethi
  * reply is waiting (for poll). If lord-vault dies, every open private request gets
  * {"error":"crash"}. */
 int   vc_request_private(const char *json, size_t len);
+/* The same to any vault's process, only while that vault is unlocked: it starts none. Another vault's answer is taken by vc_take_private if
+ * it is to this very question, came from that process, is the first one to it and isn't over max bytes ("failed" in its place): a process
+ * that has open a file made to do harm may say anything. Once that vault is locked, gone or in another process, "locked" takes its place
+ * (save: what is asked is to save, and a "saved" said before that is still true). It never waits for that process to read (32 KiB at most) */
+#define VC_ANSWER 262144
+int   vc_request_private_of(unsigned no, const char *json, size_t len, size_t max, int save);
+void  vc_forget(uint32_t id);                 /* another vault's answer that nobody waits for any more: wiped when it comes */
 char *vc_take_private(uint32_t *id, size_t *len);
 int   vc_private_fd(void);
 int   vc_private_pending(void);               /* private requests without a reply, or replies not taken */

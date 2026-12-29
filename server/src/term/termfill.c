@@ -4,6 +4,8 @@
 #include "tcapture.h"
 #include "../sec/json.h"
 #include "../vault/vclient.h"
+#include "../vault/vfill.h"
+#include "../vault/vplace.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -12,7 +14,8 @@
 #define FILL_MAX 4
 #define FILL_WAIT_MS 15000              /* lord-vault answers in milliseconds; a forgotten one is dropped */
 
-static struct { int vid, sid, save; double at; } fills[FILL_MAX];     /* save: saving a typed password, not a fill */
+#define FIRST (-1)                      /* asked as with one vault; else the vault's number (vault/vfill.h) */
+static struct { int vid, sid, save; double at; long no; unsigned open, token; } fills[FILL_MAX];     /* save: saving a typed password, not a fill. open: which opening of that vault. token: the value kept until it is saved */
 
 static double mono_ms(void) {
     struct timespec ts;
@@ -30,7 +33,14 @@ static int valid_id(const char *s, size_t max) {
     return 1;
 }
 
-int termfill_start(int sid, const char *vault, const char *entry, const char *field, int index) {
+/* to the vault asked, and to no other: another vault's process answers with VC_ANSWER at most */
+static int ask(long no, const char *j, size_t n, int save) {
+    return no == FIRST ? vc_request_private(j, n) : vc_request_private_of((unsigned)no, j, n, VC_ANSWER, save);
+}
+/* may that vault be asked now? The first is, whoever is looking at the screen, as with one vault */
+static int open_for(long no) { return no == FIRST || (vc_vault_open((unsigned)no) && (!no || vfill_may((unsigned)no))); }
+
+static int start(int sid, const char *vault, long no, const char *entry, const char *field, int index) {
     Session *s = term_get(sid);
     if (!s || !term_asks_secret(s, NULL, 0) || term_traced()) return -1;
     if (strcmp(vault, "main") && strcmp(vault, "login")) return -1;
@@ -42,17 +52,23 @@ int termfill_start(int sid, const char *vault, const char *entry, const char *fi
         if (!fills[i].vid && slot < 0) slot = i;
     }
     if (slot < 0) return -1;
+    if (!open_for(no)) { term_fill_done(s, "locked"); return 0; }
     char j[256];
     int n = snprintf(j, sizeof j, "{\"op\":\"reveal\",\"v\":\"%s\",\"id\":\"%s\",\"k\":\"%s\",\"i\":%d}", vault, entry, field, index);
     if (n <= 0 || (size_t)n >= sizeof j) return -1;
-    int vid = vc_request_private(j, (size_t)n);
+    unsigned open = no == FIRST ? 0 : vc_vault_open((unsigned)no);
+    int vid = ask(no, j, (size_t)n, 0);
     if (vid <= 0) return -1;
     fills[slot].vid = vid;
     fills[slot].sid = sid;
     fills[slot].save = 0;
     fills[slot].at = now;
+    fills[slot].no = no;
+    fills[slot].open = open;
     return 0;
 }
+int termfill_start(int sid, const char *vault, const char *entry, const char *field, int index) { return start(sid, vault, FIRST, entry, field, index); }
+int termfill_start_in(int sid, unsigned no, const char *entry, const char *field, int index) { return start(sid, "main", (long)no, entry, field, index); }
 
 /* ---- Save to Passwords: a password typed in the Terminal (tcapture.c) ---- */
 
@@ -76,13 +92,15 @@ static int field(char *o, size_t n, size_t *k, const char *key, const char *type
     return 0;
 }
 
-int termfill_save(int sid, unsigned token) {
+static int save(int sid, unsigned token, long no) {
     Session *s = term_get(sid);
     TcapTarget t;
     const char *val = s && !term_traced() ? tcap_value(sid, token, NULL, &t) : NULL;
     double now = mono_ms();
     int slot = val ? free_slot(now) : -1;
     if (slot < 0) return -1;
+    for (int i = 0; i < FILL_MAX; i++) if (fills[i].vid && fills[i].token == token) return -1;      /* it is on its way to one already */
+    if (!open_for(no)) { term_save_done(s, "locked"); return 0; }
     /* where it goes in Passwords: its category's own fields, tagged "Terminal" and the program */
     static const char *const cats[] = { "network", "ssh", "database", "internet", "network" };
     const char *cat = cats[t.kind >= 0 && t.kind <= TK_OTHER ? t.kind : 0];
@@ -108,23 +126,33 @@ int termfill_save(int sid, unsigned token) {
     }
     if (!bad) bad = field(j, sizeof j, &k, "password", "hidden", val);
     if (!bad) { w = snprintf(j + k, sizeof j - k, "]}}"); bad = w < 0 || (size_t)w >= sizeof j - k; if (!bad) k += (size_t)w; }
-    int vid = bad ? -1 : vc_request_private(j, k);
+    int vid = bad ? -1 : ask(no, j, k, 1);
     explicit_bzero(j, sizeof j);
-    tcap_drop(sid);                         /* the value is in lord-vault's hands now, or lost: not kept here */
+    if (no == FIRST) tcap_drop(sid);        /* the value is in lord-vault's hands now, or lost: not kept here */
     if (vid <= 0) return -1;
     fills[slot].vid = vid;
     fills[slot].sid = sid;
     fills[slot].save = 1;
     fills[slot].at = now;
+    fills[slot].no = no;
+    fills[slot].token = no == FIRST ? 0 : token;
     return 0;
 }
+int termfill_save(int sid, unsigned token) { return save(sid, token, FIRST); }
+int termfill_save_in(int sid, unsigned token, unsigned no) { return save(sid, token, (long)no); }
+
+static void over(int sid) { Session *s = term_get(sid); if (s) term_save_done(s, "over"); }
+void termfill_lock(void) { if (tcap_pending() && vfill_several()) tcap_drop_all(over); }
 
 int termfill_reply(uint32_t id, const char *rep, size_t len) {
     int k = -1;
     for (int i = 0; i < FILL_MAX && k < 0; i++) if (fills[i].vid && (uint32_t)fills[i].vid == id) k = i;
     if (k < 0) return 0;
     int sid = fills[k].sid, save = fills[k].save;
+    unsigned token = fills[k].token;
+    long no = fills[k].no;
     fills[k].vid = 0;
+    fills[k].token = 0;
     Session *s = term_get(sid);
     JDoc d;
     if (save) {                             /* {"ok":true,…} or {"error":"locked"…}: no secret in it */
@@ -132,6 +160,10 @@ int termfill_reply(uint32_t id, const char *rep, size_t len) {
         const char *err = parsed ? json_str(d.root, "error") : "error";
         char result[24];
         snprintf(result, sizeof result, "%s", !err ? "ok" : strlen(err) < sizeof result ? err : "error");
+        if (token && !strcmp(result, "ok")) {
+            if (tcap_value(sid, token, NULL, NULL)) tcap_drop(sid);
+            vplace_saved_in((unsigned)no);
+        }
         if (parsed) json_free(&d);          /* the reply may carry the saved entry: the caller wipes rep */
         if (s) term_save_done(s, result);
         return 1;
@@ -140,7 +172,9 @@ int termfill_reply(uint32_t id, const char *rep, size_t len) {
     const JVal *v = json_get(d.root, "value");
     const char *err = json_str(d.root, "error");
     char result[24];
-    if (!v || v->type != J_STR) snprintf(result, sizeof result, "%s", err && strlen(err) < sizeof result ? err : "error");
+    if (no != FIRST && mono_ms() - fills[k].at > FILL_WAIT_MS) snprintf(result, sizeof result, "error");      /* too late: it may be another prompt */
+    else if (no != FIRST && vc_vault_open((unsigned)no) != fills[k].open) snprintf(result, sizeof result, "locked");       /* it was locked while it was asked */
+    else if (!v || v->type != J_STR) snprintf(result, sizeof result, "%s", err && strlen(err) < sizeof result ? err : "error");
     /* the program may have stopped asking meanwhile (it timed out, the user typed it): then the password
      * would be echoed to whatever reads the pty now, so it isn't written */
     else if (!s || !term_asks_secret(s, NULL, 0)) snprintf(result, sizeof result, "not-asking");

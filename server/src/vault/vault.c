@@ -1890,6 +1890,7 @@ static void handle_request(Chan *c, VMsg *m, int own) {
     uint32_t id = m->id;
     int vi = vault_of(&j);
     Vault *v = &vaults[vi];
+    double used = v->last_use;
     if (debug > 1) fprintf(stderr, "lord-vault: op %s (%s)\n", op, vi == V_MAIN ? "main" : "login");
     /* the session keyring, Mail's keys and the safes are the principal's process's alone */
     if (vault_other && (vi != V_MAIN || own || !strncmp(op, "kr-", 3) || !strncmp(op, "mailkey-", 8) || !strncmp(op, "safe-", 5))) reply_err(c, id, "denied");
@@ -1955,6 +1956,8 @@ static void handle_request(Chan *c, VMsg *m, int own) {
     else if (safevault_handle(c, id, op, &j, m, own)) { /* safe-* */ }
     else if (!strcmp(op, "qr")) op_qr(c, id, v, &j);
     else if (!need_unlocked(c, id, v)) { /* replied "locked" */ }
+    /* "look": the Terminal or a sign-in looks in every open vault. That isn't using this one: its clock goes on (docs/PASSWORDS-VAULTS.md 3) */
+    else if (!strcmp(op, "list") && vj_getb(&j, 0, "look", 0)) { v->last_use = used; op_list(c, id, v); }
     else if (vmove_handle(c, id, op, &j, v)) { /* an item to another vault, or from one: answered */ }
     else if (!strcmp(op, "list")) op_list(c, id, v);
     else if (!strcmp(op, "get")) {

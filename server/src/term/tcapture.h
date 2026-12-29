@@ -43,6 +43,7 @@ void tcap_tick(double now, void (*offer)(int sid, unsigned token, const TcapTarg
 /* The value of an offer (NULL if there is none with that token, or it expired), for saving; then wipe it. */
 const char *tcap_value(int sid, unsigned token, size_t *len, TcapTarget *t);
 void tcap_drop(int sid);            /* wipes the session's slot (declined, saved, the session closed) */
+void tcap_drop_all(void (*offered)(int sid));      /* wipes them all; offered(sid) for each that was on offer */
 int  tcap_pending(void);            /* slots in use (the main loop keeps ticking while any is) */
 
 #endif

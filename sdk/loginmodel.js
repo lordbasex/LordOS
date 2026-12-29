@@ -49,7 +49,8 @@ export function exactMatches(entries, hosts) {
   for (const e of entries || []) {
     if (!e || e.trash) continue;
     const h = hs.find((x) => hostMatches(e, x));
-    if (h && !out.some((o) => o.id === e.id)) out.push({ id: e.id, title: e.title || '', username: e.sub || '', host: hostOf(e.host) || hostOf(e.url) });
+    // of several open vaults (vaultfill.js): the same id in two of them is two items
+    if (h && !out.some((o) => o.id === e.id && o.vault === e.vault)) out.push({ id: e.id, title: e.title || '', username: e.sub || '', host: hostOf(e.host) || hostOf(e.url), ...(e.vault === undefined ? null : { vault: e.vault }) });
   }
   return out;
 }
