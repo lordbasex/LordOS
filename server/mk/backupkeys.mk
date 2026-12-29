@@ -27,7 +27,8 @@ test: build/bkfiles-test
 # the key sets in lord-server, with the real lord-vault. The list of the security keys is the test's: vault/fidodev.c isn't linked (tests/run_suites.sh runs it)
 BKO_SRC = tests/bkopen_test.c tests/softfido_pair.c src/backup/bkopen.c src/backup/bkfiles.c src/backup/age.c src/backup/engine.c src/backup/store.c src/backup/crypt.c \
           src/share/shserved.c \
-          $(filter-out src/vault/fidodev.c,$(VC_SRC)) src/vault/smem.c src/vault/vcrypto.c src/vault/p256.c src/vault/cbor.c
+          $(filter-out src/vault/fidodev.c,$(VC_SRC)) src/vault/smem.c src/vault/vcrypto.c src/vault/p256.c src/vault/cbor.c \
+          $(filter-out $(VC_SRC) src/vault/smem.c src/vault/vcrypto.c src/pkg/crypto.c,src/vault/bkset.c $(BKSET_SRC))
 build/bkopen-test: $(BKO_SRC) ../tests/fido-soft/softfido.c src/backup/bkopen.h src/backup/bkfiles.h src/backup/store.h build/obj/vault/monocypher.o build/lord-vault
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -DBKO_OPEN_S=3.0 -o $@ $(BKO_SRC) build/obj/vault/monocypher.o -lpthread -lm

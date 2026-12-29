@@ -3,8 +3,10 @@
  * of the real ones (vault/fidodev.c) isn't linked. */
 #include "backup/age.h"
 #include "backup/bkopen.h"
+#include "vault/bkset.h"
 #include "sec/json.h"
 #include "vault/fidodev.h"
+#include "vault/smem.h"
 #include "vault/vclient.h"
 
 #include <errno.h>
@@ -261,6 +263,24 @@ static void second(const char *T, const char *disk) {
     CHECK(count("ls '%s'/keys-7.json", disk) == 1 && count("ls '%s'", disk) == 1, "its change is on the disk");
 }
 
+/* a whole set of somebody who can write on the disk and knows the password, and has none of the keys: ours by its name and a later number, and it asks for the password alone */
+static void planted(const char *disk, const char *sid, uint32_t n, const char *pw) {
+    BksPlan p = { .n = n, .mode = BKW_PASSWORD, .pw = pw, .npw = strlen(pw), .kdf = { .m_kib = BKS_KIB_MIN, .t_cost = 1, .lanes = 1 }, .nw = 1, .fresh = 1, .now = 5 };
+    uint8_t theirs[32] = { 9 };
+    BksNewWay w = { .kind = BKW_RECOVERY, .name = "", .added = 5, .hs = theirs };
+    BksInside *in = bks_inside_new();
+    BkSet s;
+    VjB b;
+    char f[300];
+    for (int i = 0; i < 16; i++) { unsigned v = 0; sscanf(sid + i * 2, "%2x", &v); p.id[i] = (uint8_t)v; }
+    p.w = &w;
+    CHECK(in && !bks_halves(theirs, w.half) && !bks_make(&p, &s, in) && !bks_write(&s, &b), "a set of theirs");
+    snprintf(f, sizeof f, "%s/keys-%u.json", disk, n);
+    FILE *o = fopen(f, "w");
+    CHECK(o && fwrite(b.p, 1, b.n, o) == b.n, "on the disk");
+    if (o) fclose(o);
+    vb_free(&b); bks_free(&s); sm_free(in);
+}
 /* the first one again */
 static void third(const char *T, const char *disk) {
     char h[200], sid[40], c[600];
@@ -293,6 +313,19 @@ static void third(const char *T, const char *disk) {
     snprintf(c, sizeof c, "%s/keys-8.json", disk);
     unlink(c);
     to_disk(disk, 0, 0);
+    /* the disk's set changed for one that asks for the password alone, before what the person was shown was used or after: it isn't taken up, whatever they give, and ours goes on */
+    planted(disk, sid, 9, PW2);
+    bko_lock();
+    was = count("ls '%s'", disk);
+    ASK("other-way", .what = BKO_OPEN, .set = sid, .folder = disk, .proof = "password", .proof_password = PW2);
+    CHECK(!bko_is_open(sid) && strstr(sets_(), "\"n\":7,") && strstr(sets_(), "\"both\"") && count("ls '%s'", disk) == was, "theirs opened with the password, and nothing of it is taken: %s", sets_());
+    ASK("done", .what = BKO_OPEN, .set = sid, .folder = disk, .proof = "both", .proof_password = PW2);
+    CHECK(strstr(sets_(), "\"n\":7,") && opens() == 5, "with both, ours: %s", sets_());
+    to_disk(disk, BKF_LATER, 1);
+    bko_lock();
+    snprintf(c, sizeof c, "%s/keys-9.json", disk);
+    unlink(c);
+    to_disk(disk, 0, 0);
     ASK("not-set", .what = BKO_OPEN, .folder = "/nowhere", .proof = "password", .proof_password = PW);
 }
 
@@ -310,6 +343,20 @@ static void fourth(const char *T, const char *disk) {
     ASK("wrong", .what = BKO_OPEN, .set = other, .folder = disk, .proof = "password", .proof_password = PW2);
     ASK("done", .what = BKO_OPEN, .set = other, .folder = disk, .proof = "password", .proof_password = PW);
     CHECK(opens() == 1, "its own, whatever that folder has");
+    /* a computer that has nothing to compare with was shown that both are needed, and the disk was changed then: what opens is one that asks for both, or none */
+    char sid[40], c[300];
+    CHECK(said(T), "what the first one said");
+    snprintf(sid, sizeof sid, "%s", setid);
+    bko_lock();
+    planted(disk, sid, 9, PW2);
+    plugged = 2;
+    ASK("done", .what = BKO_OPEN, .folder = disk, .proof = "both", .proof_password = PW2);
+    CHECK(opens() == 5, "the real one, which goes after theirs: %s", sets_());
+    bko_lock();
+    snprintf(c, sizeof c, "%s/keys-7.json", disk);
+    unlink(c);
+    ASK("other-way", .what = BKO_OPEN, .folder = disk, .proof = "both", .proof_password = PW2);
+    CHECK(!opens(), "theirs alone, asked for both: nothing is open");
 }
 
 int main(int argc, char **argv) {
