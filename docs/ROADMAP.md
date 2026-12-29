@@ -1206,6 +1206,17 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
   - Ideas still to be decided, with pictures first: earlier versions of a file from Files' menu; "Back up and eject" for a disk that is kept
     in a drawer; a button that checks that the backups are whole.
 
+- [ ] **Japanese: whole sentences right at the first Space** ([#537](https://github.com/lordbasex/LordOS/issues/537); approved by the maintainer
+  on 2026-12-29 after a study; the version after 0.8.10.6; nothing built). The open data of Google's Mozc (words, costs and which word follows
+  which) read by LordOS's own input method, in C: no new program, library or process, and nothing else sees what is typed. On 304 phrases never
+  used for tuning, 101 come out right today, 262 with the data in a prototype, and 262 with Mozc's own engine.
+  - [ ] The data in a package of its own (10 to 12 MB) that comes with the Japanese language, with the notices of its licences. SKK's dictionary
+    stays for whoever doesn't have it.
+  - [ ] The file read ahead on a thread of its own (from a cold disk the first phrase took over a second), and its reader checked with damaged files.
+  - [ ] What the person chose before still comes first, unless the words around say otherwise.
+  - [ ] Both sets of phrases, with every accepted spelling, as a test for each change of the data; read by somebody who speaks Japanese; and
+    measured on a Raspberry Pi 4.
+
 - [ ] **Encrypt this computer from the installer** (asked for by the maintainer on 2026-12-28; after 0.8.10.6, no release
   assigned, nothing built). On "Erase the disk", **Encrypt this disk**: off at first, with a password and a recovery key,
   LUKS2, the same format as the safes. The design, its limits and the order of the work are in
