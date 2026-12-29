@@ -37,5 +37,6 @@
   "terminal": "ターミナル",
   "databases": "データベース",
   "studio": "LordOS Studio",
-  "androidstart": "Android アプリ"
+  "androidstart": "Android アプリ",
+  "safe-settings": "金庫の設定"
 }

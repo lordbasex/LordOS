@@ -253,27 +253,46 @@ export function pathTexts(v) { const s = new Set(); eachPath(v, (p, text) => { s
 // ---- when it closes by itself (section 4.3) ----
 // signout and turning off always; sleep on at first; the screen's lock and a time without use, a choice per safe.
 export const IDLE_CHOICES = Object.freeze([0, 5, 15, 60]);      // minutes; 0: never
+// when the security key that opened it is taken out: the person is asked, it closes, or nothing
+export const KEY_OUT = Object.freeze(['ask', 'close', 'stay']);
+export const KEY_ASK_MS = 30000;
 export const CLOSING_DEFAULT = Object.freeze({ sleep: true, lock: false, idle: 0 });
 export function closingOf(o) {
   return {
     sleep: typeof o?.sleep === 'boolean' ? o.sleep : CLOSING_DEFAULT.sleep,
     lock: typeof o?.lock === 'boolean' ? o.lock : CLOSING_DEFAULT.lock,
     idle: IDLE_CHOICES.includes(o?.idle) ? o.idle : CLOSING_DEFAULT.idle,
+    ...(KEY_OUT.includes(o?.key) ? { key: o.key } : null),       // only where lord-server knows that the key was taken out
   };
 }
-export const CLOSE_EVENTS = Object.freeze(['signout', 'poweroff', 'sleep', 'lock', 'idle', 'gone']);       // gone: its disk was pulled out
+export const CLOSE_EVENTS = Object.freeze(['signout', 'poweroff', 'sleep', 'lock', 'idle', 'gone', 'key']);       // gone: its disk was pulled out; key: the key that opened it was
 // does this event close a safe with these choices? minutes: how long it hasn't been used ('idle')
 export function closesOn(options, event, minutes = 0) {
   const o = closingOf(options);
   if (event === 'signout' || event === 'poweroff' || event === 'gone') return true;
   if (event === 'sleep') return o.sleep;
   if (event === 'lock') return o.lock;
+  if (event === 'key') return o.key === 'close';
   if (event === 'idle') return o.idle > 0 && minutes >= o.idle;
   return false;
 }
 // A file open at that moment: the safe stays open and the person is told, once per reason. Which notice: 'sleep' says
 // the key stays in memory meanwhile, 'gone' that nothing more is saved in it. null: nothing to tell (it closed, or it wasn't going to).
 export const leftOpenNotice = (event, by) => (!CLOSE_EVENTS.includes(event) || !usersOf(by).length ? null : event === 'sleep' || event === 'gone' ? event : 'plain');
+
+// Taken out, and the person is asked. lord-server counts the time and closes them; this is what is on the screen. m: path → until (ms)
+export function keyOutNext(m, what, { paths = [], left = 0 } = {}, now = 0) {
+  const list = (Array.isArray(paths) ? paths : []).filter((p) => typeof p === 'string' && p), out = { ...m };
+  for (const p of list) if (what === 'keyout') out[p] = now + Math.min(KEY_ASK_MS, Math.max(0, Number(left) || 0)); else delete out[p];
+  return out;
+}
+// one notice for all of them: { paths, left: seconds, share: of the whole time }, or null
+export function keyOutNotice(m, now) {
+  const paths = Object.keys(m);
+  if (!paths.length) return null;
+  const ms = Math.max(0, Math.min(...paths.map((p) => m[p])) - now);
+  return { paths, left: Math.ceil(ms / 1000), share: Math.min(1, ms / KEY_ASK_MS) };
+}
 
 // a safe that grows: after how long the person is told that who writes in it waits, and how long after the last wait that goes away
 export const GROWING_MS = 1500, GROWN_MS = 4000;
@@ -282,12 +301,15 @@ const ROOM = Object.freeze({ low: { text: 'low', stays: false }, waiting: { text
 export const roomNotice = (what) => (Object.hasOwn(ROOM, what) ? ROOM[what] : null);
 
 // ---- ways to open ----
-export const WAY_KINDS = Object.freeze(['password', 'key', 'recovery']);
+export const WAY_KINDS = Object.freeze(['password', 'key', 'both', 'recovery']);       // both: one way that needs the password and the key together
+// what a way may be called: 60 bytes, which is what lord-server keeps (safe/safeconf.h), cut between letters
+export function fitLabel(s) { let out = ''; for (const c of String(s ?? '')) { if (bytes(out + c) > 60) break; out += c; } return out; }
 export function waysOf(list) {
   const out = [];
   for (const w of Array.isArray(list) ? list : []) {
     if (!w || !WAY_KINDS.includes(w.kind) || (typeof w.id !== 'string' && typeof w.id !== 'number')) continue;
-    out.push({ id: w.id, kind: w.kind, label: typeof w.label === 'string' ? w.label.slice(0, 60) : '', added: Number(w.added) || 0 });
+    out.push({ id: w.id, kind: w.kind, label: typeof w.label === 'string' ? w.label.slice(0, 60) : '', added: Number(w.added) || 0,
+      ...(Number(w.used) > 0 ? { used: Number(w.used) } : null), ...(typeof w.pin === 'boolean' ? { pin: w.pin } : null), ...(w.hasPin === true ? { hasPin: true } : null), ...(w.back === true ? { back: true } : null), ...(w.unverified === true ? { unverified: true } : null) });
   }
   const at = (w) => WAY_KINDS.indexOf(w.kind);
   return out.sort((a, b) => at(a) - at(b));
@@ -303,7 +325,7 @@ export function canRemove(ways, id) {
 // The ways that may prove it is the person's safe before one of them changes: any that stays afterwards
 export const proofWays = (ways, removing) => (ways || []).filter((w) => w.id !== removing);
 // which one a sheet offers first
-export const firstWay = (ways) => (hasWay(ways, 'password') ? 'password' : hasWay(ways, 'key') ? 'key' : 'recovery');
+export const firstWay = (ways) => (hasWay(ways, 'both') ? 'both' : hasWay(ways, 'password') ? 'password' : hasWay(ways, 'key') ? 'key' : 'recovery');
 
 // ---- a new safe's form ----
 export const PASSWORD_MIN = 8;
@@ -345,14 +367,16 @@ export const rescueFolder = (dir, words, taken) => { for (let i = 1; ; i++) { co
 // Every code safenative.js's calls may answer with, and only these; each has its text (errorKey). An unknown one is
 // 'failed'. SILENT: the person's own Cancel, and an agent's refused input (docs/HANDS.md): nothing to say.
 export const ERRORS = Object.freeze(['unsure', 'wrong', 'other-key', 'pin', 'pin-needed', 'pin-unset', 'pin-locked', 'no-key', 'no-touch', 'key-unsupported', 'vault-locked', 'not-kept', 'busy',
-  'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'norescue', 'cloud', 'shared', 'share-unknown', 'last-way', 'mismatch', 'short', 'missing', 'unreadable', 'differs', 'failed']);
+  'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'norescue', 'cloud', 'shared', 'share-unknown', 'last-way', 'mismatch', 'short', 'missing', 'unreadable', 'differs', 'afar',
+  'other-answer', 'always-pin', 'no-pin-set', 'bring-key', 'full', 'change-gone', 'pin-replug', 'pin-short', 'same-key', 'other-way', 'no-recovery', 'unnoted', 'not-ready', 'failed']);
+// afar: how it opens and when it closes are changed only at this computer (safe.js CHANGES), never from a remote desktop
 export const SILENT = Object.freeze(['cancelled', 'refused']);
 export const errorCode = (code) => (ERRORS.includes(code) ? code : 'failed');
 // what a disk that fails left undone in a change that was answered as made (safenative.js `left`): 'data', 'old', 'unsure', or '' nothing.
 // Any other word is the worst one: it is never taken for a change that went well
-const LEFT = Object.freeze({ addWay: [], removeWay: ['data'], newRecovery: ['data', 'old'] });
+const LEFT = Object.freeze({ addWay: [], removeWay: ['data'], newRecovery: ['data', 'old'], finish: ['data', 'old'], undo: ['data'] });
 // the answer of a change that doesn't say what it must (the ways there are now, the new recovery key) isn't one: what was done isn't known, and it
 // is never taken for a change that went well
-export const answered = (call, r) => (call === 'addWay' || call === 'removeWay' ? waysOf(r?.ways).length > 0 : call === 'create' || call === 'newRecovery' ? isRecoveryCode(r?.recovery) : true);
+export const answered = (call, r) => (['addWay', 'removeWay', 'begin', 'step', 'finish', 'undo'].includes(call) ? waysOf(r?.ways).length > 0 && (call !== 'begin' || !!r.change) : call === 'create' || call === 'newRecovery' || call === 'renew' ? isRecoveryCode(r?.recovery) : true);
 export const leftOf = (call, left) => (left == null || left === '' ? '' : LEFT[call]?.includes(left) ? left : 'unsure');
 export const errorKey = (code) => (!code || SILENT.includes(code) ? null : code === 'last-way' ? 'safes.ways.last' : `safes.err.${errorCode(code)}`);

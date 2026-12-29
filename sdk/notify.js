@@ -3,6 +3,8 @@
 //   const id = notify({ app: 'backup', title: 'Backup done', body: '1234 files',
 //                       actions: [{ id: 'open', label: 'Open', run: () => wm.open('backup') }],
 //                       sound: true, sticky: false, timeout: 6000, whole: false })      whole: the banner shows a long body from the start
+//   notify({ …, ask: true, check: { label, on, onChange } })   a question of the desktop that runs out by itself (a safe about to close). It is always shown, also under Do Not Disturb, and
+//                       alone, not grouped; only its buttons answer it, and whoever asked takes it away. It isn't kept in the history: an old one can't be answered. check: a box above the buttons
 //   dismissNotification(id)
 //   updateNotification(id, { title, body, actions, defaultAction, progress, sticky }, { reshow })   a running job's notification
 //   useNotifications() → the banners on screen; notifyHistory (store) → this session's notifications
@@ -89,21 +91,25 @@ function fwNotifyBlocked(app) {
 
 const progressOf = (p) => (typeof p === 'number' && Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : null);
 
-export function notify({ app = '', title = '', body = '', actions = [], defaultAction = null, sound: withSound = true, sticky = false, timeout = 6000, onClose, label = '', icon = null, progress = null, whole = false } = {}) {
+const checkOf = (c) => (c && typeof c.onChange === 'function' ? { label: String(c.label || ''), on: !!c.on, onChange: c.onChange } : null);
+// the newest ones, and every question: it is waiting for its answer
+const fit = (l) => { let k = 0; return l.filter((x) => x.ask || k++ < MAX_SHOWN); };
+
+export function notify({ app = '', title = '', body = '', actions = [], defaultAction = null, sound: withSound = true, sticky = false, timeout = 6000, onClose, label = '', icon = null, progress = null, whole = false, ask = false, check = null } = {}) {
   app = String(app);
   const ap = appNotifyPrefs(app);
   remember(app);
-  if (!ap.allow || fwNotifyBlocked(app)) return 0;          // not delivered at all
+  if (!ask && (!ap.allow || fwNotifyBlocked(app))) return 0;          // not delivered at all
   const id = seq++;
   const n = { id, app, label: String(label), Icon: typeof icon === 'function' ? icon : null, title: String(title), body: String(body), actions: Array.isArray(actions) ? actions.slice(0, 3) : [],
     defaultAction: defaultAction && typeof defaultAction.run === 'function' ? defaultAction : null,
-    sticky: !!sticky || ap.style === 'alert', time: Date.now(), onClose, progress: progressOf(progress), timeout, whole: !!whole };
-  notifyHistory.set((l) => [{ id, app: n.app, label: n.label, Icon: n.Icon, title: n.title, body: n.body, time: n.time, actions: n.actions, defaultAction: n.defaultAction, progress: n.progress }, ...l].slice(0, HISTORY));
+    sticky: !!sticky || !!ask || ap.style === 'alert', ask: !!ask, check: checkOf(check), time: Date.now(), onClose, progress: progressOf(progress), timeout, whole: !!whole };
+  if (!ask) notifyHistory.set((l) => [{ id, app: n.app, label: n.label, Icon: n.Icon, title: n.title, body: n.body, time: n.time, actions: n.actions, defaultAction: n.defaultAction, progress: n.progress }, ...l].slice(0, HISTORY));
   // Do Not Disturb or "no banner": kept in the history only, without a sound
-  if (dndActive() || ap.style === 'none') return id;
-  notifications.set((l) => [n, ...l].slice(0, MAX_SHOWN));
+  if (!ask && (dndActive() || ap.style === 'none')) return id;
+  notifications.set((l) => fit([n, ...l]));
   const tone = toneOf(ap.sound);
-  if (withSound && tone) sound.play(tone);
+  if (withSound && tone && !(ask && dndActive())) sound.play(tone);
   // its time is up: the banner goes, the notification stays in the centre with its buttons ('expired', not 'closed')
   if (!n.sticky) timers.set(id, setTimeout(() => dismissNotification(id, 'expired'), Math.max(1500, timeout)));
   return id;
@@ -121,6 +127,7 @@ export function updateNotification(id, patch = {}, { reshow = false } = {}) {
     if ('body' in patch) o.body = String(patch.body ?? '');
     if ('actions' in patch) o.actions = Array.isArray(patch.actions) ? patch.actions.slice(0, 3) : [];
     if ('defaultAction' in patch) o.defaultAction = patch.defaultAction && typeof patch.defaultAction.run === 'function' ? patch.defaultAction : null;
+    if ('check' in patch) o.check = checkOf(patch.check);
     if ('progress' in patch) o.progress = progressOf(patch.progress);
     return o;
   };
@@ -129,14 +136,14 @@ export function updateNotification(id, patch = {}, { reshow = false } = {}) {
   let shown = notifications.get().find((x) => x.id === id);
   if (shown) {
     const n = fix(shown);
-    if ('sticky' in patch) n.sticky = !!patch.sticky || appNotifyPrefs(n.app).style === 'alert';
+    if ('sticky' in patch) n.sticky = !!patch.sticky || n.ask || appNotifyPrefs(n.app).style === 'alert';
     notifications.set((l) => l.map((x) => (x.id === id ? n : x)));
     shown = n;
   } else if (reshow && inHistory) {
     const ap = appNotifyPrefs(inHistory.app);
     if (dndActive() || ap.style === 'none') return false;
     shown = { ...fix(inHistory), sticky: !!patch.sticky || ap.style === 'alert', time: Date.now(), timeout: 6000 };
-    notifications.set((l) => [shown, ...l].slice(0, MAX_SHOWN));
+    notifications.set((l) => fit([shown, ...l]));
   } else return false;
   clearTimeout(timers.get(id));
   timers.delete(id);
@@ -177,7 +184,7 @@ export function openNotification(n, a = n?.defaultAction) {
 }
 
 function runAction(n, a) {
-  dismissNotification(n.id, a.id || 'action');
+  if (!n.ask) dismissNotification(n.id, a.id || 'action');
   try { a.run?.(); } catch (e) { console.error('notify:', e); }
 }
 
@@ -185,11 +192,11 @@ function Banner({ n, th }) {
   const [hover, setHover] = useState(false);
   const app = n.app ? getApp(n.app) : null;
   // a running job's first button is Cancel: a click on its message never presses it
-  const first = n.defaultAction || (n.progress == null ? n.actions[0] : null);
+  const first = n.ask ? null : n.defaultAction || (n.progress == null ? n.actions[0] : null);
   const running = n.progress != null;
   return h(View, {
     onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false),
-    onClick: () => (first ? runAction(n, first) : running ? null : dismissNotification(n.id)),
+    onClick: () => (first ? runAction(n, first) : running || n.ask ? null : dismissNotification(n.id)),
     style: { width: 340, padding: 12, gap: 8, borderRadius: 14, backgroundColor: th.windowBg, border: `1px solid ${th.separator}`,
       boxShadow: '0 10px 30px rgba(0,0,0,0.4)' },
   },
@@ -207,10 +214,14 @@ function Banner({ n, th }) {
       // the job's progress: a thin bar, filled from the start side of the line (a row follows the direction)
       running ? h(View, { style: { flexDirection: 'row', height: 4, marginTop: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: th.separator } },
         h(View, { style: { width: `${Math.max(2, Math.round(n.progress * 100))}%`, height: 4, borderRadius: 2, backgroundColor: th.accent } })) : null),
-    h(View, {
+    n.ask ? null : h(View, {
       onClick: (e) => { e.stopPropagation(); dismissNotification(n.id); },
       style: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: hover ? th.control : 'transparent' },
     }, h(Text, { style: { fontSize: 11, color: th.textDim } }, '×'))),
+  n.check ? h(View, { onClick: (e) => { e.stopPropagation(); n.check.onChange(!n.check.on); }, style: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingStart: 44 } },
+    h(View, { style: { width: 14, height: 14, flexShrink: 0, borderRadius: 4, alignItems: 'center', justifyContent: 'center', border: `1px solid ${n.check.on ? th.accent : th.textDim}`, backgroundColor: n.check.on ? th.accent : 'transparent' } },
+      n.check.on ? h(Text, { style: { fontSize: 10, fontWeight: 700, color: '#fff' } }, '✓') : null),
+    h(Text, { style: { flex: 1, fontSize: 12, color: th.text, textAlign: 'start' } }, n.check.label)) : null,
   // three buttons (Sentinela's) don't fit one row of the banner: they wrap whole instead of cutting a label ("It's…")
   n.actions.length ? h(View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' } },
     ...n.actions.map((a, i) => h(View, {
@@ -245,6 +256,7 @@ function grouped(list) {
   if (notifyPrefs().grouping === 'off') return list;
   const out = [], seen = new Map();
   for (const n of list) {
+    if (n.ask) { out.push({ ...n, more: 0 }); continue; }
     const k = n.app || n.label;
     if (seen.has(k)) { seen.get(k).more++; continue; }
     const g = { ...n, more: 0 };

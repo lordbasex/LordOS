@@ -517,6 +517,7 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
     imager: 'person-only: writes disks',
     installer: 'person-only, live system only: installs to the disk',
     passwords: 'never an agent\'s: the vault and the keyring',
+    'safe-settings': 'never an agent\'s: what opens a safe',
     'remote-desk': 'person-only: the credentials of other computers',
     store: 'person-only: installing and removing software',
     terminal: 'every control of its window is terminal risk (danger): at approve a click on its tabs, "+" or menus is refused as policy, never asked, so Alma could not follow "new tab"',
@@ -562,7 +563,7 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
     }
   }
   ok(declared >= 50 && withSkills >= 23, `the apps declare skills (${declared} in ${withSkills} apps)`);
-  for (const id of ['camera', 'studio', 'recorder', 'passwords']) ok(D.appNever(id) && D.appDeny(id) === 'never' && /^never an agent's/.test(NO_SKILLS[id]), `apps/${id}: no level opens it, for Alma either`);
+  for (const id of ['camera', 'studio', 'recorder', 'passwords', 'safe-settings']) ok(D.appNever(id) && D.appDeny(id) === 'never' && /^never an agent's/.test(NO_SKILLS[id]), `apps/${id}: no level opens it, for Alma either`);
   for (const id of Object.keys(NO_SKILLS)) ok(fs.existsSync(new URL(`apps/${id}/manifest.json`, root)), `the list of apps with no skills names a real app (${id})`);
   // an order that only names an app still gets no line, with every app's skills in (its name alone asks for nothing)
   const real = fs.readdirSync(new URL('apps', root)).map((id) => { try { return JSON.parse(fs.readFileSync(new URL(`apps/${id}/manifest.json`, root), 'utf8')); } catch (e) { return null; } }).filter((m) => m && m.skills);

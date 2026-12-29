@@ -5,18 +5,21 @@
 import { useEffect } from 'react';
 import { createStore, useStore } from './store.js';
 import { settings, useSettings } from './settings.js';
-import { notify, dismissNotification } from './notify.js';
+import { notify, dismissNotification, updateNotification } from './notify.js';
 import { t } from './i18n.js';
 import { refuseAgentInput } from './handsdeny.js';
+import { secretUsable } from './secretfield.jsx';
+import { onFileMoved } from './fileops.js';
+import { sectionOf } from './safesettingsmodel.js';
 import { windows, wm } from './windows.js';
 import * as fs from './fs.js';
 import { formatBytes } from './system.js';
-import { errorKey, GROWING_MS, GROWN_MS, spaceOf, worthOffering, spaceFrom, samePlaces, safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, leftOf, answered, isRecoveryCode, closingOf, leftOpenNotice, roomNotice, usersOf } from './safemodel.js';
+import { errorKey, GROWING_MS, GROWN_MS, spaceOf, worthOffering, spaceFrom, samePlaces, safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, leftOf, answered, fitLabel, isRecoveryCode, closingOf, leftOpenNotice, keyOutNext, keyOutNotice, roomNotice, usersOf } from './safemodel.js';
 import { addKind } from './filekinds.js';
 import { userDirs } from './fileparts.jsx';
 import { namesSafe } from './insafe.js';
 import { under } from './savesmodel.js';
-import { CALLS, ASKS, safeApi, safeAppApi, safesAvailable, safesGrow } from './safenative.js';
+import { CALLS, ASKS, safeApi, safeAppApi, safesAvailable, safesGrow, safeCan } from './safenative.js';
 
 if (safesAvailable()) addKind('safe', 'safe');        // Files' Kind column and groups; without safes it is any file
 
@@ -28,11 +31,15 @@ function mine() {
   return !agent;
 }
 export const safeRefusesAgent = () => !mine();
+// What opens a safe, and when it closes by itself, is changed only at this computer: not while somebody is at the remote desktop or an app shares the
+// session, nor without a keyboard of its own. The same answer as a secret field's. Opening, closing and using one aren't in the list
+export const CHANGES = Object.freeze(['addWay', 'removeWay', 'newRecovery', 'setClosing', 'begin', 'step', 'finish', 'undo', 'rename', 'tryWay', 'keep', 'forget', 'check', 'keyState', 'keyPin', 'renew', 'keepOpen']);
+export const safeChangeable = () => secretUsable();
 
-export { CALLS, ASKS, safesAvailable };
+export { CALLS, ASKS, safesAvailable, safesGrow, safeCan };
 
 export class SafeError extends Error {
-  constructor(code, by) { super(`safe: ${code}`); this.code = SILENT.includes(code) ? code : errorCode(code); this.by = usersOf(by); }
+  constructor(code, by, tries) { super(`safe: ${code}`); this.tries = Number(tries) || 0; this.code = SILENT.includes(code) ? code : errorCode(code); this.by = usersOf(by); }
 }
 
 // only handles go to the native: a number over 0 each, only the fields the call has
@@ -61,6 +68,10 @@ const move = (path, ev) => safesState.set((m) => {
   return out;
 });
 
+// a security key came or went (lord-server's word, from the kernel): fn(). → stop
+const keyWatchers = new Set();
+export const watchKeys = (fn) => { keyWatchers.add(fn); return () => keyWatchers.delete(fn); };
+
 const waiting = new Map();                            // id → { name, path, step, resolve, reject }
 globalThis.__lordSafe = (id, what, json) => {
   let data = {};
@@ -70,18 +81,21 @@ globalThis.__lordSafe = (id, what, json) => {
     if (what === 'done') {
       if (isRecoveryCode(data.recovery) && !unnoted.has(data.recovery) && (w || typeof data.path === 'string')) {
         if (w?.name === 'newRecovery' && ['', 'data'].includes(leftOf('newRecovery', data.left))) replacedKeys(w.path);
-        unnoted.set(data.recovery, { id, path: w?.path || data.path });
+        unnoted.set(data.recovery, { id, path: (w && w.name !== 'renew' && w.path) || data.path });
         if (!w) oweRecovery(data.path, { code: data.recovery, left: leftOf('newRecovery', data.left), mount: String(data.mount || '') });
       }
       if (data.one || (!w && data.left)) tellDisk(w?.path || data.path);
     } else if (what === 'error' && !w && data.code === 'unsure' && typeof data.path === 'string') notify({ app: 'files', title: safeName(data.path), body: t('safes.err.unsure') });
     if (!w) return;
     if (what === 'done') { waiting.delete(id); if (answered(w.name, data)) w.resolve(data); else w.reject(new SafeError('unsure')); }
-    else if (what === 'error') { waiting.delete(id); w.reject(new SafeError(data.code, data.by)); }
+    else if (what === 'error') { waiting.delete(id); w.reject(new SafeError(data.code, data.by, data.tries)); }
     else if (['insert', 'touch', 'work', 'progress'].includes(what)) w.step(what, data);
     return;
   }
+  if (what === 'keys') { for (const fn of [...keyWatchers]) fn(); return; }
+  if (what === 'keyout' || what === 'keyback') { followKey(what, data); return; }
   if (typeof data.path !== 'string') return;
+  if (what === 'closed' || what === 'left') followKey(what, { paths: [data.path] });
   if (what === 'opened') move(data.path, { type: 'opened', mount: data.mount });
   else if (what === 'closed') { tellRoom(what, data.path); move(data.path, { type: 'closed' }); endGrowing(data.path); if (data.why === 'gone') tellGone(data.path); }
   else if (what === 'left') tellLeft(data);
@@ -97,6 +111,43 @@ function tellLeft({ path, why, by }) {
   if (!kind) return;
   const app = usersOf(by).find((u) => u.app)?.app || t('safes.busy.someApp');
   notify({ app: 'files', title: t('safes.left.title', { name: safeName(path) }), body: [t('safes.left.body', { app }), kind === 'sleep' ? t('safes.left.sleep') : kind === 'gone' ? t('safes.left.gone') : ''].filter(Boolean).join(' ') });
+}
+
+// The security key that opened them was taken out, and they are set to ask: one notice, with the seconds that are left. lord-server counts them and closes, so a desktop that
+// ends in the middle changes nothing. Only the person at this computer answers it.
+let keyOut = {};                                      // path → until
+const asked = { id: 0, timer: null, always: false };
+function followKey(what, data) {
+  const next = keyOutNext(keyOut, what, data, Date.now());
+  if (!Object.keys(next).length && !Object.keys(keyOut).length) return;
+  keyOut = next;
+  drawKey();
+}
+function drawKey() {
+  const n = keyOutNotice(keyOut, Date.now());
+  if (!n) { clearInterval(asked.timer); dismissNotification(asked.id); Object.assign(asked, { id: 0, timer: null, always: false }); return; }
+  const many = n.paths.length > 1, x = many ? 'Many' : '', here = safeChangeable(), k = (name, o) => t(`safes.keyout.${name}`, o);
+  const card = {
+    title: k('title'), progress: n.share,
+    body: [many ? k('whichMany', { count: n.paths.length }) : k('which', { name: safeName(n.paths[0]) }), k(`left${x}`, { n: n.left }), here ? '' : k('afar')].filter(Boolean).join('\n'),
+    check: here ? { label: k(`always${x}`), on: asked.always, onChange: (on) => { if (mine()) { asked.always = on; drawKey(); } } } : null,
+    actions: here ? [{ id: 'stay', label: k(`stay${x}`), run: () => answerKey(true) }, { id: 'close', label: k(`close${x}`), primary: true, run: () => answerKey(false) }] : [],
+  };
+  if (asked.id) updateNotification(asked.id, card); else asked.id = notify({ app: 'files', ask: true, ...card });
+  if (!asked.timer) asked.timer = setInterval(drawKey, 1000);
+}
+function answerKey(stay) {
+  if (!mine()) return;
+  if (!safeChangeable()) { drawKey(); return; }
+  const failed = (path, code = 'failed') => { if (errorKey(code)) notify({ app: 'files', title: safeName(path), body: t(errorKey(code)) }); };
+  const paths = Object.keys(keyOut), always = asked.always, done = [];
+  for (const path of paths) {
+    const rule = always ? safes.info(path).then((i) => safes.setClosing(path, { ...i.closing, key: stay ? 'stay' : 'close' }), () => false).then((ok) => { if (!ok) failed(path); }) : Promise.resolve();
+    if (!stay) rule.then(() => safes.close(path)).catch((e) => { if (e.code === 'busy') tellLeft({ path, why: 'key', by: e.by }); else failed(path, e.code); });
+    else if (!safes.keepOpen(path)) { failed(path); continue; }
+    done.push(path);
+  }
+  followKey('answered', { paths: done });
 }
 
 // It closed by itself because its disk was pulled out: said, or a file may be thought to be in an open safe. lord-server closes it once, so once
@@ -177,9 +228,11 @@ function ask(name, path, { args, fields, step } = {}) {
     const a = safeApi();
     if (!a) { reject(new SafeError('failed')); return; }
     if (!mine()) { reject(new SafeError('refused')); return; }
+    if (typeof a[name] !== 'function') { reject(new SafeError('failed')); return; }
+    if (CHANGES.includes(name) && !safeChangeable()) { reject(new SafeError('afar')); return; }
     try {
       const c = CALLS[name];
-      const list = [path, ...(c.json ? [membersOf(name, args)] : []), ...(c.fields ? [secretsOf(name, fields)] : [])];
+      const list = [...(c.path ? [path] : []), ...(c.json ? [membersOf(name, args)] : []), ...(c.fields ? [secretsOf(name, fields)] : [])];
       id = Number(a[name](...list)) || 0;
     } catch (e) { reject(e instanceof TypeError ? e : new SafeError('failed')); return; }
     if (!(id > 0)) { reject(new SafeError('failed')); return; }
@@ -193,6 +246,9 @@ function ask(name, path, { args, fields, step } = {}) {
 // keep .cancel() on what a then() makes
 const chain = (p, ok, bad) => { const q = p.then(ok, bad); q.cancel = p.cancel; q.discard = p.discard; return q; };
 
+const idsOf = (l) => (Array.isArray(l) ? l.filter((x) => typeof x === 'string' || typeof x === 'number') : []);
+const codes = new Map();                              // a change → the recovery key it made
+
 export const safes = {
   available: safesAvailable,
   // what lord-server says is open (once, when Files starts): the states after that come by themselves
@@ -203,7 +259,7 @@ export const safes = {
     for (const p of Object.keys(safesState.get())) if (safesState.get()[p].state === 'open' && !open.has(p)) move(p, { type: 'closed' });
     for (const [p, x] of open) if (!safesState.get()[p]) move(p, { type: 'opened', mount: x.mount });
   },
-  info: (path) => chain(ask('info', path), (r) => ({ size: Number(r.size) || 0, used: Number(r.used) || 0, kept: !!r.kept, ways: waysOf(r.ways), closing: closingOf(r.closing) })),
+  info: (path) => chain(ask('info', path), (r) => ({ size: Number(r.size) || 0, used: Number(r.used) || 0, kept: !!r.kept, opened: r.opened ?? '', recoveryChecked: Number(r.recoveryChecked) || 0, checked: Number(r.checked) || 0, neededBoth: r.neededBoth === true, ways: waysOf(r.ways), closing: closingOf(r.closing) })),
   create: (path, args, fields, step) => chain(ask('create', path, { args, fields, step }), (r) => {
     move(path, { type: 'opened', mount: r.mount });
     rememberSafe(path);
@@ -241,6 +297,34 @@ export const safes = {
   addWay: (path, args, fields, step) => chain(ask('addWay', path, { args, fields, step }), (r) => ({ ways: waysOf(r.ways), left: leftOf('addWay', r.left) })),
   removeWay: (path, args, fields, step) => chain(ask('removeWay', path, { args, fields, step }), (r) => ({ ways: waysOf(r.ways), left: leftOf('removeWay', r.left) })),
   newRecovery: (path, args, fields, step) => chain(ask('newRecovery', path, { args, fields, step }), (r) => ({ recovery: String(r.recovery || ''), left: leftOf('newRecovery', r.left) })),
+  // ---- one change of how it opens, confirmed once (safesettingsmodel.js guidedSteps) ----
+  begin: (path, args, fields, step) => chain(ask('begin', path, { args, fields, step }), (r) => ({ change: r.change, ways: waysOf(r.ways), goes: idsOf(r.goes), bring: idsOf(r.bring), before: idsOf(r.before), until: Number(r.until) || 0 })),
+  step: (path, args, fields, step) => chain(ask('step', path, { args, fields, step }), (r) => {
+    // the answer to a new recovery key without the key: it may be in the file, and nobody saw it
+    if (args.kind === 'recovery' && !isRecoveryCode(r.recovery)) throw new SafeError('unsure');
+    if (r.recovery) codes.set(args.change, r.recovery);
+    return { ways: waysOf(r.ways), made: idsOf(r.made), bring: idsOf(r.bring), recovery: String(r.recovery || ''), noPin: r.noPin === true, left: leftOf('step', r.left) };
+  }),
+  finish: (path, args, fields, step) => chain(ask('finish', path, { args, fields, step }), (r) => { codes.delete(args.change); return { ways: waysOf(r.ways), kept: r.kept, left: leftOf('finish', r.left) }; }),
+  // → { ways, back }: back, the change had made a new recovery key, which opens nothing now: the one from before is the good one
+  undo: (path, change) => chain(ask('undo', path, { args: { change } }), (r) => {
+    const code = codes.get(change) || '';
+    codes.delete(change);
+    if (code) forgetKey(code);
+    return { ways: waysOf(r.ways), back: r.recovery === 'before' || (!!code && r.recovery !== 'same'), left: leftOf('undo', r.left) };
+  }),
+  rename: (path, id, label) => { if (!mine() || !safeChangeable() || !safeCan('rename')) return false; try { return !!safeApi().rename(path, membersOf('rename', { id, label: fitLabel(label) })); } catch (e) { return false; } },
+  tryWay: (path, args, fields, step) => ask('tryWay', path, { args, fields, step }),
+  keep: (path, args, fields, step) => ask('keep', path, { args, fields, step }),
+  forget: (path) => ask('forget', path),
+  check: (path, args, fields, step) => chain(ask('check', path, { args, fields, step }), (r) => ({ ok: r.ok === true, header: r.header === 'one' ? 'one' : 'both' })),
+  // what is plugged in, as securitykeymodel.js keyAt reads it. It doesn't wait for a key, touch it or spend a try
+  keyState: () => ask('keyState', ''),
+  keyPin: (fields, step) => ask('keyPin', '', { fields, step }),
+  renew: (path, args, fields, step) => chain(ask('renew', path, { args, fields, step }), (r) => {
+    rememberSafe(String(r.path || ''));
+    return { path: String(r.path || ''), recovery: String(r.recovery || ''), files: Number(r.files) || 0 };
+  }),
   // a smaller copy beside it, compared; this one stays closed and as it is. to: the new file. step(what, data): also 'progress'
   shrink: (path, args, fields, step) => chain(ask('shrink', path, { args, fields, step }), (r) => {
     rememberSafe(String(r.path || ''));
@@ -251,7 +335,8 @@ export const safes = {
   // what came out of a damaged one stays, not encrypted, until the person says what to do with it: deleted, or theirs from now on
   dropRescued: (path) => ask('dropRescued', path),
   keepRescued: (path) => { if (mine()) { saidRescued.delete(path); try { safeApi()?.keepRescued(path); } catch (e) { /* it is told again */ } } },
-  setClosing: (path, options) => { if (!mine()) return false; try { return !!safeApi()?.setClosing(path, membersOf('setClosing', closingOf(options))); } catch (e) { return false; } },
+  keepOpen: (path) => { if (!mine() || !safeChangeable() || !safeCan('keepOpen')) return false; try { return !!safeApi().keepOpen(path); } catch (e) { return false; } },
+  setClosing: (path, options) => { if (!mine() || !safeChangeable()) return false; try { return !!safeApi()?.setClosing(path, membersOf('setClosing', closingOf(options))); } catch (e) { return false; } },
 };
 export const useSafes = () => useStore(safesState);
 
@@ -314,7 +399,21 @@ const setKnown = (known) => { if (JSON.stringify(known) !== JSON.stringify(known
 export const rememberSafe = (path) => setKnown(knownWith(knownSafes(), path));
 export const forgetSafe = (path) => setKnown(knownWithout(knownSafes(), path));
 export const forgetSafes = () => setKnown(knownSafes().filter((p) => safesState.get()[p]));
-export const safeMoved = (from, to) => { if (safesAvailable()) setKnown(knownMoved(knownSafes(), from, to)); };
+export const safeMoves = createStore(null);          // { from, to }: the last one, for a window that shows that safe
+export const safeMoved = (from, to) => { if (!safesAvailable()) return; setKnown(knownMoved(knownSafes(), from, to)); if (from !== to) safeMoves.set({ from, to }); };
+
+// ---- its settings (docs/SAFE-SETTINGS.md): a window of its own for each safe, apps/safe-settings ----
+export const SETTINGS_APP = 'safe-settings';
+const settingsOf = new Map();                         // window id → the safe it shows now: its file may have been renamed since it opened
+export const settingsShows = (win, path) => { if (path) settingsOf.set(win, path); else settingsOf.delete(win); };
+let opened = 0;
+export function openSafeSettings(path, section = 'ways') {
+  if (!safesAvailable() || typeof path !== 'string' || !path || !mine()) return false;
+  const args = { path, section: sectionOf(section) };
+  const at = (windows.get() || []).find((w) => w.app === SETTINGS_APP && settingsOf.get(w.id) === path);
+  // (the name of a window isn't the safe's: windows are listed in places that don't hide what a safe is called)
+  return !!wm.open(SETTINGS_APP, { instance: at ? at.id.slice(SETTINGS_APP.length + 1) : `s${++opened}`, args });
+}
 
 // ---- the list, for Passwords ----
 const isFile = (p) => { try { return !fs.stat(p).dir; } catch (e) { return false; } };
@@ -345,6 +444,7 @@ export function startSafes() {                        // startShell, once
   if (watching || !safesAvailable()) return;
   watching = true;
   safes.refresh();
+  onFileMoved(safeMoved);                             // moved by anybody: a drag, a paste, its settings
   tellRescued();
   publish();
   safesState.subscribe(publish);
@@ -390,6 +490,12 @@ function replacedKeys(path) {
   const now = safeAsked.get();
   if (now?.kind === 'recovery' && now.path === path) safeAsked.set(null);
 }
+// a change that made one was undone: that one opens nothing
+function forgetKey(code) {
+  unnoted.delete(code);
+  for (let i = owed.length; i-- > 0;) if (owed[i].code === code) owed.splice(i, 1);
+  if (safeAsked.get()?.kind === 'recovery' && safeAsked.get().code === code) safeAsked.set(null);
+}
 const showOwed = () => { if (owed.length && !safeAsked.get()) safeAsked.set({ kind: 'recovery', ...owed.shift() }); };
 safeAsked.subscribe(showOwed);
 export function oweRecovery(path, { code, left = '', mount = '' }) {
@@ -410,6 +516,7 @@ function askDesktop(kind, path) {
   if (safeAsked.get()) return false;                    // one at a time: the sheet on screen is answered first
   if (kind === 'new') { safeAsked.set({ kind, dir: newDir() }); return true; }
   if (!rowsNow().some((r) => r.path === path)) return false;
+  if (kind === 'ways' || kind === 'closing') return openSafeSettings(path, kind);
   safeAsked.set({ kind, path });
   return true;
 }

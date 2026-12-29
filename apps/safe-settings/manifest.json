@@ -1,0 +1,18 @@
+{
+  "id": "safe-settings",
+  "version": "0.8.10",
+  "name": "Safe Settings",
+  "description": "One safe: how it opens, when it closes, its file and its copies",
+  "size": [
+    920,
+    680
+  ],
+  "minSize": [
+    480,
+    360
+  ],
+  "dock": false,
+  "permissions": [],
+  "category": "System",
+  "hidden": true
+}

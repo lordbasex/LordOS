@@ -138,6 +138,7 @@ none of it shows.
 | The rules: names, places, sizes, states, the sidebar's list, 4.3, ways to open, errors | `sdk/safemodel.js` (`tests/safe_model_test.mjs`) |
 | **The native calls**: names, arguments, answers, error codes | `sdk/safenative.js` (`sdk/safe.js` asks and keeps what is open) |
 | The sheets | `sdk/safesheets.jsx`; Files draws them over its window |
+| How it opens, when it closes, its file and its copies | the window *Safe Settings*, `apps/safe-settings` ([SAFE-SETTINGS.md](SAFE-SETTINGS.md)): from the menu of a safe, the **i** in Files' status bar and Passwords |
 | Passwords → Safes | `apps/passwords/Safes.jsx`: it lists and asks; the **desktop** draws the sheet (`SafePrompt`) |
 | The two tests' stand-in, which encrypts nothing | `server/tests/safes_scene/standin.js`; no build has it |
 | Checks and pictures | `tests/safes_files_scene.mjs`; `tests/app_scene_headless.sh safes_scene` |

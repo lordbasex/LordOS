@@ -37,5 +37,6 @@
   "terminal": "Terminal",
   "databases": "Bases de dades",
   "studio": "LordOS Studio",
-  "androidstart": "Apps d'Android"
+  "androidstart": "Apps d'Android",
+  "safe-settings": "Configuració de la caixa forta"
 }

@@ -37,5 +37,6 @@
   "terminal": "Terminal",
   "databases": "Datenbanken",
   "studio": "LordOS Studio",
-  "androidstart": "Android-Apps"
+  "androidstart": "Android-Apps",
+  "safe-settings": "Tresor-Einstellungen"
 }
