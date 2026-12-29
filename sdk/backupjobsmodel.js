@@ -14,7 +14,7 @@
 //
 // Texts are not made here: a text is { key, vars }, and a var may be a text too, { error: a code }, { at: seconds },
 // { pct } or { days }. backup.js (backupSay) puts them into words.
-import { backupItemState, backupMenu, phaseOf, wasStopped, placesLeft, asksPlace, isShort } from './backupstatusmodel.js';
+import { backupItemState, backupMenu, phaseOf, wasStopped, placesLeft, asksPlace, isShort, madeAt } from './backupstatusmodel.js';
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -106,10 +106,10 @@ function destLine(d, st, names, now, lateSince) {
   if (d.state === 'nosource') return { tone: 'warn', text: { key: 'backup.line.nosource' } };
   if (d.available == null) return { tone: 'none', text: say('checking') };
   if (d.check && d.check.state === 'done' && num(d.check.clear) + num(d.check.empty) > 0) return { tone: 'warn', text: say('unprotected') };
-  const left = placesLeft(d);
-  if (!when && !(left.length && last.ok === 1)) return { tone: 'none', text: say('never') };
+  const left = placesLeft(d), made = madeAt(d);
+  if (!when && !(left.length && made)) return { tone: 'none', text: say('never') };
   // which one it is, Backups says: the item by the clock is seen by whoever looks at the screen, or shares it
-  if (left.length && last.ok === 1) return { tone: 'warn', text: { key: 'backup.line.partial', vars: { when: { at: num(last.when) } } } };
+  if (left.length && made) return { tone: 'warn', text: { key: 'backup.line.partial', vars: { when: { at: made } } } };
   const missing = list(last.missing);
   if (last.ok === 1 && num(last.errors) > 0) return { tone: 'warn', text: say('someFiles', { count: last.errors, when: { at: when } }) };
   if (last.ok === 1 && missing.length) return { tone: 'warn', text: missing.length === 1 ? say('missingOne', { name: missing[0], when: { at: when } }) : say('missingMany', { count: missing.length, when: { at: when } }) };

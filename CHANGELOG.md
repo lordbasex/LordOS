@@ -168,7 +168,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
       choose it, nor add folders of other disks to a job.
     - `lordos-backup now --wait` says by its name each folder that wasn't copied.
     - The window says which folder wasn't copied, why and which copy of it there is, and asks when one is empty. The item by the clock and the
-      notices never say its name, for others may see the screen, and never call an incomplete backup complete.
+      notices never say its name, for others may see the screen, and never call an incomplete backup complete. It goes on saying it after signing in again.
+    - Restore has two choices at the top when the backup has something of other disks: the home folder, and what is from other disks.
   - **A destination on a disk that the system opens by itself** (`/mnt`, `/srv`), in a folder of the person's. LordOS makes only `LordOS-Backups` there, and `lord.fs`, the apps
     and the command get no more access to that disk. It is known by the disk: with the disk away, nothing is written in the empty folder that it leaves, and it is
     found if it is mounted elsewhere.

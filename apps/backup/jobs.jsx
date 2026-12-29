@@ -3,7 +3,7 @@
 // model.js destView.
 import { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Button, Dropdown, MenuButton, ProgressBar, LockGlyph, useTheme, backup, formatBytes, formatDate, formatNumber, t as tr } from '@lordos/sdk';
-import { destView, isCopying, phaseOf, onlyRestores, statusOf, jobRisk, openSafes, wrongFiles, needsSetup, asksPlain, foundAt, foundFirst, dropJob, takesNoMore, isPlace, relOf, placeName, placesLeft, placeTrouble, addPlace, putJob, jobOf, LIMITS } from './model.js';
+import { destView, isCopying, phaseOf, madeAt, onlyRestores, statusOf, jobRisk, openSafes, wrongFiles, needsSetup, asksPlain, foundAt, foundFirst, dropJob, takesNoMore, isPlace, relOf, placeName, placesLeft, placeTrouble, addPlace, putJob, jobOf, LIMITS } from './model.js';
 import * as K from './keysmodel.js';
 import { modeLine } from './keys.jsx';
 import {
@@ -81,7 +81,7 @@ function DestCard({ job, c, st, vols, home, onSheet, onAsk, act }) {
   const vol = vols.find((x) => c.path === x.path || c.path.startsWith(`${x.path}/`));
   const name = destTitle(job, c, vols, home), last = d?.last, bad = wrongFiles(d?.check), stopping = phaseOf(d) === 'stopping',
     going = d && ((['running', 'paused'].includes(d.state) && !!d.progress) || stopping);
-  const less = last?.ok === 1 && last.when > (d.lastOk || 0) && placesLeft(d, job).length > 0;       // the last one lacks something that isn't there now
+  const made = madeAt(d), less = made > (d?.lastOk || 0) && placesLeft(d, job).length > 0;       // the last one lacks something that isn't there now
   const kind = vol?.external ? tr('backup.card.external') : '';
   const room = d?.available && d.total > 0 ? tr('backup.card.free', { free: formatBytes(d.free) }) : '';
   const notes = [];
@@ -101,8 +101,8 @@ function DestCard({ job, c, st, vols, home, onSheet, onAsk, act }) {
   if (v.key === 'nosource') add('warn', tr('backup.card.nosource'));
   if (v.key === 'late') add('warn', tr('backup.card.late'));
   if (d?.sameDisk) add('warn', tr('backup.card.sameDisk'));
+  if (!going && (last?.when || made)) for (const p of placesLeft(d, job)) add('warn', placeNote(p));
   if (last?.when && !going) {
-    for (const p of placesLeft(d, job)) add('warn', placeNote(p));
     for (const m of last.machinesStarted || []) add('warn', tr('backup.place.machine', { name: apart(m) }));
     if ((last.missing || []).length) add('warn', tr('backup.card.missing', { list: listOf(last.missing.map((m) => apart(relName(m, job.sources)))) }));
     const unread = last.errors - (last.machinesStarted || []).length;       // (each of them is one of the errors, and has said why)
@@ -139,7 +139,7 @@ function DestCard({ job, c, st, vols, home, onSheet, onAsk, act }) {
       {going ? (
         <Now d={d} v={v} />
       ) : null}
-      {less ? <Field name={tr('backup.card.last')}>{tr('backup.card.incomplete', { when: cap(when(last.when)) })}</Field> : null}
+      {less ? <Field name={tr('backup.card.last')}>{tr('backup.card.incomplete', { when: cap(when(made)) })}</Field> : null}
       {d ? <Field name={tr(less ? 'backup.card.lastFull' : 'backup.card.last')}>{d.lastOk ? cap(when(d.lastOk)) + (last?.ok && last.when === d.lastOk ? ` · ${tr('backup.card.new', { size: formatBytes(last.bytes) })}` : '') : tr('backup.card.noneYet')}</Field> : null}
       {d?.next > nowSec() && c.interval !== 'manual' && !going && !st.off ? <Field name={tr('backup.card.next')}>{cap(when(d.next))}</Field> : null}
       {d?.count > 0 ? <Field name={tr('backup.card.versions')}>{d.oldest ? tr('backup.card.since', { count: formatNumber(d.count, 0), when: formatDate(new Date(d.oldest * 1000), 'short') }) : formatNumber(d.count, 0)}</Field> : null}

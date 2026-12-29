@@ -59,6 +59,8 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, onPick, onBeside, icon 
   const [rel, setRel] = useState('');
   const [items, setItems] = useState([]);
   const [places, setPlaces] = useState([]);                   // the backup's folders of other disks: { n, name, path, state, copied, away }
+  // the top of a backup that has both: the home folder, or those (below a whole home nobody would find them)
+  const [part, setPart] = useState('home');
   // the rows picked, as in Files: a click picks one, Shift a range from the last one, Ctrl (or ⌘) adds or takes out (#231)
   const [pick, setPick] = useState(NO_SELECTION);
   const [replace, setReplace] = useState(false);
@@ -125,7 +127,10 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, onPick, onBeside, icon 
     return <EmptyState icon={icon} title={tr(gone || 'backup.emptyTitle')} hint={gone ? '' : tr('backup.restore.empty')} />;
   }
   const whenSel = when(snaps.find((s) => s.id === sel)?.time);
-  const keys = items.map((it) => it.name);
+  const both = !rel && !shut && items.some((it) => it.place) && items.some((it) => !it.place), away = both && part === 'outside';
+  const rows = both ? items.filter((it) => !!it.place === away) : items;
+  const show = (p, r = '') => { setPart(p); setRel(r); setPick(NO_SELECTION); };
+  const keys = rows.map((it) => it.name);
   const full = c.include ? job.dests.find((x) => !x.include && !x.pending) : null;
   const restoreLabel = picked.length > 1 ? tr('backup.restoreSelected', { count: Math.min(picked.length, MAX_RESTORE) })
     : picked.length ? tr('backup.restoreItem', { name: apart(label(items.find((x) => x.name === picked[0]) || { name: picked[0] })) }) : rel ? tr('backup.restoreFolder') : tr('backup.restorePick');
@@ -155,8 +160,8 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, onPick, onBeside, icon 
           <Row style={{ gap: 8, minHeight: 28 }}>
             {side.narrow ? <SidebarToggle shown={side.shown} onClick={side.toggle} /> : null}
             <Row style={{ flex: 1, minWidth: 0, gap: 5, overflow: 'hidden' }}>
-              <View onClick={() => setRel('')}><Text style={{ fontSize: 13, fontWeight: 600, color: rel ? th.accent : th.text, whiteSpace: 'nowrap' }}>{tr('backup.home')}</Text></View>
-              {top ? <Text style={{ fontSize: 13, color: th.textDim, whiteSpace: 'nowrap' }}>· {tr('backup.restore.outside')}</Text> : null}
+              {both ? <Segmented appearance="neutral" value={part} onChange={(v) => show(v)} options={[['home', tr('backup.home')], ['outside', `${tr('backup.restore.outside')} (${formatNumber(items.filter((it) => it.place).length, 0)})`]]} />
+                : <View onClick={() => show(top ? 'outside' : 'home')}><Text style={{ fontSize: 13, fontWeight: 600, color: rel ? th.accent : th.text, whiteSpace: 'nowrap' }}>{tr(top ? 'backup.restore.outside' : 'backup.home')}</Text></View>}
               {crumbs.map((n, i) => (top && i === 0 ? null :
                 <Row key={i} style={{ gap: 5 }}>
                   <Text style={{ fontSize: 13, color: th.textDim }}>{direction() === 'rtl' ? '‹' : '›'}</Text>
@@ -178,9 +183,9 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, onPick, onBeside, icon 
           <View style={{ flex: 1, minHeight: 0, borderRadius: th.groupRadius, overflow: 'hidden', border: line, marginBottom: 12 }}>
             <ScrollView resetKey={`${sel}|${rel}`} style={{ flex: 1 }}>
               <View>
-                {(shut ? [] : items).map((it, i) => {
+                {(shut ? [] : rows).map((it, i) => {
                   const on = picked.includes(it.name), dimFg = on ? 'rgba(255,255,255,0.85)' : th.textDim;
-                  const first = it.place && !items[i - 1]?.place;
+                  const first = it.place && !both && !rows[i - 1]?.place;
                   return [first ? <View key="places" style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6 }}><Caption>{tr('backup.restore.outside')}</Caption></View> : null,
                     <View key={it.name} onClick={(e) => setPick(clickSelect(pick, keys, it.name, { shift: !!e?.shift, toggle: !!(e?.ctrl || e?.meta), multiple: true }))}
                       onDoubleClick={() => it.dir && setRel(join(rel, it.name))}

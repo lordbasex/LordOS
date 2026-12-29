@@ -237,4 +237,24 @@ tell(status);
 await flush();
 check('a result of another destination is not shown here', !shown(failedLine('Invalid path')) && !shown(failedLine('backup.badPath')));
 check('every call said which job and destination', asks.length > 5 && asks.every((a) => a && a.job === AT.job && a.dest === AT.dest), JSON.stringify(asks.find((a) => !a || a.dest !== AT.dest)));
+
+// what was on other disks: two choices at the top, the home first, and only when the backup has any
+const D = (name) => ({ name, dir: true, size: 0, mtime: 1 }), place = (n, name, more) => ({ ...D(`.lordos-places/${n}`), place: { n, name, path: `/srv/${name}`, state: 'copied', copied: 1763900000, away: false, ...more } });
+const others = `${backupEn['restore.outside']} (2)`;
+check('without any, nothing is chosen', ![...texts].some(([id, x]) => inTree(id) && String(x).startsWith(backupEn['restore.outside'])));
+const again = async (l) => { lord.backup.ls = (id, rel) => (rel ? [D('inside')] : l); status = { ...status, restore: {}, reads: (status.reads || 0) + 1 }; await page('tabJobs'); tell(status); await flush(); await page('tabRestore'); };
+await again([D('Soft'), place(41870001, 'Code'), place(41870002, 'Plans', { state: 'kept', copied: 1763500000, away: true })]);
+check('first, the home', shown('Soft') && shown(others) && !shown('Code') && !shown('Plans'), [...texts].filter(([id]) => inTree(id)).map(([, x]) => x).join(' | ').slice(-600));
+await clickText(others, () => shown('Code'));
+check('then those, and nothing of the home', shown('Code') && shown('Plans') && !shown('Soft'));
+check('one that is of another day says so', [...texts].some(([id, x]) => inTree(id) && String(x).includes(backupEn['restore.placeKept'].split('{when}')[0]) && !String(x).includes('{')));
+restored.length = 0;
+const only = backupEn.restoreItem.replace('{name}', 'Code'), bare = (x) => String(x).replace(/[\u2068\u2069]/g, ''), named = (s) => [...texts].filter(([id, x]) => bare(x) === s && inTree(id)).map(([id]) => id)[0];
+await click(parents.get(nodes('Code')[0]));
+for (let n = named(only), i = 0; n && i < 5 && !restored.length; i++, n = parents.get(n)) await click(n);
+check('one of them is restored', JSON.stringify(restored) === '[["s1",".lordos-places/41870001",false]]' || JSON.stringify(restored) === '[["s1",[".lordos-places/41870001"],false]]', JSON.stringify(restored));
+await clickText(backupEn.home, () => shown('Soft'));
+check('and back to the home, with nothing picked', shown('Soft') && !shown('Code') && shown(backupEn.restorePick));
+await again([place(41870001, 'Code'), place(41870002, 'Plans')]);
+check('a backup with nothing of the home shows them at once', shown('Code') && shown('Plans') && !shown(others));
 process.exit(0);

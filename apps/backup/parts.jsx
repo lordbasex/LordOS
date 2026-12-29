@@ -5,7 +5,7 @@ import {
   weekdayName, direction, backup, spacing, typeScale, fs, disks,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { choicesOf, madeBy, placeOf, baseName, lastDays, onHomeDisk, sameItem, isBefore, placeOfRel, placeIn, placeName } from './model.js';
+import { choicesOf, madeBy, placeOf, baseName, lastDays, onHomeDisk, sameItem, isBefore, placeOfRel, placeIn, placeName, madeAt } from './model.js';
 
 // ---- words ----
 export const RED = '#e5534b';
@@ -70,7 +70,7 @@ export function lineOf(v, d) {
   if (v.key === 'copying' || ((v.key === 'paused' || v.key === 'battery') && v.pct !== null)) return tr(`backup.line.${v.key}`) + (v.pct === null ? '' : `, ${formatNumber(v.pct, 0)} %`);
   if (v.key === 'stopped' && d.next > nowSec()) return tr('backup.line.stoppedNext', { when: when(d.next) });
   if (v.key === 'away' && v.days) return tr('backup.line.awayDays', { count: formatNumber(v.days, 0), plural: v.days });
-  if (v.key === 'ok' || v.key === 'late' || v.key === 'partial') return tr(`backup.line.${v.key}`, { when: when(v.key === 'partial' ? d.last.when : d.lastOk) });
+  if (v.key === 'ok' || v.key === 'late' || v.key === 'partial') return tr(`backup.line.${v.key}`, { when: when(v.key === 'partial' ? d.last?.when || madeAt(d) : d.lastOk) });
   return tr(`backup.line.${v.key}`);
 }
 

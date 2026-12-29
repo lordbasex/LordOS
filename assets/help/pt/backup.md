@@ -62,6 +62,7 @@ novo, crie uma tarefa, adicione esse disco como destino e faça o mesmo.
 Em **Restaurar** escolha a tarefa, o destino e a data, e navegue como no Arquivos. Você pode **restaurar** um arquivo, uma pasta, vários
 de uma vez ou **tudo**. Se o arquivo já existir, os dois são mantidos (com “(restaurado)” no nome), a
 menos que você escolha substituir. Um cofre aberto nunca é substituído: o restaurado fica ao lado.
+Se a cópia também tem pastas de outros discos, elas ficam no topo, em **De outros discos**.
 
 Se nesse destino você escolheu guardar só algumas coisas, o app diz: o que não está ali pode estar em outro.
 

@@ -440,6 +440,10 @@ def t_window():
         json.dump({"version": 1, "apps": {"screenshots": {"screen": {"state": "allow", "when": 1}}}}, f)
     sh("chown %s: %s/.config/lordos/*.json" % (USER, HOME))
     photos.umount(20)
+    start()
+    s = js("return run({ job: '00000000', dest: '%s' })" % state["d"])
+    ok(place(s, state["photos"]).get("why") == "away", "one is away: %s" % s)
+    stop()
     start(window=True)
     def see(what, *texts):
         for t in texts:
@@ -447,12 +451,16 @@ def t_window():
         r = js("return W.shot('%s')" % what)
         ok(r is True, "a picture of %s: %s" % (what, r))
     ok(js("return W.open()") is True, "the window opens")
-    see("page", "'backup.job.personal'")
+    see("again", "'backup.job.personal'", "'backup.place.away', { name: 'photos' }")          # signed in again, and nothing was copied since
     s = js("return run({ job: '00000000', dest: '%s' })" % state["d"])
     ok(place(s, state["photos"]).get("why") == "away", "one is away: %s" % s)
     see("away", "'backup.place.away', { name: 'photos' }")
     js("await W.click(W.t('backup.tabRestore'), 0); await nap(1500); return 1")
     see("restore", "'backup.restore.outside'")
+    ok(js("return W.all().includes('Documents') && !W.all().includes('photos')") is True, "first, the home: %s" % js("return W.all().join(' | ')"))
+    js("await W.click(W.t('backup.restore.outside') + ' (3)', 'new'); return 1")
+    see("others", "'backup.restore.placeOf', { path: '/srv/photos' }")
+    ok(js("return !W.all().includes('Documents')") is True, "and only those")
     js("await W.click('photos', 'new'); await W.click(W.t('backup.restoreItem', { name: 'photos' })); return 1")
     see("nowhere", "'backup.restore.awayTitle', { name: 'photos' }")
     js("await W.click(W.t('backup.restore.awayOk'), 'new'); await nap(800); return 1")

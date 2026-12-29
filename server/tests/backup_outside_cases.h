@@ -487,11 +487,13 @@ static void c_kept(void) {
 }
 static void c_kept_again(void) {
     in[1] = -1;
+    later(86400);           /* (the clock of the session before went on by itself) */
     set_mode(0, OUT);
     start();
     char d[BKJ_ID];
     snprintf(d, sizeof d, "%s", id_of(0, 0));
     CHECK(SAYS(d, "\"available\":false", 5) && says(d, "\"state\":\"kept\",\"why\":\"away\"") && says(d, "\"state\":\"copied\""), "with the destination away too: %s", about(d));
+    CHECK(num_of(d, "made") > num_of(d, "lastOk") && says(d, "\"last\":{\"when\":0"), "when the last one was made is known, and that it isn't a whole one: %s", about(d));
     sh("rm '%s/.local/state/lordos/backup-state.json'", H);
 }
 static void c_kept_lost(void) {
@@ -533,7 +535,45 @@ static void c_sealed(void) {
     CHECK(!back(id, one, 1, NULL) && IN(rres.ok) && strstr(get(at_("d1/Code/x.c")), SECRET), "%s", from("\"restore\""));
 }
 
+/* a passphrase in a destination on a disk that the system opens: its keys are read and written by the disk too, never by the path */
+static void c_sealed_dest(void) {
+    lord_no[4] = lord_no[6] = 1;
+    start();
+    sh("mkdir '%s/d4/mine'; echo '%s' > '%s/home/Docs/a.txt'", T, SECRET, T);
+    char o[4000], *w = o;
+    for (const char *p = "[" JOB("All", WHOLE, TO("@4/mine", "manual", "null")) "]"; *p; p++) if (*p == '@') w += sprintf(w, "%s/d", T); else *w++ = *p;
+    *w = 0;
+    CHECK(!set_jobs(o) && WAIT(!pending() && ndests == 1, 5), "%s: %s", err, status());
+    char d[BKJ_ID], id[64];
+    snprintf(d, sizeof d, "%s", id_of(0, 0));
+    CHECK(!API(backup_unlock_at(AT(0, 0), "a long passphrase", 1, err, sizeof err)) && WAIT(DD(0, 0)->ures.done, 60) && IN(DD(0, 0)->ures.ok), "%s", about(d));
+    CHECK(says(d, "\"encrypted\":true") && !strncmp(inside("d4"), "./mine ./mine/LordOS-Backups ", 29), "its keys are there: %s", inside("d4"));
+    CHECK(!run_(0, 0) && num_of(d, "count") == 1, "%s", about(d));
+    CHECK(in_the_clear(4) == 0 && nfiles > 3, "%s is in the clear", found);
+    char *l = API(backup_list_json_at(AT(0, 0), err, sizeof err));
+    snprintf(id, sizeof id, "%.17s", l && strstr(l, "\"id\":\"") ? strstr(l, "\"id\":\"") + 6 : "");
+    free(l);
+    /* taken out: opening it, or closing it with a new one, makes nothing where it was */
+    take_out(4);
+    long k = API(backup_look_at(AT(0, 0), err, sizeof err));
+    CHECK(WAIT(DD(0, 0)->disk.seq >= k, 5) && says(d, "\"available\":false"), "%s", about(d));
+    for (int make = 0; make < 2; make++) {
+        (void)API(backup_unlock_at(AT(0, 0), "another long one", make, err, sizeof err));
+        CHECK(WAIT(!opening(DD(0, 0)) && work == W_NONE, 60) && !strcmp(inside("d4"), ""), "nothing: %s", inside("d4"));
+    }
+    /* back, in another place: the same keys open it, and what it had comes back */
+    put_in(4, 6);
+    k = API(backup_look_at(AT(0, 0), err, sizeof err));
+    CHECK(WAIT(DD(0, 0)->disk.seq >= k, 5) && says(d, "\"available\":true") && says(d, "\"encrypted\":true"), "%s", about(d));
+    if (says(d, "\"locked\":true")) CHECK(!API(backup_unlock_at(AT(0, 0), "a long passphrase", 0, err, sizeof err)) && WAIT(DD(0, 0)->ures.done, 60) && IN(DD(0, 0)->ures.ok), "%s", about(d));
+    CHECK(strstr(ls_(id, "Docs"), "\"name\":\"a.txt\""), "listed: %s", ls_(id, "Docs"));
+    sh("rm '%s/home/Docs/a.txt'", T);
+    const char *one[] = { "Docs/a.txt" };
+    CHECK(!back(id, one, 1, NULL) && IN(rres.ok) && strstr(get(at_("home/Docs/a.txt")), SECRET), "%s", from("\"restore\""));
+    CHECK(!run_(0, 0) && num_of(d, "count") == 2 && !strcmp(inside("d4"), ""), "and the next one goes there: %s", about(d));
+}
+
 static const struct { const char *name; void (*fn)(void); int same; } cases[] = {
     { "copied", c_copied, 0 }, { "away", c_away, 0 }, { "alone", c_alone, 0 }, { "pulled", c_pulled, 0 }, { "emptied", c_emptied, 0 }, { "who", c_who, 0 }, { "marks", c_marks, 0 }, { "dest", c_dest, 0 },
-    { "restore", c_restore, 0 }, { "kept", c_kept, 0 }, { "kept-again", c_kept_again, 1 }, { "kept-lost", c_kept_lost, 1 }, { "machine", c_machine, 0 }, { "sealed", c_sealed, 0 },
+    { "restore", c_restore, 0 }, { "kept", c_kept, 0 }, { "kept-again", c_kept_again, 1 }, { "kept-lost", c_kept_lost, 1 }, { "machine", c_machine, 0 }, { "sealed", c_sealed, 0 }, { "sealed-dest", c_sealed_dest, 0 },
 };

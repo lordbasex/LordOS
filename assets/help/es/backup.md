@@ -62,6 +62,7 @@ creá una tarea, agregá ese disco como destino y hacé lo mismo.
 En **Restaurar** elegí la tarea, el destino y la fecha, y navegá como en Archivos. Podés **restaurar** un archivo, una carpeta, varios a
 la vez o **todo**. Si el archivo ya existe, se guardan los dos (con «(restaurado)» en el nombre),
 salvo que elijas reemplazar. Una caja fuerte abierta nunca se reemplaza: la restaurada queda al lado.
+Si la copia también tiene carpetas de otros discos, las encontrás arriba, en **De otros discos**.
 
 Si en ese destino elegiste guardar solo algunas cosas, la app lo dice: lo que no está ahí puede estar en otro.
 

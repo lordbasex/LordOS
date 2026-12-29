@@ -752,7 +752,7 @@ keeps all it had (16.2).
 "jobs": [ { "id": "00000000", "dests": [ {
     "id": "3f0a91c2", "state": "idle", "why": "", "available": true, "checking": false, "free": 3900000000000, "total": 8000000000000,
     "encrypted": false, "locked": false, "unreadable": false, "sameDisk": false,
-    "next": 1798500000, "lastOk": 1798496400, "seen": 1798496460, "late": false, "count": 48, "oldest": 1794200000,
+    "next": 1798500000, "lastOk": 1798496400, "seen": 1798496460, "made": 1798496400, "late": false, "count": 48, "oldest": 1794200000,
     "progress": null, "last": { "when": 1798496400, "ok": 1, "files": 120000, "copied": 312, "bytes": 85000000, "errors": 0, "missing": [], "error": "", … },
     "unlock": null, "check": null } ] } ]
 ```
@@ -958,11 +958,14 @@ lord-server in 17.11). What it needs from lord-server:
 |---|---|
 | `config` | A source of another disk: `{ n, path }`, and `file` or `empty` when they are so. The window isn't given `uuid` nor `sub`: it has no use for them. `job.pending` may have them |
 | A destination's status | `places: [{ n, state: "copied" \| "kept" \| "left" \| "part" \| "none", why: "" \| "away" \| "lost" \| "empty" \| "refused", copied, error }]`; `last.machinesStarted`, names, each one also in `last.errors`; state `nosource`, with `next` 0 |
+| `made` | When the last backup that there is was made, whole or not; 0 for none. After signing in again `last` is empty (`when` 0) and this isn't, so a folder that wasn't copied goes on being told |
 | `lastOk` | Only of a backup that has everything copied. `last.when` after it, with a place that wasn't copied: the card says "incomplete" for the last one, and "Complete" with the date of the other |
 | `ls(snapshot, "")` | The places after the home's: `{ name: ".lordos-places/<n>", …, place: { n, name, path, state, copied, away } }` |
 | `restore` | Rels `.lordos-places/<n>/…`, and `into`: the folder the person picked, when the place's disk isn't there |
 
 - *Locations* names the disks that the system opens (`/mnt`, `/srv`, `/data`, `/media/<disk>`), only in the pickers of Backups.
+- **Restore** shows at the top, only when the backup has something of both, two choices: the home folder, which is the first one, and *From other disks (N)*. Below a
+  whole home nobody would find them. With nothing of the home, they are listed at once.
 - An empty place asks in the job's page with 17.4's three answers, once for all of its destinations.
 - **The item by the clock and the notices never name a place:** others may see the screen. The item says "with warnings" and when, asks when a
   place is empty, and says that there is nothing to copy from. What was asked for and came out incomplete isn't told as complete.
@@ -1159,4 +1162,14 @@ destination and for `to`. What is checked is who asks and the folder itself.
 | `build/backup-keys-outside-test` | Two computers with one key set, and only one of them has a folder of another disk: it is sealed, the other one sees it with its date and never writes it where it has a folder at the same path |
 | `tests/backup_outside_vm.sh` | In a throwaway virtual machine, by hand: the real `lord.backup`, the command and the window, with ext4, Btrfs, exFAT and NFS on loop devices behind device-mapper. Pulled out in the middle (a source, and the destination), another disk at the same path, mounted elsewhere, the empty folder left with the person's own name, ejected a moment after *Stop*, signed in again. It compares names, dates, permissions and owners of the sources before and after, and what is new on the destination's disk |
 
-**Not tried:** a whole day (17.9, 1), a real USB disk and a real cable, a disk that sleeps, and languages with the window over the real lord-server other than Spanish.
+That the interface waits for no disk was looked at with every disk call of a session with the window open written down (statvfs, realpath, open and the like, by thread, and
+with `mu` held or not): Backups makes none with `mu` held, and none on the interface's thread. The system's file dialog and the list of volumes do, as in every app.
+
+**Not tried:**
+- A whole day (17.9, 1), a real USB disk and a real cable, a disk that sleeps, and one that hangs (instead of failing) while three destinations are copying.
+- A real line of `/etc/fstab`: the disks of the test are mounted by hand, as root.
+- 17.9, 3 for an isolated app and for `lordos-backup restore --to`, over the real disk. (`lord.fs` and the command's `now` and settings are.)
+- On a real disk that the system opens: an encrypted destination, the check, "backups were found" and changing the keys. With a made-up one
+  (`build/backup-outside-test`), a passphrase is: set there, its disk taken out, and back in another place. The other three aren't, with the disk away.
+- A destination on `/mnt` with a file system other than ext4.
+- The window over the real lord-server in languages other than Spanish. The texts in the 36 languages were written for this and no native speaker has read them.

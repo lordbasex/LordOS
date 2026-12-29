@@ -44,6 +44,9 @@ export const wasStopped = (x) => !!x && !!x.last && x.last.ok === -1 && num(x.la
 // x: a destination, or the status, which is the one of its first destination
 export const placesLeft = (x) => { const l = (x && x.places) || (x && x.jobs && x.jobs[0] && x.jobs[0].dests && x.jobs[0].dests[0] && x.jobs[0].dests[0].places); return Array.isArray(l) ? l.filter((p) => p && p.why) : []; };
 // …or a machine that was turned on while it was copied: the last one isn't told as a whole one
+// When the last backup that there is was made, whole or not; 0: it isn't known, or the last try left none. After signing in again `last` says nothing yet
+// (when 0), and the disk does (`made`): a folder of another disk that isn't in that one still isn't
+export const madeAt = (d) => (!d ? 0 : num(d.last && d.last.when) > 0 ? (d.last.ok === 1 ? num(d.last.when) : 0) : num(d.made));
 export const isShort = (x) => placesLeft(x).length > 0 || !!(x && x.last && Array.isArray(x.last.machinesStarted) && x.last.machinesStarted.length);
 const isLate = (x) => !!(x && (x.late || (x.jobs && x.jobs[0] && x.jobs[0].dests && x.jobs[0].dests[0] && x.jobs[0].dests[0].late)));
 export const asksPlace = (x) => placesLeft(x).some((p) => p.why === 'empty');

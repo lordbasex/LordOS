@@ -35,7 +35,7 @@ const CHECK = { state: S, files: N, clear: N, empty: N, unknown: N, errors: N, c
 const UNLOCK = { done: B, ok: B, error: S };
 const RESTORE = { done: B, ok: B, id: S, files: N, keptBoth: N, replaced: N, skipped: N, errors: N, emptyKey: N, links: N, recover: B, folder: S, unprotected: [S], linksFile: S,
   error: S, count: N, index: N, current: S, failedCount: N, failed: [{ rel: S, error: S }], job: S, dest: S };
-const DEST = { id: S, state: S, why: S, available: 'boolean|null', checking: B, free: N, total: N, encrypted: B, locked: B, unreadable: B, sameDisk: B, restoreOnly: B, next: N, lastOk: N, seen: N, late: B,
+const DEST = { id: S, state: S, why: S, available: 'boolean|null', checking: B, free: N, total: N, encrypted: B, locked: B, unreadable: B, sameDisk: B, restoreOnly: B, next: N, lastOk: N, seen: N, made: N, late: B,
   count: N, oldest: N, progress: { or: PROGRESS }, stopping: B, places: [{ n: N, state: S, why: S, copied: N, error: S }], last: { ...LAST, machinesStarted: [S], missing: [S] }, unlock: { or: UNLOCK }, check: { or: CHECK } };
 const WAYS = { id: S, n: N, mode: S, ways: [{ kind: S, pin: B }] };          // what a disk's set says before it is opened
 const STATUS = {   // today's fields (tests/backup_sched_test.c asks lord-server's own status for them)…

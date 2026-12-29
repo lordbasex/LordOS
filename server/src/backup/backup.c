@@ -2850,9 +2850,9 @@ static void add_dest(Text *t, const Dest *d, time_t now, int names) {
     int k = d->disk.known, here = k == 2 && d->disk.avail;
     time_t ok = d->last_ok ? d->last_ok : here ? 0 : d->was.ok;
     add(t, "{\"id\":\"%s\",\"state\":\"%s\",\"why\":\"%s\",\"available\":%s,\"checking\":%s,\"free\":%.0f,\"total\":%.0f,"
-           "\"encrypted\":%s,\"locked\":%s,\"unreadable\":%s,\"sameDisk\":%s,\"restoreOnly\":%s,\"next\":%lld,\"lastOk\":%lld,\"seen\":%lld,\"late\":%s,\"count\":%d,\"oldest\":%lld,\"progress\":",
+           "\"encrypted\":%s,\"locked\":%s,\"unreadable\":%s,\"sameDisk\":%s,\"restoreOnly\":%s,\"next\":%lld,\"lastOk\":%lld,\"seen\":%lld,\"made\":%lld,\"late\":%s,\"count\":%d,\"oldest\":%lld,\"progress\":",
         d->id, st, why, k ? tf(d->disk.avail) : "null", tf(checking(d)), d->disk.freeb, d->disk.totalb,
-        tf(is_enc(d)), tf(is_locked(d)), tf(k == 2 && d->disk.doubt), tf(d->disk.same), tf(d->cf->only), no_source(d, now) ? 0 : (long long)d->next, (long long)ok, (long long)d->was.seen, tf(late(d, now, ok)),
+        tf(is_enc(d)), tf(is_locked(d)), tf(k == 2 && d->disk.doubt), tf(d->disk.same), tf(d->cf->only), no_source(d, now) ? 0 : (long long)d->next, (long long)ok, (long long)d->was.seen, (long long)(here ? d->disk.n ? bk_id_time(d->disk.ids[d->disk.n - 1]) : 0 : d->was.made), tf(late(d, now, ok)),
         here ? d->disk.n : d->was.count, (long long)(here ? d->disk.n ? bk_id_time(d->disk.ids[0]) : 0 : d->was.oldest));
     if (working == d && work == W_BACKUP && !no_source(d, now)) add_progress(t, d); else add(t, "null");
     add(t, ",\"stopping\":%s,\"places\":[", tf(stopping(d)));

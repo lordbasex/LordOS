@@ -7,6 +7,8 @@ set -e
 SSH=$1
 [ -n "$SSH" ] || { echo "usage: $0 \"ssh …\" [part]"; exit 2; }
 $SSH 'systemd-detect-virt -q --vm' || { echo "that isn't a virtual machine"; exit 2; }
+# it makes file systems, mounts over /mnt and /srv and deletes that account's settings of Backups: whoever made the machine for this says so in it, by hand
+$SSH 'test -f /etc/lordos-throwaway-vm' || { echo "backup-outside-vm: that machine doesn't have /etc/lordos-throwaway-vm. Only make that file (sudo touch) in one that can be lost"; exit 2; }
 M=; [ ! -x build/lord-media ] || M=server/build/lord-media          # (it writes the pictures)
 tar -C .. -cf - $M server/build/lord-server-test server/build/lordos-backup server/tests/backup_outside_vm.py server/tests/backup_outside_window.js server/tests/backup_jobs_scene/pre.js themes/default assets | $SSH 'mkdir -p ~/lordos-tree && tar -C ~/lordos-tree -xf -'
-$SSH "sudo touch /etc/lordos-throwaway-vm; sudo python3 ~/lordos-tree/server/tests/backup_outside_vm.py ~/lordos-tree \$(id -un) $2"
+$SSH "sudo python3 ~/lordos-tree/server/tests/backup_outside_vm.py ~/lordos-tree \$(id -un) $2"

@@ -4,8 +4,8 @@
 // relative to it ("Videos/Large"), as lord-server stores it (bk_rel_valid: no empty, "." or ".." element); a source on another disk is
 // { n, path, empty } (17.1), and what is in it ".lordos-places/<n>/…", in the marks and the exclusions as in the backup.
 // node server/tests/backup_model_test.mjs
-import { isCopying, phaseOf, wasStopped } from '../../sdk/backupstatusmodel.js';
-export { isCopying, phaseOf };
+import { isCopying, phaseOf, wasStopped, madeAt } from '../../sdk/backupstatusmodel.js';
+export { isCopying, phaseOf, madeAt };
 
 // The safes the last backup didn't copy because they were open (status.last.safesOpen, docs/ENCRYPTED-DISKS.md section 9)
 // → [{ key, name, copied }], key a backup.* text: safeOpen has {name} and {when} (copied, in seconds), safeOpenNever {name}
@@ -188,10 +188,10 @@ export function destView(c, d, st, now) {
   if (d.state === 'nosource') return v('nosource', 'warn');
   if (wasStopped(d)) return v('stopped', 'off');
   // the first of all may lack a folder of a disk that isn't there: there is one, and it isn't a complete one
-  const less = placesLeft(d, c?.job).length > 0 && d.last?.ok === 1 && d.last.when > 0;
+  const less = placesLeft(d, c?.job).length > 0 && madeAt(d) > 0;
   if (!d.lastOk && !less) return v('never', 'off');
   if (d.late && d.lastOk) return v('late', 'warn');
-  if (d.last && d.last.when && (d.last.errors > 0 || (d.last.missing || []).length || (d.last.machinesStarted || []).length || placesLeft(d, c?.job).length)) return v('partial', 'warn');
+  if (less || (d.last && d.last.when && (d.last.errors > 0 || (d.last.missing || []).length || (d.last.machinesStarted || []).length || placesLeft(d, c?.job).length))) return v('partial', 'warn');
   return v('ok', 'ok');
 }
 

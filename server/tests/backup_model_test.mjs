@@ -200,6 +200,13 @@ assert.equal(baseName(''), '');
     assert.equal(key(d(p(''))), 'ok');
     for (const why of ['away', 'lost', 'refused']) assert.equal(key(d(p(why))), 'partial', why);
     assert.equal(key(d(p('empty'))), 'asks');
+    // signed in again, and nothing made since: `last` says nothing, and the disk says when the last one was made
+    { const again = { made: now - 7200, last: { when: 0, ok: 1, errors: 0, missing: [] } };
+      assert.equal(key(d(p('away'), again)), 'partial');
+      assert.equal(key(d(p('away'), { ...again, lastOk: 0 })), 'partial');
+      assert.equal(key(d(p(''), again)), 'ok');
+      assert.equal(M.madeAt(d(p('away'), again)), now - 7200);
+      assert.equal(M.madeAt(d(p('away'), { made: now - 7200, last: { ...ok, ok: 0 } })), 0); }
     assert.equal(key(d(p(''), { last: { ...ok, machinesStarted: ['Tests'] } })), 'partial');
     assert.equal(key(d([], { state: 'nosource' })), 'nosource');
     const st = { jobs: [{ id: 'j', dests: [d(p('empty'))] }] };

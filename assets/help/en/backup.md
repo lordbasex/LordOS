@@ -61,6 +61,7 @@ computer, make a job, add that disk as its destination and do the same.
 In **Restore** choose the job, the destination and the date, and browse as in Files. You can **restore** a file, a folder, several at
 once or **everything**. If the file already exists, both are kept (with “(restored)” in the name), unless
 you choose to replace. An open safe is never replaced: the restored one goes next to it.
+If the backup also has folders of other disks, you find them at the top, in **From other disks**.
 
 If you chose to store only some things in that destination, the app says so: what isn't there may be in another one.
 

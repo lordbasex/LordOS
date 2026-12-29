@@ -217,6 +217,8 @@ eq('one of them stopped: the rest is told', session([made([OK], [OK]), ask({ all
   const two = (d, e = OK) => { const c = made([e, d], [OK]); for (const j of c.config.jobs) j.sources = ['', { n: 5, path: '/srv/data/Code' }]; return c; };
   const row = (d) => { const v = view(two(d), {}); return [v.rows[0].tone, words('en', v.rows[0].texts)]; };
   for (const why of ['away', 'lost', 'refused']) { const [tone, t] = row(some(-60, why)); check(`${why}: worth knowing, with today's time and without its name`, tone === 'warn' && !t.includes('Code') && t.includes(words('en', { at: NOW - 60 })) && !/up to date/i.test(t.split('\n')[0]), t); }
+  { const [tone, t] = row({ ...some(-60, 'away'), made: NOW - 7200, last: { when: 0, ok: 1, error: '' } });
+    check('signed in again, nothing made since: it goes on being told', tone === 'warn' && t.includes(words('en', { at: NOW - 7200 })) && !/up to date/i.test(t.split('\n')[0]), t); }
   eq('empty: it has to be looked at', [row(some(-60, 'empty'))[0], view(two(some(-60, 'empty'))).badge], ['alarm', true]);
   check('the first one of all, and incomplete: not "no backups yet"', !row({ ...some(-60, 'away'), lastOk: 0 })[1].includes(cat.en['backupbar.never']));
   eq('no source there', row({ ...OK, state: 'nosource' })[0], 'warn');
