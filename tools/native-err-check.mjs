@@ -26,7 +26,8 @@ const NEVER_VAULT = {
 const NEVER_MAILPRIV = {
   'no-signing-key': 'to Mail’s own signing and reading, in lord-server (mail/mailkeys.c)', 'not-for-me': 'as no-signing-key', 'recipient-key': 'as no-signing-key',
 };
-const NEVER_PLACE = { 'bad-request': 'as bad-json, above', ok: 'nothing failed' };
+const NEVER_PLACE = { 'bad-request': 'as bad-json, above', ok: 'nothing failed',
+  none: 'of vplace_identity: Passwords gets it as vaults-none', lvault: 'as none, vaults-lvault', unsaved: 'as none, vaults-unsaved' };
 const NEVER_SAFE = { held: 'safe.c gives it as the kind of an answer whose code is busy',
   lock: 'why a safe closed by itself (sdk/safemodel.js CLOSE_EVENTS), not why something failed', sleep: 'as lock' };
 
