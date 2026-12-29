@@ -1174,6 +1174,7 @@
   "macwifi.buildCut": "No se pudo preparar el controlador para Linux {kernel}: el trabajo se cortó. Fijate que haya espacio libre en el disco y probá de nuevo. {reason}",
   "macwifi.undone": "Se quitó lo que se había instalado para eso",
   "macwifi.undoneKept": "Se quitó lo que se había instalado para eso; los paquetes que hubo que actualizar quedan actualizados ({count})",
+  "macwifi.undoneSome": "Se quitó el controlador. Otros paquetes que vinieron con él quedan en esta computadora ({count}): puede que ya los necesite otra cosa",
   "macwifi.notUndone": "Lo que se instaló para eso no se pudo quitar y sigue en esta computadora",
   "macwifi.asBefore": "El controlador sigue instalado, como estaba",
   "macwifi.asBeforeKept": "El controlador sigue instalado; los paquetes que hubo que actualizar quedan actualizados ({count})",

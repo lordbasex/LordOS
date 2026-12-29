@@ -1174,6 +1174,7 @@
   "macwifi.buildCut": "Drivrutinen kunde inte förberedas för Linux {kernel}: arbetet avbröts. Se till att det finns ledigt utrymme på disken och försök igen. {reason}",
   "macwifi.undone": "Det som hade installerats för den har tagits bort",
   "macwifi.undoneKept": "Det som hade installerats för den har tagits bort; paketen som behövde uppdateras förblir uppdaterade ({count})",
+  "macwifi.undoneSome": "Drivrutinen har tagits bort. Andra paket som kom med den blir kvar på den här datorn ({count}): något annat kan behöva dem nu",
   "macwifi.notUndone": "Det som installerades för den kunde inte tas bort och finns kvar på den här datorn",
   "macwifi.asBefore": "Drivrutinen är fortfarande installerad, som förut",
   "macwifi.asBeforeKept": "Drivrutinen är fortfarande installerad; paketen som behövde uppdateras förblir uppdaterade ({count})",

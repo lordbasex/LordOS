@@ -145,6 +145,7 @@
   },
   "phase.configure": "configurazione",
   "phase.download": "scaricamento",
+  "phase.driver": "preparazione di un driver, può richiedere alcuni minuti",
   "phase.index": "creazione dell’indice",
   "phase.lists": "scaricamento degli elenchi",
   "phase.remove": "rimozione",

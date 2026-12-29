@@ -1174,6 +1174,7 @@
   "macwifi.buildCut": "Le pilote n’a pas pu être préparé pour Linux {kernel} : le travail a été interrompu. Vérifiez qu’il reste de l’espace libre sur le disque et réessayez. {reason}",
   "macwifi.undone": "Ce qui avait été installé pour lui a été supprimé",
   "macwifi.undoneKept": "Ce qui avait été installé pour lui a été supprimé ; les paquets qu’il a fallu mettre à jour le restent ({count})",
+  "macwifi.undoneSome": "Le pilote a été supprimé. D’autres paquets venus avec lui restent sur cet ordinateur ({count}) : autre chose peut en avoir besoin à présent",
   "macwifi.notUndone": "Ce qui a été installé pour lui n’a pas pu être supprimé et se trouve encore sur cet ordinateur",
   "macwifi.asBefore": "Le pilote est toujours installé, comme avant",
   "macwifi.asBeforeKept": "Le pilote est toujours installé ; les paquets qu’il a fallu mettre à jour le restent ({count})",

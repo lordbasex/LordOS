@@ -1173,6 +1173,7 @@
   "macwifi.buildCut": "Không chuẩn bị được trình điều khiển cho Linux {kernel}: công việc bị gián đoạn. Hãy chắc chắn rằng ổ đĩa còn dung lượng trống rồi thử lại. {reason}",
   "macwifi.undone": "Những gì đã cài cho nó đã được gỡ",
   "macwifi.undoneKept": "Những gì đã cài cho nó đã được gỡ; các gói phải cập nhật vẫn ở bản mới ({count})",
+  "macwifi.undoneSome": "Đã gỡ trình điều khiển. Các gói khác đi kèm vẫn còn trên máy tính này ({count}): giờ có thể thứ khác cần đến chúng",
   "macwifi.notUndone": "Những gì đã cài cho nó không gỡ được và vẫn còn trên máy tính này",
   "macwifi.asBefore": "Trình điều khiển vẫn được cài như trước",
   "macwifi.asBeforeKept": "Trình điều khiển vẫn được cài; các gói phải cập nhật vẫn ở bản mới ({count})",

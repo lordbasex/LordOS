@@ -1174,6 +1174,7 @@
   "macwifi.buildCut": "Ajuria ei voitu valmistella versiolle Linux {kernel}: työ keskeytyi. Varmista, että levyllä on vapaata tilaa, ja yritä uudestaan. {reason}",
   "macwifi.undone": "Sitä varten asennettu poistettiin",
   "macwifi.undoneKept": "Sitä varten asennettu poistettiin; paketit, jotka piti päivittää, jäävät päivitetyiksi ({count})",
+  "macwifi.undoneSome": "Ajuri poistettiin. Muut sen mukana tulleet paketit jäävät tähän tietokoneeseen ({count}): jokin muu voi jo tarvita niitä",
   "macwifi.notUndone": "Sitä varten asennettua ei voitu poistaa, ja se on yhä tällä tietokoneella",
   "macwifi.asBefore": "Ajuri on yhä asennettuna, kuten ennenkin",
   "macwifi.asBeforeKept": "Ajuri on yhä asennettuna; paketit, jotka piti päivittää, jäävät päivitetyiksi ({count})",

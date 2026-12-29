@@ -145,6 +145,7 @@
   },
   "phase.configure": "konfiqurasiya edilir",
   "phase.download": "endirilir",
+  "phase.driver": "drayver hazırlanır, bu bir neçə dəqiqə çəkə bilər",
   "phase.index": "indeks qurulur",
   "phase.lists": "siyahılar endirilir",
   "phase.remove": "silinir",

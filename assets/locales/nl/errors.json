@@ -1174,6 +1174,7 @@
   "macwifi.buildCut": "De driver kon niet worden voorbereid voor Linux {kernel}: het werk werd afgebroken. Controleer of er vrije ruimte op de schijf is en probeer het opnieuw. {reason}",
   "macwifi.undone": "Wat ervoor was geïnstalleerd, is verwijderd",
   "macwifi.undoneKept": "Wat ervoor was geïnstalleerd, is verwijderd; de pakketten die moesten worden bijgewerkt, blijven bijgewerkt ({count})",
+  "macwifi.undoneSome": "Het stuurprogramma is verwijderd. Andere pakketten die ermee kwamen, blijven op deze computer ({count}): misschien heeft iets anders ze inmiddels nodig",
   "macwifi.notUndone": "Wat ervoor is geïnstalleerd, kon niet worden verwijderd en staat nog op deze computer",
   "macwifi.asBefore": "De driver is nog geïnstalleerd, zoals hij was",
   "macwifi.asBeforeKept": "De driver is nog geïnstalleerd; de pakketten die moesten worden bijgewerkt, blijven bijgewerkt ({count})",

@@ -1174,6 +1174,7 @@
   "macwifi.buildCut": "No s’ha pogut preparar el controlador per a Linux {kernel}: la feina s’ha interromput. Comprova que hi hagi espai lliure al disc i torna-ho a provar. {reason}",
   "macwifi.undone": "S’ha tret el que s’hi havia instal·lat",
   "macwifi.undoneKept": "S’ha tret el que s’hi havia instal·lat; els paquets que ha calgut actualitzar es queden actualitzats ({count})",
+  "macwifi.undoneSome": "S’ha tret el controlador. Altres paquets que van venir amb ell es queden en aquest ordinador ({count}): potser ara els necessita alguna altra cosa",
   "macwifi.notUndone": "El que s’hi ha instal·lat no s’ha pogut treure i encara és en aquest ordinador",
   "macwifi.asBefore": "El controlador continua instal·lat, com estava",
   "macwifi.asBeforeKept": "El controlador continua instal·lat; els paquets que ha calgut actualitzar es queden actualitzats ({count})",

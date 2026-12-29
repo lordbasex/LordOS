@@ -45,6 +45,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#include <sys/mman.h>
 #include <sys/fsuid.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -903,12 +904,15 @@ void pkg_act_update(const AdminReq *r, const char *arg, size_t len) {
 typedef struct { int unpack, configure, remove, total; } DpkgProgress;
 
 static int dpkg_no_space;               /* dpkg, or a script it ran, said that the disk is full */
+static int dpkg_stdin = -1;             /* what the next run_dpkg reads; -1: nothing */
 
 /* One line of dpkg's output: to the interface, and counted for the progress bar. */
 static void dpkg_line(const char *line, void *ud) {
     DpkgProgress *pr = ud;
     admin_say("LOG", "%s", line);
     if (strstr(line, "No space left on device")) dpkg_no_space = 1;
+    /* packaging/dkms/dkms-try, before a build that says nothing for minutes */
+    if (!strncmp(line, "LordOS: preparing the driver ", 29)) progress("driver", pr ? (uint64_t)pr->configure : 0, pr ? (uint64_t)pr->total : 0);
     if (!pr) return;
     if (!strncmp(line, "Unpacking ", 10)) progress("unpack", (uint64_t)++pr->unpack, (uint64_t)pr->total);
     else if (!strncmp(line, "Setting up ", 11)) progress("configure", (uint64_t)++pr->configure, (uint64_t)pr->total);
@@ -923,7 +927,7 @@ static int run_dpkg(const char *const argv[], DpkgProgress *pr) {
     pid_t pid = fork();
     if (pid == 0) {
         int null = open("/dev/null", O_RDWR);
-        if (null >= 0) dup2(null, 0);
+        dup2(dpkg_stdin >= 0 ? dpkg_stdin : null, 0);
         dup2(p[1], 1);
         dup2(p[1], 2);
         syscall(SYS_close_range, 3, ~0u, 0);
@@ -1056,6 +1060,7 @@ static void browser_defaults(const char *name) {
  * neither OK nor ERR, only its LOG lines. Actions run one per process (A_FORK). */
 static int plan_quiet;
 static int (*plan_starts)(const Plan *);       /* called just before dpkg changes anything; not 0: it isn't started */
+#define MACWIFI_JOURNAL PKG_DIR "/mac-wifi.new"         /* what mac-wifi-driver brings, while it isn't finished (below) */
 #define PLAN_ERR(...) do { if (plan_quiet) admin_log(__VA_ARGS__); else admin_err(__VA_ARGS__); } while (0)
 
 /* What stopped apply_plan. Until PF_DPKG nothing had been installed. */
@@ -1118,6 +1123,9 @@ static int apply_plan(const Idx *x, const Status *st, const Plan *p, int purge, 
 
     int lk = lock_dpkg();
     if (lk < 0) { plan_failed(lk == -2 ? PF_BUSY : PF_LOCK, 0, NULL); PLAN_ERR(lk == -2 ? "pkg.dpkgBusy" : "pkg.dpkgLockFailed", NULL); free(files); return -1; }
+    /* the driver is installed or removed by something else: what mac-wifi-driver had left unfinished isn't its own any more */
+    for (int i = 0; !plan_starts && i < p->n; i++) if (!strcmp(p->items[i].name, MACWIFI_PKG)) unlink(MACWIFI_JOURNAL);
+    if (!plan_starts && extra_name && !strcmp(extra_name, MACWIFI_PKG)) unlink(MACWIFI_JOURNAL);
     if (plan_starts && plan_starts(p)) { PLAN_ERR("pkg.prepareFailed", "path", PKG_DIR, NULL); close(lk); free(files); return -1; }
     dpkg_no_space = 0;
     dpkg_pending();
@@ -1402,13 +1410,32 @@ static int macwifi_store_copy(const Idx *x, long rec) {
     return ok ? 0 : -1;
 }
 
-/* does dpkg know this package, installed or half installed? */
-static int in_dpkg(const char *name) {
-    char p[256];
+/* What dpkg says of a package of this architecture. DS_CUT: cut short in the middle of its files, so it is there and doesn't
+ * work (status_find doesn't see it); also when its status can't be read and its list of files is there. */
+enum { DS_NONE, DS_CONF, DS_CUT, DS_THERE, DS_WHOLE };          /* DS_CONF: only its configuration; DS_THERE: not configured yet */
+static int dpkg_state(const char *name) {
+    char p[256], line[140], arch[24] = "", st[100] = "";
+    size_t len = 0;
+    int is = DS_NONE;
+    char *t = (char *)read_file(PKG_SYS "/var/lib/dpkg/status", &len, 64 << 20);
+    snprintf(line, sizeof line, "Package: %.128s\n", name);
+    for (char *s = t; s && (s = strstr(s, line)); s += 9) {
+        if (s != t && s[-1] != '\n') continue;
+        char *e = strstr(s, "\n\n"), *a = strstr(s, "\nArchitecture: "), *w = strstr(s, "\nStatus: ");
+        if (a && (!e || a < e) && sscanf(a, "\nArchitecture: %23s", arch) == 1 && strcmp(arch, "all") && strcmp(arch, pkg_native_arch())) continue;
+        if (!w || (e && w > e) || sscanf(w, "\nStatus: %99[^\n]", st) != 1) continue;
+        const char *k = strrchr(st, ' ');
+        k = k ? k + 1 : "";
+        is = strstr(st, " reinstreq ") || !strcmp(k, "half-installed") ? DS_CUT : !strcmp(k, "installed") || !strncmp(k, "triggers-", 9) ? DS_WHOLE :
+             !strcmp(k, "config-files") ? DS_CONF : !strcmp(k, "not-installed") ? DS_NONE : DS_THERE;
+        break;
+    }
+    free(t);
+    if (is != DS_NONE) return is;
     snprintf(p, sizeof p, PKG_SYS "/var/lib/dpkg/info/%.140s.list", name);
-    if (!access(p, F_OK)) return 1;
+    if (!access(p, F_OK)) return DS_CUT;
     snprintf(p, sizeof p, PKG_SYS "/var/lib/dpkg/info/%.140s:%s.list", name, pkg_native_arch());
-    return !access(p, F_OK);
+    return access(p, F_OK) ? DS_NONE : DS_CUT;
 }
 
 /* on how many kernels the driver's module is; kernel: on that one */
@@ -1500,67 +1527,115 @@ static long macwifi_room(void) {
     return statvfs(PKG_SYS "/usr", &v) ? -1 : (long)(((uint64_t)v.f_bavail * v.f_frsize) >> 20);
 }
 
-/* The packages that weren't there before this action: a failure takes them out again. They are also in MACWIFI_JOURNAL, from
- * just before dpkg starts until the action ends: after a power cut they would look as if they had always been there. */
-#define MACWIFI_JOURNAL PKG_DIR "/mac-wifi.new"
-static char macwifi_new[256][129];
+/* What this action brings. A failure takes it out again; how: 'n' the package wasn't there, 'c' only its configuration was, which
+ * then stays, 'w' an action that a power cut ended had brought it: since then somebody may have come to want it, so it is
+ * never taken out. The driver itself keeps its letter: while no kernel has its module it has never worked, and its
+ * configuration keeps the free drivers off. MACWIFI_JOURNAL has the same, a line each, from just before dpkg starts until
+ * the driver is there and built, or gone. It is also deleted by dkms-try when it builds the driver or doesn't find it any
+ * more, and by any other installation or removal of it (apply_plan). */
+static struct { char name[129], how; } macwifi_new[256];
+#define MACWIFI_MAX ((int)(sizeof macwifi_new / sizeof *macwifi_new))
 static int macwifi_nnew;
 
-static int macwifi_new_add(const char *name) {
-    for (int i = 0; i < macwifi_nnew; i++) if (!strcmp(macwifi_new[i], name)) return 0;
-    if (macwifi_nnew == (int)(sizeof macwifi_new / sizeof *macwifi_new) || strlen(name) >= sizeof *macwifi_new) return -1;
-    snprintf(macwifi_new[macwifi_nnew++], sizeof *macwifi_new, "%s", name);
+static int macwifi_new_add(const char *name, char how) {
+    int i = 0;
+    while (i < macwifi_nnew && strcmp(macwifi_new[i].name, name)) i++;
+    if (i == MACWIFI_MAX || strlen(name) >= sizeof macwifi_new->name) return -1;
+    if (i == macwifi_nnew) snprintf(macwifi_new[macwifi_nnew++].name, sizeof macwifi_new->name, "%s", name);
+    macwifi_new[i].how = how;
     return 0;
 }
 
-/* One that isn't root's alone, or has a line that isn't a package's name, isn't followed. */
-static void macwifi_journal_read(void) {
+/* One that isn't root's alone, or has a line that isn't a package's, isn't followed. 1: the driver is in it. */
+static int macwifi_journal_read(void) {
     struct stat st;
     size_t len = 0;
+    int driver = 0;
     macwifi_nnew = 0;
-    if (lstat(MACWIFI_JOURNAL, &st)) return;
+    if (lstat(MACWIFI_JOURNAL, &st)) return 0;
     char *t = S_ISREG(st.st_mode) && st.st_uid == PKG_ROOT_UID && !(st.st_mode & 022) ? (char *)read_file(MACWIFI_JOURNAL, &len, 64 << 10) : NULL;
-    for (char *s = t, *e; s && *s; s = e + 1)
-        if (!(e = strchr(s, '\n')) || !deb_valid_name(s, (size_t)(e - s)) || (*e = 0, macwifi_new_add(s))) { macwifi_nnew = 0; break; }
+    for (char *s = t, *e; s && *s; s = e + 1) {
+        if (!(e = strchr(s, '\n')) || e < s + 3 || !strchr("ncw", *s) || s[1] != ' ' || !deb_valid_name(s + 2, (size_t)(e - s - 2))) { macwifi_nnew = driver = 0; break; }
+        *e = 0;
+        int d = !strcmp(s + 2, MACWIFI_PKG);
+        driver |= d;
+        if (macwifi_new_add(s + 2, d ? *s : 'w')) { macwifi_nnew = driver = 0; break; }
+    }
     free(t);
+    return driver;
 }
 
-/* Takes the new packages out, configuration included (the driver's turns the free drivers off); dpkg's lock is held. How many
- * are still there: dpkg refuses what something else needs by now. One that was being unpacked when the power went is "very bad" to
- * dpkg, which takes neither it nor what it needs out without that option; it is one of these, so it never worked here. */
-static int macwifi_purge(void) {
-    const char *argv[sizeof macwifi_new / sizeof *macwifi_new + 4] = { PKG_SYS "/usr/bin/dpkg", "--force-remove-reinstreq", "--purge" };
-    int a = 3, left = 0;
-    for (int i = 0; i < macwifi_nnew; i++) if (in_dpkg(macwifi_new[i])) argv[a++] = macwifi_new[i];
-    DpkgProgress rp = { 0, 0, 0, a - 3 };
-    if (a > 3) run_dpkg(argv, &rp);
-    for (int i = 3; i < a; i++) left += in_dpkg(argv[i]);
-    return left;
+/* Takes what this brought out again; dpkg's lock is held. The driver's configuration goes too (it turns the free drivers off),
+ * unless it was there before. dpkg refuses what something else needs by now, and that is marked as wanted again, or a later
+ * dpkg --pending would take it. One that was being unpacked when the power went is "very bad" to dpkg, which takes neither it
+ * nor what it needs out without that option. */
+static void macwifi_purge(void) {
+    int conf = 0, fd;
+    for (int i = 0; i < macwifi_nnew; i++) conf |= macwifi_new[i].how == 'c';
+    for (int purge = !conf; purge < 2; purge++) {                /* one that keeps its configuration needs its own words, and all of them go at once */
+        const char *argv[sizeof macwifi_new / sizeof *macwifi_new + 4] = { PKG_SYS "/usr/bin/dpkg", "--force-remove-reinstreq", purge ? "--purge" : "--remove" };
+        int a = 3;
+        for (int i = 0; i < macwifi_nnew; i++)
+            if (macwifi_new[i].how == 'n' ? dpkg_state(macwifi_new[i].name) != DS_NONE : !purge && macwifi_new[i].how == 'c' && dpkg_state(macwifi_new[i].name) != DS_CONF) argv[a++] = macwifi_new[i].name;
+        DpkgProgress rp = { 0, 0, 0, a - 3 };
+        if (a > 3) run_dpkg(argv, &rp);
+    }
+    int left = 0;
+    if ((fd = memfd_create("selections", MFD_CLOEXEC)) < 0) return;
+    for (int i = 0; i < macwifi_nnew; i++)
+        if (macwifi_new[i].how != 'w' && dpkg_state(macwifi_new[i].name) >= DS_CUT) { left = 1; dprintf(fd, "%s install\n", macwifi_new[i].name); }
+    if (left && !lseek(fd, 0, SEEK_SET)) {
+        const char *const argv[] = { PKG_SYS "/usr/bin/dpkg", "--set-selections", NULL };
+        dpkg_stdin = fd;
+        run_dpkg(argv, NULL);
+        dpkg_stdin = -1;
+    }
+    close(fd);
 }
 
-/* The list of dependencies as it is now: the new packages that are there (coming: that will be) are in it, except the driver and
- * linux-headers-amd64, which are what was asked for; those that went aren't. */
+/* The list of dependencies: what this is about to bring (coming) goes into it, except the driver and linux-headers-amd64, which
+ * are what was asked for; later, what isn't there goes out of it, and the rest is left as it is: one that isn't in it any more
+ * was asked for by its name since. */
 static void macwifi_autos(int coming) {
     PlanItem *it = calloc((size_t)macwifi_nnew + 1, sizeof *it);
     for (int i = 0; it && i < macwifi_nnew; i++) {
-        it[i].name = macwifi_new[i];
-        it[i].action = coming || in_dpkg(macwifi_new[i]) ? PA_INSTALL : PA_REMOVE;
-        it[i].requested = !strcmp(macwifi_new[i], MACWIFI_PKG) || !strcmp(macwifi_new[i], "linux-headers-amd64");
+        it[i].name = macwifi_new[i].name;
+        it[i].action = coming && macwifi_new[i].how != 'w' ? PA_INSTALL : coming || dpkg_state(it[i].name) >= DS_CUT ? PA_UPGRADE : PA_REMOVE;
+        it[i].requested = it[i].action == PA_INSTALL && (!strcmp(it[i].name, MACWIFI_PKG) || !strcmp(it[i].name, "linux-headers-amd64"));
     }
     Plan p = { .items = it, .n = it ? macwifi_nnew : 0 };
     if (p.n) auto_update(&p);
     free(it);
 }
 
-/* apply_plan's plan_starts. The list of dependencies is written now too: when the power goes after the driver was built, nothing
- * brings the person back to this action, and removing the driver later has to take them. */
-static int macwifi_journal(const Plan *p) {
-    for (int i = 0; i < p->n; i++) if (p->items[i].action == PA_INSTALL && macwifi_new_add(p->items[i].name)) return -1;
+/* apply_plan's plan_starts: with dpkg's lock held, what is new is decided and written down. When somebody else installed or
+ * updated one of these packages while they were downloaded, the plan is old and dpkg isn't started. One that dpkg already has,
+ * cut short, isn't new: whose it is isn't known, so it is only repaired. The list of dependencies is written now too: when the
+ * power goes after the driver was built, nothing brings the person back to this action, and removing the driver later has to
+ * take them. */
+static int macwifi_journal(const Plan *plan) {
+    Plan *p = (Plan *)plan;                                     /* macwifi_install's own */
+    Status now;
+    int old = 0;
+    memset(&now, 0, sizeof now);
+    if (status_load(&now, DPKG_STATUS, pkg_native_arch())) return -1;
+    for (int i = 0; i < p->n; i++) {
+        const StPkg *q = status_find(&now, p->items[i].name, strlen(p->items[i].name));
+        old |= p->items[i].action == PA_INSTALL ? q != NULL : !q || strcmp(q->version, p->items[i].old_version);
+    }
+    status_free(&now);
+    if (old) { plan_failed(PF_BUSY, 0, NULL); return -1; }
+    for (int i = 0; i < p->n; i++) {
+        if (p->items[i].action != PA_INSTALL) continue;
+        int s = dpkg_state(p->items[i].name);
+        if (s > DS_CONF) { p->items[i].action = PA_UPGRADE; p->items[i].requested = 0; }
+        else if (macwifi_new_add(p->items[i].name, s == DS_CONF ? 'c' : 'n')) return -1;
+    }
     unlink(MACWIFI_JOURNAL ".tmp");
     int fd = open(MACWIFI_JOURNAL ".tmp", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600), dir;
     FILE *f = fd >= 0 ? fdopen(fd, "w") : NULL;
     if (!f) return -1;
-    for (int i = 0; i < macwifi_nnew; i++) fprintf(f, "%s\n", macwifi_new[i]);
+    for (int i = 0; i < macwifi_nnew; i++) fprintf(f, "%c %s\n", macwifi_new[i].how, macwifi_new[i].name);
     int bad = fflush(f) || ferror(f) || fsync(fd);
     if (fclose(f) || bad || rename(MACWIFI_JOURNAL ".tmp", MACWIFI_JOURNAL)) { unlink(MACWIFI_JOURNAL ".tmp"); return -1; }
     if ((dir = open(PKG_DIR, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) >= 0) { fsync(dir); close(dir); }
@@ -1568,40 +1643,35 @@ static int macwifi_journal(const Plan *p) {
     return 0;
 }
 
-/* The action before this one was cut short (a power cut). A first installation, with no module on any kernel, is taken out:
- * this one starts afresh. Otherwise what it brought stays, as what it is. dpkg's lock is held. */
-static void macwifi_recover(void) {
-    int first = 0, n = 0;
-    AutoList al;
-    macwifi_journal_read();
-    auto_load(&al);
-    for (int i = 0; i < macwifi_nnew; i++) {                /* one that isn't a dependency any more was asked for by its name since */
-        int driver = !strcmp(macwifi_new[i], MACWIFI_PKG), ours = driver || !strcmp(macwifi_new[i], "linux-headers-amd64");
-        for (int j = 0; j < al.n && !ours; j++) ours = !strcmp(al.v[j], macwifi_new[i]);
-        first |= driver;
-        if (ours) memmove(macwifi_new[n++], macwifi_new[i], sizeof *macwifi_new);
-    }
-    macwifi_nnew = n;
-    auto_free(&al);
-    if (first && !macwifi_built(NULL) && macwifi_purge()) return;           /* what is left is still this action's to undo */
+/* Was the action before this one cut short (a power cut), with the driver new and no kernel that has its module? This one then goes
+ * on from what is there, and nothing is taken out before it is known that it can't be built. In any other case the journal is
+ * of no use any more. Both locks are held. */
+static int macwifi_recover(void) {
+    int unfinished = macwifi_journal_read() && !macwifi_built(NULL);
     macwifi_autos(0);
+    if (unfinished) return 1;
     macwifi_nnew = 0;
     unlink(MACWIFI_JOURNAL);
+    return 0;
 }
 
-/* After a failure: what this brought goes, and out says, as a code line for {reason}, what is really the case now. Packages
- * that were upgraded stay so. had: the driver was there before, on that many kernels (-1: it wasn't). */
-static void macwifi_undo(const Plan *p, int had, char *out, size_t on) {
-    int upgraded = 0, lk = macwifi_nnew ? lock_dpkg() : -1, left = macwifi_nnew;
-    for (int i = 0; i < p->n; i++) upgraded += p->items[i].action == PA_UPGRADE;
-    if (lk >= 0) { left = macwifi_purge(); close(lk); }
+/* After a failure: what this brought goes, and out says, as a code line for {reason}, what is really the case now. upgraded: how
+ * many packages it had to update; they stay so. had: the driver was there before, on that many kernels (-1: it wasn't, or an
+ * action that was cut short had brought it). 1: the driver couldn't be taken out, so the journal is still needed. */
+static int macwifi_undo(int upgraded, int had, char *out, size_t on) {
+    int lk = macwifi_nnew ? lock_dpkg() : -1, left = 0, kept = 0;
+    if (lk >= 0) { macwifi_purge(); close(lk); }
     macwifi_autos(0);
-    if (left) lerr_set(out, on, "macwifi.notUndone", NULL);
-    else if (had > macwifi_built(NULL)) out[0] = 0;             /* a kernel lost it meanwhile: nothing is as it was */
+    for (int i = 0; i < macwifi_nnew; i++) if (dpkg_state(macwifi_new[i].name) >= DS_CUT) { kept++; left += macwifi_new[i].how != 'w'; }
+    int driver = had < 0 && dpkg_state(MACWIFI_PKG) >= DS_CUT;
+    if (driver || (had >= 0 && left)) lerr_set(out, on, "macwifi.notUndone", NULL);
+    else if (had >= 0 && (had > macwifi_built(NULL) || dpkg_state(MACWIFI_PKG) != DS_WHOLE)) out[0] = 0;      /* a kernel lost it meanwhile, or dpkg left it half done: nothing is as it was */
     else if (had >= 0) lerr_set(out, on, upgraded ? "macwifi.asBeforeKept" : "macwifi.asBefore", upgraded ? "count" : NULL, lerr_int(upgraded), NULL);
+    else if (kept) lerr_set(out, on, "macwifi.undoneSome", "count", lerr_int(kept + upgraded), NULL);
     else if (upgraded) lerr_set(out, on, "macwifi.undoneKept", "count", lerr_int(upgraded), NULL);
     else lerr_set(out, on, macwifi_nnew ? "macwifi.undone" : "macwifi.nothingChanged", NULL);
     admin_event("pkg changed");
+    return driver;
 }
 
 static void macwifi_uncache(const Idx *x, const Plan *p) {
@@ -1621,11 +1691,15 @@ static int macwifi_install(const char *kernel, const char *hdr) {
     if (lk < 0 || mkdirs(PKG_CACHE, 0755)) { admin_err("pkg.prepareFailed", "path", PKG_DIR, NULL); if (lk >= 0) close(lk); return -1; }
     int dl = lock_dpkg();
     if (dl < 0) { admin_err(dl == -2 ? "pkg.dpkgBusy" : "pkg.dpkgLockFailed", NULL); close(lk); return -1; }
-    macwifi_recover();
+    int first = macwifi_recover();
+    static char half[64][129];
+    int nh = 0;
     if (dpkg_unfinished(PKG_SYS "/var/lib/dpkg", NULL, 0, NULL)) {       /* what is there is known only after that */
-        if (in_dpkg(MACWIFI_PKG)) macwifi_notes_wait();
+        if (dpkg_state(MACWIFI_PKG) >= DS_CUT) macwifi_notes_wait();
         dpkg_pending();
+        dpkg_unfinished(PKG_SYS "/var/lib/dpkg", half, 64, &nh);
     }
+    int state = dpkg_state(MACWIFI_PKG), known = state >= DS_CUT, whole = state == DS_WHOLE;
     close(dl);
     AutoList al;
     auto_load(&al);
@@ -1634,18 +1708,24 @@ static int macwifi_install(const char *kernel, const char *hdr) {
     Idx x;
     Plan p;
     char dir[64] = "", undo[200] = "", make[300], mb[16];
-    int have = 0, ok = 0, bad = 0;
+    int have = 0, ok = 0, bad = 0, upgraded = 0, keep = 0;
     memset(&p, 0, sizeof p);
     memset(&x, 0, sizeof x);
     memset(&st, 0, sizeof st);
     if (status_load(&st, DPKG_STATUS, pkg_native_arch())) { admin_err("pkg.dpkgStatusUnreadable", NULL); auto_free(&al); close(lk); return -1; }
     /* Installed, but not built for this kernel: the driver's package is left alone (installing it again would take its module
-     * away from every kernel first). Only this kernel's headers are installed, when they are missing. */
-    int had = status_find(&st, MACWIFI_PKG, strlen(MACWIFI_PKG)) ? macwifi_built(NULL) : -1;
+     * away from every kernel first). Only this kernel's headers are installed, when they are missing. One that dpkg was cut
+     * short with is repaired, and so is what this action had left like that. */
+    int had = known && !first ? macwifi_built(NULL) : -1;
     snprintf(make, sizeof make, PKG_SYS "/lib/modules/%.120s/build/Makefile", kernel);
-    const char *const names[] = { hdr, MACWIFI_PKG, "linux-headers-amd64" };
-    int nn = had < 0 ? 3 : access(make, F_OK) ? 1 : 0;
-    long need = had < 0 ? MACWIFI_NEED_MB : MACWIFI_NEED_MB / 4, room = macwifi_room();
+    const char *names[3 + 64] = { hdr, MACWIFI_PKG, "linux-headers-amd64" };
+    int nn = whole ? access(make, F_OK) != 0 : had < 0 ? 3 : 2;
+    for (int i = 0; first && !whole && i < nh; i++) {           /* the driver doesn't bring what it needs once it is unpacked itself */
+        int ours = 0;
+        for (int j = 0; j < macwifi_nnew; j++) ours |= !strcmp(macwifi_new[j].name, half[i]);
+        if (ours && strcmp(half[i], MACWIFI_PKG) && strncmp(half[i], "linux-headers-", 14)) names[nn++] = half[i];
+    }
+    long need = whole ? MACWIFI_NEED_MB / 4 : MACWIFI_NEED_MB, room = macwifi_room();
     snprintf(mb, sizeof mb, "%ld", need);
     if (room >= 0 && room < need) { admin_err("macwifi.space", "mb", mb, NULL); goto out; }
     if (nn && !macwifi_store_open(&x, dir, sizeof dir)) {
@@ -1673,30 +1753,33 @@ static int macwifi_install(const char *kernel, const char *hdr) {
             goto out;
         }
     }
-    for (int i = 0; i < p.n; i++) if (p.items[i].action == PA_UPGRADE) p.items[i].requested = 0;     /* the person didn't ask for it by name */
+    for (int i = 0; i < p.n; i++) {                             /* what the person asked for is the driver, for this kernel and those to come */
+        upgraded += p.items[i].action == PA_UPGRADE;
+        if (p.items[i].action == PA_UPGRADE || (strcmp(p.items[i].name, MACWIFI_PKG) && strcmp(p.items[i].name, "linux-headers-amd64"))) p.items[i].requested = 0;
+    }
     say_plan(&p, &x);
     admin_say("LOG", "plan total %llu %lld", (unsigned long long)p.download, (long long)p.isize_delta);   /* i18n-ok: protocol line parsed by the desktop */
-    macwifi_notes_drop(had < 0 ? NULL : kernel);                /* what couldn't be built before is tried again */
-    if (had < 0 && status_find(&st, "lordos", 6)) macwifi_notes_wait();     /* without that package nothing would build it afterwards */
+    macwifi_notes_drop(whole ? kernel : NULL);                  /* what couldn't be built before is tried again */
+    if (!whole && status_find(&st, "lordos", 6)) macwifi_notes_wait();      /* without that package nothing would build it afterwards */
     plan_quiet = 1;
     plan_starts = macwifi_journal;
     bad = p.n && apply_plan(&x, &st, &p, 0, NULL, NULL);
     plan_starts = NULL;
     plan_quiet = 0;
     /* the driver was there: the headers' own hook has just tried it, or it is tried now */
-    if (had >= 0 && !bad && !macwifi_built(kernel) && !macwifi_noted(kernel) && (dl = lock_dpkg()) >= 0) {
+    if (known && !bad && !macwifi_built(kernel) && !macwifi_noted(kernel) && (dl = lock_dpkg()) >= 0) {
         const char *const a[] = { "/usr/lib/lordos/dkms-try", kernel, NULL };
         admin_run_quiet(a);
         close(dl);
     }
-    ok = !bad && macwifi_built(kernel);
-    if (ok) macwifi_autos(0);
+    ok = macwifi_built(kernel) && (!bad || (plan_fail.why == PF_DPKG && dpkg_state(MACWIFI_PKG) == DS_WHOLE));  /* another package's failure isn't the driver's */
+    if (ok) { macwifi_autos(0); macwifi_uncache(&x, &p); }
     else {
         int noted = macwifi_noted(kernel);
         room = macwifi_room();
         macwifi_uncache(&x, &p);
         if (bad && plan_fail.why < PF_DPKG) {                   /* dpkg hadn't started: nothing to undo */
-            if (had < 0) macwifi_notes_drop(NULL);
+            if (!known) macwifi_notes_drop(NULL);
             switch (plan_fail.why) {
             case PF_NET: admin_err("macwifi.noInternet", NULL); break;
             case PF_SERVER: admin_err("macwifi.serverRefused", "name", plan_fail.pkg, "status", lerr_int(plan_fail.code), NULL); break;
@@ -1707,15 +1790,15 @@ static int macwifi_install(const char *kernel, const char *hdr) {
             default: admin_err("pkg.prepareFailed", "path", PKG_CACHE, NULL);
             }
         } else {
-            macwifi_undo(&p, had, undo, sizeof undo);
-            if (had < 0) macwifi_notes_drop(NULL);
+            keep = macwifi_undo(upgraded, had, undo, sizeof undo);
+            if (had < 0 && !keep) macwifi_notes_drop(NULL);
             if (noted == 2) admin_err("macwifi.buildFailed", "kernel", kernel, "reason", undo, NULL);
             else if (dpkg_no_space || (room >= 0 && room < MACWIFI_LOW_MB)) admin_err("macwifi.diskFull", "reason", undo, NULL);
             else if (bad) admin_err("macwifi.dpkgFailed", "code", lerr_int(plan_fail.code), "reason", undo, NULL);
             else admin_err("macwifi.buildCut", "kernel", kernel, "reason", undo, NULL);
         }
     }
-    if (!bad || plan_fail.why == PF_DPKG) unlink(MACWIFI_JOURNAL);
+    if (!keep && (ok || !bad || plan_fail.why == PF_DPKG)) unlink(MACWIFI_JOURNAL);
 out:
     plan_free(&p);
     idx_close(&x);
@@ -1732,7 +1815,7 @@ out:
  * kernel, or from Debian's repository. It never removes a package that was there, nor puts an older one in its place. With
  * the driver's package there and no module for this kernel, only the headers are installed, when they are missing, and
  * dkms-try builds it. When it isn't built, what this installed is taken out again, so the other drivers come back, and the
- * answer says why and what was undone. Taking it away later is pkg-remove's (with --purge: its blacklist is a
+ * answer says why, what was undone and what stays: a package that may be somebody else's by now is left. Taking it away later is pkg-remove's (with --purge: its blacklist is a
  * configuration file). */
 void pkg_act_mac_wifi(const AdminReq *r, const char *arg, size_t len) {
     (void)r;
@@ -1749,7 +1832,10 @@ void pkg_act_mac_wifi(const AdminReq *r, const char *arg, size_t len) {
         admin_err("macwifi.kernel", "kernel", "?", NULL);
         return;
     }
-    if (!macwifi_built(u.release) && macwifi_install(u.release, hdr)) return;
+    if (macwifi_built(u.release)) {                             /* also after a cut: that one was finished */
+        int lk = lock_pkg();
+        if (lk >= 0) { macwifi_recover(); close(lk); }
+    } else if (macwifi_install(u.release, hdr)) return;
     if (macwifi_load(&m)) admin_ok("macwifi.ready", NULL);
     else admin_ok("macwifi.restart", NULL);
 }

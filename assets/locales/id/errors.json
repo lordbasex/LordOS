@@ -1173,6 +1173,7 @@
   "macwifi.buildCut": "Driver tidak dapat disiapkan untuk Linux {kernel}: pekerjaannya terputus. Pastikan ada ruang kosong di disk, lalu coba lagi. {reason}",
   "macwifi.undone": "Yang dipasang untuknya telah dihapus",
   "macwifi.undoneKept": "Yang dipasang untuknya telah dihapus; paket yang harus diperbarui tetap diperbarui ({count})",
+  "macwifi.undoneSome": "Driver telah dihapus. Paket lain yang datang bersamanya tetap ada di komputer ini ({count}): mungkin sekarang ada hal lain yang memerlukannya",
   "macwifi.notUndone": "Yang dipasang untuknya tidak dapat dihapus dan masih ada di komputer ini",
   "macwifi.asBefore": "Driver masih terpasang, seperti sebelumnya",
   "macwifi.asBeforeKept": "Driver masih terpasang; paket yang harus diperbarui tetap diperbarui ({count})",

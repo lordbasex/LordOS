@@ -145,6 +145,7 @@
   },
   "phase.configure": "configuring",
   "phase.download": "downloading",
+  "phase.driver": "preparing a driver, which can take several minutes",
   "phase.index": "building the index",
   "phase.lists": "downloading lists",
   "phase.remove": "removing",

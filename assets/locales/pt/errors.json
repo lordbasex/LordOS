@@ -1174,6 +1174,7 @@
   "macwifi.buildCut": "Não foi possível preparar o driver para o Linux {kernel}: o trabalho foi interrompido. Verifique se há espaço livre no disco e tente de novo. {reason}",
   "macwifi.undone": "O que tinha sido instalado para ele foi removido",
   "macwifi.undoneKept": "O que tinha sido instalado para ele foi removido; os pacotes que precisaram ser atualizados continuam atualizados ({count})",
+  "macwifi.undoneSome": "O driver foi removido. Outros pacotes que vieram com ele ficam neste computador ({count}): agora outra coisa pode precisar deles",
   "macwifi.notUndone": "O que foi instalado para ele não pôde ser removido e continua neste computador",
   "macwifi.asBefore": "O driver continua instalado, como estava",
   "macwifi.asBeforeKept": "O driver continua instalado; os pacotes que precisaram ser atualizados continuam atualizados ({count})",

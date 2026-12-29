@@ -1174,6 +1174,7 @@
   "macwifi.buildCut": "Kiendeshi hakikuweza kuandaliwa kwa Linux {kernel}: kazi ilikatizwa. Hakikisha kuna nafasi kwenye diski na ujaribu tena. {reason}",
   "macwifi.undone": "Kilichosakinishwa kwa ajili yake kimeondolewa",
   "macwifi.undoneKept": "Kilichosakinishwa kwa ajili yake kimeondolewa; vifurushi vilivyohitaji kusasishwa vinabaki vimesasishwa ({count})",
+  "macwifi.undoneSome": "Kiendeshi kimeondolewa. Vifurushi vingine vilivyokuja nacho vinabaki kwenye kompyuta hii ({count}): huenda sasa kitu kingine kinavihitaji",
   "macwifi.notUndone": "Kilichosakinishwa kwa ajili yake hakikuweza kuondolewa na bado kipo kwenye kompyuta hii",
   "macwifi.asBefore": "Kiendeshi bado kimesakinishwa, kama kilivyokuwa",
   "macwifi.asBeforeKept": "Kiendeshi bado kimesakinishwa; vifurushi vilivyohitaji kusasishwa vinabaki vimesasishwa ({count})",

@@ -1174,6 +1174,7 @@
   "macwifi.buildCut": "Sürücü Linux {kernel} için hazırlanamadı: iş yarıda kesildi. Diskte boş alan olduğundan emin olun ve tekrar deneyin. {reason}",
   "macwifi.undone": "Onun için yüklenenler kaldırıldı",
   "macwifi.undoneKept": "Onun için yüklenenler kaldırıldı; güncellenmesi gereken paketler güncel kalır ({count})",
+  "macwifi.undoneSome": "Sürücü kaldırıldı. Onunla gelen diğer paketler bu bilgisayarda kalıyor ({count}): artık başka bir şeyin onlara ihtiyacı olabilir",
   "macwifi.notUndone": "Onun için yüklenenler kaldırılamadı ve hâlâ bu bilgisayarda",
   "macwifi.asBefore": "Sürücü olduğu gibi yüklü duruyor",
   "macwifi.asBeforeKept": "Sürücü yüklü duruyor; güncellenmesi gereken paketler güncel kalır ({count})",

@@ -1174,6 +1174,7 @@
   "macwifi.buildCut": "Der Treiber konnte nicht für Linux {kernel} vorbereitet werden: Die Arbeit wurde abgebrochen. Prüfe, ob auf dem Datenträger Platz frei ist, und versuche es noch einmal. {reason}",
   "macwifi.undone": "Was dafür installiert wurde, ist wieder entfernt",
   "macwifi.undoneKept": "Was dafür installiert wurde, ist wieder entfernt; die Pakete, die aktualisiert werden mussten, bleiben aktualisiert ({count})",
+  "macwifi.undoneSome": "Der Treiber wurde entfernt. Andere Pakete, die mit ihm kamen, bleiben auf diesem Computer ({count}): Inzwischen braucht sie vielleicht etwas anderes",
   "macwifi.notUndone": "Was dafür installiert wurde, konnte nicht entfernt werden und ist noch auf diesem Computer",
   "macwifi.asBefore": "Der Treiber ist weiterhin installiert, wie zuvor",
   "macwifi.asBeforeKept": "Der Treiber ist weiterhin installiert; die Pakete, die aktualisiert werden mussten, bleiben aktualisiert ({count})",

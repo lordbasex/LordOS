@@ -1174,6 +1174,7 @@
   "macwifi.buildCut": "Drayveri Linux {kernel} üçün hazırlamaq olmadı: iş yarımçıq kəsildi. Diskdə boş yer olduğunu yoxlayın və yenə cəhd edin. {reason}",
   "macwifi.undone": "Onun üçün quraşdırılanlar silindi",
   "macwifi.undoneKept": "Onun üçün quraşdırılanlar silindi; yenilənməli olan paketlər yenilənmiş qalır ({count})",
+  "macwifi.undoneSome": "Drayver silindi. Onunla gələn digər paketlər bu kompüterdə qalır ({count}): artıq başqa bir şeyə lazım ola bilər",
   "macwifi.notUndone": "Onun üçün quraşdırılanları silmək olmadı və hələ də bu kompüterdədir",
   "macwifi.asBefore": "Drayver olduğu kimi quraşdırılmış qalır",
   "macwifi.asBeforeKept": "Drayver quraşdırılmış qalır; yenilənməli olan paketlər yenilənmiş qalır ({count})",

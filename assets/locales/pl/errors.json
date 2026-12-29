@@ -1175,6 +1175,7 @@
   "macwifi.buildCut": "Nie udało się przygotować sterownika dla Linuksa {kernel}: praca została przerwana. Sprawdź, czy na dysku jest wolne miejsce, i spróbuj ponownie. {reason}",
   "macwifi.undone": "To, co dla niego zainstalowano, zostało usunięte",
   "macwifi.undoneKept": "To, co dla niego zainstalowano, zostało usunięte; pakiety, które trzeba było zaktualizować, pozostają zaktualizowane ({count})",
+  "macwifi.undoneSome": "Sterownik został usunięty. Inne pakiety, które z nim przyszły, pozostają na tym komputerze ({count}): teraz może ich potrzebować coś innego",
   "macwifi.notUndone": "Tego, co dla niego zainstalowano, nie udało się usunąć i nadal jest na tym komputerze",
   "macwifi.asBefore": "Sterownik jest nadal zainstalowany, tak jak był",
   "macwifi.asBeforeKept": "Sterownik jest nadal zainstalowany; pakiety, które trzeba było zaktualizować, pozostają zaktualizowane ({count})",

@@ -1174,6 +1174,7 @@
   "macwifi.buildCut": "Az illesztőprogramot nem sikerült előkészíteni a Linux {kernel} verzióhoz: a munka megszakadt. Ellenőrizd, hogy van-e szabad hely a lemezen, és próbáld újra. {reason}",
   "macwifi.undone": "Ami ehhez települt, el lett távolítva",
   "macwifi.undoneKept": "Ami ehhez települt, el lett távolítva; a csomagok, amelyeket frissíteni kellett, frissítve maradnak ({count})",
+  "macwifi.undoneSome": "Az illesztőprogram el lett távolítva. A vele érkezett többi csomag ezen a számítógépen marad ({count}): azóta más is igényelheti őket",
   "macwifi.notUndone": "Ami ehhez települt, azt nem sikerült eltávolítani, és továbbra is ezen a számítógépen van",
   "macwifi.asBefore": "Az illesztőprogram továbbra is telepítve van, ahogy volt",
   "macwifi.asBeforeKept": "Az illesztőprogram továbbra is telepítve van; a csomagok, amelyeket frissíteni kellett, frissítve maradnak ({count})",

@@ -143,6 +143,7 @@
   },
   "phase.configure": "mengkonfigurasi",
   "phase.download": "memuat turun",
+  "phase.driver": "menyediakan pemacu, yang boleh mengambil masa beberapa minit",
   "phase.index": "membina indeks",
   "phase.lists": "memuat turun senarai",
   "phase.remove": "mengalih keluar",

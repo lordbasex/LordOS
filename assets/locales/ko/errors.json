@@ -1173,6 +1173,7 @@
   "macwifi.buildCut": "Linux {kernel}용 드라이버를 준비하지 못했습니다. 작업이 중간에 끊겼습니다. 디스크에 여유 공간이 있는지 확인하고 다시 시도하세요. {reason}",
   "macwifi.undone": "이를 위해 설치한 것은 제거했습니다",
   "macwifi.undoneKept": "이를 위해 설치한 것은 제거했습니다. 업데이트해야 했던 패키지는 업데이트된 상태로 남습니다({count})",
+  "macwifi.undoneSome": "드라이버를 제거했습니다. 함께 설치된 다른 패키지는 이 컴퓨터에 남습니다({count}). 이제 다른 것에 필요할 수도 있기 때문입니다",
   "macwifi.notUndone": "이를 위해 설치한 것을 제거할 수 없어 이 컴퓨터에 남아 있습니다",
   "macwifi.asBefore": "드라이버는 이전과 같이 설치되어 있습니다",
   "macwifi.asBeforeKept": "드라이버는 여전히 설치되어 있습니다. 업데이트해야 했던 패키지는 업데이트된 상태로 남습니다({count})",

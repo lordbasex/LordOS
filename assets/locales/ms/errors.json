@@ -1173,6 +1173,7 @@
   "macwifi.buildCut": "Pemacu tidak dapat disediakan untuk Linux {kernel}: kerja itu terhenti. Pastikan ada ruang kosong pada cakera dan cuba lagi. {reason}",
   "macwifi.undone": "Apa yang dipasang untuknya telah dialih keluar",
   "macwifi.undoneKept": "Apa yang dipasang untuknya telah dialih keluar; pakej yang perlu dikemas kini kekal dikemas kini ({count})",
+  "macwifi.undoneSome": "Pemacu telah dialih keluar. Pakej lain yang datang bersamanya kekal pada komputer ini ({count}): mungkin kini ada perkara lain yang memerlukannya",
   "macwifi.notUndone": "Apa yang dipasang untuknya tidak dapat dialih keluar dan masih ada pada komputer ini",
   "macwifi.asBefore": "Pemacu masih dipasang, seperti sebelumnya",
   "macwifi.asBeforeKept": "Pemacu masih dipasang; pakej yang perlu dikemas kini kekal dikemas kini ({count})",

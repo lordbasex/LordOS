@@ -1175,6 +1175,7 @@
   "macwifi.buildCut": "Nepavyko paruošti tvarkyklės „Linux“ {kernel}: darbas nutrūko. Patikrink, ar diske yra laisvos vietos, ir bandyk dar kartą. {reason}",
   "macwifi.undone": "Tai, kas jai buvo įdiegta, pašalinta",
   "macwifi.undoneKept": "Tai, kas jai buvo įdiegta, pašalinta; paketai, kuriuos reikėjo atnaujinti, lieka atnaujinti ({count})",
+  "macwifi.undoneSome": "Tvarkyklė pašalinta. Kiti su ja atsiradę paketai lieka šiame kompiuteryje ({count}): dabar jų gali reikėti kam nors kitam",
   "macwifi.notUndone": "To, kas jai buvo įdiegta, nepavyko pašalinti ir tai tebėra šiame kompiuteryje",
   "macwifi.asBefore": "Tvarkyklė tebėra įdiegta, kaip buvo",
   "macwifi.asBeforeKept": "Tvarkyklė tebėra įdiegta; paketai, kuriuos reikėjo atnaujinti, lieka atnaujinti ({count})",

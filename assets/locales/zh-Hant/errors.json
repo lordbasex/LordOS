@@ -1173,6 +1173,7 @@
   "macwifi.buildCut": "無法為 Linux {kernel} 準備驅動程式：工作被中斷。請確認磁碟上有可用空間，然後再試一次。{reason}",
   "macwifi.undone": "為它安裝的內容已移除",
   "macwifi.undoneKept": "為它安裝的內容已移除；必須更新的套件保持更新後的版本（{count}）",
+  "macwifi.undoneSome": "驅動程式已移除。隨它安裝的其他套件仍留在這台電腦上（{count}）：現在可能有其他東西需要它們",
   "macwifi.notUndone": "為它安裝的內容無法移除，仍在這台電腦上",
   "macwifi.asBefore": "驅動程式仍照原樣安裝",
   "macwifi.asBeforeKept": "驅動程式仍已安裝；必須更新的套件保持更新後的版本（{count}）",

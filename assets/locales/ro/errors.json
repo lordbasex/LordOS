@@ -1175,6 +1175,7 @@
   "macwifi.buildCut": "Driverul nu a putut fi pregătit pentru Linux {kernel}: lucrul s-a întrerupt. Verifică dacă există spațiu liber pe disc și încearcă din nou. {reason}",
   "macwifi.undone": "Ce fusese instalat pentru el a fost eliminat",
   "macwifi.undoneKept": "Ce fusese instalat pentru el a fost eliminat; pachetele care au trebuit actualizate rămân actualizate ({count})",
+  "macwifi.undoneSome": "Driverul a fost eliminat. Alte pachete venite odată cu el rămân pe acest computer ({count}): între timp poate avea altceva nevoie de ele",
   "macwifi.notUndone": "Ce s-a instalat pentru el nu a putut fi eliminat și este încă pe acest computer",
   "macwifi.asBefore": "Driverul este instalat în continuare, ca înainte",
   "macwifi.asBeforeKept": "Driverul este instalat în continuare; pachetele care au trebuit actualizate rămân actualizate ({count})",

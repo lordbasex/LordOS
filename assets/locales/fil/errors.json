@@ -1174,6 +1174,7 @@
   "macwifi.buildCut": "Hindi naihanda ang driver para sa Linux {kernel}: naputol ang trabaho. Tiyaking may libreng espasyo sa disk at subukan ulit. {reason}",
   "macwifi.undone": "Inalis ang mga na-install para dito",
   "macwifi.undoneKept": "Inalis ang mga na-install para dito; mananatiling updated ang mga package na kinailangang i-update ({count})",
+  "macwifi.undoneSome": "Inalis ang driver. Mananatili sa computer na ito ang iba pang package na kasama nito ({count}): baka kailangan na ang mga iyon ng iba",
   "macwifi.notUndone": "Hindi maalis ang mga na-install para dito at nasa computer na ito pa rin",
   "macwifi.asBefore": "Naka-install pa rin ang driver, gaya ng dati",
   "macwifi.asBeforeKept": "Naka-install pa rin ang driver; mananatiling updated ang mga package na kinailangang i-update ({count})",
