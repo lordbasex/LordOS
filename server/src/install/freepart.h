@@ -74,6 +74,11 @@ int  fp_same_table(const FpSnap *a, const FpSnap *b);
 
 /* The firmware the live system booted with: 1 UEFI, 0 Legacy BIOS (tests may force either). */
 int  fp_booted_uefi(void);
+/* 1 when that UEFI is a 32-bit one (<root>/sys/firmware/efi/fw_platform_size is exactly "32"; root NULL: this computer):
+ * the Intel Macs of 2006 to 2008 and some small PCs, whose 64-bit processor starts this same 64-bit system from a 32-bit
+ * boot loader (docs/ISO.md, "64-bit computers with a 32-bit EFI"). Anything else, a missing file included, is 0, and
+ * always 0 on arm64: the installer then does what it always did. */
+int  fp_efi32(const char *root);
 
 /* Reads the disk and decides. Only reads: sgdisk -v and -p, and the ESP mounted read-only. */
 void fp_probe(const char *disk, FpProbe *p);

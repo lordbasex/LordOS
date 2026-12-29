@@ -73,6 +73,9 @@ materials (SBOM) published with each release. The website summary is at
   and the `.deb` files of Debian's `grub-pc` and `grub-efi-amd64` (`grub-efi-arm64` on arm64; GPL-3.0-or-later, the
   source package `grub2` already in the image's source list) kept unmodified in `/usr/lib/lordos/installer/grub` for
   the installer.
+- **In development** (`tools/iso/build.sh`, amd64): the `.deb` files of Debian's `grub-efi-ia32`, `grub-efi-ia32-bin` and
+  `grub-efi-ia32-unsigned`, in the same folder and from the same source package, `grub2`, and GRUB's 32-bit EFI loader on the ISO, built from
+  the second one by `grub-mkrescue`. For 64-bit computers with a 32-bit EFI.
 - **ISO firmware added in 0.8.10 (after 0.8.9.6.3-beta)** (`tools/iso/build.sh`; listed in `THIRD_PARTY.md`):
   `firmware-intel-sound` on both ISOs, from Debian's `non-free-firmware` component (#345, #332): Intel's sound DSP
   firmware older than Sound Open Firmware (Bay Trail, Cherry Trail, Skylake, Kaby Lake). Binary-only vendor firmware,

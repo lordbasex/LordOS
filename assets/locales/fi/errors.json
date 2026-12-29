@@ -1184,5 +1184,8 @@
   "macwifi.watched": "Tätä ei voi tehdä, kun joku on yhteydessä tähän tietokoneeseen toiselta tai sen näyttö on jaettu. Lopeta se ja yritä uudelleen",
   "macwifi.askFirst": "Ajurin valmistelu vaatii jonkin asentamista, ja LordOS kysyy sitä ennen sinulta. Mitään ei muutettu: yritä uudelleen",
   "macwifi.conflict": "Ajurin asentaminen poistaisi muita ohjelmia, joten mitään ei asennettu",
-  "install.appleEfiNotAcknowledged": "Tämän tietokoneen Touch Bar, kamera ja valoanturi käynnistyvät sen oman levyn EFI-osiolla olevilla tiedostoilla. Palaa Levy-vaiheeseen, lue varoitus ja hyväksy se jatkaaksesi. Mitään ei muutettu"
+  "install.appleEfiNotAcknowledged": "Tämän tietokoneen Touch Bar, kamera ja valoanturi käynnistyvät sen oman levyn EFI-osiolla olevilla tiedostoilla. Palaa Levy-vaiheeseen, lue varoitus ja hyväksy se jatkaaksesi. Mitään ei muutettu",
+  "install.efi32Missing": "Tässä LordOS-levykuvassa ei ole tämän tietokoneen tarvitsemaa käynnistyslatainta (32-bittinen EFI), joten sitä ei voi asentaa tähän. Mitään ei muutettu",
+  "install.efi32BootTaken": "Tällä tietokoneella LordOS voi käynnistyä vain EFI-osion kansiosta EFI/BOOT, ja siellä on jo toisen järjestelmän käynnistystiedostot. LordOS ei muuta niitä, joten sitä ei voi asentaa tuon järjestelmän rinnalle. Mitään ei muutettu. Asennus koko levylle onnistuu, mutta poistaa levyltä kaiken",
+  "install.efi32CopyFailed": "LordOS:n käynnistystiedostoja ei voitu kopioida EFI-osion kansioon EFI/BOOT, joka on ainoa paikka, josta tämä tietokone voi käynnistää sen, joten LordOS:ää ei asennettu. Tarkista, että EFI-osiolla on vapaata tilaa, ja yritä uudelleen"
 }

@@ -25,11 +25,14 @@ int main(void) {
     if (!mkdtemp(dir)) return 2;
 #if defined(__x86_64__)
     CHECK(!strcmp(grubmeta_pkg(0), "grub-pc") && !strcmp(grubmeta_pkg(1), "grub-efi-amd64"), "amd64 packages");
+    CHECK(!strcmp(grubmeta_pkg(32), "grub-efi-ia32"), "a 64-bit computer with a 32-bit EFI");
 #elif defined(__aarch64__)
     CHECK(!grubmeta_pkg(0) && !strcmp(grubmeta_pkg(1), "grub-efi-arm64"), "arm64 packages");
+    CHECK(!strcmp(grubmeta_pkg(32), "grub-efi-arm64"), "arm64 has no 32-bit EFI");
 #endif
     CHECK(grubmeta_name_ok("grub-pc") && grubmeta_name_ok("grub-efi-amd64") && grubmeta_name_ok("grub-efi-arm64"), "allowed names");
     CHECK(!grubmeta_name_ok("grub-pc ") && !grubmeta_name_ok("grub-efi") && !grubmeta_name_ok("bash") && !grubmeta_name_ok(NULL), "other names refused");
+    CHECK(!grubmeta_name_ok("grub-efi-ia32") && !grubmeta_name_ok("grub-efi-ia32-bin"), "the migration's request can't name the 32-bit loader");
 
     /* by-id: the whole disk's best name, never a partition's or another disk's */
     link_to(dir, "wwn-0x5000c500a1b2c3d4", "../../sda");
@@ -48,6 +51,16 @@ int main(void) {
     CHECK(grubmeta_disk_id(dir, "../sda", out, sizeof out) == -1, "a path is refused");
     CHECK(grubmeta_disk_id(dir, "sda", out, 10) == -1, "too small");
 
+    /* any firmware's GRUB package installed drops the request of migration 014, the 32-bit EFI's too */
+    { int n = 0, ia32 = 0, both[2] = { 0, 0 };
+      const char *g;
+      for (; (g = grubmeta_firmware_pkg(n)); n++) {
+          if (!strcmp(g, GRUBMETA_IA32)) ia32++;
+          for (int e = 0; e < 2; e++) if (grubmeta_pkg(e) && !strcmp(g, grubmeta_pkg(e))) both[e]++;
+          CHECK(grubmeta_name_ok(g) == !!strcmp(g, GRUBMETA_IA32), "only the installer's isn't one the migration may ask for");
+      }
+      CHECK(n == 4 && ia32 == 1 && both[1] == 1 && both[0] == (grubmeta_pkg(0) != NULL) && !grubmeta_firmware_pkg(-1), "every firmware's GRUB package, once each"); }
+
     /* the debconf answers */
     char s[512];
     CHECK(grubmeta_seed(s, sizeof s, "grub-pc", "/dev/disk/by-id/ata-WDC_WD10EZEX_WD-ABC123", 0) > 0 &&
@@ -61,7 +74,11 @@ int main(void) {
           !strcmp(s, "grub-efi-amd64 grub2/update_nvram boolean false\ngrub-efi-amd64 grub2/force_efi_extra_removable boolean true\n"),
           "grub-efi answers, removable path");
     CHECK(grubmeta_seed(s, sizeof s, "grub-efi-amd64", NULL, 0) > 0 && strstr(s, "force_efi_extra_removable boolean false"), "shared EFI partition: no removable path");
-    CHECK(grubmeta_seed(s, sizeof s, "shim-signed", NULL, 0) == -1, "only the three packages");
+    CHECK(grubmeta_seed(s, sizeof s, "grub-efi-ia32", NULL, 1) > 0 &&
+          !strcmp(s, "grub-efi-ia32 grub2/update_nvram boolean false\ngrub-efi-ia32 grub2/force_efi_extra_removable boolean true\n"),
+          "grub-efi-ia32's answers");
+    CHECK(grubmeta_seed(s, sizeof s, "shim-signed", NULL, 0) == -1 && grubmeta_seed(s, sizeof s, "grub-efi-ia32-bin", NULL, 0) == -1 &&
+          grubmeta_seed(s, sizeof s, NULL, NULL, 0) == -1, "only those packages");
     CHECK(grubmeta_seed(s, 20, "grub-efi-amd64", NULL, 0) == -1, "too small");
 
     /* the request file: one allowed name, root's only (a test running as a person always gets -1) */

@@ -4,6 +4,7 @@
 #define fp_probe  test_fp_probe
 #define mpp_probe test_mpp_probe
 #define mpp_check test_mpp_check
+#define TARGET "build/plan-target"        /* the new system the boot step writes to (boot_steps) */
 #include "install/install.c"
 #undef fp_probe
 #undef mpp_probe
@@ -31,14 +32,167 @@ void admin_say(const char *kind, const char *fmt, ...) {
     va_end(ap);
     snprintf(said + l, sizeof said - l, "\n");
 }
-int admin_run(const char *const argv[]) { (void)argv; return 1; }
+/* the programs the boot step runs, one per line ("T:" inside the new system), with what grub-install leaves behind for the
+ * steps after it. Every program fails while ran_on is 0 */
+static char ran[8192];
+static int ran_on;
+static const char *ran_fail;             /* the one that fails */
+static size_t ran_grub;                  /* the size of the GRUB grub-install makes; 0: a few bytes */
+static void put_file(const char *path, const char *text, size_t size) {
+    char dir[600];
+    snprintf(dir, sizeof dir, "%s", path);
+    for (char *q = dir; (q = strchr(q, '/')); q++) { *q = 0; mkdir(dir, 0755); *q = '/'; }
+    FILE *f = fopen(path, "w");
+    if (!f) { perror(path); return; }
+    fputs(text, f);
+    if (size && ftruncate(fileno(f), (off_t)size)) perror(path);
+    fclose(f);
+}
+int admin_run(const char *const argv[]) {
+    if (!ran_on) return 1;
+    size_t l = strlen(ran), at = l;
+    int i = 0;
+    if (argv[1] && !strcmp(argv[0], "/usr/sbin/chroot")) { i = 2; l += (size_t)snprintf(ran + l, sizeof ran - l, "T:"); }
+    for (; argv[i] && l < sizeof ran - 300; i++) l += (size_t)snprintf(ran + l, sizeof ran - l, "%s%s", l > at + 2 ? " " : "", argv[i]);
+    snprintf(ran + l, sizeof ran - l, "\n");
+    if (ran_fail && strstr(ran + at, ran_fail)) return 1;
+    if (strstr(ran + at, "--bootloader-id=LordOS")) {
+        char p[600];
+        snprintf(p, sizeof p, TARGET "/boot/efi/EFI/LordOS/%s", strstr(ran + at, "--target=i386-efi") ? "grubia32.efi" : GRUB_EFI_FILE);
+        put_file(p, "GRUB of this install", ran_grub);
+    }
+    if (strstr(ran + at, "debconf-set-selections")) {       /* the answers, in the list too */
+        FILE *f = fopen(TARGET "/run/lordos-grub-meta.seed", "r");
+        size_t n = strlen(ran);
+        if (f) { n += fread(ran + n, 1, sizeof ran - n - 1, f); fclose(f); }
+        ran[n] = 0;
+    }
+    return 0;
+}
 int admin_run_capture(const char *const argv[], char *out, size_t cap) { (void)argv; (void)cap; out[0] = 0; return 1; }
 
 static int fails, checks;
 #define T(c) do { checks++; if (!(c)) { fails++; printf("FAILED line %d: %s\n", __LINE__, #c); } } while (0)
 
+/* ---- the boot loader's step on UEFI (efi_boot): the very commands, on a 64-bit EFI and on a 32-bit one ---- */
+static int holds(const char *path, const char *text) {
+    char b[100] = "", p[600];
+    snprintf(p, sizeof p, TARGET "/boot/efi/%s", path);
+    FILE *f = fopen(p, "r");
+    if (!f) return text == NULL;
+    size_t n = fread(b, 1, sizeof b - 1, f);
+    fclose(f);
+    b[n] = 0;
+    return text && !strcmp(b, text);
+}
+static void set_firmware(const char *root, const char *size) {
+    char p[600];
+    snprintf(p, sizeof p, "%s/sys/firmware/efi/fw_platform_size", root);
+    put_file(p, size, 0);
+}
+
+enum { ERASE, FREE, MANUAL, MANUAL_FORMAT };
+enum { NO_BOOT, OTHERS, OURS_OLD, OURS_64 };       /* EFI/BOOT before: none, another system's, an earlier LordOS's copy */
+static void boot_steps(void) {
+    static const struct { int is32, how, boot, huge; const char *fail, *err; int in_boot; } c[] = {
+        /* a 64-bit EFI, as always: an entry that can't be written ends the install, whatever is in EFI/BOOT */
+        { 0, ERASE, NO_BOOT, 0, NULL, NULL, 0 }, { 0, FREE, NO_BOOT, 0, NULL, NULL, 1 }, { 0, FREE, OTHERS, 0, NULL, NULL, 0 },
+        { 0, MANUAL, NO_BOOT, 0, NULL, NULL, 1 }, { 0, MANUAL, OURS_64, 0, NULL, NULL, 0 }, { 0, MANUAL_FORMAT, NO_BOOT, 0, NULL, NULL, 0 },
+        { 0, FREE, NO_BOOT, 1, NULL, NULL, 0 },
+        { 0, FREE, NO_BOOT, 0, "efibootmgr", "install.free.bootEntryFailed", 1 }, { 0, FREE, OTHERS, 0, "efibootmgr", "install.free.bootEntryFailed", 0 },
+        { 0, MANUAL, OURS_64, 0, "efibootmgr", "install.free.bootEntryFailed", 0 }, { 0, MANUAL_FORMAT, NO_BOOT, 0, "efibootmgr", "install.free.bootEntryFailed", 0 },
+        { 0, FREE, NO_BOOT, 0, "--bootloader-id", "install.grubEfiFailed", 0 }, { 0, ERASE, NO_BOOT, 0, "grub-mkconfig", "install.grubConfigFailed", 0 },
+#if INSTALL_BIOS
+        /* a 32-bit EFI: never an entry, so this install's GRUB is in EFI/BOOT or the install fails. Another system's there was
+         * refused before (efi32_boot_check); one that came since then ends it here, untouched */
+        { 1, ERASE, NO_BOOT, 0, NULL, NULL, 0 }, { 1, FREE, NO_BOOT, 0, NULL, NULL, 1 }, { 1, MANUAL, NO_BOOT, 0, NULL, NULL, 1 },
+        { 1, FREE, OTHERS, 0, NULL, "install.efi32CopyFailed", 0 }, { 1, MANUAL, OURS_OLD, 0, NULL, NULL, 1 },
+        { 1, MANUAL, OURS_64, 0, NULL, "install.efi32CopyFailed", 0 }, { 1, MANUAL_FORMAT, NO_BOOT, 0, NULL, NULL, 0 },
+        { 1, FREE, NO_BOOT, 1, NULL, "install.efi32CopyFailed", 0 }, { 1, MANUAL, OURS_OLD, 1, NULL, "install.efi32CopyFailed", 0 },
+        { 1, FREE, NO_BOOT, 0, "efibootmgr", NULL, 1 }, { 1, MANUAL_FORMAT, NO_BOOT, 0, "efibootmgr", NULL, 0 },
+        { 1, FREE, NO_BOOT, 0, "ia32-bin", "install.grubEfiFailed", 0 }, { 1, FREE, NO_BOOT, 0, "grub-mkconfig", "install.grubConfigFailed", 1 },
+#endif
+    };
+    char froot[] = "/tmp/lordos-fw-XXXXXX", cmd[200];
+    T(mkdtemp(froot) != NULL);
+    fw_root = froot;
+    fp_test_uefi = 1;
+    ran_on = 1;
+    for (size_t i = 0; i < sizeof c / sizeof *c; i++) {
+        const int is32 = c[i].is32, shared = c[i].how != ERASE, formatted = c[i].how == MANUAL_FORMAT;
+        const char *target = is32 ? "--target=i386-efi" : GRUB_EFI_TARGET, *file = is32 ? "grubia32.efi" : GRUB_EFI_FILE;
+        const char *pkg = is32 ? "grub-efi-ia32" : grubmeta_pkg(1), *loader = is32 ? "EFI/BOOT/BOOTIA32.EFI" : "EFI/BOOT/" EFIFB_LOADER;
+        T(system("rm -rf " TARGET) == 0);
+        set_firmware(froot, is32 ? "32\n" : "64\n");
+        T(is_efi32() == is32 && grub_meta_efi() == (is32 ? 32 : 1));
+        static const char *const deb[] = { "grub-efi-amd64", "grub-efi-arm64", "grub-efi-ia32", "grub-efi-ia32-bin", "grub-efi-ia32-unsigned", "grub-pc" };
+        char f[600];
+        for (int k = 0; k < 6; k++) { snprintf(f, sizeof f, TARGET GRUBMETA_DEB_DIR "/%s_1_amd64.deb", deb[k]); put_file(f, "deb", 0); }
+        mkdir(TARGET "/run", 0755);
+        put_file(TARGET "/boot/efi/EFI/APPLE/keep", "Apple's", 0);
+        if (c[i].boot == OTHERS) { snprintf(f, sizeof f, TARGET "/boot/efi/%s", loader); put_file(f, "another system's", 0); }
+        if (c[i].boot == OURS_OLD || c[i].boot == OURS_64) {
+            const char *src = c[i].boot == OURS_OLD ? EFIFB_SOURCE_IA32 : EFIFB_SOURCE;
+            snprintf(f, sizeof f, TARGET "/boot/efi/%s", src);
+            put_file(f, "GRUB of an earlier LordOS", 0);
+            T(efifb_write(TARGET "/boot/efi", src) == 0);
+        }
+        memset(&undo, 0, sizeof undo);
+        memset(&mres, 0, sizeof mres);
+        undo.esp_num = 1; mres.esp_num = 4; mres.esp_formatted = formatted;
+        undo_fallback = 0;
+        ran[0] = said[0] = 0;
+        ran_fail = c[i].fail;
+        ran_grub = c[i].huge ? 65u << 20 : 0;          /* over what efifallback.c copies: a copy that fails */
+        const char *err = efi_boot("sda", c[i].how == FREE, c[i].how >= MANUAL);
+
+        char want[4096] = "", num[8], bios[80] = "";
+        size_t w = 0;
+#define W(...) (w += (size_t)snprintf(want + w, sizeof want - w, __VA_ARGS__))
+        snprintf(num, sizeof num, "%d", c[i].how == FREE ? 1 : 4);
+        if (INSTALL_BIOS) snprintf(bios, sizeof bios, "T:/usr/sbin/grub-install --target=i386-pc /dev/sda\n");
+        if (is32) W("T:/usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/dpkg --install " GRUBMETA_DEB_DIR "/grub-efi-ia32-unsigned_1_amd64.deb " GRUBMETA_DEB_DIR "/grub-efi-ia32-bin_1_amd64.deb\n");
+        if (shared) W("T:/usr/sbin/grub-install %s --efi-directory=/boot/efi --bootloader-id=LordOS --no-nvram\n", target);
+        if (!shared || formatted) W("T:/usr/sbin/grub-install %s --efi-directory=/boot/efi --removable --no-nvram\n", target);
+        if (!shared) W("%s", bios);
+        W("T:/usr/sbin/grub-mkconfig -o /boot/grub/grub.cfg\n");
+        if (shared && !is32) W("/usr/bin/efibootmgr -q -c -d /dev/sda -p %s -L LordOS -l \\EFI\\LordOS\\%s\n", num, file);
+        const int removable = !shared || formatted;
+        W("T:/usr/bin/debconf-set-selections /run/lordos-grub-meta.seed\n%s grub2/update_nvram boolean false\n%s grub2/force_efi_extra_removable boolean %s\n", pkg, pkg, removable ? "true" : "false");
+        W("T:/usr/bin/env DEBIAN_FRONTEND=noninteractive DEBCONF_NONINTERACTIVE_SEEN=true UCF_FORCE_CONFFOLD=1 /usr/bin/dpkg --force-confdef --force-confold --install " GRUBMETA_DEB_DIR "/%s_1_amd64.deb\n", pkg);
+        /* the same list to the end, or up to the step that ended the install */
+        char *stop = c[i].err ? strstr(want, c[i].fail ? c[i].fail : "grub-mkconfig") : NULL;
+        if (stop) *(strchr(stop, '\n') + 1) = 0;
+        T(!strcmp(ran, want));
+        if (strcmp(ran, want)) printf("  case %zu ran:\n%s  wanted:\n%s", i, ran, want);
+        T(c[i].err ? err && !strcmp(err, c[i].err) : !err);
+        if (c[i].err ? !err || strcmp(err, c[i].err) : !!err) printf("  case %zu: %s\n", i, err ? err : "done");
+        T(!is32 || !strstr(ran, "efibootmgr"));
+        T(holds("EFI/APPLE/keep", "Apple's"));
+        T(!c[i].in_boot || holds(loader, "GRUB of this install"));
+        T(c[i].boot != OTHERS || (holds(loader, "another system's") && holds("EFI/BOOT/LORDOS.TXT", NULL)));
+        T(c[i].boot != OURS_64 || holds("EFI/BOOT/" EFIFB_LOADER, "GRUB of an earlier LordOS"));     /* the package engine's, or none of this EFI's */
+        T(c[i].boot != NO_BOOT || c[i].in_boot || holds(loader, NULL));
+        T(undo_fallback == (c[i].err && c[i].in_boot));                   /* a failed install takes back only what it wrote */
+    }
+    /* started through Legacy BIOS, whatever that file says: both boot loaders, and grub-pc (which this disk has no lasting
+     * name for, so it is only a warning) */
+    fp_test_uefi = -1; ran_fail = NULL; ran_grub = 0;
+    set_firmware(froot, "32\n");
+    ran[0] = said[0] = 0;
+    T(!efi_boot("nodisk9", 0, 0) && (!INSTALL_BIOS || strstr(said, "install.grubMetaWarning package=grub-pc")) && !strstr(said, "efi32"));
+    T(!strcmp(ran, "T:/usr/sbin/grub-install " GRUB_EFI_TARGET " --efi-directory=/boot/efi --removable --no-nvram\n"
+                   "T:/usr/sbin/grub-install --target=i386-pc /dev/nodisk9\nT:/usr/sbin/grub-mkconfig -o /boot/grub/grub.cfg\n") || !INSTALL_BIOS);
+    ran_on = 0; ran_fail = NULL; ran_grub = 0; fw_root = NULL; fp_test_uefi = 0; undo_fallback = 0;
+    memset(&mres, 0, sizeof mres);
+    memset(&undo, 0, sizeof undo);
+    snprintf(cmd, sizeof cmd, "rm -rf " TARGET " '%s'", froot);
+    T(system(cmd) == 0);
+}
+
 int main(void) {
     static Plan p;
+    boot_steps();
     /* the wizard's two plans */
     T(parse_plan("{\"mode\":\"erase\",\"disk\":\"sda\",\"swap\":2048}", &p) == 0 && fsp_mode(p.mode) == 0 && !strcmp(p.disk, "sda") && p.swap == 2048);
     T(parse_plan("{\"mode\":\"free\",\"disk\":\"sda\",\"freeStart\":41943040,\"freeEnd\":209713151}", &p) == 0 && fsp_mode(p.mode) == 1);
@@ -317,6 +471,47 @@ int main(void) {
       T(strlen(disks[0]) == strlen(disks[2]) + strlen(",\"appleEfi\":true"));
       fake_dmi(NULL, NULL);
       dmi_root = NULL;
+      /* a 32-bit EFI and an ISO without that EFI's GRUB: refused here, before anything is written, in every mode. On any
+       * other computer nobody looks for those packages */
+      { char froot[] = "/tmp/lordos-fw-XXXXXX", cmd[200], d[400];
+        T(mkdtemp(froot) != NULL);
+        fw_root = deb_root = froot;
+        for (int e = 0; e < 2; e++) for (int have = 0; have < 2; have++) {
+            set_firmware(froot, e ? "64\n" : "32\n");
+            snprintf(cmd, sizeof cmd, "rm -rf '%s/usr'", froot);
+            T(system(cmd) == 0);
+            /* the wizard is told, so that it promises no place in the boot order; a 64-bit EFI's list has no such field */
+            static AdminReq rq;
+            said[0] = 0;
+            install_act_disks(&rq, "", 0);
+            T(strstr(said, "\"name\":\"t1disk0\"") && !strstr(said, "\"efi32\"") == !(INSTALL_BIOS && !e) && (!INSTALL_BIOS || e || strstr(said, ",\"efi32\":true,\"parts\":[")));
+            static const char *const deb[] = { GRUBMETA_IA32, GRUBMETA_IA32_BIN, GRUBMETA_IA32_RAW };
+            for (int k = 0; have && k < 3; k++) { snprintf(d, sizeof d, "%s" GRUBMETA_DEB_DIR "/%s_1_amd64.deb", froot, deb[k]); put_file(d, "deb", 0); }
+            for (size_t k = 0; k < sizeof c / sizeof *c; k++) {
+                char js[1024];
+                snprintf(js, sizeof js, "{%s,\"boot\":\"uefi\",\"dryRun\":true,\"disk\":\"t1disk0\",\"user\":\"ana\",\"fullname\":\"Ana\",\"hostname\":\"ana-pc\",\"lang\":\"en\","
+                         "\"locale\":\"en_US.UTF-8\",\"timezone\":\"UTC\",\"kblayout\":\"us\",\"kbvariant\":\"\"}", c[k].plan);
+                T(parse_plan(js, &p) == 0);
+                const char *w = validate(&p);
+                T(INSTALL_BIOS && !e && !have ? w && !strcmp(w, "install.efi32Missing") : !w);
+                /* EFI/BOOT on a 32-bit EFI: free or LordOS's, or its partition erased (asks); everything else is refused here, before
+                 * the first write. A 64-bit EFI is never asked */
+                static const struct { int boot; const char *why; } eb[] = { { -1, NULL }, { 2, NULL }, { 1, "install.efi32BootTaken" }, { 3, "install.manual.espUnreadable" } };
+                for (int b = 0; have && b < 4; b++) {
+                    mpp_test_esp_boot = eb[b].boot;
+                    T(parse_plan(js, &p) == 0);
+                    w = validate(&p);
+                    const char *ww = INSTALL_BIOS && !e && !c[k].asks ? eb[b].why : NULL;
+                    T(ww ? w && !strcmp(w, ww) : !w);
+                    if (ww ? !w || strcmp(w, ww) : !!w) printf("  plan %zu, firmware %d, EFI/BOOT %d: %s\n", k, e ? 64 : 32, eb[b].boot, w ? w : "accepted");
+                }
+                mpp_test_esp_boot = -1;
+            }
+        }
+        mpp_test_esp_boot = 0;
+        fw_root = NULL; deb_root = "";
+        snprintf(cmd, sizeof cmd, "rm -rf '%s'", froot);
+        T(system(cmd) == 0); }
       test_live = 0;
       fp_test_uefi = 0;
     }
@@ -398,7 +593,30 @@ int main(void) {
       T(strstr(said, "{\"op\":\"fstab\",\"mount\":\"/boot/efi\",\"dev\":\"/dev/sda1\",\"fs\":\"vfat\"}") != NULL);
       T(strstr(said, "{\"op\":\"swapfile\",\"mib\":2048}") != NULL);
       T(strstr(said, "{\"op\":\"efi\",\"dev\":\"/dev/sda1\",\"folder\":\"EFI/LordOS\"}\nLOG write {\"op\":\"nvram\",\"entry\":\"LordOS\"}") != NULL);
-      T(!strstr(said, "EFI/BOOT"));
+      T(!strstr(said, "EFI/BOOT") && !strstr(said, "efi32"));
+      /* with a 32-bit EFI: EFI/BOOT always (another system's was refused by validate(), below) and never an entry. On every
+       * other computer it is the same list whoever's it is */
+      { static char before[sizeof said];
+        strcpy(before, said);
+        char froot[] = "/tmp/lordos-fw-XXXXXX", cmd[100];
+        T(mkdtemp(froot) != NULL);
+        fw_root = froot;
+        static const struct { int boot, format, efi_line; } dc[] = { { 1, 0, 0 }, { 2, 0, 0 }, { -1, 0, 1 }, { 1, 1, 1 } };
+        for (int e = 0; e < 2; e++) for (size_t k = 0; k < sizeof dc / sizeof *dc; k++) {
+            set_firmware(froot, e ? "64\n" : "32\n");
+            mpp_test_esp_boot = dc[k].boot;
+            v_mpl.slot[MP_ESP].format = dc[k].format;
+            said[0] = 0;
+            dry_run(&dp);
+            const int is32 = INSTALL_BIOS && !e;
+            T((strstr(said, "\"folder\":\"EFI/BOOT\"") != NULL) == (is32 || dc[k].efi_line));
+            T((strstr(said, "\"op\":\"nvram\"") != NULL) == !is32 && !strstr(said, "install.efi32"));
+            if (!is32 && dc[k].boot > 0 && !dc[k].format) T(!strcmp(said, before));
+        }
+        v_mpl.slot[MP_ESP].format = 0;
+        fw_root = NULL;
+        snprintf(cmd, sizeof cmd, "rm -rf '%s'", froot);
+        T(system(cmd) == 0); }
       /* no EFI/BOOT there (2026-12-21): LordOS's copy on the removable path, between its folder and its entry */
       mpp_test_esp_boot = -1;
       said[0] = 0;
@@ -470,6 +688,69 @@ int main(void) {
 #endif
       T(!strncmp(said, want_erase, strlen(want_erase)));
       if (strncmp(said, want_erase, strlen(want_erase))) printf("dry run said:\n%s", said);
+      /* ---- a 64-bit computer with a 32-bit EFI (fp_efi32): only GRUB's build and its file's name change. Whatever the
+       * file says on another computer, the writes are the ones above, byte for byte ---- */
+      { static const struct { const char *size; int is32; } fw[] = {
+            { NULL, 0 }, { "64\n", 0 }, { "64", 0 }, { "", 0 }, { "\n", 0 }, { "3\n", 0 }, { "320\n", 0 }, { "032\n", 0 }, { " 32\n", 0 }, { "32 \n", 0 },
+            { "32\n\n", 0 }, { "x32\n", 0 }, { "32\n", INSTALL_BIOS }, { "32", INSTALL_BIOS } };
+        char froot[] = "/tmp/lordos-fw-XXXXXX", fp[128], cmd[160];
+        T(mkdtemp(froot) != NULL);
+        fw_root = froot;
+        snprintf(cmd, sizeof cmd, "mkdir -p '%s/sys/firmware/efi'", froot);
+        T(system(cmd) == 0);
+        snprintf(fp, sizeof fp, "%s/sys/firmware/efi/fw_platform_size", froot);
+        for (size_t i = 0; i < sizeof fw / sizeof *fw; i++) {
+            unlink(fp);
+            FILE *ff = fw[i].size ? fopen(fp, "w") : NULL;
+            if (ff) { fputs(fw[i].size, ff); fclose(ff); }
+            fp_test_uefi = 1;
+            T(fp_efi32(froot) == fw[i].is32 && is_efi32() == fw[i].is32);
+            /* /etc/default/grub: a 64-bit EFI's is what it always was, to the byte; a 32-bit one's has the option, once, where
+             * the recovery entries read it too */
+            { static const char *const want_def[2] = {
+                "# generated by the LordOS installer\nGRUB_DEFAULT=0\nGRUB_TIMEOUT=2\nGRUB_DISTRIBUTOR=LordOS\n"
+                "GRUB_CMDLINE_LINUX_DEFAULT=\"quiet splash vt.global_cursor_default=0 loglevel=3\"\nGRUB_CMDLINE_LINUX=\"\"\n"
+                "GRUB_DISABLE_OS_PROBER=true\nGRUB_GFXMODE=auto\nGRUB_GFXPAYLOAD_LINUX=keep\n",
+                "# generated by the LordOS installer\nGRUB_DEFAULT=0\nGRUB_TIMEOUT=2\nGRUB_DISTRIBUTOR=LordOS\n"
+                "GRUB_CMDLINE_LINUX_DEFAULT=\"quiet splash vt.global_cursor_default=0 loglevel=3\"\nGRUB_CMDLINE_LINUX=\"efi=noruntime\"\n"
+                "GRUB_DISABLE_OS_PROBER=true\nGRUB_GFXMODE=auto\nGRUB_GFXPAYLOAD_LINUX=keep\n" };
+              char def[1024];
+              T(!grub_defaults(def, sizeof def, 0, 0, 1, 0, 0) && !strcmp(def, want_def[fw[i].is32]));
+              T(!grub_defaults(def, sizeof def, 1, 1, 1, 1, 1) && strstr(def, "\nGRUB_VIDEO_BACKEND=efi_gop\n") && !!strstr(def, "noruntime") == fw[i].is32);
+              volatile size_t small = 64;                                /* no room: an error, never half a file */
+              T(grub_defaults(def, small, 0, 0, 1, 0, 0) == -1); }
+            T(grub_gop_only(1, 0) == !fw[i].is32 && !grub_gop_only(1, 1) && !grub_gop_only(0, 0));    /* GOP alone: never on a 32-bit EFI */
+            T(!strcmp(grub_efi()->target, fw[i].is32 ? "--target=i386-efi" : GRUB_EFI_TARGET));
+            T(!strcmp(grub_efi()->file, fw[i].is32 ? "grubia32.efi" : GRUB_EFI_FILE));
+            T(!strcmp(grub_efi()->entry, fw[i].is32 ? "\\EFI\\LordOS\\grubia32.efi" : "\\EFI\\LordOS\\" GRUB_EFI_FILE));
+            T(!strcmp(grub_efi()->source, fw[i].is32 ? "EFI/LordOS/grubia32.efi" : "EFI/LordOS/" GRUB_EFI_FILE));
+            said[0] = 0;
+            dry_run(&dp);
+            T(!strncmp(said, want_erase, strlen(want_erase)));
+            fp_test_uefi = -1;                                     /* started through Legacy BIOS: the file isn't asked */
+            T(!is_efi32());
+            { char def[1024]; T(!grub_defaults(def, sizeof def, 1, 0, 1, 1, 1) && !strstr(def, "efi")); }
+            said[0] = 0;
+            dry_run(&dp);
+            T(!strncmp(said, want_erase, strlen(want_erase)));
+        }
+        /* the 32-bit GRUB's three packages have to be on the live ISO, exactly one of each, or nothing starts */
+        static const char *const deb[] = { "grub-efi-ia32_1_amd64.deb", "grub-efi-ia32-bin_1_amd64.deb", "grub-efi-ia32-unsigned_1_amd64.deb", "grub-efi-ia32_2_amd64.deb" };
+        deb_root = froot;
+        T(!efi32_debs_ready());
+        snprintf(cmd, sizeof cmd, "mkdir -p '%s" GRUBMETA_DEB_DIR "'", froot);
+        T(system(cmd) == 0);
+        for (int i = 0; i < 4; i++) {
+            char d[256];
+            snprintf(d, sizeof d, "%s" GRUBMETA_DEB_DIR "/%s", froot, deb[i]);
+            FILE *df = fopen(d, "w");
+            if (df) fclose(df);
+            T(efi32_debs_ready() == (i == 2));
+        }
+        deb_root = "";
+        fw_root = NULL;
+        snprintf(cmd, sizeof cmd, "rm -r '%s'", froot);
+        T(system(cmd) == 0); }
       /* an NVMe disk's partitions take the "p" */
       strcpy(dp.disk, "nvme0n1"); dp.swap = 0;
       said[0] = 0;

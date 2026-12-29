@@ -11,6 +11,7 @@
 #endif
 #include "manualpart.h"
 #include "../admin.h"
+#include "../pkg/efifallback.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -261,9 +262,21 @@ int mpp_esp_loaders(const char *part, char names[][33], int max) {
 int mpp_test_esp_boot;
 #endif
 
+int mpp_esp_has_our_boot(const char *part, const char *src) {
+#ifdef FP_TEST
+    if (mpp_test_esp_boot) return mpp_test_esp_boot == 2;
+#endif
+    mkdir(RUNDIR, 0700);
+    mkdir(ESP_LIST, 0700);
+    if (mount(part, ESP_LIST, "vfat", MS_RDONLY | MS_NOSUID | MS_NODEV | MS_NOEXEC, NULL)) return -1;
+    int r = efifb_ours(ESP_LIST, src);
+    if (umount2(ESP_LIST, 0)) umount2(ESP_LIST, MNT_DETACH);
+    return r;
+}
+
 int mpp_esp_has_boot(const char *part) {
 #ifdef FP_TEST
-    if (mpp_test_esp_boot) return mpp_test_esp_boot > 0;
+    if (mpp_test_esp_boot) return mpp_test_esp_boot == 3 ? -1 : mpp_test_esp_boot > 0;
 #endif
     mkdir(RUNDIR, 0700);
     mkdir(ESP_LIST, 0700);

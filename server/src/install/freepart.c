@@ -8,6 +8,7 @@
 #define _GNU_SOURCE
 #endif
 #include "freepart.h"
+#include "../pkg/efi32.h"
 #include "../admin.h"
 
 #include <ctype.h>
@@ -285,6 +286,8 @@ int fp_booted_uefi(void) {
 #endif
     return access("/sys/firmware/efi", F_OK) == 0;
 }
+
+int fp_efi32(const char *root) { return efi32_firmware(root); }
 
 void fp_probe(const char *disk, FpProbe *p) {
     char dev[48];

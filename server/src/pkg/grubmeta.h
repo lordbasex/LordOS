@@ -6,7 +6,7 @@
  * installed with (never both: they conflict), with debconf answers that keep the installer's choices:
  *
  *   grub-pc         grub-pc/install_devices = the boot disk by its /dev/disk/by-id name (a /dev/sdX name can change)
- *   grub-efi-*      grub2/update_nvram = false (the installer made, or chose not to make, the firmware entry) and
+ *   grub-efi-*      (grub-efi-ia32 on a 64-bit computer whose firmware is 32-bit) grub2/update_nvram = false (the installer made, or chose not to make, the firmware entry) and
  *                   grub2/force_efi_extra_removable = whether the installer gave GRUB the whole removable path EFI/BOOT
  *                   (a disk LordOS had alone, or an EFI partition it formatted), never on a shared EFI partition: there
  *                   LordOS's marked copy (efifallback.h, only where EFI/BOOT didn't exist) is refreshed by the package
@@ -23,10 +23,21 @@
 #define GRUBMETA_DEB_DIR "/usr/lib/lordos/installer/grub"   /* on the live ISO (tools/iso/build.sh) */
 #define GRUBMETA_WANT    "/var/lib/lordos/grub-meta.want"    /* written by migration 014, root only */
 
-/* The package for the firmware: efi 1 → grub-efi-amd64 / grub-efi-arm64; efi 0 → grub-pc (x86-64), NULL elsewhere. */
+/* What the installer adds only on a 64-bit computer with a 32-bit EFI: the boot loader's own files, before grub-install.
+ * Their .deb files wait in GRUBMETA_DEB_DIR beside the others; no other computer gets them. */
+#define GRUBMETA_IA32      "grub-efi-ia32"
+#define GRUBMETA_IA32_BIN  "grub-efi-ia32-bin"
+#define GRUBMETA_IA32_RAW  "grub-efi-ia32-unsigned"
+
+/* The package for the firmware: efi 1 → grub-efi-amd64 / grub-efi-arm64; efi 32 (x86-64 only, fp_efi32) → grub-efi-ia32;
+ * efi 0 → grub-pc (x86-64), NULL elsewhere. */
 const char *grubmeta_pkg(int efi);
-/* Is name one of the three packages above (and nothing else)? */
+/* Is name grub-pc, grub-efi-amd64 or grub-efi-arm64 (and nothing else)? What migration 014 may ask for: never
+ * grub-efi-ia32, which only the installer installs. */
 int grubmeta_name_ok(const char *name);
+/* Every package that is a firmware's GRUB, one by one (they conflict: a system has one at most); NULL past the last.
+ * When one is installed, whatever GRUBMETA_WANT asks for is dropped. */
+const char *grubmeta_firmware_pkg(int i);
 /* The /dev/disk/by-id name of the whole disk "sda" (or "nvme0n1"): a link in byid (normally /dev/disk/by-id) without
  * "-part" that resolves to /dev/<disk>; ata-, nvme-, scsi-, virtio-, usb-, mmc- names first, then the rest (wwn-,
  * nvme-eui.). out gets "/dev/disk/by-id/<name>". 0 found, -1 none. */

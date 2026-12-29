@@ -87,7 +87,7 @@ static void fresh(const char *model, int yes) {
 
 int main(void) {
     char dir[] = "/tmp/macwifi-carry.XXXXXX", src[300], mk[200] = "";
-    FILE *g = popen("grep -ls 'MACWIFI_CARRY_TEST' Makefile mk/*.mk", "r");
+    FILE *g = popen("grep -lsE -e 'MACWIFI_CARRY_TEST|-D *(TARGET|MW_LIVE)\\b' Makefile mk/*.mk", "r");
     if (g) { if (!fgets(mk, sizeof mk, g)) mk[0] = 0; pclose(g); }
     if (!getcwd(src, sizeof src - 30)) return 2;
     strcat(src, "/src/install/install.c");

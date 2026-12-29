@@ -369,7 +369,7 @@ development VM:
 
 ```sh
 sudo apt-get install -y --no-install-recommends debootstrap squashfs-tools xorriso grub-pc-bin \
-  grub-efi-amd64-bin grub-common mtools dosfstools lintian libssl-dev
+  grub-efi-amd64-bin grub-efi-ia32-bin grub-common mtools dosfstools lintian libssl-dev
 make -C server -j4 && sudo tools/iso/build.sh /var/tmp/lordos-iso      # ~8 min, 651 MB ISO
 ```
 

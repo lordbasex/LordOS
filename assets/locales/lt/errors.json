@@ -1185,5 +1185,8 @@
   "macwifi.watched": "To negalima padaryti, kol kas nors prisijungęs prie šio kompiuterio iš kito arba bendrinamas jo ekranas. Baik tai ir bandyk dar kartą",
   "macwifi.askFirst": "Kad tvarkyklė būtų paruošta, reikia kai ką įdiegti, o LordOS prieš tai tavęs paklausia. Niekas nepakeista: bandyk dar kartą",
   "macwifi.conflict": "Įdiegus tvarkyklę būtų pašalintos kitos programos, todėl nieko neįdiegta",
-  "install.appleEfiNotAcknowledged": "Šio kompiuterio „Touch Bar“, kamera ir šviesos jutiklis paleidžiami iš failų, esančių jo paties disko EFI skaidinyje. Grįžkite į žingsnį „Diskas“, perskaitykite įspėjimą ir pažymėkite jį, kad tęstumėte. Niekas nepakeista"
+  "install.appleEfiNotAcknowledged": "Šio kompiuterio „Touch Bar“, kamera ir šviesos jutiklis paleidžiami iš failų, esančių jo paties disko EFI skaidinyje. Grįžkite į žingsnį „Diskas“, perskaitykite įspėjimą ir pažymėkite jį, kad tęstumėte. Niekas nepakeista",
+  "install.efi32Missing": "Šiame „LordOS“ atvaizde nėra paleidyklės, kurios reikia šiam kompiuteriui (32 bitų EFI), todėl čia įdiegti negalima. Niekas nepakeista",
+  "install.efi32BootTaken": "Šiame kompiuteryje „LordOS“ gali pasileisti tik iš EFI skaidinio aplanko EFI/BOOT, o ten jau yra kitos sistemos paleisties failai. „LordOS“ jų nekeičia, todėl jos negalima įdiegti šalia tos sistemos. Niekas nepakeista. Įdiegti visame diske galima, bet bus ištrinta viskas, kas jame yra",
+  "install.efi32CopyFailed": "„LordOS“ paleisties failų nepavyko nukopijuoti į EFI skaidinio aplanką EFI/BOOT, vienintelę vietą, iš kurios šis kompiuteris gali ją paleisti, todėl „LordOS“ neįdiegta. Patikrinkite, ar EFI skaidinyje yra laisvos vietos, ir bandykite dar kartą"
 }

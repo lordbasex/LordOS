@@ -1184,5 +1184,8 @@
   "macwifi.watched": "Ez nem végezhető el, amíg valaki egy másik számítógépről csatlakozik ehhez, vagy amíg a képernyője meg van osztva. Fejezd be azt, és próbáld újra",
   "macwifi.askFirst": "Az illesztőprogram előkészítéséhez telepíteni kell valamit, és a LordOS előtte megkérdez. Semmi sem változott: próbáld újra",
   "macwifi.conflict": "Az illesztőprogram telepítése más programokat távolítana el, ezért semmi sem települt",
-  "install.appleEfiNotAcknowledged": "A számítógép Touch Bar sávja, kamerája és fényérzékelője a saját lemezének EFI-partícióján lévő fájlokkal indul el. Menjen vissza a Lemez lépéshez, olvassa el a figyelmeztetést, és jelölje be a folytatáshoz. Semmi sem változott"
+  "install.appleEfiNotAcknowledged": "A számítógép Touch Bar sávja, kamerája és fényérzékelője a saját lemezének EFI-partícióján lévő fájlokkal indul el. Menjen vissza a Lemez lépéshez, olvassa el a figyelmeztetést, és jelölje be a folytatáshoz. Semmi sem változott",
+  "install.efi32Missing": "Ebben a LordOS-képfájlban nincs meg az a rendszertöltő, amelyre ennek a számítógépnek szüksége van (32 bites EFI), ezért itt nem telepíthető. Semmi sem változott",
+  "install.efi32BootTaken": "Ezen a számítógépen a LordOS csak az EFI-partíció EFI/BOOT mappájából tud elindulni, és ott már egy másik rendszer indítófájljai vannak. A LordOS ezeket nem módosítja, ezért nem telepíthető a másik rendszer mellé. Semmi sem változott. A teljes lemezre telepítés lehetséges, de mindent töröl róla",
+  "install.efi32CopyFailed": "A LordOS indítófájljait nem sikerült az EFI-partíció EFI/BOOT mappájába másolni, pedig ez a számítógép csak onnan tudja elindítani, ezért a LordOS nem lett telepítve. Ellenőrizze, hogy van-e szabad hely az EFI-partíción, és próbálja újra"
 }

@@ -292,6 +292,19 @@
           }
         },
         {
+          "id": "efi-32-bit",
+          "q": {
+            "en": "I have an Intel Mac from 2006 to 2008, or a tablet with a 32-bit EFI. Does LordOS start on it?",
+            "es": "Tengo una Mac con Intel de 2006 a 2008, o una tablet con un EFI de 32 bits. ¿Arranca LordOS?",
+            "pt": "Tenho um Mac com Intel de 2006 a 2008, ou um tablet com EFI de 32 bits. O LordOS inicia nele?"
+          },
+          "a": {
+            "en": "Not with the current ISO. In development for the next version: if its **processor is 64-bit** (a Core 2 Duo or a Xeon) and only its EFI is 32-bit, the ISO will start the same 64-bit LordOS through GRUB's 32-bit loader, and the installer will use it too. It was tried in virtual machines, not on a real one yet: [the guide for owners](https://github.com/lordbasex/LordOS/blob/main/docs/ISO.md) says how to try it and what to tell us. Start it from a USB stick, because many of these Macs hang on the DVD. Computers with a **32-bit processor** (Core Duo, Core Solo) aren't supported and won't be.",
+            "es": "Con la ISO actual, no. En desarrollo para la próxima versión: si su **procesador es de 64 bits** (un Core 2 Duo o un Xeon) y solo su EFI es de 32, la ISO va a arrancar el mismo LordOS de 64 bits con el cargador de 32 bits de GRUB, y el instalador también lo va a usar. Se probó en máquinas virtuales, todavía no en una real: [la guía para dueños](https://github.com/lordbasex/LordOS/blob/main/docs/ISO.md) (en inglés) dice cómo probarla y qué contarnos. Arrancala desde un pendrive, porque muchas de estas Mac se cuelgan con el DVD. Las computadoras con un **procesador de 32 bits** (Core Duo, Core Solo) no están soportadas ni lo van a estar.",
+            "pt": "Com a ISO atual, não. Em desenvolvimento para a próxima versão: se o **processador é de 64 bits** (um Core 2 Duo ou um Xeon) e só o EFI é de 32, a ISO vai iniciar o mesmo LordOS de 64 bits com o carregador de 32 bits do GRUB, e o instalador também vai usá-lo. Foi testado em máquinas virtuais, ainda não num de verdade: [o guia para donos](https://github.com/lordbasex/LordOS/blob/main/docs/ISO.md) (em inglês) diz como testar e o que nos contar. Inicie a partir de um pendrive, porque muitos desses Macs travam com o DVD. Computadores com **processador de 32 bits** (Core Duo, Core Solo) não são suportados nem serão."
+          }
+        },
+        {
           "id": "resize-partitions",
           "q": {
             "en": "Can I shrink a partition to make room for LordOS?",

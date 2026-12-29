@@ -28,6 +28,14 @@ Desde la 0.8.10.1, un **disco en blanco** (un disco nuevo, o el de una máquina 
 
 También desde la 0.8.10.1 se aceptan los discos particionados con **cfdisk, fdisk o sfdisk** (GitHub [#361](https://github.com/lordbasex/LordOS/issues/361)): antes se rechazaban con "la tabla de particiones tiene problemas". En todo lo demás la comprobación es igual de estricta, y cuando una tabla de verdad no está sana el instalador ahora dice qué comprobación falló: el disco no se puede leer, una cabecera está dañada, el disco se agrandó después de particionarlo, etc. Una partición FAT a la que le quedó el tipo "Linux filesystem" (el que cfdisk pone por defecto) se señala como el problema: cambiá su tipo a **EFI System** en tu herramienta de particiones y abrí el instalador de nuevo.
 
+## Computadoras de 64 bits con un EFI de 32 bits (en desarrollo)
+
+Algunas computadoras tienen un procesador de 64 bits y un EFI de 32 bits, el firmware que las arranca: once Mac con Intel de 2006 a 2008 (iMac5,1, 5,2 y 6,1, MacBook2,1, MacBookPro2,1 y 2,2, MacPro1,1 y 2,1, Macmini2,1, MacBookAir1,1 y Xserve1,1) y algunas PC y tablets. La ISO actual no arranca en ellas.
+
+En la próxima versión, la ISO también trae el cargador de 32 bits de GRUB, que arranca el mismo LordOS de 64 bits, y el instalador pone ese cargador en esas computadoras y lo mantiene al día. Si querés instalar junto a otro sistema que ya tiene sus archivos de arranque donde busca ese firmware, el instalador no los toca y te dice, antes de escribir nada, que ahí no se puede. En todas las demás no cambia nada. **No es una versión de 32 bits:** LordOS necesita un procesador de 64 bits, y no hay ni va a haber una para procesadores de 32 bits, ni programas propios de 32 bits.
+
+Se probó en máquinas virtuales, todavía no en una de estas computadoras real. Ahí, con más de 2 GB de memoria, muchos arranques se detenían por dos fallas de Linux; LordOS las evita con un ajuste que solo reciben estas computadoras, y así 319 de 320 arranques de prueba llegaron al escritorio. Si tenés una, [la guía para dueños](https://github.com/lordbasex/LordOS/blob/main/docs/ISO.md) (en inglés) dice cómo probarla desde un pendrive y qué contarnos.
+
 ## MacBook Pro con Touch Bar (en desarrollo)
 
 En cuatro modelos (MacBookPro13,2, 13,3, 14,2 y 14,3, de 2016 y 2017), la Touch Bar, con la tecla Escape y las teclas F1 a F12, la cámara y el sensor de luz arrancan con unos archivos guardados en una parte chica del disco, la partición EFI. Si una instalación la borra, dejan de funcionar hasta que se vuelva a instalar macOS y se inicie una vez.
@@ -74,3 +82,4 @@ Las mismas opciones funcionan sin nadie en el teclado, desde un archivo `lordos-
 - Por ahora hay que desactivar Secure Boot.
 - Algunas Mac de 2007 a 2015 tienen una placa Wi-Fi Broadcom que necesita el controlador cerrado de Broadcom. En desarrollo: la ISO lo va a traer y LordOS va a preguntar antes de instalarlo, solo en esas Mac; todavía no se probó en una Mac real.
 - El aviso para las MacBook Pro con Touch Bar está en desarrollo: todavía no está en ninguna versión publicada y no se probó en una real.
+- El arranque en computadoras de 64 bits con un EFI de 32 bits está en desarrollo: todavía no está en ninguna versión publicada y no se probó en una real.

@@ -337,7 +337,7 @@ have() { command -v "$1" >/dev/null 2>&1; }
     dpkg-query -W lordos 2>/dev/null
     uname -srm
     if [ -d /run/live/medium ]; then echo "live system: yes"; else echo "live system: no"; fi
-    if [ -d /sys/firmware/efi ]; then echo "firmware: UEFI"; elif [ -r /proc/device-tree/model ]; then echo "firmware: board"; else echo "firmware: BIOS"; fi
+    if [ "$(cat /sys/firmware/efi/fw_platform_size 2>/dev/null)" = 32 ]; then echo "firmware: UEFI, 32-bit"; elif [ -d /sys/firmware/efi ]; then echo "firmware: UEFI"; elif [ -r /proc/device-tree/model ]; then echo "firmware: board"; else echo "firmware: BIOS"; fi
     sed -E 's/(root=|cryptdevice=|resume=|ip=|wpa-[a-z]+=)[^ ]*/\1<hidden>/g' /proc/cmdline 2>/dev/null
     end
 

@@ -1184,5 +1184,8 @@
   "macwifi.watched": "Hili haliwezi kufanywa mtu akiwa ameunganishwa na kompyuta hii kutoka nyingine au skrini yake ikishirikiwa. Maliza hilo kisha ujaribu tena",
   "macwifi.askFirst": "Kuna kitu kinachopaswa kusakinishwa ili kuandaa kiendeshi, na LordOS hukuuliza kabla ya hapo. Hakuna kilichobadilishwa: jaribu tena",
   "macwifi.conflict": "Kusakinisha kiendeshi kungeondoa programu nyingine, hivyo hakuna kilichosakinishwa",
-  "install.appleEfiNotAcknowledged": "Touch Bar, kamera na kihisi mwanga cha kompyuta hii huanza kwa faili zilizo kwenye kigawanyo cha EFI cha diski yake yenyewe. Rudi kwenye Diski, soma onyo na uliwekee alama ili uendelee. Hakuna kilichobadilishwa"
+  "install.appleEfiNotAcknowledged": "Touch Bar, kamera na kihisi mwanga cha kompyuta hii huanza kwa faili zilizo kwenye kigawanyo cha EFI cha diski yake yenyewe. Rudi kwenye Diski, soma onyo na uliwekee alama ili uendelee. Hakuna kilichobadilishwa",
+  "install.efi32Missing": "Picha hii ya LordOS haina kipakiaji cha kuwasha ambacho kompyuta hii inahitaji (EFI ya biti 32), kwa hiyo haiwezi kusakinishwa hapa. Hakuna kilichobadilishwa",
+  "install.efi32BootTaken": "Kwenye kompyuta hii LordOS inaweza kuwaka tu kutoka EFI/BOOT ya kigawanyo cha EFI, na faili za kuwasha za mfumo mwingine tayari ziko hapo. LordOS haizibadilishi, kwa hivyo haiwezi kusakinishwa kando ya mfumo huo. Hakuna kilichobadilishwa. Kusakinisha kwenye diski nzima kunawezekana, lakini hufuta kila kitu kilichomo",
+  "install.efi32CopyFailed": "Faili za kuwasha za LordOS hazikuweza kunakiliwa kwenye EFI/BOOT ya kigawanyo cha EFI, mahali pekee ambapo kompyuta hii inaweza kuiwasha, kwa hivyo LordOS haikusakinishwa. Hakikisha kigawanyo cha EFI kina nafasi na ujaribu tena"
 }

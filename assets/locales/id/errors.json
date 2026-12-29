@@ -1183,5 +1183,8 @@
   "macwifi.watched": "Ini tidak bisa dilakukan selama seseorang terhubung ke komputer ini dari komputer lain atau layarnya dibagikan. Akhiri dulu, lalu coba lagi",
   "macwifi.askFirst": "Ada yang harus dipasang untuk menyiapkan driver, dan LordOS bertanya kepada Anda sebelum itu. Tidak ada yang diubah: coba lagi",
   "macwifi.conflict": "Memasang driver akan menghapus program lain, jadi tidak ada yang dipasang",
-  "install.appleEfiNotAcknowledged": "Touch Bar, kamera, dan sensor cahaya komputer ini menyala dengan berkas di partisi EFI pada disknya sendiri. Kembali ke Disk, baca peringatannya, dan centang untuk melanjutkan. Tidak ada yang diubah"
+  "install.appleEfiNotAcknowledged": "Touch Bar, kamera, dan sensor cahaya komputer ini menyala dengan berkas di partisi EFI pada disknya sendiri. Kembali ke Disk, baca peringatannya, dan centang untuk melanjutkan. Tidak ada yang diubah",
+  "install.efi32Missing": "Citra LordOS ini tidak memiliki boot loader yang dibutuhkan komputer ini (EFI 32-bit), jadi tidak dapat dipasang di sini. Tidak ada yang diubah",
+  "install.efi32BootTaken": "Di komputer ini LordOS hanya dapat dimulai dari EFI/BOOT di partisi EFI, dan berkas pengaktifan sistem lain sudah ada di sana. LordOS tidak mengubahnya, jadi tidak dapat dipasang di samping sistem itu. Tidak ada yang diubah. Memasang di seluruh disk bisa dilakukan, tetapi menghapus semua isinya",
+  "install.efi32CopyFailed": "Berkas pengaktifan LordOS tidak dapat disalin ke EFI/BOOT di partisi EFI, satu-satunya tempat komputer ini dapat memulainya, jadi LordOS tidak dipasang. Pastikan partisi EFI memiliki ruang kosong lalu coba lagi"
 }

@@ -20,6 +20,8 @@
  * the other with it, and a plan that would split them is refused (pkg.multiarchSplit). */
 #include "resolve.h"
 #include "deb.h"
+#include "grubmeta.h"
+#include "efi32.h"
 #include "../errcode.h"
 
 #include <limits.h>
@@ -69,6 +71,7 @@ typedef struct {
     int nprov, nrdep, nconf;
     int budget, may_remove;
     char *floor;                        /* the search stops when the stack gets here (stack_floor) */
+    int ia32;                           /* the firmware is a 32-bit EFI: grub-efi-ia32, if installed, stays (keeps_ia32_boot) */
     int ma;                             /* multiarch in play: a foreign package is installed or indexed */
     int pair_block;                     /* the last option gather() left out only for its other architecture, or -1 */
     const char *native;                 /* the native architecture's name */
@@ -545,6 +548,14 @@ static int removable(const Node *n) {
     return !n->inst || !(n->inst->flags & (IF_ESSENTIAL | IF_PROTECTED));
 }
 
+/* The boot loader's package on a 64-bit computer with a 32-bit EFI (grubmeta.h; the installer puts it there). There
+ * grub-efi-amd64 and grub-pc, which conflict with it, can't start the computer: a package that brings one of them never
+ * takes its place, whatever the person confirmed. Asking for grub-efi-ia32's own removal by name still works. On a
+ * computer with another firmware it is a package like any other, even if somebody installed it by hand. */
+static int keeps_ia32_boot(const S *s, const Node *n) {
+    return s->ia32 && n->inst && !n->remove_req && n->nlen == strlen(GRUBMETA_IA32) && !memcmp(n->name, GRUBMETA_IA32, n->nlen);
+}
+
 static int apply_remove(S *s, int ni, const char *why) {
     Node *n = nd(s, ni);
     if (!removable(n)) { lerr_set(s->err, sizeof s->err, "pkg.removeEssential", "name", n->name, NULL); return 0; }
@@ -610,7 +621,7 @@ static int fix_clash(S *s, int ni, int ti) {
             lerr_set(why, sizeof why, "pkg.why.upgradedFor", "name", n->name, NULL);
             return apply_install(s, ti, t->cand, why);
         }
-        if (s->may_remove && removable(t) && !t->requested) {
+        if (s->may_remove && removable(t) && !t->requested && !keeps_ia32_boot(s, t)) {
             lerr_set(why, sizeof why, "pkg.why.conflictsWith", "name", n->name, NULL);
             return apply_remove(s, ti, why);
         }
@@ -784,7 +795,7 @@ static int solve(S *s, int qpos) {
         char why[200];
         lerr_set(why, sizeof why, "pkg.why.dependencyOf", "name", owner->name, NULL);
         /* if nothing works and it's something installed, it's removed too (with confirmation) */
-        int can_drop = owner->target == T_KEEP && s->may_remove && !owner->requested && removable(owner);
+        int can_drop = owner->target == T_KEEP && s->may_remove && !owner->requested && removable(owner) && !keeps_ia32_boot(s, owner);
         char w2[200];
         { char dep[128]; snprintf(dep, sizeof dep, "%.*s", group_len(it.g, it.ge), it.g); lerr_set(w2, sizeof w2, "pkg.why.lostDependency", "dep", dep, NULL); }
         if (!no) {
@@ -832,6 +843,54 @@ static void held_dependency(S *s, int ni) {
         for (; (k = deb_next_group(&p, e, r, MAX_ALTS)) > 0; g = p)
             if (!group_ok(s, ni, r, k) && !gather(s, ni, r, k, opt, MAX_ALTS)) { describe_missing(s, nd(s, ni), g, p); return; }
     }
+}
+
+/* Would grub-efi-ia32 still have all it needs with what was done since the log's position from? (Only where it stays,
+ * keeps_ia32_boot; elsewhere always yes.) settle() asks it at the end, too late to know which update was to blame: with
+ * a newer grub-common and no newer grub-efi-ia32, "Update all" as a whole couldn't be planned. Asked after each update,
+ * only that one waits. A trial: what it changes to find out is undone, settle() does it for good. */
+static int ia32_boot_holds(S *s, int from) {
+    int k = s->ia32 ? node_get(s, GRUBMETA_IA32, strlen(GRUBMETA_IA32)) : -1, sp = 0, hit = 0;
+    if (k < 0 || !keeps_ia32_boot(s, nd(s, k)) || nd(s, k)->target == T_NONE) return 1;
+    int cap = s->st->n + 1, *list = malloc(sizeof *list * (size_t)cap);
+    if (!list) return 0;
+    for (int i = 0; i < s->nn; i++) nd(s, i)->mark = 0;
+    nd(s, k)->mark = 1;
+    list[sp++] = k;
+    /* everything installed it stands on, through any alternative */
+    for (int at = 0; at < sp; at++)
+        for (int f = F_DEPENDS; f <= F_PREDEPENDS; f++) {
+            Node *n = nd(s, list[at]);
+            const char *p = field_of(s, n, n->target, f), *e = p + strlen(p);
+            DebRel r[MAX_ALTS];
+            int c;
+            while ((c = deb_next_group(&p, e, r, MAX_ALTS)) > 0)
+                for (int j = 0; j < c; j++) {
+                    int who[18] = { -1, -1 };
+                    int w = 2 + who_satisfies(s, list[at], &r[j], -1, who + 2, 16, 0);
+                    rel_nodes(s, list[at], &r[j], who);           /* also the one that no longer satisfies it */
+                    for (int q = 0; q < w && q < 18; q++) {
+                        Node *d = who[q] >= 0 ? nd(s, who[q]) : NULL;
+                        if (!d || d->mark || !d->inst || sp == cap) continue;
+                        d->mark = 1;
+                        list[sp++] = who[q];
+                    }
+                }
+        }
+    for (int i = from; i < s->nlog && !hit; i++) hit = nd(s, s->log[i].node)->mark;
+    int ok = 1;
+    if (hit) {
+        int lm = s->nlog, qm = s->nq, mr = s->may_remove;
+        for (int i = 0; ok && i < sp; i++) if (nd(s, list[i])->target == T_KEEP && enqueue_deps(s, list[i])) ok = 0;
+        s->may_remove = 1;                  /* as in settle() */
+        s->budget = BUDGET;
+        ok = ok && solve(s, qm);
+        s->may_remove = mr;
+        undo_to(s, lm);
+        s->nq = qm;
+    }
+    free(list);
+    return ok;
 }
 
 /* Reviews what changed and whatever depends on it until nothing else changes. */
@@ -995,7 +1054,7 @@ static void mark_orphans(S *s) {
         if (k < 0) continue;
         Node *n = nd(s, k);
         int kernel = kernel_kept(&keep, n->name);
-        if (present(n) && (!is_auto(s->o, n->name) || !removable(n) || n->target >= 0 || kernel)) { n->mark = 1; stack[sp++] = k; }
+        if (present(n) && (!is_auto(s->o, n->name) || !removable(n) || keeps_ia32_boot(s, n) || n->target >= 0 || kernel)) { n->mark = 1; stack[sp++] = k; }
     }
     for (int i = 0; i < s->nn; i++)
         if (nd(s, i)->target >= 0 && !nd(s, i)->mark && sp < cap) { nd(s, i)->mark = 1; stack[sp++] = i; }
@@ -1054,6 +1113,29 @@ static int pairs_ok(S *s) {
     return 1;
 }
 
+/* Does a relation list name this package, or something it provides? */
+static int field_hits(const char *field, const char *name, const char *version, const char *provides) {
+    if (!field) return 0;
+    const char *e = field + strlen(field);
+    DebRel r[MAX_ALTS];
+    int k;
+    while ((k = deb_next_group(&field, e, r, MAX_ALTS)) > 0)
+        for (int i = 0; i < k; i++) {
+            if (r[i].nlen == strlen(name) && !memcmp(r[i].name, name, r[i].nlen) && ver_satisfies(version, r[i].op, r[i].ver, r[i].vlen)) return 1;
+            if (provides && provides_match(provides, &r[i])) return 1;
+        }
+    return 0;
+}
+
+int plan_file_hits_ia32_boot(const Status *st, const char *fw_root, const char *name, const char *version,
+                             const char *provides, const char *conflicts, const char *breaks) {
+    if (!efi32_firmware(fw_root) || !strcmp(name, GRUBMETA_IA32)) return 0;
+    const StPkg *g = status_find(st, GRUBMETA_IA32, strlen(GRUBMETA_IA32));
+    if (!g) return 0;
+    return field_hits(conflicts, GRUBMETA_IA32, g->version, g->provides) || field_hits(breaks, GRUBMETA_IA32, g->version, g->provides) ||
+           field_hits(g->conflicts, name, version, provides) || field_hits(g->breaks, name, version, provides);
+}
+
 /* ---- plan ---- */
 
 static int item_cmp(const void *a, const void *b) {
@@ -1082,6 +1164,7 @@ int plan_make(const Idx *x, const Status *st, const char *const *install, int ni
     s.budget = BUDGET;
     s.may_remove = 1;                   /* the extra removals are computed and then confirmed */
     s.pair_block = -1;
+    s.ia32 = efi32_firmware(o->fw_root);
     s.native = x->map && x->h->arch[0] ? x->h->arch : pkg_native_arch();
     /* multiarch is in play when a foreign package is installed or indexed (else nothing changes) */
     for (int i = 0; i < st->n && !s.ma; i++) if (!st->p[i].native) s.ma = 1;
@@ -1136,7 +1219,7 @@ int plan_make(const Idx *x, const Status *st, const char *const *install, int ni
             int lm = s.nlog, qm = s.nq;
             s.budget = BUDGET;
             s.err[0] = 0;
-            if (apply_install(&s, k, n->cand, "pkg.why.upgrade") && solve(&s, qm)) continue;
+            if (apply_install(&s, k, n->cand, "pkg.why.upgrade") && solve(&s, qm) && ia32_boot_holds(&s, lm)) continue;
             undo_to(&s, lm);
             s.nq = qm;
             if (out->nheld < 32) {

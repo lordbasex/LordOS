@@ -1184,5 +1184,8 @@
   "macwifi.watched": "Cela ne peut pas se faire tant que quelqu’un est connecté à cet ordinateur depuis un autre ou que son écran est partagé. Mettez-y fin et réessayez",
   "macwifi.askFirst": "Il faut installer quelque chose pour préparer le pilote, et LordOS vous le demande avant. Rien n’a été modifié : réessayez",
   "macwifi.conflict": "Installer le pilote supprimerait d’autres programmes : rien n’a été installé",
-  "install.appleEfiNotAcknowledged": "La Touch Bar, la caméra et le capteur de lumière de cet ordinateur démarrent avec des fichiers de la partition EFI de son propre disque. Revenez à Disque, lisez l’avertissement et cochez-le pour continuer. Rien n’a été modifié"
+  "install.appleEfiNotAcknowledged": "La Touch Bar, la caméra et le capteur de lumière de cet ordinateur démarrent avec des fichiers de la partition EFI de son propre disque. Revenez à Disque, lisez l’avertissement et cochez-le pour continuer. Rien n’a été modifié",
+  "install.efi32Missing": "Cette image de LordOS ne contient pas le chargeur d’amorçage dont cet ordinateur a besoin (EFI 32 bits), elle ne peut donc pas être installée ici. Rien n’a été modifié",
+  "install.efi32BootTaken": "Sur cet ordinateur, LordOS ne peut démarrer que depuis EFI/BOOT sur la partition EFI, et les fichiers de démarrage d’un autre système s’y trouvent déjà. LordOS ne les modifie pas et ne peut donc pas être installé à côté de ce système. Rien n’a été modifié. L’installation sur tout le disque est possible, mais efface tout ce qu’il contient",
+  "install.efi32CopyFailed": "Les fichiers de démarrage de LordOS n’ont pas pu être copiés dans EFI/BOOT sur la partition EFI, le seul endroit d’où cet ordinateur peut le démarrer. LordOS n’a donc pas été installé. Vérifiez que la partition EFI a de l’espace libre et réessayez"
 }

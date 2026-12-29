@@ -47,8 +47,11 @@ int mpp_esp_loaders(const char *part, char names[][33], int max);
 /* Whether EFI/BOOT exists (in any case) on an EFI partition, mounted read-only: 1 yes, 0 no, -1 unreadable. The
  * installer's dry run says it writes LordOS's fallback there only when it doesn't (src/pkg/efifallback.h). */
 int mpp_esp_has_boot(const char *part);
+/* Whether that EFI/BOOT is LordOS's marked copy, with the loader named after src (efifb_ours): 1 yes, 0 no, -1 unreadable.
+ * Asked only with a 32-bit EFI, where the installer refreshes it. */
+int mpp_esp_has_our_boot(const char *part, const char *src);
 #ifdef FP_TEST
-extern int mpp_test_esp_boot;      /* 1: act as if EFI/BOOT exists; -1: as if it doesn't */
+extern int mpp_test_esp_boot;      /* 1: act as if EFI/BOOT exists; 2: and is LordOS's; 3: it can't be read; -1: as if it doesn't exist */
 #endif
 
 #endif

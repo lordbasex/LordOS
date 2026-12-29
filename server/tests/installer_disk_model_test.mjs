@@ -122,4 +122,13 @@ assert.equal(validDisk({ ...disk([part(1)]), parts: [{ name: 'sda1' }] }), false
   c.add('write {"op":"format","dev":"/dev/sda1","fs":"ext4","role":"root","erases":""}');
   assert.deepEqual([c.result().writes.length, c.result().unreadable], [1, 5]);
 }
+{
+  // a computer with a 32-bit EFI: the three refusals of the installer, in every language, and none left as a mere notice
+  const locales = new URL('../../assets/locales/', import.meta.url);
+  for (const l of readdirSync(locales)) {
+    const st = JSON.parse(readFileSync(new URL(`${l}/status.json`, locales), 'utf8')), er = JSON.parse(readFileSync(new URL(`${l}/errors.json`, locales), 'utf8'));
+    for (const k of ['install.efi32BootTaken', 'install.efi32CopyFailed']) assert.ok(er[k] && er[k].includes('EFI/BOOT') && er[k].includes('LordOS') && !st[k], `${l}: ${k}`);
+    assert.ok(er['install.efi32Missing'], `${l}: install.efi32Missing`);
+  }
+}
 console.log('installer-disk-model-test: ok');

@@ -1184,5 +1184,8 @@
   "macwifi.watched": "Das geht nicht, solange jemand von einem anderen Computer aus mit diesem verbunden ist oder sein Bildschirm geteilt wird. Beende das und versuche es noch einmal",
   "macwifi.askFirst": "Um den Treiber vorzubereiten, muss etwas installiert werden, und LordOS fragt dich vorher. Es wurde nichts geändert: Versuche es noch einmal",
   "macwifi.conflict": "Der Treiber würde andere Programme entfernen, deshalb wurde nichts installiert",
-  "install.appleEfiNotAcknowledged": "Die Touch Bar, die Kamera und der Lichtsensor dieses Computers starten mit Dateien auf der EFI-Partition seines eigenen Datenträgers. Geh zurück zu Datenträger, lies die Warnung und bestätige sie, um fortzufahren. Es wurde nichts geändert"
+  "install.appleEfiNotAcknowledged": "Die Touch Bar, die Kamera und der Lichtsensor dieses Computers starten mit Dateien auf der EFI-Partition seines eigenen Datenträgers. Geh zurück zu Datenträger, lies die Warnung und bestätige sie, um fortzufahren. Es wurde nichts geändert",
+  "install.efi32Missing": "Dieses LordOS-Abbild enthält den Bootloader nicht, den dieser Computer braucht (32-Bit-EFI), daher kann es hier nicht installiert werden. Es wurde nichts geändert",
+  "install.efi32BootTaken": "Auf diesem Computer kann LordOS nur aus EFI/BOOT auf der EFI-Partition starten, und dort liegen bereits die Startdateien eines anderen Systems. LordOS ändert sie nicht und kann deshalb nicht neben diesem System installiert werden. Es wurde nichts geändert. Eine Installation auf dem ganzen Datenträger ist möglich, löscht aber alles darauf",
+  "install.efi32CopyFailed": "Die Startdateien von LordOS konnten nicht nach EFI/BOOT auf der EFI-Partition kopiert werden, dem einzigen Ort, von dem dieser Computer es starten kann. LordOS wurde deshalb nicht installiert. Prüfe, ob auf der EFI-Partition Platz frei ist, und versuche es noch einmal"
 }

@@ -1184,5 +1184,8 @@
   "macwifi.watched": "Kimsə bu kompüterə başqa kompüterdən qoşulu olduqda və ya onun ekranı paylaşıldıqda bunu etmək olmaz. Onu bitirib yenidən cəhd edin",
   "macwifi.askFirst": "Drayveri hazırlamaq üçün nəsə quraşdırılmalıdır və LordOS bundan əvvəl sizdən soruşur. Heç nə dəyişmədi: yenidən cəhd edin",
   "macwifi.conflict": "Drayverin quraşdırılması başqa proqramları siləcəkdi, ona görə heç nə quraşdırılmadı",
-  "install.appleEfiNotAcknowledged": "Bu kompüterin Touch Bar paneli, kamerası və işıq sensoru onun öz diskinin EFI bölməsindəki fayllarla işə düşür. Disk addımına qayıdın, xəbərdarlığı oxuyun və davam etmək üçün onu işarələyin. Heç nə dəyişdirilməyib"
+  "install.appleEfiNotAcknowledged": "Bu kompüterin Touch Bar paneli, kamerası və işıq sensoru onun öz diskinin EFI bölməsindəki fayllarla işə düşür. Disk addımına qayıdın, xəbərdarlığı oxuyun və davam etmək üçün onu işarələyin. Heç nə dəyişdirilməyib",
+  "install.efi32Missing": "Bu LordOS surətində bu kompüterə lazım olan yükləyici (32 bitlik EFI) yoxdur, ona görə burada quraşdırıla bilməz. Heç nə dəyişdirilməyib",
+  "install.efi32BootTaken": "Bu kompüterdə LordOS yalnız EFI bölməsindəki EFI/BOOT qovluğundan işə düşə bilər, orada isə artıq başqa sistemin yükləmə faylları var. LordOS onları dəyişmir, ona görə də həmin sistemin yanına quraşdırıla bilməz. Heç nə dəyişdirilmədi. Bütün diskə quraşdırmaq mümkündür, amma diskdəki hər şeyi silir",
+  "install.efi32CopyFailed": "LordOS-un yükləmə faylları EFI bölməsindəki EFI/BOOT qovluğuna köçürülə bilmədi, bu kompüter isə onu yalnız oradan işə sala bilər, ona görə də LordOS quraşdırılmadı. EFI bölməsində boş yer olduğunu yoxlayın və yenidən cəhd edin"
 }

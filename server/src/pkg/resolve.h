@@ -40,12 +40,20 @@ typedef struct {
     const char *running;                /* the kernel in use; NULL: uname. Its packages aren't orphans (resolve.c) */
     long boot_mb;                       /* free MB in /boot, for the kernels that are kept; 0: looked at there */
     const char *root;                   /* tests: where /boot and /lib/modules are; NULL: the system's */
+    const char *fw_root;                /* NULL: this computer's firmware (efi32.h); the tests: a made-up one */
 } PlanOpts;
 
 /* install/remove: names (of real packages, or virtual ones for install). */
 int  plan_make(const Idx *x, const Status *st, const char *const *install, int ni,
                const char *const *remove, int nr, const PlanOpts *o, Plan *out);
 void plan_free(Plan *p);
+
+/* A .deb file from outside the sources goes to dpkg without the resolver seeing what it conflicts with, and dpkg would
+ * remove the installed package in its favour. On a 64-bit computer with a 32-bit EFI (fw_root as in PlanOpts): does the
+ * file clash with the installed grub-efi-ia32, in either direction? 0 on every other computer, and for that package's own
+ * file. provides, conflicts and breaks: the file's fields, or NULL. */
+int  plan_file_hits_ia32_boot(const Status *st, const char *fw_root, const char *name, const char *version,
+                              const char *provides, const char *conflicts, const char *breaks);
 
 /* What Store → Updates lists: every installed package with a newer candidate, in dpkg's order. held: Update all can't do
  * it now (#674: a lordos-themes published before the lordos it needs, for this architecture), and why says it with an

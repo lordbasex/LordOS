@@ -1217,7 +1217,7 @@ static int apply_plan(const Idx *x, const Status *st, const Plan *p, int purge, 
     plan_failed(PF_NONE, 0, NULL);
     /* a GRUB update rewrote EFI/LordOS: LordOS's copy on the removable path follows, only while the marker and the
      * hash say it is ours (efifallback.h); another system's EFI/BOOT, or none, is left alone */
-    { int fb = efifb_refresh(EFIFB_ESP, EFIFB_SOURCE);
+    { int fb = efifb_follow(EFIFB_ESP);
       if (fb <= 0) admin_say("LOG", "efi fallback %s", fb ? "refresh failed" : "refreshed"); }   /* i18n-ok */
     auto_update(p);
     for (int i = 0; i < p->n; i++) if (p->items[i].rec >= 0 && browser_prefs_dir(p->items[i].name)) browser_defaults(p->items[i].name);
@@ -1268,9 +1268,9 @@ static void auto_free(AutoList *a) { free(a->buf); free(a->v); }
  * when it is installed already or the other firmware's is (they conflict; the request is then dropped) */
 static const char *grub_meta_wanted(const Status *st, char *want, size_t n) {
     if (grubmeta_read_want(GRUBMETA_WANT, want, n)) return NULL;
-    static const char *const all[] = { "grub-pc", "grub-efi-amd64", "grub-efi-arm64" };
-    for (size_t i = 0; i < sizeof all / sizeof *all; i++)
-        if (status_find(st, all[i], strlen(all[i]))) { unlink(GRUBMETA_WANT); return NULL; }
+    const char *g;
+    for (int i = 0; (g = grubmeta_firmware_pkg(i)); i++)
+        if (status_find(st, g, strlen(g))) { unlink(GRUBMETA_WANT); return NULL; }
     return want;
 }
 
@@ -1948,7 +1948,7 @@ void pkg_act_foreign_arch(const AdminReq *r, const char *arg, size_t len) {
 
 /* ---- local .deb ---- */
 
-typedef struct { char name[129], version[129], arch[32]; char *depends, *predepends, *conflicts, *breaks; } DebControl;
+typedef struct { char name[129], version[129], arch[32]; char *depends, *predepends, *conflicts, *breaks, *provides; } DebControl;
 
 /* ar: "!<arch>\n" + members with 60-byte headers */
 static int ar_member(const uint8_t *d, size_t len, const char *prefix, const uint8_t **out, size_t *olen, char *name, size_t nn) {
@@ -2013,6 +2013,7 @@ static int read_control(const uint8_t *deb, size_t len, DebControl *dc, char *er
         else if (d822_is(&f, "Pre-Depends")) dst = &dc->predepends;
         else if (d822_is(&f, "Conflicts")) dst = &dc->conflicts;
         else if (d822_is(&f, "Breaks")) dst = &dc->breaks;
+        else if (d822_is(&f, "Provides")) dst = &dc->provides;
         if (dst && !*dst && (*dst = malloc(f.vlen + 1))) { memcpy(*dst, f.value, f.vlen); (*dst)[f.vlen] = 0; }
     }
     free(c.control);
@@ -2020,7 +2021,7 @@ static int read_control(const uint8_t *deb, size_t len, DebControl *dc, char *er
     return 0;
 }
 
-static void control_free(DebControl *dc) { free(dc->depends); free(dc->predepends); free(dc->conflicts); free(dc->breaks); }
+static void control_free(DebControl *dc) { free(dc->depends); free(dc->predepends); free(dc->conflicts); free(dc->breaks); free(dc->provides); }
 
 /* Copies the user's file without following links and with their permissions (setfsuid), into a
  * new root-owned file. That way there's no race: what gets verified and installed is the copy. */
@@ -2109,6 +2110,12 @@ void pkg_act_install_file(const AdminReq *r, const char *arg, size_t len) {
     Idx x;
     Status st;
     if (open_db(&x, &st, 0)) { control_free(&dc); unlink(dest); close(lk); return; }
+    /* a computer with a 32-bit EFI doesn't lose its boot loader's package to a file (resolve.h): dpkg would remove it */
+    if (plan_file_hits_ia32_boot(&st, NULL, dc.name, dc.version, dc.provides, dc.conflicts, dc.breaks)) {
+        admin_err("pkg.conflictInstalled", "name", dc.name, "other", GRUBMETA_IA32, NULL);
+        control_free(&dc); unlink(dest); status_free(&st); idx_close(&x); close(lk);
+        return;
+    }
     /* the .deb's dependencies: for each unmet group, the first installable alternative */
     const char *ins[64];
     char names[64][129];

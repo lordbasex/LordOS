@@ -118,6 +118,44 @@ int main(void) {
     /* nothing to copy: a failed write leaves no EFI/BOOT behind */
     fresh();
     CHECK(efifb_write(root, "EFI/LordOS/missing.efi") == -1 && !exists(EFIFB_DIR), "failed write: EFI/BOOT removed again");
+    /* a 64-bit computer with a 32-bit EFI: the same rules, with BOOTIA32.EFI and EFI/LordOS/grubia32.efi */
+    fresh();
+    put(EFIFB_SOURCE_IA32, "GRUB ia32 one");
+    CHECK(efifb_write(root, EFIFB_SOURCE_IA32) == 0 && same(EFIFB_DIR "/" EFIFB_LOADER_IA32, "GRUB ia32 one") && !exists(LOADER), "ia32: written under its own name only");
+    CHECK(efifb_state(root) == EFIFB_OURS, "ia32: ours");
+    put(EFIFB_SOURCE, "GRUB two");
+    CHECK(efifb_refresh(root, EFIFB_SOURCE) == 1 && same(EFIFB_DIR "/" EFIFB_LOADER_IA32, "GRUB ia32 one") && !exists(LOADER), "ia32: the 64-bit GRUB never lands there");
+    put(EFIFB_SOURCE_IA32, "GRUB ia32 two");
+    CHECK(efifb_refresh(root, EFIFB_SOURCE_IA32) == 0 && same(EFIFB_DIR "/" EFIFB_LOADER_IA32, "GRUB ia32 two"), "ia32: refreshed");
+    put(LOADER, "another system's 64-bit loader");
+    CHECK(efifb_remove(root) == 1 && exists(EFIFB_DIR "/" EFIFB_LOADER_IA32), "ia32: another loader beside ours: left");
+    fresh();
+    put(EFIFB_SOURCE_IA32, "GRUB ia32 one");
+    CHECK(efifb_write(root, EFIFB_SOURCE_IA32) == 0 && efifb_remove(root) == 0 && !exists(EFIFB_DIR), "ia32: ours alone, removed");
+    /* on every other computer the ia32 GRUB doesn't exist: its refresh finds nothing to do */
+    fresh();
+    CHECK(efifb_write(root, EFIFB_SOURCE) == 0 && efifb_refresh(root, EFIFB_SOURCE_IA32) == 1 && same(LOADER, "GRUB one"), "64-bit EFI: the ia32 refresh does nothing");
+
+    /* the package engine's step after a GRUB update (efifb_follow), and "does the computer find our GRUB there?" */
+    fresh();
+    CHECK(efifb_follow(root) == 1 && !exists(EFIFB_DIR), "follow: no copy, none made");
+    CHECK(!efifb_has(root, EFIFB_SOURCE), "has: no EFI/BOOT");
+    CHECK(efifb_write(root, EFIFB_SOURCE) == 0 && efifb_has(root, EFIFB_SOURCE) && efifb_follow(root) == 1, "follow: already the same");
+    CHECK(!efifb_has(root, EFIFB_SOURCE_IA32), "has: a 64-bit copy is none for a 32-bit EFI");
+    put(EFIFB_SOURCE, "GRUB two");
+    CHECK(!efifb_has(root, EFIFB_SOURCE), "has: an older copy of ours isn't the GRUB just installed");
+    CHECK(efifb_ours(root, EFIFB_SOURCE) && !efifb_ours(root, EFIFB_SOURCE_IA32), "ours: the older copy is, and only under its own name");
+    CHECK(efifb_follow(root) == 0 && same(LOADER, "GRUB two") && efifb_has(root, EFIFB_SOURCE), "follow: the 64-bit copy");
+    put(LOADER, "another system's");
+    CHECK(efifb_follow(root) == 1 && same(LOADER, "another system's") && !efifb_has(root, EFIFB_SOURCE) && !efifb_ours(root, EFIFB_SOURCE), "follow: another system's is left alone");
+    fresh();
+    put(EFIFB_SOURCE_IA32, "GRUB ia32 one");
+    CHECK(efifb_write(root, EFIFB_SOURCE_IA32) == 0 && efifb_has(root, EFIFB_SOURCE_IA32) && !efifb_has(root, EFIFB_SOURCE), "has: the 32-bit copy");
+    put(EFIFB_SOURCE_IA32, "GRUB ia32 two");
+#if defined(__x86_64__)
+    CHECK(!efifb_has(root, EFIFB_SOURCE_IA32) && efifb_follow(root) == 0 && same(EFIFB_DIR "/" EFIFB_LOADER_IA32, "GRUB ia32 two") && efifb_has(root, EFIFB_SOURCE_IA32), "follow: the 32-bit copy");
+#endif
+
     /* a symlink as the loader is not read through */
     fresh();
     CHECK(efifb_write(root, EFIFB_SOURCE) == 0, "written before the link");

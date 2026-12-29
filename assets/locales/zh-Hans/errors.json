@@ -1183,5 +1183,8 @@
   "macwifi.watched": "有人从另一台电脑连接到这台电脑，或其屏幕正在共享时，无法进行此操作。请先结束，然后重试",
   "macwifi.askFirst": "准备驱动程序需要先安装一些内容，LordOS 会在此之前询问你。没有任何更改：请重试",
   "macwifi.conflict": "安装该驱动程序会移除其他程序，因此没有安装任何内容",
-  "install.appleEfiNotAcknowledged": "这台电脑的触控栏、摄像头和光线传感器依靠它自己磁盘的 EFI 分区中的文件启动。请返回“磁盘”，阅读警告并勾选后再继续。未做任何更改"
+  "install.appleEfiNotAcknowledged": "这台电脑的触控栏、摄像头和光线传感器依靠它自己磁盘的 EFI 分区中的文件启动。请返回“磁盘”，阅读警告并勾选后再继续。未做任何更改",
+  "install.efi32Missing": "此 LordOS 映像不包含这台电脑所需的引导加载程序（32 位 EFI），因此无法安装在这里。未做任何更改",
+  "install.efi32BootTaken": "在这台电脑上，LordOS 只能从 EFI 分区的 EFI/BOOT 启动，而那里已有另一个系统的启动文件。LordOS 不会更改它们，因此无法与该系统并存安装。未做任何更改。可以安装到整个磁盘，但会抹掉磁盘上的所有内容",
+  "install.efi32CopyFailed": "无法将 LordOS 的启动文件复制到 EFI 分区的 EFI/BOOT，而这台电脑只能从那里启动 LordOS，因此未安装 LordOS。请确认 EFI 分区有可用空间，然后重试"
 }

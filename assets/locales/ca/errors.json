@@ -1184,5 +1184,8 @@
   "macwifi.watched": "Això no es pot fer mentre algú estigui connectat a aquest ordinador des d’un altre o se’n comparteixi la pantalla. Acaba-ho i torna-ho a provar",
   "macwifi.askFirst": "Cal instal·lar alguna cosa per preparar el controlador, i LordOS t’ho pregunta abans. No s’ha canviat res: torna-ho a provar",
   "macwifi.conflict": "Instal·lar el controlador trauria altres programes, i no s’ha instal·lat res",
-  "install.appleEfiNotAcknowledged": "La Touch Bar, la càmera i el sensor de llum d’aquest ordinador s’inicien amb fitxers de la partició EFI del seu propi disc. Torna a Disc, llegeix l’avís i marca’l per continuar. No s’ha canviat res"
+  "install.appleEfiNotAcknowledged": "La Touch Bar, la càmera i el sensor de llum d’aquest ordinador s’inicien amb fitxers de la partició EFI del seu propi disc. Torna a Disc, llegeix l’avís i marca’l per continuar. No s’ha canviat res",
+  "install.efi32Missing": "Aquesta imatge de LordOS no porta el carregador d’arrencada que necessita aquest ordinador (EFI de 32 bits), així que no s’hi pot instal·lar. No s’ha canviat res",
+  "install.efi32BootTaken": "En aquest ordinador LordOS només pot arrencar des d’EFI/BOOT de la partició EFI, i ja hi ha els fitxers d’arrencada d’un altre sistema. LordOS no els canvia, així que no es pot instal·lar al costat d’aquest sistema. No s’ha canviat res. Instal·lar a tot el disc funciona, però n’esborra tot el contingut",
+  "install.efi32CopyFailed": "No s’han pogut copiar els fitxers d’arrencada de LordOS a EFI/BOOT de la partició EFI, l’únic lloc des d’on aquest ordinador el pot arrencar, així que LordOS no s’ha instal·lat. Comprova que la partició EFI tingui espai lliure i torna-ho a provar"
 }
