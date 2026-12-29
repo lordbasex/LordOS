@@ -815,8 +815,23 @@ if [ "$1" = configure ] && command -v systemctl >/dev/null 2>&1; then
 fi
 # folder sharing, only when it runs: this version's list of folders that are never shared applies at a start, and after a
 # Samba update (DEBIAN/triggers) its smbd must be the new one (Debian's own unit is masked, so its restart does nothing)
-if { [ "$1" = configure ] || [ "$1" = triggered ]; } && [ -d /run/systemd/system ]; then
+fileshare=; [ "$1" != configure ] || fileshare=1
+if [ "$1" = triggered ]; then case "$2" in *smbd*|*samba*) fileshare=1 ;; esac; fi
+if [ -n "$fileshare" ] && [ -d /run/systemd/system ]; then
     systemctl try-restart lordos-fileshare-net.service lordos-fileshare.service >/dev/null 2>&1 || true
+fi
+# the drivers that DKMS builds (docs/PACKAGES.md, "Drivers that don't build on a newer kernel"): when Debian's package of
+# one was installed, updated or removed (DEBIAN/triggers), what was noted about it is forgotten; then, and after each
+# LordOS update, what is missing is built
+if [ "$1" = triggered ]; then
+    for p in $2; do case "$p" in
+        /usr/share/doc/broadcom-sta-dkms) rm -f /var/lib/lordos/dkms/broadcom-sta--* ;;
+        /usr/share/doc/v4l2loopback-dkms) rm -f /var/lib/lordos/dkms/v4l2loopback--* ;;
+        /usr/share/doc/apfs-dkms) rm -f /var/lib/lordos/dkms/linux-apfs-rw--* ;;
+    esac; done
+fi
+if { [ "$1" = configure ] || [ "$1" = triggered ]; } && [ -x /usr/lib/lordos/dkms-try ]; then
+    /usr/lib/lordos/dkms-try || true
 fi
 # the LordOS repository: added when missing, so an administrator's edit (Enabled: no) is kept; not a
 # conffile, so removing the package also removes it and apt keeps working (docs/UPDATES.md)
@@ -875,11 +890,15 @@ if [ "$1" = configure ] && [ -x /usr/sbin/plymouth-set-default-theme ] &&
 fi
 C
 chmod 755 "$PKG/DEBIAN/postinst"
-# Samba's program or its libraries were replaced (a security update): the postinst above restarts folder sharing
+# Samba's program or its libraries were replaced (a security update): the postinst above restarts folder sharing. A driver
+# that DKMS builds was installed, updated or removed: it builds what is missing
 cat > "$PKG/DEBIAN/triggers" <<'C'
 interest-noawait /usr/sbin/smbd
 interest-noawait /usr/lib/x86_64-linux-gnu/samba
 interest-noawait /usr/lib/aarch64-linux-gnu/samba
+interest-noawait /usr/share/doc/broadcom-sta-dkms
+interest-noawait /usr/share/doc/v4l2loopback-dkms
+interest-noawait /usr/share/doc/apfs-dkms
 C
 chmod 644 "$PKG/DEBIAN/triggers"
 # removing the package gives the fans back first (ExecStopPost restores the kernel's control)

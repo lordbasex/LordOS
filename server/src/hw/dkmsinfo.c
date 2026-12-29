@@ -58,6 +58,36 @@ static int installed_for(const char *root, const char *drv, const char *kernel) 
     return found;
 }
 
+/* Why a driver isn't there for a kernel, from the notes of /usr/lib/lordos/dkms-try (<driver>--<version>--<kernel>: "<package's
+ * version> <word>"): "build" the compiler refused it, "no" it isn't for this kernel, "again" it was cut short and is tried
+ * again (also with an empty note); "" without a note (the kernel's headers aren't there, for one). */
+static const char *why_not(const char *root, const char *drv, const char *kernel) {
+    char p[PATH_MAX], q[PATH_MAX + 300], t[160];
+    snprintf(p, sizeof p, "%s/var/lib/lordos/dkms", root);
+    size_t dl = strlen(drv), kl = strlen(kernel);
+    const char *why = "";
+    DIR *d = opendir(p);
+    struct dirent *e;
+    while (d && (e = readdir(d))) {
+        size_t l = strlen(e->d_name);
+        if (l < dl + kl + 2 || strncmp(e->d_name, drv, dl) || strncmp(e->d_name + dl, "--", 2) ||
+            strcmp(e->d_name + l - kl, kernel) || strncmp(e->d_name + l - kl - 2, "--", 2)) continue;
+        snprintf(q, sizeof q, "%s/%s", p, e->d_name);
+        int fd = open(q, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+        if (fd < 0) continue;
+        ssize_t r = read(fd, t, sizeof t - 1);
+        close(fd);
+        t[r > 0 ? r : 0] = 0;
+        t[strcspn(t, "\n")] = 0;
+        const char *w = strrchr(t, ' ');
+        if (w && !strcmp(w, " build") && strcmp(why, "again")) why = "build";
+        else if (w && !strcmp(w, " no")) { if (!*why) why = "no"; }
+        else why = "again";
+    }
+    if (d) closedir(d);
+    return why;
+}
+
 char *dkmsinfo_json(const char *root) {
     if (!root) root = "";
     char k[MAX_K][NAME_K], p[PATH_MAX], rel[NAME_K] = "";
@@ -89,7 +119,15 @@ char *dkmsinfo_json(const char *root) {
             hb_printf(&b, "%s", c++ ? "," : "");
             hb_str(&b, k[j]);
         }
-        hb_printf(&b, "]}");
+        hb_printf(&b, "],\"why\":{");
+        c = 0;
+        for (int j = 0; j < n; j++) {
+            if (installed_for(root, drivers[i], k[j])) continue;
+            hb_printf(&b, "%s", c++ ? "," : "");
+            hb_str(&b, k[j]);
+            hb_printf(&b, ":\"%s\"", why_not(root, drivers[i], k[j]));
+        }
+        hb_printf(&b, "}}");
     }
     hb_printf(&b, "]}");
     return hb_take(&b);

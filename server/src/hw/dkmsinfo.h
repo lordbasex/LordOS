@@ -7,7 +7,10 @@
 
 /* The facts as JSON (malloc'd), or NULL on out-of-memory:
  *   { running: "6.12.122+deb13-amd64", kernels: [oldest … newest, the installed ones],
- *     drivers: [{ id: "v4l2loopback", built: [the kernels it is installed for] }] }
+ *     drivers: [{ id: "v4l2loopback", built: [the kernels it is installed for], why: { "<each other kernel>": "build" |
+ *                 "no" | "again" | "" } }] }
+ * why comes from dkms-try's notes (packaging/dkms/dkms-try): with "build" and "no" there is no driver for that kernel;
+ * with "again" its build was cut short (a full disk) and is tried again; "" nobody has tried.
  * drivers has only the ones DKMS knows here. running is "" when uname fails. root: "" or a fake tree, where the running
  * kernel is the text of <root>/proc/sys/kernel/osrelease (the real one is read from there too). */
 char *dkmsinfo_json(const char *root);

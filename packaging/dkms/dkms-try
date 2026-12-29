@@ -1,36 +1,82 @@
 #!/bin/sh
 # dkms-try — a driver that doesn't build never stops an update (docs/PACKAGES.md, "Drivers that don't build on a newer
-# kernel"). Run by /etc/kernel/postinst.d/aa-lordos-dkms and /etc/kernel/header_postinst.d/aa-lordos-dkms, before DKMS's
-# own hook, with the new kernel as $1. That hook fails when one driver doesn't build, and then the kernel stays half
-# installed and every later update stops. Here each driver of the fixed list below is built first (DKMS keeps the result
-# and only installs it afterwards); when that fails, /var/lib/lordos/dkms/<module>--<kernel> gets the version of its
-# package, and /etc/dkms/<module>.conf (packaging/dkms/*.conf) then tells DKMS to leave it out of that kernel. A newer
-# version of the package is tried again. It always ends well: its failure must not become the kernel's.
-#   dkms-try <kernel>
+# kernel"). DKMS's own hook fails when one driver doesn't build, and then the new kernel stays half installed and every
+# later update stops. Here each driver of the fixed list below is built first; when that fails, a note in
+# /var/lib/lordos/dkms makes /etc/dkms/<module>.conf (packaging/dkms/*.conf) leave it out of that kernel.
+#   dkms-try <kernel>   from /etc/kernel/{postinst.d,header_postinst.d}/aa-lordos-dkms, before DKMS's hook, which installs
+#                       what was built here
+#   dkms-try            every kernel, installing too: from the lordos package, when it or one of those drivers' packages was
+#                       configured, updated or removed (tools/iso/mkdeb.sh)
+# A note is <module>--<DKMS's version>--<kernel>, and says the version of Debian's package and why:
+#   build   the compiler refused it: not tried again until that package changes or is installed again
+#   again   anything else (a full disk, no memory, a compiler that was killed): tried again here the next time
+#   no      not left out by the note: the driver's own files or the limit say that it isn't for this kernel. lord-server reads
+#           it to say the right thing (hw/dkmsinfo.c)
+# An empty note, and <module>--<kernel> without a version (pkg.c mac-wifi-driver), count as "again".
+# It always ends well: its failure must not become the kernel's.
+D=/var/lib/lordos/dkms T=/var/lib/dkms
 K=${1:-}
-D=/var/lib/lordos/dkms
-case "$K" in ''|*[!A-Za-z0-9.+~_-]*|.*) exit 0 ;; esac
-[ -x /usr/sbin/dkms ] && [ -e "/lib/modules/$K/build/Makefile" ] || exit 0
-for f in "$D"/*--*; do                       # marks of kernels that are gone
-    [ -f "$f" ] && [ ! -d "/lib/modules/${f##*--}" ] && rm -f "$f"
+case "$K" in *[!A-Za-z0-9.+~_-]*|.*) exit 0 ;; esac
+[ -x /usr/sbin/dkms ] || exit 0
+export LC_ALL=C                              # the compiler's messages are read below
+
+# Was it the compiler that said no? Only then is there no use in trying again. $1: DKMS's exit code, $2: the build's log
+refused() {
+    [ "$1" = 10 ] || [ "$1" = 7 ] || return 1                       # make ended badly, or left no module
+    grep -Eiq 'no space left|quota exceeded|cannot allocate|out of memory|memory exhausted|killed|signal terminated|(^|\] )terminated|input/output error|read-only file system|too many open files|internal compiler error|segmentation fault' "$2" 2>/dev/null && return 1
+    grep -Eq '(^|: )(fatal )?error: |^ERROR: modpost: ' "$2" 2>/dev/null
+}
+
+note() {                                     # $1 the note, $2 what it says; an empty one when there is no room to write
+    mkdir -p "$D" && chmod 755 "$D" && : > "$1" && chmod 644 "$1" && { echo "$2" > "$1"; } 2>/dev/null
+}
+
+# 0 when $1 $2 is built for the kernel $3 (now or before); $4 is the version of Debian's package
+try() {
+    n=$D/$1--$2--$3
+    [ "$(cat "$n" 2>/dev/null)" != "$4 build" ] || return 1
+    rm -f "$n"
+    dkms status -m "$1" -v "$2" -k "$3" 2>/dev/null | grep -Eq ': (built|installed)' && return 0
+    r=0
+    dkms build -m "$1" -v "$2" -k "$3" > /dev/null 2>&1 || r=$?
+    [ "$r" != 0 ] || return 0
+    if [ "$r" = 77 ]; then note "$n" "$4 no"; return 1; fi
+    if refused "$r" "$T/$1/$2/build/make.log"; then
+        note "$n" "$4 build"
+        echo "LordOS: the driver $1 $2 doesn't build on Linux $3; it is left out of it and the update goes on."
+    else
+        note "$n" "$4 again"
+        echo "LordOS: the driver $1 $2 couldn't be built for Linux $3 this time; the update goes on and LordOS tries it again later."
+    fi
+    return 1
+}
+
+for n in "$D"/*--*; do                       # kernels that are gone
+    [ -f "$n" ] && [ ! -d "/lib/modules/${n##*--}" ] && rm -f "$n"
 done
 for pair in broadcom-sta:broadcom-sta-dkms v4l2loopback:v4l2loopback-dkms linux-apfs-rw:apfs-dkms; do
     m=${pair%%:*}
-    [ -d "/var/lib/dkms/$m" ] && [ -e "/etc/dkms/$m.conf" ] || continue
-    ver=$(dpkg-query -W -f '${Version}' "${pair#*:}" 2>/dev/null) && [ -n "$ver" ] || continue
-    mark=$D/$m--$K
-    [ "$(cat "$mark" 2>/dev/null)" != "$ver" ] || continue
-    rm -f "$mark"
-    for s in "/var/lib/dkms/$m"/*/source; do
-        [ -e "$s" ] || continue
-        v=${s%/source}; v=${v##*/}
-        dkms status -m "$m" -v "$v" -k "$K" 2>/dev/null | grep -Eq ': (built|installed)' && continue
-        dkms build -m "$m" -v "$v" -k "$K" >/dev/null 2>&1
-        case $? in
-            0|77) ;;                         # built, or not meant for this kernel
-            *) mkdir -p "$D" && chmod 755 "$D" && echo "$ver" > "$mark" && chmod 644 "$mark"
-               echo "LordOS: the driver $m $v doesn't build on Linux $K; it is left out of it and the update goes on." ;;
-        esac
+    ver=$(dpkg-query -W -f '${Version}' "${pair#*:}" 2>/dev/null) || ver=
+    vs=$(for s in "$T/$m"/*/source; do [ -e "$s" ] && s=${s%/source} && echo "${s##*/}"; done | sort -rV)
+    if [ -z "$ver" ] || [ -z "$vs" ] || [ ! -e "/etc/dkms/$m.conf" ]; then
+        [ -n "$K" ] || rm -f "$D/$m"--*      # it was removed; in a kernel's hook it may only be waiting to be configured
+        continue
+    fi
+    for d in /lib/modules/${K:-*}/build; do
+        k=${d#/lib/modules/}; k=${k%/build}
+        [ -e "$d/Makefile" ] || continue
+        case "$k" in *[!A-Za-z0-9.+~_-]*) continue ;; esac
+        rm -f "$D/$m--$k"
+        newest=1
+        for v in $vs; do                     # DKMS's hook takes the newest version only: an older one that builds is installed here
+            if try "$m" "$v" "$k" "$ver"; then
+                if [ -z "$K" ] || [ "$newest" = 0 ]; then
+                    dkms status -m "$m" -v "$v" -k "$k" 2>/dev/null | grep -q ': installed' || dkms install -m "$m" -v "$v" -k "$k" > /dev/null 2>&1
+                fi
+                break
+            fi
+            newest=0
+        done
     done
 done
 exit 0

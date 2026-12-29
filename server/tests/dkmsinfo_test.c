@@ -34,7 +34,20 @@ int main(int argc, char **argv) {
              "ln -s 0.15.0/6.12.122+deb13-amd64/x86_64 var/lib/dkms/v4l2loopback/kernel-6.12.122+deb13-amd64-x86_64 && "
              "ln -s x var/lib/dkms/v4l2loopback/kernel-7.3.8+deb13-amd64-rt-x86_64");
     is(root, "only the drivers LordOS leads to, each with its kernels; another flavour's name doesn't count",
-       KERNELS "\"drivers\":[{\"id\":\"broadcom-sta\",\"built\":[]},{\"id\":\"v4l2loopback\",\"built\":[\"6.12.122+deb13-amd64\"]}]}");
+       KERNELS "\"drivers\":[{\"id\":\"broadcom-sta\",\"built\":[],\"why\":{\"6.12.99+deb13-amd64\":\"\",\"6.12.122+deb13-amd64\":\"\",\"7.3.8+deb13-amd64\":\"\"}},"
+               "{\"id\":\"v4l2loopback\",\"built\":[\"6.12.122+deb13-amd64\"],\"why\":{\"6.12.99+deb13-amd64\":\"\",\"7.3.8+deb13-amd64\":\"\"}}]}");
+    /* dkms-try's notes: why one isn't there */
+    sh(root, "rm -rf var/lib/dkms/broadcom-sta && mkdir -p var/lib/lordos/dkms && cd var/lib/lordos/dkms && "
+             "echo '0.15.0-2 build' > v4l2loopback--0.15.0--7.3.8+deb13-amd64 && echo '0.15.0-2 again' > v4l2loopback--0.15.0--6.12.99+deb13-amd64 && "
+             "echo '0.15.0-2 build' > v4l2loopback--0.15.0--6.12.122+deb13-amd64 && echo '1 build' > v4l2loopback--0.15.0--17.3.8+deb13-amd64 && "
+             "echo '1 again' > broadcom-sta--1--7.3.8+deb13-amd64");
+#define WHY(old, new) KERNELS "\"drivers\":[{\"id\":\"v4l2loopback\",\"built\":[\"6.12.122+deb13-amd64\"],\"why\":{\"6.12.99+deb13-amd64\":\"" old "\",\"7.3.8+deb13-amd64\":\"" new "\"}}]}"
+    is(root, "the compiler refused it on one, its build was cut short on another", WHY("again", "build"));
+    sh(root, "cd var/lib/lordos/dkms && : > v4l2loopback--6.12.99+deb13-amd64 && rm v4l2loopback--0.15.0--6.12.99* && "
+             "echo '0.15.0-2 no' > v4l2loopback--0.15.0--7.3.8+deb13-amd64");
+    is(root, "an empty note is one that was cut short; not meant for that kernel", WHY("again", "no"));
+    sh(root, "cd var/lib/lordos/dkms && echo '0.15.0-2 build' > v4l2loopback--0.14.0--6.12.99+deb13-amd64 && echo '0.15.0-2 build' > v4l2loopback--0.14.0--7.3.8+deb13-amd64");
+    is(root, "two versions: what is tried again says it", WHY("again", "build"));
     char c[64];
     snprintf(c, sizeof c, "rm -rf '%s'", root);
     if (system(c)) bad++;
