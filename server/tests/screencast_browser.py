@@ -315,7 +315,7 @@ class Person:
         time.sleep(wait)
 
     def chooser(self, answer, wait=1.5, card=0):
-        """The person is asked here: answers 'share' (a source: the first, or card) or 'cancel'."""
+        """The person is asked here: answers 'share' (a source: the middle one, or card places after it) or 'cancel'."""
         if not self.b.chooser_up():
             self.wrong.append('no chooser where the person should choose')
             return
@@ -329,12 +329,13 @@ class Person:
             self.answer('share')
 
     def answer(self, answer, wait=1.5, card=0):
+        # a click on a picture shares it; Cancel is alone, in the middle. Fewer than three pictures here, so they are centred
         ask = [e for e in self.b.events(self.since) if e[2] == 'chooser'][-1][1]
-        y = 387 if '"monitor":false' in ask else 367       # a window's card has a second line
+        window = '"monitor":false' in ask                   # a window's card has a second line
         if answer == 'share':
-            self.b.click(622 + 168 * card, 262)
-            time.sleep(0.3)
-        self.b.click(932 if answer == 'share' else 667, y)
+            self.b.click(800 + 168 * card, 240)
+        else:
+            self.b.click(800, 364 if window else 344)
         time.sleep(wait)
 
     def ask(self, **video):
