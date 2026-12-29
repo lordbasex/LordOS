@@ -105,7 +105,10 @@ static WpDisk v_wp;                         /* the disk's warnings as install-ru
 
 #define LIVE_MEDIUM "/run/live/medium"
 #define SQUASHFS    LIVE_MEDIUM "/live/filesystem.squashfs"
+#ifndef MACWIFI_CARRY_TEST                   /* tests/macwifi_carry_test.c: a made-up live system and disk; no rule of the build sets it for lord-sessiond */
 #define TARGET      "/run/lordos-install/target"
+#define MW_LIVE     ""                       /* the live system's root, for mac_wifi_carry */
+#endif
 #define MIN_DISK    FSP_MIN_BYTES              /* 8 GiB */
 /* The OVA's first boot: pending, then done (lordos-live-prep removes the setup account and this file) */
 #define FIRST_ACCOUNT       "/etc/lordos/first-account"
@@ -943,6 +946,12 @@ static void free_abort(void) {
 
 #define FAIL(...) do { free_abort(); admin_err(__VA_ARGS__, NULL); umount_target(); explicit_bzero(&pl, sizeof pl); return; } while (0)
 
+/* The person's settings before the first start: what the wizard already asked */
+static void first_settings(const char *path, const Plan *pl) {
+    writef(path, 0600, "{\n  \"language\": \"%s\",\n  \"keyboards\": [{ \"layout\": \"%s\", \"variant\": \"%s\" }],\n  \"keyboardIndex\": 0%s\n}\n", pl->lang, pl->kblayout, pl->kbvariant,
+           pl->mac_wifi_asked ? ",\n  \"macWifi\": { \"asked\": true }" : "");
+}
+
 /* The steps both ways of making the person's account share, under TARGET: the new system in
  * install-run, the running one (a bind mount) in install-account. Returns an error code or NULL. */
 static const char *setup_person(Plan *pl, int *step, int steps) {
@@ -1032,8 +1041,7 @@ static const char *setup_person(Plan *pl, int *step, int steps) {
       if (may && lchown(p, uid, gid)) admin_log("install.chownWarning", NULL);
       snprintf(p, sizeof p, TARGET "/home/%s/.config/lordos/settings.json", pl->user);
       if (may && (!had_home || access(p, F_OK))) {
-          writef(p, 0600, "{\n  \"language\": \"%s\",\n  \"keyboards\": [{ \"layout\": \"%s\", \"variant\": \"%s\" }],\n  \"keyboardIndex\": 0%s\n}\n", pl->lang, pl->kblayout, pl->kbvariant,
-                 pl->mac_wifi_asked ? ",\n  \"macWifi\": { \"asked\": true }" : "");
+          first_settings(p, pl);
           if (lchown(p, uid, gid)) admin_log("install.chownWarning", NULL);
       }
       snprintf(p, sizeof p, TARGET "/home/%s/.config/locale.conf", pl->user);
@@ -1277,7 +1285,7 @@ static int target_has(const char *pkg) {
  * what was put in is purged, and the installation goes on: the Store still offers it. */
 static void mac_wifi_carry(void) {
     MacWifi m;
-    if (!macwifi_match("", MACWIFI_LIST, &m)) {
+    if (!macwifi_match(MW_LIVE, MW_LIVE MACWIFI_LIST, &m)) {
         DIR *d = opendir(TARGET MACWIFI_STORE);
         struct dirent *e;
         while (d && (e = readdir(d))) {
@@ -1289,7 +1297,7 @@ static void mac_wifi_carry(void) {
         unlink(TARGET MACWIFI_DIR "/LICENSE.broadcom-sta");
         return;
     }
-    if (access("/var/lib/dkms/broadcom-sta", F_OK) || access(TARGET MACWIFI_STORE "/Packages", F_OK)) return;
+    if (access(MW_LIVE "/var/lib/dkms/broadcom-sta", F_OK) || access(TARGET MACWIFI_STORE "/Packages", F_OK)) return;
     static char names[96][64], fresh[96][64];
     int n = mac_wifi_names(names, 96), nf = 0;
     for (int i = 0; i < n; i++) if (!target_has(names[i])) memcpy(fresh[nf++], names[i], 64);

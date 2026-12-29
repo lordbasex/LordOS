@@ -142,10 +142,13 @@ int main(int argc, char **argv) {
     put("sys/bus/pci/devices/0000:03:00.0/net/wlan0/uevent", "");
     CHECK(!macwifi_match(root, LIST, &m), "a driver of the card itself working: not offered");
     /* the list */
-    CHECK(!macwifi_match(root, "/nonexistent", &m), "no list, no offer");
-    put("list.json", "{\"vendors\":[\"Apple Inc.\"],\"chips\":[{\"chip\":\"BCM4322\",\"device\":\"432b\",\"models\":[\"MacPro5,1\"]}");
     char p[300], l2[300];
     snprintf(p, sizeof p, "%s/list.json", root);
+    mac("Apple Inc.", "MacPro5,1", "432b");              /* the Mac that list names, with its card and no other driver */
+    put("list.json", "{\"vendors\":[\"Apple Inc.\"],\"chips\":[{\"chip\":\"BCM4322\",\"device\":\"432b\",\"models\":[\"MacPro5,1\"]}]}");
+    CHECK(macwifi_match(root, p, &m) && macwifi_match(root, LIST, &m), "this Mac is offered it: what follows says no for its own reason");
+    CHECK(!macwifi_match(root, "/nonexistent", &m), "no list, no offer");
+    put("list.json", "{\"vendors\":[\"Apple Inc.\"],\"chips\":[{\"chip\":\"BCM4322\",\"device\":\"432b\",\"models\":[\"MacPro5,1\"]}");
     CHECK(!macwifi_match(root, p, &m), "a list cut short, no offer");
     snprintf(l2, sizeof l2, "%s/link.json", root);
     char real[1000];
@@ -153,13 +156,42 @@ int main(int argc, char **argv) {
     /* what the desktop reads */
     mac("Apple Inc.", "MacBookPro9,2", "4331");
     char *j = macwifi_json(root, LIST);
-    CHECK(j && !strcmp(j, "{\"match\":true,\"model\":\"MacBookPro9,2\",\"chip\":\"BCM4331\",\"installed\":false,\"active\":false,\"store\":false}"), "json: %s", j ? j : "");
+    CHECK(j && !strcmp(j, "{\"match\":true,\"model\":\"MacBookPro9,2\",\"chip\":\"BCM4331\",\"installed\":false,\"built\":false,\"active\":false,\"store\":false}"), "json: %s", j ? j : "");
     free(j);
     bind("0000:03:00.0", "wl");
     put("var/lib/dpkg/info/" MACWIFI_PKG ".postinst", "");
-    put("usr/lib/lordos/mac-wifi/store/Packages", "");
+#define STORE "usr/lib/lordos/mac-wifi/store/Packages"
+    put("proc/sys/kernel/osrelease", "6.12.122+deb13-amd64\n");
+    put(STORE, "Package: dkms\nVersion: 3\n\nPackage: linux-headers-6.12.122+deb13-amd64\nVersion: 1\n\n");
     j = macwifi_json(root, LIST);
-    CHECK(j && strstr(j, "\"installed\":true,\"active\":true,\"store\":true}"), "json, installed: %s", j ? j : "");
+    CHECK(j && strstr(j, "\"installed\":true,\"built\":false,\"active\":true,\"store\":true}"), "json, installed: %s", j ? j : "");
+    free(j);
+    put("lib/modules/6.12.99+deb13-amd64/updates/dkms/wl.ko.xz", "");
+    put("lib/modules/6.12.122+deb13-amd64/updates/dkms/v4l2loopback.ko.xz", "");
+    j = macwifi_json(root, LIST);
+    CHECK(j && strstr(j, "\"built\":false"), "built for another kernel: %s", j ? j : "");
+    free(j);
+    put("lib/modules/6.12.122+deb13-amd64/updates/dkms/wl.ko.xz", "");
+    j = macwifi_json(root, LIST);
+    CHECK(j && strstr(j, "\"built\":true"), "built for this one: %s", j ? j : "");
+    free(j);
+    /* "you don't need the Internet" only when that is so for the kernel in use */
+    static const struct { const char *kernel; int headers, yes; } net[] = {
+        { "6.12.140+deb13-amd64", 0, 0 }, { "6.12.140+deb13-amd64", 1, 1 }, { "6.12.122+deb13", 0, 0 }, { "6.12.122+deb13-rt-amd64", 0, 0 }, { "6.12.122+deb13-amd64", 0, 1 }, { "", 0, 0 } };
+    for (size_t i = 0; i < sizeof net / sizeof *net; i++) {
+        mac("Apple Inc.", "MacBookPro9,2", "4331");
+        put(STORE, "Package: dkms\nVersion: 3\n\nPackage: linux-headers-6.12.122+deb13-amd64\nVersion: 1\n\n");
+        put("proc/sys/kernel/osrelease", net[i].kernel);
+        if (net[i].headers) put("lib/modules/6.12.140+deb13-amd64/build/Makefile", "");
+        j = macwifi_json(root, LIST);
+        CHECK(j && strstr(j, net[i].yes ? "\"store\":true}" : "\"store\":false}"), "the packages here serve for %s, headers %d: %d (%s)", net[i].kernel, net[i].headers, net[i].yes, j ? j : "");
+        free(j);
+    }
+    mac("Apple Inc.", "MacBookPro9,2", "4331");
+    put("proc/sys/kernel/osrelease", "6.12.122+deb13-amd64\n");
+    put("lib/modules/6.12.122+deb13-amd64/build/Makefile", "");
+    j = macwifi_json(root, LIST);
+    CHECK(j && strstr(j, "\"store\":false}"), "no packages on this disk: %s", j ? j : "");
     free(j);
     snprintf(p, sizeof p, "rm -rf '%s'", root);
     if (system(p)) bad++;

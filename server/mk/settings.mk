@@ -77,6 +77,12 @@ build/macwifi-test: tests/macwifi_test.c src/hw/macwifi.c src/hw/macwifi.h src/h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/macwifi_test.c src/hw/macwifi.c src/hw/jbuf.c src/sec/json.c
 	./$@ || { rm -f $@; exit 1; }
+# the root action mac-wifi-driver, in a made-up system (the test includes src/pkg/pkg.c)
+test: build/macwifi-act-test
+build/macwifi-act-test: tests/macwifi_act_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o src/admin.h src/hw/macwifi.h $(wildcard src/pkg/*.h)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/macwifi_act_test.c $(filter-out src/pkg/pkg.c,$(PKG_SRC)) src/sec/cgroup.c build/obj/ui/stb.o -lm
+	./$@ || { rm -f $@; exit 1; }
 test: build/dkmsinfo-test
 build/dkmsinfo-test: tests/dkmsinfo_test.c src/hw/dkmsinfo.c src/hw/dkmsinfo.h src/hw/jbuf.c src/sec/json.c
 	@mkdir -p build

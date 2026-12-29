@@ -77,6 +77,7 @@
 #include "../fswatch.h"
 #include "../remote/mirror.h"
 #include "js_share.h"
+#include "js_androidstore.h"
 #include "js_safe.h"
 #include "../pkg/crypto.h"
 #include "../sysreport/sysreport.h"
@@ -673,6 +674,13 @@ static JSValue f_admin_request(JSContext *c, JSValueConst this_val, int argc, JS
      * for a change of Hands' grant the person asked for, and JS never learns more than the prompt shows (js_hands.c).
      * android-app-install / android-app-remove neither: only the Store's own jobs send them (js_androidstore.c), after the
      * APK was checked against the signed index during a real person's click (admin.h admin_js_refused) */
+    /* Broadcom's driver in the kernel: only while a key or a click of this computer's own is being dispatched, as the Store's
+     * Android installs (js_androidstore.h); never a remote viewer's, an AI agent's, a timer's or a promise's */
+    if (a && !strcmp(a, "mac-wifi-driver") && !js_androidstore_person_now()) {
+        JS_FreeCString(c, a);
+        if (arg) JS_FreeCString(c, arg);
+        return js_throw_code(c, "macwifi.notHere", NULL);
+    }
     int id = a && arg && admin_known(a) && !admin_js_refused(a) ? admin_send(a, arg, len) : -1;
     if (a) JS_FreeCString(c, a);
     if (arg) JS_FreeCString(c, arg);

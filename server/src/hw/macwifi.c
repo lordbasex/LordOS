@@ -139,6 +139,44 @@ void macwifi_bound(const char *root, const MacWifi *m, char *out, int n) {
     snprintf(out, (size_t)n, "%.63s", b ? b + 1 : t);
 }
 
+/* the kernel in use, "" and 0 when it can't be read */
+static int running(const char *root, char *out, size_t n) {
+    char p[PATH_MAX];
+    snprintf(p, sizeof p, "%s/proc/sys/kernel/osrelease", root);
+    line_of(p, out, n);
+    if (strchr(out, '/') || strchr(out, '*')) out[0] = 0;
+    return out[0] != 0;
+}
+
+/* Is the driver's module there for the kernel in use? (.ko, .ko.xz, .ko.zst: as DKMS compresses it) */
+static int built(const char *root) {
+    char p[PATH_MAX], kernel[128];
+    if (!running(root, kernel, sizeof kernel)) return 0;
+    snprintf(p, sizeof p, "%s/lib/modules/%s/updates/dkms", root, kernel);
+    DIR *d = opendir(p);
+    struct dirent *e;
+    int yes = 0;
+    while (d && !yes && (e = readdir(d))) yes = !strncmp(e->d_name, "wl.ko", 5);
+    if (d) closedir(d);
+    return yes;
+}
+
+/* Do the packages on this disk serve for the kernel in use? The ISO's are for the kernel it was made with: after an update
+ * its headers have to be downloaded, unless they are installed. */
+static int store_serves(const char *root) {
+    char p[PATH_MAX], kernel[128], want[180], line[1024];
+    if (!running(root, kernel, sizeof kernel)) return 0;
+    snprintf(p, sizeof p, "%s" MACWIFI_STORE "/Packages", root);
+    FILE *f = fopen(p, "re");
+    if (!f) return 0;
+    snprintf(want, sizeof want, "Package: linux-headers-%s\n", kernel);
+    int yes = 0;
+    while (!yes && fgets(line, sizeof line, f)) yes = !strcmp(line, want);
+    fclose(f);
+    snprintf(p, sizeof p, "%s/lib/modules/%s/build/Makefile", root, kernel);
+    return yes || !access(p, F_OK);
+}
+
 char *macwifi_json(const char *root, const char *list) {
     MacWifi m;
     char p[PATH_MAX], drv[64] = "";
@@ -147,13 +185,12 @@ char *macwifi_json(const char *root, const char *list) {
     if (yes) macwifi_bound(root, &m, drv, sizeof drv);
     snprintf(p, sizeof p, "%s/var/lib/dpkg/info/" MACWIFI_PKG ".postinst", root);
     int installed = !access(p, F_OK);
-    snprintf(p, sizeof p, "%s" MACWIFI_STORE "/Packages", root);
     HBuf b = { 0 };
     hb_printf(&b, "{\"match\":%s,\"model\":", yes ? "true" : "false");
     hb_str(&b, m.model);
     hb_printf(&b, ",\"chip\":");
     hb_str(&b, m.chip);
-    hb_printf(&b, ",\"installed\":%s,\"active\":%s,\"store\":%s}", installed ? "true" : "false",
-              yes && !strcmp(drv, "wl") ? "true" : "false", access(p, F_OK) ? "false" : "true");
+    hb_printf(&b, ",\"installed\":%s,\"built\":%s,\"active\":%s,\"store\":%s}", installed ? "true" : "false", built(root) ? "true" : "false",
+              yes && !strcmp(drv, "wl") ? "true" : "false", store_serves(root) ? "true" : "false");
     return hb_take(&b);
 }
