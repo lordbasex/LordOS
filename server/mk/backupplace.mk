@@ -6,10 +6,10 @@ BKPLACE_SRC := src/backup/place.c src/backup/workers.c src/backup/engine.c src/b
 BKPLACE_HDR := src/backup/place.h src/backup/workers.h src/backup/engine.h src/errcode.h src/safe/safelist.h
 bkplace_comma := ,
 test: build/backup-place-test build/backup-workers-test
-build/backup-place-test: tests/backup_place_test.c $(BKPLACE_SRC) $(BKPLACE_HDR) build/obj/vault/monocypher.o
+build/backup-place-test: tests/backup_place_test.c $(BKPLACE_SRC) $(BKPLACE_HDR) $(BKT_OBJ)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -isystem ../third_party/monocypher $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 \
-		$(patsubst %,-Wl$(bkplace_comma)--wrap=%,$(BKPLACE_WRAP)) -o $@ tests/backup_place_test.c $(BKPLACE_SRC) build/obj/vault/monocypher.o -lpthread
+		$(patsubst %,-Wl$(bkplace_comma)--wrap=%,$(BKPLACE_WRAP)) -o $@ tests/backup_place_test.c $(BKPLACE_SRC) $(BKT_OBJ) -lpthread
 build/backup-workers-test: tests/backup_workers_test.c src/backup/workers.c src/backup/workers.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=c11 -o $@ tests/backup_workers_test.c src/backup/workers.c

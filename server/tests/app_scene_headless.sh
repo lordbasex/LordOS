@@ -154,8 +154,10 @@
 cd "$(dirname "$0")/.." || exit 1
 unset PIPEWIRE_RUNTIME_DIR PULSE_SERVER PULSE_RUNTIME_PATH
 export PIPEWIRE_REMOTE=none-in-a-scene
+NODISK=
 if [ -z "$SCENE_HERE" ] && command -v bwrap >/dev/null 2>&1 && bwrap --dev-bind / / --unshare-pid --proc /proc --tmpfs /proc/asound true 2>/dev/null; then
-    SCENE_HERE=1 exec bwrap --die-with-parent --dev-bind / / --unshare-pid --proc /proc --tmpfs /proc/asound sh tests/app_scene_headless.sh "$@"
+    for d in /media /run/media; do [ ! -d "$d" ] || NODISK="$NODISK --tmpfs $d"; done       # nor the disks that are plugged in
+    SCENE_HERE=1 exec bwrap --die-with-parent --dev-bind / / --unshare-pid --proc /proc --tmpfs /proc/asound $NODISK sh tests/app_scene_headless.sh "$@"
 fi
 SCENE=${1:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}
 OUT=${2:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}

@@ -58,7 +58,7 @@ with open(DEAF, "w") as f:
     f.write("globalThis.__lordEvent = () => {};\nglobalThis.__lordBackup = () => {};\n")
 ENV = {"PATH": "/usr/bin:/bin", "HOME": HOME, "XDG_RUNTIME_DIR": RUN, "LANG": "C.UTF-8", "LORD_GPU": "0", "LORD_BACKUP_NOPRIO": "1", "TMPDIR": D}
 
-inner = ('for v in /dev/video* /dev/hidraw*; do [ ! -e "$v" ] || mount --bind /dev/null "$v" || exit 1; done; mount --bind "$1" "$2" && mount -t tmpfs -o mode=755 tmpfs /run && '
+inner = ('for v in /dev/video* /dev/hidraw*; do [ ! -e "$v" ] || mount --bind /dev/null "$v" || exit 1; done; mount --bind "$1" "$2" && mount -t tmpfs -o mode=755 tmpfs /run && { [ ! -d /media ] || mount -t tmpfs -o mode=755 tmpfs /media; } && '
          'mkdir -p "$3" && mount -t tmpfs -o mode=700,size=256m tmpfs "$4" && shift 4 && exec unshare --user --map-user=%d --map-group=%d "$@"') % (UID, GID)
 holder = subprocess.Popen(["unshare", "-Urm", "sh", "-c", inner, "ns", FAKE, REALHOME, "/run/user/%d" % UID, DISK, "sleep", "100000"], stdin=subprocess.DEVNULL, start_new_session=True)
 for _ in range(200):

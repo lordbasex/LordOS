@@ -703,6 +703,7 @@ static void test_hammer(void) {
     printf("  swapped by a thread: given %d times of 3000\n", given);
 }
 
+extern int nodisks_own_root;                 /* nodisks.c */
 static int own_root(const char *dir) {
     unsigned u = getuid(), g = getgid();
     char m[64];
@@ -713,6 +714,7 @@ static int own_root(const char *dir) {
     snprintf(m, sizeof m, "%u %u 1", g, g); f = open("/proc/self/gid_map", O_WRONLY); bad |= f < 0 || write(f, m, strlen(m)) < 0; if (f >= 0) close(f);
     if (bad || mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL) || mount("root", dir, "tmpfs", 0, "mode=0755") || chdir(dir) || mkdir("proc", 0755) ||
         mount("/proc", "proc", NULL, MS_BIND | MS_REC, NULL) || chroot(".") || chdir("/")) return -1;
+    nodisks_own_root = 1;
     struct stat st;
     if (stat("/", &st)) return -1;
     known[nknown++] = (struct Disk){ "/dev/sda2", "ext4", EXT, makedev(8, 2), st.st_dev };

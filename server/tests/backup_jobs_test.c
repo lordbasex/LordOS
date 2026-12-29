@@ -1290,7 +1290,7 @@ static void disks(void) {
     CHECK(bkj_same_disk(at("m/a1"), at("m/nowhere")) == -1 && bkj_same_disk("", at("m/a1")) == -1, "one that isn't there");
     bkj_mounts = "/there/is/none"; SD("bt1", "a1", -1);
     bkj_sys = "/there/is/none"; SD("a1", "a2", -1); SD("a1", "a1", -1);
-    bkj_sys = "/sys"; bkj_mounts = "/proc/self/mountinfo";
+    bkj_sys = "/sys"; bkj_mounts = "/there/is/none";
     nfake = 0;
     free(sys); free(mounts);
 }
