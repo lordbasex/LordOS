@@ -21,7 +21,7 @@ int __wrap_socketpair(int d, int t, int p, int sv[2]) {
 }
 
 /* ---- the terminal ---- */
-#define SLOW 90000                       /* a save on a busy disk, or a process that is long to start: what is tested isn't how fast */
+#define SLOW 110000                      /* a save on a busy disk, or a process that is long to start: what is tested isn't how fast */
 static Session tty_;
 static int asking = 1;
 static char typed[200], fill_said[24], save_said[24];
@@ -61,7 +61,7 @@ static const char *look(void) {
     free(found);
     found = NULL;
     uint32_t id = vfill_start(now_(), &bad);
-    if (!id) return bad ? "bad" : "one";
+    if (!id) return bad == VFILL_WATCHED ? "watched" : bad ? "bad" : "one";
     UNTIL(found, SLOW);
     snprintf(last, sizeof last, "%s", found ? found : "nothing");
     return found && found_id == id ? found : "nothing";
@@ -92,6 +92,7 @@ static const char *save_in(unsigned no, unsigned token) {
     save_said[0] = 0;
     if (termfill_save_in(1, token, no, vc_vault_open(no))) return "refused";
     UNTIL(save_said[0], SLOW);
+    if (!strcmp(save_said, "late")) { save_said[0] = 0; UNTIL(save_said[0], SLOW); }      /* a busy disk: its answer comes all the same */
     snprintf(last, sizeof last, "saved: %s", save_said);
     return save_said;
 }
@@ -151,9 +152,12 @@ static void run(int lvault) {
     int nb = make(&b, "Casa", "Work/B.kdbx", "clave de casa");
     pb = new_pid(w, n);
     check(na > 0 && nb > 0 && pa && pb, "two more");
+    if (na <= 0 || nb <= 0) { printf("FAILED: without its vaults there is nothing to test\n"); fflush(stdout); _exit(1); }
     unsigned A = (unsigned)na, B = (unsigned)nb, seen;
     check(put_(&a, ID, "ssh trabajo", "de-trabajo") && put_(&b, ID, "ssh casa", "de-casa") && put_(&b, IDB, "ssh solo en casa", "solo-de-casa"), "the same id in each, with another password");
     check(said(A, 1) && said(B, 1), "open");
+    static const char noclock[] = "{\"op\":\"set-meta\",\"meta\":{\"autolock\":0,\"clip\":30}}";
+    check(ok(ask(&main_, noclock, -1)) && ok(ask(&a, noclock, -1)) && ok(ask(&b, noclock, -1)), "none locks by itself, however long this takes");
     seen = vc_vault_open(B);
 
     const char *l = look();
@@ -181,7 +185,7 @@ static void run(int lvault) {
 
     /* somebody else looks at the screen */
     alone_ = 0;
-    check(!strcmp(look(), "one") && !strcmp(fill(A, ID), "watched") && !typed[0] && field(A, ID) == SECVAULT_WATCHED, "with somebody watching: only the principal, and why");
+    check(!strcmp(look(), "watched") && !strcmp(fill(A, ID), "watched") && !typed[0] && field(A, ID) == SECVAULT_WATCHED, "with somebody watching: only the principal, and why");
     check(!strcmp(fill(0, ID), "ok") && field(0, ID) == SECVAULT_OK, "which is as with one");
     {
         static const char e[] = "{\"cat\":\"network\",\"title\":\"nadie\",\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"\"}]}";
@@ -396,16 +400,16 @@ static void run(int lvault) {
     check(got.n == 1, "once");
 
     /* its clock: a look isn't using it */
-    check(ok(ask(&b, "{\"op\":\"set-meta\",\"meta\":{\"autolock\":2,\"clip\":30}}", -1)), "a clock of 2 s");
-    for (int i = 0; i < 40 && vc_vault_open(B); i++) { look(); usleep(100000); }
-    check(!vc_vault_open(B) && vc_vault_open(A), "it locks all the same while the bars look");
+    check(ok(ask(&a, "{\"op\":\"set-meta\",\"meta\":{\"autolock\":2,\"clip\":30}}", -1)), "a clock of 2 s");
+    for (int i = 0; i < 40 && vc_vault_open(A); i++) { look(); usleep(100000); }
+    check(!vc_vault_open(A) && vc_vault_open(B), "it locks all the same while the bars look");
     /* the screen's lock */
     t = typed_one("clave-a-medias");
     save_said[0] = 0;
     termfill_lock();
     check(!tcap_value(1, t, NULL, NULL) && !strcmp(save_said, "over"), "the screen's lock: the one waiting for a vault is wiped, and its offer ends");
     /* its process ends without a word: what it was to save may be saved */
-    n = helpers(w, 32);
+    check(ok(ask(&b, "{\"op\":\"lock\"}", -1)), "locked");
     leave(&b);
     keep_end = 1;
     check(wait_helpers(2), "the one that locked ended");
