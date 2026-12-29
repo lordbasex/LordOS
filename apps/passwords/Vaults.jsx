@@ -250,7 +250,7 @@ const freeName = (name) => {
 export function AddVault({ onClose, offer }) {
   const st = useStore(app);
   const [first] = useState(() => st.vaults.length === 1 && !st.vaults[0].typed);       // the one of always has no name yet
-  const [step, setStep] = useState(first ? 'first' : 'add');
+  const [step, setStep] = useState(first && !offer ? 'first' : 'add');      // with a file opened from outside, that is the question: the first one takes the name proposed
   const [own, setOwn] = useState(() => { const v = st.vaults[0] || {}; return { no: 0, title: V('first'), color: v.color || VAULT_COLORS[0], icon: v.icon && v.icon !== 'lock' ? v.icon : 'person' }; });
   const [look, setLook] = useState(() => (offer ? { ...nextLook(), title: freeName(offer.name) } : nextLook()));
   const [copy, setCopy] = useState(null);         // the file is a copy of one in the list: { no, file }

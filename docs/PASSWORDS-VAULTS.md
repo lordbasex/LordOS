@@ -588,6 +588,8 @@ that ask for another derivation; and opens another file in the middle of a trans
   isn't affected. The call itself refuses an agent, and with a viewer it says only that.
 - **One question at a time.** Another file waits for its turn (five at most), and the same one twice is one question. Cancel leaves
   nothing in the list.
+- **With only the vault of always,** the question is about the file, not about that vault's name: once the file is added, it takes the name
+  proposed for it, which can be changed in the list.
 - **A name that another vault has** isn't taken here: the one offered is the file's, with a number if it is in use. The names on the
   screen lose control characters and the marks that change the direction of the text.
 - **The answers that aren't a question:** it is gone, empty, too big, not a `.kdbx`, KeePass 1's `.kdb`, in the cloud, on the network, in the Trash,
@@ -597,4 +599,4 @@ that ask for another derivation; and opens another file in the middle of a trans
   take it: *Automatic* is Passwords.
 
 **Its tests.** `build/vplaces-test` (each answer, nothing written or dated, a viewer), `tests/defaults_opener_test.mjs` (the path isn't given; an
-agent; the default changed and back), `tests/passwords_vaults_scene` (31 to 34) and `tests/settings_defaults_scene`.
+agent; the default changed and back), `tests/passwords_vaults_scene` (31 to 35) and `tests/settings_defaults_scene`.

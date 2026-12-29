@@ -7,7 +7,7 @@
 //  18 converting it
 //  25 an item to another vault   26 opening it there       27 it asks for less           28 it waits for its file
 //  30 what its format can't hold
-//  31 a file opened from outside   32 the next one, which is damaged   33 narrow, with a long name   34 with no vault yet
+//  31 a file opened from outside   32 the next one, which is damaged   33 narrow, with a long name   34 with no vault yet   35 with only the one of always
 // The wide window first; the ones that change with a narrow one again as 21…
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk'), rt = globalThis.__lordos.require('@lordos/runtime');
@@ -56,6 +56,12 @@
     await again();
     await wait('one vault: as always, with no name', () => has('Demo Bank') && has(P('side.login')) && !has(W('first')) && !has(P('menu.lockAll')));
     await shot(1, 'one vault');
+    // a file opened from outside, with only the one of always: the file is what is asked about, not that one's name
+    sdk.wm.open('passwords', { args: { offer: { nonce: 9, token: 70, name: 'Old passwords.kdbx', folder: '~/Documents/Keys', removable: false } } });
+    await wait('one vault: the file is what is asked about', () => has(W('offerTitle')) && has('Old passwords.kdbx') && !has(W('nameFirst')));
+    await shot(35, 'one vault, and a file from outside');
+    await press(P('cancel'));
+    await wait('Cancel: one vault, as always', () => !has(W('offerTitle')) && has(P('side.login')) && !V.calls.some((c) => ['new', 'set'].includes(c[0])));
     const items = (sdk.appMenus.get()[w] || []).flatMap((m) => m.items || []).filter((x) => x && x.label);
     const add = items.find((x) => x.label === P('menu.addVault'));
     step('its File menu has Add a Vault…, and no Lock All', !!add && !items.some((x) => x.label === P('menu.lockAll')));
