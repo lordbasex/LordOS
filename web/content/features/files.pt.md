@@ -38,7 +38,7 @@ O que ele não faz:
 - **Ele esconde o que tem dentro, mas não prova que ninguém alterou o arquivo fechado.**
 - Não pode ser aberto de uma pasta de rede ou da nuvem, nem de dentro de outro cofre.
 
-Foi testado em máquinas virtuais, com 40 quedas de energia incluídas, e com uma chave de segurança feita por software. **Ainda não foi testado com uma chave de segurança real, com uma suspensão real nem em arm64.**
+Foi testado em máquinas virtuais, com 40 quedas de energia incluídas, e com uma chave de segurança feita por software. Depois foi testada à mão uma chave de segurança real, sem PIN, e funciona. **Ainda não foi testado com PIN em uma chave real, com uma segunda chave, com uma suspensão real nem em arm64.**
 
 ## Cópias que dizem a verdade (desde a 0.8.10.5)
 

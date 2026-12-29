@@ -362,7 +362,7 @@ Order: safes before Passwords, because the vault has more to lose. Each ships al
 
 ## 13. Not verified
 
-- **No real security key has been tried** with safes, the `.kdbx` or this. All of it is by our software key.
+- **One real security key has been tried**, without a PIN and only with safes (`SAFES-YUBIKEY-TEST.md`). The `.kdbx` and this are by our software key.
 - That a key gives the same answer after a PIN is set on it, and with firmware that always asks for user verification.
 - What a released LordOS does with the new token and the new block: read in the code, not run.
 - KeePass programs on phones, with any file of ours.

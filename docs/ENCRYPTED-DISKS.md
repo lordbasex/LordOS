@@ -338,7 +338,7 @@ reaching the disk in any order, over one model of a disk and of the memory in fr
 Tried by hand on 2026-12-23 in a Debian 13 VM (cryptsetup 2.7.5, systemd 257): a file of ours, with 512 and with 4096-byte
 sectors, mapped by `cryptsetup` and by a table made only from our answer, with the same data after changing its slots;
 and a software FIDO2 key, with and without PIN, enrolled by systemd and opened by us, and the other way round. A real
-YubiKey has not been tried.
+YubiKey, without a PIN, was tried on 2026-12-28: `SAFES-YUBIKEY-TEST.md`, "Results".
 
 What writing it showed:
 
@@ -989,7 +989,7 @@ On 2026-12-23, in throwaway virtual machines (Debian 13, kernel `6.12.122+deb13-
 
 The scripts and the suite are from the code as it is; the 40 power cuts, and what was done by hand on the screen, are from commit `0c2e30725` or before, and weren't repeated.
 
-**Not tried:** a real security key (`SAFES-YUBIKEY-TEST.md` has the procedure); a real sleep (only the signal's path, in `build/sleeplock-test` and `build/safe-srv-test`); a computer
+**Not tried:** a real security key with a PIN, nor a second one (one without a PIN was: `SAFES-YUBIKEY-TEST.md`, "Results"); a real sleep (only the signal's path, in `build/sleeplock-test` and `build/safe-srv-test`); a computer
 without AES instructions; arm64; a safe of hundreds of GB, whose check before opening (`e2fsck -f`) takes longer the more it holds.
 
 ## 18. A file that is as small as what it holds

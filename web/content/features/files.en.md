@@ -38,7 +38,7 @@ What it doesn't do:
 - **It hides what is in it, but doesn't prove that nobody changed the closed file.**
 - It can't be opened from a network or cloud folder, or from inside another safe.
 
-It was tried in virtual machines, 40 power cuts included, with a security key made in software. **A real security key, a real sleep and arm64 haven't been tried yet.**
+It was tried in virtual machines, 40 power cuts included, with a security key made in software. One real security key, without a PIN, was then tried by hand and works. **A PIN on a real key, a second key, a real sleep and arm64 haven't been tried yet.**
 
 ## Copies that tell the truth (since 0.8.10.5)
 
