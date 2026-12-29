@@ -638,6 +638,17 @@ out:
     return rc;
 }
 
+int fido_pin_kept(int fd, const char *rp, const uint8_t *cred, size_t cred_len, const uint8_t salt[32], const uint8_t with[32],
+                  int timeout_ms, FidoStatusCb cb, void *ud) {
+    uint8_t bare[32] = { 0 };
+    int uv = 0, r = fido_hmac_secret_uv(fd, rp, NULL, cred, cred_len, salt, bare, timeout_ms, cb, ud, &uv);
+    /* uv: it verified the person by itself, with a finger */
+    if (r == FIDO_OK) r = uv || !vc_equal(bare, with, 32) ? FIDO_PIN_KEPT : FIDO_PIN_NOT_KEPT;
+    else if (r == FIDO_ERR_PIN_REQUIRED || r == FIDO_ERR_NO_CREDENTIAL) r = FIDO_PIN_KEPT;
+    explicit_bzero(bare, sizeof bare);
+    return r;
+}
+
 int fido_has_credential(int fd, const char *rp, const uint8_t *cred, size_t cred_len) {
     if (!cred_len || cred_len > FIDO_CRED_MAX || !rp || !rp[0] || strlen(rp) > FIDO_RP_MAX) return 0;
     Dev d;
