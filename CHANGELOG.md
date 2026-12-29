@@ -411,7 +411,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   guide's come from the same data (`tools/mac-models.mjs`), and a test compares them. On the site, a part of "Install it your way" and a new question.
 
 - **System Information's report says more about laptops**: Compatibility has a row for the camera and the touchpad, and for the keyboard's light and the touch bar on a computer that has
-  them; "Works" there means that the system has a driver on it. A Wi-Fi card with no driver was shown as "Not present" and is now "Doesn't work". The shared report also has how many times the
+  them; "Works" there means that the system has a driver on it. A Wi-Fi card with no driver was shown as "Not present" and is now "Not available", with the reason. The shared report also has how many times the
   computer slept and woke since it started, which optional driver packages are installed, and whether its UEFI firmware is of 32 or 64 bits: counts, yes or no, and a closed list, never a name.
   The reports sent by older versions are still valid.
 - **Drivers that Debian doesn't have for some Intel laptops and all-in-ones of 2013 to 2019** (docs/MAC-DRIVERS.md has the models).

@@ -262,7 +262,7 @@ The parts of each model, chip by chip, and which driver each one uses: [MAC-INTE
 
 This is what should happen, by the parts each Mac has. The T2 models aren't in it.
 
-| | |
+| Part | What should happen |
 |---|---|
 | **Wi-Fi** | Works as it comes on some. On most models from 2011 to 2015, and some older, LordOS asks if it may install Broadcom's driver, which has known security flaws: [read this first](mac-intel/wifi-broadcom.md) |
 | **Sound** | As it comes on most. From 2016 on, and on the 12-inch MacBook, it needs [a package](mac-intel/sound.md) |
