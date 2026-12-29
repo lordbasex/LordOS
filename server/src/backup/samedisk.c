@@ -4,6 +4,8 @@
 #include "jobs.h"
 #include "engine.h"
 #include "crypt.h"
+#include "bkfiles.h"
+#include "store.h"
 #include "../errcode.h"
 #include "../sec/json.h"
 
@@ -211,6 +213,32 @@ static void name_of(int fd, const char *id, char *out, size_t n) {
     if (i && t && !strcmp(i, id) && strlen(t) < n && name_ok(t)) memcpy(out, t, strlen(t) + 1);
     json_free(&d);
 }
+/* the key set of a folder whose backups open with one. 0 there is one */
+static int set_at(int fd, BkjFound *o) {
+    BkfSet v[BKF_FILES];
+    int n = bkf_list(fd, v, BKF_FILES);
+    _Static_assert(BKF_WAYS <= BKJ_WAYS, "every way fits");
+    if (n > 0) {
+        bkf_hex(v[0].set, o->set);
+        o->kn = v[0].n;
+        o->mode = v[0].mode;
+        o->nw = v[0].nw;
+        for (int i = 0; i < o->nw; i++) { o->w[i].kind = v[0].w[i].kind; o->w[i].pin = v[0].w[i].pin; }
+    }
+    for (int i = 0; i < n; i++) bkf_free(&v[i]);
+    return n > 0 ? 0 : -1;
+}
+int bkj_set_in(const char *dest, const char *folder, char set[33]) {
+    BkjFound f = { .n = 0 };
+    char p[PATH_MAX], at[BK_AT];
+    set[0] = 0;
+    if (!bkj_folder_ok(folder) || pathf(p, "%s/" BK_DIRNAME "/%s", dest, folder)) { errno = EINVAL; return -1; }
+    int fd = bk_open(p, 0, at), r = fd >= 0 ? !set_at(fd, &f) : -1, e = errno;
+    if (fd >= 0) close(fd);
+    memcpy(set, f.set, sizeof f.set);
+    errno = e;
+    return r;
+}
 /* fd: LordOS-Backups */
 static int found_at(int fd, const char *folder, char (*ids)[BK_ID_LEN], BkjFound *o) {
     memset(o, 0, sizeof *o);
@@ -221,17 +249,20 @@ static int found_at(int fd, const char *folder, char (*ids)[BK_ID_LEN], BkjFound
     char at[BK_AT];
     uint8_t salt[BKC_SALT], chk[16];
     snprintf(at, sizeof at, "/proc/self/fd/%d", d);
-    o->n = bk_list(at, ids, BK_MAX_SNAPS);
-    if (o->n) {
-        const char *id = strchr(folder, '~');
+    int v2 = bkj_is_v2(folder);
+    o->n = v2 ? bst_names(d, ids, BK_MAX_SNAPS) : bk_list(at, ids, BK_MAX_SNAPS);
+    if (o->n > 0) {
+        char id[BKJ_ID] = "";
+        if (strchr(folder, '~')) snprintf(id, sizeof id, "%.8s", strchr(folder, '~') + 1);
         memcpy(o->folder, folder, strlen(folder) + 1);
         memcpy(o->last, ids[o->n - 1], BK_ID_LEN);
-        o->enc = bkc_info_read(at, salt, chk) != 1;
-        if (id) name_of(d, id + 1, o->name, sizeof o->name);
+        o->enc = v2 || bkc_info_read(at, salt, chk) != 1;
+        if (v2) set_at(d, o);
+        if (id[0]) name_of(d, id, o->name, sizeof o->name);
     }
     close(d);
     errno = ENOENT;
-    return o->n ? 0 : -1;
+    return o->n > 0 ? 0 : -1;
 }
 static int backups_dir(const char *dest) {
     char p[PATH_MAX], at[BK_AT];

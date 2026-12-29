@@ -19,7 +19,8 @@
 #define BKJ_MARKS     256               /* "include" of a destination */
 #define BKJ_EXCLUDES  56                /* in a job: with LordOS's own they fit in engine.h BK_MAX_EXCL */
 #define BKJ_NAME      64                /* characters, not bytes */
-#define BKJ_FOLDER    160               /* bytes of "<host>-<user>[~<id>]" */
+#define BKJ_FOLDER    160               /* bytes of "<host>-<user>[~<id>][.v2]" */
+#define BKJ_V2        ".v2"             /* the end of the name of a folder whose backups open with a key set (store.h) */
 #define BKJ_FOUND     16                /* folders of other backups told of one disk */
 #define BKJ_TEXT      (512u << 10)      /* bytes of the file, and of what configure is given */
 
@@ -34,9 +35,12 @@ typedef struct {
     char **incl;                        /* rels of the backup's tree, so also inside a place; NULL: everything of the job */
     int nincl, interval, at, encrypt;   /* interval in seconds, 0 by hand; at: minutes of the day, or -1 */
     char folder[BKJ_FOLDER];            /* the folder of LordOS-Backups it goes on with; "": its job's own (bkj_folder) */
+    char keys[33];                      /* the key set its backups open with (docs/BACKUP-KEYS.md), 32 hex; "": none, they aren't of that kind. encrypt goes with it */
     char from[18];                      /* the last backup that was in it when it was chosen: never thinned out (engine.h BK_ID_LEN) */
     int sealed;                         /* its backups were seen encrypted, or were set up so: it only goes to 1, and encrypt stays with it.
                                          * Never worked out from what the disk holds now, which whoever has the disk decides */
+    int only;                           /* "restoreOnly": backups that were on the disk already, to be restored. LordOS never writes in that folder, takes nothing out
+                                         * of it, nor makes a backup on it, whoever asks; and it stays so: new backups go in another folder. It has a folder, and is by hand */
     char **want;                        /* only backup.c's ("an edit of the sources"): incl when the sources are answered */
     int nwant, edit;
 } BkjDest;
@@ -84,8 +88,11 @@ enum { BKJ_OK, BKJ_DAMAGED, BKJ_NEWER };
 enum { BKJ_WRITE_JOBS = 1, BKJ_WRITE_OLD = 2, BKJ_KEEP_JOBS = 4, BKJ_KEEP_OLD = 8 };
 int    bkj_start(const char *jobs, size_t jn, const char *old, size_t on, BkjSet *out, int *settings);
 
-/* "<host>-<user>[~<id>]", from bkcli_host_part and bkcli_user_part. -1: no room, or a job without an id */
+/* "<host>-<user>[~<id>]", from bkcli_host_part and bkcli_user_part. -1: no room, or a job without an id. Of a destination with a key set, BKJ_V2 goes after it */
 int    bkj_folder(const BkjJob *j, const char *host, const char *user, char *out, size_t n);
+/* are they the same place of a disk, in one job? A folder that isn't named is each kind's own, so old backups and new ones can be beside each other */
+int    bkj_same(const BkjDest *a, const BkjDest *b);
+int    bkj_is_v2(const char *folder);
 /* can that be such a folder's name, of any computer? Nothing else is ever opened by a name that a disk or a file gives */
 int    bkj_folder_ok(const char *s);
 /* what the engine gets (BkRun incl): *incl is new memory with pointers into j and d, NULL with *n 0 for all of the home. -1:
@@ -104,7 +111,17 @@ time_t bkj_due(int interval, int at, time_t last_ok, time_t last_try, int failed
  * most max. What is read there is somebody else's word: the name comes from job.json, which counts only when its id is the
  * folder's, and is "" when there is none. No link is followed. bkj_found_in: the same of one, 0; -1: there is no backup in it, with
  * errno (ELOOP: a link) */
-typedef struct { char folder[BKJ_FOLDER], name[260], last[18]; int n, enc; } BkjFound;     /* last: the newest backup; enc: it isn't in the clear, or can't be told */
+/* last: the newest backup; enc: it isn't in the clear, or can't be told. set: the key set that opens them (of a BKJ_V2 folder), the highest number that is
+ * whole there, "" when there is none; nobody signed what a disk says of it: it only tells what to ask for. (ways: bkfiles.h's kinds) */
+#define BKJ_WAYS 10
+typedef struct {
+    char folder[BKJ_FOLDER], name[260], last[18];
+    int n, enc, mode, nw;
+    unsigned kn;
+    char set[33];
+    struct { int kind, pin; } w[BKJ_WAYS];
+} BkjFound;
+int    bkj_set_in(const char *dest, const char *folder, char set[33]);      /* that folder's, also without a backup in it. 1; 0 it has none; -1 it isn't there */
 int    bkj_found(const char *dest, BkjFound *out, int max);
 int    bkj_found_in(const char *dest, const char *folder, BkjFound *out);
 int    bkj_same_disk(const char *a, const char *b);

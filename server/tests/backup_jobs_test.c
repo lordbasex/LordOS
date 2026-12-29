@@ -347,6 +347,55 @@ static void limits(void) {
 
 /* ================= from the window ================= */
 
+/* backups that open with a key set, and the ones that are only restored from (docs/BACKUP-KEYS.md) */
+#define ID32 "0123456789abcdef0123456789abcdef"
+#define KD(path, rest) D("3f0a91c2", path, "\"include\":null,\"at\":null," rest)
+#define KEYS "\"interval\":\"hourly\",\"encrypt\":true,\"keys\":\"" ID32 "\""
+#define HAND "\"interval\":\"manual\",\"encrypt\":false"
+static void keyed_ones(void) {
+    static const char *const yes[] = {
+        KD("/m/a", KEYS), KD("/m/a", KEYS ",\"folder\":\"pc-ana.v2\""), KD("/m/a", KEYS ",\"folder\":\"pc-ana~9b1d22f7.v2\""),
+        KD("/m/a", HAND ",\"folder\":\"pc-ana\",\"restoreOnly\":true"), KD("/m/a", "\"interval\":\"manual\",\"encrypt\":true,\"keys\":\"" ID32 "\",\"folder\":\"pc-ana.v2\",\"restoreOnly\":true"),
+        KD("/m/a", HAND ",\"restoreOnly\":false"),
+    };
+    for (size_t i = 0; i < sizeof yes / sizeof *yes; i++) {
+        char *t = fmt(TOP J1("", "%s") "]}", yes[i]);
+        BkjSet s = get(t), w;
+        char *u = bkj_text(&s);
+        CHECK(u && !rd(u, 0, &w) && same(&s, &w) && w.j[0].d[0].only == (i == 3 || i == 4) && !w.j[0].d[0].keys[0] == (i == 3 || i == 5), "%zu comes back as it was: %s", i, u ? u : err);
+        if (u) bkj_free(&w);
+        free(u); free(t);
+        bkj_free(&s);
+    }
+    static const char *const bad[] = {
+        KD("/m/a", "\"interval\":\"hourly\",\"encrypt\":false,\"keys\":\"" ID32 "\""), KD("/m/a", "\"interval\":\"hourly\",\"encrypt\":true,\"keys\":\"\""),
+        KD("/m/a", "\"interval\":\"hourly\",\"encrypt\":true,\"keys\":\"0123456789ABCDEF0123456789abcdef\""), KD("/m/a", "\"interval\":\"hourly\",\"encrypt\":true,\"keys\":7"),
+        KD("/m/a", KEYS ",\"folder\":\"pc-ana\""), KD("/m/a", HAND ",\"folder\":\"pc-ana.v2\""), KD("/m/a", KEYS ",\"folder\":\"pc-ana.v2.v2\""), KD("/m/a", KEYS ",\"folder\":\".v2\""),
+        KD("/m/a", HAND ",\"restoreOnly\":true"), KD("/m/a", HAND ",\"folder\":\"pc-ana\",\"restoreOnly\":1"), KD("/m/a", HAND ",\"folder\":\"pc-ana\",\"restoreOnly\":\"true\""), KD("/m/a", HAND ",\"folder\":\"pc-ana\",\"restoreOnly\":null"),
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) { char *t = fmt(TOP J1("", "%s") "]}", bad[i]); NO(t, "backup.badConfig"); free(t); }
+    /* with a schedule: the window can't ask for it, and in the file it is by hand whatever it says */
+    char *t = fmt("%s", SET(J1("", KD("/m/a", "\"interval\":\"hourly\",\"encrypt\":false,\"folder\":\"pc-ana\",\"restoreOnly\":true"))));
+    no(__LINE__, t, 1, -1, "backup.restoreOnly");
+    BkjSet s = get(t);
+    CHECK(s.j[0].d[0].only && !s.j[0].d[0].interval, "by hand");
+    free(t);
+    /* LordOS of before never takes one of these for its own destination (backup.json) */
+    t = bkj_old_text(&s);
+    CHECK(t && !strstr(t, "/m/a"), "backup.json doesn't name it: %s", t);
+    free(t);
+    bkj_free(&s);
+    s = get(SET(J1("", KD("/m/a", KEYS))));
+    t = bkj_old_text(&s);
+    CHECK(t && !strstr(t, "/m/a"), "nor one with keys, which it would write in the clear: %s", t);
+    free(t);
+    bkj_free(&s);
+    /* the same disk twice in a job: one of each kind, and never two of one */
+    s = get(SET(J1("", KD("/m/a", KEYS) "," D("77c1b0e4", "/m/a", HOURLY))));
+    bkj_free(&s);
+    no(__LINE__, SET(J1("", KD("/m/a", KEYS) "," D("77c1b0e4", "/m/a", "\"include\":null,\"at\":null," KEYS))), 1, -1, "backup.destTwice");
+}
+
 static void wire(void) {
     BkjSet s, old = get(FULL), w;
     /* new ones have no id, and version may be left out */
@@ -1212,7 +1261,7 @@ int main(int argc, char **argv) {
     int rounds = argc > 1 ? atoi(argv[1]) : 100000;
     char t[] = "/tmp/lord-backup-jobs-XXXXXX";
     if (!mkdtemp(t) || !realpath(t, base)) { perror("mkdtemp"); return 1; }
-    reading(); fields(); limits(); wire(); fixture();
+    reading(); fields(); limits(); keyed_ones(); wire(); fixture();
     older(); adopting(); starts(); journeys(rounds / 5);
     engine_gets(); due(); disks(); sources();
     fuzz(rounds);
