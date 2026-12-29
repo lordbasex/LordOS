@@ -80,12 +80,13 @@ const KINDS = {
 };
 export const LOGIN_KINDS = Object.keys(KINDS);
 
-// An item's own number, with the look of lord-vault's (32 hexadecimal digits), at random. One for each offer to save a sign-in, so that saving it again (there was
-// no answer) writes over what may be saved already, and never makes a second one
+// An item's own number, with the look of lord-vault's (32 hexadecimal digits), at random: lord-server's (lord.vault.itemId, getrandom). One for each offer to
+// save a sign-in, so that saving it again (there was no answer) writes over what may be saved already, and never makes a second one. '': there is none,
+// and lord-vault makes one for each save
 export function newItemId() {
   let s = '';
-  for (let i = 0; i < 4; i++) s += Math.floor(Math.random() * 4294967296).toString(16).padStart(8, '0');
-  return s;
+  try { s = String(lord.vault.itemId()); } catch (e) { s = ''; }
+  return /^[0-9a-f]{32}$/.test(s) ? s : '';
 }
 
 // login: { kind, host, port, user, password, id }. id: newItemId(), or none (lord-vault makes one). null for an unknown kind, no host or no password.

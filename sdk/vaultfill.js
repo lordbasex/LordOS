@@ -68,12 +68,13 @@ export const lateNames = (open) => (open ? open.late.map((no) => open.vaults.fin
 //
 // lord-server doesn't wait for lord-vault: its word comes later, and by then the vault may have been locked, somebody may be watching, or the
 // person may have been told that there is no answer and have chosen another one. Nothing is chosen for the person after something went wrong.
-//   { vaults, to, busy, lost, hang, bad, locked, done }
-//   vaults: openVaults(), null as with one vault. to: the one chosen, or null. busy, lost, hang: { no, name }, the one it is on its way to, the one
-//   that was locked, the one that hasn't answered yet (it may be saved there). bad: it couldn't be saved. locked: as with one vault, and it is
+//   { vaults, to, had, busy, lost, hang, bad, locked, done }
+//   vaults: openVaults(), null as with one vault. to: the one chosen, or null. had: the one that was, when somebody came to look: chosen again when
+//   they leave. busy, lost: { no, name }, the one it is on its way to, the one that was locked. hang: [{ no, name }], the ones that haven't answered
+//   yet (it may be saved in each). bad: it couldn't be saved. locked: as with one vault, and it is
 // events: one { locked } | look { vaults } | choose { no } | send | said { no, word } | watched
 export const ONE_VAULT = -1;
-export const SAVE_START = Object.freeze({ vaults: null, to: null, busy: null, lost: null, hang: null, bad: false, locked: false, done: false });
+export const SAVE_START = Object.freeze({ vaults: null, to: null, had: null, busy: null, lost: null, hang: Object.freeze([]), bad: false, locked: false, done: false });
 
 export function saveStep(s, e) {
   const has = (v, no) => v.vaults.some((x) => x.no === no);
@@ -81,22 +82,22 @@ export function saveStep(s, e) {
   if (e.t === 'look') {
     const v = e.vaults;
     if (v.failed && several(s.vaults)) return s;
-    const to = s.to !== null && has(v, s.to) ? s.to : s.lost ? (has(v, s.lost.no) ? s.lost.no : null) : s.hang && has(v, s.hang.no) ? s.hang.no : saveVault(v);      // the one that may have it already, before another
-    return { ...s, vaults: v, to };
+    const to = s.to !== null && has(v, s.to) ? s.to : s.lost ? (has(v, s.lost.no) ? s.lost.no : null) : s.had !== null ? (has(v, s.had) ? s.had : null) : saveVault(v);
+    return { ...s, vaults: v, to, had: to === null ? s.had : null };
   }
-  if (e.t === 'choose') return s.busy || !s.vaults || !has(s.vaults, e.no) ? s : { ...s, to: e.no, bad: false };
+  if (e.t === 'choose') return s.busy || !s.vaults || !has(s.vaults, e.no) ? s : { ...s, to: e.no, had: null, bad: false };
   if (e.t === 'send') {
     if (s.busy || (s.vaults && s.to === null)) return s;
     return { ...s, busy: s.vaults ? { no: s.to, name: calledOf(s.vaults, s.to) } : { no: ONE_VAULT, name: '' }, lost: null, bad: false, locked: false };
   }
-  if (e.t === 'watched') return s.vaults ? { ...s, vaults: WATCHED, to: null } : s;
+  if (e.t === 'watched') return s.vaults ? { ...s, vaults: WATCHED, to: null, had: s.to ?? s.had } : s;
   if (e.t !== 'said') return s;
-  if (e.word === 'ok') return { ...s, busy: null, hang: null, done: true };
-  const mine = !!s.busy && s.busy.no === e.no, was = !!s.hang && s.hang.no === e.no;
+  if (e.word === 'ok') return { ...s, busy: null, hang: [], done: true };
+  const mine = !!s.busy && s.busy.no === e.no, was = s.hang.find((x) => x.no === e.no);
   if (!mine && !was) return s;
-  const who = mine ? s.busy : s.hang, n = { ...s, busy: mine ? null : s.busy, hang: e.word === 'late' ? who : was ? null : s.hang };
+  const who = mine ? s.busy : was, others = s.hang.filter((x) => x.no !== e.no), n = { ...s, busy: mine ? null : s.busy, hang: e.word === 'late' ? [...others, who] : others };
   if (e.word === 'late' || n.busy) return n;
-  if (e.word === 'watched') return { ...n, vaults: WATCHED, to: null };
+  if (e.word === 'watched') return { ...n, vaults: WATCHED, to: null, had: s.to ?? s.had };
   if (e.word === 'locked') return s.vaults ? { ...n, lost: who, to: null } : { ...n, locked: true };
   return { ...n, bad: true };
 }
@@ -109,6 +110,6 @@ export function saveNotes(s) {
   else if (s.lost) out.push(['notSaved', s.lost.name]);
   else if (s.locked || (v && !v.vaults.length)) out.push(['locked']);
   if (s.bad) out.push(['failed']);
-  if (s.hang) out.push(s.hang.no === ONE_VAULT ? ['waiting'] : s.to === null || s.to === s.hang.no ? ['mayBeSaved', s.hang.name] : ['both', s.hang.name]);
+  for (const x of s.hang) out.push(x.no === ONE_VAULT ? ['waiting'] : s.to === null || s.to === x.no ? ['mayBeSaved', x.name] : ['both', x.name]);
   return out;
 }

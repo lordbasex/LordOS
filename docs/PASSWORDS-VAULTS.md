@@ -683,7 +683,8 @@ agent; the default changed and back), `tests/passwords_vaults_scene` (31 to 35),
   (docs/TEXT-INPUT-SECRET.md), only the principal is offered, as before. That is looked at when the person presses and again when the vault
   answers, in `termfill.c` and in `secvault.c`: what comes for somebody else to see is wiped, and the reason is said (`watched`), which isn't "locked". The bars, the 🔑 list, the offer and
   the chooser are drawn `protected`: black for a viewer, a screenshot, a recording and a shared screen, while the person goes on seeing them. A list that is open when
-  a viewer connects, or an app shares the screen, closes. An agent acting is refused, isolated apps don't have the call, and the names are drawn under
+  a viewer connects, or an app shares the screen, closes, and it says why there are fewer when the principal's is opened then. An offer to save that had several waits, with *Save* off and the reason said,
+  until they leave: it never turns into one that saves in the principal. The vault that was chosen is the one chosen then; if it was locked meanwhile, none is. An agent acting is refused, isolated apps don't have the call, and the names are drawn under
   `handsDeny="never"`, so they aren't in what an agent reads.
 - **Two open vaults with one name** get a number by their order in the list ("Personal", "Personal 2"), in the bars, the button and the chooser. Passwords' own screens
   don't do it yet.
@@ -693,10 +694,11 @@ agent; the default changed and back), `tests/passwords_vaults_scene` (31 to 35),
   saved, on *Not Now*, at the time limit, at the screen's lock and when the tab closes. The one saved in is written down as the one to offer first (`save` in the list). If the
   chosen one was locked, the bar says it, no other is chosen for the person, and it comes back chosen if it is unlocked
   (looked at every two seconds: for the Terminal's minute, or for ten minutes in a sign-in).
-- **An offer to save is one item.** Its id is made at random once, in `termfill.c` for the Terminal (128 bits of `getrandom`) and in `newItemId()` for a sign-in (`Math.random`: it only has to be another one, not a secret), and goes with the entry each
+- **An offer to save is one item.** Its id is made at random once, in `termfill.c` for the Terminal (128 bits of `getrandom`) and by `lord.vault.itemId()` for a sign-in (`js_vault.c`, the same `getrandom`: a number and nothing else), and goes with the entry each
   time it is sent: `lord-vault` writes over the item with that id, so sending it again never makes a second one.
 - **A save without an answer yet** isn't told as failed: `lord-vault` gives a slow disk a minute. After 15 s in the Terminal (`late` in the "saved" event) and 10 s in a sign-in, it
-  is said that the vault hasn't answered and that the password may be saved; it can be sent again, or to another vault, and then it is said that it may be in both. The answer
+  is said that the vault hasn't answered and that the password may be saved; it can be sent again, or to another vault, and then it is said that it may be in both. When that one doesn't answer either, each is
+  said (`hang` in `saveStep` is a list): none is forgotten because of the next. `lord-server`'s main loop wakes in time to say it (`brokerkr_wait`), also when nothing moves on the screen. The answer
   is waited for up to 100 s and counts whenever it comes. A process that ends without a word is told the same way. While it is on its way and that hasn't been said, it isn't sent
   to another. A sign-in with a single vault goes the same way: `lord-server` never stands still for a save.
 - **The "saved" event says whose it is**: the offer's token, the vault and the word. An answer to an offer that isn't on the screen changes nothing in the one that is; it is a notice

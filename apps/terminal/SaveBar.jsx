@@ -42,7 +42,7 @@ export function SaveBar({ sid, wid, offer, said }) {
     // the minute is over: said when the person had asked for it to be saved. One on its way is told by its own answer
     const tmr = setTimeout(() => {
       const s = now.current;
-      if (!s.busy && s.hang) toast(wid, T('passwords.saveOffer.waiting'));
+      if (!s.busy && s.hang.length) toast(wid, T('passwords.saveOffer.waiting'));
       else if (!s.busy && (s.lost || s.bad)) toast(wid, T('terminal.save.failed'));
       close();
     }, OFFER_MS);
@@ -79,7 +79,7 @@ export function SaveBar({ sid, wid, offer, said }) {
           {T('terminal.save.ask', { title: offerTitle(offer) })}
         </Text>
         {shut && btn(T('terminal.secret.open'), () => launchApp('passwords'))}
-        {btn(T('terminal.save.save'), save, true, !!busy || (severalVaults(vaults) && to === null))}
+        {btn(T('terminal.save.save'), save, true, !!busy || (severalVaults(vaults) && to === null) || !!vaults?.watched)}
         {btn(T('terminal.save.notNow'), notNow)}
       </View>
       <SaveNotes st={st} />

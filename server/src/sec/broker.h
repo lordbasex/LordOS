@@ -234,6 +234,8 @@ void brokersrv_keys_changed(void);                         /* a HID device came 
 /* On every loop iteration: forwards the keyboard layout if it changed and retries the sends
  * that didn't fit (the server never blocks waiting on an app). */
 void brokersrv_tick(void);
+/* ms until a question to a vault has gone without an answer for too long (brokerkr.c), or -1: how long the main loop may sleep */
+int  brokerkr_wait(void);
 /* The user revoked a permission in Settings → Privacy: the app is notified (it releases the
  * device) and its indicator is turned off. */
 void brokersrv_revoke(const char *app, const char *perm);

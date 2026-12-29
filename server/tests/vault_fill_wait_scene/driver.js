@@ -2,7 +2,8 @@
 // is long to answer, somebody else who comes to look, and an answer that is about another offer. Over the made-up vaults of vault_fill_pictures_scene:
 //   16 one open of several, to fill in    17 and to save          18 no answer yet: it may be saved      19 another one chosen: it may be in both
 //   20 somebody comes to look             21 a fill with no answer                22 a sign-in with no answer yet      23 the same with one vault
-//   24 lord-server couldn't look
+//   24 lord-server couldn't look          25 somebody comes with the list open: why there are fewer      26 two in a row with no answer
+//   27 the same in a sign-in
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk'), rt = globalThis.__lordos.require('@lordos/runtime');
   const t = sdk.t, log = (s) => lord.log(`APP-SCENE ${s}`), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -46,8 +47,11 @@
     F.watched = true;
     globalThis.__lordRemote('[{"ip":"192.0.2.7","user":"ana"}]');
     await wait('somebody comes: the open list closes', () => !has('web-01 (10.0.0.20)') && !has('Trabajo') && has(t('terminal.secret.usePasswords')));
+    step('and why is said', has(t('passwords.fill.watched')));
+    await shot(25, 'why there are fewer');
     F.watched = false;
     globalThis.__lordRemote('[]');
+    await wait('not once they leave', () => !has(t('passwords.fill.watched')));
     await press(t('terminal.secret.usePasswords'));
     F.word = 'watched';
     await press('web-01 (10.0.0.20)');
@@ -95,6 +99,9 @@
     await press('Personal');
     await wait('another one chosen: it may be in both', () => has(t('passwords.fill.both', { name: 'Trabajo' })) && !has(t('passwords.fill.mayBeSaved', { name: 'Trabajo' })));
     await shot(19, 'it may be in both');
+    await press(t('terminal.save.save'));
+    await wait('nor that one: both are said', () => called('save')[1] === 0 && has(t('passwords.fill.both', { name: 'Trabajo' })) && has(t('passwords.fill.mayBeSaved', { name: 'Personal' })));
+    await shot(26, 'two in a row with no answer');
     F.watched = true;
     globalThis.__lordRemote('[{"ip":"192.0.2.7","user":"ana"}]');
     await wait('somebody comes: no vault is named to choose', () => has(t('passwords.fill.watched')) && !has('Personal') && !has('Trabajo') && !has(t('terminal.save.locked')));
@@ -106,6 +113,9 @@
     F.watched = false;
     globalThis.__lordRemote('[]');
     await wait('alone again', () => has('Personal') && !has(t('passwords.fill.watched')), 30);
+    await press(t('terminal.save.save'));
+    await sleep(300);
+    step('and the one chosen before is chosen', called('save')[1] === 0 && F.calls.filter((c) => c[0] === 'save').length === sent + 1);
     globalThis.__lordTerm(sid, 'saved', `${first[2]} 1 ok`);
     await wait('the late answer ends it', () => !has(t('terminal.save.save')));
     F.saves = 'ok';
@@ -147,6 +157,22 @@
       await wait('it is offered', () => has(t('passwords.saveOffer.save')));
     };
     two();
+    F.items.push(NAS);
+    await connect();
+    await press('🔑');
+    await wait('the list of a sign-in', () => has('NAS') && has('Personal'));
+    F.watched = true;
+    globalThis.__lordRemote('[{"ip":"192.0.2.7","user":"ana"}]');
+    await wait('somebody comes: it closes', () => !has('NAS'));
+    await press('🔑');
+    await wait('opened again: why there are fewer', () => has(t('passwords.fill.watched')) && !has('Trabajo'));
+    await shot(27, 'a sign-in, why there are fewer');
+    F.watched = false;
+    globalThis.__lordRemote('[]');
+    F.items = F.items.filter((e) => e.host !== 'nas.test');
+    await press('🔑');
+    await press(t('files.cancel'), -1);
+    await sleep(400);
     await offer();
     F.hold = true;
     await press(t('passwords.saveOffer.save'));

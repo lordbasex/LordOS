@@ -295,11 +295,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
       anywhere else, and you can unlock it or choose another: in the Terminal, within the same minute the password was always kept.
     - **A vault that takes long to save** (a slow or sleeping disk) doesn't hold up the desktop. After a few seconds LordOS says that it hasn't answered yet and that the password
       may be saved already; saving it again in the same vault never makes a second item, and its answer counts whenever it comes. If you choose another vault meanwhile, it says that the
-      password may end up in both.
+      password may end up in both, and if that one doesn't answer either, it names the two.
     - A vault that doesn't answer in 3 seconds is named, with *Try Again* in the Terminal, and doesn't hold up the others.
     - If you have several vaults, the vault is always named, also when only one is open. With a single vault nothing new is asked and no name is shown.
     - While somebody sees or controls your screen from another computer, only your first vault is offered, as before, and LordOS says why; that is looked at again when the vault
-      answers. A list that was open closes when they connect.
+      answers. A list that was open closes when they connect, and it says why. An offer to save that had several waits until they leave, and then the vault you had chosen is
+      still the one chosen.
     - The bars, the lists and the names are black in screenshots, recordings and a shared screen; you go on seeing them.
     - A password typed in the Terminal that is waiting for you to save it is forgotten when the screen locks.
   - **Each vault's settings.** *Settings of the Vaults…*, in the pop-up over the search, has the name, colour and icon of each, and a button for its own settings

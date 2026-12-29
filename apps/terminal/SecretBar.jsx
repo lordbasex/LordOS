@@ -17,6 +17,7 @@ export function SecretBar({ sid, wid, prompt, said }) {
   const [list, setList] = useState(null);     // null: closed; 'locked' | 'none' | 'failed' | [entries]
   const [vaults, setVaults] = useState(null); // with several: openVaults()
   const watched = useWatched();
+  const [shy, setShy] = useState(false);      // it had several until somebody came to look: said, with the list closed and with the first vault's
   const [asked, setAsked] = useState('');     // the vault of the one picked: named if it turns out to be locked
   // who asks, from its own executable and arguments (lord-server reads /proc), not from the text it printed: a
   // script that prints "ana@bank's password:" shows as itself, and its host is not taken from that text
@@ -42,10 +43,10 @@ export function SecretBar({ sid, wid, prompt, said }) {
     } catch (e) { setList('locked'); }
   };
   // the program stopped asking (a new prompt is a new bar): what was open closes
-  useEffect(() => { setList(null); setAsked(''); }, [prompt]);
+  useEffect(() => { setList(null); setAsked(''); setShy(false); }, [prompt]);
   // it couldn't be from its vault: nothing was sent, and the list is asked for again
   useEffect(() => { if (said && asked) load(); }, [said]);
-  useEffect(() => { if (watched && vaults) { setList(null); setVaults(null); } }, [watched]);
+  useEffect(() => { if (watched && vaults) { setList(null); setVaults(null); setShy(true); } else if (!watched) setShy(false); }, [watched]);
 
   const pick = (e) => {
     setList(null);
@@ -53,7 +54,7 @@ export function SecretBar({ sid, wid, prompt, said }) {
     patchMeta(sid, { fillVault: e.vault !== undefined, fillSaid: null });
     if (!lord.term.fill(sid, e.vault === undefined ? 'main' : e.vault, e.id, 'password', 0, ...(e.vault === undefined ? [] : [vaultOpening(vaults, e.vault)]))) toast(wid, T('terminal.secret.failed'));
   };
-  const why = said && asked ? T({ locked: 'passwords.fill.locked', watched: 'passwords.fill.watched' }[said.word] || 'passwords.fill.noAnswer', { name: asked }) : '';
+  const why = said && asked ? T({ locked: 'passwords.fill.locked', watched: 'passwords.fill.watched' }[said.word] || 'passwords.fill.noAnswer', { name: asked }) : shy ? T('passwords.fill.watched') : '';
   const btn = (label, onClick, primary) => (
     <View onClick={onClick} style={{ paddingHorizontal: 10, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center',
       backgroundColor: primary ? th.accent : th.control }}>

@@ -329,6 +329,11 @@ void brokerkr_conn_closed(int conn) {
     }
 }
 
+/* the main loop sleeps this long at most: "no answer yet" is told in time on a screen where nothing else happens */
+int brokerkr_wait(void) {
+    int a = termfill_wait(), b = secvault_wait();
+    return a < 0 ? b : b < 0 || a < b ? a : b;
+}
 int brokerkr_pollfd(void) {
     for (int i = 0; i < KR_MAX; i++) if (rq[i].st == ST_REQ || rq[i].st == ST_SHARE || rq[i].st == ST_RETRY) return vc_private_fd();
     return termfill_pending() || vfill_pending() || secvault_pending() ? vc_private_fd() : -1;

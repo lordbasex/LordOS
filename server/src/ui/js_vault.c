@@ -14,6 +14,7 @@
  *       lord-server opens /dev/hidrawN and passes the fd to lord-vault; the app never sees it.
  *   lord.vault.fillList()                      → id: the items of every open vault, without a secret, for a sign-in
  *       (vault/vfill.h); its answer comes through poll ("rep", vault 0). 0: as with one vault, the principal's requests
+ *   lord.vault.itemId()                        → an item's own number, 32 hexadecimal digits at random (getrandom)
  *   lord.vault.promptDone(prompt, ok)          → answer to Secret Service's unlock prompt
  * Everything is validated here; none of this runs programs or opens caller paths without validating them. */
 #include "js_hands.h"
@@ -44,6 +45,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/random.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -172,6 +174,16 @@ static JSValue f_fill_list(JSContext *c, JSValueConst t, int argc, JSValueConst 
     return JS_NewUint32(c, id);
 }
 
+/* a number and nothing else: what is saved with it goes through the calls that save, each with its own checks */
+static JSValue f_item_id(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    unsigned char r[16];
+    char h[33];
+    if (getrandom(r, sizeof r, 0) != (ssize_t)sizeof r) return js_throw_code(c, "vault.unavailable", NULL);
+    for (int i = 0; i < 16; i++) snprintf(h + 2 * i, 3, "%02x", r[i]);
+    return JS_NewString(c, h);
+}
+
 static JSValue f_pending(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
     return JS_NewInt32(c, vc_pending());
@@ -244,6 +256,7 @@ static JSValue f_offer(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
 static const JSCFunctionListEntry vault_funcs[] = {
     JS_CFUNC_DEF("offer", 1, f_offer),
     JS_CFUNC_DEF("fillList", 0, f_fill_list),
+    JS_CFUNC_DEF("itemId", 0, f_item_id),
     JS_CFUNC_DEF("available", 0, f_available),
     JS_CFUNC_DEF("request", 2, f_request),
     JS_CFUNC_DEF("poll", 0, f_poll),

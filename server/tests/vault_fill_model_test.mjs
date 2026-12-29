@@ -1,6 +1,7 @@
 // vault_fill_model_test.mjs — what the Terminal's bars and the 🔑 of a sign-in do with the items of every open vault
 // (sdk/vaultfill.js, sdk/loginmodel.js, apps/terminal/secret.js; docs/PASSWORDS-VAULTS.md 6). Made-up data. Run by run_suites.sh.
 import { readFill, several, calledOf, openingOf, onlyFirst, itemKey, saveVault, lateNames, saveStep, saveNotes, SAVE_START, NONE_OPEN, WATCHED, NOT_LOOKED, ONE_VAULT } from '../../sdk/vaultfill.js';
+import { randomBytes } from 'node:crypto';
 import { exactMatches, alreadySaved, loginEntry, newItemId } from '../../sdk/loginmodel.js';
 import { rankEntries, alreadySaved as savedInTerminal, readSaved, saidOf } from '../../apps/terminal/secret.js';
 
@@ -67,6 +68,17 @@ const slow = run(look(open), send, said(2, 'late'));
 eq('no answer: it may be saved, not that it isn\'t', [picked(slow), said_(slow)], [[2, null, false], [['mayBeSaved', 'Work']]]);
 eq('another one chosen meanwhile: it may be in both', said_(run(look(open), send, said(2, 'late'), { t: 'choose', no: 0 })), [['both', 'Work']]);
 eq('whoever watched has gone: the one that may have it, not the last one used', ((s) => [s.to, said_(s)])(run(look(open), { t: 'choose', no: 0 }, send, said(0, 'late'), { t: 'watched' }, look(open))), [0, [['mayBeSaved', 'Personal']]]);
+// chosen by the person, or the one offered: somebody comes to look and leaves, and it is the one selected again
+eq('whoever watched has gone: the one that was chosen', [run(look(open), { t: 'choose', no: 0 }, { t: 'watched' }, look(WATCHED), look(open)).to, said_(run(look(open), { t: 'choose', no: 0 }, { t: 'watched' }, look(open)))], [0, []]);
+eq('the same when it is said by the vault\'s answer, and twice', [run(look(open), { t: 'choose', no: 0 }, send, said(0, 'watched'), { t: 'watched' }, look(open)).to, run(look(open), { t: 'choose', no: 0 }, { t: 'watched' }, look(open), { t: 'watched' }, look(open)).to], [0, 0]);
+eq('locked by then: none in its place, and that one when it is open again', [run(look(open), { t: 'choose', no: 0 }, { t: 'watched' }, look(one)).to, run(look(open), { t: 'choose', no: 0 }, { t: 'watched' }, look(one), look(open)).to], [null, 0]);
+eq('another one chosen then is the one', run(look(open), { t: 'choose', no: 0 }, { t: 'watched' }, look(one), { t: 'choose', no: 2 }, look(open)).to, 2);
+// two in a row without an answer: neither is forgotten
+const twice = run(look(open), send, said(2, 'late'), { t: 'choose', no: 0 }, send, said(0, 'late'));
+eq('two with no answer: each is said', said_(twice), [['both', 'Work'], ['mayBeSaved', 'Personal']]);
+eq('the second one was locked: the first may have it all the same', said_(saveStep(twice, said(0, 'locked'))), [['notSaved', 'Personal'], ['mayBeSaved', 'Work']]);
+eq('it is saved when either says so', [saveStep(twice, said(2, 'ok')).done, saveStep(twice, said(0, 'ok')).done], [true, true]);
+eq('the same one twice is once', said_(run(look(open), send, said(2, 'late'), send, said(2, 'late'))), [['mayBeSaved', 'Work']]);
 eq('the answer that comes later', [run(look(open), send, said(2, 'late'), said(2, 'ok')).done, said_(run(look(open), send, said(2, 'late'), said(2, 'io')))], [true, [['failed']]]);
 eq('and when it comes on the way to another', [run(look(open), send, said(2, 'late'), { t: 'choose', no: 0 }, send, said(2, 'ok')).done, picked(run(look(open), send, said(2, 'late'), { t: 'choose', no: 0 }, send, said(2, 'locked')))], [true, [0, 0, false]]);
 const shut = run(look(open), send, said(2, 'locked'));
@@ -87,8 +99,15 @@ eq('nothing is chosen while it is on its way', run(look(open), send, { t: 'choos
 eq('one vault', [said_(run({ t: 'one', locked: true })), said_(run({ t: 'one' }, send, said(ONE_VAULT, 'late'))), said_(run({ t: 'one' }, send, said(ONE_VAULT, 'locked'))), run({ t: 'one' }, send, said(ONE_VAULT, 'late'), said(ONE_VAULT, 'ok')).done], [[['locked']], [['waiting']], [['locked']], true]);
 
 // an offer is one item
+eq('without lord-server\'s number there is none: lord-vault makes one', [newItemId(), 'id' in loginEntry({ kind: 'smb', host: 'h', password: 'p', id: newItemId() })], ['', false]);
+globalThis.lord = { vault: { itemId: () => randomBytes(16).toString('hex') } };      // server/src/ui/js_vault.c's
+const chance = Math.random;
+Math.random = () => { throw new Error('not from here'); };
 const ids = new Set(Array.from({ length: 2000 }, newItemId));
 eq('an id as lord-vault\'s', [ids.size, [...ids].every((x) => /^[0-9a-f]{32}$/.test(x))], [2000, true]);
+Math.random = chance;
+globalThis.lord.vault.itemId = () => 'x"y';
+eq('anything else isn\'t one', newItemId(), '');
 eq('goes with the entry', [loginEntry({ kind: 'smb', host: 'h', password: 'p', id: 'ab' }).id, 'id' in loginEntry({ kind: 'smb', host: 'h', password: 'p' })], ['ab', false]);
 // the Terminal's: which offer an answer is about
 eq('the answers to a save', readSaved('7 2 late;8 -1 ok;x;0 -1 over;9 1 "'), [{ token: 7, no: 2, word: 'late' }, { token: 8, no: -1, word: 'ok' }, { token: 0, no: -1, word: 'over' }]);

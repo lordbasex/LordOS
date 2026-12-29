@@ -38,6 +38,9 @@ int secvault_reply(unsigned id, const char *rep, size_t len) { (void)id; (void)r
 int termfill_pending(void) { return 0; }
 int secvault_pending(void) { return 0; }
 void termfill_tick(void) {}
+static int fill_ms = -1, field_ms = -1;                  /* how long each says it can wait */
+int termfill_wait(void) { return fill_ms; }
+int secvault_wait(void) { return field_ms; }
 void secvault_tick(void) {}
 
 /* lord-maild's sign-in (sec/brokermail.c brokermail_auth): what lord-server gave it, kept here to look at */
@@ -267,6 +270,15 @@ int main(void) {
         call_conn = 0;
         #undef WAIT_REPLY
     }
+
+    /* how long the main loop may sleep while a vault doesn't answer: until the first of the two has something to tell */
+    check(brokerkr_wait() == -1, "nothing asked: as long as it likes");
+    fill_ms = 900;
+    check(brokerkr_wait() == 900, "the Terminal's");
+    field_ms = 40;
+    check(brokerkr_wait() == 40, "the first one");
+    fill_ms = -1;
+    check(brokerkr_wait() == 40, "a field's");
 
     char cmd[128];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", home);

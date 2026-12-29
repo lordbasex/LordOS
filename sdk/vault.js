@@ -296,7 +296,8 @@ export function AutofillButton({ app, service, account = '', url, urls, ssid, ho
   const [vaults, setVaults] = useState(null);    // openVaults(), with several
   const [said, setSaid] = useState('');
   const watched = useWatched();
-  useEffect(() => { if (watched && vaults) { setOpen(false); setVaults(null); setItems(null); setSaid(''); } }, [watched]);
+  const shy = useRef(false);                     // it had several until somebody came to look: why there are fewer is said
+  useEffect(() => { shy.current = watched && (shy.current || !!vaults); if (watched && vaults) { setOpen(false); setVaults(null); setItems(null); setSaid(''); } }, [watched]);
   const waits = useRef(false), live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   const native = () => !!(field && field.native);
@@ -318,7 +319,7 @@ export function AutofillButton({ app, service, account = '', url, urls, ssid, ho
     setVaults(all);
     setItems(out);
     if (all && all.failed) setSaid(t('passwords.fill.notLooked'));
-    else if (!all) setSaid((s) => (s === t('passwords.fill.watched') ? s : ''));      // no name of a vault with somebody watching
+    else if (!all) setSaid((s) => (shy.current || s === t('passwords.fill.watched') ? t('passwords.fill.watched') : ''));      // no name of a vault with somebody watching
   };
   const pick = async (it) => {
     if (native() && it.vault !== undefined) {
@@ -505,5 +506,5 @@ export function SaveLoginOffer({ login, hosts, onDone, style }) {
     h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 } },
       shut ? h(Button, { label: t('passwords.saveOffer.open'), onClick: () => launchApp('passwords') }) : null,
       h(Button, { label: t('passwords.saveOffer.notNow'), onClick: () => finish('skip') }),
-      h(Button, { primary: true, label: t('passwords.saveOffer.save'), disabled: !!busy || (several(vaults) && to === null), onClick: save })));
+      h(Button, { primary: true, label: t('passwords.saveOffer.save'), disabled: !!busy || (several(vaults) && to === null) || !!(vaults && vaults.watched), onClick: save })));
 }

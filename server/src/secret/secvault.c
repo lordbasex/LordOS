@@ -49,10 +49,11 @@ static struct { int id, what; time_t at; SecVaultDone done; void *ctx; long no; 
 #define SECVAULT_ASYNC_OLD 30          /* seconds: an answer that never came (lord-vault gone) gives its place back */
 static time_t mono(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec; }
 
+static int limit(int what) { return what == W_KEYRING ? SECVAULT_ASYNC_OLD : what == W_SAVE ? SECVAULT_SAVE_S : SECVAULT_OF_S; }
 static void too_old(int all) {
     for (int i = 0; i < SECVAULT_ASYNC; i++) {
         int what = waiting[i].what;
-        if (waiting[i].id && (all || what != W_KEYRING) && mono() - waiting[i].at > (what == W_KEYRING ? SECVAULT_ASYNC_OLD : what == W_SAVE ? SECVAULT_SAVE_S : SECVAULT_OF_S)) {
+        if (waiting[i].id && (all || what != W_KEYRING) && mono() - waiting[i].at > limit(what)) {
             SecVaultDone old = waiting[i].done; void *octx = waiting[i].ctx;
             waiting[i].id = 0;
             old(what == W_KEYRING ? SECVAULT_FAILED : SECVAULT_LATE, NULL, 0, octx);
@@ -109,6 +110,18 @@ int secvault_entry_save_of(unsigned no, unsigned open, const char *entry, size_t
 int secvault_entry_save(const char *entry, size_t entry_n, const char *text, size_t bytes, SecVaultDone done, void *ctx) { return save_of(FIRST, 0, entry, entry_n, text, bytes, done, ctx); }
 int secvault_pending(void) { for (int i = 0; i < SECVAULT_ASYNC; i++) if (waiting[i].id && waiting[i].what != W_KEYRING) return 1; return 0; }
 void secvault_tick(void) { too_old(0); }
+int secvault_wait(void) {
+    struct timespec ts;
+    int w = -1;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    for (int i = 0; i < SECVAULT_ASYNC; i++) {
+        if (!waiting[i].id || waiting[i].what == W_KEYRING) continue;
+        long left = (long)(waiting[i].at + limit(waiting[i].what) + 1 - ts.tv_sec) * 1000 - ts.tv_nsec / 1000000 + 1;      /* too_old's whole seconds */
+        if (left < 0) left = 0;
+        if (w < 0 || left < w) w = (int)left;
+    }
+    return w;
+}
 
 int secvault_reply(unsigned id, const char *rep, size_t len) {
     int k = -1;

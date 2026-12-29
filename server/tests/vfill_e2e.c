@@ -88,11 +88,26 @@ static unsigned typed_one(const char *pw) {
     tcap_tick(at += CAP_VERDICT_MS + 10, on_offer);
     return offer_;
 }
+/* the word that ends a save: a busy disk's "late" is told first, and its answer comes all the same */
+static void save_end(void) {
+    UNTIL(save_said[0], SLOW);
+    if (!strcmp(save_said, "late")) { save_said[0] = 0; UNTIL(save_said[0], SLOW); }
+}
+/* as the main loop on a still screen: it wakes only when they say (sec/brokerkr.c brokerkr_wait). How many times until something is told */
+static int asleep(int (*wait)(void), const char *word, const int *n) {
+    for (int i = 0; i < 20; i++) {
+        if (word[0] || *n) return i;
+        int ms = wait();
+        if (ms < 0) return 99;
+        usleep((useconds_t)ms * 1000);
+        tick();
+    }
+    return 99;
+}
 static const char *save_in(unsigned no, unsigned token) {
     save_said[0] = 0;
     if (termfill_save_in(1, token, no, vc_vault_open(no))) return "refused";
-    UNTIL(save_said[0], SLOW);
-    if (!strcmp(save_said, "late")) { save_said[0] = 0; UNTIL(save_said[0], SLOW); }      /* a busy disk: its answer comes all the same */
+    save_end();
     snprintf(last, sizeof last, "saved: %s", save_said);
     return save_said;
 }
@@ -242,7 +257,7 @@ static void run(int lvault) {
     save_said[0] = 0;
     check(!termfill_save_in(1, t, B, vc_vault_open(B)), "then it may be sent again");
     sig(pb, SIGCONT);
-    UNTIL(save_said[0], SLOW);
+    save_end();
     check(!strcmp(save_said, "ok") && save_of_ == t && !tcap_value(1, t, NULL, NULL), "the answer that comes later is told");
     UNTIL(!vc_private_pending(), SLOW);
     check(in(&b, "ssh ana@10.0.0.20") == had + 1, "and it is there once");
@@ -293,7 +308,7 @@ static void run(int lvault) {
         typed[0] = fill_said[0] = 0;
         sig(pb, SIGSTOP);
         check(!termfill_start_in(1, B, vc_vault_open(B), ID, "password", 0), "asked of one that is long to answer");
-        if (told) { UNTIL(fill_said[0], SLOW); check(!strcmp(fill_said, "late"), "it is said"); }
+        if (told) { static const int no; int n = asleep(termfill_wait, fill_said, &no); check(n >= 1 && n <= 3 && !strcmp(fill_said, "late"), "it is said in time, with nothing else to wake lord-server"); }
         else usleep(15500000);                               /* lord-server busy with something else all the while */
         sig(pb, SIGCONT);
         check(in(&b, "ssh ") > 0, "it has answered");
@@ -310,7 +325,7 @@ static void run(int lvault) {
     check(!termfill_save_in(1, t, B, vc_vault_open(B)), "asked");
     vw_send(b.fd, VW_REQ, ++b.id, "{\"op\":\"lock\"}", 13, NULL, 0);
     sig(pb, SIGCONT);
-    UNTIL(save_said[0], SLOW);
+    save_end();
     check(!strcmp(save_said, "ok") || tcap_value(1, t, NULL, NULL), "saved, or still there");
     int first = !strcmp(save_said, "ok");                    /* its process reads its two sockets in the order it likes: each end is right */
     if (first) check(!tcap_value(1, t, NULL, NULL), "it was saved first");
@@ -391,8 +406,8 @@ static void run(int lvault) {
     memset(&got, 0, sizeof got);
     check(!secvault_entry_of(B, vc_vault_open(B), ID, on_done, NULL), "a field, asked of the one that doesn't answer");
     check(now_() - t0 < 200, "without waiting");
-    UNTIL(got.n, 14000);
-    check(got.n == 1 && got.r == SECVAULT_LATE, "it is said in the end");
+    { int n = asleep(secvault_wait, "", &got.n); check(n >= 1 && n <= 3 && got.n == 1 && got.r == SECVAULT_LATE, "it is said in time too"); }
+    check(secvault_wait() == -1, "and then there is nothing to wake for");
     sig(pb, SIGCONT);
     close(theirs_end);
     usleep(300000);
@@ -438,7 +453,7 @@ static void run(int lvault) {
     t = typed_one("clave-de-antes");
     save_said[0] = 0;
     check(!termfill_save(1, t) && !tcap_value(1, t, NULL, NULL), "and it goes to the principal, not kept here");
-    UNTIL(save_said[0], SLOW);
+    save_end();
     check(!strcmp(save_said, "ok") && save_of_ == t && save_no == -1 && ok(ask(&main_, "{\"op\":\"list\"}", -1)) && strstr(last, "ssh ana@10.0.0.20"), "saved");
     leave(&main_);
 }
@@ -470,6 +485,7 @@ int main(int argc, char **argv) {
         fflush(stdout);
         pid_t p = fork();
         if (!p) {
+            fails = total = 0;                               /* its own: what the one before failed isn't this one's */
             setenv("HOME", home, 1);
             mkdir(P("Work"), 0700);
             fsops_init(home, "tester");

@@ -38,6 +38,7 @@ int secvault_entry_of(unsigned no, unsigned open, const char *entry, SecVaultDon
 int secvault_entry_save_of(unsigned no, unsigned open, const char *entry, size_t entry_n, const char *text, size_t bytes, SecVaultDone done, void *ctx);
 int secvault_pending(void);            /* of those: the main loop waits for lord-vault's answers */
 void secvault_tick(void);              /* and tells the ones that waited too long */
+int  secvault_wait(void);               /* ms until it has something to tell, or -1 */
 /* a private answer of lord-vault's (sec/brokerkr.c brokerkr_tick passes on what is not its own): 1 if it was one of
  * these. The answer is the caller's to wipe and free. */
 int secvault_reply(unsigned id, const char *rep, size_t len);

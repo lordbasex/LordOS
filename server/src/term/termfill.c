@@ -229,6 +229,15 @@ int termfill_reply(uint32_t id, const char *rep, size_t len) {
     return 1;
 }
 
+int termfill_wait(void) {
+    double now = mono_ms(), w = -1;
+    for (int i = 0; i < FILL_MAX; i++) {
+        if (!fills[i].vid) continue;
+        double left = fills[i].at + (fills[i].save && fills[i].late ? SAVE_WAIT_MS : FILL_WAIT_MS) - now;
+        if (w < 0 || left < w) w = left < 0 ? 0 : left;
+    }
+    return w < 0 ? -1 : (int)w + 1;
+}
 int termfill_pending(void) {
     for (int i = 0; i < FILL_MAX; i++) if (fills[i].vid) return 1;
     return 0;

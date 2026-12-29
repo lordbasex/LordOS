@@ -4823,6 +4823,8 @@ int main(int argc, char **argv) {
         if (cad >= 0 && (delay < 0 || cad < delay)) delay = cad;
         int bcw = bkclisrv_timeout_ms();                /* a lordos-backup peer whose time runs out */
         if (bcw >= 0 && (delay < 0 || bcw < delay)) delay = bcw;
+        int krw = brokerkr_wait();                       /* a vault that doesn't answer (sec/brokerkr.c) */
+        if (krw >= 0 && (delay < 0 || krw < delay)) delay = krw;
         double fwd = fswatch_timeout(now_ms());        /* lord.fs.watch: a coalesced call waiting for its 150 ms */
         if (fwd >= 0 && (delay < 0 || fwd < delay)) delay = fwd;
 

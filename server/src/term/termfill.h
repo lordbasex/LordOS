@@ -30,6 +30,7 @@ int termfill_save(int sid, unsigned token);
 int termfill_save_in(int sid, unsigned token, unsigned no, unsigned open);
 /* The screen locks: a typed password that waits here is wiped, and its offer ends */
 void termfill_lock(void);
+int  termfill_wait(void);                /* ms until termfill_tick has something to tell or to give up, or -1 */
 void termfill_tick(void);               /* tells the ones without an answer (sec/brokerkr.c brokerkr_tick) */
 int termfill_pending(void);             /* fills (and saves) waiting for lord-vault */
 
