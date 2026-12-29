@@ -477,7 +477,8 @@ The pictures are of 0.8.10.4, before the jobs.
 
 - **Hard-linked snapshots** (`server/src/backup/engine.c`): a file with the same size,
   modification time and mode as in the previous snapshot is hard-linked (`link`); otherwise it is
-  copied whole (`copy_file_range`, or `read`/`write` across filesystems). Every snapshot looks complete
+  copied whole (`copy_file_range`, or `read`/`write` across filesystems). When its `ctime` isn't from before that snapshot began, the size and the date aren't believed:
+  both are read and compared, and it is copied only if it changed ([BACKUP-KEYS.md](BACKUP-KEYS.md) 3.4, *What counts as unchanged*). Every snapshot looks complete
   (it can be opened in Files) but only takes the space of the files that changed. On FAT/exFAT (no hard
   links) every backup takes full space; the app warns about it next to the disk.
 - **Holes stay holes** (`sparse_copy`), in the copy and on restore: a file of 2 GB that holds 50 MB takes 50 MB. Not in an encrypted

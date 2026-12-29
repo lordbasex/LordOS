@@ -99,6 +99,19 @@ through another name, confirmed, renamed, and its folder confirmed. Deleting goe
 - Folders and files of ours are opened without following links.
 - Links are restored (in the earlier kind they aren't, because nothing says who made them): here they are signed.
 
+**What counts as unchanged**, in every kind of backup. A file is taken for the one of the last backup by its size, its date, its mode and its place. That isn't enough: a program can write it and put its date back, or write it
+twice within one tick of the clock (4 ms). What any change moves, and nobody can set, is its `ctime`. So those four are believed only when the `ctime` is from before that backup **began**, with 2 seconds to spare. Otherwise the file
+is **read and compared**, and it is copied only when it is another one. The next backup began after that `ctime`, so it isn't read again.
+
+- **Where the beginning is kept.** For these backups, one line at the top of the index on this computer. For the others, when the last one's folder was made, or the time in its name when that is earlier. A date that hasn't come
+  yet counts for nothing: that clock was wrong, and the file would be read for ever.
+- **What it costs.** Nothing when nothing was touched. What moves only the `ctime` (a hard link made or removed, an attribute, an owner, a name changed) makes that file be read once: from the home alone here, for the index has its
+  hashes; from both sides in the others. A `chmod` already made it a new version, and so did a new name, which is another place.
+- **A home that was restored, with its index:** what was restored is read once. **On a new computer,** or when the index was lost and is made again from the disk, nothing says when: the dates are believed that once, as before.
+  Plain backups read everything once, and copy nothing.
+- **A disk moved to another place, or a clone of it,** keeps its `ctime`: nothing. **A home copied file by file** to another disk (`cp -a`, `rsync`) has new ones: everything is read once.
+- **Not covered:** the clock put back between the two, and a disk for the plain ones that doesn't say when a folder was made. There it is as before.
+
 ### 3.5 What this computer remembers
 
 `~/.local/share/lordos/backup/` (0700, outside every backup, out of reach of apps and of `lord.fs`) has, for each destination, the last backup's list in clear,
@@ -140,7 +153,7 @@ It also says whether something of it can still be restored (`damaged[].left`). N
 |---|---|---|
 | `some` | its head and its list are right, and signed by a computer that this one knows: it opens as any other, and only what is damaged fails | yes |
 | `none` | it was shown that no computer can open it: its head is broken or isn't signed by who it says, or its list is missing or isn't the one that was signed | yes |
-| `elsewhere` | its head and its list are right, and a computer that this one doesn't know made it: it is restored from there | no |
+| `elsewhere` | its head and its list are right, and a computer that this one doesn't know made it, or one made it with keys that this one hasn't (section 5): it is restored from there | no |
 | `unknown` | anything else: an error of the disk, or no keys to look with | no |
 
 One that **can't be read now** (an error of the disk, no permission) isn't another computer's nor damaged: `unread` counts them, it is said that no room is freed meanwhile,
@@ -242,7 +255,8 @@ can write on the disk could stop the backups with a file.)
   open, the answer is `changed`: nothing is made, and the window opens that one from where it is.
 - Of two later files with the same number, the one that opens and goes on from ours is taken.
 - **Both took something off, each on its own, without seeing the other's.** Then each one's backups are sealed to a pair that the other one hasn't. Neither can take up the other's set. Each goes on with its own, its own backups are listed
-  and restored, and that other set is remembered as another's, so it doesn't stop later changes. What each one can't open of the other's opens with what the other one uses.
+  and restored, and that other set is remembered as another's, so it doesn't stop later changes. What each one can't open of the other's opens with what the other one uses. When both make their backups in one folder, some of the other's
+  may be in the list all the same: restoring one says that it opens with other keys.
 - A disk that was away during a change gets the new file the next time it is in. Until then, what was changed or removed still opens that disk.
 
 Backups in a folder that aren't signed by a computer of the set are counted and told, never shown or restored: *There are backups here from a computer that isn't on your list*.
@@ -297,6 +311,8 @@ New backups on that disk go in another folder, beside it. Joining the set, so th
 | Two and three computers on one set | every order of up to three changes of the password, by two computers with the disk in or away and by three, one of which may join in the middle: 129 orders. After each change that computer makes a backup. At the end each computer lists and restores its own backups, and so does a new one with the recovery key. The code of before failed 3 of the first 8 orders (`tests/backup_apart_test.c`) |
 | This computer's own copy | each read of it fails, each write fails, it is cut at every byte, it is lost, and what is on the disk is one that was replaced (`tests/bkfiles_test.c`, `tests/bkopen_test.c`) |
 | Damaged backups | a `.use` cut, emptied or changed at its head and at its end: told by its name, deleted, and room is made again; and the ones of a later version, which are never told as damaged (`tests/backup_store_test.c`) |
+| What isn't lost isn't said to be | one that another computer made and that this one doesn't know, one that can't be read now and one of a later version: each with its own answer, never deleted, and told no more once it is mended (`tests/backup_store_test.c`, `tests/backup_keys_test.c`); and two or three computers in one folder, in every order of the table's changes (`tests/backup_apart_test.c`, the orders with `=`) |
+| Changed with the size and the date of before | small, large and with holes; twice within a moment; and only the `ctime`, which copies nothing: these (`tests/backup_store_test.c`), plain and with a password as before (`tests/backup_test.c`) |
 | What the window is told | through lord-server itself: a copy that is lost, damaged, replaced or that can't be read now, a backup that is damaged and one of a later version; what each one stops, and that opening, deleting or reading again mends it (`tests/backup_keys_test.c`) |
 | Going back to 0.8.10.5 | with its own programs: it is told of no destination and makes no backup there, not one byte of the encrypted backups or of this computer's keys changes, and here again they go on, also when the same disk was chosen there (`tests/backup_downgrade_e2e.py`) |
 | Who asks | an agent and a viewer, through `lord.backup` itself: refused, what was typed is wiped, and a new recovery key isn't told. A look tells nothing of a folder that Files can't open |

@@ -587,6 +587,15 @@ static void damaged(void) {
             char then[900];
             snprintf(then, sizeof then, "%s/old/then", T);
             back(id[1], then, "damaged, and all of it is still restored");
+            /* made by one of the set with keys that this one hasn't: it opens there, and it is said so also when these are open */
+            uint8_t others_[1][32];
+            memset(others_, 9, sizeof others_);
+            BkSealed w_ = key(0, 1);
+            w_.keys = (const uint8_t (*)[32])others_;
+            w_.nkeys = 1;
+            CHECK(bst_left(d, &w_, id[1]) == BST_ELSEWHERE && bst_left(d, &o_, id[1]) == BST_SOME, "%zu: with other keys: %d", i, bst_left(d, &w_, id[1]));
+            CHECK(!bst_view(d, &w_, id[1], e_, sizeof e_) && strstr(e_, "keysOther"), "%zu: %s", i, e_);
+            CHECK(!bst_view(d, &k, id[1], e_, sizeof e_) && strstr(e_, "backup.locked"), "%zu: shut: %s", i, e_);
             sh("L=$M/backups/%s.list; chmod u+w $L; printf X | dd of=$L bs=1 seek=60 conv=notrunc status=none", id[1]);
             CHECK(bst_left(d, &k, id[1]) == BST_NONE && !bst_view(d, &o_, id[1], e_, sizeof e_), "%zu: nor with its list damaged", i);
         }
