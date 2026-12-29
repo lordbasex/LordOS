@@ -856,7 +856,7 @@ refuses. Outside sources don't change what it is given: the home and its folder.
 <host>-<user>~<job id>/2027-01-10-120000/
 ├── Documents/Clients/…            the home's branches, as always
 └── .lordos-places/
-    ├── places.json                {"v":1,"places":[{"n":1,"name":"Data","path":"/media/ana/Data/Code"}]}
+    ├── places.json                {"v":1,"places":[{"n":1,"name":"Code","path":"/media/ana/Data/Code"}]}
     ├── 1/…                        the folder's contents
     └── 2/plan.ods                 a source that is a file: a folder with it inside
 ```
@@ -962,16 +962,24 @@ int  bkp_dest_folder(const BkpOpen *d, const char *name, int make, char *err, si
 int  bkp_group(dev_t dev, BkGroup *out);                                                     /* the physical disks; 1: unknown */
 extern const char *bkp_sys, *bkp_mounts, *bkp_uuids;                                         /* the tests' own */
 
-/* backup/engine.h, in BkRun */
-    const struct BkSrc { int n, fd, carry; dev_t dev; const char *file; } *srcs;             /* outside sources; carry: only the last copy */
-    int nsrcs, no_home;                                                                      /* no_home: nothing of the home in this job */
-    struct { int n, state; time_t copied; } places[64];                                      /* output: copied, carried, left out */
-int  bk_restore_place(const char *machine, const char *id, int n, const char *sub, const char *base, int replace, const char *suffix, BkRestore *out);
+/* backup/engine.h, in BkRun: 17.10 says how each is used */
+    const BkSrc *srcs; int nsrcs;                                                            /* the job's outside sources */
+    int (*src_there)(BkRun *r, int i);                                                       /* is srcs[i] still what was opened? asked after reading it, never before */
+    BkPlace places[BK_PLACES];                                                               /* output, one for each of srcs */
+typedef struct { int n, fd, carry, empty; dev_t dev; const char *file, *name, *path; time_t copied; } BkSrc;
+typedef struct { int state, why; time_t copied; uint64_t files, bytes, errors; } BkPlace;
+/* in BkRestore: where each place is now, by this computer's settings; and, output, the ones that had nowhere to go */
+    const BkPlaceTo *to; int nto;
+    int left[BK_PLACES], nleft;
+typedef struct { int n; const char *base, *as, *file; } BkPlaceTo;
 
 /* backup/workers.h: pure */
 typedef struct { int kind, dest, asked, busy; time_t due; const BkGroup *g; } BkwItem;
 int  bkw_next(const BkwItem *v, int n, int limit, int *aside);              /* the one to start, or -1; aside: the one that steps aside for it, or -1 */
 ```
+
+(`no_home` isn't needed: a job without the home has marks, and they are all under `.lordos-places`. `bk_restore_place` is `BkRestore.to`, so that a
+list of files may have some of the home and some of a place.)
 
 **Restoring** `.lordos-places/<n>/…` with no folder given goes to that place, if `bkp_open` says that it is there **and** `fsops_allowed`
 lets the person's apps write in it: on a disk opened from Files. Otherwise `backup.placeAway`, and the window asks for a folder; there it
@@ -1004,3 +1012,58 @@ G and `workers.*` can start today. `Makefile`'s `BACKUP_SRC` gets `place.c` and 
 3. `lord.fs`, an isolated app and `lordos-backup` still can't write there, with a test for each.
 4. The desktop's thread waits no more than with one worker, and Files can eject a source's disk a moment after *Stop*.
 5. A security review of G, H and I.
+
+### 17.10 In the engine, and in an encrypted backup
+
+Written while H was built. The same walk makes the three kinds of backup (plain, encrypted with a passphrase, and the new one of
+[BACKUP-KEYS.md](BACKUP-KEYS.md)), so what follows is of all of them, and the last table says what is only of the new one.
+
+**`.lordos-places` is one more name at the top of the home,** met by the walk where it sorts, with `1`, `10`, `2` and `places.json` in that same
+order. It isn't a pass of its own at the end: the list of an encrypted backup has to be in the walk's order. `hold`, `progress`, marks and exclusions get
+those paths as they are, `.lordos-places/1/website`.
+
+**Each place, before anything is counted,** is one to copy or one to keep. To keep: `carry` says so (its disk is away, or 17.3 refuses it), or it is a
+folder with nothing in it, its last copy had something, and `empty` doesn't say that it is right. (`lost+found` isn't something.)
+
+| `state` | |
+|---|---|
+| `BKS_COPIED` | It was read from the disk to its end. `errors`: what of it couldn't be read; of those files the last copy is kept, when there is one |
+| `BKS_KEPT` | Its last copy, as it was, by links. `copied`: when that one was made |
+| `BKS_PART` | Only what an interrupted backup had copied of it: there was never a whole one, or it isn't known |
+| `BKS_LEFT` | It isn't in this backup: the disk has no links, so its last copy stays in an earlier one, which isn't thinned out |
+| `BKS_NONE` | It isn't, and there is no copy of it |
+| `BKS_OUT` | This destination doesn't take it (its marks) |
+
+`why`: `BKY_AWAY` as it was given, `BKY_LOST`, `BKY_EMPTY`.
+
+- **A disk that goes away in the middle.** Some file systems answer a listing of a disk that isn't there with an empty folder, and no error. So nothing
+  that a place's listing says is believed until `src_there` has been asked **after** it: before anything is taken out of an interrupted backup because
+  "it isn't there any more", and at the end of the place. If it isn't there, that place turns into one to keep, and the run goes over everything
+  once more in the same folder, where what was copied is found again. What had been copied of that place is replaced by its last copy, all of it: half of
+  each would be a folder that never was (a Git repository whose references are of today and whose objects are of yesterday).
+- **Except when there is no last copy.** Then what an interrupted backup had stays, and is told as a part: a first copy that takes ten hours would
+  otherwise begin from nothing each time that its disk is taken away.
+- **If nothing was read,** neither of the home nor of a place, there is no backup: `backup.placeAway`. What was half done stays for the next run.
+- **Since when** comes from the caller, which remembers `copied` for each place and destination in `backup-state.json`. If it doesn't know,
+  no date is said, never one read from the disk.
+- **Thinning.** While a place isn't being copied, the last backup that has it isn't deleted, whatever its age and however little room there is.
+- **A machine** may be the place itself (`…/Work.lordvm`): `name` tells it. `LordOS-Backups`, by whatever capitals, is never entered inside a place.
+
+**Restoring.** `.lordos-places` is never restored as a folder, nor `places.json`. `to` says where each `n` goes: `base`, or `base/as`. One that isn't in `to`
+isn't restored: alone it is refused, `backup.placeAway`; with the rest, its number is in `left`. Of a place that is a file, only that file is
+restored, whatever else is in its folder: a disk may have been changed by others.
+
+**In the new encrypted format** there are no trees and no hard links, only a signed list whose lines name pieces:
+
+| | |
+|---|---|
+| **The list** | Nothing new in the format: `d`, `l` and `f` lines with those paths. An older LordOS of the same format reads them as any other folder |
+| **Kept** | `bst_keep_under`: the lines of the last list go into this one, with their pieces and their dates. It takes no room, also on exFAT and FAT32, so `BKS_LEFT` is only for the row after the next |
+| **A part** | The same, from the list of the interrupted run (`bst_keep_part`) |
+| **What the last backup had isn't known** (the index was lost) | `all_again` asks, as today. If it goes on, a place that is away can't be kept: `BKS_LEFT`, and nothing is thinned out until the index is made again, because which backup has it isn't known |
+| **Had it anything?** | `bst_had`, from the index, without beginning a backup |
+| **`places.json`** | A file of the list like the rest, encrypted. Its date is made from its text, so that an hour in which no place changed doesn't write its segment again |
+| **`roots`** | Gets each place, `.lordos-places/<n>`, also when the job takes the whole home, so that thinning knows which backup has it |
+| **A disk that goes away in the middle** | What was finished gets its name (`bst_stop`), and the second time begins from it (`bst_begin`) |
+
+What it shows to whoever has the disk: nothing more than before. How many places there are, their names and paths are in the encrypted list.
