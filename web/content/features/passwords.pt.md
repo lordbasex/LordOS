@@ -75,6 +75,7 @@ Um seu, um do trabalho, um da família: cada um é um arquivo próprio, com sua 
 - **Remover um da lista nunca apaga o arquivo dele.**
 - **Clique duas vezes em um `.kdbx`** e o Senhas abre: com esse cofre se ele já está na lista, ou perguntando se você quer adicioná-lo e com que nome. Adicioná-lo não muda nada no arquivo. Em Ajustes → Apps padrão você pode dar esses arquivos a outro programa.
 - **Mova um item para outro cofre,** ou copie, com os anexos, o histórico, os códigos de uso único e as chaves de acesso. Ele sai do primeiro só depois que o outro o salvou e leu de novo: um corte no meio pode deixá-lo nos dois, nunca em nenhum.
+- **Mantenha um também em uma conta,** para abrir o mesmo cofre em outro computador ou no celular. Você escolhe a conta, para cada cofre separadamente. O serviço recebe o arquivo cifrado e não vê o que há nele. Você sempre usa o arquivo do seu computador, também sem internet, e se ele mudou dos dois lados as alterações são juntadas. Um arquivo chave nunca é enviado. Foi testado com um serviço simulado e com o rclone sobre pastas locais; nenhuma conta real foi testada ainda.
 
 Ainda não foi testada uma chave de segurança real em dois cofres.
 

@@ -75,6 +75,7 @@ Una tuya, una del trabajo, una de la familia: cada una es un archivo aparte, con
 - **Quitar una de la lista nunca borra su archivo.**
 - **Hacé doble clic en un `.kdbx`** y se abre Contraseñas: con esa bóveda si ya está en la lista, o preguntándote si querés agregarla y con qué nombre. Agregarla no cambia nada del archivo. En Ajustes → Apps por defecto podés darle estos archivos a otro programa.
 - **Mové una entrada a otra bóveda,** o copiala, con sus adjuntos, su historial, sus códigos de un solo uso y sus llaves de acceso. Sale de la primera solo después de que la otra la guardó y la volvió a leer: un corte en el medio puede dejarla en las dos, nunca en ninguna.
+- **Tené una también en una cuenta,** para abrir la misma bóveda en otra computadora o en el teléfono. La cuenta la elegís vos, para cada bóveda por separado. El servicio recibe el archivo cifrado y no ve lo que tiene. Siempre usás el archivo de tu computadora, también sin internet, y si cambió de los dos lados los cambios se unen. Un archivo llave no se manda nunca. Se probó con un servicio simulado y con rclone sobre carpetas locales; todavía no se probó ninguna cuenta real.
 
 Todavía no se probó una llave de seguridad real en dos bóvedas.
 

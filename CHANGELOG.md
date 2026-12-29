@@ -322,6 +322,20 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **An old list of vaults can't mix them up.** If you put your folder back from a copy, a new vault never gets the folder where an earlier one's versions
     are, and removing a vault with its versions deletes only its own.
   - **A file that is a copy of a vault in the list** is recognised when adding it, and Passwords offers to join it instead.
+  - **A vault can also be in one of your accounts,** to have the same one on another computer or on the phone. *Keep It in an Account Too…*, in its settings → File,
+    or when making it. It is off until you choose the account, for each vault on its own. What goes there is the `.kdbx` as it is, encrypted: the service sees the
+    file's name, its size and when it changes. A key file is never sent.
+    - **The file here is the one in use.** Opening and saving never wait for the network, and work without it. The settings say how it is: up to date, sending, waiting and
+      for what, changes to join, or that it needs you.
+    - **If it changed there too, the two are joined** when the vault is open, as Passwords already does with changes made elsewhere. A version that LordOS hasn't read isn't replaced: it looks right before
+      sending. A change made there in the second or two that an upload takes can still be lost, because the services don't offer a way to avoid it.
+    - **It asks when it can't know:** another vault has that name, an earlier version is there, it can't be read, it opens with another password, it was saved in a newer format, or it isn't
+      there any more. Until you answer, nothing is sent. LordOS deletes nothing in the account.
+    - **From another computer,** *Add a Vault… → Open a .kdbx File → From an Account…* brings it and keeps it in step.
+    - It isn't a backup: a mistake goes to the other side too.
+    - Inside: `lord-server` moves the encrypted bytes through a folder of its own (`~/.local/share/lordos/vault-cloud`, closed to apps and to `lord-vault`), and that vault's own `lord-vault` joins them. Hands, Alma and
+      remote viewers can't turn it on or ask for anything of it. Tests: `build/vcloud-test`, `build/vcloud-e2e`, `vkdbx-test cloud`, `tests/app_scene_headless.sh passwords_cloud_scene`.
+    - Tried with a pretend service, and with the real rclone over folders of a computer. No real account of any service has been tried.
   - A real security key in two vaults hasn't been tried.
 - **A `.kdbx` with two entries that share an identifier** (another program's mistake) shows both in Passwords, and each one is changed, moved or deleted by itself.
 - **A double click on a `.kdbx` opens it in Passwords.** From Files, the desktop, a search, *Open With* or a Linux program. If that vault is

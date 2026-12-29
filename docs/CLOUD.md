@@ -1194,6 +1194,8 @@ The closed rc method table has 25 methods now: `operations/cleanup`, `operations
     `FSA_LIST_ALL_MAX`), past which the answer says `truncated`.
 
 The closed rc method table has 27 methods now (`operations/list`, `operations/stat`, `operations/copyfile` added).
+Passwords' vaults use those three too, for one file of an account and never through the mount (`server/src/cloud/cloud_object.c`, docs/PASSWORDS-VAULTS.md 8):
+`copyfile` goes there between that file and `~/.local/share/lordos/vault-cloud/<vault>/`, which is `lord-server`'s only.
 25. **SSH probes (B12, N1).** A key probe (`ssh-keyscan`) counts as a connection that never signed in under OpenSSH's
     `PerSourcePenalties`, so: none when the account already keeps a key for that host and port (rclone checks it on its own
     connection); none when another account keeps one (it is used as it is: if rclone's connection finds another key, the

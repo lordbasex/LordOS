@@ -75,6 +75,7 @@ One for you, one for work, one for the family: each is a file of its own, with i
 - **Removing one from the list never deletes its file.**
 - **Double-click a `.kdbx`** and Passwords opens: with that vault if it is in the list, or asking whether to add it, and with what name. Adding it changes nothing in the file. Settings → Default Apps can give these files to another program.
 - **Move an item to another vault,** or copy it, with its attachments, history, one-time codes and passkeys. It leaves the first vault only after the other has saved it and read it back, so an interruption can leave it in both, never in none.
+- **Keep one in an account too,** to open the same vault on another computer or on your phone. You choose the account, and for each vault on its own. The service gets the encrypted file and doesn't see what is in it. You always use the file on your computer, also without internet, and if it changed on both sides the changes are joined. A key file is never sent. Tried with a pretend service and with rclone over local folders; no real account has been tried yet.
 
 A real security key in two vaults hasn't been tried yet.
 
