@@ -1506,7 +1506,5 @@
   "menu.service": "سرویس و rclone",
   "menu.forAll": "برای همه",
   "menu.private": "شبکه‌های خصوصی",
-  "menu.access": "دسترسی",
-  "menu.people": "چه کسی می‌تواند وارد شود",
-  "menu.now": "اکنون متصل"
+  "menu.access": "دسترسی"
 }

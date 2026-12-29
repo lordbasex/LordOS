@@ -1506,7 +1506,5 @@
   "menu.service": "Huduma na rclone",
   "menu.forAll": "Kwa zote",
   "menu.private": "Mitandao binafsi",
-  "menu.access": "Ufikiaji",
-  "menu.people": "Nani anaweza kuingia",
-  "menu.now": "Waliounganishwa sasa"
+  "menu.access": "Ufikiaji"
 }

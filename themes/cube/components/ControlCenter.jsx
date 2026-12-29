@@ -205,7 +205,7 @@ function NetTile({ t, onClose, ifs }) {
   const ip = main?.addresses.find((a) => a.family === 4 && a.scope === 'global')?.address;
   return (
     <Tile t={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <View onClick={() => { onClose(); wm.open('settings', { args: { section: 'network' } }); }} style={{ flex: 1, gap: 3 }}>
+      <View onClick={() => { onClose(); wm.open('settings', { args: { section: 'network', page: main ? `if:${main.name}` : undefined } }); }} style={{ flex: 1, gap: 3 }}>
         <Text style={{ fontSize: 12, fontWeight: 600, color: t.text }}>{tr('shell.cc.network')}</Text>
         <Text style={{ fontSize: 11, color: t.textDim }}>{main ? `${main.name} · ${ip}` : tr('shell.cc.offline')}</Text>
       </View>

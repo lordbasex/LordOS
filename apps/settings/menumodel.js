@@ -25,7 +25,9 @@ const group = (id, title, rows, more) => Object.freeze({ id, title, rows: Object
 
 // home: the row a page without one opens on ("ai" is "ai/overview"); without home, the row used last while the window
 // is open, else the first. label and title: text keys. never: the person's own at every level of Hands. slot: a row that
-// is there only while something of another app is registered for it (sdk/privacy.js registerPrivacySection).
+// is there only while something of another app is registered for it (sdk/privacy.js registerPrivacySection). own: a group
+// whose rows are the person's own things (accounts, connections), filled in by menus.jsx; it matches their ids, which are
+// told from the fixed ones by their form.
 export const MENUS = Object.freeze({
   ai: Object.freeze({
     home: 'overview',
@@ -53,6 +55,28 @@ export const MENUS = Object.freeze({
       group('security', 'passwords.report.title', [row('history', 'history', 'settings.history.title')]),
     ]),
   }),
+  cloud: Object.freeze({
+    home: 'overview',
+    groups: Object.freeze([
+      group('top', null, [row('overview', 'overview', 'sysinfo.tab.overview')]),
+      group('accounts', 'cloud.accounts', [], { own: /^c[0-9a-f]{8}$/ }),                          // an account's id (docs/CLOUD.md 7.1)
+      group('all', 'settings.menu.forAll', [row('computer', 'computer', 'settings.menu.computer'), row('speed', 'speed', 'settings.menu.speed'), row('service', 'info', 'settings.menu.service')]),
+    ]),
+  }),
+  network: Object.freeze({
+    groups: Object.freeze([
+      group('connections', 'network.connections', [row('wifi', 'wifi', 'network.type.wifi')], { own: /^if:[^/\s]{1,15}$/ }),   // an interface's name
+      group('private', 'settings.menu.private', [row('vpn', 'vpn', 'passwords.cat.vpn')]),
+    ]),
+  }),
+  sharing: Object.freeze({
+    groups: Object.freeze([
+      group('desktop', 'settings.sharing.remote', [row('access', 'remote', 'settings.menu.access'), row('people', 'person', 'settings.sharing.access'),
+        row('connection', 'globe', 'settings.sharing.video'), row('now', 'activity', 'settings.sharing.connected')]),
+      group('terminal', 'prefs.defaults.cat.terminal', [row('login', 'terminal', 'imager.done.ssh'), row('root', 'lock', 'settings.users.admin')]),
+      group('files', 'privacy.perm.files', [row('folders', 'folder', 'settings.sharing.fs.folders'), row('passwords', 'lock', 'machines.cfg.sec.secrets')]),
+    ]),
+  }),
 });
 
 const own = (o, k) => (typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
@@ -78,7 +102,7 @@ export const rowNever = (groups, id) => groups.some((g) => !!g.never && g.rows.s
 export function linkPlace(section, page) {
   if (typeof page !== 'string') return null;
   if (section === 'ai' && page === 'hands') return page;
-  return menuRows(section).some((r) => r.id === page) ? page : null;
+  return menuRows(section).some((r) => r.id === page) || (menuOf(section)?.groups || []).some((g) => g.own && g.own.test(page)) ? page : null;
 }
 // What the visits remember (the mouse's Back): with the menu beside the page, the row shown, so that opening a section and
 // choosing the row it was on already are one visit; the home row is the section alone. In a narrow window the place as it

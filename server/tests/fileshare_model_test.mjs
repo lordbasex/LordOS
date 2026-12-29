@@ -83,7 +83,7 @@ eq('Share here too says which', M.onArg(M.pausedBy(net(false, home, cable, { wif
   tick(); tick();
   eq('one notice, naming the network', [shown.length, shown[0]?.body], [1, 'settings.sharing.fs.pausedOn(Hotel)']);
   shown[0].defaultAction?.run();
-  eq('a click on it opens the page and asks for nothing', [asked, opened], [[], [['settings', { args: { section: 'sharing' } }]]]);
+  eq('a click on it opens the page and asks for nothing', [asked, opened], [[], [['settings', { args: { section: 'sharing', page: 'folders' } }]]]);
   yes('the click is not the button', shown[0].defaultAction && !shown[0].actions.includes(shown[0].defaultAction));
   live = { ...net(false, { wifi: true, name: 'Airport', state: 'new', id: ID('f') }), installed: true };
   shown[0].actions[0].run();

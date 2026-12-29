@@ -54,7 +54,7 @@ globalThis.__lordRemoteNotice = (n) => {
     title: t('shell.remote.blockedTitle'),
     body: t('shell.remote.blockedBody', { ip: n.ip, minutes: min }),
     sticky: true,
-    actions: [{ id: 'open', label: t('shell.remote.blockedOpen'), run: () => wm.open('settings', { args: { section: 'sharing' } }) }],
+    actions: [{ id: 'open', label: t('shell.remote.blockedOpen'), run: () => wm.open('settings', { args: { section: 'sharing', page: 'people' } }) }],
   });
 };
 export const remoteMinutesLeft = minutesLeft;

@@ -1495,7 +1495,5 @@
   "menu.service": "บริการและ rclone",
   "menu.forAll": "สำหรับทั้งหมด",
   "menu.private": "เครือข่ายส่วนตัว",
-  "menu.access": "การเข้าถึง",
-  "menu.people": "ใครเข้ามาได้",
-  "menu.now": "เชื่อมต่ออยู่ตอนนี้"
+  "menu.access": "การเข้าถึง"
 }

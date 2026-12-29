@@ -1506,7 +1506,5 @@
   "menu.service": "Xidmət və rclone",
   "menu.forAll": "Hamısı üçün",
   "menu.private": "Şəxsi şəbəkələr",
-  "menu.access": "Giriş",
-  "menu.people": "Kim daxil ola bilər",
-  "menu.now": "İndi qoşulanlar"
+  "menu.access": "Giriş"
 }

@@ -75,7 +75,7 @@ lord.vm = { ...(lord.vm || {}),
   keyEnterSecret: (id, k, name) => { const [text] = spend(k); calls.keyEnterSecret.push({ id, text, name, arg: typeof k }); return hex64(text); } };
 
 registerBuiltinApp({ id: 'demo', Component: () => h(rt.View, { lordWin: 'demo', style: { width: 980 } },
-  h(AdminRescue), h(SharingSettings), h(RecoveryKeyWindow, { id: '11111111-2222-3333-4444-555555555555', name: 'Caja' })) });
+  h(AdminRescue), h(SharingSettings, { row: 'connection' }), h(SharingSettings, { row: 'root' }), h(RecoveryKeyWindow, { id: '11111111-2222-3333-4444-555555555555', name: 'Caja' })) });
 wm.open('demo');
 enableShellLayers();
 rt.render(h(rt.View, { style: { width: 980, height: 900 } }, h(AppHost, { id: 'demo', focused: true })));

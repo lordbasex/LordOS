@@ -63,7 +63,7 @@ function AccessSection({ st, isAdmin, busy, act }) {
   const mono = { fontFamily: 'monospace', direction: 'ltr' };
   return (
     <>
-      <Section title={tr('settings.sharing.access')}>
+      <Section>
         <SettingRow label={tr('settings.sharing.netFrom')} hint={tr(hint)} stack>
           <Segmented small value={st.net} onChange={(net) => isAdmin && !busy && act('remote-config', `net=${net}`)}
             options={[['lan', tr('settings.sharing.netLan')], ['list', tr('settings.sharing.netList')], ['any', tr('settings.sharing.netAny')]]} />
@@ -384,7 +384,8 @@ function RootSshSection({ ips, hostname }) {
   );
 }
 
-export function SharingSettings() {
+// row: the menu's (menumodel.js MENUS.sharing), one part of the page. The answer of the last change goes when it changes.
+export function SharingSettings({ row = 'access' }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const info = useSystemInfo(60000);
@@ -394,6 +395,7 @@ export function SharingSettings() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   useEffect(() => { const id = setInterval(() => setSt(remote.status()), 2000); return () => clearInterval(id); }, []);
+  useEffect(() => { setMsg(null); }, [row]);
   const isAdmin = admin.available() && info.admin;
   const act = (action, arg = '', ok) => {
     setBusy(true);
@@ -412,47 +414,58 @@ export function SharingSettings() {
   };
   const ips = lanAddresses();
   const urls = ips.map((ip) => `https://${ip}:${st.port}`);
+  const ssh = sshLogin.status();
+  if (row === 'login') return <Stack><SshSection isAdmin={isAdmin} ips={ips} user={info.user} hostname={info.hostname} /></Stack>;
+  if (row === 'root') return <Stack>{isAdmin && ssh.installed ? <RootSshSection ips={ips} hostname={info.hostname} /> : null}</Stack>;
+  // one component for both rows: what is being asked (a folder, a password) goes on when the row changes
+  if (row === 'folders' || row === 'passwords') return <Stack><FolderSharingSection view={row} isAdmin={isAdmin} ips={ips} user={info.user} hostname={info.hostname} /></Stack>;
+  // the remote desktop's
   return (
     <Stack>
-      <Section title={tr('settings.sharing.remote')}>
-        <SettingRow label={tr('settings.sharing.remoteToggle')} hint={busy ? tr('settings.sharing.working') : tr('settings.sharing.remoteHint')}>
-          <Toggle small pending on={st.enabled} onChange={(on) => !busy && isAdmin && act(on ? 'remote-enable' : 'remote-disable')} />
-        </SettingRow>
-        {st.enabled && (
-          <View style={{ paddingVertical: spacing.m, gap: 6 }}>
-            <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('settings.sharing.openFrom')}</Text>
-            {urls.map((u) => <Text key={u} style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.accent, direction: 'ltr', textAlign: 'start' }}>{u}</Text>)}
-            {!urls.length && <Text style={{ fontSize: typeScale.callout, color: t.textDim, textAlign: 'start' }}>{tr('settings.sharing.noLan')}</Text>}
-            {st.fingerprint ? (
-              <View style={{ marginTop: spacing.xs, gap: 2 }}>
-                <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('settings.sharing.fingerprint')}</Text>
-                <Text style={{ fontSize: 10, color: t.text, fontFamily: 'monospace', lineHeight: 1.4, direction: 'ltr', textAlign: 'start' }}>{st.fingerprint}</Text>
-              </View>
-            ) : null}
-          </View>
-        )}
-        <SettingRow label={tr('settings.sharing.who')} hint={tr(st.allow === 'group' ? 'settings.sharing.whoGroupHint' : 'settings.sharing.whoAllHint')}>
-          <Segmented small value={st.allow} onChange={(allow) => isAdmin && act('remote-config', `allow=${allow}`)}
-            options={[['all', tr('settings.sharing.allUsers')], ['group', tr('settings.sharing.onlyGroup')]]} />
-        </SettingRow>
-      </Section>
+      {row === 'access' ? (
+        <Section>
+          <SettingRow label={tr('settings.sharing.remoteToggle')} hint={busy ? tr('settings.sharing.working') : tr('settings.sharing.remoteHint')}>
+            <Toggle small pending on={st.enabled} onChange={(on) => !busy && isAdmin && act(on ? 'remote-enable' : 'remote-disable')} />
+          </SettingRow>
+          {st.enabled && (
+            <View style={{ paddingVertical: spacing.m, gap: 6 }}>
+              <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('settings.sharing.openFrom')}</Text>
+              {urls.map((u) => <Text key={u} style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.accent, direction: 'ltr', textAlign: 'start' }}>{u}</Text>)}
+              {!urls.length && <Text style={{ fontSize: typeScale.callout, color: t.textDim, textAlign: 'start' }}>{tr('settings.sharing.noLan')}</Text>}
+              {st.fingerprint ? (
+                <View style={{ marginTop: spacing.xs, gap: 2 }}>
+                  <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('settings.sharing.fingerprint')}</Text>
+                  <Text style={{ fontSize: 10, color: t.text, fontFamily: 'monospace', lineHeight: 1.4, direction: 'ltr', textAlign: 'start' }}>{st.fingerprint}</Text>
+                </View>
+              ) : null}
+            </View>
+          )}
+        </Section>
+      ) : null}
+      {row === 'people' ? (
+        <Section>
+          <SettingRow wrap label={tr('settings.sharing.who')} hint={tr(st.allow === 'group' ? 'settings.sharing.whoGroupHint' : 'settings.sharing.whoAllHint')}>
+            <Segmented small value={st.allow} onChange={(allow) => isAdmin && act('remote-config', `allow=${allow}`)}
+              options={[['all', tr('settings.sharing.allUsers')], ['group', tr('settings.sharing.onlyGroup')]]} />
+          </SettingRow>
+        </Section>
+      ) : null}
       {!isAdmin && <Note tone="warn">{tr('settings.admin.unavailable')}</Note>}
       {!st.installed && <Note tone="warn">{tr('settings.sharing.notInstalled')}</Note>}
-      {holder && <Note>{tr('settings.sharing.inUseBy', { app: holder.name })}</Note>}
+      {row === 'access' && holder && <Note>{tr('settings.sharing.inUseBy', { app: holder.name })}</Note>}
       <Message msg={msg} />
-      <AccessSection st={st} isAdmin={isAdmin} busy={busy} act={act} />
-      <ConnectionSection st={st} isAdmin={isAdmin} busy={busy} run={run} />
-      <Section title={tr('settings.sharing.connected')} footer={tr('settings.sharing.security')}>
-        {!st.clients.length ? <SettingRow label={tr('settings.sharing.nobody')} labelStyle={{ color: t.textDim }} /> : st.clients.map((c) => (
-          <SettingRow key={c.pid} icon={<StatusDot color={tint.ok} />} label={`${c.user} · ${c.ip}`}
-            hint={`${viewers.some((v) => v.ip === c.ip && v.user === c.user) ? tr('settings.sharing.thisSession') : tr('settings.sharing.ownSession')} · ${ago(c.since, tr)}`}>
-            {isAdmin && <Button small label={tr('settings.sharing.disconnect')} onClick={() => act('remote-kick', String(c.pid))} />}
-          </SettingRow>
-        ))}
-      </Section>
-      <SshSection isAdmin={isAdmin} ips={ips} user={info.user} hostname={info.hostname} />
-      {isAdmin && sshLogin.status().installed ? <RootSshSection ips={ips} hostname={info.hostname} /> : null}
-      <FolderSharingSection isAdmin={isAdmin} ips={ips} user={info.user} hostname={info.hostname} />
+      {row === 'people' ? <AccessSection st={st} isAdmin={isAdmin} busy={busy} act={act} /> : null}
+      {row === 'connection' ? <ConnectionSection st={st} isAdmin={isAdmin} busy={busy} run={run} /> : null}
+      {row === 'now' ? (
+        <Section footer={tr('settings.sharing.security')}>
+          {!st.clients.length ? <SettingRow label={tr('settings.sharing.nobody')} labelStyle={{ color: t.textDim }} /> : st.clients.map((c) => (
+            <SettingRow key={c.pid} icon={<StatusDot color={tint.ok} />} label={`${c.user} · ${c.ip}`}
+              hint={`${viewers.some((v) => v.ip === c.ip && v.user === c.user) ? tr('settings.sharing.thisSession') : tr('settings.sharing.ownSession')} · ${ago(c.since, tr)}`}>
+              {isAdmin && <Button small label={tr('settings.sharing.disconnect')} onClick={() => act('remote-kick', String(c.pid))} />}
+            </SettingRow>
+          ))}
+        </Section>
+      ) : null}
     </Stack>
   );
 }

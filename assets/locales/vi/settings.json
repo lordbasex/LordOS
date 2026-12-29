@@ -1495,7 +1495,5 @@
   "menu.service": "Dịch vụ và rclone",
   "menu.forAll": "Cho tất cả",
   "menu.private": "Mạng riêng",
-  "menu.access": "Truy cập",
-  "menu.people": "Ai có thể vào",
-  "menu.now": "Đang kết nối"
+  "menu.access": "Truy cập"
 }

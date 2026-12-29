@@ -1506,7 +1506,5 @@
   "menu.service": "سروس اور rclone",
   "menu.forAll": "سب کے لیے",
   "menu.private": "نجی نیٹ ورکس",
-  "menu.access": "رسائی",
-  "menu.people": "کون اندر آ سکتا ہے",
-  "menu.now": "ابھی منسلک"
+  "menu.access": "رسائی"
 }

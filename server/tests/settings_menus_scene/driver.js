@@ -50,6 +50,16 @@
   const AI = [['overview', 'sysinfo.tab.overview'], ['writing', 'writing.name'], ['sentinela', 'sentinela.name'], ['brain', 'settings.aiStore.cap.brain'], ['ear', 'settings.aiStore.cap.ear'], ['voice', 'settings.aiStore.cap.voice'], ['eye', 'settings.aiStore.cap.eye'], ['img', 'settings.aiStore.cap.img']];
   const HANDS = [['hands/claude', 'hands.settings.agentClaude'], ['hands/alma', 'hands.settings.agentAlma'], ['hands/other', 'hands.settings.agentOther'], ['hands/installed', 'settings.menu.skillsInstalled'], ['hands/available', 'settings.menu.skillsAvailable'], ['hands/settings', 'settings.menu.handsSettings'], ['hands/audit', 'hands.settings.auditTitle']];
   const PRIV = [['screen', 'shell.capture.what.screen'], ['camera', 'privacy.perm.camera'], ['microphone', 'privacy.perm.microphone'], ['files', 'settings.menu.files'], ['clipboard', 'privacy.perm.clipboard'], ['remote', 'privacy.perm.remote-input'], ['shortcuts', 'privacy.perm.shortcuts'], ['apps', 'settings.menu.apps'], ['usb', 'sysinfo.section.usb'], ['bluetooth', 'privacy.perm.bluetooth'], ['network', 'privacy.perm.network'], ['rules', 'settings.menu.rules'], ['blocklists', 'firewall.lists.title'], ['activity', 'settings.menu.activity'], ['notifications', 'privacy.perm.notifications'], ['baritem', 'settings.menu.baritem'], ['idle', 'settings.menu.idle'], ['history', 'settings.history.title']];
+  // "=…": a name that isn't a text of LordOS (an account, an interface)
+  const ACCOUNTS = [['c00000001', '=Personal'], ['c00000002', '=Trabajo'], ['c00000003', '=Fotos'], ['c00000004', '=Servidor de casa']];
+  const CLOUD = [['overview', 'sysinfo.tab.overview'], ['computer', 'settings.menu.computer'], ['speed', 'settings.menu.speed'], ['service', 'settings.menu.service']];
+  const NET = [['wifi', 'network.type.wifi'], ['vpn', 'passwords.cat.vpn']];
+  const LINKS = [['if:enp5s0', '=enp5s0'], ['if:br0', '=br0']];
+  const SHARE = [['access', 'settings.menu.access'], ['people', 'settings.sharing.access'], ['connection', 'settings.sharing.video'], ['now', 'settings.sharing.connected'], ['login', 'imager.done.ssh'], ['root', 'settings.users.admin'], ['folders', 'settings.sharing.fs.folders'], ['passwords', 'machines.cfg.sec.secrets']];
+  const ALL = [['ai', [...AI, ...HANDS]], ['privacy', PRIV], ['cloud', [...CLOUD.slice(0, 1), ...ACCOUNTS, ...CLOUD.slice(1)]], ['network', [NET[0], ...LINKS, NET[1]]], ['sharing', SHARE]];
+  // how a whole section is marked for an agent (sdk/handsdeny.js); Hands' rows in AI are 'never'
+  const MARK = { ai: 'open', privacy: 'never', cloud: 'person', network: 'person', sharing: 'never' };
+  const each = async (fn) => { for (const [s, list] of ALL) if (!globalThis.SCENE_SECTIONS || globalThis.SCENE_SECTIONS.split(' ').includes(s)) await fn(s, list); };
   // a row of the menu: the 28 px (column) or 40 px (cards) box a label is in, at the menu's width
   const row = (label) => ids(label).map((x) => { let r = x; for (let i = 0; i < 2 && r; i++, r = P.parent.get(r)) { const b = box(r); if (b && (Math.abs(b[3] - 28) < 1 || Math.abs(b[3] - 40) < 1) && b[2] > 180) return r; } return null; }).filter(Boolean)
     .find((r) => { const f = frame(), b = box(r); return rtl ? b[0] + b[2] < f.x + f.w - 218 || f.w < 700 : b[0] > f.x + 218 || f.w < 700; }) || null;
@@ -59,7 +69,7 @@
   const only = (globalThis.SCENE_ONLY || '').split(',').filter(Boolean);
   const part = async (name, fn) => { if (!only.length || only.includes(name)) { try { await fn(); } catch (e) { step(`${name}: ${e && e.stack}`, false); } } };
   // what a row's page is found by, in the menu's own words
-  const names = (list) => list.map(([k, l]) => [k, tr(l)]);
+  const names = (list) => list.map(([k, l]) => [k, l[0] === '=' ? l.slice(1) : tr(l)]);
   const back = () => ids(rtl ? '›' : '‹').find((x) => { const b = box(x); return b[1] < frame().y + 80; }) || null;
 
   // every row of a section by a click; narrow: from the menu's cards, and back
@@ -78,7 +88,7 @@
       if (ok && at) done++;
       step(`.${section} ${w} × ${h}: a click on "${label}" shows it`, ok && at);
       room(`${section}/${k} ${w} × ${h}`);
-      if (narrow) { const b = back(); step(`.${section}/${k} ${w}: the way back is ${k.startsWith('hands/') ? 'never an agent\'s' : 'open'}`, !!b && denyOf(b) === (k.startsWith('hands/') || section === 'privacy' ? 'never' : 'open'), b ? denyOf(b) : 'none'); await click(b); step(`.${section} ${w}: back on the menu`, titled(section) && !back()); }
+      if (narrow) { const b = back(); step(`.${section}/${k} ${w}: the way back is ${k.startsWith('hands/') ? 'never' : MARK[section]}`, !!b && denyOf(b) === (k.startsWith('hands/') ? 'never' : MARK[section]), b ? denyOf(b) : 'none'); await click(b); step(`.${section} ${w}: back on the menu`, titled(section) && !back()); }
     }
     log(`${section} ${w} × ${h}: ${done} of ${rows.length} rows by a click`);
   };
@@ -100,18 +110,25 @@
       step('the main column: a name over each group', titles.every((x) => ids(x).length));
       room('the main column');
     });
-    await part('wide', async () => { await walk('ai', [...AI, ...HANDS], 1180, 900); await walk('privacy', PRIV, 1180, 900); });
-    await part('default', async () => { await walk('ai', [...AI, ...HANDS], 1000, 700); await walk('privacy', PRIV, 1000, 700); });
-    await part('small', async () => { await walk('ai', [...AI, ...HANDS], 880, 600); await walk('privacy', PRIV, 880, 600); });
-    await part('narrow', async () => { await walk('ai', [...AI, ...HANDS], 600, 900, true); await walk('privacy', PRIV, 600, 900, true); });
+    await part('wide', async () => { await each((s, l) => walk(s, l, 1180, 900)); });
+    await part('default', async () => { await each((s, l) => walk(s, l, 1000, 700)); });
+    await part('small', async () => { await each((s, l) => walk(s, l, 880, 600)); });
+    await part('narrow', async () => { await each((s, l) => walk(s, l, 600, 900, true)); });
 
     await part('links', async () => {
       await open('general', null, 1000, 700);
-      for (const [section, list] of [['ai', [...AI.slice(1), ...HANDS]], ['privacy', PRIV]]) {
+      for (const [section, list] of ALL.map(([s, l]) => [s, l.filter(([k]) => k !== 'overview')])) {
         let ok = 0; const want = names(list);
         for (const [k, label] of want) { await link(section, k); if (titled(section, label)) ok++; else step(`.the link ${section} › ${k}`, false); }
         step(`the links to ${section}'s rows, one after another, in a window that is open`, ok === want.length, `${ok} of ${want.length}`);
       }
+      await link('network', 'if:wlp3s0'); step('the link to the Wi-Fi card opens Wi-Fi', titled('network', tr('network.type.wifi')));
+      await link('cloud', 'c0fffffff'); step('an account that is gone opens Cloud\'s overview', titled('cloud'));
+      await link('network', 'if:gone0'); step('an interface that is gone opens the section', shown().some(([s]) => s.startsWith(`${sectionName('network')} · `)));
+      sdk.wm.open('settings', { args: { section: 'cloud', page: 'c00000002', sheet: 'encrypt', nonce: Date.now() } }); await sleep(900);
+      step('Files\' link for an encrypted folder opens the account and its sheet', titled('cloud', 'Trabajo') && ids(tr('cloud.crypt.new')).length > 0);
+      await link('general'); await link('cloud', 'c00000002');
+      step('… and the sheet doesn\'t come back with a link that has none', titled('cloud', 'Trabajo'));
       await open('ai', 'hands', 1000, 700); step('the link "hands" opens Claude Code while it is connected', titled('ai', tr('hands.settings.agentClaude')));
       await link('privacy', 'nope'); step('a page that isn\'t a row opens the section', sectionName('privacy') && shown().some(([s]) => s.startsWith(`${sectionName('privacy')} · `)));
       await link('ai', 'hands/alma'); await link('ai', 'voice'); await link('ai', 'hands'); step('… and later, the page of Hands used last', titled('ai', tr('hands.settings.agentAlma')));
@@ -160,6 +177,15 @@
         for (const full of [false, true]) { const text = read(full); step(`${w} px: an agent reads AI's rows and none of Hands'${full ? ', at full control' : ''}`, text.includes(tr('settings.aiStore.cap.voice')) && !text.includes(tr('settings.menu.handsSettings')) && !text.includes(tr('hands.settings.auditTitle')), text.slice(0, 60)); }
         await open('privacy', null, w, h);
         step(`${w} px: every row of Privacy is never`, seen(PRIV).length > 5 && seen(PRIV).every(([, r]) => denyOf(r) === 'never'));
+        await open('sharing', null, w, h);
+        step(`${w} px: every row of Sharing is never`, seen(SHARE).length > 5 && seen(SHARE).every(([, r]) => denyOf(r) === 'never'));
+        for (const full of [false, true]) step(`${w} px: an agent reads nothing of Sharing's menu${full ? ', at full control' : ''}`, !read(full).includes(tr('settings.sharing.fs.folders')));
+        for (const [s, list, word] of [['network', NET, 'enp5s0'], ['cloud', CLOUD, tr('settings.menu.computer')]]) {
+          await open(s, null, w, h);
+          step(`${w} px: every row of ${s} is the person's`, seen(list).length === list.length && seen(list).every(([, r]) => denyOf(r) === 'person'), String(seen(list).length));
+          step(`${w} px: an agent reads the menu of ${s} only at full control`, !read(false).includes(word) && read(true).includes(word));
+        }
+        await open('privacy', null, w, h);
         for (const full of [false, true]) step(`${w} px: an agent reads nothing of Privacy's menu${full ? ', at full control' : ''}`, !read(full).includes(tr('settings.menu.baritem')) && !read(full).includes(tr('settings.menu.files')));
       }
     });
@@ -178,6 +204,22 @@
       await open('privacy', null, 600, 860); await shot('narrow-menu');
       await click(row(tr('privacy.perm.camera'))); await sleep(300); await shot('narrow-page');
       await open('general', null, 1000, 940); await shot('main-column');
+    });
+    await part('pictures2', async () => {
+      await open('cloud', null, 1000, 700); await shot('cloud-overview');
+      await open('cloud', 'c00000002', 1180, 860); await shot('cloud-account');
+      await open('cloud', 'computer', 1000, 700); await shot('cloud-computer');
+      await link('cloud', 'service'); await shot('cloud-service');
+      await open('network', null, 1000, 700); await shot('network-wifi');
+      await link('network', 'if:enp5s0'); await shot('network-cable');
+      await link('network', 'vpn'); await shot('network-vpn');
+      await open('sharing', null, 1000, 700); await shot('sharing-access');
+      await open('sharing', 'people', 1000, 860); await shot('sharing-people');
+      await link('sharing', 'login'); await shot('sharing-login');
+      await link('sharing', 'folders'); await shot('sharing-folders');
+      await open('network', null, 600, 860); await shot('narrow-network');
+      await open('cloud', 'c00000002', 600, 860); await shot('narrow-account');
+      await open('sharing', 'folders', 880, 600); await shot('sharing-880');
     });
     log(`${fails} failures`);
     log('done');

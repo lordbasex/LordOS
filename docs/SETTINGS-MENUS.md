@@ -1,8 +1,7 @@
 # One menu for the pages inside Settings
 
 Status: **in development, for 0.8.10.6**. Built: the component, the main column in one colour with named groups,
-Artificial intelligence, Privacy, and the window's first size. Cloud, Network and Sharing come next (section 4). Section 1 is
-how it was before, read against `main` at `aa9d41d7f`; file and line numbers there are that commit's.
+Artificial intelligence, Privacy, Cloud, Network, Sharing, and the window's first size. Section 1 is how it was before, read against `main` at `aa9d41d7f`; file and line numbers there are that commit's.
 
 Several pages of Settings have pages of their own inside, and each one shows them in a different way. The Store
 solved it with a second column: named groups, a small one-colour icon per row, the name, and a count at the end. This
@@ -75,7 +74,7 @@ and its name (`settings.section.<id>`). Without an icon it gets the gear, and th
 | Icons | one colour, the accent. An account keeps its own colour badge: there the colour is information |
 | Dot | 7 px: green working, orange in use or needs attention, grey off. The page or `detail` says it in words: never the colour alone |
 | Title | "Privacy · Camera" in the title bar, as the Store does. The page doesn't repeat it |
-| Back | none while the menu is visible. The mouse's back button goes through the visits, for every page: `subPage` is the only place that remembers, so `cloudView.page` and `lastPage` go away |
+| Back | none while the menu is visible. The mouse's back button goes through the visits, for every page: `subPage` is the only place that remembers, so Cloud's own store for the page (`cloudView.page`) and Network's variable (`lastPage`) are gone |
 | Keyboard | the menu is one Tab stop; Up and Down move, Home and End, Enter opens; Escape in the page returns to the menu (narrow: the menu is back). The focus is the row's own (`focusable="keys"`: the arrows reach it, Tab doesn't), so an agent's key is checked against that row's place, as its click is |
 | Right to left | `start`/`end` only. Tried in Arabic in the drawing: the columns, the counts and the arrows turn round |
 | Dark and light | the tokens `SidebarItem` already uses; nothing new |
@@ -200,9 +199,11 @@ have their full names, because the "Skills" and "General" groups that explained 
 |---|---|
 | (none) | Overview (`overview`): the space of all the accounts and the list |
 | Accounts | one per account, with its colour badge and a state dot |
-| For all | On this computer (`computer`), Speed and pauses (`speed`), Service and rclone (`info`) |
+| For all | On this computer (`computer`), Speed and pauses (`speed`), Service and rclone (`info`): how it runs, its log, rclone's version and license |
 
-"Import" and "Add account" stay in the title bar, on the overview only: on another row they cut the title.
+"Import" and "Add account" stay in the title bar, on the overview only (and on the menu of a narrow window): on another row
+they cut the title. An account's id is its row, so an account that was removed opens the overview. Its page measures its
+own room (`apps/settings/pagewidth.js`): two columns from 632 px of page.
 
 ### Network
 
@@ -211,16 +212,20 @@ have their full names, because the "Skills" and "General" groups that explained 
 | Connections | Wi-Fi (`wifi`, the network's name), one per cable (`ethernet`, "no cable"), then what programs made, such as `br0` (`share`, "bridge") |
 | Private networks | VPN (`vpn`, how many) |
 
-Wi-Fi is one row instead of two: its address, DNS and details (today the `wlp3s0` tab) go under the list of networks;
-the picture doesn't show that part. With two Wi-Fi cards there are two rows, with the device's name as `detail`.
+Wi-Fi is one row instead of two: its address, DNS and details (the `wlp3s0` tab of before) go under the list of networks,
+one after another with two Wi-Fi cards, and a link to a card (`if:wlp3s0`) opens it. A computer without one has the row
+last, where it says so. The VPNs' own interfaces and `lo` have no row.
 
 ### Sharing
 
 | Group | Rows (icon) |
 |---|---|
-| Remote desktop | Access (`remote`), Who can come in (`person`), Connection (`globe`), Connected now (`activity`) |
-| Terminal | Remote login (`terminal`), Administrator (`lock`) |
-| Files | Shared folders (`folder`), Passwords (`lock`) |
+| Remote desktop | Access (`remote`): the switch, the addresses, the fingerprint; Who can connect (`person`): accounts, addresses and blocks; Connection (`globe`); Connected now (`activity`, how many) |
+| Terminal | Remote login (`terminal`), Administrator (`lock`: root over SSH; only for an administrator, with SSH installed) |
+| Files | Shared folders (`folder`), Passwords (`lock`, once Samba is installed) |
+
+A green dot is on what is turned on. Turning folder sharing on asks for a folder and a password in turn: both rows are one
+component (`FolderSharingSection`, `view`), so going from one to the other loses nothing of what was being asked.
 
 ### Later, if the first ones work
 
@@ -244,7 +249,7 @@ the picture doesn't show that part. With two Wi-Fi cards there are two rows, wit
 | 1 | `SettingsMenu`, icon set, keyboard, narrow window, links `{ section, page }`, Hands' cases, the main column, the window's size | built |
 | 2 | Artificial intelligence: proves the "never" group | built |
 | 3 | Privacy: the page split in rows, `registerPrivacySection` | built |
-| 4 | Cloud, Network, Sharing | next, also for 0.8.10.6 |
+| 4 | Cloud, Network, Sharing | built |
 | 5 | Desktop & Dock, Android | later, if the first ones work |
 
 ## 5. What to keep in mind
@@ -261,10 +266,13 @@ the picture doesn't show that part. With two Wi-Fi cards there are two rows, wit
   1000 × 700, 880 × 600 and 600 × 900 and fails on a text squeezed, cut by the window or over another.
 - **Icons need `lord-media`.** While it starts, or if it fails, the row has an empty box of the same size: the name is
   always enough, and nothing moves when the icon arrives.
-- **Width.** A page that measures the window to choose two columns must measure its own space: the menu takes 248 px.
+- **Width.** A page that measures the window to choose two columns must measure its own space (`usePageWidth`,
+  `apps/settings/pagewidth.js`): the menu takes 248 px.
+- **What the menu shows is read every two seconds** in Network and Sharing, as their pages do, and only while they are shown.
 
 ## 6. Tests
 
 `settings_menu_test.mjs` (rows, icons, names in every language, links, search), `focus_model_test.mjs` (one Tab stop, the
 arrows), `hands_deny_test.mjs`, `hands_page_model_test.mjs`, `settings_search_test.mjs`, `privacy_model_test.mjs`, and
-three scenes in the real window: `settings_menus_scene`, `settings_hands_scene` and `settings_ai_scene`.
+the scenes in the real window: `settings_menus_scene`, `settings_hands_scene`, `settings_ai_scene`,
+`settings_fileshare_scene` and `settings_wifi_held_scene`.

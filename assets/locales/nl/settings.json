@@ -1506,7 +1506,5 @@
   "menu.service": "Dienst en rclone",
   "menu.forAll": "Voor alle",
   "menu.private": "Privénetwerken",
-  "menu.access": "Toegang",
-  "menu.people": "Wie er binnen mag",
-  "menu.now": "Nu verbonden"
+  "menu.access": "Toegang"
 }

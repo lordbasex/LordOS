@@ -15,7 +15,7 @@ const clean = (s) => String(s).replace(/\{[^}]*\}/g, ' ');
 export function sectionWords(id, tr) {
   const words = [tr(`settings.section.${id}`), tr(`settings.keywords.${id}`)];
   if (id === 'ai') for (const k of AI_NAMES) words.push(tr(k));
-  for (const r of menuRows(id)) words.push(tr(r.label));
+  for (const g of menuOf(id)?.groups || []) { if (g.title) words.push(tr(g.title)); for (const r of g.rows) words.push(tr(r.label)); }
   for (const k of SECTION_KEYS[id] || []) words.push(clean(tr(k)));
   return words.join(' ');
 }
@@ -24,8 +24,8 @@ export function sectionWords(id, tr) {
 export const rowWords = (section, id, tr) => [tr(menuRows(section).find((r) => r.id === id)?.label || ''), ...((ROW_KEYS[section] || {})[id] || []).map((k) => clean(tr(k)))].join(' ');
 
 // The place of a section that a query opens ("camera" → Privacy's "camera", "audit" → AI's "hands/audit"), or null: the
-// section as it opens on its own. In order: the section's own name; a row's name; the first row whose page shows the
-// words. Hands' rows ("never") only by their words, after every other row's: "alma" is the AI page's own. Hands' own name
+// section as it opens on its own. In order: the section's own name; a row's name; the name over a group, whose first row
+// opens ("remote desktop"); the first row whose page shows the words. Hands' rows ("never") only by their words, after every other row's: "alma" is the AI page's own. Hands' own name
 // is "hands", the page that fits now (handsnav.js), as its card in the overview opens.
 export function searchPlace(section, query, tr) {
   const m = menuOf(section), q = foldSearch(String(query || '').trim());
@@ -33,6 +33,7 @@ export function searchPlace(section, query, tr) {
   const rows = m.groups.flatMap((g) => g.rows.map((r) => ({ id: r.id, name: foldSearch(tr(r.label)), never: !!g.never })));
   const named = rows.find((r) => !r.never && r.name.includes(q));
   if (!named && section === 'ai' && foldSearch(tr('hands.name')).startsWith(q)) return 'hands';
-  const hit = named || rows.find((r) => foldSearch(rowWords(section, r.id, tr)).includes(q));
+  const over = named ? null : m.groups.find((g) => !g.never && g.title && g.rows.length && foldSearch(tr(g.title)).includes(q));
+  const hit = named || (over && over.rows[0]) || rows.find((r) => foldSearch(rowWords(section, r.id, tr)).includes(q));
   return hit && hit.id !== m.home ? hit.id : null;
 }

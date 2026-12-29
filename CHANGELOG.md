@@ -44,11 +44,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     camera's and the microphone's have an orange dot while something uses them. What each app is allowed and how it is saved are the same as before.
   - **Artificial intelligence** has Writing, Sentinela, what Alma can do, and Hands' pages, in one menu. Hands' rows stay out of an AI agent's reach, by mouse
     and by keyboard, whatever the window's width; it reads none of them.
+  - **Cloud** has a row per account, with its colour and its state, and three for all of them: On this computer, Speed and pauses, and Service and rclone. **Network** has
+    Wi-Fi with the network it is on, a row per cable or bridge, and VPN; Wi-Fi's own address and settings are under its networks. **Sharing** is split in Remote
+    desktop, Terminal and Files, with a green dot on what is turned on and how many are connected. The mouse's back button works in the three.
   - **The main column** has its icons in one colour and a name over each of its four groups. The icons are LordOS's own (`assets/symbols`, 67).
   - **With the keyboard:** Tab goes to the menu once, ↑ ↓ Home End move, Enter opens, and Escape in a page goes back to the menu. In a narrow window the menu
     is the section's first page, with "‹" to go back to it. The mouse's back button goes through the rows visited.
   - **Notices, buttons and Settings' search open the exact row:** "Blocklists…" in the menu bar opens Privacy › Blocklists, and searching for "camera" opens Privacy
-    › Camera.
+    › Camera. "Folder sharing is paused" opens Sharing › Shared folders, a blocked address, Who can connect, and the Control Center's network, its own row.
   - **Settings opens at 1000 × 700** when the display has room (it was 880 × 600). A size that the person left is kept.
 
 ### Fixed

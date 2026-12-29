@@ -1495,7 +1495,5 @@
   "menu.service": "서비스 및 rclone",
   "menu.forAll": "모두에 적용",
   "menu.private": "사설 네트워크",
-  "menu.access": "접근",
-  "menu.people": "들어올 수 있는 사람",
-  "menu.now": "현재 연결됨"
+  "menu.access": "접근"
 }

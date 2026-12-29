@@ -1495,7 +1495,5 @@
   "menu.service": "サービスと rclone",
   "menu.forAll": "すべて共通",
   "menu.private": "プライベートネットワーク",
-  "menu.access": "アクセス",
-  "menu.people": "入れる人",
-  "menu.now": "現在接続中"
+  "menu.access": "アクセス"
 }

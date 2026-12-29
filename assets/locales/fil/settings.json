@@ -1506,7 +1506,5 @@
   "menu.service": "Serbisyo at rclone",
   "menu.forAll": "Para sa lahat",
   "menu.private": "Mga pribadong network",
-  "menu.access": "Access",
-  "menu.people": "Sino ang puwedeng pumasok",
-  "menu.now": "Nakakonekta ngayon"
+  "menu.access": "Access"
 }

@@ -1506,7 +1506,5 @@
   "menu.service": "Hizmet ve rclone",
   "menu.forAll": "Hepsi için",
   "menu.private": "Özel ağlar",
-  "menu.access": "Erişim",
-  "menu.people": "Kimler girebilir",
-  "menu.now": "Şu anda bağlı"
+  "menu.access": "Erişim"
 }

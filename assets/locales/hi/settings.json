@@ -1506,7 +1506,5 @@
   "menu.service": "सेवा और rclone",
   "menu.forAll": "सभी के लिए",
   "menu.private": "निजी नेटवर्क",
-  "menu.access": "पहुँच",
-  "menu.people": "कौन अंदर आ सकता है",
-  "menu.now": "अभी कनेक्टेड"
+  "menu.access": "पहुँच"
 }

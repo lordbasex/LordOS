@@ -1506,7 +1506,5 @@
   "menu.service": "Palvelu ja rclone",
   "menu.forAll": "Kaikille",
   "menu.private": "Yksityiset verkot",
-  "menu.access": "Pääsy",
-  "menu.people": "Kuka pääsee sisään",
-  "menu.now": "Nyt yhteydessä"
+  "menu.access": "Pääsy"
 }

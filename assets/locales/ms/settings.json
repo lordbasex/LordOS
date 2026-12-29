@@ -1495,7 +1495,5 @@
   "menu.service": "Perkhidmatan dan rclone",
   "menu.forAll": "Untuk semua",
   "menu.private": "Rangkaian peribadi",
-  "menu.access": "Akses",
-  "menu.people": "Siapa boleh masuk",
-  "menu.now": "Bersambung sekarang"
+  "menu.access": "Akses"
 }

@@ -79,7 +79,7 @@ lord.admin = { available: () => true, request: (action, arg) => { calls.admin.pu
 }, 0); else if (action === 'net-vpn-config') setTimeout(() => { globalThis.__lordAdmin(id, 'LOG', JSON.stringify({ name: 'viejo', type: 'pptp', values: { server: 'pptp.example', user: 'ana' }, secrets: ['password'] })); globalThis.__lordAdmin(id, 'OK', ''); }, 0);
   else okLater(id, action === 'share-mount' ? '/media/ana/Fotos' : 'ok'); return id; } };
 lord.net = {
-  interfaces: () => [{ name: 'wlan0', type: 'wifi', addresses: [], up: true }], routes: () => [], dns: () => ({ servers: [] }), wifiKnown: () => [],
+  interfaces: () => [{ name: 'wlan0', type: 'wifi', addresses: [], up: true }], routes: () => [], dns: () => ({ servers: [] }), config: () => null, wifiKnown: () => [],
   vpnList: () => [{ name: 'oficina', type: 'openvpn', needsAuth: true, server: 'vpn.example' }, { name: 'viejo', type: 'pptp', server: 'pptp.example', user: 'ana' }],
   vpnTypes: () => [{ type: 'pptp', available: true }],
   // as ui/js_net.c: the request is built in lord-server from the lines and the fields' handles; JavaScript gets its id
@@ -121,7 +121,7 @@ function Stage() {
   rerender = () => bump((n) => n + 1);
   const v = stage.view;
   return h(rt.View, { lordWin: 'demo', style: { width: 900, height: 800 } },
-    v === 'wifi' ? h(NetworkSettings, { page: 'wifi' }) : v === 'vpn' ? h(NetworkSettings, { key: 'vpn', page: 'vpn' }) : v === 'share' ? h(ConnectSheet, { ask: { kind: 'smb', addr: '192.168.1.20', host: 'NAS', share: '' }, onClose: () => {}, onMounted: (at) => { stage.mounted = at; } })
+    v === 'wifi' ? h(NetworkSettings, { row: 'wifi' }) : v === 'vpn' ? h(NetworkSettings, { key: 'vpn', row: 'vpn' }) : v === 'share' ? h(ConnectSheet, { ask: { kind: 'smb', addr: '192.168.1.20', host: 'NAS', share: '' }, onClose: () => {}, onMounted: (at) => { stage.mounted = at; } })
       : v === 'stream' ? h(StreamsView, {}) : null);
 }
 const show = async (v) => { stage.view = v; rerender(); await flush(); await wait(40); await flush(); };

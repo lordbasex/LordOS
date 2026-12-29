@@ -1506,7 +1506,5 @@
   "menu.service": "Szolgáltatás és rclone",
   "menu.forAll": "Mindegyikhez",
   "menu.private": "Magánhálózatok",
-  "menu.access": "Hozzáférés",
-  "menu.people": "Ki léphet be",
-  "menu.now": "Most csatlakozik"
+  "menu.access": "Hozzáférés"
 }

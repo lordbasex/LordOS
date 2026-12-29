@@ -77,9 +77,17 @@ const { PRIVACY_ROWS } = await import(path.join(dir, 'privacymodel.js'));
 const ai = { writing: 'WritingPage', sentinela: 'SentinelaSettings', voice: 'VoicePage', 'hands/claude': 'HandsClaude', 'hands/alma': 'HandsAlma', 'hands/other': 'HandsOther',
   'hands/installed': 'HandsInstalled', 'hands/available': 'HandsAvailable', 'hands/settings': 'HandsGeneral', 'hands/audit': 'HandsAudit' };
 const slots = { network: ['FirewallPrivacy'], rules: ['FirewallRulesPrivacy'], blocklists: ['BlocklistsPrivacy'], activity: ['MonitorPrivacy'], history: ['HistorySection'] };
+const cloud = { overview: 'Overview', computer: 'HereAll', speed: 'SpeedAll', service: 'ServiceAll' };
+const network = { wifi: ['WifiPage', 'InterfacePage'], vpn: ['VpnPage'] };
+// what Sharing's page draws itself for a row, by its key: SharingSettings has the four of the remote desktop in one
+const sharing = { access: [[], ['remote', 'remoteToggle', 'openFrom', 'fingerprint']], people: [['AccessSection'], ['who', 'allUsers', 'onlyGroup']], connection: [['ConnectionSection'], []],
+  now: [[], ['connected', 'nobody', 'disconnect', 'thisSession', 'ownSession']], login: [['SshSection'], []], root: [['RootSshSection'], []], folders: [['FolderSharingSection'], []], passwords: [['PasswordForm'], ['fs.passwords', 'fs.passwordSet', 'fs.passwordUnset']] };
 const ROWS = {
   ai: (id) => (id === 'overview' ? [['AISettings'], []] : ai[id] ? [[ai[id]], []] : [[], [`settings.aiStore.tech.${id}`]]),
   privacy: (id) => { const r = PRIVACY_ROWS[id]; return [slots[id] || [], [...r.perms, ...(r.share ? [r.share] : [])].flatMap((p) => [`privacy.perm.${p}`, `privacy.permHint.${p}`])]; },
+  cloud: (id) => [[cloud[id]], []],
+  network: (id) => [network[id], []],
+  sharing: (id) => [sharing[id][0], sharing[id][1].map((k) => `settings.sharing.${k}`)],
 };
 const short = (k) => typeof english[k] === 'string' && english[k].length <= MAX_TEXT;
 const rowKeys = {};

@@ -50,7 +50,7 @@
     await sleep(2500);
     const home = lord.fs.home();
     try { lord.fs.mkdir(`${home}/Photos`); } catch (e) { /* there */ }
-    sdk.wm.open('settings', { args: { section: 'sharing' } });
+    sdk.wm.open('settings', { args: { section: 'sharing', page: 'folders' } });
     await sleep(2500);
     const w = (sdk.windows.get() || []).find((x) => x.app === 'settings');
     if (w) { sdk.wm.resize(w.id, 1000, 3200); sdk.wm.center(w.id); }
@@ -67,7 +67,7 @@
     P.root.shares = [{ name: 'Photos', owner: 'demo', mine: true, access: 'rw', guests: false, state: 'ok', path: `${home}/Photos`, people: { bob: 'ro' } }];
     sdk.wm.close(w.id);
     await sleep(700);
-    sdk.wm.open('settings', { args: { section: 'sharing' } });
+    sdk.wm.open('settings', { args: { section: 'sharing', page: 'folders' } });
     await sleep(2000);
     const w2 = (sdk.windows.get() || []).filter((x) => x.app === 'settings').pop();
     if (w2) { sdk.wm.resize(w2.id, 1000, 3200); sdk.wm.center(w2.id); }
@@ -85,8 +85,15 @@
     await sleep(3200);
     step('with everything there it goes on', P.asked.includes('fileshare-set on') && P.root.on);
     step('the folder and who may do what', has('~/Photos') && has(T('readWrite')));
-    step('who has a password and who has not', shown(T('passwordSet')) && shown(T('passwordUnset')));
     step('who is connected', shown('192.168.1.34'));
+    // the passwords are another row of the menu
+    click(sdk.t('machines.cfg.sec.secrets'));
+    await sleep(700);
+    step('who has a password and who has not', shown(T('passwordSet')) && shown(T('passwordUnset')) && !has('~/Photos'));
+    await shot('passwords');
+    click(T('folders'), 0);
+    await sleep(700);
+    step('and back: the folder', has('~/Photos'));
     await shot('on');
     step('Change opens the folder\'s form', click(T('change')));
     await sleep(700);

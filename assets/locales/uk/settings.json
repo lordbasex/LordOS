@@ -1517,7 +1517,5 @@
   "menu.service": "Служба і rclone",
   "menu.forAll": "Для всіх",
   "menu.private": "Приватні мережі",
-  "menu.access": "Доступ",
-  "menu.people": "Хто може увійти",
-  "menu.now": "Під’єднані зараз"
+  "menu.access": "Доступ"
 }

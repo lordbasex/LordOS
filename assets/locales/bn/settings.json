@@ -1506,7 +1506,5 @@
   "menu.service": "সার্ভিস ও rclone",
   "menu.forAll": "সবার জন্য",
   "menu.private": "ব্যক্তিগত নেটওয়ার্ক",
-  "menu.access": "অ্যাক্সেস",
-  "menu.people": "কে ঢুকতে পারে",
-  "menu.now": "এখন সংযুক্ত"
+  "menu.access": "অ্যাক্সেস"
 }

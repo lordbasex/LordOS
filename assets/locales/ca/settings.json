@@ -1506,7 +1506,5 @@
   "menu.service": "Servei i rclone",
   "menu.forAll": "Per a tots",
   "menu.private": "Xarxes privades",
-  "menu.access": "Accés",
-  "menu.people": "Qui hi pot entrar",
-  "menu.now": "Connectats ara"
+  "menu.access": "Accés"
 }

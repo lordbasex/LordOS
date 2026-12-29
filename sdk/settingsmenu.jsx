@@ -63,7 +63,7 @@ function MenuRow({ row: r, selected, list, stop, nodes, onPick, onKey }) {
       {selected && ind ? <View style={{ position: 'absolute', insetInlineStart: 0, top: 8, width: 3, height: 12, borderRadius: 2, backgroundColor: t.accent }} /> : null}
       <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>{r.badge || <SymbolIcon name={r.icon} color={filled ? '#ffffff' : t.accent} />}</View>
       <Text style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: selected && ind ? 600 : 500, color: filled ? '#fff' : t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{r.label}</Text>
-      {r.detail != null && r.detail !== '' ? <Text style={{ fontSize: 11, color: filled ? 'rgba(255,255,255,0.8)' : t.textDim, whiteSpace: 'nowrap' }}>{r.detail}</Text> : null}
+      {r.detail != null && r.detail !== '' ? <Text style={{ fontSize: 11, maxWidth: '50%', color: filled ? 'rgba(255,255,255,0.8)' : t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.detail}</Text> : null}
       {r.dot ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: r.dot, border: filled ? '1px solid #ffffff' : undefined }} /> : null}
       {list ? <Text style={{ fontSize: 15, color: t.textDim }}>{direction() === 'rtl' ? '‹' : '›'}</Text> : null}
     </View>

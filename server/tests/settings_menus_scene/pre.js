@@ -33,7 +33,7 @@
   const GB = 1e9, H = lord.fs.home();
   const acc = (id, name, kind, total, used, o = {}) => ({ id, name, kind, mount: `${H}/Cloud/${name}`, mounted: true, state: 'ok', about: { total: total * GB, used: used * GB, free: (total - used) * GB }, kept: [], links: [], cacheBytes: 1.2 * GB, keptBytes: 0.4 * GB, options: {}, ...o });
   const st = { available: true, service: { running: true, version: 'v1.60.1', uptimeS: 7200, rssKb: 61000, restarts: 0 }, options: { bwUp: 2048, bwDown: 0, pauseOnBattery: true, pauseOnMetered: true, autoFree: true, freeBelowGb: 10 }, signin: null, recent: [],
-    accounts: [acc('a1', 'Personal', 'drive', 200, 74), acc('a2', 'Trabajo', 'onedrive', 1000, 312), acc('a3', 'Fotos', 's3', 500, 188), acc('a4', 'Servidor de casa', 'webdav', 2000, 640, { disabled: true, state: 'off' })] };
+    accounts: [acc('c00000001', 'Personal', 'drive', 200, 74), acc('c00000002', 'Trabajo', 'onedrive', 1000, 312), acc('c00000003', 'Fotos', 's3', 500, 188), acc('c00000004', 'Servidor de casa', 'webdav', 2000, 640, { disabled: true, state: 'off' })] };
   lord.cloud = { available: () => true, state: () => copy(st), websiteUrl: () => null, links: () => [], status: () => ({}), logName: () => '', setOptions: () => {}, browse: () => {}, refreshAbout: () => {}, retry: () => {}, free: () => ({ freed: 0, skipped: [] }), setAccountOptions: () => {},
     providers: () => [['drive', 'Google Drive'], ['onedrive', 'Microsoft OneDrive'], ['s3', 'Amazon S3'], ['webdav', 'WebDAV']].map(([kind, label]) => ({ kind, label, description: '', group: 'oauth', verified: true, fields: [] })) };
   const h = lord.hands;
@@ -48,5 +48,13 @@
   if (lord.perms) lord.perms.list = () => [['camera', 'camera', 'allow'], ['machines', 'microphone', 'allow'], ['player', 'files', 'allow'],
     ['flatpak:org.example.Viewer', 'shortcuts', 'allow'], ['program:/usr/bin/example-editor', 'idle', 'deny']].map(([app, perm, state]) => ({ app, perm, state, when: 1 }));
   if (lord.share) lord.share.grants = () => [{ id: 'com.example.viewer', perm: 'screen-share', state: 'allow', exe: '/usr/bin/example-viewer' }];
+  // a remote desktop that is on with one tablet, remote sign-in, and one shared folder
+  lord.remote = { status: () => ({ installed: true, fingerprint: '02:AB:4F:19:77:C0:5D:E2:02:AB:4F:19:77:C0:5D:E2:02:AB:4F:19:77:C0:5D:E2:02:AB:4F:19:77:C0:5D:E2', config: 'port=5673\nallow=all\nnet=lan\nstun=stun.example.org:3478\n',
+    status: JSON.stringify({ running: true, port: 5673, allow: 'all', net: 'lan', clients: [{ pid: 4242, user: 'alex', ip: '192.0.2.31', since: Math.floor(Date.now() / 1000) - 900 }], sessions: [], monitor: '', blocked: [{ cidr: '203.0.113.7/32', until: Math.floor(Date.now() / 1000) + 600 }], allowed: ['192.0.2.0/24'] }) }), setIce: () => 0 };
+  lord.ssh = { status: () => ({ installed: true, enabled: true, running: true, allow: 'admins', fingerprint: 'SHA256:0000000000000000000000000000000000000000000' }) };
+  lord.sshroot = { ...(lord.sshroot || {}), set: () => 0, key: () => 0, password: () => 0 };
+  lord.fileshare = { status: () => ({ installed: true, on: true, listening: true, clients: ['192.0.2.34'] }), setPassword: () => 0 };
+  const share = [`fileshare ${JSON.stringify({ installed: true, on: true, active: true, broken: false, devices: 'recent', passwords: ['alex'] })}`, `share ${JSON.stringify({ name: 'Fotos', owner: 'alex', mine: true, access: 'rw', guests: false, state: 'ok', path: `${H}/Fotos`, people: {} })}`];
+  { const real = lord.admin.request; lord.admin.request = (action, ...a) => { const id = real(action, ...a); if (action === 'fileshare-status') for (const l of share) setTimeout(() => globalThis.__lordAdmin(id, 'LOG', l), 40); return id; }; }
   globalThis.__appScene = { texts, parent, deny };
 })();

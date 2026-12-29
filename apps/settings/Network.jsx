@@ -1,7 +1,7 @@
 // Settings → Network: interfaces, Wi-Fi and VPN (our own WireGuard, OpenVPN). Reads the state without root
 // (lord.net, netlink) and makes changes through the administration helper (net-* actions). See docs/NETWORK.md.
 import {
-  View, Text, useTheme, useLocale, Button, Toggle, Segmented, TextInput, PasswordField, usePassword,
+  View, Text, useTheme, useLocale, formatNumber, Button, Toggle, Segmented, TextInput, PasswordField, usePassword,
   admin, fs, formatBytes, keyring, AutofillButton, spacing, typeScale, errorText, statusText,
   ToolbarButton, MenuButton, openUrl, FilePicker, WindowSheet, SignalGlyph, wifiBars, netModel,
 } from '@lordos/sdk';
@@ -101,7 +101,8 @@ const dotColor = (i) => (!i.up ? tint.off : i.addresses.some((a) => a.scope === 
 
 // ---- one interface ----
 
-function InterfacePage({ name, net }) {
+// under: below the Wi-Fi networks, whose page already offers the hand-over of a card that the system holds
+function InterfacePage({ name, net, under = false }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const i = net.ifs.find((x) => x.name === name);
@@ -143,7 +144,7 @@ function InterfacePage({ name, net }) {
         {i.mac && i.type !== 'wireguard' && <ValueRow label="MAC" value={i.mac} />}
         <ValueRow label={tr('network.traffic')} value={tr('network.trafficValue', { rx: formatBytes(i.rxBytes), tx: formatBytes(i.txBytes) })} />
       </Section>
-      {sys ? (
+      {sys && under ? null : sys ? (
         <Section title={tr('network.config')} footer={tr(`network.${managedHint(i)}`, { manager: managerName(i), name })}>
           {isAdmin && <SettingRow label={tr('network.manage')}><Button small final label={tr('network.manage')} onClick={() => run(setMsg, 'net-manage', name, tr('network.managedNow'))} /></SettingRow>}
         </Section>
@@ -813,36 +814,35 @@ function VpnPage({ net }) {
 
 // ---- Settings section ----
 
-// At the top, a row with the connections, Wi-Fi and VPN; below, the one chosen.
-let lastPage = null;
-export function NetworkSettings({ page: initial }) {
-  const t = useTheme();
+// ---- the rows of its menu (menus.jsx) ----
+
+export const isWifiCard = (place) => typeof place === 'string' && place.startsWith('if:') && has() && lord.net.interfaces().some((i) => `if:${i.name}` === place && i.type === 'wifi');
+
+// Wi-Fi with the network it is on; each other connection with its state, or its kind when it isn't a cable (a bridge that
+// a program made); VPN with how many there are. Wi-Fi goes after the cables in a computer without a card for it.
+export function netRows(g, tr) {
+  if (!has()) return g.rows.map((r) => ({ id: r.id, icon: r.icon, label: tr(r.label) }));
+  if (g.id !== 'connections') return g.rows.map((r) => { const n = lord.net.vpnList().length; return { id: r.id, icon: r.icon, label: tr(r.label), detail: n ? formatNumber(n, 0) : null }; });
+  const ifs = lord.net.interfaces(), radios = ifs.filter((i) => i.type === 'wifi');
+  const best = radios.find((i) => dotColor(i) === tint.ok) || radios[0];
+  const wifi = g.rows.map((r) => ({ id: r.id, icon: r.icon, label: tr(r.label), detail: best ? best.ssid || null : null, dot: best ? dotColor(best) : undefined, say: best ? statusOf(best, tr) : undefined }));
+  const wired = ifs.filter((i) => !isVpnIf(i) && i.type !== 'loopback' && i.type !== 'wifi').sort((a, b) => (a.type !== 'ethernet') - (b.type !== 'ethernet'))
+    .map((i) => ({ id: `if:${i.name}`, icon: i.type === 'ethernet' ? 'ethernet' : 'share', label: i.name, detail: i.type !== 'ethernet' ? typeLabel(i.type, tr) : dotColor(i) === tint.ok ? null : statusOf(i, tr), dot: dotColor(i), say: statusOf(i, tr) }));
+  return radios.length ? [...wifi, ...wired] : [...wired, ...wifi];
+}
+
+// row: the menu's (menumodel.js MENUS.network): "wifi", "vpn" or "if:<name>"
+export function NetworkSettings({ row = 'wifi' }) {
   const { t: tr } = useLocale();
   const net = useNet();
-  const shown = net.ifs.filter((i) => !isVpnIf(i) && i.type !== 'loopback');
-  const [page, setPageState] = useState(initial || lastPage || (shown[0] ? `if:${shown[0].name}` : 'wifi'));
-  const setPage = (p) => { lastPage = p; setPageState(p); };
-  useEffect(() => { if (initial) setPage(initial); }, [initial]);
   if (!has()) return <Stack><Note tone="warn">{tr('network.unavailable')}</Note></Stack>;
-  const tabs = [...shown.map((i) => [`if:${i.name}`, i.name, dotColor(i)]), ['wifi', 'Wi-Fi'], ['vpn', 'VPN']];
-  const raised = t.mode === 'dark' ? 'rgba(255,255,255,0.18)' : '#ffffff';
+  if (row === 'vpn') return <VpnPage net={net} />;
+  if (row !== 'wifi') return <InterfacePage name={row.slice(3)} net={net} />;
+  // the networks, and under them the card's own addresses, traffic and configuration
   return (
     <View style={{ gap: spacing.xl }}>
-      {/* the connections, Wi-Fi and VPN as a neutral segmented control (the open one raised) */}
-      <View style={{ alignItems: 'center' }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', padding: 2, gap: 2, borderRadius: 8, backgroundColor: t.control }}>
-          {tabs.map(([id, label, dot]) => (
-            <View key={id} onClick={() => setPage(id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 24,
-              borderRadius: 6, backgroundColor: page === id ? raised : 'transparent', boxShadow: page === id ? '0 1px 2px rgba(0,0,0,0.18)' : 'none' }}>
-              {dot && <StatusDot color={dot} size={7} />}
-              <Text style={{ fontSize: typeScale.callout, fontWeight: page === id ? 600 : 500, color: t.text }}>{label}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-      {page.startsWith('if:') && <InterfacePage name={page.slice(3)} net={net} />}
-      {page === 'wifi' && <WifiPage net={net} />}
-      {page === 'vpn' && <VpnPage net={net} />}
+      <WifiPage net={net} />
+      {net.ifs.filter((i) => i.type === 'wifi').map((i) => <InterfacePage key={i.name} name={i.name} net={net} under />)}
     </View>
   );
 }

@@ -51,6 +51,7 @@ import { AndroidSettings } from './Android.jsx';
 import { FirmwareSettings } from './Firmware.jsx';
 import { GpusSettings, anyGpus } from './Gpus.jsx';
 import { Stack, Section, SettingRow, ValueRow, Badge, Note, Message, Actions, PopUp, popUpShown } from './ui.jsx';
+import { SIDE_AT, SIDE_W } from './pagewidth.js';
 import { foldSearch, sectionWords, searchPlace } from './searchmodel.js';
 import { sectionIcon, linkPlace, visitOf } from './menumodel.js';
 import { useSectionMenu, menuLast, sectionHome } from './menus.jsx';
@@ -688,8 +689,7 @@ let lastNonce = null;
 // the theme's page of categories (home skin) shown or left in which window, kept across that remount too (a window
 // opened again starts as before)
 let lastHome = { win: null, at: true };
-// a small window (a Workspaces tile): below SIDE_AT the sections hide behind a button in the title bar
-const SIDE_AT = 700;
+// a small window (a Workspaces tile): below SIDE_AT (pagewidth.js) the sections hide behind a button in the title bar
 
 // Other apps open a section: wm.open('settings', { args: { section: 'network', page: 'vpn' } }).
 export default function Settings() {
@@ -786,7 +786,7 @@ export default function Settings() {
     users: () => setSection('users'),
   }) : null;
   const sidebar = (
-      <View style={{ width: 220, flex: side.narrow ? 1 : undefined, backgroundColor: t.sidebarBg, paddingTop: spacing.m }}>
+      <View style={{ width: SIDE_W, flex: side.narrow ? 1 : undefined, backgroundColor: t.sidebarBg, paddingTop: spacing.m }}>
         <Hairline edge="end" />
         <View style={{ paddingHorizontal: 10, gap: spacing.s }}>
           <SearchField value={query} onChange={setQuery} placeholder={tr('settings.search')}
@@ -818,7 +818,7 @@ export default function Settings() {
           {menu && !menuColumn && !menuFirst ? <SettingsMenuBack never={rowNever} label={tr('settings.menu.back')} onClick={() => subPage.set(null)} /> : null}
           <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.title, fontWeight: 600, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>
             {menu && !menuFirst && row !== sectionHome(section) ? `${tr(`settings.section.${section}`)} · ${menu.label(row)}` : tr(`settings.section.${section}`)}</Text>
-          {section === 'cloud' ? <CloudHeaderAction /> : null}
+          {section === 'cloud' && (menuFirst || row === 'overview') ? <CloudHeaderAction /> : null}
         </View>
         <ScrollView resetKey={placeOf(section, menuFirst ? null : row || sub)} style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: pad, paddingTop: side.narrow ? spacing.l : spacing.xl, alignItems: 'center' }}>
@@ -829,7 +829,7 @@ export default function Settings() {
                   {section === 'privacy' ? <Note>{tr('privacy.intro')}</Note> : null}
                   <SettingsMenuPage key={section} groups={menu.groups} page={null} onPick={setRow} menuRef={menuKeys} />
                 </View>
-              ) : <Body row={menu ? row : undefined} page={section === 'network' || section === 'cloud' || section === 'ai' ? args?.page : undefined}
+              ) : <Body row={menu ? row : undefined} page={section === 'cloud' || section === 'ai' ? args?.page : undefined}
                 sheet={section === 'cloud' ? args?.sheet : undefined} nonce={section === 'cloud' ? args?.nonce : undefined}
                 alert={section === 'ai' ? args?.alert : undefined} />}
             </DenyView>
@@ -838,7 +838,7 @@ export default function Settings() {
         {/* Appearance: the picked style and its Apply stay in view under the page, however far down it is scrolled */}
         {section === 'appearance' ? <AppearanceBar /> : null}
       </DenyView>)}
-      {side.narrow && side.shown ? <SidebarOverlay width={220} onClose={side.close}>{sidebar}</SidebarOverlay> : null}
+      {side.narrow && side.shown ? <SidebarOverlay width={SIDE_W} onClose={side.close}>{sidebar}</SidebarOverlay> : null}
       {/* Cloud's sheets: inside this window, over its content, never in the shell's modal layer (docs/CLOUD.md 18.2) */}
       {section === 'cloud' ? <CloudSheets handsDeny={denied} /> : null}
     </View>

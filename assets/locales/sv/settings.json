@@ -1506,7 +1506,5 @@
   "menu.service": "Tjänst och rclone",
   "menu.forAll": "För alla",
   "menu.private": "Privata nätverk",
-  "menu.access": "Åtkomst",
-  "menu.people": "Vem som får komma in",
-  "menu.now": "Anslutna nu"
+  "menu.access": "Åtkomst"
 }

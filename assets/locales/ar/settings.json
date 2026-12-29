@@ -1550,7 +1550,5 @@
   "menu.service": "الخدمة و rclone",
   "menu.forAll": "للجميع",
   "menu.private": "الشبكات الخاصة",
-  "menu.access": "الوصول",
-  "menu.people": "من يمكنه الدخول",
-  "menu.now": "المتصلون الآن"
+  "menu.access": "الوصول"
 }

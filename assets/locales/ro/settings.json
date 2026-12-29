@@ -1517,7 +1517,5 @@
   "menu.service": "Serviciu și rclone",
   "menu.forAll": "Pentru toate",
   "menu.private": "Rețele private",
-  "menu.access": "Acces",
-  "menu.people": "Cine poate intra",
-  "menu.now": "Conectați acum"
+  "menu.access": "Acces"
 }

@@ -1517,7 +1517,5 @@
   "menu.service": "Paslauga ir rclone",
   "menu.forAll": "Visoms",
   "menu.private": "Privatūs tinklai",
-  "menu.access": "Prieiga",
-  "menu.people": "Kas gali įeiti",
-  "menu.now": "Dabar prisijungę"
+  "menu.access": "Prieiga"
 }

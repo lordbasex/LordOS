@@ -1506,7 +1506,5 @@
   "menu.service": "Услуга и rclone",
   "menu.forAll": "За всички",
   "menu.private": "Частни мрежи",
-  "menu.access": "Достъп",
-  "menu.people": "Кой може да влиза",
-  "menu.now": "Свързани сега"
+  "menu.access": "Достъп"
 }

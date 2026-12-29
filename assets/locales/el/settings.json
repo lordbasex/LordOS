@@ -1506,7 +1506,5 @@
   "menu.service": "Υπηρεσία και rclone",
   "menu.forAll": "Για όλους",
   "menu.private": "Ιδιωτικά δίκτυα",
-  "menu.access": "Πρόσβαση",
-  "menu.people": "Ποιος μπορεί να μπει",
-  "menu.now": "Συνδεδεμένοι τώρα"
+  "menu.access": "Πρόσβαση"
 }

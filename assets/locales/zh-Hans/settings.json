@@ -1495,7 +1495,5 @@
   "menu.service": "服务和 rclone",
   "menu.forAll": "适用于全部",
   "menu.private": "专用网络",
-  "menu.access": "访问",
-  "menu.people": "谁可以进入",
-  "menu.now": "当前已连接"
+  "menu.access": "访问"
 }

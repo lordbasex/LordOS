@@ -35,7 +35,7 @@ for (const [section, m] of Object.entries(MENUS)) {
   ok(`${section} is a section`, sections.includes(section));
   ok(`${section}: a row's id is a place of its own`, rows.every((r) => /^[a-z]+(\/[a-z]+)?$/.test(r.id)) && new Set(rows.map((r) => r.id)).size === rows.length);
   ok(`${section}: its home is one of its rows`, !m.home || rows.some((r) => r.id === m.home));
-  ok(`${section}: only a group with no name has one row and no title`, m.groups.every((g) => g.title || g.rows.length === 1));
+  ok(`${section}: only an overview has no name over it`, m.groups.every((g) => g.title || (g.rows.length === 1 && g.rows[0].id === m.home)));
   for (const r of rows) ok(`${section}/${r.id}: the icon ${r.icon}`, icon(r.icon));
   eq(`${section}: the search knows every row`, Object.keys(ROW_KEYS[section] || {}), rows.map((r) => r.id));
   ok(`${section}: what a row is found by, the section is found by`, Object.values(ROW_KEYS[section]).flat().every((k) => SECTION_KEYS[section].includes(k)));
@@ -63,6 +63,7 @@ ok('a row is asked for by its own name only', privacyRow('constructor') === null
   const drv = read('server/tests/settings_menus_scene/driver.js');
   const pairs = (name) => [...new RegExp(`const ${name} = (\\[\\[.*\\]\\]);`).exec(drv)[1].matchAll(/\['([a-z/]+)', '([^']+)'\]/g)].map((m) => [m[1], m[2]]);
   eq('the scene has AI\'s rows', [...pairs('AI'), ...pairs('HANDS')], menuRows('ai').map((r) => [r.id, r.label]));
+  for (const [s, name] of [['cloud', 'CLOUD'], ['network', 'NET'], ['sharing', 'SHARE']]) eq(`the scene has the rows of ${s}`, pairs(name), menuRows(s).map((r) => [r.id, r.label]));
   eq('the scene has Privacy\'s rows', pairs('PRIV'), menuRows('privacy').filter((r) => r.id !== 'vr').map((r) => [r.id, r.label]));
 }
 
@@ -75,6 +76,8 @@ eq('no place: the row used last, only where there is no overview', [rowOf('ai', 
 eq('a row that isn\'t there now', [rowOf('privacy', without('privacy', 'vr'), 'vr'), rowOf('privacy', without('privacy', 'vr'), 'nope', 'vr'), rowOf('privacy', [], 'camera')], ['screen', 'screen', null]);
 ok('Hands\' rows are never an agent\'s, the others are not marked', HANDS_PAGES.every((p) => rowNever(all('ai'), `hands/${p}`)) && !rowNever(all('ai'), 'voice') && !rowNever(all('ai'), null));
 eq('a link\'s page', [linkPlace('privacy', 'camera'), linkPlace('ai', 'hands'), linkPlace('ai', 'hands/alma'), linkPlace('ai', 'img')], ['camera', 'hands', 'hands/alma', 'img']);
+eq('the person\'s own: an account, an interface', [linkPlace('cloud', 'c0a1b2c3d'), linkPlace('network', 'if:enp5s0'), linkPlace('network', 'if:wlan0.100'), linkPlace('network', 'vpn')], ['c0a1b2c3d', 'if:enp5s0', 'if:wlan0.100', 'vpn']);
+eq('… and what isn\'t', [linkPlace('cloud', 'c0a1b2c'), linkPlace('cloud', 'if:enp5s0'), linkPlace('network', 'if:'), linkPlace('network', 'if:a/b'), linkPlace('network', 'if:sixteen-letters!'), linkPlace('sharing', 'c0a1b2c3d')], [null, null, null, null, null, null]);
 eq('a page that isn\'t one', [linkPlace('privacy', 'hands'), linkPlace('privacy', '../x'), linkPlace('ai', 'constructor'), linkPlace('ai', ['voice']), linkPlace('ai', undefined), linkPlace('sound', 'camera'), linkPlace('__proto__', 'x')], [null, null, null, null, null, null, null]);
 ok('a section without a menu', !hasMenu('sound') && !hasMenu('constructor') && menuRows('sound').length === 0);
 eq('one visit for a section and the row it opens on', [visitOf('ai', true, 'overview', null), visitOf('ai', true, 'overview', 'overview'), visitOf('privacy', true, 'screen', null), visitOf('privacy', true, 'screen', 'screen')], [null, null, 'screen', 'screen']);
@@ -101,7 +104,20 @@ const WANT = {
     'sdk/sentinela.js': ["'sentinela'", "'sentinela'"],
   },
 };
-const got = { privacy: {}, ai: {} };
+Object.assign(WANT, {
+  cloud: {
+    'apps/files/index.jsx': ['p.id', 'waitAcc.id', 'it.id', 'it.id'],     // an account's id
+    'sdk/cloudstatus.jsx': ['page'],
+  },
+  network: {
+    'apps/passwords/Detail.jsx': ["'vpn'"],
+    'sdk/deskwidgets.jsx': ["'vpn'"],
+    'themes/default/components/ControlCenter.jsx': ['main ? `if:${main.name}` : undefined', "'vpn'"],
+    'themes/cube/components/ControlCenter.jsx': ['main ? `if:${main.name}` : undefined', "'vpn'"],
+  },
+  sharing: { 'sdk/fileshare.js': ["'folders'"], 'sdk/remote.js': ["'people'"] },
+});
+const got = { privacy: {}, ai: {}, cloud: {}, network: {}, sharing: {} };
 const walk = (d) => { for (const e of fs.readdirSync(path.join(root, d), { withFileTypes: true })) {
   const p = `${d}/${e.name}`;
   if (e.isDirectory()) { if (e.name !== 'node_modules' && p !== 'apps/settings') walk(p); continue; }
@@ -112,7 +128,7 @@ const walk = (d) => { for (const e of fs.readdirSync(path.join(root, d), { withF
     const id = sec && /^'([a-z]+)'$/.exec(sec[1])?.[1];
     if (id) ok(`${p}: "${id}" is a section`, sections.includes(id) || id === 'themes');
     if (!hasMenu(id)) continue;
-    const pg = /\bpage: ((?:'[^']*'|[^,'])+?)(?:, (?:nonce|alert)\b|\s*$)/.exec(m[1]);
+    const pg = /\bpage: ((?:'[^']*'|[^,'])+?)(?:, (?:nonce|alert|sheet)\b|\s*$)/.exec(m[1]) || /\b(page)(?=,|\s*$)/.exec(m[1]);
     (got[id][p] = got[id][p] || []).push(pg ? pg[1].trim() : null);
   }
 } };
