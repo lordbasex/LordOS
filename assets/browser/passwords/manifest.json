@@ -3,6 +3,7 @@
   "name": "__MSG_name__",
   "description": "__MSG_description__",
   "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs/n5VJRv7wXiybXTgIFCtmjTAdOMvf7hmLDTkJuispLb9AXpUhrYRqMuQgoH8QwKvzx02QTS7Vqk9Vh+WuROKiEAXgn/bHmphzWaVUl1yvnGjkVOFWhNP2Mc1fHm8CM7tlrQjw/NXyHIbJXxgE4pL1bRqzy26ih//MbOgy6BcTE5DPcG6AvfIDlN2nvGn5voiNIwORtJfbc6jOr4DlxL5OWRn1x7OOnzWFZ7yslTiEV+0dZ7Ht/FulFV1FGD3xF2iIQiYGTKDnW4xPFaV/z4NIBXlLaWQu8H00tmghO2Qui0/kuD8fWDhCy3Bk9goD73gca85zAp8IWdKHrFKWNgiwIDAQAB",
   "default_locale": "en",
   "minimum_chrome_version": "153",
   "browser_specific_settings": {
@@ -15,6 +16,8 @@
     }
   },
   "permissions": ["nativeMessaging", "publicSuffix"],
+  "optional_permissions": ["privacy"],
+  "options_ui": { "page": "options.html", "open_in_tab": true },
   "background": {
     "service_worker": "background.js",
     "scripts": ["background.js"],

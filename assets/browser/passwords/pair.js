@@ -1,6 +1,8 @@
 // pair.js — the page where the person allows this browser, once: LordOS shows six digits in its own window and they are written
 // here, so it is the person, looking at both, who says that this is the browser they mean (docs/PASSWORDS-BROWSER.md,
 // "Allowing a browser").
+import { own } from './own.js';
+
 const api = globalThis.browser ?? globalThis.chrome;
 const msg = (k, ...subs) => api.i18n.getMessage(k, subs.map(String)) || k;
 const $ = (id) => document.getElementById(id);
@@ -26,6 +28,7 @@ function begin(k) {
 function over() {
   tell('pairDone');
   $('code').hidden = $('go').hidden = $('once').hidden = true;
+  own($('own'));
 }
 
 document.querySelector('form').addEventListener('submit', async (e) => {

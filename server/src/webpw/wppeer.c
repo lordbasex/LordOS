@@ -1,5 +1,6 @@
 /* wppeer.c — see wppeer.h. */
 #include "wppeer.h"
+#include "wpext.h"
 #include "../wl/dndgate.h"
 #include "../wl/kbinhibit.h"
 
@@ -18,13 +19,6 @@ static const struct { const char *exe, *name; char family; } browsers[] = {
     { "/opt/google/chrome/chrome", "Google Chrome", 'c' },       /* Google's own package, as the Store installs it */
     { "/usr/lib/firefox-esr/firefox-esr", "Firefox", 'f' },
 };
-
-/* The extension's identity. Firefox's is in its manifest. Chromium's and Chrome's comes from a key the maintainer hasn't made yet
- * (A11): until there is one, both are refused. A test build gives its own */
-#define FIREFOX_ID "passwords@lordos.org"
-#ifndef WEBPW_CHROMIUM_ID
-#define WEBPW_CHROMIUM_ID ""
-#endif
 
 static long slurp(int dir, const char *name, char *buf, size_t cap) {
     int fd = openat(dir, name, O_RDONLY | O_CLOEXEC);
@@ -115,7 +109,7 @@ const char *wppeer_browser(int sock, const char **why) {
     if (slurp(bd, "status", st, sizeof st) < 0 || wppeer_status(st, "TracerPid") != 0) goto out;
     *why = "not LordOS's extension";
     long c = slurp(pd, "cmdline", cmd, sizeof cmd);
-    if (!wppeer_args(cmd, c, browsers[b].family, browsers[b].family == 'f' ? FIREFOX_ID : WEBPW_CHROMIUM_ID)) goto out;
+    if (!wppeer_args(cmd, c, browsers[b].family, browsers[b].family == 'f' ? WPEXT_FIREFOX_ID : WEBPW_CHROMIUM_ID)) goto out;
     name = browsers[b].name;
 out:
     if (pd >= 0) close(pd);

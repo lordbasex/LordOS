@@ -36,3 +36,4 @@ body.wide { width: auto; min-height: 100vh; }
 .wide h1 { margin: 20px 8px 8px; font-size: 26px; } .wide form { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 8px; }
 .wide input { width: 9.5em; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--side); color: inherit; font: 600 24px/1.2 ui-monospace, monospace; letter-spacing: .3em; }
 .wide input:focus { outline: 2px solid var(--accent); } .wide .act { padding: 10px 18px; font-size: 15px; } [hidden] { display: none !important; }
+.wide img { display: block; margin: 0 8px; } .wide section { margin: 28px 8px 0; padding-top: 20px; border-top: 1px solid var(--line); } .wide section h2 { margin: 0 0 6px; font-size: 15px; color: var(--text); } .wide section p { margin: 0 0 14px; color: var(--dim); font-size: 14px; }

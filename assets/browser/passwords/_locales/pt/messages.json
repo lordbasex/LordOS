@@ -202,5 +202,23 @@
   },
   "pairOnce": {
     "message": "Faz-se uma única vez em cada perfil do navegador."
+  },
+  "ownTitle": {
+    "message": "A oferta do navegador"
+  },
+  "ownBody": {
+    "message": "Seu navegador também oferece salvar cada senha: uma segunda cópia, fora do seu cofre. Você pode desligar isso. O navegador vai perguntar se você permite mudar as configurações de privacidade dele: o LordOS muda só isso."
+  },
+  "ownStop": {
+    "message": "Que o navegador não ofereça"
+  },
+  "ownDone": {
+    "message": "O navegador não oferece mais salvar senhas. As que ele já tem ficam como estão, e se você remover esta extensão ele volta a oferecer."
+  },
+  "ownBack": {
+    "message": "Que volte a oferecer"
+  },
+  "ownOther": {
+    "message": "Isso já é decidido pelo navegador, por outra extensão ou por uma regra deste computador."
   }
 }

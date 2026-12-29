@@ -378,6 +378,7 @@ static void read_peer(Peer *p) {
     int k = wp_parse(b, (size_t)n, p->r);
     explicit_bzero(b, (size_t)n);
     if (k) fail(p, k == WP_OLD ? "version" : "bad-request");
+    else if (H.on && !H.on(p->browser)) fail(p, "off");
     else on_question(p);
 }
 

@@ -398,10 +398,28 @@ static JSValue fa_place(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     return v;
 }
 
+/* lord.vault.browserExt() → { rows } | browserExt(id, on) → { ok } or { error } (BOP_BROWSER_EXT, sec/brokerext.c) */
+static JSValue fa_browser_ext(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *id = argc > 1 ? JS_ToCString(c, argv[0]) : NULL;
+    char pl[80], *out = NULL;
+    int on = argc > 1 && JS_ToBool(c, argv[1]) > 0, st = BST_ERROR, n = id ? snprintf(pl, sizeof pl, "%s%c%s", on ? "on" : "off", 0, id) : snprintf(pl, sizeof pl, "rows");
+    uint32_t len = 0;
+    if (id) JS_FreeCString(c, id);
+    int bad = n >= (int)sizeof pl || js_broker_rpc(BOP_BROWSER_EXT, pl, (uint32_t)n, &st, &out, &len);
+    JSValue o = JS_NewObject(c);
+    if (bad || st != BST_OK) JS_SetPropertyStr(c, o, "error", JS_NewString(c, !bad && st == BST_ERROR && out && len ? out : "io"));
+    else if (id) JS_SetPropertyStr(c, o, "ok", JS_TRUE);
+    else JS_SetPropertyStr(c, o, "rows", out ? JS_ParseJSON(c, out, len, "<browsers>") : JS_NewArray(c));
+    free(out);
+    return o;
+}
+
 static JSValue fa_noop(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)c; (void)t; (void)argc; (void)argv; return JS_UNDEFINED; }
 
 static const JSCFunctionListEntry vault_app_funcs[] = {
     JS_CFUNC_DEF("available", 0, fa_available),
+    JS_CFUNC_DEF("browserExt", 2, fa_browser_ext),
     JS_CFUNC_DEF("request", 2, fa_request),
     JS_CFUNC_DEF("requestSecret", 4, fa_request_secret),
     JS_CFUNC_DEF("poll", 0, fa_poll),

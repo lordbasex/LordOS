@@ -6,6 +6,7 @@ import { View, Text, useTheme, useStore, Button, ScrollView, EmptyState, Toggle,
 import { useEffect, useState } from 'react';
 import { app, req, toast, errorText } from './api.js';
 import { Group, Hint } from './ui.jsx';
+import { BrowserExt, RemoveExt } from './BrowserExt.jsx';
 import { VaultGlyph as Glyph } from '@lordos/sdk';
 
 const DONE = { fill: 'passwords.web.done.fill', code: 'passwords.web.done.code', copy: 'passwords.web.done.copy', save: 'passwords.web.done.save' };
@@ -67,6 +68,7 @@ export function BrowsersView() {
   const rev = useStore(app, (s) => s.browsersRev || 0);
   const phase = useStore(app, (s) => s.phase);
   const [d, setD] = useState(null);
+  const [out, setOut] = useState(null);           // the extension being taken away: { x, yes }
   const [gone, setGone] = useState(null);         // the browser being removed
   const load = () => req('web-list').then(setD).catch(() => setD(null));
   useEffect(() => { if (phase === 'unlocked') load(); }, [rev, phase]);
@@ -80,6 +82,7 @@ export function BrowsersView() {
           <Text style={{ fontSize: 17, fontWeight: 600, color: th.text, textAlign: 'start' }}>{t('passwords.side.browsers')}</Text>
           <Hint>{t('passwords.web.about')}</Hint>
         </View>
+        <BrowserExt ask={setOut} linked={d.browsers.map((b) => b.name)} onRemoved={(name) => d.browsers.filter((b) => b.name === name).forEach((b) => act('web-remove', { id: b.id }))} />
         {d.browsers.length && !d.suffixes ? <Hint>{t('passwords.web.noList')}</Hint> : null}
         {d.browsers.length ? d.browsers.map((b) => <Browser key={b.id} b={b} act={act} onRemove={setGone} />)
           : <EmptyState icon={<Glyph kind="globe" size={30} color={th.textDim} />} title={t('passwords.web.none')} hint={t('passwords.web.noneHint')} />}
@@ -90,6 +93,7 @@ export function BrowsersView() {
             end={<Text style={{ fontSize: 12, color: th.textDim }}>{hour(x.at)}</Text>} />)}</Group></> : null}
       </View>
       </ScrollView>
+      {out ? <RemoveExt x={out.x} onNo={() => setOut(null)} onYes={() => { setOut(null); out.yes(); }} /> : null}
       {gone ? <ConfirmDialog destructive title={t('passwords.web.removeAsk', { browser: gone.name })} detail={t('passwords.web.removeBody')} okLabel={t('passwords.web.remove')} cancelLabel={t('passwords.cancel')}
         onOk={() => { act('web-remove', { id: gone.id }); setGone(null); }} onCancel={() => setGone(null)} /> : null}
     </View>

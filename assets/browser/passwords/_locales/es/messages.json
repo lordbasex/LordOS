@@ -202,5 +202,23 @@
   },
   "pairOnce": {
     "message": "Se hace una sola vez en cada perfil del navegador."
+  },
+  "ownTitle": {
+    "message": "El ofrecimiento del navegador"
+  },
+  "ownBody": {
+    "message": "Tu navegador también ofrece guardar cada contraseña: una segunda copia, afuera de tu bóveda. Podés apagarlo. El navegador te va a preguntar si permitís cambiar su configuración de privacidad: LordOS cambia solo esto."
+  },
+  "ownStop": {
+    "message": "Que el navegador no lo ofrezca"
+  },
+  "ownDone": {
+    "message": "El navegador ya no ofrece guardar contraseñas. Las que ya tenía quedan como están, y si quitás esta extensión vuelve a ofrecerlo."
+  },
+  "ownBack": {
+    "message": "Que vuelva a ofrecerlo"
+  },
+  "ownOther": {
+    "message": "Esto ya lo decide tu navegador, otra extensión o una regla de esta computadora."
   }
 }

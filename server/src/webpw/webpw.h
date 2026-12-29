@@ -30,6 +30,9 @@ typedef struct {
     void (*event)(const char *json);
     /* a secret for the session's clipboard: out of its history, and taken out after secs (sec/brokersrv.c). text is len bytes */
     void (*copy)(const char *text, size_t len, int secs);
+    /* that browser has LordOS's extension, put there from Passwords (wpext.h). Without it every question gets "off": one that is
+     * still open after it was taken away, or that has it from somewhere else, is given nothing. NULL: a test */
+    int  (*on)(const char *browser);
 } WebpwHooks;
 
 int  webpw_start(const WebpwHooks *h);  /* only in a session's lord-server. 0, or -1: no connector */

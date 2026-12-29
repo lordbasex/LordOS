@@ -11,6 +11,7 @@
 #include "js_androidstore.h"
 #include "../sec/broker.h"
 #include "../webpw/webpw.h"
+#include "../webpw/wpext.h"
 
 #include <string.h>
 
@@ -63,7 +64,14 @@ static int lately(void) {
 
 static int pressed(void) { double age = hands_press_age(); return age >= 0 && age < 5; }
 
+static int installed(const char *browser) {
+#ifdef LORD_TEST_HOOKS                      /* build/lord-server-test only: nothing is put in a browser (tests/webpw_hands_e2e.py) */
+    if (getenv("LORD_TEST_WEBPW")) return 1;
+#endif
+    return wpext_on(browser);
+}
+
 int js_webpw_start(void) {
-    static const WebpwHooks h = { agent, lately, pressed, js_webpw_event, brokersrv_copy_secret };
+    static const WebpwHooks h = { agent, lately, pressed, js_webpw_event, brokersrv_copy_secret, installed };
     return webpw_start(&h);
 }

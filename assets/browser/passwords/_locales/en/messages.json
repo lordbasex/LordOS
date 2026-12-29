@@ -202,5 +202,23 @@
   },
   "pairOnce": {
     "message": "It is done once in each profile of the browser."
+  },
+  "ownTitle": {
+    "message": "The browser’s own offer"
+  },
+  "ownBody": {
+    "message": "Your browser also offers to save each password: a second copy, outside your vault. You can turn that off. The browser will ask whether to allow changes to its privacy settings: LordOS changes only this one."
+  },
+  "ownStop": {
+    "message": "Stop the browser from offering"
+  },
+  "ownDone": {
+    "message": "The browser no longer offers to save passwords. The ones that it already has stay as they are, and if you remove this extension it offers again."
+  },
+  "ownBack": {
+    "message": "Let it offer again"
+  },
+  "ownOther": {
+    "message": "Your browser, another extension or a rule of this computer already decides this."
   }
 }

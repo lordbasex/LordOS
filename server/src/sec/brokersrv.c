@@ -6,6 +6,7 @@
 #include "../hands/handsapp.h"
 #include "../term/term.h"
 #include "broker_int.h"
+#include "brokerext.h"
 #include "brokersafe.h"
 #include "perms.h"
 #include "restrict.h"
@@ -433,6 +434,7 @@ static void drop(AppConn *a) {
     brokermail_conn_closed((int)(a - apps));
     brokerspell_conn_closed((int)(a - apps));
     brokervoice_conn_closed((int)(a - apps));
+    brokerext_conn_closed((int)(a - apps));
     /* its open prompts and pickers die with it: their fd may be reused by another app */
     for (int i = 0; i < MAX_PENDING; i++) {
         if (pend[i].used && pend[i].fd == a->fd) pend[i].used = 0;
@@ -951,6 +953,9 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
         break;
     case BOP_SAFE:
         brokersafe_handle((int)(a - apps), fd, h->reqid, payload, h->len);
+        break;
+    case BOP_BROWSER_EXT:
+        brokerext_handle((int)(a - apps), fd, h->reqid, payload, h->len);
         break;
     case BOP_VOICE:
         brokervoice_handle((int)(a - apps), fd, h->reqid, payload, h->len);
