@@ -4,12 +4,13 @@
 #   git archive v0.8.10.4-beta | tar -x -C /somewhere/old && make -C /somewhere/old/server build/lord-server-test
 # Each phase is a headless lord-server-test, of one version or the other, over the same made-up home and disks, and one script
 # that asks lord.backup. Nothing is copied again in either direction, the older one goes on with the first job, what it changes
-# comes back, the other jobs are still there, and it can't take a destination's encryption off.
+# comes back, the other jobs are still there, and it can't take a destination's encryption off. Backups that open with a key set it doesn't
+# see: it makes none there, changes no byte of them, and here they go on.
 #
 # It never sees the person's own things: a user and mount namespace of its own, an empty folder over the real home, a tmpfs over
 # /run (no session's sockets), and HOME and XDG_RUNTIME_DIR in a fresh folder. The disks are tmpfs of that namespace,
 # mounted in that home: a backup never goes into another disk.
-import json, os, pwd, shutil, signal, subprocess, sys, tempfile, time
+import hashlib, json, os, pwd, shutil, signal, subprocess, sys, tempfile, time
 
 SERVER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OLD = os.environ.get("OLD", "")
@@ -17,6 +18,9 @@ if not OLD or not os.access(os.path.join(OLD, "build/lord-server-test"), os.X_OK
     print("backup-downgrade-e2e: skipped: needs OLD=<an older release's server folder, with build/lord-server-test>")
     sys.exit(0)
 OLD = os.path.abspath(OLD)
+if not os.access(os.path.join(SERVER, "build/backup-keys-test"), os.X_OK):
+    print("backup-downgrade-e2e: skipped: needs build/backup-keys-test")
+    sys.exit(0)
 if len(sys.argv) < 2:                                           # outside: the namespace, and this file again in it
     me = pwd.getpwuid(os.getuid())
     d = tempfile.mkdtemp(prefix="lord-bkdown-")
@@ -172,6 +176,45 @@ PHASES = [
   ok(c.jobs.length === 2 && c.jobs[0].dests.length === 1 && c.jobs[0].dests[0].path === D + '/C' && c.jobs[0].dests[0].include.join() === 'Documents' && c.jobs[0].exclude.join() === 'Music,Videos', 'everything is there: ' + JSON.stringify(c.jobs));
 """),
 ]
+# then another home, whose backups open with a key set (docs/BACKUP-KEYS.md): backup-keys-test leaves it with one made. @K@ is its disk
+KEYED = [
+    ("new", "with a key set", r"""
+  const c = await wait(jobs, 'the settings'), d = c.jobs[0].dests[0];
+  ok(d.keys && d.encrypt === true && S().keySets.length === 1 && !S().keySets[0].open, 'its backups open with a set, which is shut: ' + JSON.stringify(d));
+  const l = await now('its backup');
+  ok(l.ok === 1 && B.list().length === 2, 'a second one, with nobody typing the password');
+"""),
+    ("old", "back, with a key set", r"""
+  const c = B.config();
+  ok(!c.dest, 'no destination: ' + JSON.stringify(c));
+  const r = code(() => B.runNow());
+  await nap(1500);
+  ok(!S().last.id, 'it makes no backup: ' + r);
+  B.configure({ ...c, exclude: ['Music'] });
+  ok(B.config().exclude.join() === 'Music', 'changed there');
+"""),
+    ("new", "here again, with the key set", r"""
+  const c = await wait(jobs, 'the settings'), d = c.jobs[0].dests[0];
+  ok(c.jobs.length === 1 && c.jobs[0].dests.length === 1 && d.keys && d.encrypt === true && c.jobs[0].exclude.join() === 'Music', 'as it was, and what was changed there: ' + JSON.stringify(c.jobs));
+  const l = await now('its backup');
+  ok(l.ok === 1 && B.list().length === 3 && S().keySets.length === 1, 'it goes on');
+"""),
+    ("old", "back, and the same disk is chosen there", r"""
+  B.configure({ ...B.config(), dest: '@K@', interval: 'manual', encrypt: false });
+  await wait(() => S().dest === '@K@' && S().destAvailable, 'its destination');
+  const l = await now('its backup');
+  ok(l.ok === 1, 'a plain one, in a folder of its own');
+"""),
+    ("new", "here, with both", r"""
+  const c = await wait(jobs, 'the settings'), D_ = c.jobs[0].dests, k = D_.find((d) => d.keys), p = D_.find((d) => !d.keys);
+  ok(D_.length === 2 && k && k.encrypt === true && p && p.path === '@K@', 'the encrypted one stays, and the one chosen there is another: ' + JSON.stringify(D_));
+  const of = (d) => S().jobs[0].dests.find((x) => x.id === d.id);
+  await wait(() => of(k).count === 3 && of(p).count === 1, 'their backups');
+  await nap(1100);
+  B.runNow({ job: c.jobs[0].id, dest: k.id });
+  await wait(() => of(k).count === 4 && !of(k).why, 'and it goes on');
+"""),
+]
 ENV = {"PATH": "/usr/bin:/bin", "HOME": HOME, "XDG_RUNTIME_DIR": RUN, "LANG": "C.UTF-8", "LORD_GPU": "0", "LORD_BACKUP_NOPRIO": "1"}
 checks = failed = 0
 
@@ -206,7 +249,36 @@ def kept(disk):
     return n, sum(len(v) > 1 for v in seen.values()), len(seen)
 
 
-for which, what, body in PHASES:
+def sealed_folder():
+    """what the older one must leave as it is, byte by byte: the encrypted backups, and this computer's keys and what it knows of them"""
+    out = []
+    for root in [os.path.join(KHOME, "Disk/LordOS-Backups", n) for n in os.listdir(os.path.join(KHOME, "Disk/LordOS-Backups")) if n.endswith(".v2")] + [os.path.join(KHOME, ".local/share/lordos/backup")]:
+        for d, dirs, names in os.walk(root):
+            dirs.sort()
+            for n in sorted(names):
+                p = os.path.join(d, n)
+                with open(p, "rb") as f:
+                    out.append((os.path.relpath(p, KHOME), os.stat(p).st_mtime_ns, hashlib.sha256(f.read()).hexdigest()))
+    return out
+
+
+KHOME = os.path.join(D, "two")
+before = None
+for which, what, body in PHASES + [("keys", "a home with a key set", None)] + KEYED:
+    if which == "keys":
+        os.makedirs(os.path.join(KHOME, "Disk"))
+        subprocess.check_call(["mount", "-t", "tmpfs", "-o", "mode=700,size=1g", "tmpfs", os.path.join(KHOME, "Disk")])
+        p = subprocess.run(["unshare", "--user", "--map-user=%d" % UID, "--map-group=%d" % GID, os.path.join(HOLD["new"], "server/build/backup-keys-test"), "leave", KHOME, os.path.join(KHOME, "Disk"), USER], cwd=os.path.join(HOLD["new"], "server"),
+                           env={"PATH": "/usr/bin:/bin", "HOME": KHOME, "TMPDIR": D, "LANG": "C.UTF-8"}, capture_output=True, text=True, timeout=180)
+        check(p.returncode == 0, what + ": " + (p.stdout + p.stderr)[-1500:])
+        if p.returncode:
+            break
+        HOME = ENV["HOME"] = KHOME
+        put(".config/lordos/settings.json", json.dumps({"language": "en", "languages": ["en"], "welcomeShown": True, "firstStartDone": True, "schema": 1}))
+        continue
+    if HOME == KHOME:
+        before = sealed_folder()
+        check(len(before) > 6, "there are encrypted backups: %d files" % len(before))
     if which == "write":                                        # 0.8.10.4's window writes it like this after "Don't Encrypt"
         p = os.path.join(HOME, ".config/lordos/backup.json")
         with open(p) as f:
@@ -220,7 +292,7 @@ for which, what, body in PHASES:
         continue
     theme, logp = os.path.join(D, "theme.js"), os.path.join(D, "server.log")
     with open(theme, "w") as f:
-        f.write((PRE + body + POST).replace("@D@", HOME))
+        f.write((PRE + body + POST).replace("@D@", HOME).replace("@K@", os.path.join(HOME, "Disk")))
     shutil.rmtree(os.path.join(HOME, ".cache"), ignore_errors=True)
     server_dir = os.path.join(HOLD[which], "server")
     with open(logp, "w") as log:
@@ -252,6 +324,12 @@ for which, what, body in PHASES:
         if os.environ.get("V"):
             print("    " + x[:300])
     check("DONE" in lines, what + ": the script didn't end\n" + text[-2500:])
+    if which == "old" and HOME == KHOME:
+        after = sealed_folder()
+        check(after == before, "the older one changed nothing of the encrypted backups: %s" % [x[0] for x in set(after) ^ set(before)][:6])
+
+
+HOME = os.path.join(D, "home")
 def stored_again(disk):
     """what a backup stored although an earlier one on that disk had that path (the sizes of the files may differ: both made it)"""
     seen, again = {}, set()

@@ -504,6 +504,7 @@ static void new_computer(void) {
 
     const char *no = rescue_job("Lost", a, v2, 1, sid, ",\"restoreOnly\":true", "daily");
     CHECK(!strcmp(no, "backup.restoreOnly"), "with a schedule it isn't: %s", no);
+    CHECK(!strcmp(no = rescue_job("Lost", a, "", 1, sid, "", "manual"), "backup.openFirst"), "to make backups, being open isn't enough: %s", no);
     CHECK(!*(no = rescue_job("Lost", a, v2, 1, sid, ",\"restoreOnly\":true", "manual")), "with keys: %s", no);
     char lost[40];
     snprintf(lost, sizeof lost, "%s", taken("Lost", 0));

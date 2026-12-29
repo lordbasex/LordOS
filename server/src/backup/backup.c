@@ -3017,7 +3017,7 @@ int backup_settings_set(const char *json, char *err, size_t n) {
             fresh += new;
             swaps += new && d;
             if (!new && !c->only && c->interval && (d ? d->cf : &p->d)->only) no = "backup.restoreOnly";      /* it stays so, below */
-            if (new && c->keys[0] && !bko_is(c->keys) && !bko_is_open(c->keys)) no = "backup.openFirst";      /* a set that nobody here opened */
+            if (new && c->keys[0] && !bko_is(c->keys) && !(c->only && bko_is_open(c->keys))) no = "backup.openFirst";      /* open is enough to restore; to make backups it has to be this computer's too */
             /* what a refused source can leave (marks_left), and only that goes back as it came: it copies nothing */
             const BkjDest *had = d ? d->cf : p ? &p->d : NULL;
             if (c->incl && !c->nincl && !(had && (had->edit ? had->want && !had->nwant : had->incl && !had->nincl))) no = "backup.badConfig";
