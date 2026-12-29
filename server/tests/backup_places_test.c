@@ -973,9 +973,7 @@ static void threads(void) {
     for (int i = 0; i < 3; i++) { void *e; pthread_join(t[i], &e); CHECK(!e && !r[i].errors && r[i].places[0].state == BKS_COPIED, "%d: %s", i, r[i].error); }
 }
 
-extern const char *nodisks_mounts;           /* nodisks.c: the only list of disks that fsops.c finds here has none */
 int main(int argc, char **argv) {
-    nodisks_mounts = "/dev/null";
     static const struct { const char *name; void (*fn)(void); } all[] = {
         { "two", test_two }, { "moved", test_moved }, { "away", test_away }, { "allaway", test_all_away }, { "empty", test_empty }, { "pulled", test_pulled }, { "only", test_only_one },
         { "stopped", test_stopped_then_away }, { "unreadable", test_unreadable }, { "nolinks", test_no_links }, { "marks", test_marks }, { "inside", test_inside },
