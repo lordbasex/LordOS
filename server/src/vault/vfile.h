@@ -42,6 +42,7 @@ enum {
     VF_ECHANGED = -10,     /* an .lvault in a folder of the person's, changed by another program: nothing was written */
     VF_EEXIST = -12,       /* there is a vault already */
     VF_ETOOBIG = -13,      /* what is to be saved couldn't be opened again: it isn't written */
+    VF_ERANDOM = -14,      /* the system gave no random bytes: no key, salt or nonce is made of what was in memory */
     VF_ENOTSAVED = -11,    /* its disk isn't there, or it can't be written now */
 };
 
@@ -114,7 +115,7 @@ void vf_header_new(VHeader *h);
 /* BLAKE2b-256 of a key file. */
 void vf_keyfile_hash(const uint8_t *data, size_t len, uint8_t out[32]);
 /* New recovery key: 40 Crockford base32 characters in 8 groups ("ABCDE-FGHJK-…"). */
-void vf_recovery_new(char out[48]);
+int  vf_recovery_new(char out[48]);                       /* -1: the system gave no random bytes, and out is empty */
 /* the 32 bytes a typed recovery key comes to, for a .kdbx (kways.h). 0, or -1: it isn't one */
 int  vf_recovery_secret(const char *typed, uint8_t out[32]);
 /* the same key as it is printed, however it was typed. 0, or -1 */

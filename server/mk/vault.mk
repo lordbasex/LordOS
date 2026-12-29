@@ -34,7 +34,7 @@ VAULT_HDR := $(wildcard src/vault/*.h) src/sec/sandbox.h
 # format, model, TOTP, generator, JSON and protocol (tests/vault_test.c)
 build/vault-test: tests/vault_test.c $(VAULT_CORE) build/obj/vault/monocypher.o build/obj/vault/lists.o $(VAULT_HDR)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/vault_test.c $(VAULT_CORE) build/obj/vault/monocypher.o build/obj/vault/lists.o -lpthread -lm
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -Wl,--wrap=getrandom -o $@ tests/vault_test.c $(VAULT_CORE) build/obj/vault/monocypher.o build/obj/vault/lists.o -lpthread -lm
 	./$@ || { rm -f $@; exit 1; }
 test: build/vault-test
 # lord-vault: the confined Passwords and keyring helper (src/vault/vault.c)
