@@ -97,6 +97,7 @@ typedef struct {
     const char *job, *dest;                               /* whose disk: open and join */
     const char *path, *folder;                            /* or a folder that backup_keys_look found */
     int way, with_key;
+    const char *others, *keep[10];                        /* the security keys that stay: as bkopen.h */
     int terminal;                                         /* open: from lordos-backup. Nothing is open until backup_keys_accept */
     const char *password, *pin, *proof_password, *proof_pin, *proof_recovery;
 } BackupKeysAsk;

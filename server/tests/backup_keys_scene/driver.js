@@ -35,6 +35,7 @@
     const id = await sdk.media.screenshot('screenshots'), r = id ? await sdk.media.saveImage(id, `${lord.fs.home()}/shot-${++n}.png`, { format: 'png' }) : null;
     log(`shot ${n} ${what} ${r && r.ok !== false ? 'saved' : 'missing'}`);
   };
+  const down = async (label, by = -30) => { const id = all(label).pop(); if (id) globalThis.__lordEvent('wheel', id, 2, 2, by); await sleep(300); };
   const last = () => b.asked.filter((a) => a.q).pop();
   const typeBack = async () => {                              // the group of the recovery key that is asked for
     const groups = b.RECOVERY.split('-'), n_ = groups.findIndex((g, i) => shown(t('safes.recovery.type', { n: i + 1 })));
@@ -154,6 +155,23 @@
       await foot(x('ok.recovery')); b.op({ st: 'recovery', recovery: b.RECOVERY }); await shot('another recovery key: what it does not undo'); whole('another recovery key'); await click(t('backup.cancel'));
       step('given up: nothing changed', b.api.keysOp().code === 'cancelled');
       await beside(x('mode.both'), t('backup.change'), x('opensWith')); await click(x('mode.password')); await type(pass, 12); await shot('from both to a password'); await click(t('backup.cancel')); await click(t('backup.protect.done'));
+    },
+    // a change with more keys than the one at hand: each one is touched in its turn, or left out by its name
+    async others() {
+      const touch = x('others.touch'), leave = x('others.out'), sheet = async () => { await beside(x('mode.password'), t('backup.change'), x('opensWith')); await sleep(300); };
+      b.key({ pin: true }); b.keyed('three'); await sleep(400); await click(x('change'));
+      await sheet(); await shot('a new password: which key confirms'); await down(fresh); await shot('and the other keys');
+      step('each other key is there by its name', all(touch).length === 2 && all(leave).length === 2 && shown('La de la oficina'), JSON.stringify([all(touch).length, all(leave).length]));
+      await down(fresh, 30); await type(pass, 12); await click(pin, 0, 200); P.type(6); await sleep(150); await type(fresh, 16); await type(again, 16);
+      const before = b.asked.length; await foot(x('ok.password')); step('without the PIN of one that stays it does not go on', b.asked.length === before);
+      await down(touch); await click(leave, -1); await down(touch); await shot('one of them is left out'); step('what leaving it out means is said', [...P.texts].some(([, s]) => bare(s).includes(bare(x('others.outWhy')))));
+      await click(pin, -1, 200); P.type(6); await sleep(150); await foot(x('ok.password'));
+      step('asked with a letter for each', last()?.q.change === 'password' && last().q.others === 'kkl-' && last().fields.join() === 'keep1,password,proofPassword,proofPin,repeat', JSON.stringify(last()));
+      b.op({ st: 'touch', left: 0 }); await sleep(200); b.op({ st: 'insert', way: 1 }); await shot('the turn of the other one'); b.op({ st: 'touch', left: 0, way: 1 }); await shot('its touch');
+      step('it is asked for by its name', shown(x('wait.touchKey', { name: 'La del cajón' })));
+      b.op({ st: 'error', code: 'pin', way: 1 }); await shot('whose PIN it was'); await click(t('backup.cancel'));
+      await sheet(); await click(x('useRecovery')); await down(fresh); await shot('with the recovery key, all of them');
+      step('with the recovery key all three are asked for', all(touch).length === 3, String(all(touch).length)); await click(t('backup.cancel')); await click(t('backup.protect.done'));
     },
     async later() {
       b.key({ pin: true }); b.keyed('password', {}, { later: { mode: 'both', ways: [{ kind: 'both', pin: true }, { kind: 'recovery' }] } }); await sleep(400); await shot('a later set that this computer does not know');

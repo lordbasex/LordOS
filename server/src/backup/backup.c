@@ -3639,7 +3639,9 @@ static int look_found(const char *path, const char *folder) {
 int backup_keys_ask(const BackupKeysAsk *q, char *err, size_t n) {
     static const struct { const char *word; int what; } whats[] = { { "make", BKO_MAKE }, { "open", BKO_OPEN }, { "change", BKO_CHANGE }, { "join", BKO_JOIN } };
     BkoAsk a = { .change = q->change, .mode = q->mode, .proof = q->proof, .set = q->set, .way = q->way, .with_key = q->with_key, .terminal = q->terminal, .key_name = q->key_name, .proof_password = q->proof_password,
-                 .proof_pin = q->proof_pin, .proof_recovery = q->proof_recovery, .password = q->password, .pin = q->pin };
+                 .proof_pin = q->proof_pin, .proof_recovery = q->proof_recovery, .password = q->password, .pin = q->pin, .others = q->others };
+    _Static_assert(sizeof a.keep == sizeof q->keep, "a PIN for each way");
+    memcpy(a.keep, q->keep, sizeof a.keep);
     char folder[PATH_MAX] = "", set_[33] = "";
     int bad = 0;
     for (size_t i = 0; q->what && i < sizeof whats / sizeof *whats; i++) if (!strcmp(q->what, whats[i].word)) a.what = whats[i].what;

@@ -168,7 +168,7 @@ export function Card({ on, onClick, title, detail, style }) {
     <View onClick={onClick} focusable accessibilityRole="radio" accessibilityState={{ checked: !!on }}
       style={{ borderRadius: th.groupRadius, padding: 14, gap: 7, backgroundColor: on ? tint(th, 0.22) : th.mode === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.028)', border: `1px solid ${on ? th.accent : th.separator}`, ...style }}>
       <Row><Ring on={on} /><Label weight={600} style={{ flex: 1, minWidth: 0 }}>{title}</Label></Row>
-      <Label dim size={12}>{detail}</Label>
+      {detail ? <Label dim size={12}>{detail}</Label> : null}
     </View>
   );
 }

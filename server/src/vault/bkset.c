@@ -96,6 +96,12 @@ int bks_recovery(const char *typed, uint8_t rec[32]) {
     return BKS_OK;
 }
 
+int bks_answers(const BkSet *s, int i, const uint8_t hs[32]) {
+    uint8_t c[32];
+    if (i < 0 || i >= s->nw || s->w[i].kind == BKW_PASSWORD) return 0;
+    check_of(hs, c);
+    return vc_equal(c, s->w[i].check, 32);
+}
 int bks_open(const BkSet *s, int i, const uint8_t *pwk, const uint8_t *hs, uint8_t sk[32]) {
     if (i < 0 || i >= s->nw) return BKS_EINVAL;
     const BksWay *w = &s->w[i];

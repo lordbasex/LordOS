@@ -27,6 +27,7 @@
 #define INSERT_S   60.0
 #define LOOK_NS    400000000L
 #define TEXT_MAX   1100                 /* bytes of something that is typed */
+#define PIN_MAX_   272                  /* a security key's PIN, with room for a long one that is refused by the key */
 
 /* locked memory, out of a dump and of the swap where the system lets it. The size goes in front */
 static void *locked(size_t n) {
@@ -52,18 +53,19 @@ typedef struct { int used, mine; char hex[33]; BkfMine m; Keys *keys; } Set;    
 typedef struct { BkoUse u; Keys *keys; uint8_t seed[32], signers[BKF_SIGNERS][32]; } Use;
 
 /* what was typed, in locked memory */
-typedef struct { char proof_password[TEXT_MAX], proof_pin[TEXT_MAX], proof_recovery[TEXT_MAX], password[TEXT_MAX], pin[TEXT_MAX]; char req[BKF_MAX * 2 + TEXT_MAX * 14]; } Typed;
+typedef struct { char proof_password[TEXT_MAX], proof_pin[TEXT_MAX], proof_recovery[TEXT_MAX], password[TEXT_MAX], pin[TEXT_MAX], keep[BKF_WAYS][PIN_MAX_]; char req[BKF_MAX * 2 + TEXT_MAX * 14 + BKF_WAYS * (PIN_MAX_ * 6 + 16)]; } Typed;
 typedef struct Op {
     int id, what, way, with_key, terminal;
     unsigned locks;
-    char change[12], mode[12], proof[12], set[33], folder[4096], key_name[BKF_NAME];
+    char change[12], mode[12], proof[12], set[33], folder[4096], key_name[BKF_NAME], others[BKF_WAYS + 1];
     Typed *t;
     /* with mu */
     int cancelled, saving, want, finding, used_n;
-    char used[4][sizeof ((FidoDev *)0)->path], last[sizeof ((FidoDev *)0)->path];
+    char used[8][sizeof ((FidoDev *)0)->path], last[sizeof ((FidoDev *)0)->path], ours[8][sizeof ((FidoDev *)0)->path];
+    int ours_n;                         /* the ones the set has: the new one is another */
     const char *st;
     char code[48];
-    int left;
+    int left, asking;                   /* asking: the way of the key that is asked for, or -1 */
     char recovery[48], done_set[33];
     int ready;                          /* m is what is to be saved, once the recovery key is noted */
     int opened;                         /* its keys were kept: there is nothing left to stop */
@@ -288,6 +290,17 @@ int bko_sha(const char *hex, uint8_t sha[32]) {
 
 /* ---- the security key ---- */
 
+/* of those paths, the ones that are still there */
+static int still(char (*v)[sizeof ((FidoDev *)0)->path], int n, const FidoDev *d, int nd) {
+    int k = 0;
+    for (int i = 0; i < n; i++) {
+        int there = 0;
+        for (int q = 0; q < nd; q++) there |= !strcmp(d[q].path, v[i]);
+        if (there && k++ != i) memcpy(v[k - 1], v[i], sizeof v[0]);
+    }
+    return k;
+}
+
 /* finds the one lord-vault asked for, or waits for it to be plugged in, and hands it over (as safe/safe.c does) */
 static void *finder(void *arg) {
     int id = (int)(intptr_t)arg, fd = -1, over = 0;
@@ -303,14 +316,15 @@ static void *finder(void *arg) {
         if (!op || op->id != id || op->cancelled) break;
         if (want == 1) op->used_n = 0;
         if (want == 3 && op->last[0]) {                             /* the one that was used to confirm, until it is taken out */
-            int there = 0;
-            for (int i = 0; i < n; i++) there |= !strcmp(d[i].path, op->last);
-            if (!there) op->last[0] = 0;
+            if (op->ours_n < 8) snprintf(op->ours[op->ours_n++], sizeof op->ours[0], "%s", op->last);
+            op->last[0] = 0;
         }
+        if (want == 3) op->ours_n = still(op->ours, op->ours_n, d, n);
+        if (want == 4) op->used_n = still(op->used, op->used_n, d, n);          /* the name of one that was taken out may be the next one's */
         for (int i = 0; i < n && pick < 0; i++) {
             int was = 0;
-            for (int k = 0; want == 2 && k < op->used_n; k++) was |= !strcmp(d[i].path, op->used[k]);
-            if (want == 3) was = !strcmp(d[i].path, op->last);
+            for (int k = 0; (want == 2 || want == 4) && k < op->used_n; k++) was |= !strcmp(d[i].path, op->used[k]);
+            for (int k = 0; want == 3 && k < op->ours_n; k++) was |= !strcmp(d[i].path, op->ours[k]);
             if (!was) pick = i;
         }
         if (pick >= 0) {
@@ -320,7 +334,7 @@ static void *finder(void *arg) {
             if (!op || op->id != id || op->cancelled) break;
         }
         if (fd >= 0) {
-            if (op->used_n < 4) snprintf(op->used[op->used_n++], sizeof op->used[0], "%s", d[pick].path);
+            if (op->used_n < 8) snprintf(op->used[op->used_n++], sizeof op->used[0], "%s", d[pick].path);
             snprintf(op->last, sizeof op->last, "%s", d[pick].path);
             snprintf(name, sizeof name, "%.60s", d[pick].name);
             over = 1;
@@ -354,6 +368,7 @@ static void on_vault(const char *json, size_t n) {
     int mine = op && st && op->id == (int)json_num(d.root, "rid", 0) && !op->cancelled, find = 0;
     if (mine && !strcmp(st, "device")) {
         op->want = (int)json_num(d.root, "want", 0);
+        op->asking = (int)json_num(d.root, "way", -1);
         find = op->want && !op->finding;
         op->finding |= find;
         if (find && thread_go(finder, (void *)(intptr_t)op->id)) op->finding = op->want = 0;
@@ -379,7 +394,7 @@ static void add(Typed *t, const char *k, const char *v) {
 /* An answer, parsed, or the reason. pipe: what opens the backups goes into keys, in locked memory from the beginning */
 static const char *ask(Op *o, const char *verb, const char *file, Keys *keys, JDoc *d) {
     static const char *const codes[] = { "wrong", "other-key", "other-way", "pin", "pin-needed", "pin-unset", "pin-locked", "no-key", "no-touch", "key-unsupported", "key-needed", "password-needed",
-                                         "not-set", "newer", "full", "last-way", "no-recovery", "always-pin", "busy", "cancelled" };
+                                         "not-set", "newer", "full", "last-way", "no-recovery", "always-pin", "keys-away", "busy", "cancelled" };
     Typed *t = o->t;
     int change = !strcmp(verb, "change"), p[2] = { -1, -1 };
     char *rep = NULL;
@@ -394,6 +409,8 @@ static const char *ask(Op *o, const char *verb, const char *file, Keys *keys, JD
         if (change) add(t, "what", what);
         if (strcmp(what, "signer")) { add(t, "mode", o->mode); add(t, "password", t->password); add(t, "pin", t->pin); add(t, "keyName", o->key_name); }
         else if (!strcmp(o->proof, "recovery")) add(t, "password", t->password);          /* what was forgotten: a new one goes with it */
+        if (change) add(t, "others", o->others);
+        for (int i = 0; change && i < BKF_WAYS; i++) { char k_[8]; snprintf(k_, sizeof k_, "keep%d", i); add(t, k_, t->keep[i]); }
         size_t k = strlen(t->req);
         if (change) snprintf(t->req + k, sizeof t->req - k, ",\"way\":%d%s", o->way, o->with_key ? ",\"key\":true" : "");
         uint8_t sk[64], pub[32], seed[32];
@@ -722,6 +739,7 @@ int bko_ask(const BkoAsk *a) {
     if (!o || !(o->t = locked(sizeof *o->t))) { free(o); return -1; }
     o->what = a->what;
     o->way = a->way;
+    o->asking = -1;
     o->with_key = a->with_key;
     o->terminal = a->terminal;
     int m = word(o->mode, a->mode, modes), p = word(o->proof, a->proof, proofs), c = word(o->change, a->change, changes);
@@ -732,6 +750,9 @@ int bko_ask(const BkoAsk *a) {
               (o->what == BKO_MAKE ? !m : !p) || (o->what == BKO_CHANGE && (!c || !o->set[0] || (!strcmp(o->change, "mode") && !m))) || o->what < BKO_MAKE || o->what > BKO_JOIN ||
               (o->what == BKO_JOIN && !a->folder) || (o->what == BKO_OPEN && !o->set[0] && !a->folder) ||
               (o->terminal && (o->what != BKO_OPEN || (strcmp(o->proof, "password") && strcmp(o->proof, "recovery"))));
+    size_t ol = a->others ? strlen(a->others) : 0;
+    if (ol > BKF_WAYS || (ol && strspn(a->others, "kl-") != ol)) bad = 1; else snprintf(o->others, sizeof o->others, "%s", ol ? a->others : "");
+    for (int i = 0; i < BKF_WAYS; i++) if (a->keep[i]) { size_t n = strlen(a->keep[i]); if (n < PIN_MAX_) memcpy(o->t->keep[i], a->keep[i], n + 1); else bad = 1; }
     if (!bad && a->folder) snprintf(o->folder, sizeof o->folder, "%s", a->folder);
     o->st = "work";
     /* from here, which is a thread that stays: lord-vault ends with the thread that started it (PR_SET_PDEATHSIG), and it holds the person's passwords too */
@@ -824,7 +845,7 @@ char *bko_op_json(void) {
     if (!s) return NULL;
     pthread_mutex_lock(&mu);
     if (!op) snprintf(s, 512, "null");
-    else snprintf(s, 512, "{\"id\":%d,\"st\":\"%s\",\"left\":%d,\"code\":\"%s\",\"recovery\":\"%s\",\"set\":\"%s\"}", op->id, op->st, op->left, op->code, op->ready ? op->recovery : "", op->done_set);
+    else snprintf(s, 512, "{\"id\":%d,\"st\":\"%s\",\"left\":%d,\"way\":%d,\"code\":\"%s\",\"recovery\":\"%s\",\"set\":\"%s\"}", op->id, op->st, op->left, op->asking, op->code, op->ready ? op->recovery : "", op->done_set);
     pthread_mutex_unlock(&mu);
     return s;
 }

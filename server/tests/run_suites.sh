@@ -2428,6 +2428,12 @@ case $? in
     0) ok "bkways-e2e" ;;
     *) bad "bkways-e2e"; tail -20 "$T/out" ;;
 esac
+# the same with KEEP_ABSENT on, which nothing installed has: a security key that isn't there goes on without a touch
+timeout -k 5 300 build/absent/bkways-e2e absent >"$T/out" 2>&1
+case $? in
+    0) ok "bkways-e2e, keys that aren't there kept" ;;
+    *) bad "bkways-e2e, keys that aren't there kept"; tail -20 "$T/out" ;;
+esac
 # and the key sets in lord-server: what is kept open, for how long, Lock, and a disk that goes between two computers
 timeout -k 5 400 build/bkopen-test >"$T/out" 2>&1
 case $? in

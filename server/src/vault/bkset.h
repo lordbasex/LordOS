@@ -19,8 +19,8 @@
  *
  * Without the security key nothing in the file says whether a password is right: locked has 256 bits nobody else has.
  *
- * Each way's two halves are only inside. With them a new number of the set is made for a spare key without having it; and because they aren't in
- * the open, who has the disk and no way in can't make another set that the person's own key or recovery key would open, with other computers in it that may sign
+ * Each way's two halves are only inside. With them a new number of the set can be made for a spare key without having it (bkways.c KEEP_ABSENT: off, each one is
+ * touched or left out; the recovery key does stay by them); and because they aren't in the open, who has the disk and no way in can't make another set that the person's own key or recovery key would open, with other computers in it that may sign
  * backups: on a new computer, where there is nothing to compare with, that would be a restore of what they wrote. Who could open the set once, can.
  * Inside there is also a hash of every way as it was written: one that doesn't match (`odd`) isn't kept, isn't counted, and is told. */
 #ifndef LORD_VAULT_BKSET_H
@@ -110,6 +110,7 @@ int  bks_recovery(const char *typed, uint8_t rec[32]);
 /* SK by way i. pwk: for a password and for both; hs: the security key's answer, or rec. BKS_EANSWER is known before pwk matters, and is never a wrong password */
 int  bks_open(const BkSet *s, int i, const uint8_t *pwk, const uint8_t *hs, uint8_t sk[32]);
 int  bks_inside(const BkSet *s, const uint8_t sk[32], BksInside *in);
+int  bks_answers(const BkSet *s, int i, const uint8_t hs[32]);      /* 1: hs is what the security key of way i answers */
 
 /* A new number of a set (or its first). Every way of it is in `w`; nothing is taken from anywhere else. */
 typedef struct {

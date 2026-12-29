@@ -1,7 +1,7 @@
 // keys.jsx — how encrypted backups are opened: a password, a security key, both together, and the recovery key (docs/BACKUP-KEYS.md). A new set is made, opened,
 // changed or taken from a disk here, and nowhere else. lord-server tells each step (backup.keys.op); what is typed are secret fields, whose handles are all that
 // is here, and what opens the backups never is. Every sheet is the person's own at this computer: an agent never sees it (handsDeny), nor a remote viewer.
-import { View, Button, DenyView, LockGlyph, SecurityKey, RecoveryKeyView, useSecurityKey, useKeyEntry, usePassword, samePasswords, securityKeyModel, safeParts, safes, watchKeys, useTheme, Spinner, Text, backup, formatBytes, formatDate, t as tr } from '@lordos/sdk';
+import { View, Button, DenyView, LockGlyph, SecurityKey, RecoveryKeyView, Segmented, useSecurityKey, useKeyEntry, usePassword, samePasswords, securityKeyModel, safeParts, safes, watchKeys, useTheme, Spinner, Text, backup, formatBytes, formatDate, t as tr } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { jobOf, statusOf, totalOf } from './model.js';
 import * as K from './keysmodel.js';
@@ -37,9 +37,10 @@ export function useKeyOp(st) {
 }
 
 // what the security key has to do now
-function Waiting({ op, step }) {
+// name: of one of the keys that stay, when it is that one's turn
+function Waiting({ op, step, name }) {
   const th = useTheme();
-  const [title, line] = step === 'insert' ? [x('wait.insert'), x('wait.insertWhy')] : step === 'touch' ? [x('wait.touch'), op.left > 0 ? tr('backup.keys.wait.left', { count: op.left, plural: op.left }) : x('wait.touchWhy')]
+  const [title, line] = step === 'insert' ? [name ? x('wait.insertKey', { name }) : x('wait.insert'), x('wait.insertWhy')] : step === 'touch' ? [name ? x('wait.touchKey', { name }) : x('wait.touch'), op.left > 0 ? tr('backup.keys.wait.left', { count: op.left, plural: op.left }) : x('wait.touchWhy')]
     : [x(step === 'saving' ? 'wait.saving' : 'wait.work'), x('wait.workWhy')];
   const key = step === 'insert' || step === 'touch';
   return (
@@ -86,11 +87,12 @@ function BackupKey({ e, both, onSubmit, autoFocus }) {
 }
 
 // Showing one of the ways of a set: which, and its fields. fields(): the handles, which are spent
-function useProof(s, key, off) {
+// one: the `at` of the key that will confirm, when it was chosen; without it, any of them
+function useProof(s, key, off, one) {
   const pw = usePassword(), rec = usePassword();
   const [lost, setLost] = useState(false);
   const way = lost ? 'recovery' : s?.mode || 'recovery';
-  const wants = securityKeyModel.wantsPin(K.keysOf(s));
+  const wants = securityKeyModel.wantsPin(K.keysOf(s).filter((k) => one === undefined || k.at === one));
   const e = useKeyEntry({ key, use: 'open', wants });
   return {
     way, pw, rec, e, lost, canLose: K.proofsOf(s).length > 1 && !off,
@@ -111,6 +113,41 @@ function Proof({ p, onSubmit, autoFocus = true }) {
       {K.needsPassword(p.way) ? <Secret field={p.pw} autoFocus={autoFocus} placeholder={tr('backup.pass.ask')} onSubmit={onSubmit} /> : null}
       {K.needsKey(p.way) ? <BackupKey e={p.e} both={p.way === 'both'} onSubmit={onSubmit} autoFocus={autoFocus && p.way === 'key'} /> : null}
       {p.canLose ? <Row><LinkButton label={x(p.lost ? 'useOther' : 'useRecovery')} onClick={() => p.lose(!p.lost)} /></Row> : null}
+    </View>
+  );
+}
+
+// The other keys: each one is touched for this change, or left out, by its name
+const keyName = (s, at) => { const k = K.keysOf(s), i = k.findIndex((w) => w.at === at); return i < 0 ? '' : apart(k[i].name || x('others.key', { n: i + 1 })); };
+// which one is at hand: its password and its PIN are the ones that are asked for next
+function HandKey({ s, hand, onHand }) {
+  return (
+    <View style={{ gap: 6, paddingBottom: 4 }}>
+      <Label dim size={12.5}>{x('others.hand')}</Label>
+      <Row style={{ flexWrap: 'wrap', gap: 8 }}>{K.keysOf(s).map((k) => <Card key={k.at} on={k.at === hand} onClick={() => onHand(k.at)} title={keyName(s, k.at)} style={{ paddingHorizontal: 12, paddingVertical: 7, gap: 0 }} />)}</Row>
+    </View>
+  );
+}
+function OtherKeys({ s, others, out, onOut, pins, onSubmit }) {
+  const th = useTheme(), gone = others.filter((k) => out.includes(k.at));
+  return (
+    <View style={{ gap: 8 }}>
+      <Caption>{x('others.title')}</Caption>
+      <Label dim size={12.5}>{x('others.why')}</Label>
+      <Box>{others.map((k) => {
+          const no = out.includes(k.at);
+          return (
+            <View key={k.at} style={{ padding: 10, gap: 8 }}>
+              <Row style={{ gap: 10 }}>
+                <KeyGlyph size={18} color={no ? th.textDim : th.accent} />
+                <View style={{ flex: 1, minWidth: 0 }}><Label size={13} weight={600} dim={no}>{keyName(s, k.at)}</Label></View>
+                <Segmented options={[['k', x('others.touch')], ['l', x('others.out')]]} value={no ? 'l' : 'k'} onChange={(v) => onOut(k.at, v === 'l')} />
+              </Row>
+              {k.pin && !no ? <Secret field={pins[k.at]} quiet placeholder={tr('safes.cfg.pin.field')} onSubmit={onSubmit} /> : null}
+            </View>
+          );
+      })}</Box>
+      {gone.length ? <Note tone="warn" title={gone.map((k) => keyName(s, k.at)).join(' · ')}>{`${x('others.outWhy')} ${x('do.removeWhy')}`}</Note> : null}
     </View>
   );
 }
@@ -141,12 +178,20 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, 
   const proving = what !== 'make';
   const anyKey = wants.key || (proving && (!s || K.needsKey(s.mode)));
   const key = useSecurityKey({ on: anyKey, hold: q.busy, ask: keyAsk(), watch: watchKeys });
-  const p = useProof(s, key, what === 'join');
+  // the key at hand, which confirms, and the ones that stay besides it (K.othersOf). A change with one key alone, or that leaves none, has nothing to choose
+  const [out, setOut] = useState([]), [picked, setPicked] = useState();
+  const hand1 = proving ? picked ?? K.handOf(s, what, way) : undefined, choose = proving && K.othersOf(s, what, { hand: hand1, removed: way, to }).length > 0;
+  const p = useProof(s, key, what === 'join', choose ? hand1 : undefined);
   const fresh = useKeyEntry({ key, use: 'make' });
   // one key for both: the one that confirms goes first, and the new one is asked for when it is its turn
+  const pins = [usePassword(), usePassword(), usePassword(), usePassword(), usePassword(), usePassword(), usePassword(), usePassword(), usePassword(), usePassword()];      // (one for each way: BKS_WAYS)
+  const hand = K.needsKey(p.way) ? hand1 : undefined;                    // (with the recovery key none is)
+  const others = proving ? K.othersOf(s, what, { hand, removed: way, to }) : [];
+  const stay = others.filter((k) => !out.includes(k.at));
   const second = wants.key && proving && K.needsKey(p.way);
   const reset = p.lost && what !== 'open' && s && K.needsPassword(s.mode) && what === 'recovery';
-  const ready = (!proving || p.ready) && (what !== 'mode' || !!to) && (what !== 'recovery' || !!seen) && (!wants.key || second || fresh.ready) && (!wants.password || (a.native && a.filled));
+  const ready = (!proving || p.ready) && (what !== 'mode' || !!to) && (what !== 'recovery' || !!seen) && (!wants.key || second || fresh.ready) && (!wants.password || (a.native && a.filled))
+    && stay.every((k) => !k.pin || (pins[k.at].native && pins[k.at].filled));
   useEffect(() => { if (q.step === 'done') onDone(q.op.set || s?.id || ''); }, [q.step]);
   const go = () => {
     if (!ready || q.busy) return;
@@ -154,17 +199,20 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, 
     if (bad) { setErr(keyErr(bad)); return; }
     setErr('');
     const pin = wants.key && !second ? fresh.take() : 0;
-    const fields = { ...(proving ? p.fields() : null), ...(wants.password ? { password: a.take(), repeat: b.take() } : null), ...(pin > 0 ? { pin } : null) };
+    const fields = { ...(proving ? p.fields() : null), ...(wants.password ? { password: a.take(), repeat: b.take() } : null), ...(pin > 0 ? { pin } : null),
+      ...Object.fromEntries(stay.filter((k) => k.pin).map((k) => [`keep${k.at}`, pins[k.at].take()])) };
     const ask = { what: ['make', 'open', 'join'].includes(what) ? what : 'change', set: s?.id || '', ...(job ? { job, dest } : path ? { path, folder } : null), ...(proving ? { proof: p.way } : null) };
     if (ask.what === 'change') Object.assign(ask, { change: what, ...(what === 'remove' ? { way } : null), ...(what === 'mode' ? { mode: to, withKey: wants.key } : null) });
     if (what === 'make') ask.mode = to;
+    if (others.length) ask.others = K.othersWord(s, others, out, what === 'remove' && hand === way ? undefined : hand);
     try { q.ask(ask, fields); } catch (e) { setErr(keyErr(String(e?.message || e).replace(/^backup\.keys\./, '')) || thrown(e)); }
   };
   const step = q.step, done = step === 'recovery';
-  const problem = err || (step === 'error' ? keyErr(q.code) : '');
+  const its = q.op?.way >= 0 ? keyName(s, q.op.way) : '';            // of one of the keys that stay: whose turn it is, or whose PIN it was
+  const problem = err || (step === 'error' ? (its && keyErr(q.code) ? x('others.err', { name: its, why: keyErr(q.code) }) : keyErr(q.code)) : '');
   const cancel = () => { q.stop(); onCancel(); };
   const title = done ? x('rec.title') : x(`do.${what}`, { name: apart(name || '') });
-  const body = q.busy ? <Waiting op={q.op} step={step} /> : done ? [
+  const body = q.busy ? <Waiting op={q.op} step={step} name={its} /> : done ? [
     <Note key="w" tone="warn">{x('rec.why')}</Note>, what !== 'make' ? <Note key="o" tone="busy">{x('rec.old')}</Note> : null,
   ] : [
     what === 'make' || what === 'mode' ? <View key="m" style={{ gap: 8 }}><Caption>{x('mode.title')}</Caption><ModeCards value={to} onChange={(m) => { setTo(m); setErr(''); a.clear(); b.clear(); fresh.clear(); }} area={area} was={what === 'mode' ? s?.mode : ''} /></View> : null,
@@ -174,9 +222,12 @@ export function KeysAsk({ st, area, what, set: s, way, job, dest, path, folder, 
     what !== 'make' && K.asksLess(K.setById(st, s?.id), s) ? <Note key="l" tone="warn">{x('less', { what: modeLine(s.mode) })}</Note> : null,
     what === 'open' && path ? <Note key="o" tone="busy">{x('do.openOther')}</Note> : null,
     what === 'join' ? <Note key="j" tone="busy">{x('do.joinWhy')}</Note> : null,
-    proving ? <View key="p" style={{ gap: 8 }}>{what === 'open' || what === 'join' ? null : <Caption>{x('prove')}</Caption>}<Proof p={p} onSubmit={go} /></View> : null,
+    proving ? <View key="p" style={{ gap: 8 }}>{what === 'open' || what === 'join' ? null : <Caption>{x('prove')}</Caption>}
+      {hand !== undefined && choose ? <HandKey s={s} hand={hand} onHand={(at) => { setPicked(at); p.e.clear(); for (const f of pins) f.clear(); }} /> : null}<Proof p={p} onSubmit={go} /></View> : null,
     wants.password ? <View key="n" style={{ gap: 8 }}><Caption>{x('newPassword')}</Caption><NewPassword a={a} b={b} onSubmit={go} autoFocus={what === 'make'} /></View> : null,
     wants.key ? <View key="k" style={{ gap: 8 }}><Caption>{x('newKey')}</Caption>{second ? <Label dim size={12}>{x('newKeyAfter')}</Label> : <BackupKey e={fresh} both={K.needsPassword(to || s?.mode)} onSubmit={go} />}</View> : null,
+    others.length ? <OtherKeys key="t" s={s} others={others} out={out}
+      onOut={(at, no) => { setOut(no ? [...out, at] : out.filter((o) => o !== at)); pins[at].clear(); }} pins={pins} onSubmit={go} /> : null,
     K.newRecovery(what) && !reset ? <Note key="y" tone="busy">{x('rec.next')}</Note> : null,
   ];
   return (

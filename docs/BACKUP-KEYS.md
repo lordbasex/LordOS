@@ -162,8 +162,7 @@ Changing the kind of a way, the number, the parameters or anything of it makes a
 
 **With both, the file doesn't say whether a password is right:** what is guessed is also locked by 256 bits that only the security key answers.
 
-**Inside** are the private keys of the backups, today's and the earlier ones; the two halves of each way's answer (`pk` and `a` of `both.h`) and its name, so a spare key can be kept in
-a new number without having it there; a hash of each way as it was made; and the computers that may sign. A way that doesn't match its hash isn't kept, and is told.
+**Inside** are the private keys of the backups, today's and the earlier ones; the two halves of each way's answer (`pk` and `a` of `both.h`) and its name; a hash of each way as it was made; and the computers that may sign. A way that doesn't match its hash isn't kept, and is told.
 
 **Somebody who knows the password and can write on the disk, and never had the security key**, can't make a set that the password and that key open. To lock a way for a key
 its two halves are needed. They come from what the key answers, and are written only inside: neither is in the file in the open, and the file holds only a hash of the answer. That matters most on a
@@ -184,6 +183,15 @@ So a cut at any moment leaves at least one whole file. The reader takes the high
 set is put there: it may have a way that a later number no longer has.
 
 A new recovery key is shown and typed back before the first of those writes.
+
+**What makes a new number:** a key added or taken off, another password, mode or recovery key, and another computer that joins. A backup or a new destination doesn't.
+
+**The other security keys.** Each way is locked again for the new number, so every security key that stays is touched, and not only the one that confirms. The window lists them by name: each one is touched in its turn,
+with its PIN if it has one (one port is enough), or it is left out. When nothing was said of one, `lord-vault` answers `keys-away` and makes nothing. A key left out opens none of the backups on the disks that got the new
+file, the earlier ones included; with an old copy of the file it still opens what was made until then, and what is made later is sealed to another pair. It can be added again.
+
+Their two halves are inside, so `lord-vault` could keep one that isn't there. That was approved for safes only (docs/UNLOCK-METHODS.md, U3), so here it is behind `KEEP_ABSENT` in `bkways.c`, off, as in Passwords. The recovery
+key does go on by its two halves, without being typed, in every change that doesn't make a new one.
 
 When a disk has a number this computer doesn't know, another computer changed the set. It is taken up only when somebody opens it here and what is inside goes
 on from ours; the public key on a disk is never used just because it is there. Until then this computer goes on making backups, sealed to its own public key, and
@@ -230,7 +238,8 @@ New backups on that disk go in another folder, beside it. Joining the set, so th
 | A disk that fails or fills | each step of a backup, of a thinning and of a change of the key set fails, once and from there on |
 | Three computers and one disk | making, losing the computer, restoring all of it on another one with the recovery key, going on there, and the first one again |
 | Changes in the middle | the destination becomes only to restore, or is removed, at each point of each job: its folder is the same byte for byte from there on; all at once, under ThreadSanitizer |
-| The key pulled out | after each report that goes to it or comes from it, 40 places of an opening and 40 of a change: it says that the key isn't there, nothing opens and nothing changes, and with the key back it goes on |
+| The key pulled out | after each report that goes to it or comes from it, 40 places of an opening and 40 of a change made with two keys: it says that the key isn't there, nothing opens and nothing changes, and with the key back it goes on |
+| Keys that aren't there | each kind of change with nothing said of one: nothing is made. One port for two keys, a wrong PIN and whose it was, a key left out, and joining from another computer; the same with `KEEP_ABSENT` on (`tests/bkways_e2e.c`, in both positions) |
 | Who asks | an agent and a viewer, through `lord.backup` itself: refused, what was typed is wiped, and a new recovery key isn't told. A look tells nothing of a folder that Files can't open |
 | The terminal | stopping it, leaving, asking twice, an agent, a viewer and the lock, at each point of an opening: what is open was told, once, and what was refused is closed |
 

@@ -205,10 +205,12 @@ static void first(const char *T, const char *disk) {
         char *was = strdup(sets_()), said_[300] = "";
         int cut[2] = { 0, 0 }, wrong = 0;
         plugged = 1;
+        /* (a change has the other key touched too: it is there, and it may be the one that is pulled out) */
         for (int what = 0; what < 2; what++) for (int n = 1; n < 400; n++) {
             bko_lock();
+            plugged = what ? 3 : 1;
             softfido_pull = n;
-            int k_ = bko_ask(what ? &(BkoAsk){ .what = BKO_CHANGE, .set = s1, .change = "password", .password = "another one, long", .proof = "both", .proof_password = PW, .proof_pin = PIN }
+            int k_ = bko_ask(what ? &(BkoAsk){ .what = BKO_CHANGE, .set = s1, .change = "password", .password = "another one, long", .proof = "both", .proof_password = PW, .proof_pin = PIN, .others = "--k" }
                                   : &(BkoAsk){ .what = BKO_OPEN, .set = s1, .proof = "both", .proof_password = PW, .proof_pin = PIN });
             const char *r_ = k_ > 0 ? wait_op() : strerror(errno);
             softfido_pull = 0;
@@ -228,7 +230,20 @@ static void first(const char *T, const char *disk) {
         CHECK(cut[0] > 5 && cut[1] > 5 && !wrong, "it was pulled out in the middle, and that is what is said: %s", said_);
         free(was);
         bko_lock();
-        ASK("done", .what = BKO_CHANGE, .set = s1, .change = "password", .password = PW, .proof = "both", .proof_password = "another one, long", .proof_pin = PIN);
+        /* one place for both: the other key is asked for by its way, waited for, and goes in where the first one was. Without a word of it, nothing */
+        plugged = 1;
+        was = strdup(sets_());
+        ASK("keys-away", .what = BKO_CHANGE, .set = s1, .change = "password", .password = PW, .proof = "both", .proof_password = "another one, long", .proof_pin = PIN);
+        CHECK(!strcmp(was, sets_()), "nothing changed: %s", sets_());
+        free(was);
+        id = bko_ask(&(BkoAsk){ .what = BKO_CHANGE, .set = s1, .change = "password", .password = PW, .proof = "both", .proof_password = "another one, long", .proof_pin = PIN, .others = "--k" });
+        for (int i = 0; i < 1000 && strcmp(op_st(), "insert"); i++) usleep(10000);
+        CHECK(!strcmp(op_st(), "insert") && (int)json_num(doc.root, "way", -1) == 2, "it waits for that one: %s", J);
+        plugged = 0; usleep(600000);
+        CHECK(!strcmp(op_st(), "insert"), "still: %s", J);
+        plugged = 2;
+        CHECK(!strcmp(wait_op(), "done"), "changed with one and then the other: %s", J);
+        CHECK(bko_ask(&(BkoAsk){ .what = BKO_CHANGE, .set = s1, .change = "recovery", .proof = "both", .others = "--x" }) == -1 && errno == EINVAL, "no other letter");
         to_disk(disk, 0, 0);
         plugged = 3;
     }
@@ -250,15 +265,22 @@ static void second(const char *T, const char *disk) {
     bko_lock();
     CHECK(!strcmp(sets_(), "[]") && count("find '%s/.local/share/lordos/backup' -mindepth 1", h) == 0, "nothing is left");
     /* it goes on with the job */
-    ASK("password-needed", .what = BKO_JOIN, .folder = disk, .proof = "recovery", .proof_recovery = rec);
-    plugged = 2;
-    ASK("done", .what = BKO_JOIN, .folder = disk, .proof = "both", .proof_password = PW);
+    ASK("keys-away", .what = BKO_JOIN, .folder = disk, .proof = "recovery", .proof_recovery = rec);
+    CHECK(!bko_is(sid) && count("ls '%s'/keys-*.json", disk) == 1, "not joined, and the disk is the same");
+    plugged = 3;
+    ASK("password-needed", .what = BKO_JOIN, .folder = disk, .proof = "recovery", .proof_recovery = rec, .others = "k-k", .keep = { PIN });
+    ASK("done", .what = BKO_JOIN, .folder = disk, .proof = "both", .proof_password = PW, .proof_pin = PIN, .others = "--k");
     CHECK(bko_is(sid) && opens() == 4 && strstr(sets_(), "pc-uno") && strstr(sets_(), "pc-dos"), "joined: %s", sets_());
     ASK("joined", .what = BKO_JOIN, .folder = disk, .proof = "both", .proof_password = PW);
     to_disk(disk, 0, 0);
     CHECK(count("ls '%s'", disk) == 1, "one file on the disk");
     /* it changes the password there */
-    ASK("done", .what = BKO_CHANGE, .set = sid, .change = "password", .password = PW2, .proof = "both", .proof_password = PW);
+    plugged = 2;
+    bko_ask(&(BkoAsk){ .what = BKO_CHANGE, .set = sid, .change = "password", .password = PW2, .proof = "both", .proof_password = PW, .others = "k--", .keep = { PIN } });
+    for (int i = 0; i < 1000 && strcmp(op_st(), "insert"); i++) usleep(10000);
+    CHECK(!strcmp(op_st(), "insert") && (int)json_num(doc.root, "way", -1) == 0, "the other one, by its PIN: %s", J);
+    plugged = 3;
+    CHECK(!strcmp(wait_op(), "done"), "with both: %s", J);
     to_disk(disk, 0, 0);
     CHECK(count("ls '%s'/keys-7.json", disk) == 1 && count("ls '%s'", disk) == 1, "its change is on the disk");
 }

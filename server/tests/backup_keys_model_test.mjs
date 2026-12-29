@@ -34,6 +34,20 @@ eq([K.usesOf('make', { to: 'both' }), K.usesOf('add', { proof: 'both' }), K.uses
 eq([K.modeWants(pass, 'both'), K.modeWants(two, 'both'), K.modeWants(both, 'password')], [{ key: true, password: false }, { key: false, password: true }, { key: false, password: false }]);
 eq(['make', 'mode', 'recovery', 'add', 'password', 'open'].map(K.newRecovery), [true, true, true, false, false, false]);
 
+// a change has every key that stays touched, or left out: the letters go by the ways of the file, and the recovery key is one of them
+{
+  const three = set('both', [way('both', true), way('recovery'), way('both'), way('both', true)]), at = (v) => v.map((k) => k.at);
+  eq([K.handOf(three, 'password'), K.handOf(three, 'remove', 0), K.handOf(pass, 'password')], [0, 2, undefined]);
+  eq(at(K.othersOf(three, 'password', { hand: 0 })), [2, 3]);
+  eq(at(K.othersOf(three, 'password', {})), [0, 2, 3], 'with the recovery key none is at hand');
+  eq(at(K.othersOf(three, 'remove', { hand: 2, removed: 0 })), [3]);
+  eq(at(K.othersOf(three, 'remove', { hand: 0, removed: 0 })), [2, 3], 'the one that goes may confirm it');
+  eq(at(K.othersOf(three, 'join', { hand: 0 })), [2, 3]);
+  eq([K.othersOf(three, 'open', { hand: 0 }), K.othersOf(three, 'mode', { hand: 0, to: 'password' }), K.othersOf(both, 'recovery', { hand: 0 }), K.othersOf(pass, 'password', {}), K.othersOf(null, 'make')], [[], [], [], [], []]);
+  eq(at(K.othersOf(three, 'mode', { hand: 0, to: 'key' })), [2, 3]);
+  eq([K.othersWord(three, K.othersOf(three, 'password', { hand: 0 }), [3]), K.othersWord(three, K.othersOf(three, 'password', { hand: 0 }), [3], 0), K.othersWord(three, K.othersOf(three, 'recovery', {}), []), K.othersWord(both, [], [])], ['--kl', 'k-kl', 'k-kk', '']);
+}
+
 // what the first one costs: only said to fit when it is known to
 eq(K.firstCost(null, 1e12).room, '');
 eq(K.firstCost({ size: 2e11, more: false }, 1e12).room, 'yes');

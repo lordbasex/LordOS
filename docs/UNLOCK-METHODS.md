@@ -1,25 +1,27 @@
-# Password, security key, or both (design)
+# Password, security key, or both
 
-**Status: a design, not built. What was asked was approved by the maintainer on 2026-12-28 for 0.8.10.6; how it is done here is a proposal,
-and each row of section 11 waits for its own yes.** Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
+**Status: built, in development for 0.8.10.6, in no release. Tried with the software security key only.** The maintainer approved it on 2026-12-28; section
+11 says what each app has. This is the design that the three share, put right where what was built is something else. What is written in each file, exactly, is in
+[ENCRYPTED-DISKS.md](ENCRYPTED-DISKS.md) section 19 (safes), [PASSWORDS-KDBX.md](PASSWORDS-KDBX.md) 4.4 and [BACKUP-KEYS.md](BACKUP-KEYS.md). Where this file and `AGENTS.md`
+differ, `AGENTS.md` wins.
 
 What was asked, for Safes, Passwords and Backups alike: one question, "password only, security key only, or password and security key", also
 for what already exists; several security keys in each; and the recovery key. What Backups copies, and where, is
-[BACKUP-JOBS.md](BACKUP-JOBS.md). The three as they are today: [ENCRYPTED-DISKS.md](ENCRYPTED-DISKS.md) part A,
+[BACKUP-JOBS.md](BACKUP-JOBS.md). The three as they were before: [ENCRYPTED-DISKS.md](ENCRYPTED-DISKS.md) part A,
 [PASSWORDS-KDBX.md](PASSWORDS-KDBX.md) section 4, [SYSTEM.md](SYSTEM.md) "Encryption".
 
 Words: **Known** (in our code or tests today), **Reported** (a format's public documents say so), **To test**.
 
 ## 1. Summary
 
-| Question | Proposal |
+| Question | Answer |
 |---|---|
 | The choice | Three modes, the same words and the same sheet in the three apps. "Either of the two", which safes and vaults can have today, goes on working and is shown as what it is; it isn't offered for new ones |
-| Several keys | Up to 8 in each. Any one of them is enough. The sheet asks for the second one right after the first |
+| Several keys | Up to 16 in a vault and 8 in a set of backups. In a safe, as many as fit in its header: 32 ways at most, and about 19 keys with short identifiers; one more is refused before anything is written. Any one of them is enough. The sheet asks for the second one right after the first |
 | Both needed | The two secrets are mixed **before** they open anything, once per security key. No lock is left that the password or the key opens alone, and nothing in the file says whether a password is right without the key |
 | Recovery key | Always there, always replaced and never only removed. It opens **alone**, in every mode |
 | Changing the mode | Add the new ways, read them back from the disk, prove that they open, and only then take the old ones off, all in one step (section 7) |
-| A spare key kept somewhere else | Isn't needed to change the password or to take another key off (section 5.2) |
+| A spare key kept somewhere else | In safes it isn't needed to change the password or to take another key off (section 5.2). In Passwords and Backups it is touched, or it goes, after saying it |
 | Copies from before | Open with what they opened with. Nobody can change that. The sheets say it, and offer what does solve it (section 8) |
 | Other programs | A safe that needs both: other Linux systems open it with the recovery key only. A vault with "key only" or "both": KeePassXC and phones open it with the recovery key only |
 | New root actions, helpers, libraries | None |
@@ -30,7 +32,7 @@ Words: **Known** (in our code or tests today), **Reported** (a format's public d
 |---|---|---|---|---|
 | Nothing else | guessing, as slow as Argon2id makes it | nothing to guess | nothing to guess | nothing to guess |
 | The password (seen, guessed, used elsewhere) | **opens** | no | no | no |
-| The security key | no | **opens** | no: the key blocks itself after 8 wrong PINs (Reported) | guessing the password, slowly |
+| The security key | no | **opens** | no, **if that key keeps the PIN** (below): it blocks itself after 8 wrong ones (Reported) | guessing the password, slowly |
 | The password and the key | opens | opens | needs the PIN too | **opens** |
 | The recovery key | **opens** | **opens** | **opens** | **opens** |
 | A program running as the person while it is open | reads it | reads it | reads it | reads it |
@@ -40,9 +42,18 @@ Two things to say plainly to the person:
 - **"Both" is as strong as the place where the recovery key is.** On paper, away from the computer, never in a photo or in the same drawer
   as the security key.
 - **"Key only" with a PIN on the key is already two things**, one to have and one to know, and the key itself counts the wrong tries. It is
-  worth suggesting. LordOS doesn't set a PIN on a key that has none: other services use that key too.
+  worth suggesting. LordOS never sets one by itself on a key that has none: other services use that key too. The person can, in its own sheet.
 
-## 3. What there is today
+**The PIN isn't enforced by every key.** It is the key that asks for it, not the file. A key of CTAP 2.1 has two secrets for each credential, one with the PIN and one without (Known: our software key,
+and the standard), so what was made with the PIN doesn't open with a touch. One of CTAP 2.0 may answer the same without it (Reported): then whoever has the key opens with a touch, and the PIN protects
+nothing there. No program can tell from outside, so LordOS asks: right after a key is added with its PIN, it is asked for the same answer **without** it. That is one more touch, said before. If both
+answers are the same, the sheet says that this key opens without its PIN; if the answer can't be had, it says that it isn't known. It isn't taken for good.
+
+**Why the credential isn't marked to refuse without the PIN** (`credProtect`, level 3). A key that has it says "that credential isn't mine" to whoever asks without the PIN, also when no touch is asked for (CTAP
+2.1, 6.2.2, step 7.4). That question is how LordOS knows which of the keys that are plugged in is the right one *before* giving it a PIN. Without it a PIN would be given to a key that isn't its own, which counts it
+as a wrong one, and eight lock it.
+
+## 3. What there was before this
 
 | | Safes (LUKS2) | Passwords (`.kdbx`) | Backups |
 |---|---|---|---|
@@ -55,7 +66,7 @@ Two things to say plainly to the person:
 | What the ways lead to | the volume key, one slot each (`luks2.c`) | the ring key, which opens the file's key (`kways.c`) | **nothing: the key is computed straight from the passphrase** (`bkc_derive`) |
 
 The last row decides most of what follows. A safe or a vault can change how it opens without touching its contents. An encrypted backup of
-today can't, because its passphrase *is* its key (section 6.3).
+that kind can't, because its passphrase *is* its key (section 6.3).
 
 ## 4. What the person sees
 
@@ -94,26 +105,32 @@ an `.lvault` is offered to become a `.kdbx` first; its format gets nothing new.
 
 ### 5.1 One combined secret per security key
 
-For each security key `i`, at the time it is added:
+For each security key, when it is added:
 
 ```
-hs    = hmac-secret(key i, credential i, salt i)        32 bytes; only that key can compute them, after a touch
-sk,pk = the X25519 pair whose private half comes from hs
-pw    = Argon2id(password, its own salt)                 "both" only
+hs    = hmac-secret(key, credential, salt)              32 bytes; only that key can compute them, after a touch
+sk,pk = an X25519 pair whose private half comes from hs
+a     = 32 bytes more that come from hs: the secret half
 ```
 
-What is kept to open it: a fresh ephemeral key pair's public half, and the secret, encrypted under
+Each time its way is locked, with a new X25519 pair `e`, `E` of which `e` is forgotten at once:
 
 ```
-KEK i = BLAKE2b(X25519(ephemeral, pk i), pw, label, everything the way says of itself)
+S     = X25519(e, pk) = X25519(sk, E)
+K     = BLAKE2b-256(key S || a, "LordOS safe both 2" 0 || E || pk)
 ```
+
+and what opens the file comes from **`K` and the password together**: in a safe, base64(`K`) and the password are what its slot's Argon2id takes; in a vault and in a set of backups, `K` is mixed with the password's
+Argon2id. The piece is one and the same for the three (`server/src/vault/both.c`), with published vectors that another program made (`server/tests/both_vectors.py`).
 
 - **All or nothing.** Without `hs` the password can't be tried, not even slowly; without the password `hs` opens nothing. No "is this
   password right" value is stored.
 - **Per key.** Two keys are two independent ways. Taking one off says nothing about the other.
 - **Argon2id runs once** to open, however many keys there are, with the cost each app uses today. It is what protects the password when the
   key and a copy of the file are both stolen.
-- **The PIN flag** is kept with each way: a key can give another answer with a PIN than without it (Known, `ctap2.h`).
+- **The PIN flag** is kept with each way: a key can give another answer with a PIN than without it (Known, `ctap2.h`). It says how to ask, and proves nothing: section 2.
+- **The format is version 2 from its first release.** The one that was designed first had only the public half, and was never released. An independent review found that whoever knew the password and could write the
+  file, without ever having had the key, could make a whole safe or vault of theirs that opened with the person's password and key. To lock a way for a key, its secret half is needed now.
 - Monocypher has X25519, Argon2id and BLAKE2b, and `lord-vault` links it already.
 
 ### 5.2 Why the public half
@@ -122,20 +139,42 @@ Changing the password, or taking off a stolen key, means wrapping a **new** secr
 as the wrapping key, each one has to be touched again, and the ones that aren't there are dropped (Known: that is what Passwords does today,
 [PASSWORDS-KDBX.md](PASSWORDS-KDBX.md) 4.3). But the spare key is where we told the person to keep it: somewhere else.
 
-With `pk i` kept, the new secret can be wrapped for the spare without having it. What was weighed:
+With `pk` and `a` kept, the new secret can be wrapped for the spare without having it. What was weighed:
 
 | | | |
 |---|---|---|
-| Touch every key at each change | as today | drops the spare, the one time it matters |
+| Touch every key at each change | as before | drops the spare, the one time it matters |
 | Keep each key's answer inside the encrypted part | no touch needed | **no:** whoever has an older copy and could open it has the answers, and opens everything saved later |
-| **Keep only the public half** | no touch needed | an older copy gives nothing new. Recommended |
+| **Keep only what locks: the public half, and the secret half encrypted** | no touch needed | an older copy lets who could open it *lock* a way for that key, never open one. **This** |
 
-A public half is used again only if it is the one that was there when the key was added: it is also kept inside the encrypted part (vault,
-backups), or sealed with a check made from the volume key (safes, whose header proves nothing by itself). One that doesn't match isn't
-wrapped for, and the sheet asks for that key. Ways made before this version have no public half: the first change asks for a touch of each,
-once. **Safes with "key only" never have it**, because their token is systemd's, so that other systems go on opening them. There it isn't
-missed: taking a key off a safe wraps nothing again. It is only when a safe goes from "key only" to "both", or back, that each key has to be
-touched, and one that isn't at hand is dropped, after saying which.
+A half is used again only if it is the one that was put there when the key was added, and each file has its own way of knowing it:
+
+| | Where they are | What says that they are that key's | A key that isn't there |
+|---|---|---|---|
+| **Safe** | `pk` in the token; `a` in it too, encrypted for who has the volume key | a check in the token made with the volume key, and the list that this computer keeps of the ways it left there | is kept (U3) |
+| **Vault** | the same, for who has the ring key. **Neither is in the encrypted part of the `.kdbx`** | a check made with the ring key, and the list this computer keeps (`known`) | is touched, or goes. The code to keep it is there and is off: U3 was approved for safes |
+| **Backups** | both sealed inside the key set, and neither in the open | a hash of each way, inside too | is touched for each new file of the set, or left out after its name was said; if nothing was said, nothing is made (`keys-away`). The code to keep it is there and is off, as in a vault |
+
+One that doesn't match isn't wrapped for, and the sheet asks for that key. Who opened a safe or a vault once knows its halves, and can make a check that is good: only the list that this computer keeps tells that. On a
+computer that never saw it, it isn't noticed.
+
+**Ways with "key only" in a safe have no halves**, because their token is systemd's, so that other systems go on opening them. There they aren't missed: taking a key off a safe wraps nothing again. It is only when a
+safe goes from "key only" to "both", or back, that each key has to be touched, and one that isn't at hand stops opening it, after saying which.
+
+### 5.2a When a file asks for less than it did
+
+No format stops somebody who can write the file from putting another one there that asks for the password alone: such a file says nothing of a key. So each computer remembers, of the safes and vaults it has opened or
+changed, that they needed both, and which ways they had. Before anything is typed, the sheet says that this one asks for less, that it has a way that was never seen here, or that it is another one, with **Cancel** as the first button. The yes
+is for that very file: if it is changed before it opens, it is asked again.
+
+| | Safes | Passwords |
+|---|---|---|
+| Opened anyway | only to be read, until the person says "It was me". Then it is closed, and opened again to be written | the same: then the vault is opened again |
+| One that wasn't closed well | can't be opened only to be read (its journal has to be written first). It isn't opened, and who has shown its password or key may say "It was me" there, and open it | – |
+| Remembered after only opening it | that it needs both, if it was opened with both and has no other way. Not the list of its ways | all of it |
+| Another file where it was | said only if this computer had made or changed the one before: two sticks with a safe of the same name aren't news | said |
+
+Passwords remembers more because there is one vault, or a few that the person added by hand; a safe is any file that comes on a stick. On a computer that never saw the file nothing is said, because it can't be known.
 
 ### 5.3 Not used
 
@@ -151,8 +190,8 @@ touched, and one that isn't at hand is dropped, after saying which.
 | | |
 |---|---|
 | Password; key; recovery key | As today: an ordinary slot, systemd's `systemd-fido2` token, systemd's `systemd-recovery` token |
-| Both | One slot per security key. Its passphrase is the base64 of the 32 bytes of X25519, then the password as typed. The slot's own Argon2id does the slow part. A token of ours, `lordos-fido2-password`, keeps credential, salt, relying party, flags, public halves and the check of 5.2 |
-| Room | A header holds about 19 keys with short identifiers (Known); 8 is the limit proposed |
+| Both | One slot per security key. Its passphrase is the base64 of `K` (5.1), then the password as typed. The slot's own Argon2id does the slow part. A token of ours, `lordos-fido2-password`, keeps credential, salt, relying party, flags, the public halves, the secret one encrypted, and the check of 5.2 |
+| Room | A header holds about 19 keys with short identifiers (Known). There is no other limit: a key that doesn't fit is refused before anything is written |
 
 It is a slot like any other to LUKS2, so the format, the reader and its limits don't change.
 
@@ -166,16 +205,15 @@ It is a slot like any other to LUKS2, so the format, the reader and its limits d
 | `systemd-cryptsetup` with the key | – | yes (tried with our software key) | **no** | yes |
 
 A LordOS from before reads the new token as one it doesn't know (Known: `L2S_OTHER`). It tries a typed password on that slot, which fails.
-It doesn't count it as a way that lets the others go (`do_change` counts passwords and keys only), so it can't be made to remove the last
-way it understands. To test with the released version, not only by reading.
+It doesn't count it as a way that lets the others go, so it can't be made to remove the last way it understands. Tried with 0.8.10.5's own `lord-vault` (`tests/safe_older.sh`).
 
 ### 6.2 Passwords (`.kdbx`)
 
 A KeePass file has one key. In "key only" and "both", the **file's own password is the recovery key** (Known: "key only" is like that
-today), and the ways that lead to it are in the block of PASSWORDS-KDBX.md 4.1, in a version 2 of it:
+today), and the ways that lead to it are in the block of PASSWORDS-KDBX.md 4.1, in a version 2 of it (4.4 there):
 
 - a new kind of way, *password and security key*, and the password's own Argon2id salt and cost, once per block;
-- the public halves of 5.2.
+- the halves and the check of 5.2, in the block itself.
 
 **What opens it, plainly:**
 
@@ -205,7 +243,7 @@ New encrypted backups get a **key set**, a small file with the same construction
 keys-<number>.json, at the top of each destination's folder and on this computer
   open part     the ways: password, security key, both, recovery key; each wraps the set's key
   sealed part   (under the set's key) the private keys that open the backups, today's and the earlier ones;
-                the public halves of the ways; which computers may write (BACKUP-JOBS.md 6.3); the keys' names
+                the two halves of each way (5.2); which computers may write (BACKUP-JOBS.md 6.3); the keys' names
 ```
 
 - **Making a backup needs none of this** (BACKUP-JOBS.md section 6): it is sealed to a public key this computer keeps. Opening, looking
@@ -272,8 +310,8 @@ Step 0 to 3 can be left at any point and nothing was lost. Step 4 is the only on
 | From → to | What is taken off | Also said |
 |---|---|---|
 | Password → key only | the password | other programs; PIN on the key; one key is few |
-| Password → both | the password alone | other programs; both each time |
-| Key only → both | each key alone (a password is added) | the spare is changed too without having it; in a safe it has to be touched (5.2) |
+| Password → both | the password alone. **The new one has to be another:** a copy from before opens with the old one, so it says whether a guess is right without the key, and then only the key is left. Safes and Passwords refuse the same one (`same-password`); copies with passwords from even earlier can't be checked | other programs; both each time |
+| Key only → both | each key alone (a password is added) | each key is touched, the spare too, or it goes, after saying which (5.2) |
 | Both → password | every combined way. The keys are forgotten | weaker, said once |
 | Both → key only | every combined way, for one of the key alone | the same |
 | Either of the two → any | what the new mode doesn't have | "today either one opens it" |
@@ -333,15 +371,15 @@ has none.
   be as strong as the password, and "key only" in a vault or a key set would open. "Key only" in a safe doesn't rest on X25519 (systemd's
   token), and neither does a password alone. Backups' contents do (BACKUP-JOBS.md 6.5).
 
-## 11. Approvals this needs
+## 11. Approvals
 
 | | What | Without it |
 |---|---|---|
-| **U1** | "Both" in safes: a slot whose token only LordOS knows (6.1) | No "both" in safes. The recovery key still opens it anywhere |
-| **U2** | Version 2 of the block of ways in the `.kdbx` (6.2), and vaults that other programs open only with the recovery key, said before | No "both" in Passwords |
-| **U3** | Keys that stay are kept by their public half, without a touch, when a password or another key goes (5.2). It changes what K4 was approved with | The spare has to be brought for each change, or it is dropped |
-| **U4** | `lord-vault` does the same for Backups: new requests on the system channel, and the security key for the Backups window (section 9) | Backups stay with a passphrase |
-| **U5** | "Make a new one…" for a safe (section 8): two safes open at once, everything copied and compared, and the old one destroyed by the person | Only the warning |
+| **U1** | *Approved, built.* "Both" in safes: a slot whose token only LordOS knows (6.1) | No "both" in safes. The recovery key still opens it anywhere |
+| **U2** | *Approved, built.* Version 2 of the block of ways in the `.kdbx` (6.2), and vaults that other programs open only with the recovery key, said before | No "both" in Passwords |
+| **U3** | *Approved for safes, built. For Passwords and Backups it isn't: the code is there and is off (`KEEP_ABSENT`). In Backups the recovery key, which is no security key, does go on in the new file by its two halves without being typed, in every change that doesn't make a new one.* Keys that stay are kept by what locks them, without a touch, when a password or another key goes (5.2). It changes what K4 was approved with | The spare has to be brought for each change, or it is dropped |
+| **U4** | *Approved, built.* `lord-vault` does the same for Backups: new requests on the system channel, and the security key for the Backups window (section 9) | Backups stay with a passphrase |
+| **U5** | *Approved for safes, built.* "Make a new one…" for a safe (section 8): two safes open at once, everything copied and compared, and the old one destroyed by the person | Only the warning |
 
 **Not needed:** a root action, a helper, a system call, a permission of the sandbox, a library, a package, the network.
 
@@ -364,8 +402,7 @@ Order: safes before Passwords, because the vault has more to lose. Each ships al
 ## 13. Not verified
 
 - **One real security key has been tried**, without a PIN and only with safes (`SAFES-YUBIKEY-TEST.md`). The `.kdbx` and this are by our software key.
-- That a key gives the same answer after a PIN is set on it, and with firmware that always asks for user verification.
-- What a released LordOS does with the new token and the new block: read in the code, not run.
+- Which real keys answer the same with and without their PIN (section 2). LordOS asks each one when it is added.
+- What a released LordOS does with the new block of a `.kdbx`: read in the code, not run. With the new token of a safe, it was run.
 - KeePass programs on phones, with any file of ours.
-- That 8 is enough and that people understand three choices: nobody has seen the sheet yet.
-- How long this takes to build. There is no measured basis, so no number is given.
+- That people understand the choices: only the maintainer has seen the sheets.

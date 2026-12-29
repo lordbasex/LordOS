@@ -559,7 +559,7 @@ static void goes_on(void) {
     computer("two", 0);
     CHECK(strstr(conf(), "\"restoreOnly\":true") && json_get(dest_st(lost), "restoreOnly")->num, "it is remembered");
     plugged = 1;
-    ASK("password-needed", .what = "join", .job = job_id("Lost"), .dest = lost, .proof = "recovery", .proof_recovery = rec);
+    ASK("password-needed", .what = "join", .job = job_id("Lost"), .dest = lost, .proof = "recovery", .proof_recovery = rec, .others = "k-", .keep = { PIN });
     ASK("done", .what = "join", .job = job_id("Lost"), .dest = lost, .proof = "both", .proof_password = PW, .proof_pin = PIN);
     quiet_(20);
     SAME(was[2], dir[2], "joining writes nothing among the old ones");
