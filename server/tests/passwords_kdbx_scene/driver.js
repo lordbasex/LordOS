@@ -64,7 +64,7 @@
     await wait('its disk away: no new vault is offered', () => has(F('onDisk', { disk: 'PENDRIVE' })) && has(F('openCopy')) && !has(t('passwords.create.button')));
     await shot('no disk');
     await say(kdbx());
-    const settings = async (tab) => { const s = ids('⚙').pop(); const b = box(s); for (const e of ['move', 'down', 'up']) globalThis.__lordEvent(e, s, b[0] + b[2] / 2, b[1] + b[3] / 2, 0); await sleep(700); if (tab) await press(tab); };
+    const settings = async (tab) => { const s = ids('⚙').pop(); const b = box(s); for (const e of ['move', 'down', 'up']) globalThis.__lordEvent(e, s, b[0] + b[2] / 2, b[1] + b[3] / 2, 0); await sleep(700); if (tab) await press(tab, true); };       // the last: in Classic the window's menu says File too
     await settings(F('tab'));
     await wait('Settings → File', () => has(F('move')) && has(F('other')) && has(F('work')));
     await shot('Settings, File');

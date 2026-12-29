@@ -283,9 +283,10 @@ export function AddVault({ onClose }) {
   const pickPlace = () => { setErr(''); try { const p = askPlace('save', `${look.title.trim() || t('passwords.file.name')}.kdbx`); if (p) setPlace(p); } catch (e) { setErr(errorText(e.code)); } };
   const clear = () => { pw.clear(); pw2.clear(); pin.clear(); };
   const named = () => !makes && touched;         // a file there was: a name typed for it is only for this computer
-  const finish = async (no) => {                 // it is in the list: the first one takes its name now, and the window shows the new one
+  // it is in the list: the first one takes its name now, not when its recovery key has been seen, which can be never
+  const nameFirst = () => { if (first) { try { vaultCall('set', 0, own.title.trim() || V('first'), own.color, own.icon, true); } catch (e) { /* */ } } };
+  const finish = async (no) => {                 // and the window shows the new one
     fresh.current = null;
-    if (first) { try { vaultCall('set', 0, own.title.trim() || V('first'), own.color, own.icon, true); } catch (e) { /* */ } }
     try { vaultCall('set', no, look.title.trim(), look.color, look.icon, named()); } catch (e) { /* */ }
     loadVaults();
     app.set((s) => ({ ...s, order: s.order.includes(no) ? s.order : [...s.order, no] }));
@@ -316,6 +317,7 @@ export function AddVault({ onClose }) {
       const files = needKey ? fileReq([keyfile, makes ? 'w' : 'r']) : undefined, op = makes ? 'create' : 'unlock';
       const r = Object.values(fields).some((h) => h > 0) ? await reqSecretOf(no, `vault.${op}`, fields, args, files) : await reqOf(no, op, args, files);
       clear();
+      nameFirst();
       if (r.recovery) setRec({ no, code: r.recovery }); else await finish(no);
     } catch (e) {
       const of = e.code === 'copy' && no ? vaultOf(vaultCall('copy-of', no).no) : null;
@@ -346,7 +348,7 @@ export function AddVault({ onClose }) {
       <Button key="g" primary label={busy ? (st.touch ? t('passwords.fido.touchShort') : t(makes ? 'passwords.create.working' : 'passwords.unlock.working')) : V(makes ? 'make' : 'addIt')} onClick={busy ? undefined : go} />]}>
       <Segmented appearance="neutral" fill value={how} onChange={(x) => { setHow(x); setMethod('password'); setKeyfile(''); setErr(''); setLoose(false); clear(); }} options={[['new', V('how.new')], ['open', V('how.open')], ['import', V('how.import')]]} />
       {!makes ? <Group><RowLine icon="drive" label={file ? file.name : V('needFile')} hint={file?.folder}><Button small label={file ? t('passwords.file.chooseFolder') : t('passwords.file.openDots')} onClick={pickFile} /></RowLine></Group> : null}
-      {loose ? <View style={{ alignItems: 'flex-start', gap: 8 }}><Warning tone="orange">{V('looseHint')}</Warning><Button label={V('moveIn', { folder: `~/${t('passwords.file.name')}` })} onClick={bring} /></View> : null}
+      {loose ? <View style={{ gap: 8 }}><Warning tone="orange">{V('looseHint')}</Warning><View style={{ flexDirection: 'row' }}><Button label={V('moveIn', { folder: `~/${t('passwords.file.name')}` })} onClick={bring} /></View></View> : null}
       <Looks value={look} onChange={(l) => { setTouched(true); setLook(l); }} autoFocus={makes} />
       <Group>
         <RowLine icon="lock" label={t('passwords.create.how')}><Dropdown value={method} onChange={(m) => { setMethod(m); setKeyfile(''); setErr(''); }} width={230} options={methods.map((m) => [m, t(`passwords.method.${m}`)])} /></RowLine>

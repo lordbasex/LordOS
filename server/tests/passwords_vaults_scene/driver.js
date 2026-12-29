@@ -4,6 +4,7 @@
 //   5 the switcher               6 the start, two               7 unlocking one           8 the start, six
 //   9 its disk is away          10 its file isn't there         11 the list of them       12 taking one out
 //  13 a file loose in the home  14 a copy of another        15 changing one that is locked    16 a 3.1 file's ways    17 its password and keys
+//  18 converting it
 // The wide window first; the ones that change with a narrow one again as 21…
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk'), rt = globalThis.__lordos.require('@lordos/runtime');
@@ -68,6 +69,7 @@
     await wait('made in its own lord-vault, with its name in the file', () => { const no = called('new') && V.vaults[1]?.no; return no && asked('prepare', no)?.what === 'create' && asked('prepare', no).title === 'Work' && /^#/.test(asked('prepare', no).color) && !!asked('prepare', no).icon && asked('create', no); });
     step('nothing was asked of the first one', !V.reqs.some((q) => !q.vault && ['prepare', 'create', 'edit', 'meta'].includes(q.op)));
     await wait('its recovery key', () => has(P('recovery.title')));
+    step('and the first one has its name by then, whether that key is ever looked at or not', V.vaults[0].title === W('first') && /^#/.test(V.vaults[0].color) && !!V.vaults[0].icon);
     await shot(4, 'its recovery key');
     await press(P('recovery.confirm'));
     await press(P('recovery.done'));
@@ -166,6 +168,7 @@
     await shot(16, 'a 3.1 file’s ways');
     await press(P('file.convertDots'));
     await wait('it is said before', () => has(P('file.sure.to4')));
+    await shot(18, 'converting it');
     await press(P('cancel'));
     V.vaults[1].more = undefined;
     await again();
@@ -194,6 +197,7 @@
     await press(P('file.openDots'));
     await wait('a file loose in the home: moved to its folder, if they want', () => has(W('looseHint')) && has(W('moveIn', { folder: `~/${P('file.name')}` })));
     await shot(13, 'loose in the home');
+    step('the warning fits its sheet', box(ids(W('looseHint'))[0])[2] < 510);
     await press(W('moveIn', { folder: `~/${P('file.name')}` }));
     await wait('moved, and its name taken', () => has('Loose.kdbx') && !has(W('looseHint')));
     await type(W('filePassword'), 'demo-demo-1');

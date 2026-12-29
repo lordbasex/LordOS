@@ -70,9 +70,9 @@ export function SettingsSheet({ onClose, onSheet }) {
               <Glyph kind={slotIcon[s.type] || 'key'} size={16} color={th.accent} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: 13, color: th.text, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{t(`passwords.method.${s.type}`)}{s.label ? ` · ${s.label}` : ''}</Text>
-                <Text style={{ fontSize: 11, color: th.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
-                  {s.m ? t('passwords.set.kdf', { m: Math.round(s.m / 1024), t: s.t }).replace(/\s*·\s*$/, s.created ? ' ·' : '') : ''}{s.created ? ` ${formatDate(new Date(s.created * 1000))}` : ''}
-                </Text>
+                {s.m || s.created ? <Text style={{ fontSize: 11, color: th.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+                  {`${s.m ? t('passwords.set.kdf', { m: Math.round(s.m / 1024), t: s.t }).replace(/\s*·\s*$/, s.created ? ' ·' : '') : ''}${s.created ? ` ${formatDate(new Date(s.created * 1000))}` : ''}`.trim()}
+                </Text> : null}
               </View>
               {s.main && kdbx ? null : s.type === 'recovery'
                 ? <Button small label={t('passwords.set.newRecovery')} onClick={() => kdbx ? onSheet('ways', { what: 'recovery' }) : run(async () => { const r = await req('recovery-new'); await refreshStatus(); setRec(r.recovery); })} />
