@@ -37,5 +37,6 @@
   "terminal": "终端",
   "databases": "数据库",
   "studio": "LordOS Studio",
-  "androidstart": "Android 应用"
+  "androidstart": "Android 应用",
+  "safe-settings": "保险箱设置"
 }

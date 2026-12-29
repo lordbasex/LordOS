@@ -56,7 +56,7 @@ use **Cofres** no Senhas.
   alguém pode estar com ela, isso não basta: ela ainda abre cópias anteriores do arquivo, então passe tudo para um cofre novo.
 - O que abre um cofre só é mudado no próprio computador, não de um desktop remoto.
 - Uma chave que ganhou um PIN depois continua abrindo o cofre só com um toque. Para mudar isso: Ajustes do cofre → a chave →
-  **Pedir também o PIN…**. Se um programa apaga uma chave, ela passa a ser outra: não abre mais nada de antes.
+  **Pedir também o PIN dela…**. Se um programa apaga uma chave, ela passa a ser outra: não abre mais nada de antes.
 
 ## Atalhos
 

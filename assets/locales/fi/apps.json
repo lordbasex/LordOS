@@ -37,5 +37,6 @@
   "terminal": "Pääte",
   "databases": "Tietokannat",
   "studio": "LordOS Studio",
-  "androidstart": "Android-sovellukset"
+  "androidstart": "Android-sovellukset",
+  "safe-settings": "Kassakaapin asetukset"
 }
