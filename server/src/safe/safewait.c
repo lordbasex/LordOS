@@ -4,6 +4,7 @@
 #define _GNU_SOURCE
 #endif
 #include "safewait.h"
+#include "safegrow.h"
 #include "../admin.h"
 #include "../disk/saferoom.h"
 
@@ -19,6 +20,7 @@
 #define LOW_AGAIN (3072.0 * 1024 * 1024)
 #define LOOK_MIN 1000.0                 /* stage 0: 0.1 to 1 s was the same */
 #define LOOK_MAX 10000.0
+#define LOOK_TAKEN 100.0                /* it is being made longer, which has the same lock for a moment: a fast copy fills what is left in seconds */
 #define FASTEST 2e6                     /* bytes a millisecond: faster than the cipher writes */
 #define AFTER_SLEEP 6000.0              /* on a clock that stops while it sleeps: longer than logind waits for us */
 
@@ -43,9 +45,6 @@ static int room_of(const char *file, uint64_t *left, uint64_t *limit) {
     *limit = saferoom_limit(mem);
     return 0;
 }
-#ifndef SAFE_TEST
-static
-#endif
 int (*safewait_room)(const char *file, uint64_t *left, uint64_t *limit) = room_of;
 
 static double clock_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6; }
@@ -70,7 +69,7 @@ void safewait_tick(double now, int closing) {
     static SafeOpen l[SAFE_OPEN_MAX * 2];
     if (!tell || ending || now < look_at) return;
     int n = safelist(l, SAFE_OPEN_MAX * 2), have = 0;
-    double next = LOOK_MAX;
+    double next = LOOK_MAX, soon = 1e300;
     pthread_mutex_lock(&mu);
     for (int k = 0; k < SAFE_OPEN_MAX * 2; k++) {               /* closed meanwhile */
         int i = 0;
@@ -95,16 +94,20 @@ void safewait_tick(double now, int closing) {
         double room = (double)left - (double)limit, d = room / FASTEST;
         if (d < next) next = d;
         if ((double)left >= LOW_AGAIN) x->low = 0;
-        if (room < 0) {
+        /* one that grows on a disk without holes has its space already: it waits only when it needs more, and there isn't */
+        int tight = 0;
+        if (room < 0 && !(safegrow_solid(&x->s.id, &tight) && !tight)) {
+            if (x->state == FREE && now < x->again && x->again < soon) soon = x->again;
             if (x->state != FREE || now < x->again || now < not_before || closing) continue;
             /* nothing of ours writes there from before root is asked */
             state(x, ASKED);
             x->req = ask(x, "safe-freeze");
             if (x->req <= 0) { x->req = 0; x->again = now + 5000; state(x, FREE); }
             x->low = 1;                                         /* what follows says more */
-        } else if ((double)left < LOW_BYTES && !x->low) { x->low = 1; tell("low", &x->s, (double)left); }
+        } else if (room >= 0 && (double)left < LOW_BYTES && !x->low) { x->low = 1; tell("low", &x->s, (double)left); }
     }
     look_at = have ? now + (next < LOOK_MIN ? LOOK_MIN : next) : 1e300;
+    if (soon < look_at) look_at = soon;
 }
 
 double safewait_timeout(double now) { return !tell || ending || look_at > 1e200 ? -1 : look_at > now ? look_at - now : 0; }
@@ -135,8 +138,8 @@ int safewait_reply(int id, const char *kind, const char *text) {
                 x->req = ask(x, "safe-thaw");
                 if (x->req > 0) state(x, ASKED); else x->req = 0;
             }
-            else fprintf(stderr, "safes: root didn't stop one with its disk about to fill: %s\n", text);
-            x->again = clock_ms() + 5000;
+            else if (strcmp(text, "safe.in-use")) fprintf(stderr, "safes: root didn't stop one with its disk about to fill: %s\n", text);
+            x->again = clock_ms() + (strcmp(text, "safe.in-use") ? 5000 : LOOK_TAKEN);
         } else if (was == WAITING) {
             fprintf(stderr, "safes: the one that waited goes on: %s\n", text);
             if (!strcmp(text, "room")) tell("goes", &x->s, 0);

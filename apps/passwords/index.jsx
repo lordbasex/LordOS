@@ -24,6 +24,7 @@ import { VaultBars, OfferBar, MergeSheet, OpenSheet, WaysSheet, ConvertSheet } f
 import { SafesView } from './Safes.jsx';
 import { Chooser, Switcher, VaultSheets, titleOf } from './Vaults.jsx';
 import { canMove } from './Move.jsx';
+import { BrowsersView } from './Browsers.jsx';
 import { compareNames } from '../../sdk/collate.js';
 
 // ---- the app icon: a padlock with three dots, our own ----
@@ -127,6 +128,7 @@ function Sidebar({ sel, onSel, issues, onNewCat, onEditCat, onEditTag }) {
         ))}
         <View style={{ marginTop: 8 }}><SectionTitle>{t('passwords.side.system')}</SectionTitle></View>
         {first ? <SideRow icon="person" label={t('passwords.side.login')} count={st.login.entries.length} selected={sel === 'login'} onClick={() => { reloadLogin(); onSel('login'); }} /> : null}
+        {first ? <SideRow icon="globe" label={t('passwords.side.browsers')} selected={sel === 'browsers'} onClick={() => onSel('browsers')} /> : null}
         {first ? <SideRow icon="mail" label={t('passwords.side.mailkeys')} count={st.entries.filter((e) => e.cat === 'mailkeys' && !e.trash).length} selected={sel === 'cat:mailkeys'} onClick={() => onSel('cat:mailkeys')} /> : null}
         <SideRow icon="trash" label={t('passwords.side.trash')} count={st.entries.filter((e) => e.trash).length} selected={sel === 'trash'} onClick={() => onSel('trash')} />
       </View>
@@ -205,7 +207,7 @@ function Passwords() {
   useEffect(() => { offers(win?.args?.offers); }, [win?.args?.offers]);      // a file opened from outside: it is asked about (Vaults.jsx)
   useEffect(() => {
     if (st.phase !== 'unlocked') return;
-    req('report').then((r) => setIssues(r.weak.length + r.reused.reduce((a, g) => a + g.length, 0) + r.old.length)).catch(() => {});
+    req('report', { quiet: true }).then((r) => setIssues(r.weak.length + r.reused.reduce((a, g) => a + g.length, 0) + r.old.length)).catch(() => {});
   }, [st.phase, st.entries.length]);
   useEffect(() => { setSel('all'); setCur(null); setEditing(null); setQ(''); setSheet(null); setCtx(null); }, [st.cur]);      // another vault
   useEffect(() => { setPicked(new Set()); }, [st.cur, st.phase, sel, q]);
@@ -330,7 +332,7 @@ function Passwords() {
     : sel === 'trash' ? t('passwords.side.trash') : sel === 'login' ? t('passwords.side.login') : sel.startsWith('tag:') ? `#${sel.slice(4)}`
       : sel.startsWith('cat:') ? catName(cats.find((c) => c.id === sel.slice(4)) || builtinById(sel.slice(4))) : '';
   listRef.current = list;
-  const fullPane = sel === 'security' || sel === 'codes' || (sel === 'safes' && !editing);
+  const fullPane = sel === 'security' || sel === 'browsers' || sel === 'codes' || (sel === 'safes' && !editing);
   const narrow = winW < 960;
   const sideW = narrow ? 200 : 220, listW = narrow ? 250 : 290;
   const catOf = (e) => cats.find((c) => c.id === e.cat) || builtinById(e.cat) || { id: e.cat };
@@ -375,6 +377,7 @@ function Passwords() {
       {fullPane ? (
         <View style={{ flex: 1, minWidth: 0 }}>{toggle ? <View style={{ height: 36, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>{toggle}</View> : null}{sel === 'security'
           ? <SecurityView onOpen={(id) => { setSel('all'); setCur(id); }} />
+          : sel === 'browsers' ? <BrowsersView />
           : sel === 'safes' ? <SafesView onOpenItem={(id) => { setSel('all'); setCur(id); }} />
           : <CodesView onOpen={(id) => { setSel('all'); setCur(id); }} />}</View>
       ) : (

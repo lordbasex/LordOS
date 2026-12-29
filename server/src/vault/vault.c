@@ -24,6 +24,7 @@
 #include "qr.h"
 #include "ctap2.h"
 #include "safevault.h"
+#include "webfill.h"
 #include "../sec/sandbox.h"
 #include "monocypher.h"
 
@@ -197,6 +198,7 @@ void vault_probe(Vault *v) {
 void vault_release(Vault *v) {
     if (v == &vaults[V_MAIN]) vmove_forget();                /* locked, closed or changed for another: an item on its way isn't of the next one */
     v->gen++;
+    if (v == &vaults[V_MAIN]) webfill_forget();
     kd_lock(v);
     vm_free(&v->m);
     sm_free(v->vk);
@@ -1818,7 +1820,12 @@ static void handle_request(Chan *c, VMsg *m, int own) {
     else if (mailkeys_handle(c, id, op, &j, m, own)) { /* mailkey-* */ }
     else if (kd_handle(c, id, op, &j, v)) { /* the vault's file (vkdbx.c) */ }
     else if (safevault_handle(c, id, op, &j, m, own)) { /* safe-* */ }
+    else if (webfill_handle(c, id, op, &j, m, own)) { /* web-* */ }
     else if (!strcmp(op, "qr")) op_qr(c, id, v, &j);
+    /* the window drawing itself, which a browser can bring up ("open Passwords", docs/PASSWORDS-BROWSER.md): not the person using
+     * the vault, so its auto-lock goes on */
+    else if (!strcmp(op, "list") && v->unlocked && vj_getb(&j, 0, "quiet", 0)) op_list(c, id, v);
+    else if (!strcmp(op, "report") && v->unlocked && vj_getb(&j, 0, "quiet", 0)) op_report(c, id, v, m);
     else if (!need_unlocked(c, id, v)) { /* replied "locked" */ }
     else if (vmove_handle(c, id, op, &j, v)) { /* an item to another vault, or from one: answered */ }
     else if (!strcmp(op, "list")) op_list(c, id, v);
@@ -1995,6 +2002,9 @@ static void handle_ctl(Chan *c, VMsg *m) {
         reply_ok(c, m->id);
     } else if (!strcmp(op, "mailpriv-done")) {
         mailkeys_done(&j, m);
+        reply_ok(c, m->id);
+    } else if (!strcmp(op, "suffixes") && m->nfds >= 1) {
+        webfill_suffixes(m->fds[0]);
         reply_ok(c, m->id);
     } else if (!strcmp(op, "prompt-done")) {
         keyring_prompt_result((unsigned)vj_getn(&j, 0, "prompt", 0), vj_getb(&j, 0, "ok", 0));

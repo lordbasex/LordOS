@@ -1,6 +1,7 @@
-// model.js — Backups' Settings without a screen (#200): what a folder chosen in the file dialog, or typed, becomes as an
-// exclusion. Backups copies the home folder only, so an exclusion is a folder inside it, kept relative to it ("Videos/Large"),
-// as lord-server's backup.json stores it (bk_rel_valid: no empty, "." or ".." element).
+// model.js — Backups' window without a screen: what each destination of a job says (docs/BACKUP-JOBS.md 7.2, 16.5), the
+// changes that are sent to lord.backup.configure, the marks of the tree of what a destination takes, and (#200) what a
+// folder chosen in the file dialog, or typed, becomes as a source or an exclusion. Jobs copy from the home folder only (16),
+// so each is kept relative to it ("Videos/Large"), as lord-server stores it (bk_rel_valid: no empty, "." or ".." element).
 // node server/tests/backup_model_test.mjs
 
 // The safes the last backup didn't copy because they were open (status.last.safesOpen, docs/ENCRYPTED-DISKS.md section 9)
@@ -101,4 +102,207 @@ export function destPlace(dest, vols) {
   if (!best) return { vol: null, rel: '' };
   const r = trim(best.path);
   return { vol: best, rel: d === r ? '' : d.slice(r === '/' ? 1 : r.length + 1) };
+}
+
+// ---- jobs and destinations ----
+export const FIRST = '00000000';
+export const LIMITS = { jobs: 16, dests: 8, sources: 64, marks: 256, excludes: 56, name: 64 };
+export const statusOf = (st, job, dest) => (st?.jobs || []).find((j) => j.id === job)?.dests?.find((d) => d.id === dest) || null;
+export const jobOf = (cfg, id) => (cfg?.jobs || []).find((j) => j.id === id) || null;
+const workOf = (st, dest) => (Array.isArray(st?.now) ? st.now : []).find((n) => n.dest === dest) || null;
+
+// The words of an error that names what to do is a state of its own: no room.
+const FULL = ['backup.noSpace'];
+
+// What a destination says → { key, tone, … }. key: backup.state.<key> (the badge) and backup.line.<key> (the job's line);
+// tone: 'ok' | 'busy' | 'warn' | 'bad' | 'off'. c: it in the settings, d: it in the status (null: not known yet).
+//   days   how long the disk has been away (null: less than one, or not known)
+//   setup  it must be encrypted and nobody has given it a passphrase yet: nothing is copied there
+//   silent its disk hasn't answered for a minute, and with one thread the others wait for it (7.1)
+export function destView(c, d, st, now) {
+  const v = (key, tone, more) => ({ key, tone, pct: null, days: null, setup: false, silent: false, ...more });
+  if (!d || c?.pending) return v('checking', 'off');
+  if (d.unreadable) return v('refused', 'bad');
+  const work = workOf(st, d.id), p = d.progress;
+  const pct = p && p.totalBytes > 0 ? Math.max(0, Math.min(100, Math.floor((p.bytes * 100) / p.totalBytes))) : null;
+  const silent = !!(work && work.silent);
+  switch (d.state) {
+    case 'running': return v(silent ? 'silent' : 'copying', silent ? 'bad' : 'busy', { pct, silent });
+    case 'restoring': return v(silent ? 'silent' : 'restoring', silent ? 'bad' : 'busy', { silent });
+    case 'deleting': return v(silent ? 'silent' : 'deleting', silent ? 'bad' : 'busy', { silent });
+    case 'paused': return v(d.why === 'battery' ? 'battery' : 'paused', 'warn', { pct });
+    case 'waiting': return v('waiting', 'busy');
+    case 'unlocking': return v('unlocking', 'busy');
+    case 'refused': return v('refused', 'bad');
+    default:
+  }
+  if (d.checking) return v('checking', 'off');
+  if (d.state === 'nodest' || d.available === false) {
+    const days = d.seen > 0 ? Math.floor((now - d.seen) / 86400) : 0;
+    return v('away', d.late ? 'warn' : 'off', { days: days >= 1 ? days : null });
+  }
+  if (needsSetup(c, d)) return v('setup', 'warn', { setup: true });
+  if (d.state === 'locked' || d.locked) return v('locked', 'warn');
+  if (d.state === 'failed') return FULL.includes(d.last?.error) ? v('full', 'bad') : v('failed', 'bad');
+  if (!d.lastOk) return v('never', 'off');
+  if (d.late) return v('late', 'warn');
+  if (d.last && d.last.when && (d.last.errors > 0 || (d.last.missing || []).length)) return v('partial', 'warn');
+  return v('ok', 'ok');
+}
+
+// It has to be encrypted, and there is no passphrase there yet. (lord-server answers backup.notEncrypted to a passphrase
+// that has nothing to open.)
+export const needsSetup = (c, d) => !!(c && c.encrypt && d && (!d.encrypted || d.unlock?.error === 'backup.notEncrypted'));
+
+// …and there are backups without one there, so none can be set: nothing is copied nor restored until the person says which
+export const asksPlain = (c, d) => !!(c && c.encrypt && d && !d.encrypted && !d.unreadable && d.count > 0);
+
+// ---- the backups on a disk that no job here makes (16.3) ----
+export const foundAt = (st, dest) => (Array.isArray(st?.found) ? st.found : []).filter((f) => f.dest === dest);
+// Are they what the person is probably looking for? In a destination that has none of its own, or only of the last day: a job
+// that was made again. (Two computers on one disk see each other's for ever, and the first job is still right when the list of
+// jobs is lost: then it is only a line)
+export const foundFirst = (c, d, st, now) => !!d && !d.checking && !c?.pending && !c?.folder && foundAt(st, d.id).length > 0 && (!d.count || d.oldest > now - 86400);
+// "old-laptop-ana~9b1d22f7" → "old-laptop-ana": the computer and the person they are of
+export const folderOwner = (folder) => String(folder || '').split('~')[0];
+
+// What is said once for the whole window: { jobs, dests, running, waiting, paused (by the person), next, silent }
+export function summary(cfg, st) {
+  const jobs = cfg?.jobs || [];
+  const all = jobs.flatMap((j) => (j.dests || []).map((c) => ({ job: j.id, c, d: statusOf(st, j.id, c.id) })));
+  const known = all.filter((x) => x.d);
+  const is = (...s) => known.filter((x) => s.includes(x.d.state));
+  const next = known.map((x) => x.d.next).filter((n) => n > 0);
+  const hang = (Array.isArray(st?.now) ? st.now : []).find((n) => n.silent) || null;
+  return {
+    jobs: jobs.length, dests: all.length, running: is('running').length, waiting: is('waiting').length, restoring: is('restoring').length,
+    paused: is('paused').filter((x) => x.d.why !== 'battery').length, battery: is('paused').filter((x) => x.d.why === 'battery').length,
+    trouble: known.filter((x) => ['failed', 'refused'].includes(x.d.state) || x.d.unreadable).length,
+    next: next.length ? Math.min(...next) : 0, silent: hang,
+  };
+}
+
+// The warning of a job about where it is kept: 'none' (no destination), 'same' (all of them on the disk of the source), 'one'
+// (a single one), or null. What the disk said, never a guess.
+export function jobRisk(job, st) {
+  const dests = job?.dests || [];
+  if (!dests.length) return 'none';
+  if (dests.every((c) => statusOf(st, job.id, c.id)?.sameDisk)) return 'same';
+  return dests.length === 1 ? 'one' : null;
+}
+
+// Is what is on the volume at `path` on the disk of the home folder? true, or false, or null when it can't be told from
+// lord.disks.list() (two disks of the system, a mount of the home's own): then nothing is said. mounts: every mount point
+export function onHomeDisk(list, path, home, mounts = []) {
+  if ((mounts || []).some((m) => within(m?.path ?? m, home) && trim(m?.path ?? m) === trim(home))) return null;
+  const sys = (Array.isArray(list) ? list : []).filter((d) => d && d.system);
+  if (sys.length !== 1) return null;
+  const parts = (d) => (Array.isArray(d.partitions) && d.partitions.length ? d.partitions : [d]);
+  const holder = list.find((d) => parts(d).some((p) => p.mountpoint && trim(p.mountpoint) === trim(path)));
+  return holder ? holder === sys[0] : null;
+}
+
+// The name of the place a destination is in: { name, rel }, also when its disk isn't there (/media/<user>/<disk>/…).
+export function placeOf(path, vols, home) {
+  const at = destPlace(path, vols);
+  if (at && at.vol) return { name: at.vol.name || baseName(at.vol.path), rel: at.rel, vol: at.vol };
+  const m = /^\/(?:run\/)?media\/[^/]+\/([^/]+)\/?(.*)$/.exec(trim(path));
+  if (m) return { name: m[1], rel: m[2], vol: null };
+  const p = trim(path);
+  return { name: home && within(p, home) ? `~${p.slice(trim(home).length)}` : p, rel: '', vol: null };
+}
+
+// ---- what is sent ----
+// A change of the settings: always over the ones there are now (their rev goes back, so lord-server refuses it when they
+// changed meanwhile), with what is being checked as it came.
+const swap = (cfg, id, fn) => ({ ...cfg, jobs: cfg.jobs.map((j) => (j.id === id ? fn(j) : j)) });
+export const putJob = (cfg, id, patch) => (id ? swap(cfg, id, (j) => ({ ...j, ...patch })) : { ...cfg, jobs: [...cfg.jobs, { name: '', icon: 'folder', sources: [], exclude: [], dests: [], ...patch }] });
+export const dropJob = (cfg, id) => ({ ...cfg, jobs: cfg.jobs.filter((j) => j.id !== id) });
+// (folder: the backups on that disk it goes on with, foundAt. Of another place it says nothing; '' is its own, which isn't written)
+const placed = (d, patch) => {
+  const { folder, ...r } = { ...d, ...(patch.path !== undefined && patch.path !== d.path ? { folder: '' } : null), ...patch };
+  return folder ? { ...r, folder } : r;
+};
+export const putDest = (cfg, job, id, patch) => swap(cfg, job, (j) => ({ ...j,
+  dests: id ? j.dests.map((d) => (d.id === id ? placed(d, patch) : d)) : [...j.dests, { include: null, interval: 'daily', at: null, encrypt: false, ...patch }] }));
+export const dropDest = (cfg, job, id) => swap(cfg, job, (j) => ({ ...j, dests: j.dests.filter((d) => d.id !== id) }));
+// What a configure made that wasn't there: { job, dest, newJob }, by the ids lord-server gave (a place that is still being
+// looked at has its id too). dest: '' when no destination of that job is new. Never by path: the path may be another's.
+export function madeBy(before, after, job = '') {
+  const ids = (c) => new Set((c?.jobs || []).flatMap((j) => j.dests.map((d) => d.id)));
+  const jobs = new Set((before?.jobs || []).map((j) => j.id)), dests = ids(before);
+  const j = job ? jobOf(after, job) : (after?.jobs || []).find((x) => !jobs.has(x.id));
+  return { job: j?.id || '', dest: j?.dests.find((d) => d.id && !dests.has(d.id))?.id || '', newJob: !!j && !job };
+}
+// The settings without what a sheet had made (madeBy), or null when there is nothing of it to take back. A job that has
+// got a destination of somebody else since then stays.
+export function takeBack(cfg, made) {
+  const j = made?.job ? jobOf(cfg, made.job) : null;
+  if (!j) return null;
+  if (made.newJob && j.dests.every((d) => d.id === made.dest)) return dropJob(cfg, j.id);
+  return made.dest && j.dests.some((d) => d.id === made.dest) ? dropDest(cfg, j.id, made.dest) : null;
+}
+// Is it still what it was when it was opened? (what is being checked, and what is only of the check, doesn't count)
+const plain = (x) => JSON.stringify(x, (k, v) => (k === 'pending' ? undefined : v));
+export const sameItem = (a, b) => plain(a ?? null) === plain(b ?? null);
+
+// The answer about what was just sent: 'wait', or { errors: [{ path, source, error }] } (none: all taken).
+// asked: [{ path, source }]; a path that isn't in the list was there already.
+export function choicesOf(st, job, asked) {
+  const mine = asked.map((a) => (st?.choices || []).find((c) => c.job === job && c.path === a.path && !!c.source === !!a.source)).filter(Boolean);
+  if (mine.some((c) => c.pending)) return 'wait';
+  return { errors: mine.filter((c) => !c.ok).map((c) => ({ path: c.path, source: !!c.source, error: c.error })) };
+}
+
+// "3:5" → "03:05"; "" → null (at any time); anything else → undefined
+export function parseAt(s) {
+  const t = String(s ?? '').trim();
+  if (!t) return null;
+  const m = /^(\d{1,2})[:.](\d{1,2})$/.exec(t);
+  if (!m || +m[1] > 23 || +m[2] > 59) return undefined;
+  return `${m[1].padStart(2, '0')}:${m[2].padStart(2, '0')}`;
+}
+export const validJobName = (s) => { const n = [...String(s ?? '').trim()]; return n.length >= 1 && n.length <= LIMITS.name && !n.some((ch) => ch < ' ' || (ch >= '\u007f' && ch < '\u00a0')); };
+
+// A chosen or typed source: as an exclusion, but the home folder itself is one ({ rel: '' })
+export function sourceFor(input, home) {
+  const r = exclusionFor(input, home);
+  if (r && r.error === 'backup.excludeHome') return { rel: '' };
+  return r && r.error ? { error: 'backup.sourceOutside' } : r;
+}
+const under = (rel, dir) => rel === dir || dir === '' || rel.startsWith(`${dir}/`);
+// one inside another adds nothing: kept once, by the outer one (lord-server drops it too)
+export function addSource(list, rel) {
+  if (list.some((s) => under(rel, s))) return list;
+  return [...list.filter((s) => !under(s, rel)), rel];
+}
+
+// ---- the marks of the tree: what a destination takes of its job (16.2 include) ----
+export const markOf = (inc, rel) => (inc.some((i) => under(rel, i)) ? 'all' : inc.some((i) => i !== rel && under(i, rel)) ? 'part' : 'none');
+const up = (rel) => rel.split('/').slice(0, -1).join('/');
+// Marks or clears one. Clearing one inside a marked folder marks what is beside it instead, so what is in each folder on
+// the way must be known: kids(dir) → names, or null (not read yet; then the answer is null and nothing changes).
+export function setMark(inc, rel, on, kids) {
+  if (on) return markOf(inc, rel) === 'all' ? inc : [...inc.filter((i) => !under(i, rel)), rel];
+  const top = inc.find((i) => under(rel, i));
+  const out = inc.filter((i) => i !== top && !under(i, rel));
+  if (top === undefined || top === rel) return out;
+  for (let at = rel; at !== top; at = up(at)) {
+    const dir = up(at), names = kids(dir);
+    if (!names) return null;
+    for (const n of names) { const r = dir ? `${dir}/${n}` : n; if (r !== at) out.push(r); }
+  }
+  return out;
+}
+// What is saved: null (everything, also what the job gets later) when each source is marked whole
+export const includeOf = (inc, sources) => (sources.length && sources.every((s) => markOf(inc, s) === 'all') ? null : inc);
+// The marks once the job's sources are others: what both cover (a source that was taken out takes its marks with it)
+export const keepMarks = (inc, sources) => (inc === null ? null
+  : [...new Set(inc.flatMap((i) => sources.map((s) => (under(i, s) ? i : under(s, i) ? s : null)).filter((x) => x !== null)))]);
+// How much the marked things take: { size, more } (more: at least one wasn't counted to the end), null while none is known.
+// sizes: rel → { size, complete }
+export function totalOf(inc, sizes) {
+  let size = 0, more = false, known = 0;
+  for (const i of inc) { const s = sizes.get(i); if (s) { known++; size += s.size; if (!s.complete) more = true; } else more = true; }
+  return known || !inc.length ? { size, more } : null;
 }

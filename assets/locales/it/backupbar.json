@@ -1,0 +1,80 @@
+{
+  "personal": "Personale",
+  "job": "Attività {n}",
+  "disk": "Disco",
+  "line": "{disk}: {what}",
+  "upToDate": "aggiornato, {when}",
+  "lastWas": "ultimo backup, {when}",
+  "never": "ancora nessun backup",
+  "copying": "copia in corso",
+  "copyingPct": "copia in corso, {pct} %",
+  "restoring": "ripristino di file",
+  "deleting": "eliminazione di un backup",
+  "unlocking": "verifica della passphrase",
+  "paused": "in pausa",
+  "pausedBattery": "in attesa che colleghi il computer alla corrente",
+  "waiting": "in attesa del turno",
+  "waitingFor": "in attesa di {disk}, che non risponde",
+  "silent": "non risponde",
+  "silentHolds": "non risponde, e altri backup lo stanno aspettando",
+  "locked": "serve la passphrase per continuare",
+  "away": "non collegato",
+  "awayDays": {
+    "one": "non collegato da {count} giorno",
+    "other": "non collegato da {count} giorni"
+  },
+  "failed": "non riuscito. {error}",
+  "failedPlain": "l’ultimo backup non è riuscito",
+  "refused": "inutilizzabile. {error}",
+  "overdue": "in ritardo, ultimo backup {when}",
+  "overdueNever": "in ritardo, ancora nessun backup",
+  "checking": "verifica del disco",
+  "unprotected": "alcuni backup cifrati non sono protetti",
+  "someFiles": {
+    "one": "backup {when}, ma {count} file non è stato letto",
+    "other": "backup {when}, ma {count} file non sono stati letti"
+  },
+  "missingOne": "backup {when}, ma «{name}» non c’era",
+  "missingMany": "backup {when}, ma {count} cartelle o file non c’erano",
+  "noDest": "scegli dove conservarlo",
+  "more": {
+    "one": "e {count} in più",
+    "other": "e {count} in più"
+  },
+  "next": "Prossimo: {job}, {when}",
+  "today": "oggi alle {time}",
+  "yesterday": "ieri alle {time}",
+  "tomorrow": "domani alle {time}",
+  "off": "I backup automatici sono disattivati",
+  "damaged": "Impossibile leggere le impostazioni dei tuoi backup. È rimasta solo la prima attività: apri Backup e controllala.",
+  "newer": "Questi backup sono stati configurati in un LordOS più recente. Qui funziona solo la prima attività.",
+  "copyAll": "Esegui tutti i backup ora",
+  "pauseAll": "Pausa per tutti",
+  "resume": "Riprendi",
+  "stop": "Interrompi",
+  "notice.failed": "Impossibile copiare {job} su {disk}",
+  "notice.open": "Apri Backup per vedere cosa è successo.",
+  "notice.away": {
+    "one": "{disk} non è collegato da {count} giorno",
+    "other": "{disk} non è collegato da {count} giorni"
+  },
+  "notice.awayPlain": "{disk} non è collegato",
+  "notice.awayBody": "{job} non si sta copiando lì. Collega il disco e il backup si fa da solo.",
+  "notice.late": "{job} è in ritardo su {disk}",
+  "notice.lateBody": "Ultimo backup: {when}. Apri Backup per vedere perché.",
+  "notice.lateNever": "Non ce n’è ancora nessuno. Apri Backup per vedere perché.",
+  "notice.lockedTitle": "Serve la passphrase per {disk}",
+  "notice.lockedBody": "Inseriscila perché {job} continui a essere copiato lì.",
+  "notice.unprotected": "Alcuni backup cifrati su {disk} non sono protetti",
+  "notice.done": {
+    "one": "Backup completato",
+    "other": "{count} backup completati"
+  },
+  "notice.some": {
+    "one": "{count} backup completato su {total}",
+    "other": "{count} backup completati su {total}"
+  },
+  "notice.none": "Non è stato possibile copiare nulla",
+  "notice.goodLine": "{job}, su {disk}",
+  "notice.badLine": "{job}, su {disk}: {what}"
+}

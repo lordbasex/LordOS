@@ -90,6 +90,7 @@ the password, the security key and the recovery key, nobody opens the safe, us i
 | Sleep | on |
 | Lock the screen | off, a choice per safe |
 | Not used for 5, 15 or 60 minutes | off, a choice per safe |
+| Its disk pulled out | always, whatever the choices (18.10) |
 
 If a file is open at one of these moments, the safe stays open and the person is told. For sleep this matters: the key
 is then in memory while the computer sleeps, and the notice says it. Signing out is different: "always" can't be kept
@@ -120,6 +121,12 @@ A safe says what it takes and its maximum apart, never its maximum as if it were
 - **It warns** with ⚠ and words, not only a colour, when an open safe is nearly full, and when the disk below has less room than the safe may still take.
 - It is measured without holding the desktop, every 10 s while the safe is open. A disk that doesn't answer leaves the last number.
 - Passwords runs isolated: with each row it gets three numbers (used, maximum, free) and nothing else from inside.
+
+### 4.4c Make It Smaller
+
+*Built, and turned off until the power cuts of 18.10 are done.* In the menu of a closed safe: "Make It Smaller…". It says how long its file is and how much it takes, asks for one of its ways, and makes **a new safe beside it**, "Papers (smaller)", with the same password, keys and recovery key
+and everything that was inside, as long as that is. It shows how far it is while it copies and while it compares every file. The old one isn't touched; the last sheet says so, and that deleting it is for the person to do. Cancel, a sleep or a
+sign-out stops it at any moment and nothing of the new one is left. It is the person's only: no app, no AI agent, and not in Passwords' list. A safe of a fixed size, from before section 18, becomes one that grows this way.
 
 ### 4.5 The screens, as written (since 0.8.10.5)
 
@@ -232,6 +239,25 @@ stick has the same risk today: any signed-in user can mount one. `e2fsck` first,
 smaller, not zero. The owner can also write to the file while it is open; Files doesn't move, rename or
 trash an open safe's file, nor copy it (`fsops_set_in_use`), but nothing stops another program from writing to it.
 
+**A damaged safe is worse, so it is never mounted.** One that `e2fsck -p` gave up is known to be corrupt, and it can be somebody else's: the kernel's ext4 driver, as root, isn't given it to read. Its files are copied out
+instead, when the person asks for it after that answer (`lord.safe.rescue`):
+
+- **Root** (`safe-open`'s word `rescue`) makes the mappings read-only and runs `debugfs`, with one fixed command, `rdump / <the new folder>`. Only for a safe that says it was given up, and in which `e2fsck -n` ends with exit code 4: it worked to
+  the end and found errors. Any other code (it couldn't work, it was stopped, it died) opens nothing.
+- **`debugfs` has none of root's powers** (`sandbox.h` `SandboxFsToolCfg.out_uid`): it runs as the person, in the group `disk` only, so that their own programs can't look into it; Landlock lets it read that mapping, and make files and folders in the
+  new folder and nowhere else; no link, device or socket, no other program, no network. Changing permissions, owners or dates does nothing, because Landlock has no say in those and a damaged image can hold names like `../../x`: so **the files don't
+  keep their dates**. It dies with root's helper.
+- **It always ends:** no file larger than the whole safe, and in all no more than twice what the safe holds written and eight times read, 1 GB more each. Folders that go round in circles end there.
+  A file that says it is larger than the whole safe ends it at once, and what comes after it doesn't come out: `debugfs` can't be told to go on with the next. ext4's own checksums catch a damaged size before that, so it takes an image made on purpose.
+- **What comes out isn't encrypted,** and the screen says so, with how many files came out, how many things couldn't be read, and that some may be damaged without a sign, because ext4 has no checksum of what is in a file. The new folder is never inside a safe
+  or a folder shared on the network; lord-server decides it with the folder as it really is, whatever link leads to it. In a Cloud or network folder, or when it can't be known whether it is shared (root tells it only to an administrator), only if
+  the person says yes.
+- **Cancel deletes what it had copied.** Any other end (a sleep, a sign-out, a full disk, the damage itself) keeps it. Each of those folders is written down before the first file is there (`safe/saferescue.c`, by its inode) and is told, at the next sign-in too,
+  until the person deletes it or keeps it.
+
+Tried on 2026-12-24 on ten damaged images, against mounting them read-only: where both work they give the same files, and three that the kernel refuses to mount still gave some of theirs. `debugfs` by itself did write outside the folder it was given. Test:
+`tests/safe_rescue_e2e.sh`, with hostile images and with a program in `debugfs`'s place that tries everything (`tests/rescue_probe.c`).
+
 ### 6.3b A disk that fails while the ways to open change (since 0.8.10.5)
 
 Adding a way, removing one and replacing the recovery key write the slot, then the two copies of the header, then zeros where a slot
@@ -312,7 +338,7 @@ reaching the disk in any order, over one model of a disk and of the memory in fr
 Tried by hand on 2026-12-23 in a Debian 13 VM (cryptsetup 2.7.5, systemd 257): a file of ours, with 512 and with 4096-byte
 sectors, mapped by `cryptsetup` and by a table made only from our answer, with the same data after changing its slots;
 and a software FIDO2 key, with and without PIN, enrolled by systemd and opened by us, and the other way round. A real
-YubiKey has not been tried.
+YubiKey, without a PIN, was tried on 2026-12-28: `SAFES-YUBIKEY-TEST.md`, "Results".
 
 What writing it showed:
 
@@ -432,8 +458,8 @@ it should be open only for as long as the work takes.
   space is under **what the computer still has to write plus 512 MB** (`Dirty` + `Writeback` in `/proc/meminfo`), looked at
   every second or faster. A fixed 1 GB may not be enough on a computer with a lot of memory. Remounting read-only is
   refused while a file is open for writing; freezing works, and is what is done (17.4).
-- **FAT32, exFAT and NTFS:** there, the safe takes its full size at once and never gives space back. FAT32 takes at most
-  4 GB, and seconds per GB to create. ext4 and btrfs keep it sparse (section 16.7).
+- **FAT32, exFAT and NTFS:** a file there can't have holes, so a safe of a fixed size takes all of it at once and never gives space back. One that grows (section 18) takes what its file is long.
+  FAT32 takes at most 4 GB, and seconds per GB to make longer. ext4 and btrfs keep it sparse (section 16.7).
 - **Giving space back** after deleting: on closing, with `fstrim`, under a second for a 2 GB safe. It shows on the outside
   how full the safe is, not what is in it.
 - **An empty safe isn't tiny:** ext4's own tables. With `mkfs.ext4`'s defaults a 20 GB safe takes 439 MB with nothing in it;
@@ -453,8 +479,21 @@ In the installer, on "Erase the disk": **Encrypt this disk**, off at first, with
   use.
 - Erase only: not beside Windows, not in free space, not converting an installed system. To encrypt an existing
   LordOS: back up, install again, restore.
-- The security key at start needs FIDO2 in Debian's start-up image, which its `cryptsetup` scripts don't have: later.
-  Opening by the computer's TPM waits for Secure Boot, because without it the TPM protects much less.
+- The security key at start needs FIDO2 in Debian's start-up image. Checked again on 2026-12-28: `cryptsetup-initramfs`
+  2:2.7.5-2 has nothing about FIDO2 or the TPM. The way in Debian 13 is `systemd-cryptsetup` inside a `dracut` image, in
+  place of `initramfs-tools`. That changes how every computer starts, so it is a step of its own: after the password
+  works, and tried first in a virtual machine with a kernel update and a start with no key plugged in. The password and
+  the recovery key always stay as ways to open. `IMMUTABLE.md` needs dracut too: one decision for both.
+- **The whole disk, or only the home?** The whole disk. Encrypting only the home leaves traces of its files outside: swap,
+  logs, `/var`, the caches of services. A home of its own per person (`systemd-homed`) would also change how accounts,
+  sign-in and Backups work, for less protection. Not planned.
+- **What to tell people before they turn it on:** it protects a computer that is off, or a disk taken out of it. It doesn't
+  protect an open session, nor from a program running in it. Whoever loses the password, the key and the recovery key
+  loses everything on the disk, so the installer has to see the recovery key kept before it goes on.
+- **Order of the work:** 1, the keyboard at the start screen; 2, that screen with a real encrypted disk; 3, the installer with
+  password and recovery key, after S7 is approved; 4, speed on NVMe, a mechanical disk and a computer without AES
+  instructions, with the result said in the installer; 5, the security key at start; 6, the TPM.
+- Opening by the computer's TPM waits for Secure Boot, because without it the TPM protects much less.
 - After the password at start, the sign-in screen stays, unless the person turns it off.
 - Raspberry Pi: later. The Pi 4 has no AES instructions, and its speed has to be measured first.
 
@@ -920,7 +959,12 @@ agent's input at every level, by name (`hands_native_guard`) and again in the na
 |---|---|
 | `build/safe-admin-test` | the root actions over a pretend kernel: the order, every call failing, killed at every step, the certain close, the keeper and its death, refusals |
 | `build/safe-srv-test` | lord-server's side: hostile answers; the lock, sleep and sign-out in the middle of a request, or of a change; a recovery key told again until it is noted, or, if the session or the process ended first, a notice at each start until another one is; the disk below filling |
-| `build/safe-moments-test` | the whole table: opening, making, ⏏ or one an earlier session left open; at each of its steps; done, an error, an error with the safe open, or in use; and a lock, a sleep, both, Cancel, ⏏, a time without use, a sign-out or lord-server killed. 1,848 cases |
+| `build/safe-moments-test` | the whole table: opening, making, a smaller copy, ⏏ or one an earlier session left open; at each of its steps; done, an error, an error with the safe open, in use, or in use until it ends; and a lock, a sleep, both, Cancel, ⏏, a time without use, a sign-out or lord-server killed. 6,824 cases |
+| `build/safe-grow-test`, `build/safe-copy-test` | how much a safe grows and when, a full disk, impossible answers; everything Make It Smaller copies, and every difference it has to find |
+| `tests/safe_grow_e2e.sh` | section 18 with a real kernel, on ext4, exFAT, FAT32, btrfs and XFS: as root, only in a throwaway virtual machine |
+| `tests/safe_replay.py` | a power cut at every write (18.10): as root, only in a throwaway virtual machine |
+| `tests/powercut/run.sh` | real power cuts (18.10) |
+| `tests/powercut/lossy_stick.py` | a virtual stick that loses what it was not told to flush, to rehearse them |
 | `build/safesup-test` | when `lord-sessiond` closes, with a clock and sessions of its own |
 | `build/safe-vault-e2e` | the real `lord-vault`, in its sandbox, with the software security key |
 | `build/failing/safe-vault-fail` | the same process on a disk that fails (6.3b): a build for the tests, whose writes and `fsync` fail where they are told, and whose reads past the memory give what that disk has. Each one fails, alone, in a row and all from there on, in adding, removing and replacing; then only what the disk has is opened with what the person was told; and opening with one bad copy. The disk that fails is the tests' own: no real one has been tried |
@@ -942,6 +986,14 @@ On 2026-12-23, in throwaway virtual machines (Debian 13, kernel `6.12.122+deb13-
   wrong numbers, `/etc/passwd`, a block device), the ninth safe, `cryptsetup` both ways, safes on FAT32, exFAT, btrfs, xfs and NTFS, the ways to
   open, a removed password with a header from before, Passwords, the software security key with and without a PIN and plugged in late, closing by
   itself after 5 minutes, and a program of the person's, stopped, mounted over the safe's folder.
+- **Signing out with a file open and the disk below full**, again and again (2026-12-29, a virtual machine; a program waiting to write each time). Two things there look like a
+  fault and aren't one:
+  - *The loop device can last a moment longer than the sign-out.* The kernel frees it by itself. With safes as LordOS makes them, 58 times (33 on ext4, 25 on btrfs): gone at
+    once in all. With safes that grow (18), 30 times: at once in 25, and within 70 ms in 5, with the file still open; and 80 times with room on the disk, at once in 52 and within
+    22 ms in 28. None was left. The script waits for it.
+  - *The kernel logs I/O errors when the last program lets go of its file*: "Aborting journal", "lost sync page write", "I/O error while writing superblock". By then the key is
+    gone and nothing under the mapping answers, and ext4 is closing its journal. Everything was saved before that: 8 of 8 files that were waiting for
+    room at that moment were there afterwards, whole, and the safe opened again. **They aren't a loss of data.** What a program writes to that file after the sign-out isn't saved.
 - **The disk below filling**, on ext4 and btrfs: with a program writing at full speed the safe waited with 344 to 500 MB left, and every byte was
   there once there was room. Its keeper killed, lord-server killed, all of them killed at once, the desktop's own thread writing in it (free after
   0.9 s), going to sleep, ⏏ and a sign-out while it waited.
@@ -958,12 +1010,13 @@ On 2026-12-23, in throwaway virtual machines (Debian 13, kernel `6.12.122+deb13-
 
 The scripts and the suite are from the code as it is; the 40 power cuts, and what was done by hand on the screen, are from commit `0c2e30725` or before, and weren't repeated.
 
-**Not tried:** a real security key (`SAFES-YUBIKEY-TEST.md` has the procedure); a real sleep (only the signal's path, in `build/sleeplock-test` and `build/safe-srv-test`); a computer
+**Not tried:** a real security key with a PIN, nor a second one (one without a PIN was: `SAFES-YUBIKEY-TEST.md`, "Results"); a real sleep (only the signal's path, in `build/sleeplock-test` and `build/safe-srv-test`); a computer
 without AES instructions; arm64; a safe of hundreds of GB, whose check before opening (`e2fsck -f`) takes longer the more it holds.
 
-## 18. A file that is as small as what it holds (design, not built)
+## 18. A file that is as small as what it holds
 
-**Status: designed on 2026-12-24 and approved by the maintainer the same day (18.8). It is being built in a branch of its own; nothing of it is in the code here.**
+**Status: designed and approved on 2026-12-24 (18.8), built the same day, in development and shipped by no release: it is turned off (`SAFE_GROWS`) until the power cuts of 18.10 are done. 18.1 to 18.8 are the design as it was approved; 18.9 is what was
+built, and where it is different. The largest difference: nothing is cut at closing.**
 
 Asked by the maintainer after using a safe: its file must weigh what is in it and grow as things are put in, so that it can be copied anywhere a folder is
 mounted (a stick, another disk, a cloud's folder) by any program. Today's file is as long as its maximum, with holes. LordOS shows what it really takes, but
@@ -1027,13 +1080,13 @@ them. And after deleting two fifths, the end didn't move. Two answers, together:
 | | Can a file have holes? | To grow 1 GB (measured in the VM) | So |
 |---|---|---|---|
 | ext4, btrfs, XFS | yes | nothing | 2 GB of room ahead |
-| exFAT, most sticks | no | 1 s | the room ahead is real space on the stick: 256 MB, and it is cut off when it closes |
+| exFAT, most sticks | no | 1 s to take the space, **and it still has to be written with zeros** (18.9) | the room ahead is real space on the stick, and stays when it closes |
 | FAT32 | no | **17 s**, it writes zeros | the same, and up to 4 GB in all |
 
 - **FAT32's 4 GB:** a safe that would pass it isn't put there. New Safe already offers no more than 4 GB, and copying a larger one says why and what to do: format the stick as exFAT
   in Disks. A safe in pieces only for this isn't worth its risks.
 - **A stick with no room left:** the safe stops growing, who writes waits, and the person is told, with the words of today's notice ("“Papers” is waiting for space"). Nothing saved is lost.
-- **A slow stick:** growing there costs as much again as writing, on FAT32 only.
+- **A slow stick:** growing there costs as much again as writing, on FAT32, exFAT and NTFS.
 
 ### 18.7 The safes there are now
 
@@ -1049,7 +1102,157 @@ Backups copy the closed file as today: smaller to look at, the same bytes stored
 |---|---|---|
 | G1 | The administrator's part of LordOS may make an open safe larger, only that person's own and only up to the maximum chosen when it was made | one more root action, `safe-grow`: the loop device's size, the mapping under the cipher, `EXT4_IOC_RESIZE_FS`. No key, no path: only the safe's own number |
 | G2 | One more layer when a safe opens, that holds no key and no data | `safe-open`'s fixed table under the cipher: `linear` and `error` |
-| G3 | One more system tool, to make the closed disk inside smaller | `resize2fs` in the closed list of S4, in the same sandbox, on the same device, before it is let go |
+| G3 (**withdrawn**, 18.9: nothing is cut) | One more system tool, to make the closed disk inside smaller | `resize2fs` in the closed list of S4, in the same sandbox, on the same device, before it is let go |
 | G4 | New safes are made this way, and the maximum is written in the safe | in LUKS2's own JSON, as a token that other programs ignore |
 
 Before it ships: 20 real power cuts while growing and 20 while making it smaller, on ext4, exFAT and FAT32; a real stick; and a security scan of G1.
+
+### 18.9 As built
+
+| Piece | Where |
+|---|---|
+| The maximum: a token `lordos-safe` in the header, that no slot uses | `vault/luks2.c` (`luks2_create_growing`, `luks2_twin`) |
+| The mapping under the cipher, `safe-grow`, the pause, the read-only opening | `disk/safe_grow.c`, `safe_admin.c`; `saferoom.h` (the numbers) |
+| How much, when, and the file's length | `safe/safegrow.c` in lord-server, a thread for each open safe; root never writes the file and is never told a size |
+| Make It Smaller | `do_shrink` in `safe/safe.c`; `safe/safecopy.c` copies and compares; the sheet in `sdk/safesheets.jsx` |
+
+**What root checks for itself.** The maximum is a number from the file, so anybody's: whole sectors, no less than what there is, 64 TiB at most, looked at once, when it opens. From then on it is the length of the
+cipher's table in the kernel. `safe-grow` takes only which safe: it uses the length the file has, found by the numbers the kernel keeps for the loop device, never past that maximum and never less than before. A copy
+that was cut short isn't opened: ext4's own size is compared with the file's before and after its check, because the mapping is as long as the maximum and nothing else would notice.
+
+**Different from the design:**
+
+- **Nothing is cut at closing, and root never runs `resize2fs` on a safe.** It was built and taken out. Replaying a power cut at every write (18.10) showed that a `resize2fs` that is cut off leaves a file system that only a check that
+  answers yes to everything (`e2fsck -y`) goes on with, and nothing in it says that it was that and not real damage: `e2fsck -p`, when it gives up, leaves exactly the same marks, and there `-y` loses the names of the files. It can't be done
+  again (it refuses without that check), and what would undo it is a file with the safe's contents outside it. On exFAT making the file shorter can also leave exFAT without the file. So **a closed safe keeps what it had ahead**, and Make It
+  Smaller, which works beside it, gives it back.
+- **At most 16 MB of what is written in it waits to be written down** (`strict_limit` and `max_bytes` of the mapping's own `/sys/class/bdi/`, set as it opens; a kernel that doesn't take them opens it all the same; lifted as it closes if its disk is gone, 18.11). A growth begins by freezing it, and that writes
+  down what waits first: with hundreds of MB waiting, one `write()` stood still for 69 s on a slow stick. It also is what lets the room ahead be small: a fast copy got ahead of it before. **On a stick it isn't only for comfort:** with the limit taken off by hand, 5 of 5 copies of 1.5 GB into a safe on exFAT ended
+  in "no space", and with it none did. It takes Linux 6.2 or later. On one that doesn't take it, a safe
+  that grows on a stick can fail that way: the desktop says so when it opens, and what to do.
+- **Room ahead is what goes in before it is noticed, because it stays in the file:** 320 MB while nothing much goes in; while it is being filled, three tenths of a second of how fast that is, twice; on a disk without holes, 192 MB and then 64 at a time, because
+  each step is written there. **Never more than an eighth of what is inside,** or 768 MB while that is less, and 2 GB at most. Whoever looks at the room, 20 to 50 ms from one look to the next, never waits for a disk.
+- **lord-server's own thread never waits with it:** while a safe grows, `lord.fs`'s synchronous calls answer `fs.growing` there and the desktop goes on. What a worker does (`writeAsync`, `createAsync`, the end of a recording, an export or a voice saved to a file, `replaceAsync`…) is taken, and waits there as any other program does: refused, some of them would have ended with a rename on that very thread. If who writes waits for more than a second and a half, the desktop says "Making room in…".
+- **A large free end is said, once for each safe,** when the person closes it: a gigabyte, and a fifth of its file. The notice says how much and opens Make It Smaller. Below that it is what every safe keeps.
+- **On exFAT and NTFS lord-server writes the new part before root uses it.** They take the space at once, but keep how far the file has been written, and when something is written farther on they fill what is before with zeros. ext4 puts its tables
+  far on as it grows, so on a stick of 10 MB/s one growth took 82 s and the next 52 (measured), at the only moment when who writes can't be made to wait: the room was filled meanwhile, and a file of 900 MB failed at 344. Now it is written 16 MB
+  at a time before root is asked, as on FAT32, and the pause covers it. It costs the same writing as before, earlier.
+- **A safe is said to be open once it has room ahead** (2 seconds at most, and not one moment more when the screen locks or the computer sleeps). A program that wrote the instant it was mounted found it full.
+- **Make It Smaller makes a new safe and copies the files into it**, instead of shrinking a copy of the file. It needs only room for what is inside, it works on a stick, and nothing is ever moved in a file system that has something in it.
+  The old one is opened only to be read. The new file has another name until every file was read back from its disk and compared.
+
+**Limits:**
+
+- A program that asks for all its space first, and for more than there is ahead, is told that there isn't (`fallocate`). LordOS's own copies ask for it before they start: all of it on a disk that keeps holes, and on a stick a first piece of 256 MB, because there it is written.
+- A program that writes several hundred MB in an instant could still find it full: every look is 50 ms from the last. On FAT32, exFAT and NTFS, where a longer file is written whole, who writes a lot waits for seconds at a time.
+- FAT32: 4 GB for each safe, as before.
+- A stick that was pulled out while something was written in it may have errors of its own. The kernel turns it read-only at the first one it reads: the safe opens, and what is in it can be read, but it can't grow, and the desktop says that and not that there is no space. Whoever was waiting for room there (Files, Make It Smaller) goes on at once and says it too. On exFAT the safe may not show
+  at all until the stick is repaired (4 to 9 of 1,000 simulated cuts). LordOS doesn't repair sticks yet.
+- After deleting things the file stays as long as it was. Make It Smaller is for that.
+
+**A damaged safe.** When it opens, `e2fsck -p` repairs what can't lose anything. When it can't, the safe isn't opened and the person is told, and from then on it is left alone: a later opening doesn't run it again, and not a byte of the file
+changes (`build/safe-admin-test`, on a real image). `-y` is never used. Getting its files out is section 6.3.
+
+### 18.10 Power cuts
+
+**Turned off until then (2026-12-28).** The code is in LordOS and one constant, `SAFE_GROWS` in `server/src/safe/safe.h`, keeps it off: a new safe has its whole size from the start, as in 0.8.10.5, `SAFE_SHRINK` is refused before lord-vault or
+root are asked for anything, and `lord.safe.grows` tells the desktop to show neither. A safe that grows and is already there opens, grows and closes with it off too: refusing it would leave its files out of reach. So do the closing when a stick is
+pulled out, the damaged safe left alone and the rescue (6.3), which are for every safe. `build/safe-srv-test` tries both, and `build/safe-e2e` makes growing safes unless its environment has `SAFE_GROWS=0`. It becomes 1 when all of this is done:
+
+- the 40 cuts below;
+- `tests/safe_grow_e2e.sh` on every file system with nothing failed. On 2026-12-28 a save of 1 MB made right after lord-server started, in a safe that
+  was left open and full, got "no space left", because the safe hadn't been looked at yet. Such a save now waits for that first look, 2.5 seconds at most
+  (`safegrow_room`); `build/safe-grow-test` tries it, and that script has to pass with it;
+- `tests/safe_e2e.sh` with growing safes and nothing failed. The same day it found that closing asked the safe's folder how much is free, and that a program
+  mounted over the folder which doesn't answer kept the close waiting. The folder is asked only if the mount that is reached is the safe's own (`safelist_room`).
+
+Before any of section 18 is shipped, a power cut has to lose nothing that had been saved: while a safe grows, and while Make It Smaller works beside it. Three ways to try it, that prove different things, and are counted apart:
+
+| | How | What it proves | What it doesn't |
+|---|---|---|---|
+| **Every write** (`tests/safe_replay.py`) | in a virtual machine, `dm-log-writes` records every write to the disk the file is on, with its flushes. The disk is made again as it was after any of them, thousands of times, a third of them with writes that no flush had confirmed lost at random, and the safe is opened with LordOS's own code | that no order of the writes loses anything, on ext4, exFAT and FAT32 | a drive that says it has written something and hasn't |
+| **A stick pulled out** (`tests/powercut/run.sh`) | a person, with a USB stick or disk, while it works | that drive, with whatever was in its own memory. For exFAT and FAT32, which are for sticks | what a disk inside a computer does with its memory |
+| **A computer unplugged** (the same script) | a person, with a computer that doesn't matter (a laptop without its battery) | everything at once, on that computer's own disk | other disks |
+
+A program killed or a virtual machine switched off proves less than any of these, and isn't counted among them.
+
+By hand there are 40: 20 while it grows and 20 while Make It Smaller works, most of them on exFAT and FAT32, which have no journal. Nobody can aim at a moment that lasts a fraction of a second, so the script writes down which step each pull hit,
+and says which ones are missing. It says when to pull and what to do next, checks every file, keeps the count, and can be left and taken up another day. `tests/powercut/mkkit.sh` makes the folder to give to whoever does it.
+
+**So far (2026-12-24), with the growth as it is now:**
+
+| | Points | While it was used and grew | While it closed | With unconfirmed writes lost | Opened only after the disk's own repair | Something lost |
+|---|---|---|---|---|---|---|
+| ext4 | 1,000 | 809 | 191 | 234 | 0 | 0 |
+| exFAT | 1,000 | 913 | 87 | 215 | 4 | 0 |
+| FAT32 | 1,000 | 911 | 89 | 241 | 0 | 0 |
+
+Those are simulated. **Of the 40 by hand, none has been done yet.**
+
+**Virtual cuts (2026-12-24 and 25).** The same script in a virtual machine, with a virtual USB stick of 16 GB (`tests/powercut/lossy_stick.py`) that keeps what is written in its memory until it is told to flush. They are a rehearsal, and count for none of
+the 40. Every file that had been saved was whole in all of them. Again on 2026-12-28, with the code as it was joined for 0.8.10.6: 26 cuts, 24 of them counted (exFAT, FAT32 and
+ext4; 4 growing and 4 made smaller on each), every file whole; none fell while the file was getting longer.
+
+| | Cuts | With unflushed writes lost | The stick had to be repaired before the safe opened |
+|---|---|---|---|
+| The stick removed, what it had received kept | 15 | | |
+| The stick removed, what it hadn't been told to flush lost by chance | 10 | 10 | |
+| The machine's process killed, what the stick had received kept | 12 | | |
+| The machine's process killed, what it hadn't been told to flush lost by chance | 12 | 12 | |
+| **Together** (29 while it grew, 20 while Make It Smaller worked) | **49** | **22** | **2** |
+| Aimed: the machine restarted with no warning at a step of the growth, or up to half a second after its last swap, and what wasn't flushed lost by chance (5 on each file system) | 15 | 5 | 0 |
+
+None of the 49 fell in the growth's own steps, which last a fraction of a second: that is why 15 were aimed. Six more, where the script took the stick's first errors for an end of its own (changed since, and not run again yet), were whole too and weren't counted.
+
+**The real stick, detached by software (2026-12-25 and 26).** Nine rounds of the same script with the Kingston of 18.11, which count for none of the 40 either: the stick keeps its power. Every file that had been saved was whole in all of them. In one, a program was left waiting (18.11, the last known problem);
+since then the script ends such a program after 10 s and says so.
+
+### 18.11 What it costs who writes
+
+`tests/safe_grow_measure.sh`, in a virtual machine, on 2026-12-24. A program that saves one file as fast as it can and times each of its writes. The slow disk is limited to 10 MB/s of writing and 25 of reading; its file is 600 MB, and the fast disk's, 3 GB.
+One run for each line but the last one, so they aren't exact: the plain slow disk's longest wait was 0.6 s in one run and 1.9 in another.
+
+| Disk | | Longest wait of one write | Longest pause for a growth | Until all of it is on the disk | Free at its end |
+|---|---|---|---|---|---|
+| Slow, exFAT | the disk alone | 0.6 s | - | 60 s | - |
+| | a safe, no limit on what waits | 45.1 s | 45.1 s | 141 s | 325 MB |
+| | **a safe, 16 MB** | **10.2 s** | 10.2 s | 134 s | 215 MB |
+| Slow, FAT32 | the disk alone | 4.5 s | - | 61 s | - |
+| | a safe, no limit on what waits | 23.3 s | 23.4 s | 130 s | 357 MB |
+| | **a safe, 16 MB** | **10.6 s** | 10.7 s | 134 s | 215 MB |
+| Fast, ext4 | the disk alone | under 0.1 s | - | 7 s | - |
+| | a safe, no limit on what waits | 0.7 s | 0.7 s | 10 s | 633 MB |
+| | **a safe, 16 MB** | **0.4 s** | 0.2 to 0.5 s | 14 s | 226 to 523 MB (10 runs) |
+
+On exFAT, FAT32 and NTFS every byte is written twice as a safe grows, which is why it takes about twice as long there. With the limit there are more waits of over a second (23 to 36 instead of 3 to 6): steady and slow, and not stopped for most of a minute.
+
+**On a real USB stick (2026-12-25).** A Kingston DataTraveler 2.0 of 8 GB, handed whole to a virtual machine. It writes about 14 MB/s and reads 34 to 40, but unevenly: the same 300 MB took it 22 s in the morning and 47 s or more in the afternoon.
+One run for each line, except the copies into the safe, which are two one after the other.
+
+| | exFAT | FAT32 | ext4 |
+|---|---|---|---|
+| Making a new safe | 24 s | 24 s | 10 s |
+| 300 MB to the stick alone, until all of it is on it | 47 s | 57 s | 63 s |
+| 300 MB into the safe | 84 and 80 s | 151 and 113 s | 67 and 76 s |
+| 600 MB written in one go, the stick alone | 39 s | 40 s | 45 s |
+| 600 MB written in one go into the safe | 185 s | 188 s | 123 s |
+| Its longest wait of one write, the stick alone | 0.1 s | 0.5 s | 2.8 s |
+| **Its longest wait of one write, into the safe** | **11.4 s** | **10.0 s** | **2.0 s** |
+| Closing | 1.6 s | 0.5 s | 0.7 s |
+| Opening | 0.8 s | 5.5 s | 0.7 s |
+| Make It Smaller with 300 MB inside | 125 s | 217 s | 117 s |
+
+So on a slow stick a new safe costs more than the "twice" above: up to nearly five times for one large file on exFAT and FAT32, and nearly three on ext4. Copies into room it already has don't grow it, and don't pay for writing twice.
+With 64 MB of limit instead of 16, on exFAT, the longest wait was 22.4 s and it wasn't faster: 16 stays.
+
+**Known, and not solved here:** while a safe on that stick is being filled, a small save made by the desktop itself (`safe_grow_e2e.sh`, "the desktop stood still no longer than twice what that disk makes it") stopped it for 3.9 s, where the stick alone makes it 1.1.
+That was before saves left the desktop's own thread (`lord.fs.writeAsync`). The same check now saves the way an app does; it hasn't been measured on that stick again yet.
+
+**Known: a program that waits for ever after its disk is gone.** Very rarely, when a stick is pulled out while a program writes into a safe on it, that program gets no error and waits. It happened once in 9 pulls by software on the real stick, and not in 110 more made to provoke it.
+What had been saved was whole. The likely cause is the 16 MB limit on what waits: Linux gives each disk a part of it by how fast it has been finishing writes, and for one that is gone that part can fall to nothing with data still pending. Lifting the limit by hand freed that program within a second.
+So since 2026-12-27:
+
+- **LordOS closes a safe by itself when its disk is gone,** whatever its choices for closing are: lord-server looks every 3 s, while one is open. A notice says which one, and that nothing more can be saved in it. With a file open in it, it stays open, that is said once, and it is tried again after 5 s, then twice as long each time, up to 5 minutes.
+- **Closing lifts the limit before it waits for the program to let go,** and only when root itself sees that no block device has the number of the disk the file is on (`/sys/dev/block`). The order matters: the program that waits may be the growth's own writer, which holds the safe, so a close that waited for it first would wait for ever; lifting first lets it get its error and end, and then the close takes it. It drops no data: it only changes how who writes waits.
+
+It still hasn't been proven in the wild that this ends that wait, because it couldn't be made to happen again; the freed-writer case and the lift-before-the-hold order are pinned in `build/safe-admin-test`. If a program still waits, force-quit it and then close the safe. Not covered: a disk that fails and is still there, a safe on btrfs (its files have no disk's number), and a disk under another layer that stays (LVM).

@@ -78,6 +78,18 @@ Um seu, um do trabalho, um da família: cada um é um arquivo próprio, com sua 
 
 Ainda não foi testada uma chave de segurança real em dois cofres.
 
+## No seu navegador (em desenvolvimento)
+
+Uma extensão própria do LordOS preenche, salva e atualiza suas contas no Chromium, no Google Chrome e no Firefox. Ela não foi publicada, e nada é instalado ainda nos seus navegadores. A ideia é que o navegador nunca tenha o seu cofre:
+
+- você vincula cada navegador uma vez, com seis dígitos que o LordOS mostra;
+- na primeira vez para cada conta em cada site, e de novo depois que o cofre é bloqueado, o LordOS pergunta em uma janela própria que nenhuma página consegue cobrir;
+- o navegador recebe só aquela conta. Nem a lista, nem o cofre, e antes do seu sim, nem sequer se você tem uma conta ali;
+- um site feito para parecer o seu não recebe nada, e só páginas https são preenchidas;
+- o cofre se abre onde sempre, com sua senha ou sua chave de segurança. O navegador não vê nenhuma das duas.
+
+Um programa rodando com o seu usuário que leia os arquivos do navegador ainda pode pedir como se fosse aquele navegador. "Perguntar a cada uso" mostra uma pergunta a cada vez.
+
 ## O chaveiro do sistema
 
 - **Aberto no login.** O `lord-sessiond` confere sua senha de login, entrega-a uma única vez ao `lord-vault` para abrir o chaveiro da sessão e apaga a própria cópia.

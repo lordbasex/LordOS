@@ -67,11 +67,14 @@ int main(void) {
             CHECK(keygrab_match(KEY_SPACE, 0, KG_CTRL) == KG_PASS);          /* ⌃Space: the app's (an input method's) */
             CHECK(keygrab_match(KEY_SPACE, 0, KG_ALT) == KG_TAKE);           /* ⌥Space: the window menu, as before */
             CHECK(keygrab_match(KEY_ENTER, 0, KG_CTRL | KG_ALT) == KG_PASS);
+            CHECK(keygrab_match(KEY_ZENKAKUHANKAKU, 0, 0) == KG_TAKE);       /* 半角/全角 (#675), alone */
+            CHECK(keygrab_match(KEY_ZENKAKUHANKAKU, 0, KG_SHIFT) == KG_PASS);
             CHECK(keygrab_match(KEY_S, 's', KG_CTRL | KG_ALT) == KG_PASS);
             CHECK(keygrab_match_ours(KEY_SPACE, 0, KG_CTRL | KG_ALT, 1, 1) == KG_PASS);
             /* the name without "+kbd" again: the app gets them back (a source was removed in Settings) */
             CHECK(keygrab_set(one[i]));
             CHECK(keygrab_match(KEY_SPACE, 0, KG_CTRL | KG_ALT) == KG_PASS);
+            CHECK(keygrab_match(KEY_ZENKAKUHANKAKU, 0, 0) == KG_PASS);
         }
         /* "+kbd" only last, once; a refused name keeps the state it had */
         CHECK(keygrab_set("flow+kbd"));

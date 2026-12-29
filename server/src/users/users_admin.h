@@ -22,6 +22,11 @@ int users_check_password(const char *user, const char *pass);
  * expected answer and must not lock the person out of user-verify. */
 int users_same_as_login(const char *user, uid_t uid, const char *pass, long long *secs);
 
+/* The login password of the person who asked, for another action that asks for it (android-adb): user-verify's check, with
+ * the same count and lockout per account. 1: right, and nothing was answered; 0: not, and the ERR was (users.wrongPassword,
+ * users.verifyLocked seconds=, users.noPassword, users.rescueBusy, admin.invalidArgument). what: the action, for the log. */
+int users_verify_requester(const AdminReq *r, const char *pass, const char *what);
+
 /* user-passwd and user-avatar: everyone can change their own (validated inside).
  * admin-rescue-status and admin-rescue: for a system with no administrator, whose users can't reach
  * anything else (admin_rescue.h); each one decides again as root. */

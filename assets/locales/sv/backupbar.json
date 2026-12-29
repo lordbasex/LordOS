@@ -1,0 +1,80 @@
+{
+  "personal": "Personligt",
+  "job": "Jobb {n}",
+  "disk": "Disk",
+  "line": "{disk}: {what}",
+  "upToDate": "aktuell, {when}",
+  "lastWas": "senaste säkerhetskopia: {when}",
+  "never": "inga säkerhetskopior än",
+  "copying": "kopierar",
+  "copyingPct": "kopierar, {pct} %",
+  "restoring": "återställer filer",
+  "deleting": "raderar en säkerhetskopia",
+  "unlocking": "kontrollerar lösenfrasen",
+  "paused": "pausad",
+  "pausedBattery": "väntar tills du ansluter datorn till ström",
+  "waiting": "väntar på sin tur",
+  "waitingFor": "väntar på {disk}, som inte svarar",
+  "silent": "svarar inte",
+  "silentHolds": "svarar inte, och andra säkerhetskopior väntar på den",
+  "locked": "behöver sin lösenfras för att fortsätta",
+  "away": "inte ansluten",
+  "awayDays": {
+    "one": "inte ansluten på {count} dag",
+    "other": "inte ansluten på {count} dagar"
+  },
+  "failed": "misslyckades. {error}",
+  "failedPlain": "senaste säkerhetskopian misslyckades",
+  "refused": "går inte att använda. {error}",
+  "overdue": "försenad, senaste säkerhetskopia: {when}",
+  "overdueNever": "försenad, inga säkerhetskopior än",
+  "checking": "kontrollerar disken",
+  "unprotected": "vissa krypterade säkerhetskopior är inte skyddade",
+  "someFiles": {
+    "one": "kopierat {when}, men {count} fil gick inte att läsa",
+    "other": "kopierat {when}, men {count} filer gick inte att läsa"
+  },
+  "missingOne": "kopierat {when}, men ”{name}” fanns inte där",
+  "missingMany": "kopierat {when}, men {count} mappar eller filer fanns inte där",
+  "noDest": "välj var det ska sparas",
+  "more": {
+    "one": "och {count} till",
+    "other": "och {count} till"
+  },
+  "next": "Nästa: {job}, {when}",
+  "today": "i dag kl. {time}",
+  "yesterday": "i går kl. {time}",
+  "tomorrow": "i morgon kl. {time}",
+  "off": "Automatisk säkerhetskopiering är avstängd",
+  "damaged": "Inställningarna för dina säkerhetskopior gick inte att läsa. Bara det första jobbet är kvar: öppna Säkerhetskopior och kontrollera det.",
+  "newer": "De här säkerhetskopiorna ställdes in i ett nyare LordOS. Här fungerar bara det första jobbet.",
+  "copyAll": "Säkerhetskopiera allt nu",
+  "pauseAll": "Pausa allt",
+  "resume": "Fortsätt",
+  "stop": "Stoppa",
+  "notice.failed": "{job} kunde inte kopieras till {disk}",
+  "notice.open": "Öppna Säkerhetskopior för att se vad som hände.",
+  "notice.away": {
+    "one": "{disk} har inte varit ansluten på {count} dag",
+    "other": "{disk} har inte varit ansluten på {count} dagar"
+  },
+  "notice.awayPlain": "{disk} är inte ansluten",
+  "notice.awayBody": "{job} kopieras inte dit. Anslut disken så görs säkerhetskopian av sig själv.",
+  "notice.late": "{job} är försenad på {disk}",
+  "notice.lateBody": "Den senaste var {when}. Öppna Säkerhetskopior för att se varför.",
+  "notice.lateNever": "Det finns ingen än. Öppna Säkerhetskopior för att se varför.",
+  "notice.lockedTitle": "{disk} behöver sin lösenfras",
+  "notice.lockedBody": "Ange den så att {job} fortsätter att kopieras dit.",
+  "notice.unprotected": "Vissa krypterade säkerhetskopior på {disk} är inte skyddade",
+  "notice.done": {
+    "one": "Säkerhetskopian är klar",
+    "other": "{count} säkerhetskopior är klara"
+  },
+  "notice.some": {
+    "one": "{count} av {total} säkerhetskopior klar",
+    "other": "{count} av {total} säkerhetskopior klara"
+  },
+  "notice.none": "Inget kunde kopieras",
+  "notice.goodLine": "{job}, på {disk}",
+  "notice.badLine": "{job}, på {disk}: {what}"
+}

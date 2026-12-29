@@ -1,0 +1,38 @@
+# The browser connector of Passwords (docs/PASSWORDS-BROWSER.md): lord-pwproxy, which a browser starts, lord-server's side of
+# it (src/webpw, in the Makefile's SRC) and lord-vault's (src/vault/webmatch.c, webfill.c, in mk/vault.mk's LV_SRC)
+WEBPW_SAN := -fsanitize=address,undefined -fno-sanitize-recover=undefined
+WEBPW_HDR := $(wildcard src/webpw/*.h)
+
+all: build/lord-pwproxy
+build/lord-pwproxy: src/webpw/pwproxy.c src/webpw/wpwire.h
+	@mkdir -p build
+	$(CC) -D_GNU_SOURCE $(CFLAGS) $(WARN) -std=gnu11 -static -o $@ src/webpw/pwproxy.c
+	chmod g-w $@
+
+# lord-vault's matching rules
+test: build/webmatch-test
+build/webmatch-test: tests/webmatch_test.c src/vault/webmatch.c src/vault/webmatch.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WEBPW_SAN) $(WARN) -std=gnu11 -o $@ tests/webmatch_test.c src/vault/webmatch.c
+	./$@ || { rm -f $@; exit 1; }
+
+# what a browser may write, how often, and what is read of its process
+test: build/webpw-test
+build/webpw-test: tests/webpw_test.c src/webpw/wpwire.c src/webpw/wpgate.c src/webpw/wppeer.c src/wl/dndgate.c src/wl/kbinhibit.c src/wl/keygrab.c src/sec/appid.c src/fw/rules.c src/fw/fwmap.c src/sec/json.c $(WEBPW_HDR)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WEBPW_SAN) $(WARN) -std=gnu11 -o $@ tests/webpw_test.c $(filter %.c,$(filter-out tests/%,$^))
+	./$@ || { rm -f $@; exit 1; }
+
+# from the socket to a real lord-vault, with a made-up vault (run by tests/run_suites.sh)
+test: build/webpw-e2e build/lord-server-test build/lordos-mcp
+build/webpw-e2e: tests/webpw_e2e.c src/webpw/webpw.c src/webpw/wpwire.c src/webpw/wpgate.c $(VC_SRC) $(WEBPW_HDR) $(VAULT_HDR) build/lord-vault
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -Wl,--wrap=clock_gettime,--wrap=open,--wrap=fstat -o $@ $(filter %.c,$^) -lpthread
+
+# programs of the same account at the socket, and one that stands in for it (run by tests/run_suites.sh)
+test: build/webpw-t/webpw-who
+WEBPW_WHO := src/webpw/wppeer.c src/wl/dndgate.c src/wl/kbinhibit.c src/wl/keygrab.c src/sec/appid.c src/fw/rules.c src/fw/fwmap.c src/sec/json.c
+build/webpw-t/lord-pwproxy: src/webpw/pwproxy.c src/webpw/wpwire.h
+	@mkdir -p build/webpw-t
+	$(CC) -D_GNU_SOURCE -DWEBPW_TEST_BUILD $(CFLAGS) $(WARN) -std=gnu11 -static -o $@ src/webpw/pwproxy.c
+build/webpw-t/webpw-who: tests/webpw_who.c $(WEBPW_WHO) $(WEBPW_HDR) build/lord-pwproxy build/webpw-t/lord-pwproxy
+	$(CC) $(CPPFLAGS) -DWEBPW_TEST_BUILD $(CFLAGS) $(WARN) -std=gnu11 -o $@ $(filter %.c,$^)

@@ -1,0 +1,50 @@
+/* webpw.h — lord-server's end of the browser connector of Passwords (docs/PASSWORDS-BROWSER.md; approved by the maintainer
+ * 2026-12-28, A2 and A5): $XDG_RUNTIME_DIR/lordos-passwords.sock, one question and one answer for each connection of
+ * lord-pwproxy, and LordOS's own prompts.
+ *
+ * Who is calling is looked at in every connection (wppeer.h); what is asked is one of a closed list (wpwire.h); how often, in
+ * wpgate.h; who the browser is, what it was allowed and the logins are lord-vault's (vault/webfill.h). Nothing here waits: it
+ * runs in the main loop. A password being saved is in a peer's question until it is answered, and wiped; one being filled is
+ * written in the connection by lord-vault, and never is here; one being copied goes from lord-vault to the session's
+ * clipboard, and never to the browser. No log line has anything a browser or lord-vault said. */
+#ifndef LORD_WEBPW_H
+#define LORD_WEBPW_H
+
+#include <poll.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define WEBPW_PEERS 8
+#define WEBPW_AGENT_S 3.0
+#define WEBPW_FDS (WEBPW_PEERS + 2)
+
+typedef struct {
+    int  (*agent)(void);                /* the last input was an AI agent's, or it is being delivered now (hands.h) */
+    /* the same, or an agent's input less than WEBPW_AGENT_S ago, whatever the person pressed since: a browser takes a moment
+     * between a click and its question, and never says whose click it was. For what a browser asks, not for an answer */
+    int  (*lately)(void);
+    /* {"ev":"sheet"}: what webpw_sheet says changed; {"ev":"open","browser":…,"origin":…}: open Passwords, to unlock it for
+     * that browser (origin: what it says, when it says one) or, with no browser, because it was asked for */
+    void (*event)(const char *json);
+    /* a secret for the session's clipboard: out of its history, and taken out after secs (sec/brokersrv.c). text is len bytes */
+    void (*copy)(const char *text, size_t len, int secs);
+} WebpwHooks;
+
+int  webpw_start(const WebpwHooks *h);  /* only in a session's lord-server. 0, or -1: no connector */
+int  webpw_pollfds(struct pollfd *p, int max);
+void webpw_dispatch(const struct pollfd *p, int n);
+int  webpw_timeout_ms(void);
+/* an answer of lord-vault's (vclient.h, private): 1 when it was for here */
+int  webpw_reply(uint32_t id, char *rep, size_t len);
+
+/* The question on the screen, for the prompt (sdk/webpwprompt.jsx), as JSON, or "" when there is none:
+ *   {"n":7,"kind":"pair","browser":"Firefox","code":"123456","seconds":120}
+ *   {"n":8,"kind":"pick","browser":…,"origin":…,"what":"login"|"code","each":…,"logins":[{id,title,user,host,kind,code}…],
+ *    "near":{title,host}}
+ *   {"n":9,"kind":"save","browser":…,"origin":…,"user":…,"status":"new"|"same"|"changed","matches":[{…,rev}…]} */
+const char *webpw_sheet(void);
+/* The person's answer: n, the number of the question it is for; "cancel", "pick" (id, always), "save" (id and rev, or "" for a
+ * new one), "never". 0; -1: not that question any more, too soon after it appeared (500 ms), or an agent's */
+int  webpw_answer(unsigned n, const char *what, const char *id, const char *rev, int always);
+
+#endif

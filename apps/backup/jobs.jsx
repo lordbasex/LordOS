@@ -1,0 +1,210 @@
+// jobs.jsx — Backups' first page: the jobs at the side, each with a line for each of its destinations, and the chosen one:
+// what is copied, where to and how it is protected (docs/BACKUP-JOBS.md section 2). What a destination says comes from
+// model.js destView.
+import { View, Text, ScrollView, Button, Dropdown, MenuButton, ProgressBar, LockGlyph, useTheme, backup, formatBytes, formatDate, formatNumber, t as tr } from '@lordos/sdk';
+import { destView, statusOf, jobRisk, openSafes, wrongFiles, needsSetup, asksPlain, foundAt, foundFirst, dropJob, LIMITS } from './model.js';
+import {
+  Row, Label, Caption, Dot, Badge, Note, Box, Item, LinkButton, Columns, JobGlyph, FolderGlyph, DriveGlyph, tint, when, cap, apart, errText, thrown, count, listOf,
+  jobName, relName, destName, schedule, lineOf, nowSec,
+} from './parts.jsx';
+
+const idTime = (id) => {
+  const m = /^(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)(\d\d)/.exec(id);
+  return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() / 1000 : 0;
+};
+
+// ---- the list ----
+function JobCard({ job, st, vols, home, on, onClick }) {
+  const th = useTheme();
+  const risk = jobRisk(job, st);
+  return (
+    <View onClick={onClick} focusable accessibilityRole="tab" accessibilityLabel={jobName(job)} accessibilityState={{ selected: on }}
+      style={{ borderRadius: th.groupRadius, padding: 12, gap: 7, backgroundColor: on ? tint(th, 0.26) : th.mode === 'dark' ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.035)', border: `1px solid ${on ? th.accent : 'transparent'}` }}>
+      <Row style={{ gap: 9 }}><JobGlyph icon={job.icon} /><Label size={14} weight={600} one style={{ flex: 1, minWidth: 0 }}>{jobName(job)}</Label></Row>
+      {job.dests.map((c) => {
+        const d = statusOf(st, job.id, c.id), v = destView(c, d, st, nowSec());
+        return <Row key={c.id} style={{ gap: 8 }}><Dot tone={v.tone} /><Label size={12} one style={{ flex: 1, minWidth: 0 }}>{tr('backup.line.of', { name: apart(destName(c.path, vols, home)), what: lineOf(v, d) })}</Label></Row>;
+      })}
+      {risk === 'none' || risk === 'one' ? <Row style={{ gap: 8 }}><Dot tone="off" /><Label dim size={12} one style={{ flex: 1, minWidth: 0 }}>{tr(`backup.risk.${risk}Line`)}</Label></Row> : null}
+    </View>
+  );
+}
+
+// ---- a destination ----
+function Field({ name, children, strong }) {
+  return (
+    <Row style={{ alignItems: 'flex-start', gap: 10 }}>
+      <Label dim style={{ width: 96, flexShrink: 0 }}>{name}</Label>
+      <View style={{ flex: 1, minWidth: 0, gap: 5 }}>{typeof children === 'string' ? <Label weight={strong ? 600 : 400}>{children}</Label> : children}</View>
+    </Row>
+  );
+}
+
+function DestCard({ job, c, st, vols, home, onSheet, act }) {
+  const th = useTheme();
+  const d = statusOf(st, job.id, c.id), v = destView(c, d, st, nowSec()), at = { job: job.id, dest: c.id };
+  const vol = vols.find((x) => c.path === x.path || c.path.startsWith(`${x.path}/`));
+  const name = destName(c.path, vols, home), last = d?.last, bad = wrongFiles(d?.check), going = d && ['running', 'paused'].includes(d.state) && d.progress;
+  const kind = vol?.external ? tr('backup.card.external') : '';
+  const room = d?.available && d.total > 0 ? tr('backup.card.free', { free: formatBytes(d.free) }) : '';
+  const notes = [];
+  const add = (tone, text, title, action) => notes.push({ tone, text, title, action });
+  if (v.key === 'refused') add('bad', errText(d.unreadable ? 'backup.encUnreadable' : d.why || last?.error));
+  if (v.key === 'failed' || v.key === 'full') add('bad', errText(last?.error) || tr('backup.card.failed'));
+  if (v.key === 'silent') add('bad', tr('backup.card.silent'));
+  if (v.key === 'locked') add('warn', tr('backup.card.locked'));
+  const plain = asksPlain(c, d), first = foundFirst(c, d, st, nowSec());
+  if (plain) add('warn', tr('backup.protect.at.plainAsked')); else if (v.key === 'setup') add('warn', tr('backup.card.setup'));
+  const see = () => onSheet({ kind: 'found', job: job.id, dest: c.id });
+  if (first) add('busy', tr('backup.found.note'), tr('backup.found.title', { name: apart(name) }), <Button small final={false} label={tr('backup.found.see')} onClick={see} />);
+  if (v.key === 'away') add(v.tone === 'warn' ? 'warn' : 'busy', tr(c.interval === 'manual' || st.off ? 'backup.card.awayManual' : 'backup.card.away'));
+  if (v.key === 'late') add('warn', tr('backup.card.late'));
+  if (d?.sameDisk) add('warn', tr('backup.card.sameDisk'));
+  if (last?.when && !going) {
+    if ((last.missing || []).length) add('warn', tr('backup.card.missing', { list: listOf(last.missing.map((m) => apart(relName(m)))) }));
+    if (last.errors > 0 && v.key !== 'failed') add('warn', count('backup.card.errors', last.errors));
+    if (last.machinesBusy > 0) add('busy', tr('backup.machinesBusy', { count: last.machinesBusy }));
+    for (const s of openSafes(last)) add('warn', tr(s.key, { name: apart(s.name), when: s.copied ? when(s.copied) : '' }));
+  }
+  // encrypted backups made wrong before 0.8.10.5 (docs/SYSTEM.md): said, never changed by themselves
+  if (bad && bad.running) add('busy', tr('backup.check.running', { count: formatNumber(bad.count, 0) }));
+  else if (bad) {
+    add('bad', [...bad.lines.map((l) => tr(l.key, { count: formatNumber(l.count, 0) })),
+      tr('backup.check.where', { list: bad.ids.slice(0, 6).map((id) => when(idTime(id))).join(' · ') + (bad.ids.length > 6 || bad.more ? ' …' : '') }),
+      bad.exposed ? tr('backup.check.what') : ''].filter(Boolean).join('\n'), bad.exposed ? tr('backup.check.title') : errText('backup.verifyFailed'));
+  }
+  const enc = d?.encrypted || c.encrypt;
+  return (
+    <View style={{ flex: 1, borderRadius: th.groupRadius, padding: 16, gap: 8, backgroundColor: th.mode === 'dark' ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.028)', border: `1px solid ${th.separator}` }}>
+      <Row style={{ gap: 12, marginBottom: 2 }}>
+        {vol || /^\/(run\/)?media\//.test(c.path) ? <DriveGlyph on={!!d?.available} /> : <FolderGlyph />}
+        <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+          <Label weight={600} one>{name}</Label>
+          {room || kind ? <Label dim size={12} one>{[room, kind].filter(Boolean).join(' · ')}</Label> : null}
+        </View>
+        <Badge tone={v.tone}>{tr(`backup.state.${v.key}`)}</Badge>
+      </Row>
+      <Field name={tr('backup.card.what')} strong>{c.include && !c.include.length ? tr('backup.sheet.noneYet') : c.include ? tr('backup.card.some', { list: listOf(c.include.map((x) => apart(relName(x))), 2) }) : tr('backup.card.all')}</Field>
+      <Field name={tr('backup.card.every')} strong>{schedule(c)}</Field>
+      {going ? (
+        <Field name={tr('backup.card.now')}>
+          <Label>{d.progress.totalBytes > 0 ? tr('backup.bytes', { done: formatBytes(d.progress.bytes), total: formatBytes(d.progress.totalBytes) }) : tr('backup.card.counting')}</Label>
+          <ProgressBar value={v.pct === null ? null : v.pct / 100} />
+          {d.progress.file ? <Label dim size={11} one>{apart(d.progress.file)}</Label> : null}
+        </Field>
+      ) : null}
+      {d ? <Field name={tr('backup.card.last')}>{d.lastOk ? cap(when(d.lastOk)) + (last?.ok && last.when === d.lastOk ? ` · ${tr('backup.card.new', { size: formatBytes(last.bytes) })}` : '') : tr('backup.card.noneYet')}</Field> : null}
+      {d?.next > nowSec() && !going && !st.off ? <Field name={tr('backup.card.next')}>{cap(when(d.next))}</Field> : null}
+      {d?.count > 0 ? <Field name={tr('backup.card.versions')}>{d.oldest ? tr('backup.card.since', { count: formatNumber(d.count, 0), when: formatDate(new Date(d.oldest * 1000), 'short') }) : formatNumber(d.count, 0)}</Field> : null}
+      <Field name={tr('backup.card.encrypted')}>{enc && !plain ? tr(needsSetup(c, d) ? 'backup.card.encSetup' : 'backup.card.encYes') : d?.checking ? tr('backup.checking') : tr('backup.card.encNo')}</Field>
+      {notes.map((n, i) => <Note key={i} tone={n.tone} title={n.title} action={n.action}>{n.text}</Note>)}
+      {!first && !c.pending && (c.folder || foundAt(st, c.id).length) ? <Row><LinkButton label={tr('backup.found.other')} onClick={see} /></Row> : null}
+      <View style={{ flex: 1 }} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 4 }}>
+        <Button final={false} label={tr('backup.card.edit')} disabled={!!c.pending} onClick={() => onSheet({ kind: 'dest', job: job.id, dest: c.id })} />
+        {d?.state === 'running' ? <Button final label={tr('backup.pause')} onClick={() => act(() => backup.pause(true, at))} /> : null}
+        {d?.state === 'paused' && d.why !== 'battery' ? <Button final label={tr('backup.resume')} onClick={() => act(() => backup.pause(false, at))} /> : null}
+        {['running', 'paused', 'waiting'].includes(d?.state) ? <Button final label={tr('backup.stop')} onClick={() => act(() => backup.cancel(at))} /> : null}
+        {plain || v.key === 'locked' || v.key === 'setup' ? <Button final={false} label={tr(plain ? 'backup.change' : v.key === 'locked' ? 'backup.card.unlock' : 'backup.card.passphrase')} onClick={() => onSheet({ kind: 'protect', job: job.id, dest: c.id })} /> : null}
+        {['failed', 'full', 'refused', 'partial', 'late'].includes(v.key) && !d.unreadable && !plain ? <Button final label={tr('backup.card.retry')} onClick={() => act(() => backup.runNow(at))} /> : null}
+      </View>
+    </View>
+  );
+}
+
+// how the backups of a job are protected, in a line: without a password, or with one (stage 3 adds the keys, here)
+function Protection({ job, st, vols, home, onSheet }) {
+  const list = job.dests.map((c) => ({ c, d: statusOf(st, job.id, c.id) }));
+  const enc = list.filter(({ c, d }) => c.encrypt || d?.encrypted);
+  const names = enc.map(({ c }) => apart(destName(c.path, vols, home)));
+  const shut = enc.filter(({ d }) => d?.locked).length;
+  const th = useTheme();
+  const text = !enc.length ? tr('backup.protect.none')
+    : `${enc.length === list.length ? tr('backup.protect.every') : tr('backup.protect.only', { list: listOf(names) })} ${tr(shut ? 'backup.protect.shut' : 'backup.protect.lose')}`;
+  return (
+    <Box>{[<Item key="p" icon={<LockGlyph size={20} open={!enc.length} color={enc.length ? (th.mode === 'dark' ? '#d3b8f8' : '#8a5cc7') : th.textDim} />} title={tr(enc.length ? 'backup.protect.withPass' : 'backup.protect.open')} detail={text}
+      end={<Button final={false} label={tr('backup.change')} disabled={!list.length} onClick={() => onSheet({ kind: 'protect', job: job.id })} />} />]}</Box>
+  );
+}
+
+// ---- the chosen job ----
+function JobPage({ job, cfg, st, vols, home, cols, onSheet, onAsk, onError }) {
+  const act = (fn) => { onError(''); try { fn(); } catch (e) { onError(thrown(e)); } };
+  const whole = job.sources.includes(''), risk = jobRisk(job, st);
+  const files = Math.max(0, ...job.dests.filter((c) => !c.include).map((c) => { const l = statusOf(st, job.id, c.id)?.last; return l?.when && l.ok ? l.files : 0; }));
+  const out = job.exclude.length ? tr('backup.source.without', { list: listOf(job.exclude.map((x) => apart(relName(x)))) }) : whole ? tr('backup.source.noCache') : '';
+  const edit = <Button final={false} label={tr('backup.change')} onClick={() => onSheet({ kind: 'job', job: job.id })} />;
+  const full = job.dests.length >= LIMITS.dests;
+  const ask = () => onAsk({ title: tr('backup.removeJob.title', { name: apart(jobName(job)) }), detail: tr('backup.removeJob.body'), ok: tr('backup.removeJob.ok'), run: () => backup.configure(dropJob(backup.config({ jobs: true }), job.id)) });
+  const rows = whole
+    ? [<Item key="home" icon={<JobGlyph icon="home" size={22} />} title={tr('backup.home')} detail={[files ? count('backup.source.files', files) : '', out].filter(Boolean).join(' · ')} end={edit} />]
+    : [...job.sources.map((s, i) => <Item key={s} icon={<FolderGlyph />} title={apart(relName(s))} detail={i ? '' : [files ? count('backup.source.filesAll', files) : '', out].filter(Boolean).join(' · ')} end={i ? null : edit} />),
+      ...(job.pending || []).map((s) => <Item key={`p${s}`} icon={<FolderGlyph color="#8e8e93" />} title={apart(relName(s))} detail={tr('backup.source.checking')} />),
+      <View key="+" style={{ paddingHorizontal: 8, paddingVertical: 8, flexDirection: 'row' }}><LinkButton label={tr('backup.sheet.addFolder')} onClick={() => onSheet({ kind: 'job', job: job.id })} /></View>];
+  return (
+    <View style={{ gap: 18 }}>
+      <Row style={{ gap: 10 }}>
+        <JobGlyph icon={job.icon} size={26} />
+        <Label size={18} weight={600} one style={{ flex: 1, minWidth: 0 }}>{jobName(job)}</Label>
+        <Button final={false} label={tr('backup.rename')} onClick={() => onSheet({ kind: 'rename', job: job.id })} />
+        <Button final label={tr('backup.nowJob')} disabled={!job.dests.length} onClick={() => act(() => backup.runNow({ job: job.id }))} />
+        <MenuButton title={tr('backup.more')} items={[{ label: tr('backup.removeJob.menu'), destructive: true, final: false, onClick: ask }]} />
+      </Row>
+      <View style={{ gap: 7 }}><Caption>{tr('backup.source.title')}</Caption><Box>{rows}</Box></View>
+      <View style={{ gap: 7 }}>
+        <Caption>{tr('backup.dests.title')}</Caption>
+        {job.dests.length ? <Columns cols={cols}>{job.dests.map((c) => <DestCard key={c.id} job={job} c={c} st={st} vols={vols} home={home} onSheet={onSheet} act={act} />)}</Columns>
+          : <Note tone="warn" title={tr('backup.risk.noneTitle')}>{tr('backup.risk.none')}</Note>}
+        {risk === 'one' || risk === 'same' ? <Note tone="warn">{tr(`backup.risk.${risk}`)}</Note> : null}
+        <Row style={{ gap: 12, paddingTop: 4 }}>
+          <Button final={false} primary={!job.dests.length} label={tr('backup.dests.add')} disabled={full} onClick={() => onSheet({ kind: 'dest', job: job.id })} />
+          <Label dim size={12} style={{ flex: 1, minWidth: 0 }}>{tr(full ? 'backup.dests.full' : 'backup.dests.each', { count: LIMITS.dests })}</Label>
+        </Row>
+      </View>
+      {job.dests.length ? <View style={{ gap: 7 }}><Caption>{tr('backup.protect.title')}</Caption><Protection job={job} st={st} vols={vols} home={home} onSheet={onSheet} /></View> : null}
+    </View>
+  );
+}
+
+export function Jobs({ st, cfg, vols, home, width, job, onChoose, onSheet, onAsk, onError, icon }) {
+  const th = useTheme();
+  const small = width < 760, side = width >= 1080 ? 300 : 260, room = (small ? width : width - side) - (small ? 28 : 48);
+  const full = cfg.jobs.length >= LIMITS.jobs;
+  const add = () => onSheet({ kind: 'job' });
+  if (!job) return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
+      {icon}<Label size={16} weight={600}>{tr('backup.noJobs.title')}</Label><Label dim style={{ textAlign: 'center' }}>{tr('backup.noJobs.body')}</Label>
+      <Button primary final={false} label={tr('backup.newJob')} onClick={add} />
+    </View>
+  );
+  const page = (
+    <ScrollView resetKey={job.id} style={{ flex: 1, minWidth: 0 }}>
+      <View style={{ paddingHorizontal: small ? 14 : 24, paddingVertical: 18 }}>
+        <JobPage job={job} cfg={cfg} st={st} vols={vols} home={home} cols={room >= 620 ? 2 : 1} onSheet={onSheet} onAsk={onAsk} onError={onError} />
+      </View>
+    </ScrollView>
+  );
+  if (small) return (
+    <View style={{ flex: 1 }}>
+      <Row style={{ paddingHorizontal: 14, paddingTop: 12 }}>
+        <Dropdown value={job.id} width={Math.max(160, Math.min(300, width - 190))} options={cfg.jobs.map((j) => [j.id, jobName(j)])} onChange={onChoose} />
+        <View style={{ flex: 1 }} />
+        <Button final={false} label={tr('backup.newJob')} disabled={full} onClick={add} />
+      </Row>
+      {page}
+    </View>
+  );
+  return (
+    <View style={{ flex: 1, flexDirection: 'row' }}>
+      <View style={{ width: side, backgroundColor: th.sidebarBg, borderEndWidth: 1, borderEndColor: th.separator }}>
+        <ScrollView style={{ flex: 1 }}>
+          <View style={{ padding: 12, gap: 9 }}>
+            {cfg.jobs.map((j) => <JobCard key={j.id} job={j} st={st} vols={vols} home={home} on={j.id === job.id} onClick={() => onChoose(j.id)} />)}
+          </View>
+        </ScrollView>
+        <View style={{ padding: 12 }}><Button final={false} label={tr('backup.newJob')} disabled={full} onClick={add} style={{ height: 32 }} /></View>
+      </View>
+      {page}
+    </View>
+  );
+}

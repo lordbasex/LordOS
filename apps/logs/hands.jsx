@@ -97,7 +97,7 @@ function Detail({ r }) {
       <Field label={tr('logs.hands.d.control')} value={M.controlText(r)} />
       <Field label={tr('logs.hands.d.where')} value={[r.ref, r.box ? `[${r.box.join(', ')}]` : '', r.x !== undefined ? `(${r.x}, ${r.y})` : '', r.x2 !== undefined ? `→ (${r.x2}, ${r.y2})` : ''].filter(Boolean).join(' ')} mono />
       <Field label={tr('logs.hands.d.flags')} value={r.flags ? r.flags.join(', ') : ''} mono />
-      <Field label={tr('logs.hands.d.approval')} value={r.approval ? tr(`logs.hands.ap.${['yes', 'no', 'timeout', 'stopped', 'qa'].includes(r.approval) ? r.approval : 'yes'}`) : ''} />
+      <Field label={tr('logs.hands.d.approval')} value={r.approval ? tr(`logs.hands.ap.${['yes', 'no', 'timeout', 'stopped', 'qa', 'app'].includes(r.approval) ? r.approval : 'yes'}`) : ''} />
       <Field label={tr('logs.hands.col.result')} value={M.resultText(r)} mono color={cls === 'refused' ? RED : cls === 'error' ? AMBER : null} />
       <Field label={tr('logs.hands.d.told')} value={told} />
       <Field label={tr('logs.hands.col.duration')} value={typeof r.ms === 'number' ? tr('logs.took', { ms: formatNumber(r.ms, 0) }) : ''} />

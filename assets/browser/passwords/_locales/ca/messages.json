@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "Contrasenyes de LordOS"
+  },
+  "description": {
+    "message": "Emplena i desa les teves contrasenyes web amb Contrasenyes, el gestor de contrasenyes de LordOS. Necessita LordOS."
+  },
+  "openMenu": {
+    "message": "Emplena des de Contrasenyes"
+  },
+  "openPasswords": {
+    "message": "Obre Contrasenyes"
+  },
+  "loading": {
+    "message": "S’està cercant a Contrasenyes…"
+  },
+  "locked": {
+    "message": "Contrasenyes està bloquejat."
+  },
+  "unlock": {
+    "message": "Desbloqueja…"
+  },
+  "unlocking": {
+    "message": "Obre la caixa forta a la finestra de Contrasenyes de LordOS. Aquesta pàgina no veu mai la teva contrasenya ni la teva clau de seguretat."
+  },
+  "insecure": {
+    "message": "Desat només per a https"
+  },
+  "plainPage": {
+    "message": "Aquesta pàgina no està xifrada: qualsevol persona de la xarxa pot llegir el que envies. LordOS no l’emplena."
+  },
+  "foreign": {
+    "message": "Aquest formulari és de $1, dins de la pàgina d’un altre lloc. Per emplenar-lo, fes servir el botó de LordOS a la barra d’eines del navegador."
+  },
+  "insidePage": {
+    "message": "Dins d’aquesta pàgina: $1"
+  },
+  "insideOther": {
+    "message": "El formulari és de $1, dins de la pàgina d’un altre lloc. Emplena’l només si esperaves trobar-l’hi."
+  },
+  "cancel": {
+    "message": "Cancel·la"
+  },
+  "back": {
+    "message": "Enrere"
+  },
+  "close": {
+    "message": "Tanca"
+  },
+  "suggest": {
+    "message": "Suggereix una contrasenya segura"
+  },
+  "suggestSub": {
+    "message": "Contrasenyes la crea i t’ofereix desar-la"
+  },
+  "suggested": {
+    "message": "Una contrasenya nova per a aquest lloc:"
+  },
+  "usePassword": {
+    "message": "Fes servir aquesta contrasenya"
+  },
+  "askSave": {
+    "message": "Vols desar o actualitzar aquest compte?"
+  },
+  "noUser": {
+    "message": "Sense nom d’usuari"
+  },
+  "save": {
+    "message": "Desa"
+  },
+  "never": {
+    "message": "Mai aquí"
+  },
+  "notNow": {
+    "message": "Ara no"
+  },
+  "noPage": {
+    "message": "Aquesta pàgina no es pot emplenar."
+  },
+  "noForm": {
+    "message": "No hi ha cap formulari d’inici de sessió a la vista en aquesta pàgina."
+  },
+  "errUnavailable": {
+    "message": "LordOS no respon. Aquesta extensió només funciona en una sessió de LordOS."
+  },
+  "errNone": {
+    "message": "Encara no tens cap caixa forta. Obre Contrasenyes per crear-la."
+  },
+  "errOff": {
+    "message": "LordOS ha desactivat aquest navegador perquè has dit que no tres vegades seguides. El pots tornar a activar a Contrasenyes."
+  },
+  "errDenied": {
+    "message": "LordOS no ho ha permès per a aquesta pàgina."
+  },
+  "errBusy": {
+    "message": "Contrasenyes està ocupat. Torna-ho a provar."
+  },
+  "errMoved": {
+    "message": "El formulari ha canviat mentre s’emplenava, així que no s’hi ha escrit res."
+  },
+  "errCancelled": {
+    "message": "S’ha cancel·lat a LordOS."
+  },
+  "errNoForm": {
+    "message": "No hi ha res per emplenar en aquesta pàgina."
+  },
+  "confirmFill": {
+    "message": "Vols emplenar aquest inici de sessió a $1?"
+  },
+  "fill": {
+    "message": "Emplena"
+  },
+  "confirmOutside": {
+    "message": "Per acabar, prem el botó de LordOS a la barra d’eines del navegador."
+  },
+  "sendsTo": {
+    "message": "Aquest formulari enviaria la teva contrasenya a: $1. LordOS no l’emplena."
+  },
+  "sendsUnknown": {
+    "message": "No es pot saber on envia la teva contrasenya aquest formulari. LordOS no l’emplena."
+  },
+  "saveMore": {
+    "message": "Desa…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "Un altre compte…"
+  },
+  "lookIn": {
+    "message": "Cerca a Contrasenyes…"
+  },
+  "lordosAsks": {
+    "message": "El tries a la finestra de LordOS."
+  },
+  "notTold": {
+    "message": "A aquest navegador no se li diu si tens un compte aquí fins que ho diguis tu."
+  },
+  "fillCode": {
+    "message": "Emplena el codi 2FA"
+  },
+  "lock": {
+    "message": "Bloqueja"
+  },
+  "answerThere": {
+    "message": "Respon a la finestra de LordOS."
+  },
+  "chooseThere": {
+    "message": "LordOS et pregunta què en vols fer."
+  },
+  "pairFirst": {
+    "message": "Aquest navegador encara no està vinculat. Es fa una sola vegada, amb un codi que mostra LordOS."
+  },
+  "pairButton": {
+    "message": "Vincula aquest navegador…"
+  },
+  "goOn": {
+    "message": "Continua…"
+  },
+  "copyUser": {
+    "message": "Copia el nom d’usuari"
+  },
+  "copyPassword": {
+    "message": "Copia la contrasenya"
+  },
+  "seeCode": {
+    "message": "Mostra el codi"
+  },
+  "copied": {
+    "message": "Copiat."
+  },
+  "copy": {
+    "message": "Copia"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "Massa peticions en poc temps. Torna-ho a provar d’aquí a uns minuts."
+  },
+  "pairTitle": {
+    "message": "Vincula aquest navegador amb LordOS"
+  },
+  "pairBody": {
+    "message": "LordOS mostrarà un codi de sis xifres a la seva pròpia finestra. Escriu-lo aquí."
+  },
+  "pairType": {
+    "message": "Escriu el codi de sis xifres que mostra la finestra de LordOS."
+  },
+  "pairCode": {
+    "message": "Codi de sis xifres"
+  },
+  "pairWrong": {
+    "message": "Aquest no és el codi. Torna’l a mirar a la finestra de LordOS."
+  },
+  "pairOver": {
+    "message": "Aquest codi ja no és vàlid. Demana’n un altre."
+  },
+  "pairDone": {
+    "message": "Fet. LordOS et preguntarà la primera vegada a cada lloc. Pots tancar aquesta pestanya."
+  },
+  "pairOnce": {
+    "message": "Es fa una sola vegada a cada perfil del navegador."
+  }
+}

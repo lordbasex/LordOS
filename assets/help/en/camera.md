@@ -11,7 +11,7 @@ The webcam: live preview, JPEG photos and videos with sound.
 
 - **Photo** or **video** with the big button; video also records the microphone.
 - **Mirror:** flips the preview (like a mirror).
-- If there are several cameras, choose which one to use.
+- **Settings:** the gear, or **Settings…** in the app's menu (❖,), has which camera to use and which microphone records the videos.
 - Photos and videos go to `~/Pictures` and `~/Videos`.
 
 The first time the system asks for **camera** permission (and microphone to record video). A dot

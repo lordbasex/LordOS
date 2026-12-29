@@ -32,16 +32,19 @@ eq('running: spin', motionOf('running', false), 'spin');
 eq('running with Reduce motion: pulse', motionOf('running', true), 'pulse');
 eq('size not known yet: no percentage', backupItemState(on, { ...running, progress: { bytes: 0, totalBytes: 0 } }).pct, null);
 eq('percentage stays in 0–100', backupItemState(on, { ...running, progress: { bytes: 5000, totalBytes: 1000 } }).pct, 100);
-eq('a failed last backup shows no badge while a new one runs', backupItemState(on, { ...running, last: { ok: 0 } }).badge, false);
+eq('a failed last backup shows no badge while a new one runs', backupItemState(on, { ...running, last: { when: 1700000000, ok: 0 } }).badge, false);
 eq('paused: still, no badge', backupItemState(on, { ...running, state: 'paused' }), { shown: true, mode: 'paused', badge: false, motion: false, pct: null });
 eq('paused: no timer', motionOf('paused', false), null);
 eq('restoring: busy, still', backupItemState(on, { ...idle, state: 'restoring' }).mode, 'busy');
 
 // error: the badge
-eq('last backup failed', backupItemState(on, { ...idle, last: { ok: 0, error: 'backup.destFull' } }), { shown: true, mode: 'error', badge: true, motion: false, pct: null });
+eq('last backup failed', backupItemState(on, { ...idle, last: { when: 1700000000, ok: 0, error: 'backup.destFull' } }), { shown: true, mode: 'error', badge: true, motion: false, pct: null });
 eq('disk not connected', backupItemState(on, { ...idle, destAvailable: false }).badge, true);
 eq('nodest with a destination set', backupItemState(on, { ...idle, state: 'nodest' }).badge, true);
 eq('locked encrypted backups', backupItemState(on, { ...idle, state: 'locked' }).badge, true);
+// right after signing in lord-server knows nothing yet: last.when 0, and ok is 0 too
+eq('nothing known yet is not a failure', backupItemState(on, { ...idle, last: { when: 0, ok: 0, error: '' } }), { shown: true, mode: 'idle', badge: false, motion: false, pct: null });
+eq('menu: nothing known yet is not a failure', backupMenu({ ...idle, last: { when: 0, ok: 0, error: '' } }).lines.map((l) => l.key), ['backup.lastOk', 'backup.next']);
 eq('error: no timer', motionOf('error', false), null);
 
 // the menu
@@ -50,7 +53,7 @@ eq('menu never backed up', backupMenu({ ...idle, lastOk: 0 }).lines[0], { key: '
 eq('menu running', backupMenu(running), { lines: [{ key: 'backup.item.backingUpPct', vars: { pct: 42 } }], action: { kind: 'stop', disabled: false } });
 eq('menu running, size unknown', backupMenu({ ...running, progress: {} }).lines[0], { key: 'backup.item.backingUp' });
 eq('menu paused on battery', backupMenu({ ...running, state: 'paused', battery: true }), { lines: [{ key: 'backup.pausedBattery' }], action: { kind: 'stop', disabled: false } });
-eq('menu failed', backupMenu({ ...idle, last: { ok: 0 } }).lines.map((l) => l.key), ['backup.item.failed', 'backup.lastOk', 'backup.next']);
+eq('menu failed', backupMenu({ ...idle, last: { when: 1700000000, ok: 0 } }).lines.map((l) => l.key), ['backup.item.failed', 'backup.lastOk', 'backup.next']);
 eq('menu disk missing: no Next, Back Up Now off', backupMenu({ ...idle, destAvailable: false }), { lines: [{ key: 'backup.destMissing' }, { key: 'backup.lastOk', when: 1700000000 }], action: { kind: 'now', disabled: true } });
 // a disk that hasn't answered yet (status.checking): never "not connected", and no "no backups yet"
 const asking = { ...idle, destAvailable: null, checking: true, lastOk: 0, next: 0 };

@@ -250,6 +250,14 @@ EOF
     else run "toolkit-audit x11.py" python3 -I ../tools/toolkit-audit/x11_test.py; fi
 
     run "sound-test" build/sound-test
+    run "mic-source-test (the microphone a recording opens, the level meter; a pretend sound server)" build/mic-source-test
+    # the same from the call: lord.media.cameraRecord and audioRecord, lord.sound.meter, to the sound server
+    sh tests/mic_source_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "mic-source (tests/mic_source_scene, headless lord-server-test: the chosen microphone, never a monitor, permission, agent)" ;;
+        77) skip "mic-source" "build/lord-server-test, build/pulse-fake and build/lord-media (make)" ;;
+        *) bad "mic-source (tests/mic_source_scene, headless lord-server-test)"; cat "$T/out" ;;
+    esac
     # lordos-issue's parsers of untrusted text (packaging/bin/lordos-issue): the WAYLAND_DEBUG scrubbing, the programs on the
     # Wayland and X11 sockets, lordos-testbench --globals' summary, --app with a fake program (tests/data/lordos-issue)
     run "session-keep-test (lordos-keep@.service and its PAM file, as approved)" bash tests/session_keep_test.sh
@@ -337,6 +345,7 @@ EOF
     run "guest-tools install.sh (--plan)" sh tests/guest_tools_install_test.sh
     # fastfetch / neofetch fall back to lordos-fetch; the real package wins (packaging/fallback-bin)
     run "fetch-fallback (fastfetch, neofetch)" sh tests/fetch_fallback_test.sh
+    run "adb-wrapper (packaging/android-bin/adb)" sh tests/adb_wrapper_test.sh
     run "mmdb-test" build/mmdb-test
     run "canvas-test" build/canvas-test
     run "imgops-test" build/imgops-test
@@ -351,11 +360,13 @@ EOF
     if have node; then run "remotecert-test (sdk/remotecert.js)" node tests/remotecert_test.mjs; fi
     if have node; then run "vaultwire-test (sdk/vaultwire.js: an answer only from the vault that was asked)" node tests/vaultwire_test.mjs; fi
     if have node; then run "flatpak-folders-model-test (sdk/flatpakfoldersmodel.js)" node tests/flatpak_folders_model_test.mjs; fi
+    if have node; then run "wl-input-gate-test (what goes to an Android window)" node tests/wl_input_gate_test.mjs; fi
     if have node; then run "android-share-model-test (sdk/androidsharemodel.js)" node tests/android_share_model_test.mjs; fi
     if have node; then run "settings-region-status-test (QA Round 15 TZ-1: Language & Region's admin replies translated, every language)" node tests/settings_region_status_test.mjs; fi
     if have node; then run "theme-stack-model-test (sdk/themestackmodel.js: the windows' order across a theme switch)" node tests/theme_stack_model_test.mjs; fi
     if have node; then run "android-sys-model-test (sdk/androidsysmodel.js: the Android lifecycle)" node tests/android_sys_model_test.mjs; fi
     if have node; then run "android-gpu-model-test (sdk/androidgpumodel.js: the graphics card for Android, its start judged)" node tests/android_gpu_model_test.mjs; fi
+    if have node; then run "android-camera-model-test (sdk/androidcammodel.js: the computer's camera for Android apps)" node tests/android_camera_model_test.mjs; fi
     if have node; then run "android-microg-model-test (sdk/microgmodel.js: microG's switch, M2–M6)" node tests/android_microg_model_test.mjs; fi
     if have node; then run "remotedesk-test (sdk/remotedeskmodel.js)" node tests/remotedesk_test.mjs; fi
     if have node; then run "root-guard-test (runtime: an error in the shell mounts it again, never a black desktop)" node tests/root_guard_test.mjs; fi
@@ -392,7 +403,7 @@ EOF
     if have node; then run "crashreport-test (sdk/crashreport.js, an app crash's Copy details)" node tests/crashreport_test.mjs; fi
     if have node; then run "admin-js-test (sdk/admin.js: PROGRESS is progress, not the answer)" node tests/admin_js_test.mjs; fi
     if have node; then run "installer-disk-model-test (apps/installer/diskmodel.js, #280)" node tests/installer_disk_model_test.mjs; fi
-    if have node; then run "installer-warnings-test (apps/installer/warningsmodel.js, Windows warnings W1-W4)" node tests/installer_warnings_test.mjs; fi
+    if have node; then run "installer-warnings-test (apps/installer/warningsmodel.js, Windows warnings W1-W4, the T1 chip's EFI partition)" node tests/installer_warnings_test.mjs; fi
     if have node; then run "installer-manual-test (apps/installer/manualmodel.js, the Advanced editor: closed mount points, BIOS and UEFI, plan fields)" node tests/installer_manual_test.mjs; fi
     if have node; then run "installer-templates-test (apps/installer/templates.js, Simple / Separate /home / Server, 20 GB to 4 TB, 2 to 64 GB of RAM)" node tests/installer_templates_test.mjs; fi
     if have node; then run "filepicker-model-test (sdk/filepickermodel.js, the system file dialog)" node tests/filepicker_model_test.mjs; fi
@@ -434,6 +445,7 @@ EOF
     if have node; then run "editor-wrap-test (apps/editor/wrapmodel.js, View → Wrap Long Lines, #264)" node tests/editor_wrap_test.mjs; fi
     if have node; then run "backup-model-test (apps/backup/model.js exclusions, FilePicker cloud={false}, #200)" node tests/backup_model_test.mjs; fi
     if have node; then run "backup-status-model-test (sdk/backupstatusmodel.js: the bar item idle, running, error; its menu)" node tests/backup_status_model_test.mjs; fi
+    if have node; then run "backup-fixture-test (tests/fixtures/backup-status-jobs.json: every state of the jobs, docs/BACKUP-JOBS.md 16.5)" node tests/backup_fixture_test.mjs; fi
     if have node; then run "mem-figure-test (sdk/memfigure.js)" node tests/mem_figure_test.mjs; fi
     if have node; then run "openwith-model-test (sdk/openwithmodel.js, Files' Open with providers)" node tests/openwith_model_test.mjs; fi
     if have node; then run "vm-openwith-test (apps/machines/openwith.js, a machine in Open with)" node tests/vm_openwith_test.mjs; fi
@@ -627,7 +639,7 @@ EOF
     # Machines: lord.vm.list's cache and lord-server's events for the shell over a throwaway library (no machine runs)
     sh tests/vm_list_headless.sh >"$T/out" 2>&1
     case $? in
-        0) ok "vm-list-cache (tests/vm_list_headless.sh: cached under 1 ms, a change seen, state events for a start and a lord-vm gone)" ;;
+        0) ok "vm-list-cache (tests/vm_list_headless.sh: cached under 1 ms or as fast as its parse, a change seen, state events for a start and a lord-vm gone)" ;;
         77) skip "vm-list-cache" "build/lord-server and OVMF (make, ovmf)" ;;
         *) bad "vm-list-cache (tests/vm_list_headless.sh)"; cat "$T/out" ;;
     esac
@@ -732,6 +744,13 @@ EOF
         0) ok "droid-placement (tests/droidplace_headless.sh, headless lord-server-test nobody watches, a fake Android app window)" ;;
         77) skip "droid-placement" "build/lord-server-test, build/droidplace-client, python3 and node with esbuild" ;;
         *) bad "droid-placement (tests/droidplace_headless.sh)"; cat "$T/out" ;;
+    esac
+    # which app drew each layer of an Android window, from the composer to what an agent's input is judged by
+    sh tests/droidlayers_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "droid-layers (tests/droidlayers_headless.sh, headless lord-server-test, a stand-in for Android's composer)" ;;
+        77) skip "droid-layers" "build/lord-server-test, build/droidlayers-client and the default theme" ;;
+        *) bad "droid-layers (tests/droidlayers_headless.sh)"; cat "$T/out" ;;
     esac
     # Android's composer as LordOS sees it (QA Round 10): after a theme switch Settings keeps the front and the keyboard
     # over Android windows that ask to be raised when they get the keyboard (TS-1), and the first clicks on a window that
@@ -1018,6 +1037,10 @@ EOF
     # the field has the keys back for the person's own Ctrl+V
     if have node && [ -d ../node_modules/esbuild ]; then run "panel-secret-scene (sdk/emoji.jsx, sdk/clipboard.js over sdk/passwordfield.jsx)" node tests/textfield_menu_test.mjs panel_secret_scene.mjs
     else skip "panel-secret-scene" "node and node_modules (npm install)"; fi
+    # LordOS's questions for a browser that asks for a login (docs/PASSWORDS-BROWSER.md)
+    if have node; then run "webpw-model-test (sdk/webpwmodel.js: what a page says, on one line)" node tests/webpw_model_test.mjs; fi
+    if have node && [ -d ../node_modules/esbuild ]; then run "webpw-prompt-scene (sdk/webpwprompt.jsx: allow a browser, which login, save it)" node tests/textfield_menu_test.mjs webpw_prompt_scene.mjs
+    else skip "webpw-prompt-scene" "node and node_modules (npm install)"; fi
     # the password fields typed outside JavaScript (docs/TEXT-INPUT-SECRET.md): Users, the keyring's prompt, Backups
     if have node && [ -d ../node_modules/esbuild ]; then run "secret-fields-scene (sdk/passwordfield.jsx, apps/settings/Users.jsx, sdk/vault.js KeyringPrompt, apps/backup)" node tests/textfield_menu_test.mjs secret_fields_scene.mjs
     else skip "secret-fields-scene" "node and npm install"; fi
@@ -1166,6 +1189,8 @@ EOF
     run "voice-idle-test (the microphone opens only while something records; a private PipeWire)" bash tests/voice_idle_test.sh
     # phase 2's package, built and inspected (never installed; the device itself is checked on a VM)
     if have dpkg-deb; then run "studio-package-test (lordos-studio-camera)" sh tests/studio_package_test.sh; else skip "studio-package-test" dpkg-deb; fi
+    # the drivers for Intel Macs: packages built and inspected, the module compiled when the headers are there (never loaded)
+    if have dpkg-deb && have patch; then run "mac-drivers-test (lordos-mac-*)" sh tests/mac_drivers_test.sh; else skip "mac-drivers-test" "dpkg-deb and patch"; fi
     if have node; then run "studio-model-test (sdk/studiomodel.js)" node tests/studio_model_test.mjs; else skip "studio-model-test" node; fi
     # the background catalog at 4K: every entry, license, size, hash and resolution (the publish folder with LORDOS_STUDIO_STAGE)
     if have node; then run "studio-catalog-test (assets/studio/backgrounds.json, tools/studio/bg-sources.json)" node tests/studio_catalog_test.mjs; else skip "studio-catalog-test" node; fi
@@ -1758,13 +1783,17 @@ EOF
     # (Claude Security F1, 2026-12-21) Settings → Android's microphone is the person's at every Hands level, full included
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "android-mic-hands-scene (apps/settings/Android.jsx, sdk/androidsys.js setAndroidMic: never an agent's, nothing saved)" node tests/menubar_test.mjs android_mic_hands_scene.mjs
+        run "android-volume-hands-scene (apps/settings/Android.jsx, sdk/androidsys.js setAndroidVolume: never an agent's, root's record)" node tests/menubar_test.mjs android_volume_hands_scene.mjs
+        run "android-adb-hands-scene (Settings > Android > Debugging (adb): the person's only, with the password)" node tests/menubar_test.mjs android_adb_hands_scene.mjs
+        # the computer's camera for Android apps (X23, docs/ANDROID-CAMERA.md): the same rule, the lend and the indicator
+        run "android-camera-scene (apps/settings/Android.jsx, sdk/androidcam.js: never an agent's, lent and returned, the indicator)" node tests/menubar_test.mjs android_camera_scene.mjs
         # (0.8.10.3) removing Android leaves ~/Android (it holds the protected From LordOS): never moved, and the question says so
         run "android-remove-scene (apps/settings/Android.jsx: ~/Android stays, nothing shown or logged as an error)" node tests/menubar_test.mjs android_remove_scene.mjs
         # Android on the graphics card, and once without it when it doesn't finish starting (docs/ANDROID-GPU.md)
         run "android-net-scene (sdk/androidsys.js, apps/settings/Android.jsx: no network is said once, with what to do)" node tests/menubar_test.mjs android_net_scene.mjs
         run "android-gpu-scene (sdk/androidsys.js, apps/settings/Android.jsx: the card, the way back, what is remembered)" node tests/menubar_test.mjs android_gpu_scene.mjs
         run "mail-accounts-esc-scene (apps/mail/Setup.jsx: Escape closes the accounts sheet)" node tests/menubar_test.mjs mail_accounts_esc_scene.mjs
-    else skip "android-mic-hands-scene, android-remove-scene, android-gpu-scene" "node and the repository's node_modules (npm install)"; fi
+    else skip "android-mic-hands-scene, android-volume-hands-scene, android-remove-scene, android-gpu-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) the Store with its pages' list and toolbar stubbed: only listed pages open, installs stay the Store's
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "store-skin-scene (apps/store regions, sdk/appskins.jsx)" node tests/menubar_test.mjs store_skin_scene.mjs
@@ -1859,6 +1888,11 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "recorder-mic-scene (apps/recorder/Settings.jsx, micmodel.js)" node tests/menubar_test.mjs recorder_mic_scene.mjs
     else skip "recorder-mic-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.10.6) the microphone and the camera in every app's settings window: what a person chooses, what an agent can't
+    if have node; then run "source-model-test (sdk/sourcemodel.js)" node tests/source_model_test.mjs; fi
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "source-settings-scene (sdk/sourcepicker.jsx in Recorder, Camera, Screenshots, Studio, Personal Voice; Hands refused)" node tests/menubar_test.mjs source_settings_scene.mjs
+    else skip "source-settings-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) Camera with every region a theme may draw stubbed (tests/app_skin_helpers.js)
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "camera-skin-scene (apps/camera regions)" node tests/menubar_test.mjs camera_skin_scene.mjs
@@ -2026,6 +2060,7 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "hands-app-names-scene (apps/*: every control of an app's main window has a name; never Camera, Studio, Recorder or a person-only app)" node tests/menubar_test.mjs hands_app_names_scene.mjs
         run "hands-editors-scene (apps/notes/NoteEditor.jsx, apps/editor/EditorView.jsx, apps/mail/BodyEditor.jsx, RichEditor.jsx: textarea, value, set_value, Undo)" node tests/menubar_test.mjs hands_editors_scene.mjs
+        run "hands-android-ask-scene (sdk/hands.jsx HandsApprove: the prompt for an Android app at approve and at full)" node tests/menubar_test.mjs hands_android_ask_scene.mjs
     else skip "hands-app-names-scene" "node and the repository's node_modules (npm install)"; fi
     # Hands' "pass the turn" (Handoff): the banner's Your turn card, handsDeny, the agent's words cut, Done and Stop
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
@@ -2414,6 +2449,32 @@ case $? in
     77) skip "safe-vault-e2e" "build/lord-vault" ;;
     *) bad "safe-vault-e2e"; tail -20 "$T/out" ;;
 esac
+# the browser connector of Passwords: its socket and the real lord-vault, over both kinds of vault, and who may be at that socket
+# (its pure parts: build/webpw-test and build/webmatch-test, in their own rules; a real browser: tools/vm/e2e/passwords-browser)
+for k in lvault kdbx; do
+    timeout -k 5 300 build/webpw-e2e $k >"$T/out" 2>&1
+    case $? in
+        0) ok "webpw-e2e ($k)" ;;
+        77) skip "webpw-e2e ($k)" "build/lord-vault" ;;
+        *) bad "webpw-e2e ($k)"; tail -20 "$T/out" ;;
+    esac
+done
+# an AI agent, through lordos-mcp on a private desktop, never gets a login through a browser
+if have python3; then
+    timeout -k 5 600 python3 -I tests/webpw_hands_e2e.py >"$T/out" 2>&1
+    case $? in
+        0) ok "webpw-hands-e2e (an agent's click fills nothing, in LordOS's windows and Android-like ones)" ;;
+        77) skip "webpw-hands-e2e" "npm run build, build/lordos-mcp, build/lord-server-test and dbus-daemon" ;;
+        *) bad "webpw-hands-e2e"; grep FAIL "$T/out" | head -20 ;;
+    esac
+fi
+timeout -k 5 60 build/webpw-t/webpw-who >"$T/out" 2>&1
+case $? in
+    0) ok "webpw-who" ;;
+    77) skip "webpw-who" "build/lord-pwproxy" ;;
+    *) bad "webpw-who"; tail -20 "$T/out" ;;
+esac
+if have node; then run "webmatch-pairs-test (lord-vault's src/vault/webmatch.c is never looser than the extension's match.js)" node tests/webmatch_test.mjs; fi
 # and on a disk that fails: each write and each sync of each change of its ways (about a minute and a half)
 timeout -k 5 600 build/failing/safe-vault-fail >"$T/out" 2>&1
 case $? in

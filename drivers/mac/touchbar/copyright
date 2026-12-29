@@ -1,0 +1,22 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Source: https://github.com/lordbasex/LordOS (drivers/mac/touchbar), with the parts below
+
+Files: *
+Copyright: LordOS contributors
+License: GPL-2
+
+Files: hid-touchbar-mac.c
+Copyright: 2017-2018 Ronald Tschalär
+           2022-2023 Kerem Karabay <kekrby@gmail.com>
+           2024-2025 Aditya Garg <gargaditya08@live.com>
+           LordOS contributors
+License: GPL-2
+Comment: Based on drivers/hid/hid-appletb-kbd.c of Debian's linux
+ 7.3.8-1~bpo13+1, the driver for Macs with a T2 chip. The vendor form of the
+ mode request and the ACPI method that wakes the T1 are from apple-ib-drv
+ (Ronald Tschalär, GPL-2.0, https://github.com/t2linux/apple-ib-drv, commit
+ 4afd30950a7364b06b8cef8a34d6cc6653ca3120). SOURCES has the details.
+
+License: GPL-2
+ The full text is in /usr/share/common-licenses/GPL-2 and in COPYING beside
+ the source, /usr/src/lordos-mac-touchbar-*/COPYING.

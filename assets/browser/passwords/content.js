@@ -64,7 +64,7 @@
   // ---- the menu ----
 
   const why = {
-    unavailable: 'errUnavailable', none: 'errNone', off: 'errOff', denied: 'errDenied', mismatch: 'errDenied', busy: 'errBusy', moved: 'errMoved', cancelled: 'errCancelled',
+    unavailable: 'errUnavailable', none: 'errNone', off: 'errOff', denied: 'errDenied', refused: 'errDenied', mismatch: 'errDenied', busy: 'errBusy', 'too-many': 'errMany', moved: 'errMoved', cancelled: 'errCancelled',
   };
   const oops = (e) => msg(why[e] || 'errUnavailable');
   const openRow = { row: { icon: 'key', title: msg('openPasswords'), run: () => { send('open'); closeMenu(); } } };
@@ -84,7 +84,10 @@
       const head = { head: r.host || location.host };
       const v = r.verdict;
       if (v && v.place === 'foreign') { show([head, { note: msg('foreign', r.host) }]); return; }
+      if (r.plain) { show([head, { note: msg('plainPage') }]); return; }
       if (v && !v.send) { show([head, { note: v.why === 'away' ? msg('sendsTo', v.to.join(', ')) : msg('sendsUnknown') }]); return; }
+      if (r.error === 'pair') { show([head, { text: msg('pairFirst') }, { acts: [{ label: msg('pairButton'), main: true, run: () => { send('pair'); closeMenu(); } }] }]); return; }
+      if (r.error === 'off') { show([head, { text: msg('errOff') }, { acts: [{ label: msg('openPasswords'), main: true, run: () => { send('open'); closeMenu(); } }] }]); return; }
       if (r.error === 'locked') {
         show([head, { text: msg('locked') }, { acts: [{ label: msg('unlock'), main: true, run: async () => {
           show([head, { text: msg('unlocking') }]);
@@ -97,9 +100,10 @@
       show(rows(r, head));
     };
 
-    // Only a login of this very address may come back at once; the rest is asked in the toolbar's popup (background.js).
+    // One already allowed here comes back at once; any other is LordOS's question, in its own window (background.js).
     const pick = (r0, button) => async () => {
       if (!same(actionsOf(g), actions)) { actions = actionsOf(g); load(); return; }           // changed since it was read: judged again
+      if (button === 'pick') show([{ head: location.host }, { text: msg('answerThere') }]);
       const r = await send('fill', { sheet: r0.sheet, button, actions });
       if (r.outside) { chosen = g; if (r.opened) closeMenu(); else show([{ head: location.host }, { text: msg('confirmOutside') }]); return; }
       const bad = r.error || put(g, r, actions);
@@ -109,7 +113,6 @@
     const rows = (r, head) => {
       const out = [head];
       const what = g.kind === 'code' ? 'code' : 'login';
-      if (!r.https && !/^http:\/\/(localhost|127\.|\[::1\])/.test(r.host)) out.push({ note: msg('plainPage') });
       if (g.fresh.length) {
         out.push({ row: { icon: 'dice', title: msg('suggest'), sub: msg('suggestSub'), run: async () => {
           const s = await send('generate');
@@ -125,15 +128,10 @@
         } } });
         if (g.kind === 'signup') { out.push({ line: true }, openRow); return out; }
       }
-      const usable = r.logins.filter((l) => what !== 'code' || l.code);
-      for (const l of usable) {
-        const button = `l${r.logins.indexOf(l)}`;
-        const title = l.user || l.title, sub = l.user ? l.title : l.host;
-        if (l.kind === 'insecure') out.push({ row: { icon: 'lock', title, sub: msg('insecure'), off: true, dim: true } });
-        else out.push({ row: { icon: what === 'code' ? 'clock' : 'user', title, sub: l.kind === 'site' ? msg('savedFor', l.host) : sub, run: pick(r, button) } });
-      }
-      if (!usable.length) out.push({ text: msg(what === 'code' ? 'noCodes' : 'noLogins') });
-      out.push({ line: true }, openRow);
+      r.logins.forEach((l, i) => out.push({ row: { icon: what === 'code' ? 'clock' : 'user', title: what === 'code' ? msg('fillCode') : l.user || l.title, sub: what === 'code' ? l.user || l.title : l.user ? l.title : l.host, run: pick(r, `l${i}`) } }));
+      out.push({ row: { icon: 'find', title: msg(r.logins.length ? 'otherAccount' : 'lookIn'), sub: msg('lordosAsks'), run: pick(r, 'pick') } });
+      if (!r.logins.length) out.push({ small: msg('notTold') });
+      out.push({ line: true }, openRow, { row: { icon: 'lock', title: msg('lock'), run: () => { send('lock'); closeMenu(); } } });
       return out;
     };
     load();
@@ -219,7 +217,7 @@
     const { offer: o } = await send('offer');
     if (!o || card) return;
     const done = () => { const c = card; card = null; c?.layer.close(); };
-    // nothing is kept from here: the button takes the question to the toolbar's popup
+    // nothing is kept from here: the button takes it to LordOS, which asks what to do
     card = pw.card([
       { head: msg('name') },
       { text: msg('askSave') },
@@ -227,10 +225,12 @@
       { acts: [
         { label: msg('notNow'), run: () => { send('dismiss', { id: o.id }); done(); } },
         { label: msg('saveMore'), main: true, run: async () => {
-          const r = await send('review', { id: o.id });
-          if (r.opened || r.error) done(); else card?.set([{ head: msg('name') }, { text: msg('confirmOutside') }, { acts: [{ label: msg('close'), run: done }] }]);
+          card?.set([{ head: msg('name') }, { text: msg('answerThere') }]);
+          const r = await send('keep', { id: o.id });
+          if (!r.error || r.error === 'cancelled') done(); else card?.set([{ head: msg('name') }, { text: oops(r.error) }, { acts: [{ label: msg('close'), run: done }] }]);
         } },
       ] },
+      { small: msg('chooseThere') },
     ], () => { card = null; });
   }
 

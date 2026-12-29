@@ -1,13 +1,25 @@
 // mock.mjs — a browser with one tab, pretend pages and a person, around the extension's real background.js, for the node
 // tests. LordOS is standin.mjs.
-import { standin, siteOf, DEMO } from './standin.mjs';
+import { standin, siteOf, DEMO, KEY } from './standin.mjs';
 
 export const ID = 'extension-id';
 export const WWW = 'https://www.example.com';
 export const POPUP = `chrome-extension://${ID}/popup.html`;
+export const PAIR = `chrome-extension://${ID}/pair.html`;
+
+// the extension's own database, as much of it as key.js uses
+const later = (r) => { queueMicrotask(() => r.onsuccess?.()); return r; };
+function database(kept) {
+  const store = { get: (k) => ({ result: kept.get(k) }), put: (v, k) => { kept.set(k, v); return {}; } };
+  const db = { createObjectStore() {}, close() {}, transaction() { const t = { objectStore: () => store }; queueMicrotask(() => t.oncomplete?.()); return t; } };
+  return { open: () => later({ result: db }) };
+}
 
 export async function browser({ firefox = false, tag = '', clock = null } = {}) {
   const b = { lord: standin({ logins: structuredClone(DEMO) }), asked: [], frames: [], opened: 0, native: null };
+  b.kept = new Map([['key', KEY]]);
+  Object.defineProperty(globalThis, 'indexedDB', { value: database(b.kept), configurable: true });
+  b.tabs = [];
   b.reset = (more = {}) => { b.lord = standin({ logins: structuredClone(DEMO), ...more }); };
   let onMessage, onConnect, onRemoved;
   globalThis.chrome = {
@@ -21,6 +33,7 @@ export async function browser({ firefox = false, tag = '', clock = null } = {}) 
     publicSuffix: { getDomain: (h) => siteOf(h) || undefined },
     action: { setBadgeText: async () => {}, openPopup: async () => { b.opened++; } },
     tabs: {
+      create: async ({ url }) => { b.tabs.push(url); },
       onRemoved: { addListener: (f) => { onRemoved = f; } },
       sendMessage: async (tab, m, o) => { let r; for (const f of b.frames) if (!o || o.frameId === f.frame) r = (await f.on(m)) ?? r; return r; },
     },
@@ -32,6 +45,7 @@ export async function browser({ firefox = false, tag = '', clock = null } = {}) 
   await import(`../../../assets/browser/passwords/background.js?${tag}`);
 
   b.call = (m, sender) => new Promise((ok) => { onMessage(m, sender, ok); });
+  b.pairing = (m) => b.call(m, { id: ID, url: PAIR, origin: `chrome-extension://${ID}`, tab: { id: 9 } });
   b.page = (origin = WWW, more = {}) => ({ id: ID, origin, url: `${origin}/login`, frameId: 0, tab: { id: 1, incognito: false }, ...more });
   b.closeTab = () => onRemoved(1);
   // a frame with a form in it, as content.js answers

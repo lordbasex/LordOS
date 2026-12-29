@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "Manenosiri ya LordOS"
+  },
+  "description": {
+    "message": "Hujaza na kuhifadhi manenosiri yako ya wavuti kwa Manenosiri, kidhibiti cha manenosiri cha LordOS. Inahitaji LordOS."
+  },
+  "openMenu": {
+    "message": "Jaza kutoka kwa Manenosiri"
+  },
+  "openPasswords": {
+    "message": "Fungua Manenosiri"
+  },
+  "loading": {
+    "message": "Inatafuta kwenye Manenosiri…"
+  },
+  "locked": {
+    "message": "Manenosiri imefungwa."
+  },
+  "unlock": {
+    "message": "Fungua…"
+  },
+  "unlocking": {
+    "message": "Fungua kasha katika dirisha la Manenosiri la LordOS. Ukurasa huu hauoni kamwe nenosiri lako wala ufunguo wako wa usalama."
+  },
+  "insecure": {
+    "message": "Imehifadhiwa kwa https pekee"
+  },
+  "plainPage": {
+    "message": "Ukurasa huu haujasimbwa kwa njia fiche: mtu yeyote kwenye mtandao anaweza kusoma unachotuma. LordOS haiujazi."
+  },
+  "foreign": {
+    "message": "Fomu hii inatoka $1, ndani ya ukurasa wa tovuti nyingine. Ili kuijaza, tumia kitufe cha LordOS kwenye upau wa zana wa kivinjari."
+  },
+  "insidePage": {
+    "message": "Ndani ya ukurasa huu: $1"
+  },
+  "insideOther": {
+    "message": "Fomu ni ya $1, ndani ya ukurasa wa tovuti nyingine. Ijaze tu ikiwa ulitarajia kuiona hapo."
+  },
+  "cancel": {
+    "message": "Ghairi"
+  },
+  "back": {
+    "message": "Nyuma"
+  },
+  "close": {
+    "message": "Funga"
+  },
+  "suggest": {
+    "message": "Pendekeza nenosiri imara"
+  },
+  "suggestSub": {
+    "message": "Manenosiri huliunda na hukupa nafasi ya kulihifadhi"
+  },
+  "suggested": {
+    "message": "Nenosiri jipya la tovuti hii:"
+  },
+  "usePassword": {
+    "message": "Tumia Nenosiri Hili"
+  },
+  "askSave": {
+    "message": "Hifadhi au sasisha akaunti hii?"
+  },
+  "noUser": {
+    "message": "Hakuna jina la mtumiaji"
+  },
+  "save": {
+    "message": "Hifadhi"
+  },
+  "never": {
+    "message": "Kamwe Hapa"
+  },
+  "notNow": {
+    "message": "Si Sasa"
+  },
+  "noPage": {
+    "message": "Ukurasa huu hauwezi kujazwa."
+  },
+  "noForm": {
+    "message": "Hakuna fomu ya kuingia inayoonekana kwenye ukurasa huu."
+  },
+  "errUnavailable": {
+    "message": "LordOS haijibu. Kiendelezi hiki hufanya kazi tu katika kipindi cha LordOS."
+  },
+  "errNone": {
+    "message": "Bado huna kasha. Fungua Manenosiri ili uliunde."
+  },
+  "errOff": {
+    "message": "LordOS ilizima kivinjari hiki baada ya wewe kusema hapana mara tatu mfululizo. Unaweza kukiwasha tena kwenye Manenosiri."
+  },
+  "errDenied": {
+    "message": "LordOS haikuruhusu hili kwa ukurasa huu."
+  },
+  "errBusy": {
+    "message": "Manenosiri ina shughuli. Jaribu tena."
+  },
+  "errMoved": {
+    "message": "Fomu ilibadilika ilipokuwa ikijazwa, kwa hivyo hakuna kilichoandikwa."
+  },
+  "errCancelled": {
+    "message": "Imeghairiwa katika LordOS."
+  },
+  "errNoForm": {
+    "message": "Hakuna cha kujaza kwenye ukurasa huu."
+  },
+  "confirmFill": {
+    "message": "Jaza akaunti hii ya kuingia kwenye $1?"
+  },
+  "fill": {
+    "message": "Jaza"
+  },
+  "confirmOutside": {
+    "message": "Ili kumaliza, bonyeza kitufe cha LordOS kwenye upau wa zana wa kivinjari."
+  },
+  "sendsTo": {
+    "message": "Fomu hii ingetuma nenosiri lako kwa: $1. LordOS haiijazi."
+  },
+  "sendsUnknown": {
+    "message": "Haiwezekani kujua fomu hii inatuma nenosiri lako wapi. LordOS haiijazi."
+  },
+  "saveMore": {
+    "message": "Hifadhi…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "Akaunti nyingine…"
+  },
+  "lookIn": {
+    "message": "Tafuta kwenye Manenosiri…"
+  },
+  "lordosAsks": {
+    "message": "Unaichagua katika dirisha la LordOS."
+  },
+  "notTold": {
+    "message": "Kivinjari hiki hakiambiwi kama una akaunti hapa hadi wewe useme."
+  },
+  "fillCode": {
+    "message": "Jaza msimbo wa 2FA"
+  },
+  "lock": {
+    "message": "Funga"
+  },
+  "answerThere": {
+    "message": "Jibu katika dirisha la LordOS."
+  },
+  "chooseThere": {
+    "message": "LordOS inauliza ufanye nini nalo."
+  },
+  "pairFirst": {
+    "message": "Kivinjari hiki bado hakijaunganishwa. Hufanywa mara moja, kwa msimbo unaoonyeshwa na LordOS."
+  },
+  "pairButton": {
+    "message": "Unganisha Kivinjari Hiki…"
+  },
+  "goOn": {
+    "message": "Endelea…"
+  },
+  "copyUser": {
+    "message": "Nakili Jina la Mtumiaji"
+  },
+  "copyPassword": {
+    "message": "Nakili Nenosiri"
+  },
+  "seeCode": {
+    "message": "Ona Msimbo"
+  },
+  "copied": {
+    "message": "Imenakiliwa."
+  },
+  "copy": {
+    "message": "Nakili"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "Maombi mengi mno kwa muda mfupi. Jaribu tena baada ya dakika chache."
+  },
+  "pairTitle": {
+    "message": "Unganisha kivinjari hiki na LordOS"
+  },
+  "pairBody": {
+    "message": "LordOS itaonyesha msimbo wa tarakimu sita katika dirisha lake yenyewe. Uandike hapa."
+  },
+  "pairType": {
+    "message": "Andika msimbo wa tarakimu sita unaoonyeshwa na dirisha la LordOS."
+  },
+  "pairCode": {
+    "message": "Msimbo wa tarakimu sita"
+  },
+  "pairWrong": {
+    "message": "Huo si msimbo sahihi. Uangalie tena katika dirisha la LordOS."
+  },
+  "pairOver": {
+    "message": "Msimbo huo hautumiki tena. Omba mwingine."
+  },
+  "pairDone": {
+    "message": "Imekamilika. LordOS itakuuliza mara ya kwanza kwenye kila tovuti. Unaweza kufunga kichupo hiki."
+  },
+  "pairOnce": {
+    "message": "Hufanywa mara moja katika kila wasifu wa kivinjari."
+  }
+}

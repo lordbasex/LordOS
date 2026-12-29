@@ -68,6 +68,19 @@ static void mounts_of(SafeOpen *o, int n) {
     if (f) fclose(f);
 }
 
+/* the one disk below dev, by its name; how many there are */
+static int below(const char *dev, char *name, size_t n) {
+    char p[256];
+    int k = 0;
+    name[0] = 0;
+    snprintf(p, sizeof p, "%s/block/%.32s/slaves", safelist_sys, dev);
+    DIR *s = opendir(p);
+    struct dirent *l;
+    while (s && (l = readdir(s))) if (l->d_name[0] != '.') { k++; snprintf(name, n, "%.32s", l->d_name); }
+    if (s) closedir(s);
+    return k;
+}
+
 int safelist(SafeOpen *o, int max) {
     char p[256];
     snprintf(p, sizeof p, "%s/block", safelist_sys);
@@ -82,19 +95,30 @@ int safelist(SafeOpen *o, int max) {
         memset(x, 0, sizeof *x);
         if (safedm_parse(u, &uid, &x->id, NULL) || uid != (unsigned)getuid()) continue;
         if (line_of(u, sizeof u, "%s/block/%.32s/dev", safelist_sys, e->d_name) || sscanf(u, "%u:%u", &x->maj, &x->min) != 2) continue;
-        snprintf(p, sizeof p, "%s/block/%.32s/slaves", safelist_sys, e->d_name);
-        DIR *s = opendir(p);
-        struct dirent *l;
-        int below = 0;
-        while (s && (l = readdir(s))) if (!strncmp(l->d_name, "loop", 4) && ++below) line_of(x->file, sizeof x->file, "%s/block/%.32s/loop/backing_file", safelist_sys, l->d_name);
-        if (s) closedir(s);
-        if (below) n++;                 /* no disk below: closed for certain at a sign-out while a program had a file open. No key, and not open */
+        char d1[40], d2[40];
+        /* no disk below: closed for certain at a sign-out while a program had a file open. No key, and not open. With one it is open, also when its file
+         * can't be told: it is known by its number */
+        if (!below(e->d_name, d1, sizeof d1)) continue;
+        n++;
+        /* a safe whose file grows has one more mapping between the cipher and the loop device (disk/safe_grow.c) */
+        if (safedm_devname(d1) && !line_of(u, sizeof u, "%s/block/%.32s/dm/uuid", safelist_sys, d1) && !strncmp(u, SAFEDM_IN_UUID, sizeof SAFEDM_IN_UUID - 1) &&
+            below(d1, d2, sizeof d2)) { x->grows = 1; memcpy(d1, d2, sizeof d1); }
+        if (x->grows) {
+            uint64_t v;
+            const char *q;
+            if (!line_of(u, sizeof u, "%s/block/%.32s/size", safelist_sys, e->d_name) && (q = safedm_num(u, UINT64_MAX / 512, &v)) && !*q) x->max = v * 512;
+            if (!line_of(u, sizeof u, "%s/block/%.32s/loop/offset", safelist_sys, d1) && (q = safedm_num(u, INT64_MAX, &v)) && !*q) x->off = v;
+            if (!x->off) x->max = 0;                                     /* not known: it isn't made larger */
+        }
+        x->readonly = !line_of(u, sizeof u, "%s/block/%.32s/ro", safelist_sys, e->d_name) && u[0] == '1';
+        if (!strncmp(d1, "loop", 4)) line_of(x->file, sizeof x->file, "%s/block/%.32s/loop/backing_file", safelist_sys, d1);
     }
     if (d) closedir(d);
     mounts_of(o, n);
     return n;
 }
 
+int safelist_gone(const SafeId *id) { return safedm_disk_gone(safelist_sys, id); }
 int safelist_find(const SafeId *id, SafeOpen *o) {
     SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
     int n = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0, hit = 0;
@@ -121,6 +145,29 @@ static int nin, nopen_;
 static volatile int was;
 
 int (*safelist_remote)(const char *path);
+
+int safelist_room(const char *mount, struct statvfs *v) {
+    char p[256], *line = NULL;
+    size_t cap = 0;
+    int fd = mount[0] ? open(mount, O_PATH | O_DIRECTORY | O_CLOEXEC) : -1, id = -1, r = -1;
+    if (fd < 0) return -1;
+    snprintf(p, sizeof p, "/proc/self/fdinfo/%d", fd);
+    FILE *f = fopen(p, "re");
+    while (f && id < 0 && getline(&line, &cap, f) > 0) if (sscanf(line, "mnt_id: %d", &id) != 1) id = -1;
+    if (f) fclose(f);
+    snprintf(p, sizeof p, "%s/self/mountinfo", safelist_proc);
+    f = id < 0 ? NULL : fopen(p, "re");
+    for (int x; f && getline(&line, &cap, f) > 0;) {
+        unsigned ma, mi;
+        if (sscanf(line, "%d %*d %u:%u", &x, &ma, &mi) != 3 || x != id) continue;
+        if (safelist_dev(makedev(ma, mi)) && !fstatvfs(fd, v)) r = 0;
+        break;
+    }
+    if (f) fclose(f);
+    free(line);
+    close(fd);
+    return r;
+}
 
 void safelist_will_open(void) {
     char p[PATH_MAX];

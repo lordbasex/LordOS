@@ -38,4 +38,12 @@ const bad = fs.readdirSync(dir).filter((l) => {
   return ['ime.hint', 'kb.hintSeveral'].some((k) => !s[k]?.includes('{a}') || !s[k].includes('{b}') || /[⌥❖]/.test(s[k]));
 });
 check(`${theme}: the hints name both keys in every language`, bad, []);
+// 半角/全角 on a Japanese keyboard, alone: the next input source with two or more, nothing with one (#675)
+const zenkaku = async (mods) => { globalThis.__lordKey(85, 1, '', '', '', mods); globalThis.__lordKey(85, 0, '', '', '', mods); await flush(); return sdk.settings.get().keyboardIndex || 0; };
+(await import('../../sdk/shortcuts.js')).resetShortcuts();   // the dispatcher startShell installs (the harness catches startShell)
+sdk.settings.set({ keyboards: [{ layout: 'jp', variant: '' }, { layout: 'us', variant: '', ime: 'kana' }], keyboardIndex: 0 });
+check(`${theme}: 半角/全角 switches the input source, and back`, [await zenkaku(0), await zenkaku(0)], [1, 0]);
+check(`${theme}: ⇧半角/全角 doesn't`, await zenkaku(1), 0);
+sdk.settings.set({ keyboards: [{ layout: 'jp', variant: '' }], keyboardIndex: 0 });
+check(`${theme}: with one source nothing happens`, await zenkaku(0), 0);
 process.exit(0);

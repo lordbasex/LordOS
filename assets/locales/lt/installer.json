@@ -245,5 +245,16 @@
   "adv.noResize": "Norėdami pakeisti esamo skaidinio dydį, atverkite {app}, ten jį sumažinkite arba padidinkite, tada grįžkite ir paspauskite „{refresh}“.",
   "disk.makeRoom": "Norėdami atlaisvinti vietos, sumažinkite skaidinį {app}, tada grįžkite ir paspauskite „{refresh}“.",
   "adv.openDisks": "Atverti {app}",
-  "adv.refresh": "Atnaujinti"
+  "adv.refresh": "Atnaujinti",
+  "t1.title": "Šio {mac} „Touch Bar“ ir kamera nustotų veikti",
+  "t1.why": "Šiame {mac} „Touch Bar“ (su „Escape“ ir F1–F12 klavišais), kamera ir šviesos jutiklis paleidžiami tik iš failų, laikomų mažoje disko dalyje – EFI skaidinyje. Jūsų pasirinkimas jį ištrina.",
+  "t1.back": "Norint juos susigrąžinti, reikėtų iš naujo įdiegti {macos} ir vieną kartą paleisti, o tai gali ištrinti LordOS.",
+  "t1.keepFree": "Kad jie veiktų toliau, pasirinkite „{option}“: naudojama laisva vieta, o tas skaidinys neliečiamas.",
+  "t1.noFree": "Kad jie veiktų toliau, pirmiausia atlaisvinkite vietos, kaip paaiškinta aukščiau, tada pasirinkite „{option}“.",
+  "t1.room": "LordOS dar netelpa šalia {macos}: reikia bent 8 GB be skaidinių, o geriau apie {size}. Kad atlaisvintumėte vietos, paleiskite {macos}, sumažinkite jos skaidinį ir vėl atverkite šią diegimo programą.",
+  "t1.otherTitle": "Šio {mac} „Touch Bar“ ir kamera priklauso nuo jo paties disko",
+  "t1.otherWhy": "Šiame {mac} „Touch Bar“ (su „Escape“ ir F1–F12 klavišais), kamera ir šviesos jutiklis paleidžiami tik iš failų, laikomų paties {mac} diske. Pasirinktame diske jų neturėtų būti, todėl diegimas čia neturėtų jiems pakenkti.",
+  "t1.otherToggle": "Suprantu, kad tie failai yra paties {mac} diske ir kad šiame diske jų neturėtų būti.",
+  "t1.keepManual": "Kad jie veiktų toliau, neištrinkite ir neformatuokite {part}.",
+  "t1.toggle": "Suprantu, kad „Touch Bar“, kamera ir šviesos jutiklis nustos veikti, kol {macos} nebus įdiegta iš naujo."
 }

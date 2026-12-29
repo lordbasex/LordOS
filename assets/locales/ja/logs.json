@@ -87,6 +87,7 @@
   "hands.res.error": "エラー",
   "hands.ap.asked": "承認が必要",
   "hands.ap.yes": "あなたが承認",
+  "hands.ap.app": "あなたが許可したアプリ",
   "hands.ap.no": "承認されず",
   "hands.ap.timeout": "時間内に応答なし",
   "hands.ap.stopped": "待機中に停止",

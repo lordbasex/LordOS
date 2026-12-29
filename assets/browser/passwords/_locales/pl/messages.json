@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "Hasła LordOS"
+  },
+  "description": {
+    "message": "Wypełnia i zapisuje hasła do witryn za pomocą Haseł, menedżera haseł LordOS. Wymaga LordOS."
+  },
+  "openMenu": {
+    "message": "Wypełnij z Haseł"
+  },
+  "openPasswords": {
+    "message": "Otwórz Hasła"
+  },
+  "loading": {
+    "message": "Szukanie w Hasłach…"
+  },
+  "locked": {
+    "message": "Hasła są zablokowane."
+  },
+  "unlock": {
+    "message": "Odblokuj…"
+  },
+  "unlocking": {
+    "message": "Otwórz sejf w oknie Haseł systemu LordOS. Ta strona nigdy nie widzi Twojego hasła ani klucza bezpieczeństwa."
+  },
+  "insecure": {
+    "message": "Zapisano tylko dla https"
+  },
+  "plainPage": {
+    "message": "Ta strona nie jest szyfrowana: każdy w sieci może odczytać to, co wysyłasz. LordOS jej nie wypełnia."
+  },
+  "foreign": {
+    "message": "Ten formularz pochodzi z $1 i znajduje się wewnątrz strony innej witryny. Aby go wypełnić, użyj przycisku LordOS na pasku narzędzi przeglądarki."
+  },
+  "insidePage": {
+    "message": "Wewnątrz tej strony: $1"
+  },
+  "insideOther": {
+    "message": "Formularz należy do $1 i znajduje się wewnątrz strony innej witryny. Wypełnij go tylko wtedy, gdy spodziewasz się go w tym miejscu."
+  },
+  "cancel": {
+    "message": "Anuluj"
+  },
+  "back": {
+    "message": "Wstecz"
+  },
+  "close": {
+    "message": "Zamknij"
+  },
+  "suggest": {
+    "message": "Zaproponuj silne hasło"
+  },
+  "suggestSub": {
+    "message": "Hasła je utworzą i zaproponują zapisanie"
+  },
+  "suggested": {
+    "message": "Nowe hasło do tej witryny:"
+  },
+  "usePassword": {
+    "message": "Użyj tego hasła"
+  },
+  "askSave": {
+    "message": "Zapisać lub zaktualizować to konto?"
+  },
+  "noUser": {
+    "message": "Bez nazwy użytkownika"
+  },
+  "save": {
+    "message": "Zapisz"
+  },
+  "never": {
+    "message": "Nigdy tutaj"
+  },
+  "notNow": {
+    "message": "Nie teraz"
+  },
+  "noPage": {
+    "message": "Tej strony nie można wypełnić."
+  },
+  "noForm": {
+    "message": "Na tej stronie nie widać formularza logowania."
+  },
+  "errUnavailable": {
+    "message": "LordOS nie odpowiada. To rozszerzenie działa tylko w sesji LordOS."
+  },
+  "errNone": {
+    "message": "Nie masz jeszcze sejfu. Otwórz Hasła, aby go utworzyć."
+  },
+  "errOff": {
+    "message": "LordOS wyłączył tę przeglądarkę po trzech odmowach z rzędu. Możesz ją ponownie włączyć w Hasłach."
+  },
+  "errDenied": {
+    "message": "LordOS nie zezwolił na to dla tej strony."
+  },
+  "errBusy": {
+    "message": "Hasła są zajęte. Spróbuj ponownie."
+  },
+  "errMoved": {
+    "message": "Formularz zmienił się podczas wypełniania, więc nic nie wpisano."
+  },
+  "errCancelled": {
+    "message": "Anulowano w LordOS."
+  },
+  "errNoForm": {
+    "message": "Na tej stronie nie ma nic do wypełnienia."
+  },
+  "confirmFill": {
+    "message": "Wypełnić te dane logowania na $1?"
+  },
+  "fill": {
+    "message": "Wypełnij"
+  },
+  "confirmOutside": {
+    "message": "Aby dokończyć, naciśnij przycisk LordOS na pasku narzędzi przeglądarki."
+  },
+  "sendsTo": {
+    "message": "Ten formularz wysłałby Twoje hasło do: $1. LordOS go nie wypełnia."
+  },
+  "sendsUnknown": {
+    "message": "Nie można ustalić, dokąd ten formularz wysyła Twoje hasło. LordOS go nie wypełnia."
+  },
+  "saveMore": {
+    "message": "Zapisz…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "Inne konto…"
+  },
+  "lookIn": {
+    "message": "Szukaj w Hasłach…"
+  },
+  "lordosAsks": {
+    "message": "Wybierzesz je w oknie LordOS."
+  },
+  "notTold": {
+    "message": "Ta przeglądarka nie dowie się, czy masz tu konto, dopóki na to nie pozwolisz."
+  },
+  "fillCode": {
+    "message": "Wypełnij kod 2FA"
+  },
+  "lock": {
+    "message": "Zablokuj"
+  },
+  "answerThere": {
+    "message": "Odpowiedz w oknie LordOS."
+  },
+  "chooseThere": {
+    "message": "LordOS zapyta, co z nim zrobić."
+  },
+  "pairFirst": {
+    "message": "Ta przeglądarka nie jest jeszcze połączona. Robi się to raz, za pomocą kodu, który wyświetla LordOS."
+  },
+  "pairButton": {
+    "message": "Połącz tę przeglądarkę…"
+  },
+  "goOn": {
+    "message": "Kontynuuj…"
+  },
+  "copyUser": {
+    "message": "Kopiuj nazwę użytkownika"
+  },
+  "copyPassword": {
+    "message": "Kopiuj hasło"
+  },
+  "seeCode": {
+    "message": "Pokaż kod"
+  },
+  "copied": {
+    "message": "Skopiowano."
+  },
+  "copy": {
+    "message": "Kopiuj"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "Zbyt wiele próśb w krótkim czasie. Spróbuj ponownie za kilka minut."
+  },
+  "pairTitle": {
+    "message": "Połącz tę przeglądarkę z LordOS"
+  },
+  "pairBody": {
+    "message": "LordOS wyświetli sześciocyfrowy kod we własnym oknie. Wpisz go tutaj."
+  },
+  "pairType": {
+    "message": "Wpisz sześciocyfrowy kod, który wyświetla okno LordOS."
+  },
+  "pairCode": {
+    "message": "Sześciocyfrowy kod"
+  },
+  "pairWrong": {
+    "message": "To nie ten kod. Sprawdź go ponownie w oknie LordOS."
+  },
+  "pairOver": {
+    "message": "Ten kod nie jest już ważny. Poproś o nowy."
+  },
+  "pairDone": {
+    "message": "Gotowe. LordOS zapyta Cię za pierwszym razem w każdej witrynie. Możesz zamknąć tę kartę."
+  },
+  "pairOnce": {
+    "message": "Robi się to raz w każdym profilu przeglądarki."
+  }
+}

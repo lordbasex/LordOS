@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "كلمات سر LordOS"
+  },
+  "description": {
+    "message": "تملأ كلمات سر الويب وتحفظها باستخدام «كلمات السر»، مدير كلمات السر في LordOS. تتطلب LordOS."
+  },
+  "openMenu": {
+    "message": "الملء من «كلمات السر»"
+  },
+  "openPasswords": {
+    "message": "فتح «كلمات السر»"
+  },
+  "loading": {
+    "message": "جارٍ البحث في «كلمات السر»…"
+  },
+  "locked": {
+    "message": "«كلمات السر» مقفل."
+  },
+  "unlock": {
+    "message": "فتح القفل…"
+  },
+  "unlocking": {
+    "message": "افتح الخزنة في نافذة «كلمات السر» الخاصة بـ LordOS. لا ترى هذه الصفحة أبدًا كلمة سرك ولا مفتاح الأمان."
+  },
+  "insecure": {
+    "message": "محفوظ لـ https فقط"
+  },
+  "plainPage": {
+    "message": "هذه الصفحة غير مشفّرة: يمكن لأي شخص على الشبكة قراءة ما ترسله. لا يملؤها LordOS."
+  },
+  "foreign": {
+    "message": "هذا النموذج من $1، داخل صفحة موقع آخر. لملئه، استخدم زر LordOS في شريط أدوات المتصفح."
+  },
+  "insidePage": {
+    "message": "داخل هذه الصفحة: $1"
+  },
+  "insideOther": {
+    "message": "هذا النموذج تابع لـ $1، داخل صفحة موقع آخر. لا تملأه إلا إن كنت تتوقع وجوده هناك."
+  },
+  "cancel": {
+    "message": "إلغاء"
+  },
+  "back": {
+    "message": "رجوع"
+  },
+  "close": {
+    "message": "إغلاق"
+  },
+  "suggest": {
+    "message": "اقتراح كلمة سر قوية"
+  },
+  "suggestSub": {
+    "message": "ينشئها «كلمات السر» ويعرض عليك حفظها"
+  },
+  "suggested": {
+    "message": "كلمة سر جديدة لهذا الموقع:"
+  },
+  "usePassword": {
+    "message": "استخدام كلمة السر هذه"
+  },
+  "askSave": {
+    "message": "هل تريد حفظ هذا الحساب أو تحديثه؟"
+  },
+  "noUser": {
+    "message": "بلا اسم مستخدم"
+  },
+  "save": {
+    "message": "حفظ"
+  },
+  "never": {
+    "message": "أبدًا هنا"
+  },
+  "notNow": {
+    "message": "ليس الآن"
+  },
+  "noPage": {
+    "message": "لا يمكن ملء هذه الصفحة."
+  },
+  "noForm": {
+    "message": "لا يوجد نموذج تسجيل دخول ظاهر في هذه الصفحة."
+  },
+  "errUnavailable": {
+    "message": "لا يستجيب LordOS. لا تعمل هذه الإضافة إلا في جلسة LordOS."
+  },
+  "errNone": {
+    "message": "ليست لديك خزنة بعد. افتح «كلمات السر» لإنشائها."
+  },
+  "errOff": {
+    "message": "أوقف LordOS هذا المتصفح بعد أن رفضت ثلاث مرات متتالية. يمكنك تشغيله من جديد في «كلمات السر»."
+  },
+  "errDenied": {
+    "message": "لم يسمح LordOS بذلك لهذه الصفحة."
+  },
+  "errBusy": {
+    "message": "«كلمات السر» مشغول. حاول مجددًا."
+  },
+  "errMoved": {
+    "message": "تغيّر النموذج أثناء ملئه، لذا لم يُكتب شيء."
+  },
+  "errCancelled": {
+    "message": "أُلغي في LordOS."
+  },
+  "errNoForm": {
+    "message": "لا يوجد ما يُملأ في هذه الصفحة."
+  },
+  "confirmFill": {
+    "message": "هل تريد ملء بيانات الدخول هذه في $1؟"
+  },
+  "fill": {
+    "message": "ملء"
+  },
+  "confirmOutside": {
+    "message": "للإنهاء، اضغط زر LordOS في شريط أدوات المتصفح."
+  },
+  "sendsTo": {
+    "message": "كان هذا النموذج سيرسل كلمة سرك إلى: $1. لا يملؤه LordOS."
+  },
+  "sendsUnknown": {
+    "message": "لا يمكن معرفة إلى أين يرسل هذا النموذج كلمة سرك. لا يملؤه LordOS."
+  },
+  "saveMore": {
+    "message": "حفظ…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "حساب آخر…"
+  },
+  "lookIn": {
+    "message": "البحث في «كلمات السر»…"
+  },
+  "lordosAsks": {
+    "message": "تختاره في نافذة LordOS."
+  },
+  "notTold": {
+    "message": "لا يُخبَر هذا المتصفح بما إذا كان لديك حساب هنا حتى تقول أنت ذلك."
+  },
+  "fillCode": {
+    "message": "ملء رمز 2FA"
+  },
+  "lock": {
+    "message": "قفل"
+  },
+  "answerThere": {
+    "message": "أجب في نافذة LordOS."
+  },
+  "chooseThere": {
+    "message": "يسألك LordOS عمّا تريد فعله."
+  },
+  "pairFirst": {
+    "message": "هذا المتصفح غير مرتبط بعد. يتم ذلك مرة واحدة، برمز يعرضه LordOS."
+  },
+  "pairButton": {
+    "message": "ربط هذا المتصفح…"
+  },
+  "goOn": {
+    "message": "متابعة…"
+  },
+  "copyUser": {
+    "message": "نسخ اسم المستخدم"
+  },
+  "copyPassword": {
+    "message": "نسخ كلمة السر"
+  },
+  "seeCode": {
+    "message": "عرض الرمز"
+  },
+  "copied": {
+    "message": "نُسخ."
+  },
+  "copy": {
+    "message": "نسخ"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "طلبات كثيرة جدًا في وقت قصير. حاول مجددًا بعد بضع دقائق."
+  },
+  "pairTitle": {
+    "message": "ربط هذا المتصفح بـ LordOS"
+  },
+  "pairBody": {
+    "message": "سيعرض LordOS رمزًا من ستة أرقام في نافذته الخاصة. اكتبه هنا."
+  },
+  "pairType": {
+    "message": "اكتب الرمز المكوّن من ستة أرقام الذي تعرضه نافذة LordOS."
+  },
+  "pairCode": {
+    "message": "رمز من ستة أرقام"
+  },
+  "pairWrong": {
+    "message": "هذا ليس الرمز. انظر إليه مجددًا في نافذة LordOS."
+  },
+  "pairOver": {
+    "message": "لم يعد هذا الرمز صالحًا. اطلب رمزًا آخر."
+  },
+  "pairDone": {
+    "message": "تم. سيسألك LordOS في المرة الأولى في كل موقع. يمكنك إغلاق علامة التبويب هذه."
+  },
+  "pairOnce": {
+    "message": "يتم ذلك مرة واحدة في كل ملف شخصي للمتصفح."
+  }
+}

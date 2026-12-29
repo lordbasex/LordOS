@@ -22,7 +22,8 @@ Capturas de pantalla y grabación de la pantalla.
 - **Opciones** de la barra: dónde se guarda (Escritorio, Documentos, Imágenes, Portapapeles, Mail,
   el editor de marcado u otra carpeta), un temporizador de 5 o 10 segundos, el micrófono para las
   grabaciones, la miniatura flotante, recordar la última selección (vuelve con tiradores para
-  ajustarla; Enter la toma), el puntero en las grabaciones y tus capturas recientes.
+  ajustarla; Enter la toma), el puntero en las grabaciones y tus capturas recientes. Ahí mismo, en **Configuración…**,
+  se elige con qué micrófono graba y qué hace la tecla **Imprimir pantalla**.
 - Por defecto la captura queda en `~/Imágenes/Capturas`, y aparece una **miniatura** en la
   esquina unos segundos: un clic la abre en el **editor** para agregar flechas, recuadros, texto o
   desenfocar.

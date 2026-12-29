@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "LordOS Parolları"
+  },
+  "description": {
+    "message": "Veb parollarınızı LordOS-un parol meneceri Parollar ilə doldurur və saxlayır. LordOS tələb olunur."
+  },
+  "openMenu": {
+    "message": "Parollardan doldur"
+  },
+  "openPasswords": {
+    "message": "Parolları aç"
+  },
+  "loading": {
+    "message": "Parollarda axtarılır…"
+  },
+  "locked": {
+    "message": "Parollar kilidlidir."
+  },
+  "unlock": {
+    "message": "Kilidi aç…"
+  },
+  "unlocking": {
+    "message": "Seyfi LordOS-un Parollar pəncərəsində açın. Bu səhifə parolunuzu və təhlükəsizlik açarınızı heç vaxt görmür."
+  },
+  "insecure": {
+    "message": "Yalnız https üçün saxlanılıb"
+  },
+  "plainPage": {
+    "message": "Bu səhifə şifrələnməyib: şəbəkədəki hər kəs göndərdiklərinizi oxuya bilər. LordOS onu doldurmur."
+  },
+  "foreign": {
+    "message": "Bu forma başqa saytın səhifəsinin içindədir və $1 saytına məxsusdur. Onu doldurmaq üçün brauzerin alətlər panelindəki LordOS düyməsindən istifadə edin."
+  },
+  "insidePage": {
+    "message": "Bu səhifənin içində: $1"
+  },
+  "insideOther": {
+    "message": "Forma başqa saytın səhifəsinin içindədir və $1 saytına məxsusdur. Onu yalnız orada olmasını gözləyirdinizsə doldurun."
+  },
+  "cancel": {
+    "message": "Ləğv et"
+  },
+  "back": {
+    "message": "Geri"
+  },
+  "close": {
+    "message": "Bağla"
+  },
+  "suggest": {
+    "message": "Güclü parol təklif et"
+  },
+  "suggestSub": {
+    "message": "Parollar onu yaradır və saxlamağı təklif edir"
+  },
+  "suggested": {
+    "message": "Bu sayt üçün yeni parol:"
+  },
+  "usePassword": {
+    "message": "Bu paroldan istifadə et"
+  },
+  "askSave": {
+    "message": "Bu hesab saxlanılsın və ya yenilənsin?"
+  },
+  "noUser": {
+    "message": "İstifadəçi adı yoxdur"
+  },
+  "save": {
+    "message": "Saxla"
+  },
+  "never": {
+    "message": "Burada heç vaxt"
+  },
+  "notNow": {
+    "message": "İndi yox"
+  },
+  "noPage": {
+    "message": "Bu səhifəni doldurmaq mümkün deyil."
+  },
+  "noForm": {
+    "message": "Bu səhifədə görünən giriş forması yoxdur."
+  },
+  "errUnavailable": {
+    "message": "LordOS cavab vermir. Bu genişlənmə yalnız LordOS sessiyasında işləyir."
+  },
+  "errNone": {
+    "message": "Hələ seyfiniz yoxdur. Onu yaratmaq üçün Parolları açın."
+  },
+  "errOff": {
+    "message": "Ardıcıl üç dəfə “yox” dediyiniz üçün LordOS bu brauzeri söndürdü. Onu Parollarda yenidən yandıra bilərsiniz."
+  },
+  "errDenied": {
+    "message": "LordOS bu səhifə üçün buna icazə vermədi."
+  },
+  "errBusy": {
+    "message": "Parollar məşğuldur. Yenidən cəhd edin."
+  },
+  "errMoved": {
+    "message": "Forma doldurularkən dəyişdi, ona görə də heç nə yazılmadı."
+  },
+  "errCancelled": {
+    "message": "LordOS-da ləğv edildi."
+  },
+  "errNoForm": {
+    "message": "Bu səhifədə doldurulası heç nə yoxdur."
+  },
+  "confirmFill": {
+    "message": "Bu giriş məlumatları $1 saytında doldurulsun?"
+  },
+  "fill": {
+    "message": "Doldur"
+  },
+  "confirmOutside": {
+    "message": "Bitirmək üçün brauzerin alətlər panelindəki LordOS düyməsini basın."
+  },
+  "sendsTo": {
+    "message": "Bu forma parolunuzu bura göndərərdi: $1. LordOS onu doldurmur."
+  },
+  "sendsUnknown": {
+    "message": "Bu formanın parolunuzu hara göndərdiyini müəyyən etmək mümkün deyil. LordOS onu doldurmur."
+  },
+  "saveMore": {
+    "message": "Saxla…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "Başqa hesab…"
+  },
+  "lookIn": {
+    "message": "Parollarda axtar…"
+  },
+  "lordosAsks": {
+    "message": "Onu LordOS pəncərəsində seçirsiniz."
+  },
+  "notTold": {
+    "message": "Siz özünüz deyənə qədər bu brauzerə burada hesabınızın olub-olmadığı bildirilmir."
+  },
+  "fillCode": {
+    "message": "2FA kodunu doldur"
+  },
+  "lock": {
+    "message": "Kilidlə"
+  },
+  "answerThere": {
+    "message": "LordOS pəncərəsində cavab verin."
+  },
+  "chooseThere": {
+    "message": "LordOS onunla nə edəcəyini soruşur."
+  },
+  "pairFirst": {
+    "message": "Bu brauzer hələ əlaqələndirilməyib. Bu, LordOS-un göstərdiyi kodla bir dəfə edilir."
+  },
+  "pairButton": {
+    "message": "Bu brauzeri əlaqələndir…"
+  },
+  "goOn": {
+    "message": "Davam et…"
+  },
+  "copyUser": {
+    "message": "İstifadəçi adını kopyala"
+  },
+  "copyPassword": {
+    "message": "Parolu kopyala"
+  },
+  "seeCode": {
+    "message": "Kodu göstər"
+  },
+  "copied": {
+    "message": "Kopyalandı."
+  },
+  "copy": {
+    "message": "Kopyala"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "Qısa müddətdə həddən artıq sorğu. Bir neçə dəqiqədən sonra yenidən cəhd edin."
+  },
+  "pairTitle": {
+    "message": "Bu brauzeri LordOS ilə əlaqələndirin"
+  },
+  "pairBody": {
+    "message": "LordOS öz pəncərəsində altı rəqəmli kod göstərəcək. Onu burada yazın."
+  },
+  "pairType": {
+    "message": "LordOS pəncərəsinin göstərdiyi altı rəqəmli kodu yazın."
+  },
+  "pairCode": {
+    "message": "Altı rəqəmli kod"
+  },
+  "pairWrong": {
+    "message": "Kod bu deyil. LordOS pəncərəsində ona yenidən baxın."
+  },
+  "pairOver": {
+    "message": "Bu kod artıq keçərli deyil. Başqasını istəyin."
+  },
+  "pairDone": {
+    "message": "Hazırdır. LordOS hər saytda ilk dəfə sizdən soruşacaq. Bu tabı bağlaya bilərsiniz."
+  },
+  "pairOnce": {
+    "message": "Bu, brauzerin hər profilində bir dəfə edilir."
+  }
+}

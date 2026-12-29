@@ -87,6 +87,7 @@
   "hands.res.error": "Lỗi",
   "hands.ap.asked": "Cần chấp thuận",
   "hands.ap.yes": "Bạn đã chấp thuận",
+  "hands.ap.app": "Ứng dụng do bạn cho phép",
   "hands.ap.no": "Không được chấp thuận",
   "hands.ap.timeout": "Không trả lời kịp",
   "hands.ap.stopped": "Bị dừng khi đang chờ",

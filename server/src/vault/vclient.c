@@ -182,6 +182,8 @@ static void *read_loop(void *arg) {
     return NULL;
 }
 
+static int ctl(const char *json, int *fds, int nfds);
+
 /* the session bus socket (unauthenticated: lord-vault does that) */
 static int connect_bus(void) {
     const char *a = getenv("DBUS_SESSION_BUS_ADDRESS");
@@ -215,12 +217,21 @@ static int connect_bus(void) {
     return fd;
 }
 
+/* the public suffix list, when Debian's publicsuffix is installed: which addresses are of one site (vault/webmatch.h). Without
+ * it a login belongs to its exact address only */
+static void give_suffixes(void) {
+    struct stat st;
+    int fd = open("/usr/share/publicsuffix/public_suffix_list.dat", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return;
+    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_uid != 0 || (st.st_mode & S_IWOTH)) { close(fd); return; }
+    ctl("{\"op\":\"suffixes\"}", &fd, 1);
+}
+
 static int is_greeter(void) {
     struct passwd *pw = getpwuid(getuid());
     return pw && !strcmp(pw->pw_name, "lordos-greeter");
 }
 
-static int ctl(const char *json, int *fds, int nfds);
 /* the vault's file changed, or its disk came or went (vplace.c's thread) */
 static void place_told(const char *json) { ctl(json, NULL, 0); }
 
@@ -318,6 +329,7 @@ int vc_start(void) {
     pthread_mutex_unlock(&mu);
     if (pthread_create(&reader, NULL, read_loop, (void *)(intptr_t)sv[0]) == 0) { pthread_detach(reader); reader_on = 1; }
     fprintf(stderr, "lord-server: lord-vault started (pid %d)\n", (int)p);
+    give_suffixes();
     if (pending_pass) {
         vc_session_password(pending_pass);
         explicit_bzero(pending_pass, strlen(pending_pass));
@@ -330,7 +342,11 @@ int vc_start(void) {
 static int send_kind_p(uint32_t kind, const char *json, size_t len, int *fds, int nfds, int priv) {
     if (vc_start()) { for (int i = 0; i < nfds; i++) if (fds[i] >= 0) close(fds[i]); return -1; }
     pthread_mutex_lock(&mu);
-    if (priv && npriv >= VC_PRIV_MAX) { pthread_mutex_unlock(&mu); return -1; }
+    if (priv && npriv >= VC_PRIV_MAX) {
+        pthread_mutex_unlock(&mu);
+        for (int i = 0; i < nfds; i++) if (fds[i] >= 0) close(fds[i]);          /* they are ours whatever happens */
+        return -1;
+    }
     uint32_t id = next_id++;
     if (next_id > 0x7fffffff) next_id = 1;
     int s = sock;
@@ -414,6 +430,11 @@ int vc_request_wait_fds(const char *json, size_t len, int *fds, int nfds, char *
 int vc_request_private(const char *json, size_t len) {
     vc_private_fd();
     return send_kind_p(VW_REQ, json, len, NULL, 0, 1);
+}
+
+int vc_request_own(const char *json, size_t len, int *fds, int nfds) {
+    vc_private_fd();
+    return send_kind_p(VW_SREQ, json, len, fds, nfds, 1);
 }
 
 char *vc_take_private(uint32_t *id, size_t *len) {

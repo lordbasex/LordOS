@@ -30,8 +30,16 @@ static const char *const fsprotect_paths[] = { "/.local/share/applications", "/.
                                            "/.cache/lordos/fwlists",        /* their downloads: only lord-server writes them */
                                            "/.cache/lordos/web",            /* Web apps' own icons, shown as that app in the Dock: only lord.webapps (docs/WEBAPPS.md) */
                                            "/.config/lordos/safes.json",    /* when each safe closes by itself: only the person, through lord.safe.setClosing (src/safe/safeconf.h) */
+                                           "/.config/lordos/safes-rescued.json", "/.config/lordos/safes-rescued.json.tmp",    /* the folders with what came out of a damaged safe (src/safe/saferescue.h) */
                                            "/.config/lordos/safes.json.tmp", /* and the file it is written to first */
                                            "/.config/lordos/backup.json",   /* Backups: decides where the data goes */
+                                           "/.config/lordos/backup.json.new", /* and the file it is written to first */
+                                           "/.config/lordos/backup-jobs.json",     /* (0.8.10.6) Backups' jobs: what is copied and where it goes, only lord-server (backup/jobs.h) */
+                                           "/.config/lordos/backup-jobs.json.new", /* and the file it is written to first */
+                                           "/.config/lordos/backup-jobs.json.bad", /* one that couldn't be read, kept */
+                                           "/.config/lordos/backup.json.bad",
+                                           "/.local/state/lordos/backup-state.json",     /* (0.8.10.6) when each destination's last backup was: only lord-server */
+                                           "/.local/state/lordos/backup-state.json.new", /* and the file it is written to first */
                                            "/.config/lordos/mail",          /* Mail accounts and trusted certificates: only lord.mail.saveConfig (docs/MAIL.md) */
                                            "/.local/share/lordos/mail",     /* Mail cache: only lord-maild writes it */
                                            VAULT_DIR,    /* Passwords vaults: only lord-vault writes them (docs/PASSWORDS.md) */

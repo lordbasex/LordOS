@@ -401,6 +401,13 @@ static void clip_secret_tick(void) {
     bclip_cleared(clip_gen());
 }
 
+void brokersrv_copy_as(const char *who, const char *text, size_t len, int secs) {
+    term_set_clipboard(text, len);
+    term_clipboard_mark(who, 1);
+    bclip_copied(who, clip_gen(), term_clipboard_gen(), 1, secs, mono_s());
+}
+void brokersrv_copy_secret(const char *text, size_t len, int secs) { brokersrv_copy_as("passwords", text, len, secs); }
+
 /* Hands the companion of connection `conn` one end of a live link (media/live.h). Never waits: a companion that isn't
  * reading loses the stream, nothing else. */
 int brokersrv_conn_has_link(int conn) { return conn >= 0 && conn < MAX_APPS && apps[conn].used && apps[conn].comp_link > 0; }
@@ -871,9 +878,7 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
         int secs = atoi(payload);
         const char *txt = nul + 1;
         size_t tl = h->len - (size_t)(txt - payload);
-        term_set_clipboard(txt, tl);
-        term_clipboard_mark(a->id, 1);
-        bclip_copied(a->id, clip_gen(), term_clipboard_gen(), 1, secs, mono_s());
+        brokersrv_copy_as(a->id, txt, tl, secs);
         explicit_bzero(payload, h->len);
         send_reply(fd, h->reqid, BST_OK, NULL, 0);
         break;

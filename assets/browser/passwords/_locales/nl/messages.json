@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "LordOS Wachtwoorden"
+  },
+  "description": {
+    "message": "Vult je webwachtwoorden in en bewaart ze met Wachtwoorden, de wachtwoordbeheerder van LordOS. Vereist LordOS."
+  },
+  "openMenu": {
+    "message": "Vul in vanuit Wachtwoorden"
+  },
+  "openPasswords": {
+    "message": "Open Wachtwoorden"
+  },
+  "loading": {
+    "message": "Zoeken in Wachtwoorden…"
+  },
+  "locked": {
+    "message": "Wachtwoorden is vergrendeld."
+  },
+  "unlock": {
+    "message": "Ontgrendel…"
+  },
+  "unlocking": {
+    "message": "Open de kluis in het venster van Wachtwoorden van LordOS. Deze pagina ziet je wachtwoord of je beveiligingssleutel nooit."
+  },
+  "insecure": {
+    "message": "Alleen voor https bewaard"
+  },
+  "plainPage": {
+    "message": "Deze pagina is niet versleuteld: iedereen op het netwerk kan lezen wat je verstuurt. LordOS vult hem niet in."
+  },
+  "foreign": {
+    "message": "Dit formulier is van $1, binnen de pagina van een andere site. Gebruik de LordOS-knop in de werkbalk van de browser om het in te vullen."
+  },
+  "insidePage": {
+    "message": "Binnen deze pagina: $1"
+  },
+  "insideOther": {
+    "message": "Het formulier is van $1, binnen de pagina van een andere site. Vul het alleen in als je het daar verwachtte."
+  },
+  "cancel": {
+    "message": "Annuleer"
+  },
+  "back": {
+    "message": "Terug"
+  },
+  "close": {
+    "message": "Sluit"
+  },
+  "suggest": {
+    "message": "Stel een sterk wachtwoord voor"
+  },
+  "suggestSub": {
+    "message": "Wachtwoorden maakt het en biedt aan het te bewaren"
+  },
+  "suggested": {
+    "message": "Een nieuw wachtwoord voor deze site:"
+  },
+  "usePassword": {
+    "message": "Gebruik dit wachtwoord"
+  },
+  "askSave": {
+    "message": "Dit account bewaren of bijwerken?"
+  },
+  "noUser": {
+    "message": "Geen gebruikersnaam"
+  },
+  "save": {
+    "message": "Bewaar"
+  },
+  "never": {
+    "message": "Nooit hier"
+  },
+  "notNow": {
+    "message": "Niet nu"
+  },
+  "noPage": {
+    "message": "Deze pagina kan niet worden ingevuld."
+  },
+  "noForm": {
+    "message": "Er is geen inlogformulier te zien op deze pagina."
+  },
+  "errUnavailable": {
+    "message": "LordOS antwoordt niet. Deze extensie werkt alleen in een LordOS-sessie."
+  },
+  "errNone": {
+    "message": "Je hebt nog geen kluis. Open Wachtwoorden om er een te maken."
+  },
+  "errOff": {
+    "message": "LordOS heeft deze browser uitgezet nadat je drie keer achter elkaar nee hebt gezegd. Je kunt hem weer aanzetten in Wachtwoorden."
+  },
+  "errDenied": {
+    "message": "LordOS heeft het voor deze pagina niet toegestaan."
+  },
+  "errBusy": {
+    "message": "Wachtwoorden is bezig. Probeer het opnieuw."
+  },
+  "errMoved": {
+    "message": "Het formulier veranderde tijdens het invullen, dus er is niets getypt."
+  },
+  "errCancelled": {
+    "message": "Geannuleerd in LordOS."
+  },
+  "errNoForm": {
+    "message": "Er is niets om in te vullen op deze pagina."
+  },
+  "confirmFill": {
+    "message": "Deze inloggegevens invullen op $1?"
+  },
+  "fill": {
+    "message": "Vul in"
+  },
+  "confirmOutside": {
+    "message": "Druk op de LordOS-knop in de werkbalk van de browser om af te ronden."
+  },
+  "sendsTo": {
+    "message": "Dit formulier zou je wachtwoord versturen naar: $1. LordOS vult het niet in."
+  },
+  "sendsUnknown": {
+    "message": "Er is niet vast te stellen waar dit formulier je wachtwoord naartoe stuurt. LordOS vult het niet in."
+  },
+  "saveMore": {
+    "message": "Bewaar…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "Ander account…"
+  },
+  "lookIn": {
+    "message": "Zoek in Wachtwoorden…"
+  },
+  "lordosAsks": {
+    "message": "Je kiest het in het LordOS-venster."
+  },
+  "notTold": {
+    "message": "Deze browser krijgt niet te horen of je hier een account hebt, tot jij dat toestaat."
+  },
+  "fillCode": {
+    "message": "Vul de 2FA-code in"
+  },
+  "lock": {
+    "message": "Vergrendel"
+  },
+  "answerThere": {
+    "message": "Antwoord in het LordOS-venster."
+  },
+  "chooseThere": {
+    "message": "LordOS vraagt wat je ermee wilt doen."
+  },
+  "pairFirst": {
+    "message": "Deze browser is nog niet gekoppeld. Dat doe je één keer, met een code die LordOS toont."
+  },
+  "pairButton": {
+    "message": "Koppel deze browser…"
+  },
+  "goOn": {
+    "message": "Ga door…"
+  },
+  "copyUser": {
+    "message": "Kopieer gebruikersnaam"
+  },
+  "copyPassword": {
+    "message": "Kopieer wachtwoord"
+  },
+  "seeCode": {
+    "message": "Toon code"
+  },
+  "copied": {
+    "message": "Gekopieerd."
+  },
+  "copy": {
+    "message": "Kopieer"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "Te veel verzoeken in korte tijd. Probeer het over een paar minuten opnieuw."
+  },
+  "pairTitle": {
+    "message": "Koppel deze browser met LordOS"
+  },
+  "pairBody": {
+    "message": "LordOS toont een code van zes cijfers in zijn eigen venster. Typ die hier."
+  },
+  "pairType": {
+    "message": "Typ de code van zes cijfers die het LordOS-venster toont."
+  },
+  "pairCode": {
+    "message": "Code van zes cijfers"
+  },
+  "pairWrong": {
+    "message": "Dat is niet de code. Kijk nog eens in het LordOS-venster."
+  },
+  "pairOver": {
+    "message": "Die code is niet meer geldig. Vraag een andere aan."
+  },
+  "pairDone": {
+    "message": "Klaar. LordOS vraagt het je de eerste keer op elke site. Je kunt dit tabblad sluiten."
+  },
+  "pairOnce": {
+    "message": "Dit doe je één keer in elk profiel van de browser."
+  }
+}

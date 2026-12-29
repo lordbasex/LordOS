@@ -60,6 +60,8 @@ void  vc_set_vaults_hook(void (*fn)(void));              /* the list, or somethi
  * reply is waiting (for poll). If lord-vault dies, every open private request gets
  * {"error":"crash"}. */
 int   vc_request_private(const char *json, size_t len);
+/* the same as lord-server's own (VW_SREQ), with descriptors (taken): the browser connector (webpw/webpw.c) */
+int   vc_request_own(const char *json, size_t len, int *fds, int nfds);
 char *vc_take_private(uint32_t *id, size_t *len);
 int   vc_private_fd(void);
 int   vc_private_pending(void);               /* private requests without a reply, or replies not taken */

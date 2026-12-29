@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "LordOS Lösenord"
+  },
+  "description": {
+    "message": "Fyller i och sparar dina webblösenord med Lösenord, lösenordshanteraren i LordOS. Kräver LordOS."
+  },
+  "openMenu": {
+    "message": "Fyll i från Lösenord"
+  },
+  "openPasswords": {
+    "message": "Öppna Lösenord"
+  },
+  "loading": {
+    "message": "Söker i Lösenord…"
+  },
+  "locked": {
+    "message": "Lösenord är låst."
+  },
+  "unlock": {
+    "message": "Lås upp…"
+  },
+  "unlocking": {
+    "message": "Öppna valvet i fönstret Lösenord i LordOS. Den här sidan ser aldrig ditt lösenord eller din säkerhetsnyckel."
+  },
+  "insecure": {
+    "message": "Sparat endast för https"
+  },
+  "plainPage": {
+    "message": "Den här sidan är inte krypterad: vem som helst på nätverket kan läsa det du skickar. LordOS fyller inte i den."
+  },
+  "foreign": {
+    "message": "Det här formuläret är från $1, inuti en annan webbplats sida. Använd LordOS-knappen i webbläsarens verktygsfält för att fylla i det."
+  },
+  "insidePage": {
+    "message": "Inuti den här sidan: $1"
+  },
+  "insideOther": {
+    "message": "Formuläret tillhör $1 och ligger inuti en annan webbplats sida. Fyll bara i det om du väntade dig att det skulle finnas där."
+  },
+  "cancel": {
+    "message": "Avbryt"
+  },
+  "back": {
+    "message": "Tillbaka"
+  },
+  "close": {
+    "message": "Stäng"
+  },
+  "suggest": {
+    "message": "Föreslå ett starkt lösenord"
+  },
+  "suggestSub": {
+    "message": "Lösenord skapar det och erbjuder sig att spara det"
+  },
+  "suggested": {
+    "message": "Ett nytt lösenord för den här webbplatsen:"
+  },
+  "usePassword": {
+    "message": "Använd det här lösenordet"
+  },
+  "askSave": {
+    "message": "Spara eller uppdatera det här kontot?"
+  },
+  "noUser": {
+    "message": "Inget användarnamn"
+  },
+  "save": {
+    "message": "Spara"
+  },
+  "never": {
+    "message": "Aldrig här"
+  },
+  "notNow": {
+    "message": "Inte nu"
+  },
+  "noPage": {
+    "message": "Den här sidan kan inte fyllas i."
+  },
+  "noForm": {
+    "message": "Det finns inget synligt inloggningsformulär på den här sidan."
+  },
+  "errUnavailable": {
+    "message": "LordOS svarar inte. Det här tillägget fungerar bara i en LordOS-session."
+  },
+  "errNone": {
+    "message": "Du har inget valv ännu. Öppna Lösenord för att skapa det."
+  },
+  "errOff": {
+    "message": "LordOS stängde av den här webbläsaren efter att du sagt nej tre gånger i rad. Du kan slå på den igen i Lösenord."
+  },
+  "errDenied": {
+    "message": "LordOS tillät det inte för den här sidan."
+  },
+  "errBusy": {
+    "message": "Lösenord är upptaget. Försök igen."
+  },
+  "errMoved": {
+    "message": "Formuläret ändrades medan det fylldes i, så inget skrevs in."
+  },
+  "errCancelled": {
+    "message": "Avbrutet i LordOS."
+  },
+  "errNoForm": {
+    "message": "Det finns inget att fylla i på den här sidan."
+  },
+  "confirmFill": {
+    "message": "Fylla i den här inloggningen på $1?"
+  },
+  "fill": {
+    "message": "Fyll i"
+  },
+  "confirmOutside": {
+    "message": "Slutför genom att trycka på LordOS-knappen i webbläsarens verktygsfält."
+  },
+  "sendsTo": {
+    "message": "Det här formuläret skulle skicka ditt lösenord till: $1. LordOS fyller inte i det."
+  },
+  "sendsUnknown": {
+    "message": "Det går inte att avgöra vart det här formuläret skickar ditt lösenord. LordOS fyller inte i det."
+  },
+  "saveMore": {
+    "message": "Spara…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "Ett annat konto…"
+  },
+  "lookIn": {
+    "message": "Sök i Lösenord…"
+  },
+  "lordosAsks": {
+    "message": "Du väljer det i LordOS-fönstret."
+  },
+  "notTold": {
+    "message": "Den här webbläsaren får inte veta om du har ett konto här förrän du tillåter det."
+  },
+  "fillCode": {
+    "message": "Fyll i 2FA-koden"
+  },
+  "lock": {
+    "message": "Lås"
+  },
+  "answerThere": {
+    "message": "Svara i LordOS-fönstret."
+  },
+  "chooseThere": {
+    "message": "LordOS frågar vad du vill göra med det."
+  },
+  "pairFirst": {
+    "message": "Den här webbläsaren är inte kopplad ännu. Det görs en gång, med en kod som LordOS visar."
+  },
+  "pairButton": {
+    "message": "Koppla den här webbläsaren…"
+  },
+  "goOn": {
+    "message": "Fortsätt…"
+  },
+  "copyUser": {
+    "message": "Kopiera användarnamn"
+  },
+  "copyPassword": {
+    "message": "Kopiera lösenord"
+  },
+  "seeCode": {
+    "message": "Visa kod"
+  },
+  "copied": {
+    "message": "Kopierat."
+  },
+  "copy": {
+    "message": "Kopiera"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "För många förfrågningar på kort tid. Försök igen om några minuter."
+  },
+  "pairTitle": {
+    "message": "Koppla den här webbläsaren till LordOS"
+  },
+  "pairBody": {
+    "message": "LordOS visar en sexsiffrig kod i sitt eget fönster. Skriv den här."
+  },
+  "pairType": {
+    "message": "Skriv den sexsiffriga koden som LordOS-fönstret visar."
+  },
+  "pairCode": {
+    "message": "Sexsiffrig kod"
+  },
+  "pairWrong": {
+    "message": "Det är inte rätt kod. Titta på den igen i LordOS-fönstret."
+  },
+  "pairOver": {
+    "message": "Den koden gäller inte längre. Be om en ny."
+  },
+  "pairDone": {
+    "message": "Klart. LordOS frågar dig första gången på varje webbplats. Du kan stänga den här fliken."
+  },
+  "pairOnce": {
+    "message": "Det görs en gång i varje profil i webbläsaren."
+  }
+}

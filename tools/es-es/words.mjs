@@ -5,6 +5,7 @@
 // written accent ("volvé" → "vuelve", "apagala" → "apágala"). RIOPLATENSE: words Spain says differently.
 // STANDARD: words that end like a vos form but are the same in Spain (está, más, futures, nationalities…).
 export const VOSEO = {
+  'vinculás': 'vinculas', 'mandás': 'mandas', 'completalo': 'complétalo',
   'elegí': 'elige', 'podés': 'puedes', 'escribí': 'escribe', 'probá': 'prueba', 'volvé': 'vuelve', 'usá': 'usa',
   'revisá': 'revisa', 'agregá': 'añade', 'arrastrá': 'arrastra', 'hacé': 'haz', 'escribís': 'escribes', 'ejecutá': 'ejecuta',
   'soltá': 'suelta', 'usás': 'usas', 'abrí': 'abre', 'instalá': 'instala', 'iniciá': 'inicia', 'guardá': 'guarda',
@@ -12,7 +13,7 @@ export const VOSEO = {
   'reiniciá': 'reinicia', 'querés': 'quieres', 'tenés': 'tienes', 'apagá': 'apaga', 'buscá': 'busca', 'activá': 'activa',
   'tocá': 'toca', 'conectá': 'conecta', 'pegá': 'pega', 'esperá': 'espera', 'desactivá': 'desactiva', 'ingresá': 'introduce',
   'presioná': 'pulsa', 'iniciás': 'inicias', 'confiá': 'confía', 'volvés': 'vuelves', 'pedís': 'pides', 'leé': 'lee',
-  'activás': 'activas', 'desactivás': 'desactivas', 'apretá': 'pulsa', 'enchufá': 'enchufa', 'cerrá': 'cierra', 'dejá': 'deja', 'cambiá': 'cambia',
+  'activás': 'activas', 'desactivás': 'desactivas', 'apretá': 'pulsa', 'enchufá': 'enchufa', 'desenchufá': 'desenchufa', 'quedás': 'quedas', 'conectalo': 'conéctalo', 'ponésela': 'pónsela', 'editá': 'edita', 'prendas': 'enciendas', 'cerrá': 'cierra', 'dejá': 'deja', 'cambiá': 'cambia',
   'borrá': 'borra', 'seleccioná': 'selecciona', 'tocás': 'tocas', 'mantené': 'mantén', 'perdés': 'pierdes', 'copiás': 'copias',
   'sabés': 'sabes', 'conectás': 'conectas', 'pedí': 'pide', 'quitá': 'quita', 'seguí': 'sigue', 'mirá': 'mira',
   'suspendé': 'suspende', 'empezá': 'empieza', 'confiás': 'confías', 'enviás': 'envías', 'decí': 'di', 'actualizá': 'actualiza',

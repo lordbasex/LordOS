@@ -93,6 +93,7 @@
   "hands.res.error": "Eroare",
   "hands.ap.asked": "A necesitat aprobare",
   "hands.ap.yes": "Aprobat de dvs.",
+  "hands.ap.app": "Aplicație permisă de tine",
   "hands.ap.no": "Neaprobat",
   "hands.ap.timeout": "Niciun răspuns la timp",
   "hands.ap.stopped": "Oprit în timpul așteptării",

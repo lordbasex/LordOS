@@ -91,6 +91,7 @@ int main(void) {
     CHECK(has(argv, "--no-talk-name=org.freedesktop.Flatpak") && has(argv, "--no-talk-name=org.freedesktop.systemd1"));
     CHECK(has(argv, "--no-talk-name=org.freedesktop.secrets") && has(argv, "--talk-name=org.freedesktop.Notifications"));
     CHECK(has(argv, "--nofilesystem=~/.config/lordos") && has(argv, "--nofilesystem=~/.config/autostart"));
+    CHECK(has(argv, "--nofilesystem=xdg-run/lordos-adb"));
     CHECK(!has(argv, "--unshare=network") && !has(argv, "--nosocket=x11"));
     /* restrictions */
     r.restricted = FW_R_NO_NETWORK | FW_R_NO_USB | FW_R_NO_BLUETOOTH | FW_R_NO_FILES;

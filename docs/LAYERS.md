@@ -47,7 +47,8 @@ in it, so an empty part of a layer lets the click through to whatever is below.
 | `tooltip` | 80 | tooltips (the Dock's and the Classic taskbar's names) |
 | `drag` | 90 | drag images, the Dock's «poof» |
 | `notification` | 95 | notification banners, the clipboard toast, the remote desktop badge, the displays' Identify numbers (0.8.5, they never take clicks), the privacy pill in each display's corner (always with a community theme). Since 0.8.9.6.2 above `tooltip` and `drag`: no layer a theme draws in covers them |
-| `system` | 100 | permission prompts, the keyring password prompt, the administrator password prompt, Bluetooth pairing, «Keep this display?», the file chooser |
+| `system` | 100 | permission prompts, Passwords' questions for a browser (`PASSWORDS-BROWSER.md`), the keyring password prompt, the administrator password prompt, Bluetooth pairing, «Keep this display?», the file chooser |
+| `agent` | 105 | what says that an AI agent is at work; and two cards of Passwords for a browser (the six digits, and who asks to open it), which must leave the keyboard to the window below |
 | `input` | 110 | the input method's candidate window, the on-screen keyboard (`ON-SCREEN-KEYBOARD.md`) |
 | `capture` | 120 | Screenshots' area selection (❖⇧4, `wm.setFullscreen(id, true, { capture: true })`): a still of the whole screen, so it covers every other layer and takes the pointer even with a sheet, menu, prompt or Live Speech open. A press on it is `keepFocus`: what was open under the still stays as it was |
 

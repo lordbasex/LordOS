@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "Kata Laluan LordOS"
+  },
+  "description": {
+    "message": "Mengisi dan menyimpan kata laluan web anda dengan Kata Laluan, pengurus kata laluan LordOS. Memerlukan LordOS."
+  },
+  "openMenu": {
+    "message": "Isi daripada Kata Laluan"
+  },
+  "openPasswords": {
+    "message": "Buka Kata Laluan"
+  },
+  "loading": {
+    "message": "Mencari dalam Kata Laluan…"
+  },
+  "locked": {
+    "message": "Kata Laluan dikunci."
+  },
+  "unlock": {
+    "message": "Buka kunci…"
+  },
+  "unlocking": {
+    "message": "Buka bilik kebal dalam tetingkap Kata Laluan LordOS. Halaman ini tidak sekali-kali melihat kata laluan atau kunci keselamatan anda."
+  },
+  "insecure": {
+    "message": "Disimpan untuk https sahaja"
+  },
+  "plainPage": {
+    "message": "Halaman ini tidak disulitkan: sesiapa sahaja dalam rangkaian boleh membaca apa yang anda hantar. LordOS tidak mengisinya."
+  },
+  "foreign": {
+    "message": "Borang ini daripada $1, di dalam halaman laman lain. Untuk mengisinya, gunakan butang LordOS dalam bar alat pelayar."
+  },
+  "insidePage": {
+    "message": "Di dalam halaman ini: $1"
+  },
+  "insideOther": {
+    "message": "Borang ini milik $1, di dalam halaman laman lain. Isi hanya jika anda memang menjangkakannya di situ."
+  },
+  "cancel": {
+    "message": "Batal"
+  },
+  "back": {
+    "message": "Kembali"
+  },
+  "close": {
+    "message": "Tutup"
+  },
+  "suggest": {
+    "message": "Cadangkan kata laluan yang kuat"
+  },
+  "suggestSub": {
+    "message": "Kata Laluan menjananya dan menawarkan untuk menyimpannya"
+  },
+  "suggested": {
+    "message": "Kata laluan baharu untuk laman ini:"
+  },
+  "usePassword": {
+    "message": "Guna Kata Laluan Ini"
+  },
+  "askSave": {
+    "message": "Simpan atau kemas kini akaun ini?"
+  },
+  "noUser": {
+    "message": "Tiada nama pengguna"
+  },
+  "save": {
+    "message": "Simpan"
+  },
+  "never": {
+    "message": "Jangan Sekali-kali di Sini"
+  },
+  "notNow": {
+    "message": "Bukan Sekarang"
+  },
+  "noPage": {
+    "message": "Halaman ini tidak boleh diisi."
+  },
+  "noForm": {
+    "message": "Tiada borang log masuk yang kelihatan pada halaman ini."
+  },
+  "errUnavailable": {
+    "message": "LordOS tidak memberi respons. Sambungan pelayar ini hanya berfungsi dalam sesi LordOS."
+  },
+  "errNone": {
+    "message": "Anda belum mempunyai bilik kebal. Buka Kata Laluan untuk menciptanya."
+  },
+  "errOff": {
+    "message": "LordOS mematikan pelayar ini selepas anda menolak tiga kali berturut-turut. Anda boleh menghidupkannya semula dalam Kata Laluan."
+  },
+  "errDenied": {
+    "message": "LordOS tidak membenarkannya untuk halaman ini."
+  },
+  "errBusy": {
+    "message": "Kata Laluan sedang sibuk. Cuba lagi."
+  },
+  "errMoved": {
+    "message": "Borang berubah semasa ia sedang diisi, jadi tiada apa-apa ditaip."
+  },
+  "errCancelled": {
+    "message": "Dibatalkan dalam LordOS."
+  },
+  "errNoForm": {
+    "message": "Tiada apa-apa untuk diisi pada halaman ini."
+  },
+  "confirmFill": {
+    "message": "Isi maklumat log masuk ini di $1?"
+  },
+  "fill": {
+    "message": "Isi"
+  },
+  "confirmOutside": {
+    "message": "Untuk selesai, tekan butang LordOS dalam bar alat pelayar."
+  },
+  "sendsTo": {
+    "message": "Borang ini akan menghantar kata laluan anda ke: $1. LordOS tidak mengisinya."
+  },
+  "sendsUnknown": {
+    "message": "Tidak dapat dipastikan ke mana borang ini menghantar kata laluan anda. LordOS tidak mengisinya."
+  },
+  "saveMore": {
+    "message": "Simpan…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "Akaun lain…"
+  },
+  "lookIn": {
+    "message": "Cari dalam Kata Laluan…"
+  },
+  "lordosAsks": {
+    "message": "Anda memilihnya dalam tetingkap LordOS."
+  },
+  "notTold": {
+    "message": "Pelayar ini tidak diberitahu sama ada anda mempunyai akaun di sini sehingga anda membenarkannya."
+  },
+  "fillCode": {
+    "message": "Isi kod 2FA"
+  },
+  "lock": {
+    "message": "Kunci"
+  },
+  "answerThere": {
+    "message": "Jawab dalam tetingkap LordOS."
+  },
+  "chooseThere": {
+    "message": "LordOS bertanya apa yang perlu dilakukan dengannya."
+  },
+  "pairFirst": {
+    "message": "Pelayar ini belum dihubungkan. Ia dilakukan sekali sahaja, dengan kod yang dipaparkan oleh LordOS."
+  },
+  "pairButton": {
+    "message": "Hubungkan Pelayar Ini…"
+  },
+  "goOn": {
+    "message": "Teruskan…"
+  },
+  "copyUser": {
+    "message": "Salin Nama Pengguna"
+  },
+  "copyPassword": {
+    "message": "Salin Kata Laluan"
+  },
+  "seeCode": {
+    "message": "Lihat Kod"
+  },
+  "copied": {
+    "message": "Disalin."
+  },
+  "copy": {
+    "message": "Salin"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "Terlalu banyak permintaan dalam masa yang singkat. Cuba lagi dalam beberapa minit."
+  },
+  "pairTitle": {
+    "message": "Hubungkan pelayar ini dengan LordOS"
+  },
+  "pairBody": {
+    "message": "LordOS akan memaparkan kod enam angka dalam tetingkapnya sendiri. Taip kod itu di sini."
+  },
+  "pairType": {
+    "message": "Taip kod enam angka yang dipaparkan dalam tetingkap LordOS."
+  },
+  "pairCode": {
+    "message": "Kod enam angka"
+  },
+  "pairWrong": {
+    "message": "Itu bukan kodnya. Lihat semula dalam tetingkap LordOS."
+  },
+  "pairOver": {
+    "message": "Kod itu tidak lagi sah. Minta kod lain."
+  },
+  "pairDone": {
+    "message": "Selesai. LordOS akan bertanya kepada anda pada kali pertama di setiap laman. Anda boleh menutup tab ini."
+  },
+  "pairOnce": {
+    "message": "Ia dilakukan sekali sahaja dalam setiap profil pelayar."
+  }
+}

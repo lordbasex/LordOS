@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "LordOS Jelszavak"
+  },
+  "description": {
+    "message": "Kitölti és menti a webes jelszavaidat a Jelszavakkal, a LordOS jelszókezelőjével. LordOS szükséges hozzá."
+  },
+  "openMenu": {
+    "message": "Kitöltés a Jelszavakból"
+  },
+  "openPasswords": {
+    "message": "Jelszavak megnyitása"
+  },
+  "loading": {
+    "message": "Keresés a Jelszavakban…"
+  },
+  "locked": {
+    "message": "A Jelszavak zárolva van."
+  },
+  "unlock": {
+    "message": "Feloldás…"
+  },
+  "unlocking": {
+    "message": "Nyisd meg a széfet a LordOS Jelszavak ablakában. Ez az oldal soha nem látja a jelszavadat és a biztonsági kulcsodat."
+  },
+  "insecure": {
+    "message": "Csak https-hez mentve"
+  },
+  "plainPage": {
+    "message": "Ez az oldal nincs titkosítva: a hálózaton bárki elolvashatja, amit küldesz. A LordOS nem tölti ki."
+  },
+  "foreign": {
+    "message": "Ez az űrlap innen származik: $1, és egy másik webhely oldalán belül van. A kitöltéséhez használd a LordOS gombot a böngésző eszköztárán."
+  },
+  "insidePage": {
+    "message": "Ezen az oldalon belül: $1"
+  },
+  "insideOther": {
+    "message": "Az űrlap ehhez tartozik: $1, és egy másik webhely oldalán belül van. Csak akkor töltsd ki, ha számítottál rá, hogy ott lesz."
+  },
+  "cancel": {
+    "message": "Mégse"
+  },
+  "back": {
+    "message": "Vissza"
+  },
+  "close": {
+    "message": "Bezárás"
+  },
+  "suggest": {
+    "message": "Erős jelszó javaslása"
+  },
+  "suggestSub": {
+    "message": "A Jelszavak létrehozza, és felajánlja a mentését"
+  },
+  "suggested": {
+    "message": "Új jelszó ehhez a webhelyhez:"
+  },
+  "usePassword": {
+    "message": "Jelszó használata"
+  },
+  "askSave": {
+    "message": "Mented vagy frissíted ezt a fiókot?"
+  },
+  "noUser": {
+    "message": "Nincs felhasználónév"
+  },
+  "save": {
+    "message": "Mentés"
+  },
+  "never": {
+    "message": "Itt soha"
+  },
+  "notNow": {
+    "message": "Most nem"
+  },
+  "noPage": {
+    "message": "Ez az oldal nem tölthető ki."
+  },
+  "noForm": {
+    "message": "Ezen az oldalon nem látható bejelentkezési űrlap."
+  },
+  "errUnavailable": {
+    "message": "A LordOS nem válaszol. Ez a bővítmény csak LordOS-munkamenetben működik."
+  },
+  "errNone": {
+    "message": "Még nincs széfed. A létrehozásához nyisd meg a Jelszavakat."
+  },
+  "errOff": {
+    "message": "A LordOS kikapcsolta ezt a böngészőt, mert egymás után háromszor nemet mondtál. A Jelszavakban újra bekapcsolhatod."
+  },
+  "errDenied": {
+    "message": "A LordOS ezen az oldalon nem engedélyezte."
+  },
+  "errBusy": {
+    "message": "A Jelszavak foglalt. Próbáld újra."
+  },
+  "errMoved": {
+    "message": "Az űrlap kitöltés közben megváltozott, ezért semmi sem lett beírva."
+  },
+  "errCancelled": {
+    "message": "Megszakítva a LordOS-ben."
+  },
+  "errNoForm": {
+    "message": "Ezen az oldalon nincs mit kitölteni."
+  },
+  "confirmFill": {
+    "message": "Kitöltöd ezt a bejelentkezést itt: $1?"
+  },
+  "fill": {
+    "message": "Kitöltés"
+  },
+  "confirmOutside": {
+    "message": "A befejezéshez nyomd meg a LordOS gombot a böngésző eszköztárán."
+  },
+  "sendsTo": {
+    "message": "Ez az űrlap ide küldené a jelszavad: $1. A LordOS nem tölti ki."
+  },
+  "sendsUnknown": {
+    "message": "Nem állapítható meg, hová küldi ez az űrlap a jelszavad. A LordOS nem tölti ki."
+  },
+  "saveMore": {
+    "message": "Mentés…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "Másik fiók…"
+  },
+  "lookIn": {
+    "message": "Keresés a Jelszavakban…"
+  },
+  "lordosAsks": {
+    "message": "A LordOS ablakában választod ki."
+  },
+  "notTold": {
+    "message": "Ez a böngésző nem tudja meg, hogy van-e itt fiókod, amíg te nem engeded."
+  },
+  "fillCode": {
+    "message": "2FA-kód kitöltése"
+  },
+  "lock": {
+    "message": "Zárolás"
+  },
+  "answerThere": {
+    "message": "Válaszolj a LordOS ablakában."
+  },
+  "chooseThere": {
+    "message": "A LordOS megkérdezi, mi legyen vele."
+  },
+  "pairFirst": {
+    "message": "Ez a böngésző még nincs összekapcsolva. Ezt csak egyszer kell elvégezni, a LordOS által megjelenített kóddal."
+  },
+  "pairButton": {
+    "message": "Böngésző összekapcsolása…"
+  },
+  "goOn": {
+    "message": "Folytatás…"
+  },
+  "copyUser": {
+    "message": "Felhasználónév másolása"
+  },
+  "copyPassword": {
+    "message": "Jelszó másolása"
+  },
+  "seeCode": {
+    "message": "Kód megtekintése"
+  },
+  "copied": {
+    "message": "Másolva."
+  },
+  "copy": {
+    "message": "Másolás"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "Túl sok kérés rövid idő alatt. Próbáld újra néhány perc múlva."
+  },
+  "pairTitle": {
+    "message": "A böngésző összekapcsolása a LordOS-szel"
+  },
+  "pairBody": {
+    "message": "A LordOS egy hatjegyű kódot jelenít meg a saját ablakában. Írd be ide."
+  },
+  "pairType": {
+    "message": "Írd be a LordOS ablakában látható hatjegyű kódot."
+  },
+  "pairCode": {
+    "message": "Hatjegyű kód"
+  },
+  "pairWrong": {
+    "message": "Nem ez a kód. Nézd meg újra a LordOS ablakában."
+  },
+  "pairOver": {
+    "message": "Ez a kód már nem érvényes. Kérj egy másikat."
+  },
+  "pairDone": {
+    "message": "Kész. A LordOS minden webhelyen az első alkalommal megkérdez. Ezt a lapot bezárhatod."
+  },
+  "pairOnce": {
+    "message": "Ezt a böngésző minden profiljában egyszer kell elvégezni."
+  }
+}

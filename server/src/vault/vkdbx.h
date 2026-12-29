@@ -66,6 +66,12 @@ void vp_good(Vault *v);                                    /* an .lvault in a pl
 void kd_place_event(const char *op, const char *state);    /* "place-changed", "place-state" */
 void kd_status(VjB *b, Vault *v);                          /* members of the status, in the vault's object */
 
+/* webfill.c: what the open vault is sealed with (an .lvault's own key; what a .kdbx opens with, another when its password
+ * changes), and a file of its own in our folder. 0, or -1 */
+int  vp_secret(const Vault *v, uint8_t out[32]);
+int  vp_own_put(const Vault *v, const char *name, const uint8_t *b, size_t n);
+uint8_t *vp_own_get(const Vault *v, const char *name, size_t *n);          /* malloc'd, or NULL */
+
 /* vault.c's */
 void vault_event(const char *ev, int v);
 uint8_t *vault_att_plain(Vault *v, const VAtt *a, size_t *len);

@@ -94,9 +94,11 @@ for (const m of M) {
   await choose(name);
   check(`the menu has it, with its whole name: ${m.name}`, combo().props.accessibilityValue === name && settings.get().recorder.mic === m.name, combo().props.accessibilityValue);
 }
+await choose(es('studio.micVoice'));
+check('Noise Reduction chosen: what it does is said', !!byText(es('recorder.set.noise', { name: es('studio.micVoice') })));
 await choose(es('recorder.set.system', { name: M[3].description }));
+check('and not with another one', !byText(es('recorder.set.noise', { name: es('studio.micVoice') })));
 eq('and back to the system\'s', settings.get().recorder.mic, '');
-check('what Noise Reduction does is said', !!byText(es('recorder.set.noise', { name: es('studio.micVoice') })));
 
 await record();
 eq('the system\'s: no source is asked for', asked.pop(), '');
@@ -121,13 +123,21 @@ await end();
 await choose(M[2].description);
 await sound(state('alsa_input.pci', { without: [M[2].name] }));
 check('unplugged: said, with its name', !!byText(es('recorder.set.missing', { name: M[2].description })));
-eq('unplugged: the menu shows the system\'s', combo().props.accessibilityValue, es('recorder.set.system', { name: M[0].description }));
+eq('unplugged: the menu still shows the chosen one, and that it isn\'t there', combo().props.accessibilityValue, es('sources.gone', { name: M[2].description }));
 await record();
 eq('unplugged: the system\'s records', asked.pop(), '');
 await end();
 eq('unplugged: the choice is kept for when it is back', settings.get().recorder.mic, M[2].name);
 await sound(state('alsa_input.pci'));
 eq('back: it is the one again', combo().props.accessibilityValue, M[2].description);
+// (0.8.10.5) with it unplugged the menu showed the system's as if it were chosen, so choosing it changed nothing and the
+// unplugged one came back by itself later
+await sound(state('alsa_input.pci', { without: [M[2].name] }));
+await choose(es('recorder.set.system', { name: M[0].description }));
+eq('unplugged: the system\'s can be chosen for good', settings.get().recorder, { mic: '', micName: '', format: 'opus' });
+await sound(state('alsa_input.pci'));
+eq('and stays chosen when the other one is back', combo().props.accessibilityValue, es('recorder.set.system', { name: M[0].description }));
+await choose(M[2].description);
 
 await press(byText(es('recorder.set.filesHint')));
 await press(byText('MP3'));

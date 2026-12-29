@@ -9,6 +9,8 @@
  *
  *   ptr X Y             the pointer moves to (X, Y), logical pixels: the remote desktop's injection (main.c)
  *   btn B 1|0           button B (0 left, 1 middle, 2 right) pressed or released, the same way
+ *   mouse B 1|0         the same button as this computer's own mouse: a yes that a remote desktop can't give
+ *                       (js_androidstore.h; tests/webpw_hands_e2e.py)
  *   wheel N             N wheel steps (+ up)
  *   key C 1|0           key C (an evdev code, 1 to 0x2ff) pressed or released, as the remote desktop types it (main.c's
  *                       remote_key): the window drag modifier's test (tests/moddrag_headless.sh) and the Machines harness
@@ -31,6 +33,8 @@
  *   displays N          the headless frame split into N (1 to 4) displays side by side, as N monitors: one wl_output
  *                       each and lord.screen.displays (one frame is still painted). Full screen on one display and the
  *                       keyboard on another (tests/fskbd_headless.sh)
+ *   droid               "ok OWN PKG": the Android window as an agent's input is judged (wl_hands_droid_win): OWN 1 all its
+ *                       layers are PKG's, -1 another app's is among them, 0 not known (tests/droidlayers_headless.sh)
  *   painted             "ok N": the pixels of the UI repainted (its damage, summed over every frame) since the last
  *                       time it was asked. A fullscreen window's subsurface repaints its own box, not the window's
  *                       place (tests/fsub_headless.sh, GitHub #232)
@@ -61,6 +65,7 @@ typedef struct {
     void (*where)(int *x, int *y);                               /* where the person's pointer image is */
     int  (*displays)(int n);                                     /* 0 when the frame was split into n displays */
     int  (*theme)(const char *bundle);                           /* 0 when the switch to that bundle was asked for */
+    int  (*droid)(char *pkg, int n);                             /* the first Android window's `own` and package; -9: none */
 } TestHooks;
 
 int  testhooks_start(const TestHooks *h);   /* after dropping privileges; 0 when the socket listens */

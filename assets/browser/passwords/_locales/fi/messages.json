@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "LordOS Salasanat"
+  },
+  "description": {
+    "message": "Täyttää ja tallentaa verkkosalasanasi LordOS:n salasanojen hallintaohjelmalla, Salasanoilla. Vaatii LordOS:n."
+  },
+  "openMenu": {
+    "message": "Täytä Salasanoista"
+  },
+  "openPasswords": {
+    "message": "Avaa Salasanat"
+  },
+  "loading": {
+    "message": "Etsitään Salasanoista…"
+  },
+  "locked": {
+    "message": "Salasanat on lukittu."
+  },
+  "unlock": {
+    "message": "Avaa lukitus…"
+  },
+  "unlocking": {
+    "message": "Avaa holvi LordOS:n Salasanat-ikkunassa. Tämä sivu ei koskaan näe salasanaasi eikä suojausavaintasi."
+  },
+  "insecure": {
+    "message": "Tallennettu vain https-yhteydelle"
+  },
+  "plainPage": {
+    "message": "Tätä sivua ei ole salattu: kuka tahansa verkossa voi lukea, mitä lähetät. LordOS ei täytä sitä."
+  },
+  "foreign": {
+    "message": "Tämä lomake on osoitteesta $1, toisen sivuston sivun sisällä. Täytä se selaimen työkalupalkin LordOS-painikkeella."
+  },
+  "insidePage": {
+    "message": "Tämän sivun sisällä: $1"
+  },
+  "insideOther": {
+    "message": "Lomake kuuluu osoitteelle $1 ja on toisen sivuston sivun sisällä. Täytä se vain, jos odotit näkeväsi sen siellä."
+  },
+  "cancel": {
+    "message": "Peruuta"
+  },
+  "back": {
+    "message": "Takaisin"
+  },
+  "close": {
+    "message": "Sulje"
+  },
+  "suggest": {
+    "message": "Ehdota vahvaa salasanaa"
+  },
+  "suggestSub": {
+    "message": "Salasanat luo sen ja tarjoutuu tallentamaan sen"
+  },
+  "suggested": {
+    "message": "Uusi salasana tälle sivustolle:"
+  },
+  "usePassword": {
+    "message": "Käytä tätä salasanaa"
+  },
+  "askSave": {
+    "message": "Tallennetaanko tai päivitetäänkö tämä tili?"
+  },
+  "noUser": {
+    "message": "Ei käyttäjänimeä"
+  },
+  "save": {
+    "message": "Tallenna"
+  },
+  "never": {
+    "message": "Ei koskaan täällä"
+  },
+  "notNow": {
+    "message": "Ei nyt"
+  },
+  "noPage": {
+    "message": "Tätä sivua ei voi täyttää."
+  },
+  "noForm": {
+    "message": "Tällä sivulla ei ole näkyvissä kirjautumislomaketta."
+  },
+  "errUnavailable": {
+    "message": "LordOS ei vastaa. Tämä laajennus toimii vain LordOS-istunnossa."
+  },
+  "errNone": {
+    "message": "Sinulla ei ole vielä holvia. Luo se avaamalla Salasanat."
+  },
+  "errOff": {
+    "message": "LordOS poisti tämän selaimen käytöstä, koska vastasit ei kolme kertaa peräkkäin. Voit ottaa sen taas käyttöön Salasanoissa."
+  },
+  "errDenied": {
+    "message": "LordOS ei sallinut sitä tällä sivulla."
+  },
+  "errBusy": {
+    "message": "Salasanat on varattu. Yritä uudelleen."
+  },
+  "errMoved": {
+    "message": "Lomake muuttui täyttämisen aikana, joten mitään ei kirjoitettu."
+  },
+  "errCancelled": {
+    "message": "Peruutettu LordOS:ssä."
+  },
+  "errNoForm": {
+    "message": "Tällä sivulla ei ole mitään täytettävää."
+  },
+  "confirmFill": {
+    "message": "Täytetäänkö nämä kirjautumistiedot sivustolla $1?"
+  },
+  "fill": {
+    "message": "Täytä"
+  },
+  "confirmOutside": {
+    "message": "Viimeistele painamalla LordOS-painiketta selaimen työkalupalkissa."
+  },
+  "sendsTo": {
+    "message": "Tämä lomake lähettäisi salasanasi osoitteeseen: $1. LordOS ei täytä sitä."
+  },
+  "sendsUnknown": {
+    "message": "Ei ole mahdollista tietää, minne tämä lomake lähettää salasanasi. LordOS ei täytä sitä."
+  },
+  "saveMore": {
+    "message": "Tallenna…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "Toinen tili…"
+  },
+  "lookIn": {
+    "message": "Etsi Salasanoista…"
+  },
+  "lordosAsks": {
+    "message": "Valitset sen LordOS-ikkunassa."
+  },
+  "notTold": {
+    "message": "Tälle selaimelle ei kerrota, onko sinulla tili täällä, ennen kuin annat siihen luvan."
+  },
+  "fillCode": {
+    "message": "Täytä 2FA-koodi"
+  },
+  "lock": {
+    "message": "Lukitse"
+  },
+  "answerThere": {
+    "message": "Vastaa LordOS-ikkunassa."
+  },
+  "chooseThere": {
+    "message": "LordOS kysyy, mitä sille tehdään."
+  },
+  "pairFirst": {
+    "message": "Tätä selainta ei ole vielä yhdistetty. Se tehdään kerran koodilla, jonka LordOS näyttää."
+  },
+  "pairButton": {
+    "message": "Yhdistä tämä selain…"
+  },
+  "goOn": {
+    "message": "Jatka…"
+  },
+  "copyUser": {
+    "message": "Kopioi käyttäjänimi"
+  },
+  "copyPassword": {
+    "message": "Kopioi salasana"
+  },
+  "seeCode": {
+    "message": "Näytä koodi"
+  },
+  "copied": {
+    "message": "Kopioitu."
+  },
+  "copy": {
+    "message": "Kopioi"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "Liian monta pyyntöä lyhyessä ajassa. Yritä uudelleen muutaman minuutin kuluttua."
+  },
+  "pairTitle": {
+    "message": "Yhdistä tämä selain LordOS:ään"
+  },
+  "pairBody": {
+    "message": "LordOS näyttää kuusinumeroisen koodin omassa ikkunassaan. Kirjoita se tähän."
+  },
+  "pairType": {
+    "message": "Kirjoita kuusinumeroinen koodi, joka näkyy LordOS-ikkunassa."
+  },
+  "pairCode": {
+    "message": "Kuusinumeroinen koodi"
+  },
+  "pairWrong": {
+    "message": "Koodi ei ole oikea. Katso se uudelleen LordOS-ikkunasta."
+  },
+  "pairOver": {
+    "message": "Koodi ei ole enää voimassa. Pyydä uusi."
+  },
+  "pairDone": {
+    "message": "Valmis. LordOS kysyy sinulta ensimmäisellä kerralla kullakin sivustolla. Voit sulkea tämän välilehden."
+  },
+  "pairOnce": {
+    "message": "Tämä tehdään kerran kussakin selaimen profiilissa."
+  }
+}

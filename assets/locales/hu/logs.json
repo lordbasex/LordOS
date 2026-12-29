@@ -90,6 +90,7 @@
   "hands.res.error": "Hiba",
   "hands.ap.asked": "Jóváhagyás kellett",
   "hands.ap.yes": "Ön jóváhagyta",
+  "hands.ap.app": "Általad engedélyezett alkalmazás",
   "hands.ap.no": "Nincs jóváhagyva",
   "hands.ap.timeout": "Nem érkezett válasz időben",
   "hands.ap.stopped": "Várakozás közben leállítva",

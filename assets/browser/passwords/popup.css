@@ -23,7 +23,16 @@ small { font-size: 12px; color: var(--dim); }
 .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 6px 8px; }
 .act { padding: 6px 12px; border-radius: 7px; background: var(--control); }
 .main { background: var(--accent); color: #fff; }
+.tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 8px 8px; } .tools .act { flex: 1; text-align: center; background: var(--control); }
+.code { display: flex; align-items: center; gap: 10px; padding: 8px 10px; } .code b { flex: 1; font: 600 22px/1.2 ui-monospace, monospace; direction: ltr; }
 .card { margin: 4px 0 8px; padding: 2px 0; border: 1px solid var(--line); border-radius: 10px; }
-footer { border-top: 1px solid var(--line); padding: 6px 8px; }
-footer button { width: 100%; padding: 8px; border-radius: 8px; }
+footer { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding: 6px 8px; }
+footer:empty { display: none; }
+footer button { padding: 8px; border-radius: 8px; }
 footer button:hover { background: var(--hover); }
+/* pair.html: the same, in a page of its own */
+body.wide { width: auto; min-height: 100vh; }
+.wide main { max-width: 480px; margin: 12vh auto 0; padding: 24px; font-size: 15px; }
+.wide h1 { margin: 20px 8px 8px; font-size: 26px; } .wide form { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 8px; }
+.wide input { width: 9.5em; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--side); color: inherit; font: 600 24px/1.2 ui-monospace, monospace; letter-spacing: .3em; }
+.wide input:focus { outline: 2px solid var(--accent); } .wide .act { padding: 10px 18px; font-size: 15px; } [hidden] { display: none !important; }

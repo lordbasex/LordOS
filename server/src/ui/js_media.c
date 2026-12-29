@@ -20,6 +20,7 @@
 #include "../secret/secuse.h"
 #include "../media/media_int.h"
 #include "../media/mstudio.h"
+#include "../media/mdroidcam.h"
 #include "ui.h"
 #include "../media/proto.h"
 #include "../gpu/gpu.h"
@@ -30,6 +31,7 @@
 #include "../upscale/upsproto.h"
 #include "../sec/json.h"
 #include "../sec/perms.h"
+#include "../sound/snd.h"
 #include "../sec/restrict.h"
 #include "../fw/rules.h"
 #include "../hands/hands.h"
@@ -349,7 +351,7 @@ static JSValue f_close(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     MediaSrc *s = argc ? media_src_get(arg_id(c, argv[0])) : NULL;
     /* LordOS Studio's loopback writer belongs to the session (media/mstudio.c): the popover lets go of its preview
      * with lord.studio.endPreview() instead */
-    if (s && !mstudio_is_hub(s->id)) media_src_close(s);
+    if (s && !mstudio_is_hub(s->id) && !mdroidcam_is_writer(s->id)) media_src_close(s);
     return JS_UNDEFINED;
 }
 
@@ -1006,7 +1008,7 @@ static JSValue f_screen_record(JSContext *c, JSValueConst t, int argc, JSValueCo
     char src[256], appname[64];
     opt_str(c, o, "source", src, sizeof src);
     opt_str(c, o, "appName", appname, sizeof appname);
-    if (mic) s->mic = maudio_open(1, appname[0] ? appname : app, "Screen recording", src, &ring);
+    if (mic) s->mic = maudio_open(1, appname[0] ? appname : app, "Screen recording", snd_mic_source(src), &ring);
     int hw = opt_int(c, o, "hw", 1, 0, 1), render = hw ? media_render_fd() : -1;
     char params[160];
     snprintf(params, sizeof params, "width=%d\nheight=%d\nfps=%d\nhw=%d\nhwaccel=%s\n", cw, chh,
@@ -1028,7 +1030,7 @@ out:
     return ret;
 }
 
-/* audioRecord(app, salida.wav, { source }) → id */
+/* audioRecord(app, output.wav, { source, appName }) → id; source as in cameraRecord */
 static JSValue f_audio_record(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     const char *app = argc > 1 ? arg_app(c, argv[0]) : NULL;
@@ -1044,7 +1046,7 @@ static JSValue f_audio_record(JSContext *c, JSValueConst t, int argc, JSValueCon
     opt_str(c, o, "source", src, sizeof src);
     opt_str(c, o, "appName", appname, sizeof appname);
     int ring = -1;
-    s->mic = maudio_open(1, appname[0] ? appname : app, "Recording", src, &ring);
+    s->mic = maudio_open(1, appname[0] ? appname : app, "Recording", snd_mic_source(src), &ring);
     if (!s->mic) { close(fd); media_src_close(s); ret = js_throw_code(c, "rec.noMicrophone", NULL); goto out; }
     int fds[2] = { fd, ring };
     s->sock = media_spawn(MK_AUDIOREC, "", fds, 2, &s->pid);
@@ -1148,7 +1150,9 @@ static JSValue f_photo(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     return JS_NewBool(c, r == 0);
 }
 
-/* cameraRecord(id, output.mp4 | null, { mic, mirror, appName }) → true; null stops it ("video" arrives) */
+/* cameraRecord(id, output.mp4 | null, { mic, mirror, source, appName }) → true; null stops it ("video" arrives). source:
+ * the microphone by its name in lord.sound's state (snd_mic_source: one that is there now, never a monitor, else the
+ * system's); it doesn't change who may record: the permission and the restriction below are the same */
 static JSValue f_camera_record(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     MediaSrc *s = argc >= 2 ? media_src_get(arg_id(c, argv[0])) : NULL;
@@ -1169,10 +1173,11 @@ static JSValue f_camera_record(JSContext *c, JSValueConst t, int argc, JSValueCo
     if (fd < 0) { tmp[0] = 0; return path_error(c, fd); }
     int ring = -1;
     if (mic) {
-        char appname[64];
+        char src[256], appname[64];
+        opt_str(c, o, "source", src, sizeof src);
         opt_str(c, o, "appName", appname, sizeof appname);
         maudio_close(s->mic);
-        s->mic = maudio_open(1, appname[0] ? appname : s->app, "Camera video", "", &ring);
+        s->mic = maudio_open(1, appname[0] ? appname : s->app, "Camera video", snd_mic_source(src), &ring);
     }
     int64_t v[6] = { opt_int(c, o, "mirror", 0, 0, 1), 0, 0, 0, 0, 0 };
     int fds[2] = { fd, ring };
@@ -1268,6 +1273,7 @@ static const JSCFunctionListEntry media_funcs[] = {
  * revoked); recordings that use the microphone or the screen are finished properly (the file is
  * kept up to the moment of the restriction). Sources of isolated apps (bk) are the broker's. */
 static void media_restricted(uint32_t added) {
+    if (added & FW_R_NO_MIC) snd_meter(0xffffffffu);        /* a level being shown listens too */
     for (int i = 0; i < MEDIA_MAX_SRC; i++) {
         MediaSrc *s = media_src_at(i);
         if (!s || s->bk) continue;

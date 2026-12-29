@@ -12,6 +12,7 @@
 #include "../sec/pwguard.h"
 #include "../sec/memguard.h"
 #include "../media/mstudio.h"
+#include "../media/mdroidcam.h"
 #include "camuse.h"
 #include "ppd.h"
 #include "sysbus.h"
@@ -113,6 +114,7 @@ void hw_start(const DisplayHost *h, int with_bus) {
     fpspawn_try();
     pwguard_on_use(hw_emit);                       /* the capture indicator: what Linux apps capture (sdk/capturestatus.jsx) */
     mstudio_on_use(hw_emit);                       /* the same, for the apps reading LordOS Studio's camera (media/mstudio.c) */
+    mdroidcam_on_change(hw_emit);                  /* and for Android's apps (media/mdroidcam.c, docs/ANDROID-CAMERA.md) */
     camuse_start(hw_emit);                         /* and for what opens a camera itself: a web app's web process (camuse.h) */
     if (with_bus && alsacap_start()) fprintf(stderr, "hw: no inotify (a program that opens the sound card itself isn't shown in the capture indicator)\n");
     if (with_bus && pwguard_start()) fprintf(stderr, "hw: PipeWire not reachable yet (the microphone and camera restrictions of Linux apps apply once it is)\n");

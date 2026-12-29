@@ -447,6 +447,13 @@ Scheduled backups of the home folder to an external disk or a folder. The
 engine is our own code (no rsync) and runs **as the user**, inside `lord-server`: backing up the
 home folder needs no root, so no new action was added to `admin.c`.
 
+**Several jobs (in development for 0.8.10.6, in no release yet; [BACKUP-JOBS.md](BACKUP-JOBS.md) section 16).** A job says what is
+copied: the whole home, or folders and files in it. It has up to 8 destinations, each a disk or a folder of one, with everything of the job
+or only what is marked, its own schedule (every day and every week can have a time), its own encryption and its own state. What was set up
+before is the first job, in the same folder, and nothing is copied again. What follows is of each destination, unless it says otherwise.
+
+The pictures are of 0.8.10.4, before the jobs.
+
 | | |
 |---|---|
 | ![settings](backup-settings.png) | ![progress](backup-progress.png) |
@@ -460,7 +467,7 @@ home folder needs no root, so no new action was added to `admin.c`.
 ### On-disk layout
 
 ```
-<destination>/LordOS-Backups/<host>-<user>/
+<destination>/LordOS-Backups/<host>-<user>/            the first job; each other one in <host>-<user>~<job id>/, with a job.json
 ├── 2026-10-17-235656/        a snapshot: the whole home folder, as it was
 ├── 2026-10-18-001432/        what did not change is a hard link to the previous one
 ├── .inprogress-<stamp>/      the run in progress (renamed when it finishes)
@@ -494,7 +501,8 @@ home folder needs no root, so no new action was added to `admin.c`.
 - **Exclusions:** always `.cache`, `.local/share/Trash`, `.local/share/lordos/apps`,
   `.local/share/lordos/trash`, `.thumbnails` and `.local/share/lordos/ime/learned` (the words chosen in the Japanese input
   method, which stay on this computer); the `LordOS-Backups` folder itself when the
-  destination is inside the home folder (by device and inode); and the folders the user adds
+  destination is inside the home folder (by device and inode); the state of the backups (`backup-state.json`); and the folders the
+  user adds in each job
   (validated relative paths: no `..`, leading `/` or control characters).
 
 ### Retention
@@ -514,7 +522,7 @@ machine folder and with validated names (`YYYY-MM-DD-HHMMSS`).
 
 ### Restore
 
-In the **Backups** tab: snapshots by day, the tree of each one (with real sizes), and
+In the **Restore** tab (*Backups* until 0.8.10.5): the job and the destination, its snapshots by day, the tree of each one (with real sizes), and
 **Restore "file"**, **Restore This Folder** or **Restore All** (with confirmation).
 
 - **Nothing is overwritten by accident:** if the current file differs, the backed-up one is saved
@@ -543,6 +551,10 @@ In the **Backups** tab: snapshots by day, the tree of each one (with real sizes)
   thread sets **nice 19** (`setpriority` on its own tid) and **idle I/O** (`ioprio_set`, class 3)
   and blocks all signals. What it copies is dropped from the page cache
   (`posix_fadvise(DONTNEED)`), so it does not evict what the desktop uses.
+- **One thread for every job.** Each time it is free: a restore or a delete, what the person asked for, and then what is due, the one that has
+  waited longest first. A destination that isn't there, is full, locked or fails doesn't hold the others. A disk that stops answering in the
+  middle of a copy does, and the status says so (`now[].silent`). A restore makes the copy that is running step aside; it goes on after,
+  without copying again what it had.
 - **No polling:** the thread sleeps in `pthread_cond_timedwait` until the next backup (newest
   snapshot + interval). The first scheduled backup waits 5 minutes after the session starts;
   after an error, 15; if the disk is missing, it checks again every 5 minutes.
@@ -566,7 +578,14 @@ In the **Backups** tab: snapshots by day, the tree of each one (with real sizes)
 - **Notifications** (`sdk/notify.js`), even with the app closed: when a backup fails; when a "Back
   Up Now" run succeeds; when a restore finishes; and once per session when backups are encrypted
   and locked.
-- **Configuration:** `~/.config/lordos/backup.json` (`dest`, `interval`:
+- **The jobs' configuration:** `~/.config/lordos/backup-jobs.json` (`backup/jobs.c`), saved whole with `configure({ jobs: [...] })`; two
+  windows never write over each other (`rev`). A damaged one is renamed `.bad` (`.bad-2`…) and the first job is made again from `backup.json`; one of a
+  later LordOS isn't touched. `backup.json`, below, is written after it for an older LordOS, with what that one can do of the first job, and
+  what an older one changed there is taken back in. It can't turn off a destination's encryption. A job's
+  sources and marks are replaced only when the new ones were taken. The backups on a destination's disk that no job here makes are told, and a
+  destination can go on with them ([BACKUP-JOBS.md](BACKUP-JOBS.md) 16.3). When each destination was last copied and last
+  seen is in `~/.local/state/lordos/backup-state.json`. All of them are on the `fsops_protected` list.
+- **Configuration in `backup.json`:** `~/.config/lordos/backup.json` (`dest`, `interval`:
   `hourly|daily|weekly|manual`, `pauseOnBattery`, `encrypt`, `exclude`). Only
   `lord.backup.configure` writes it (through `bgsave.c`), and a new destination is checked (real path, inside the
   `lord.fs` roots, writable, not in a folder other computers have open: `bk_dest_shared`, asked again before every
@@ -577,7 +596,8 @@ In the **Backups** tab: snapshots by day, the tree of each one (with real sizes)
   with the disk mounted. A destination that can't be entered is a disk that isn't there (`destAvailable` false), not one
   without backups. Folder sharing sees it the same way (`leftover` in `share/shfolder.c`,
   [FOLDER-SHARING.md](FOLDER-SHARING.md) 7.1).
-  **Known limit:** nothing asks again when a disk is opened. If `LordOS-Backups` on it has a link, put there by hand, that leads
+  **Links:** `LordOS-Backups` and the job's folder are never followed when they are links (`backup.folderIsLink`). The destination's own path may
+  have them. **Known limit:** nothing asks again when a disk is opened. If `LordOS-Backups` on it has a link, put there by hand, that leads
   into a folder already shared, that folder stays shared until sharing starts again; until then Backups refuses to copy to
   that disk or restore from it.
 - Errors that reach the UI as codes (`wrong-passphrase`, `not-encrypted`, `plain-backups-exist`,
@@ -597,16 +617,17 @@ With Monocypher 4.0.2 (vendored in `third_party/monocypher`, the same copy Passw
   destination). `encryption.json` stores the salt and a key check (BLAKE2b keyed with the key),
   never the key.
 - **Memory only:** the key lives in the session process (`mlock`) and never on disk. At login,
-  encrypted backups are **locked**: the passphrase has to be entered in Settings (a notification
-  reminds the user). Argon2 runs in the backup thread, never in the compositor.
+  encrypted backups are **locked**: the passphrase has to be entered in the job's Protection or in the destination's card (a notification
+  reminds the user). Each destination has its own passphrase and key. Argon2 never runs in the compositor's thread.
 - **Hard links still work:** an encrypted file's size is computed from the original's, so
   unchanged files are still linked.
 - **Not encrypted:** file and folder names, symlink targets, approximate sizes and dates.
 - **What was once encrypted is never written in the clear, and in any doubt no backup is made.** `bkc_info_read` tells "there
   is no `encryption.json`" from "it can't be read, or isn't ours"; with the second nothing is backed up, restored or set up
   again, and the page says why (`backup.encUnreadable`, `status().encryptionUnreadable`). A destination seen encrypted
-  is saved as such (`encrypt`), so an `encryption.json` that disappears leaves the backups locked, not unencrypted, until
-  the person says "Don't Encrypt". Whether a backup may start (`may_write`) and its copy of the key are decided with one
+  is saved as such (`sealed` in `backup-jobs.json`), and nothing that its disk holds later takes it back: an `encryption.json` that
+  disappears leaves the backups locked, and backups in the clear that appear there aren't restored. Encryption that was only asked for can be turned off
+  again. Asked for during a backup, it stops it. Whether a backup may start (`may_write`) and its copy of the key are decided with one
   hold of the mutex, and `bk_snapshot` asks the destination itself again before it writes: without the key that
   `encryption.json` names, it doesn't run.
 - **A restore from an encrypted backup writes only what the real key opens.** Whoever can write on that disk can put a file

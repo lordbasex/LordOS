@@ -58,7 +58,21 @@ const code = codeGlobals(files.map((f) => [f, fs.readFileSync(f, 'utf8')]), head
 const table = new Map();
 for (const p of d.protocols) for (const [g, v] of Object.entries(p.lordos.globals || {})) table.set(g, { version: v, id: p.id, libwayland: !!p.lordos.libwayland });
 
+// LordOS's own, for one client only: hidden from every other by a gate of secctx.c's filter, so no program can look for it
+// and the table, which compares what desktops offer, leaves it out. Each needs its gate and its protocol file.
+const PRIVATE = { lordos_layer_source_manager_v1: { xml: 'server/protocols/lordos-layer-source-v1.xml', gate: 'droidlayers_gate' } };
+{
+  const wl = fs.readFileSync(path.join(REPO, 'server/src/wl/wl.c'), 'utf8');
+  for (const [g, p] of Object.entries(PRIVATE)) {
+    if (!code.has(g)) bad(`${g} is listed as private, but nothing in server/src creates it`);
+    if (table.has(g)) bad(`${g} is private and in docs/wayland-protocols.json`);
+    if (!fs.existsSync(path.join(REPO, p.xml))) bad(`${g}: ${p.xml} is missing`);
+    if (!wl.includes(`secctx_set_gate(${p.gate})`)) bad(`${g} is private, but wl.c sets no gate for it (${p.gate})`);
+  }
+}
+
 for (const [g, c] of code) {
+  if (PRIVATE[g]) continue;
   const t = table.get(g);
   if (!t) { bad(`${c.where} creates ${g}, but no protocol of docs/wayland-protocols.json lists it in lordos.globals`); continue; }
   if (c.version == null) { if (!t.libwayland) bad(`${g} comes from libwayland; mark ${t.id}'s lordos with "libwayland": true`); continue; }

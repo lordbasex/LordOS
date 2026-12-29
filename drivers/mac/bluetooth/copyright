@@ -1,0 +1,25 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Source: https://github.com/lordbasex/LordOS (drivers/mac/bluetooth), with the parts below
+
+Files: *
+Copyright: LordOS contributors
+License: GPL-2+
+
+Files: hci-bcm-mac.c
+Copyright: 2015 Intel Corporation
+           2017 Linaro, Ltd., Rob Herring <robh@kernel.org>
+           2000-2001 Qualcomm Incorporated
+           2002-2003 Maxim Krasnyansky <maxk@qualcomm.com>
+           2004-2005 Marcel Holtmann <marcel@holtmann.org>
+           Lukas Wunner <lukas@wunner.de> and the other authors of hci_bcm.c
+           LordOS contributors
+License: GPL-2+
+Comment: Made from drivers/bluetooth/hci_bcm.c and hci_serdev.c of Debian's
+ linux 6.12.122-1. SOURCES, beside the source, has their SHA-256.
+
+License: GPL-2+
+ This program is free software; you can redistribute it and/or modify it under
+ the terms of the GNU General Public License as published by the Free Software
+ Foundation; either version 2 of the License, or (at your option) any later
+ version. The full text of version 2 is in /usr/share/common-licenses/GPL-2 and
+ in /usr/src/lordos-mac-bluetooth-*/COPYING.

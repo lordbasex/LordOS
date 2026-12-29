@@ -77,7 +77,7 @@ fi
 { [ -n "$FIXTURE" ] && printf 'globalThis.STORE_FIXTURE = %s;\n' "$(cat "$FIXTURE")"
   [ "$LIVE" = live ] && printf 'globalThis.STORE_LIVE = true;\n'
   { [ "$SCENE" = installed ] || [ "$SCENE" = lordos ]; } && printf 'globalThis.STORE_SEED_INSTALLED = true;\n'
-  cat tests/store_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" "tests/store_scene/$DRIVER"; } >"$T/theme.bundle.js"
+  cat tests/scene_nodisks.js tests/store_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" "tests/store_scene/$DRIVER"; } >"$T/theme.bundle.js"
 node tests/perf/manifest.mjs "$ROOT" "themes/zstore/$THEME/theme.bundle.js" || exit 1
 chmod 700 "$D"
 # Flathub on, its appstream fresh (no `flatpak update --appstream` in the scene)

@@ -21,25 +21,13 @@
     "message": "Unlock…"
   },
   "unlocking": {
-    "message": "Type your master password in the LordOS window. This page never sees it."
-  },
-  "noLogins": {
-    "message": "Nothing saved for this site."
-  },
-  "noCodes": {
-    "message": "No 2FA code saved for this site."
-  },
-  "savedFor": {
-    "message": "Saved for $1"
+    "message": "Open the vault in LordOS's Passwords window. This page never sees your password or your security key."
   },
   "insecure": {
     "message": "Saved for https only"
   },
   "plainPage": {
-    "message": "This page is not encrypted: anyone on the network can read what you send."
-  },
-  "otherHost": {
-    "message": "This login was saved for $1. Do you want to use it on $2?"
+    "message": "This page isn't encrypted: anyone on the network can read what you send. LordOS doesn't fill it."
   },
   "foreign": {
     "message": "This form is from $1, inside another site's page. To fill it, use the LordOS button in the browser's toolbar."
@@ -59,12 +47,6 @@
   "close": {
     "message": "Close"
   },
-  "alwaysHere": {
-    "message": "Always Here"
-  },
-  "useOnce": {
-    "message": "Use Once"
-  },
   "suggest": {
     "message": "Suggest a strong password"
   },
@@ -78,22 +60,13 @@
     "message": "Use This Password"
   },
   "askSave": {
-    "message": "Save this login in Passwords?"
-  },
-  "askUpdate": {
-    "message": "Update the password kept in Passwords?"
+    "message": "Save or update this account?"
   },
   "noUser": {
     "message": "No user name"
   },
-  "lockedSave": {
-    "message": "Passwords is locked: you will unlock it first."
-  },
   "save": {
     "message": "Save"
-  },
-  "update": {
-    "message": "Update"
   },
   "never": {
     "message": "Never Here"
@@ -108,13 +81,13 @@
     "message": "There is no sign-in form in sight on this page."
   },
   "errUnavailable": {
-    "message": "LordOS isn't answering. In Passwords, open Settings → Browsers and check that this browser is on."
+    "message": "LordOS isn't answering. This extension only works in a LordOS session."
   },
   "errNone": {
     "message": "You don't have a vault yet. Open Passwords to create it."
   },
   "errOff": {
-    "message": "This browser is turned off in Passwords."
+    "message": "LordOS turned this browser off after you said no three times in a row. You can turn it on again in Passwords."
   },
   "errDenied": {
     "message": "LordOS didn't allow it for this page."
@@ -152,16 +125,82 @@
   "thisPage": {
     "message": "$1"
   },
-  "alreadyKept": {
-    "message": "Passwords already has it."
+  "otherAccount": {
+    "message": "Another account…"
   },
-  "otherKept": {
-    "message": "Passwords has this user name with another password, saved for $1."
+  "lookIn": {
+    "message": "Look in Passwords…"
   },
-  "saveApart": {
-    "message": "Save Separately"
+  "lordosAsks": {
+    "message": "You choose it in the LordOS window."
   },
-  "updateThat": {
-    "message": "Update That One"
+  "notTold": {
+    "message": "This browser isn't told whether you have an account here until you say so."
+  },
+  "fillCode": {
+    "message": "Fill the 2FA code"
+  },
+  "lock": {
+    "message": "Lock"
+  },
+  "answerThere": {
+    "message": "Answer in the LordOS window."
+  },
+  "chooseThere": {
+    "message": "LordOS asks what to do with it."
+  },
+  "pairFirst": {
+    "message": "This browser isn't linked yet. It is done once, with a code that LordOS shows."
+  },
+  "pairButton": {
+    "message": "Link This Browser…"
+  },
+  "goOn": {
+    "message": "Continue…"
+  },
+  "copyUser": {
+    "message": "Copy User Name"
+  },
+  "copyPassword": {
+    "message": "Copy Password"
+  },
+  "seeCode": {
+    "message": "See Code"
+  },
+  "copied": {
+    "message": "Copied."
+  },
+  "copy": {
+    "message": "Copy"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "Too many requests in a short time. Try again in a few minutes."
+  },
+  "pairTitle": {
+    "message": "Link this browser with LordOS"
+  },
+  "pairBody": {
+    "message": "LordOS will show a code of six numbers in its own window. Write it here."
+  },
+  "pairType": {
+    "message": "Write the code of six numbers that the LordOS window shows."
+  },
+  "pairCode": {
+    "message": "Code of six numbers"
+  },
+  "pairWrong": {
+    "message": "That isn't the code. Look at it again in the LordOS window."
+  },
+  "pairOver": {
+    "message": "That code is no longer good. Ask for another one."
+  },
+  "pairDone": {
+    "message": "Done. LordOS will ask you the first time on each site. You can close this tab."
+  },
+  "pairOnce": {
+    "message": "It is done once in each profile of the browser."
   }
 }

@@ -254,7 +254,7 @@ int main(void) {
     sh("cd '%s' && rm -rf LordOS-Recovered-* Out && rm '%s/" BKC_FILE "'", H, M);
     BOX[0] = 0;
     backup_lock();
-    pthread_mutex_lock(&mu); dest_enc = 0; pthread_mutex_unlock(&mu);
+    pthread_mutex_lock(&mu); first()->enc = 0; pthread_mutex_unlock(&mu);
     CHECK(restore("clear.txt", 1, NULL) == 0 && strstr(rest(), "backup.encUnreadable"), "refused: %.300s", rest());
     look_home();
     CHECK(!in_home, "without encryption.json: %s", where);

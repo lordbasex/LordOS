@@ -36,6 +36,8 @@
 #include "disk/disk.h"
 #include "backup/backup.h"
 #include "backup/bkclisrv.h"
+#include "ui/js_webpw.h"
+#include "webpw/webpw.h"
 #include "cloud/cloud.h"
 #include "ui/js_cloud.h"
 #include "fsasync.h"
@@ -129,6 +131,7 @@
 #include "fpipe.h"
 #include "nofile.h"
 #include "hands/hands.h"
+#include "droid/droidagent.h"
 #include "hands/handsimg.h"
 #include "hands/handsmark.h"
 #include "hands/handslog.h"
@@ -1359,6 +1362,13 @@ static int hands_app_window(double x, double y, int keys) {
     Node *t = ui.root ? hit_test(ui.root, (float)x, (float)y) : NULL;
     return t ? wl_hands_app_window((float)x, (float)y, t, 0) : 0;
 }
+/* the Android app's window an agent's input lands on, verified by its security context (hands/handsdroid.h) */
+static int hands_droid_at(double x, double y, int keys, HandsDroid *out) {
+    if (keys) return wl_has_key_focus() ? wl_hands_droid(0, 0, NULL, 1, out) : 0;
+    Node *t = ui.root ? hit_test(ui.root, (float)x, (float)y) : NULL;
+    return t ? wl_hands_droid((float)x, (float)y, t, 0, out) : 0;
+}
+static int hands_droid_always(int kind, const char *pkg, int ask) { return handsgrant_app_add(kind, pkg, ask); }
 /* the person's action log (hands/handslog.h); its place is known once the session's home is (js_sys_init) */
 /* (2026-12-03) the audit trail (hands/handsaudit.h) took the place of actions.log's lines: one record per call, in the
  * same folder. The old file is no longer written; what it holds stays readable (lord.hands.log, "older entries") */
@@ -1371,6 +1381,7 @@ static const HandsHost hands_host_impl = {
     hands_move, hands_button, hands_wheel, hands_key, hands_type, hands_shot, hands_now, hands_clip_sensitive,
     hands_cursor_ev, hands_pointer_at, hands_node_flags, hands_grant_mark, hands_pic, hands_app_ask,
     NULL, hands_record, js_hands_alma_busy, hands_enter_place, hands_app_window,
+    hands_droid_at, wl_hands_droid_win, droidagent_busy, hands_droid_always,
 };
 
 /* ---- Hands' persistent grant (hands/handsgrant.h; step 3 of the Hands plan, approved 2026-12-01) ---- */
@@ -1392,6 +1403,9 @@ static void grant_apply(const HandsGrant *g, int changed) {
     hands_alma_use(in_force && g->on && g->alma, handsgrant_applied());
     hands_levels(in_force ? g->level[HANDS_K_OTHER] : HANDS_L_APPROVE, in_force ? g->level[HANDS_K_CLAUDE] : HANDS_L_APPROVE,
                  in_force ? g->level[HANDS_K_ALMA] : HANDS_L_APPROVE);
+    /* "Use Android apps" and its apps: only of a grant in force and on */
+    int droid = in_force && g->on;
+    hands_droid_set(droid && g->android[HANDS_K_OTHER], droid && g->android[HANDS_K_CLAUDE], g->app, droid ? g->napps : 0);
     static int was_on = -1;                 /* the grant's switch as last applied (-1: not yet) */
     if (changed && !g->on && in_force && hands_on()) hands_serve(0, NULL, 0);
     /* turned on with the password (off → on): whatever was stopped before is over. A level changed while it was on
@@ -4396,8 +4410,18 @@ int main(int argc, char **argv) {
     if (ok && net_open()) fprintf(stderr, "lord-server: no network notifications (rtnetlink)\n");
     /* Backups: a thread running as the user, nice 19 and idle I/O (backup/backup.c) */
     if (ok && !s.greeter && getenv("HOME") && session_user) backup_start(getenv("HOME"), session_user);
+#ifdef LORD_TEST_HOOKS
+    /* build/lord-server-test only: Backups on a Hands QA desktop, in its private demo home (tests/hands_e2e.py lend_app) */
+    if (ok && test_hooks && hands_qa_flag && s.headless && !session_user && getenv("HOME") && getenv("LORD_TEST_BACKUP")) backup_start(getenv("HOME"), "demo");
+#endif
     /* the lordos-backup command asks this session (backup/bkclisrv.c): $XDG_RUNTIME_DIR/lordos-backup.sock */
     if (ok && !s.greeter && backup_fd() >= 0 && bkclisrv_start()) fprintf(stderr, "lord-server: no channel for the lordos-backup command\n");
+    /* a browser's Passwords extension asks this session (webpw/webpw.c): $XDG_RUNTIME_DIR/lordos-passwords.sock */
+    int webpw_on = session_user != NULL;
+#ifdef LORD_TEST_HOOKS
+    webpw_on |= getenv("LORD_TEST_WEBPW") != NULL;              /* a private desktop has none (tests/webpw_hands_e2e.py) */
+#endif
+    if (ok && !s.greeter && webpw_on && js_webpw_start()) fprintf(stderr, "lord-server: no channel for the browsers' Passwords\n");
     /* Cloud: rclone rcd on a Unix socket, started when there is an account (cloud/cloud.c, docs/CLOUD.md) */
     if (ok && !s.greeter && getenv("HOME") && session_user && js_cloud_start(getenv("HOME"))) fprintf(stderr, "lord-server: no Cloud\n");
     if (ok && snd_start()) fprintf(stderr, "lord-server: no PipeWire for now (sound); it retries on its own\n");
@@ -4445,7 +4469,7 @@ int main(int argc, char **argv) {
     if (ok && !s.greeter && share_start(&share_host)) fprintf(stderr, "lord-server: no screen-sharing API (socket)\n");
 #ifdef LORD_TEST_HOOKS
     static const TestHooks test_host = { test_pointer, remote_button, remote_wheel, test_tablet, test_tablet_event, wl_test_xwl, drmlease_fake_card, test_key,
-                                         test_frame, test_painted, test_where, test_displays, test_theme };
+                                         test_frame, test_painted, test_where, test_displays, test_theme, wl_test_droid };
     if (ok && test_hooks && testhooks_start(&test_host)) fprintf(stderr, "lord-server: no test hooks socket\n");
 #endif
     char current[sizeof ui.theme_request];
@@ -4805,6 +4829,8 @@ int main(int argc, char **argv) {
         if (cad >= 0 && (delay < 0 || cad < delay)) delay = cad;
         int bcw = bkclisrv_timeout_ms();                /* a lordos-backup peer whose time runs out */
         if (bcw >= 0 && (delay < 0 || bcw < delay)) delay = bcw;
+        int wpw = webpw_timeout_ms();                   /* a browser's question whose time runs out */
+        if (wpw >= 0 && (delay < 0 || wpw < delay)) delay = wpw;
         double fwd = fswatch_timeout(now_ms());        /* lord.fs.watch: a coalesced call waiting for its 150 ms */
         if (fwd >= 0 && (delay < 0 || fwd < delay)) delay = fwd;
 
@@ -4842,7 +4868,7 @@ int main(int argc, char **argv) {
         wl_flush();
         mirror_clipboard(term_clipboard(), term_clipboard_gen());
         share_clipboard(term_clipboard(), term_clipboard_gen(), term_clipboard_sensitive());
-        struct pollfd pfd[216 + PADS_POLL + BKCLISRV_FDS + INPUT_MAX_DEVICES + TERM_MAX];     /* +BKCLISRV_FDS the lordos-backup command, +32 brokers of isolated apps, +40 media, +26 machines (their pictures, the state's eventfd, the library's watch, 8 lord-vm pidfds), +40 Spawn helpers, +5 test hooks (lord-server-test), +1 the Store's Android jobs */
+        struct pollfd pfd[216 + PADS_POLL + BKCLISRV_FDS + WEBPW_FDS + INPUT_MAX_DEVICES + TERM_MAX];     /* +BKCLISRV_FDS the lordos-backup command, +WEBPW_FDS the browsers' Passwords, +32 brokers of isolated apps, +40 media, +26 machines (their pictures, the state's eventfd, the library's watch, 8 lord-vm pidfds), +40 Spawn helpers, +5 test hooks (lord-server-test), +1 the Store's Android jobs */
         int term_ids[TERM_MAX];
         double padw = pads_tick(now_ms(), !s.headless && wl_droid_window(), pads_gate(&s));
         if (padw >= 0 && (wait < 0 || padw < wait)) wait = (int)padw + 1;
@@ -4868,6 +4894,8 @@ int main(int argc, char **argv) {
         if (bkbase >= 0) pfd[n++] = (struct pollfd){ backup_fd(), POLLIN, 0 };
         int bcbase = n, nbc = bkclisrv_pollfds(pfd + n, BKCLISRV_FDS);
         n += nbc;
+        int wpbase = n, nwp = webpw_pollfds(pfd + n, WEBPW_FDS);
+        n += nwp;
         int clbase = cloud_fd() >= 0 ? n : -1;
         if (clbase >= 0) pfd[n++] = (struct pollfd){ cloud_fd(), POLLIN, 0 };
         int fabase = fsasync_fd() >= 0 ? n : -1;                 /* lord.fs.*Async answers (Files on slow mounts) */
@@ -5040,6 +5068,7 @@ int main(int argc, char **argv) {
         if (snbase >= 0 && pfd[snbase].revents) sni_dispatch();
         if (bkbase >= 0 && pfd[bkbase].revents) backup_dispatch(js_backup_event);
         bkclisrv_dispatch(pfd + bcbase, nbc);         /* also closes the peers whose time ran out */
+        webpw_dispatch(pfd + wpbase, nwp);
         if (clbase >= 0 && pfd[clbase].revents) js_cloud_dispatch();
         if (fabase >= 0 && pfd[fabase].revents) js_fs_dispatch();
         if (fwbase >= 0 && pfd[fwbase].revents) fswatch_read(now_ms());

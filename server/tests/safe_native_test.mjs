@@ -18,6 +18,7 @@ const list = (s) => [...s.replace('PROOFS', '"proofPassword", "proofRecovery", "
 
 const natives = [...c.matchAll(/JS_CFUNC(?:_MAGIC)?_DEF\("(\w+)", (\d), (\w+)(?:, (SAFE_\w+))?\)/g)].map((m) => ({ name: m[1], n: +m[2], what: m[4] }));
 check(same(natives.map((x) => x.name), Object.keys(CALLS)), `the calls: ${natives.map((x) => x.name)} / ${Object.keys(CALLS)}`);
+check(/JS_SetPropertyStr\(c, o, "grows", JS_NewBool\(c, SAFE_GROWS\)\)/.test(c), 'lord.safe.grows is safe.h SAFE_GROWS');
 for (const [name, k] of Object.entries(CALLS)) {
   const nat = natives.find((x) => x.name === name);
   if (!nat) continue;

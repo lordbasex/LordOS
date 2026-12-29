@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "Mots de passe LordOS"
+  },
+  "description": {
+    "message": "Remplit et enregistre vos mots de passe du web avec Mots de passe, le gestionnaire de LordOS. Nécessite LordOS."
+  },
+  "openMenu": {
+    "message": "Remplir depuis Mots de passe"
+  },
+  "openPasswords": {
+    "message": "Ouvrir Mots de passe"
+  },
+  "loading": {
+    "message": "Recherche dans Mots de passe…"
+  },
+  "locked": {
+    "message": "L’app Mots de passe est verrouillée."
+  },
+  "unlock": {
+    "message": "Déverrouiller…"
+  },
+  "unlocking": {
+    "message": "Ouvrez le coffre dans la fenêtre Mots de passe de LordOS. Cette page ne voit jamais votre mot de passe ni votre clé de sécurité."
+  },
+  "insecure": {
+    "message": "Enregistré uniquement pour https"
+  },
+  "plainPage": {
+    "message": "Cette page n’est pas chiffrée : n’importe qui sur le réseau peut lire ce que vous envoyez. LordOS ne la remplit pas."
+  },
+  "foreign": {
+    "message": "Ce formulaire vient de $1, dans la page d’un autre site. Pour le remplir, utilisez le bouton LordOS dans la barre d’outils du navigateur."
+  },
+  "insidePage": {
+    "message": "Dans cette page : $1"
+  },
+  "insideOther": {
+    "message": "Le formulaire appartient à $1, dans la page d’un autre site. Ne le remplissez que si vous vous attendiez à le trouver là."
+  },
+  "cancel": {
+    "message": "Annuler"
+  },
+  "back": {
+    "message": "Retour"
+  },
+  "close": {
+    "message": "Fermer"
+  },
+  "suggest": {
+    "message": "Suggérer un mot de passe robuste"
+  },
+  "suggestSub": {
+    "message": "Mots de passe le crée et propose de le garder"
+  },
+  "suggested": {
+    "message": "Un nouveau mot de passe pour ce site :"
+  },
+  "usePassword": {
+    "message": "Utiliser ce mot de passe"
+  },
+  "askSave": {
+    "message": "Enregistrer ou mettre à jour ce compte ?"
+  },
+  "noUser": {
+    "message": "Sans nom d’utilisateur"
+  },
+  "save": {
+    "message": "Enregistrer"
+  },
+  "never": {
+    "message": "Jamais ici"
+  },
+  "notNow": {
+    "message": "Pas maintenant"
+  },
+  "noPage": {
+    "message": "Cette page ne peut pas être remplie."
+  },
+  "noForm": {
+    "message": "Aucun formulaire de connexion n’est visible sur cette page."
+  },
+  "errUnavailable": {
+    "message": "LordOS ne répond pas. Cette extension ne fonctionne que dans une session LordOS."
+  },
+  "errNone": {
+    "message": "Vous n’avez pas encore de coffre. Ouvrez Mots de passe pour le créer."
+  },
+  "errOff": {
+    "message": "LordOS a désactivé ce navigateur parce que vous avez refusé trois fois de suite. Vous pouvez le réactiver dans Mots de passe."
+  },
+  "errDenied": {
+    "message": "LordOS ne l’a pas autorisé pour cette page."
+  },
+  "errBusy": {
+    "message": "Mots de passe est occupé. Réessayez."
+  },
+  "errMoved": {
+    "message": "Le formulaire a changé pendant le remplissage : rien n’a donc été saisi."
+  },
+  "errCancelled": {
+    "message": "Annulé dans LordOS."
+  },
+  "errNoForm": {
+    "message": "Il n’y a rien à remplir sur cette page."
+  },
+  "confirmFill": {
+    "message": "Remplir ces identifiants sur $1 ?"
+  },
+  "fill": {
+    "message": "Remplir"
+  },
+  "confirmOutside": {
+    "message": "Pour terminer, appuyez sur le bouton LordOS dans la barre d’outils du navigateur."
+  },
+  "sendsTo": {
+    "message": "Ce formulaire enverrait votre mot de passe à : $1. LordOS ne le remplit pas."
+  },
+  "sendsUnknown": {
+    "message": "Il est impossible de savoir où ce formulaire envoie votre mot de passe. LordOS ne le remplit pas."
+  },
+  "saveMore": {
+    "message": "Enregistrer…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "Autre compte…"
+  },
+  "lookIn": {
+    "message": "Chercher dans Mots de passe…"
+  },
+  "lordosAsks": {
+    "message": "Vous le choisissez dans la fenêtre de LordOS."
+  },
+  "notTold": {
+    "message": "Ce navigateur ne sait pas si vous avez un compte ici tant que vous ne le lui dites pas."
+  },
+  "fillCode": {
+    "message": "Remplir le code 2FA"
+  },
+  "lock": {
+    "message": "Verrouiller"
+  },
+  "answerThere": {
+    "message": "Répondez dans la fenêtre de LordOS."
+  },
+  "chooseThere": {
+    "message": "LordOS vous demande quoi en faire."
+  },
+  "pairFirst": {
+    "message": "Ce navigateur n’est pas encore associé. Cela se fait une seule fois, avec un code affiché par LordOS."
+  },
+  "pairButton": {
+    "message": "Associer ce navigateur…"
+  },
+  "goOn": {
+    "message": "Continuer…"
+  },
+  "copyUser": {
+    "message": "Copier le nom d’utilisateur"
+  },
+  "copyPassword": {
+    "message": "Copier le mot de passe"
+  },
+  "seeCode": {
+    "message": "Voir le code"
+  },
+  "copied": {
+    "message": "Copié."
+  },
+  "copy": {
+    "message": "Copier"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "Trop de demandes en peu de temps. Réessayez dans quelques minutes."
+  },
+  "pairTitle": {
+    "message": "Associer ce navigateur à LordOS"
+  },
+  "pairBody": {
+    "message": "LordOS affichera un code à six chiffres dans sa propre fenêtre. Saisissez-le ici."
+  },
+  "pairType": {
+    "message": "Saisissez le code à six chiffres affiché dans la fenêtre de LordOS."
+  },
+  "pairCode": {
+    "message": "Code à six chiffres"
+  },
+  "pairWrong": {
+    "message": "Ce n’est pas le bon code. Vérifiez-le dans la fenêtre de LordOS."
+  },
+  "pairOver": {
+    "message": "Ce code n’est plus valable. Demandez-en un autre."
+  },
+  "pairDone": {
+    "message": "C’est fait. LordOS vous posera la question la première fois sur chaque site. Vous pouvez fermer cet onglet."
+  },
+  "pairOnce": {
+    "message": "Cela se fait une seule fois dans chaque profil du navigateur."
+  }
+}

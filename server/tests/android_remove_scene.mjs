@@ -66,7 +66,7 @@ for (const [what, button, detail, wanted] of [
   const first = shown(label)[0];
   check(`${what}: the button is there`, !!first);
   await click(first);
-  check(`${what}: the question says the folder stays`, shown(t(`android.settings.${detail}`)).length === 1);
+  check(`${what}: the question says the folder stays, and what doesn't`, shown(`${t(`android.settings.${detail}`)}\n\n${t('android.settings.removeOwn')}`).length === 1);
   await click(shown(label).find((id) => id !== first));
   check(`${what}: root is asked to remove`, JSON.stringify(asked) === JSON.stringify(wanted), JSON.stringify(asked));
   check(`${what}: ~/Android is never moved, trashed or deleted`, touched.length === 0, JSON.stringify(touched));

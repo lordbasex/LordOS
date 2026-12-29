@@ -865,6 +865,10 @@ capture panel offered nothing of LordOS Studio (only "Turn off for this app" and
   Without lord-studio the window says "LordOS Studio is not available on this computer" and still offers Mic Mode.
   It is deactivatable (`sdk/appsoffmodel.js`) and reopened by a restored session only when asked (`ASK_FIRST`), since
   it turns the camera on.
+- **Its Settings window** (after 0.8.10.5, in development; approved by the maintainer on 2026-12-28): the camera, with its picture, and
+  Every app moved there from the window (`StudioSettings`, `studio#settings`; the gear, ❖, and the camera's row in the popover open
+  it). The camera is kept by its port and its name (`camera`, `cameraName`), so another one plugged into that port isn't taken for it.
+  Every app is still in the popover too.
 - **One preview.** The popover's preview source is now the desktop's, shared by every Studio view on screen with a
   count and closed when the last one goes (`ownPreview` in `sdk/studio.jsx`), so the popover and the window never open
   the camera twice. A native app's LordOS Studio source is still used first when one runs.

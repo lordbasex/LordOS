@@ -1,7 +1,7 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh backup_multirestore_scene (QA ws188): Backups
 // restores several picked rows at once, in a real lord-server with the real backup thread (run it with SUDO_USER=scene:
 // Backups start only with a session user). setup.sh leaves a backup whose qa/r has carpeta/dentro.txt and archivo-1.txt …
-// archivo-3.txt, and only archivo-3.txt in the home's qa/r; in Backups → Backups the person opens
+// archivo-3.txt, and only archivo-3.txt in the home's qa/r; in Backups → Restore the person opens
 // qa → r, clicks carpeta, Ctrl+clicks archivo-1.txt and archivo-2.txt, and presses "Restore Selected (3)". All three must
 // come back (the folder with its file) and the status must count 3 files. Lines start with "APP-SCENE" in the shell log.
 (function () {
@@ -38,7 +38,7 @@
     const w = (sdk.windows.get() || []).filter((x) => x.app === 'backup' || String(x.id).startsWith('backup')).pop();
     if (w) { sdk.wm.resize(w.id, 980, 640); sdk.wm.center(w.id); sdk.wm.focus(w.id); }
     await sleep(1500);
-    if (!shown('qa')) await click(textId(T('backup.tabSnapshots')));
+    await click(textId(T('backup.tabRestore')));
     await open2(textId('qa'));
     step('a one-letter folder name is listed (json_quote kept no room for it)', shown('r'));
     await open2(textId('r'));

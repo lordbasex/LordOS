@@ -23,7 +23,7 @@ mkdir -p "$ROOT/themes/zfreeze" "$D/home/.config/lordos"
 cp -r "$ROOT/themes/$THEME" "$T"
 LABELS=$(node -e "const m=require('$ROOT/assets/locales/en/monitor.json');process.stdout.write(JSON.stringify({grouped:m['group.toggle'],terminal:m['comp.terminal']}))")
 { printf 'globalThis.MONITOR_L = %s;\nglobalThis.MONITOR_BIG = true;\n' "$LABELS"
-  cat tests/monitor_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/monitor_scene/freeze.js; } >"$T/theme.bundle.js"
+  cat tests/scene_nodisks.js tests/monitor_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/monitor_scene/freeze.js; } >"$T/theme.bundle.js"
 node tests/perf/manifest.mjs "$ROOT" "themes/zfreeze/$THEME/theme.bundle.js" || exit 1
 chmod 700 "$D"
 printf '{"schema": 9, "desktopChosen": true, "language": "en", "monitor": {"procGrouped": true}}\n' >"$D/home/.config/lordos/settings.json"

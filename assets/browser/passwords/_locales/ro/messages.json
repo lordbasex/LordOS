@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "Parole LordOS"
+  },
+  "description": {
+    "message": "Completează și salvează parolele web cu Parole, managerul de parole din LordOS. Necesită LordOS."
+  },
+  "openMenu": {
+    "message": "Completează din Parole"
+  },
+  "openPasswords": {
+    "message": "Deschide Parole"
+  },
+  "loading": {
+    "message": "Se caută în Parole…"
+  },
+  "locked": {
+    "message": "Parole este blocat."
+  },
+  "unlock": {
+    "message": "Deblochează…"
+  },
+  "unlocking": {
+    "message": "Deschideți seiful în fereastra Parole din LordOS. Această pagină nu vă vede niciodată parola sau cheia de securitate."
+  },
+  "insecure": {
+    "message": "Salvat doar pentru https"
+  },
+  "plainPage": {
+    "message": "Această pagină nu este criptată: oricine din rețea poate citi ce trimiteți. LordOS nu o completează."
+  },
+  "foreign": {
+    "message": "Acest formular este de la $1, în interiorul paginii altui site. Pentru a-l completa, folosiți butonul LordOS din bara de instrumente a browserului."
+  },
+  "insidePage": {
+    "message": "În interiorul acestei pagini: $1"
+  },
+  "insideOther": {
+    "message": "Formularul aparține $1 și se află în interiorul paginii altui site. Completați-l doar dacă vă așteptați să fie acolo."
+  },
+  "cancel": {
+    "message": "Anulează"
+  },
+  "back": {
+    "message": "Înapoi"
+  },
+  "close": {
+    "message": "Închide"
+  },
+  "suggest": {
+    "message": "Sugerează o parolă puternică"
+  },
+  "suggestSub": {
+    "message": "Parole o creează și vă propune să o păstreze"
+  },
+  "suggested": {
+    "message": "O parolă nouă pentru acest site:"
+  },
+  "usePassword": {
+    "message": "Folosește această parolă"
+  },
+  "askSave": {
+    "message": "Salvați sau actualizați acest cont?"
+  },
+  "noUser": {
+    "message": "Fără nume de utilizator"
+  },
+  "save": {
+    "message": "Salvează"
+  },
+  "never": {
+    "message": "Niciodată aici"
+  },
+  "notNow": {
+    "message": "Nu acum"
+  },
+  "noPage": {
+    "message": "Această pagină nu poate fi completată."
+  },
+  "noForm": {
+    "message": "Nu se vede niciun formular de autentificare pe această pagină."
+  },
+  "errUnavailable": {
+    "message": "LordOS nu răspunde. Această extensie funcționează doar într-o sesiune LordOS."
+  },
+  "errNone": {
+    "message": "Nu aveți încă un seif. Deschideți Parole pentru a-l crea."
+  },
+  "errOff": {
+    "message": "LordOS a dezactivat acest browser după ce ați refuzat de trei ori la rând. Îl puteți activa din nou în Parole."
+  },
+  "errDenied": {
+    "message": "LordOS nu a permis acest lucru pentru această pagină."
+  },
+  "errBusy": {
+    "message": "Parole este ocupat. Încercați din nou."
+  },
+  "errMoved": {
+    "message": "Formularul s-a schimbat în timp ce era completat, așa că nu s-a introdus nimic."
+  },
+  "errCancelled": {
+    "message": "Anulat în LordOS."
+  },
+  "errNoForm": {
+    "message": "Nu este nimic de completat pe această pagină."
+  },
+  "confirmFill": {
+    "message": "Completați aceste date de autentificare pe $1?"
+  },
+  "fill": {
+    "message": "Completează"
+  },
+  "confirmOutside": {
+    "message": "Pentru a finaliza, apăsați butonul LordOS din bara de instrumente a browserului."
+  },
+  "sendsTo": {
+    "message": "Acest formular ar trimite parola dvs. la: $1. LordOS nu îl completează."
+  },
+  "sendsUnknown": {
+    "message": "Nu se poate stabili unde trimite acest formular parola dvs. LordOS nu îl completează."
+  },
+  "saveMore": {
+    "message": "Salvează…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "Alt cont…"
+  },
+  "lookIn": {
+    "message": "Caută în Parole…"
+  },
+  "lordosAsks": {
+    "message": "Îl alegeți în fereastra LordOS."
+  },
+  "notTold": {
+    "message": "Acest browser nu află dacă aveți un cont aici până când nu permiteți dvs."
+  },
+  "fillCode": {
+    "message": "Completează codul 2FA"
+  },
+  "lock": {
+    "message": "Blochează"
+  },
+  "answerThere": {
+    "message": "Răspundeți în fereastra LordOS."
+  },
+  "chooseThere": {
+    "message": "LordOS vă întreabă ce să facă cu el."
+  },
+  "pairFirst": {
+    "message": "Acest browser nu este încă asociat. Se face o singură dată, cu un cod pe care îl afișează LordOS."
+  },
+  "pairButton": {
+    "message": "Asociază acest browser…"
+  },
+  "goOn": {
+    "message": "Continuă…"
+  },
+  "copyUser": {
+    "message": "Copiază numele de utilizator"
+  },
+  "copyPassword": {
+    "message": "Copiază parola"
+  },
+  "seeCode": {
+    "message": "Vezi codul"
+  },
+  "copied": {
+    "message": "Copiat."
+  },
+  "copy": {
+    "message": "Copiază"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "Prea multe cereri într-un timp scurt. Încercați din nou peste câteva minute."
+  },
+  "pairTitle": {
+    "message": "Asociați acest browser cu LordOS"
+  },
+  "pairBody": {
+    "message": "LordOS va afișa un cod din șase cifre în propria fereastră. Introduceți-l aici."
+  },
+  "pairType": {
+    "message": "Introduceți codul din șase cifre pe care îl afișează fereastra LordOS."
+  },
+  "pairCode": {
+    "message": "Cod din șase cifre"
+  },
+  "pairWrong": {
+    "message": "Nu acesta este codul. Verificați-l din nou în fereastra LordOS."
+  },
+  "pairOver": {
+    "message": "Acel cod nu mai este valabil. Cereți altul."
+  },
+  "pairDone": {
+    "message": "Gata. LordOS vă va întreba prima dată pe fiecare site. Puteți închide această filă."
+  },
+  "pairOnce": {
+    "message": "Se face o singură dată în fiecare profil al browserului."
+  }
+}

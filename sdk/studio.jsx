@@ -12,12 +12,18 @@
 // Plain logic: sdk/studiomodel.js. Settings: settings.studio, applied to lord-server at start and on every change.
 // The background catalog and its downloads: sdk/studiobg.js.
 import { DenyView } from './handsscope.js';
+import { capturePatch } from './handsdeny.js';
 import { useEffect, useState } from 'react';
 import { View, Text, Image, MediaView } from '@lordos/runtime';
+import { CameraCard } from './sourcepicker.jsx';
+import { SettingsWindow, SettingsHead, SettingsCard } from './settingswindow.jsx';
+import { ToolbarButton } from './controls.jsx';
 import { settings } from './settings.js';
 import { createStore, useStore } from './store.js';
 import { t, appName, direction } from './i18n.js';
-import { Toggle, Slider, Segmented, ScrollView } from './components.jsx';
+import { Toggle, Slider, Segmented, ScrollView, useAppWindow } from './components.jsx';
+import { useWindowWidth } from './narrow.jsx';
+import { useTheme } from './theme.js';
 import { Layer } from './layers.js';
 import { FilePicker } from './filepicker.jsx';
 import { media } from './media.js';
@@ -29,7 +35,7 @@ import { lordosWallpapers } from './wallpapers.js';
 import { sound, soundRaw, useSound } from './sound.js';
 import { studioCatalog, bgDownloads, fetchBackground, removeBackground } from './studiobg.js';
 import {
-  normalizeStudio, realCameras, chosenCamera, cameraKey, serverConfig, portraitOn, backgroundOn, withPortrait, withBackground,
+  normalizeStudio, realCameras, chosenCamera, serverConfig, portraitOn, backgroundOn, withPortrait, withBackground,
   withPicture, withMode, previewSize, usersOf, previewSource, perfLine, loopbackState, activeBackground, STUDIO_FILTERS,
   BG_CATEGORIES, bgItems, bgThumb, bgReady, bgCredit, bgAi, bgItemOf, micModeOf, micPlan, voiceAvailable, hardwareMics, MATCH_MAX,
 } from './studiomodel.js';
@@ -68,7 +74,11 @@ if (has()) {
   onCameras(() => { appliedCfg = null; apply(settings.get()); });
 }
 const update = (fn) => settings.set((s) => ({ ...s, studio: fn(normalizeStudio(s.studio)) }));
-const set = (patch) => update((c) => ({ ...c, ...patch }));
+// (Hands) which camera and microphone, and the camera every app sees turned on, are never an agent's change (off may be)
+const set = (asked) => {
+  const patch = capturePatch(normalizeStudio(settings.get().studio), asked, ['on', 'camera', 'cameraName', 'mic', 'micSource']);
+  update((c) => ({ ...c, ...patch }));
+};
 
 function useStatus() {
   const [st, setSt] = useState(() => (has() ? lord.studio.status() : null));
@@ -184,15 +194,19 @@ const Link = ({ th, label, onClick }) => (
   </View>
 );
 
+// what stands in the picture's place, or null
+const previewMsg = (status, { id, err }) => (!status?.available ? t('studio.unavailable') : err ? (/noCamera/.test(err) ? t('studio.noCamera') : t('studio.busy')) : !id ? t('studio.starting') : null);
+
 // big: the app's window, where the preview takes the room it has
-function Preview({ th, status, pv, big }) {
+// height: a preview of that height at the top instead (16:9, no bands)
+function Preview({ th, status, pv, big, height }) {
   const { id, err } = pv;
   const perf = perfLine(status);
-  const msg = !status?.available ? t('studio.unavailable') : err ? (/noCamera/.test(err) ? t('studio.noCamera') : t('studio.busy')) : !id ? t('studio.starting') : null;
+  const msg = previewMsg(status, pv);
   return (
-    <View style={{ gap: 4, ...(big ? { flex: 1, minHeight: 0 } : null) }}>
+    <View style={{ gap: 4, ...(big && !height ? { flex: 1, minHeight: 0 } : null) }}>
       {/* the mouse's x means the same on screen whatever the language's direction (the eyedropper, later) */}
-      <View style={{ alignSelf: 'stretch', ...(big ? { flex: 1, minHeight: 180 } : { height: 166 }), borderRadius: 8, overflow: 'hidden', backgroundColor: '#000',
+      <View style={{ alignSelf: 'stretch', ...(height ? { height } : big ? { flex: 1, minHeight: 180 } : { height: 166 }), borderRadius: 8, overflow: 'hidden', backgroundColor: '#000',
         direction: 'ltr', alignItems: 'center', justifyContent: 'center' }}>
         {id && !err ? <MediaView media={id} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, objectFit: 'cover' }} /> : null}
         {msg ? <Text style={{ fontSize: 12, color: 'rgba(235,235,245,0.75)', textAlign: 'center', paddingHorizontal: 16 }}>{msg}</Text> : null}
@@ -234,6 +248,8 @@ function MicMode({ th, cfg }) {
   const choose = (m) => {
     const plan = micPlan(soundRaw(), m, cfg.micSource);
     if (!plan.ok) { setNote(m === 'voice' && mics.length ? t('studio.micUnavailable') : t('studio.noMic')); return; }
+    // the mode is the computer's default microphone: an agent's input changes neither
+    if (!('mic' in capturePatch(null, { mic: m }, ['mic']))) return;
     setNote('');
     for (const [fn, ...args] of plan.calls) sound[fn](...args);
     set({ mic: m, micSource: plan.mic });
@@ -261,28 +277,34 @@ export function useMicModeName() {
 const linuxId = (a) => /^(desktop|flatpak):/.test(a);
 const userName = (a) => (a === 'studio' ? '' : linuxId(a) ? castAppName({ who: a }) : appName(getApp(a)) || a);
 
-// the camera it takes the picture from and who uses it
-function Source({ th, cfg, status, go }) {
+// the camera it takes the picture from (chosen in its settings window) and who uses it
+function Source({ th, cfg, status, onOpen }) {
   const cams = realCameras(useCameras() || []);
-  const cam = chosenCamera(cfg.camera, cams);
+  const cam = chosenCamera(cfg.camera, cams, cfg.cameraName);
   const users = usersOf(status, userName, t('shell.cast.unknownApp'));
   return (
     <>
-      <Row th={th} label={t('studio.title')} detail={cam ? cam.name : t('studio.noCamera')} onOpen={cams.length > 1 ? () => go('camera') : null} />
+      <Row th={th} label={t('studio.title')} detail={cam ? cam.name : t('studio.noCamera')} onOpen={onOpen} />
       <Row th={th} label={t('studio.inUse')} detail={users.length ? users.join(' · ') : t('studio.nobody')} />
     </>
   );
 }
 
 // wide: the app's window, whose other column has the preview, the camera and Every app
-function MainPage({ th, cfg, status, pv, go, onBack, onOpenApp, wide }) {
+// onClose: the popover closes when its camera's row opens the settings window
+function MainPage({ th, cfg, status, pv, go, onBack, onOpenApp, onClose, wide }) {
   return (
     <View style={{ gap: 10 }}>
-      {wide ? <Header th={th} title={t('studio.effects')} /> : (
+      {wide ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flex: 1 }}><Header th={th} title={t('studio.effects')} /></View>
+          <ToolbarButton small icon="⚙" iconSize={15} title={studioSettingsTitle()} onClick={openStudioSettings} />
+        </View>
+      ) : (
         <>
           <Header th={th} title={t('studio.title')} onBack={onBack} />
           <Preview th={th} status={status} pv={pv} />
-          <Source th={th} cfg={cfg} status={status} go={go} />
+          <Source th={th} cfg={cfg} status={status} onOpen={getApp('studio') ? () => { onClose?.(); openStudioSettings(); } : null} />
           <Sep th={th} />
         </>
       )}
@@ -304,24 +326,6 @@ function MainPage({ th, cfg, status, pv, go, onBack, onOpenApp, wide }) {
           {onOpenApp && getApp('studio') ? <Link th={th} label={t('studio.openApp')} onClick={onOpenApp} /> : null}
         </>
       )}
-    </View>
-  );
-}
-
-function CameraPage({ th, cfg, go }) {
-  const cams = realCameras(useCameras() || []);
-  const cur = chosenCamera(cfg.camera, cams);
-  return (
-    <View style={{ gap: 8 }}>
-      <Header th={th} title={t('studio.title')} onBack={() => go('main')} />
-      {cams.map((c) => (
-        <View key={c.device} onClick={() => set({ camera: cameraKey(c) })} focusable accessibilityLabel={c.name}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 26 }}>
-          <Text style={{ width: 14, fontSize: 13, color: th.accent }}>{cur && cur.device === c.device ? '✓' : ''}</Text>
-          <Text style={{ flex: 1, minWidth: 0, fontSize: 13, color: th.text, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</Text>
-        </View>
-      ))}
-      <Hint th={th}>{t('studio.cameraHint')}</Hint>
     </View>
   );
 }
@@ -520,10 +524,10 @@ function CreditsPage({ th, cfg, go }) {
 
 // The popover's content; onBack: back to the capture panel it opened from. The preview lives as long as the popover,
 // whatever page shows, so the camera isn't opened again on the way back.
-const PAGES = () => ({ camera: CameraPage, portrait: PortraitPage, background: BackgroundPage, green: GreenPage, credits: CreditsPage, light: LightPage,
+const PAGES = () => ({ portrait: PortraitPage, background: BackgroundPage, green: GreenPage, credits: CreditsPage, light: LightPage,
   stage: StagePage, filters: FiltersPage, retouch: RetouchPage });
 
-export function StudioPanel({ th, room, onBack, onOpenApp }) {
+export function StudioPanel({ th, room, onBack, onOpenApp, onClose }) {
   const s = useStore(settings);
   const cfg = normalizeStudio(s.studio);
   const status = useStatus();
@@ -535,7 +539,7 @@ export function StudioPanel({ th, room, onBack, onOpenApp }) {
   return (
     <DenyView handsDeny="never" style={{ width: 320, padding: 12, maxHeight: room }}>
       <ScrollView style={{ flexShrink: 1 }}>
-        {P ? <P th={th} cfg={cfg} status={status} go={go} /> : <MainPage th={th} cfg={cfg} status={status} pv={pv} go={go} onBack={onBack} onOpenApp={onOpenApp} />}
+        {P ? <P th={th} cfg={cfg} status={status} go={go} /> : <MainPage th={th} cfg={cfg} status={status} pv={pv} go={go} onBack={onBack} onOpenApp={onOpenApp} onClose={onClose} />}
       </ScrollView>
     </DenyView>
   );
@@ -567,15 +571,17 @@ export function MicModePanel({ th, room, onBack, onOpenApp }) {
   );
 }
 
-// The LordOS Studio app's window (apps/studio): the preview large on one side with the camera, who uses it and Every
-// app; the effects and Mic Mode on the other, each row's detail page in place. The same settings and the same preview
-// as the capture popover.
+// The LordOS Studio app's window (apps/studio): the preview large on one side with the camera and who uses it; the effects
+// and Mic Mode on the other, each row's detail page in place, and the gear of its settings window (the camera and Every
+// app). The same settings and the same preview as the capture popover.
+const WIDE_REST = 370;               // the effects' column (320), the gap and the paddings
 export function StudioWindow({ th }) {
   const s = useStore(settings);
   const cfg = normalizeStudio(s.studio);
   const status = useStatus();
   const pv = usePreview(status);
   const [page, go] = useState('main');
+  const ww = useWindowWidth() || 860;
   const P = PAGES()[page];
   if (status && !status.available) {
     // lord-studio or its model is missing: Mic Mode still works (it is PipeWire's)
@@ -589,10 +595,8 @@ export function StudioWindow({ th }) {
   return (
     <View style={{ flex: 1, flexDirection: 'row', padding: 16, gap: 18, minHeight: 0 }}>
       <View style={{ flex: 1, minWidth: 0, gap: 10 }}>
-        <Preview th={th} status={status} pv={pv} big />
-        <Source th={th} cfg={cfg} status={status} go={go} />
-        <Sep th={th} />
-        <EveryApp th={th} cfg={cfg} status={status} />
+        <Preview th={th} status={status} pv={pv} big height={Math.round((ww - WIDE_REST) * 9 / 16)} />
+        <Source th={th} cfg={cfg} status={status} />
         <Hint th={th}>{t('studio.howTo')}</Hint>
       </View>
       <View style={{ width: 320, minHeight: 0 }}>
@@ -601,6 +605,43 @@ export function StudioWindow({ th }) {
         </ScrollView>
       </View>
     </View>
+  );
+}
+
+// LordOS Studio's settings, in a window of their own (sdk/settingswindow.jsx): which camera, with the preview the other
+// Studio views share, and Every app. Opened by the gear, by the camera's row in the popover and by the app menu (❖,).
+const studioSettingsTitle = () => t('sources.title', { app: t('studio.name') });
+export function openStudioSettings() {
+  const id = 'studio#settings';
+  const fresh = !wm.get(id);
+  wm.open('studio', { instance: 'settings', args: { settings: 'cam' } });
+  if (fresh) { wm.resize(id, 840, 580); wm.center(id); }
+}
+export function StudioSettings() {
+  const th = useTheme();
+  const { id } = useAppWindow();
+  const s = useStore(settings);
+  const cfg = normalizeStudio(s.studio);
+  const status = useStatus();
+  const pv = usePreview(status);
+  const listed = useCameras();
+  const [sec, setSec] = useState('cam');
+  useEffect(() => { wm.setTitle(id, studioSettingsTitle()); });
+  const sections = [
+    { id: 'cam', title: t('privacy.perm.camera'), hint: t('sources.studioCamHint') },
+    { id: 'apps', title: t('studio.everyApp'), hint: t('sources.studioAppsHint') },
+  ];
+  return (
+    <SettingsWindow sections={sections} value={sec} onChange={setSec}>
+      {sec === 'cam' ? <>
+        <SettingsHead title={t('privacy.perm.camera')} text={t('studio.cameraHint')} />
+        <CameraCard app="studio" cams={listed && realCameras(listed)} value={cfg.camera} name={cfg.cameraName} onChange={(camera, cameraName) => set({ camera, cameraName })}
+          media={pv.id} msg={previewMsg(status, pv)} />
+      </> : <>
+        <SettingsHead title={t('studio.everyApp')} />
+        <DenyView handsDeny="never"><SettingsCard><View style={{ padding: 16 }}><EveryApp th={th} cfg={cfg} status={status} /></View></SettingsCard></DenyView>
+      </>}
+    </SettingsWindow>
   );
 }
 

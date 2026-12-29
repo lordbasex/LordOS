@@ -1,0 +1,80 @@
+{
+  "personal": "Şəxsi",
+  "job": "Tapşırıq {n}",
+  "disk": "Disk",
+  "line": "{disk}: {what}",
+  "upToDate": "aktualdır, {when}",
+  "lastWas": "son nüsxə, {when}",
+  "never": "hələ nüsxə yoxdur",
+  "copying": "nüsxələnir",
+  "copyingPct": "nüsxələnir, {pct} %",
+  "restoring": "fayllar bərpa edilir",
+  "deleting": "ehtiyat nüsxə silinir",
+  "unlocking": "parol ifadəsi yoxlanılır",
+  "paused": "fasilədə",
+  "pausedBattery": "kompüteri şəbəkəyə qoşmağınızı gözləyir",
+  "waiting": "növbəsini gözləyir",
+  "waitingFor": "cavab verməyən {disk} gözlənilir",
+  "silent": "cavab vermir",
+  "silentHolds": "cavab vermir və digər ehtiyat nüsxələr onu gözləyir",
+  "locked": "davam etmək üçün parol ifadəsi lazımdır",
+  "away": "qoşulmayıb",
+  "awayDays": {
+    "one": "{count} gündür qoşulmayıb",
+    "other": "{count} gündür qoşulmayıb"
+  },
+  "failed": "alınmadı. {error}",
+  "failedPlain": "son ehtiyat nüsxə alınmadı",
+  "refused": "istifadə edilə bilmir. {error}",
+  "overdue": "gecikir, son nüsxə: {when}",
+  "overdueNever": "gecikir, hələ nüsxə yoxdur",
+  "checking": "disk yoxlanılır",
+  "unprotected": "bəzi şifrələnmiş nüsxələr qorunmur",
+  "someFiles": {
+    "one": "nüsxələndi ({when}), amma {count} fayl oxuna bilmədi",
+    "other": "nüsxələndi ({when}), amma {count} fayl oxuna bilmədi"
+  },
+  "missingOne": "nüsxələndi ({when}), amma “{name}” yerində deyildi",
+  "missingMany": "nüsxələndi ({when}), amma {count} qovluq və ya fayl yerində deyildi",
+  "noDest": "harada saxlanacağını seçin",
+  "more": {
+    "one": "və daha {count}",
+    "other": "və daha {count}"
+  },
+  "next": "Növbəti: {job}, {when}",
+  "today": "bu gün {time}",
+  "yesterday": "dünən {time}",
+  "tomorrow": "sabah {time}",
+  "off": "Avtomatik ehtiyat nüsxələr söndürülüb",
+  "damaged": "Ehtiyat nüsxə parametrlərinizi oxumaq mümkün olmadı. Yalnız birinci tapşırıq qaldı: Ehtiyat nüsxələr tətbiqini açın və onu yoxlayın.",
+  "newer": "Bu ehtiyat nüsxələr daha yeni LordOS-da qurulub. Burada yalnız birinci tapşırıq işləyir.",
+  "copyAll": "İndi hər şeyin nüsxəsini çıxar",
+  "pauseAll": "Hamısına fasilə",
+  "resume": "Davam et",
+  "stop": "Dayandır",
+  "notice.failed": "{job}: {disk} təyinatına nüsxə çıxarılmadı",
+  "notice.open": "Nə baş verdiyini görmək üçün Ehtiyat nüsxələri açın.",
+  "notice.away": {
+    "one": "{disk} {count} gündür qoşulmayıb",
+    "other": "{disk} {count} gündür qoşulmayıb"
+  },
+  "notice.awayPlain": "{disk} qoşulmayıb",
+  "notice.awayBody": "{job} orada nüsxələnmir. Diski qoşun, ehtiyat nüsxə özü çıxarılacaq.",
+  "notice.late": "{job}: {disk} təyinatında gecikir",
+  "notice.lateBody": "Sonuncusu: {when}. Səbəbini görmək üçün Ehtiyat nüsxələri açın.",
+  "notice.lateNever": "Hələ heç biri yoxdur. Səbəbini görmək üçün Ehtiyat nüsxələri açın.",
+  "notice.lockedTitle": "{disk} üçün parol ifadəsi lazımdır",
+  "notice.lockedBody": "{job} orada nüsxələnməyə davam etsin deyə onu daxil edin.",
+  "notice.unprotected": "{disk} təyinatında bəzi şifrələnmiş nüsxələr qorunmur",
+  "notice.done": {
+    "one": "Ehtiyat nüsxə tamamlandı",
+    "other": "{count} ehtiyat nüsxə tamamlandı"
+  },
+  "notice.some": {
+    "one": "{total} ehtiyat nüsxədən {count} tamamlandı",
+    "other": "{total} ehtiyat nüsxədən {count} tamamlandı"
+  },
+  "notice.none": "Heç nə nüsxələnə bilmədi",
+  "notice.goodLine": "{job} ({disk})",
+  "notice.badLine": "{job} ({disk}): {what}"
+}

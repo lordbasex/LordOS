@@ -589,6 +589,10 @@ the session user's processes with an fd on a video4linux device (`camera_scan_ho
 own helpers, already shown under their app), named by their cgroup as above. The row has no Turn off: nothing in LordOS
 stands between such a program and the device, apart from the firewall's device rules.
 
+Android's apps (in development; docs/ANDROID-CAMERA.md): the camera reaches them through lord-media, so the row "Android apps"
+comes from lord-server's own hw event `android-camera` and is there exactly while the real camera is open for them. It has a
+Turn off. Which Android app it is LordOS doesn't know.
+
 When there is no verified app, the indicator (and only the indicator: never the restrictions, the portals' gates or the
 restore token) still names it from what the kernel says (`sec/appid.h`, "only to show it"; since 2026-11-22):
 

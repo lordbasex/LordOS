@@ -124,10 +124,16 @@ void lm_camera(const char *params, int dev, int render);                /* lm_ca
  * loopback output use it. open: code is the error's code line on failure; dev stays the caller's (close it after). */
 typedef struct LmCam LmCam;
 LmCam *lm_cam_open(int dev, int want_w, int want_h, const char **code);
+LmCam *lm_cam_open_fps(int dev, int want_w, int want_h, int fps, const char **code);
 void lm_cam_size(const LmCam *c, int *w, int *h, uint32_t *pixfmt);
 const char *lm_cam_card(const LmCam *c);
 int  lm_cam_read(LmCam *c, AVFrame *frame);     /* after POLLIN: 1 a picture, 0 none, -1 the device went away */
+/* the same, but the buffer as the camera gave it (MJPEG, not decoded) goes to out, only during the call */
+int  lm_cam_read_raw(LmCam *c, void (*out)(void *arg, const uint8_t *p, size_t n), void *arg);
 void lm_cam_close(LmCam *c);
+#ifdef LM_DROIDCAM
+void lm_droidcam(const char *params, int loop);                         /* lm_droidcam.c */
+#endif
 void lm_audiorec(const char *params, int out, int pulse);               /* lm_rec.c */
 void lm_hwprobe(const int *render, int n_render);                       /* lm_hwprobe.c */
 void lm_stream(const char *params, int ring, const int *render, int nrender);   /* lm_stream.c */

@@ -47,7 +47,7 @@ ns $E ./build/lord-vm --create "$M" --name Live --import "$D/disk.qcow2" --vcpus
 printf '{"schema": 9, "desktopChosen": true, "language": "en", "mode": "dark", "sentinela": {"on": true}}\n' >"$D/home/.config/lordos/settings.json"
 printf '{ "version": 1, "apps": { "screenshots": { "screen": { "state": "allow", "when": 1 } } } }\n' >"$D/home/.config/lordos/permisos.json"
 rm -rf "$ROOT/themes/zsentvm"; mkdir -p "$ROOT/themes/zsentvm"; cp -r "$ROOT/themes/default" "$T"
-cat "$ROOT/themes/default/theme.bundle.js" - >"$T/theme.bundle.js" <<'EOF'
+cat tests/scene_nodisks.js "$ROOT/themes/default/theme.bundle.js" - >"$T/theme.bundle.js" <<'EOF'
 ;(function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk');
   const log = (s) => lord.log(`SENT-LIVE ${s}`);

@@ -93,6 +93,7 @@
   "hands.res.error": "Ошибка",
   "hands.ap.asked": "Требовалось одобрение",
   "hands.ap.yes": "Одобрено вами",
+  "hands.ap.app": "Приложение разрешено вами",
   "hands.ap.no": "Не одобрено",
   "hands.ap.timeout": "Нет ответа вовремя",
   "hands.ap.stopped": "Остановлено во время ожидания",

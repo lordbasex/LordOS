@@ -1,0 +1,28 @@
+# Where every file of lordos-mac-audio that is not LordOS's comes from. tools/iso/mkdeb-mac-audio.sh checks the SHA-256
+# of each one before it builds the package (drivers/mac/mkdeb-common.sh, mac_sources).
+#
+# snd_hda_macbookpro, GPL-2.0 (its LICENSE is COPYING here), https://github.com/davidjo/snd_hda_macbookpro
+# commit 1931615d723899f64b352e9e7ed2368c21c49728 (2026-11-14), folder patch_cirrus/, unmodified;
+# patches/0001-lordos-mac-module.patch is applied when the package is built. cs8409-mac.h also has its Apple fields.
+50b36d087896a72a2fe90e8f5b0422fd2971cd2ca334343ee2fa6cd46695998f  upstream/cirrus_apple.h
+c5efdcec9cdf9cfc5b4975b4d238cdad98e2c4302e0c4067c70b73234b185fb9  upstream/patch_cirrus_boot84.h
+f405aa473b5aa0bfccb139a05e632dabe73af6aeb5757ab33d990c7571a3c281  upstream/patch_cirrus_hda_generic_copy.h
+1209bbbd82194e9e945ec49f8d0dd5a82e4286c3409f7173aa102fe9f522c4db  upstream/patch_cirrus_new84.h
+ab4546b46d09536e1b01e63daa17dbcddf65b9d30c2ee35313c1c240b1735b1d  upstream/patch_cirrus_real84.h
+5becd39e05b8a27e7a337fc1651a4fe6c71d21be47c934cd76407351f24d4f5a  upstream/patch_cirrus_real84_i2c.h
+091f12b2fa3623ded73330f65776bad538b50e87c617677b6aa3b6472bee368c  COPYING
+#
+# Debian linux 6.12.122-1 (linux-source-6.12, trixie-security), sound/pci/hda/, unmodified
+59c9e34e50f22e36ddc45dc22ca822838104e745884e6841bee73e65876a0716  kernel-6.12/hda_auto_parser.h
+9e943b14f5ab34c3d96474adb9f7ad289e8e413616af4c1ff69c93ad7f7cf4cf  kernel-6.12/hda_beep.h
+9e8e4357081c1a5ec4deb995447c2d8a6f69ff6deb7c8a6e2cdfdbdb3e1626fb  kernel-6.12/hda_generic.h
+eb22c6e2e6df37774141738ce54603742b5426414a51f209977b593dd60d6361  kernel-6.12/hda_jack.h
+5890d5c4b14926084c35972f1905613980b1f1baa3c7dcb2415169b608a0c5ff  kernel-6.12/hda_local.h
+#
+# Debian linux 7.3.8-1~bpo13+1 (linux-source-7.3, trixie-backports), sound/hda/common/ and sound/hda/codecs/generic.h
+# (here hda_generic.h), unmodified
+c1f46247b8dc659d53e4afc5c4eeb5cf8ce45878eda454a77a209b11fdaa8b78  kernel-7.3/hda_auto_parser.h
+9e943b14f5ab34c3d96474adb9f7ad289e8e413616af4c1ff69c93ad7f7cf4cf  kernel-7.3/hda_beep.h
+9175959750d86f715d15eb2e4c063a95861ed7d737418e9f55843b1af04446d6  kernel-7.3/hda_generic.h
+9d3b874a94cb61524a7ae35f77a4267f81041f2daff8cd57eb9ec780334975b8  kernel-7.3/hda_jack.h
+a70a791c8713eb236a0422612a8a9f81089b8ac29ba5b3d077be57315c3dc9c2  kernel-7.3/hda_local.h

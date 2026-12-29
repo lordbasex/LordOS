@@ -80,8 +80,7 @@ sleep 4                                 # the desktop is up (Flow's start on the
 XDG_RUNTIME_DIR="$K" WAYLAND_DISPLAY=wayland-0 ./build/droidact-client click >"$K/client.out" 2>&1
 CR=$?
 [ -n "$DROIDACT_DEBUG" ] && cat "$K/client.out"
-if [ $CR -eq 77 ]; then echo "skipped: the click part needs lord-server-test --test-hooks"
-elif [ $CR -ne 0 ]; then echo "FAIL the click client ended with $CR: $(tail -3 "$K/client.out")"; R=1
+if [ $CR -ne 0 ]; then echo "FAIL the click client ended with $CR: $(tail -3 "$K/client.out")"; R=1
 else
     PR=$(grep -c " pressed$" "$K/client.out") RE=$(grep -c " released$" "$K/client.out")
     if [ "$PR" -eq 3 ] && [ "$RE" -eq 3 ]; then echo "ok   the first three clicks on a window that just opened all reach it (the first one 0.3 s after its first buffer, with no motion)"

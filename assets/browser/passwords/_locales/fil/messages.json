@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "Mga Password ng LordOS"
+  },
+  "description": {
+    "message": "Pinupunan at sine-save ang mga password mo sa web gamit ang Mga Password, ang password manager ng LordOS. Kailangan ang LordOS."
+  },
+  "openMenu": {
+    "message": "Punan mula sa Mga Password"
+  },
+  "openPasswords": {
+    "message": "Buksan ang Mga Password"
+  },
+  "loading": {
+    "message": "Naghahanap sa Mga Password…"
+  },
+  "locked": {
+    "message": "Naka-lock ang Mga Password."
+  },
+  "unlock": {
+    "message": "I-unlock…"
+  },
+  "unlocking": {
+    "message": "Buksan ang vault sa window ng Mga Password ng LordOS. Hindi kailanman nakikita ng page na ito ang password o ang security key mo."
+  },
+  "insecure": {
+    "message": "Naka-save para sa https lang"
+  },
+  "plainPage": {
+    "message": "Hindi naka-encrypt ang page na ito: mababasa ng sinuman sa network ang ipinapadala mo. Hindi ito pinupunan ng LordOS."
+  },
+  "foreign": {
+    "message": "Mula sa $1 ang form na ito, sa loob ng page ng ibang site. Para punan ito, gamitin ang button ng LordOS sa toolbar ng browser."
+  },
+  "insidePage": {
+    "message": "Sa loob ng page na ito: $1"
+  },
+  "insideOther": {
+    "message": "Pag-aari ng $1 ang form, sa loob ng page ng ibang site. Punan lang ito kung inaasahan mong naroon ito."
+  },
+  "cancel": {
+    "message": "Kanselahin"
+  },
+  "back": {
+    "message": "Bumalik"
+  },
+  "close": {
+    "message": "Isara"
+  },
+  "suggest": {
+    "message": "Magmungkahi ng malakas na password"
+  },
+  "suggestSub": {
+    "message": "Ginagawa ito ng Mga Password at inaalok na itago"
+  },
+  "suggested": {
+    "message": "Isang bagong password para sa site na ito:"
+  },
+  "usePassword": {
+    "message": "Gamitin ang Password na Ito"
+  },
+  "askSave": {
+    "message": "I-save o i-update ang account na ito?"
+  },
+  "noUser": {
+    "message": "Walang username"
+  },
+  "save": {
+    "message": "I-save"
+  },
+  "never": {
+    "message": "Huwag Kailanman Dito"
+  },
+  "notNow": {
+    "message": "Hindi Ngayon"
+  },
+  "noPage": {
+    "message": "Hindi mapupunan ang page na ito."
+  },
+  "noForm": {
+    "message": "Walang nakikitang form sa pag-sign in sa page na ito."
+  },
+  "errUnavailable": {
+    "message": "Hindi sumasagot ang LordOS. Gumagana lang ang extension na ito sa session ng LordOS."
+  },
+  "errNone": {
+    "message": "Wala ka pang vault. Buksan ang Mga Password para gumawa nito."
+  },
+  "errOff": {
+    "message": "In-off ng LordOS ang browser na ito matapos kang humindi nang tatlong sunod-sunod na beses. Maaari mo itong i-on muli sa Mga Password."
+  },
+  "errDenied": {
+    "message": "Hindi ito pinayagan ng LordOS para sa page na ito."
+  },
+  "errBusy": {
+    "message": "Abala ang Mga Password. Subukan muli."
+  },
+  "errMoved": {
+    "message": "Nagbago ang form habang pinupunan ito, kaya walang nai-type."
+  },
+  "errCancelled": {
+    "message": "Kinansela sa LordOS."
+  },
+  "errNoForm": {
+    "message": "Walang mapupunan sa page na ito."
+  },
+  "confirmFill": {
+    "message": "Punan ang login na ito sa $1?"
+  },
+  "fill": {
+    "message": "Punan"
+  },
+  "confirmOutside": {
+    "message": "Para matapos, pindutin ang button ng LordOS sa toolbar ng browser."
+  },
+  "sendsTo": {
+    "message": "Ipapadala ng form na ito ang password mo sa: $1. Hindi ito pinupunan ng LordOS."
+  },
+  "sendsUnknown": {
+    "message": "Hindi matukoy kung saan ipinapadala ng form na ito ang password mo. Hindi ito pinupunan ng LordOS."
+  },
+  "saveMore": {
+    "message": "I-save…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "Ibang account…"
+  },
+  "lookIn": {
+    "message": "Maghanap sa Mga Password…"
+  },
+  "lordosAsks": {
+    "message": "Pipiliin mo ito sa window ng LordOS."
+  },
+  "notTold": {
+    "message": "Hindi ipinapaalam sa browser na ito kung may account ka rito hangga’t hindi mo sinasabi."
+  },
+  "fillCode": {
+    "message": "Punan ang 2FA code"
+  },
+  "lock": {
+    "message": "I-lock"
+  },
+  "answerThere": {
+    "message": "Sumagot sa window ng LordOS."
+  },
+  "chooseThere": {
+    "message": "Itatanong ng LordOS kung ano ang gagawin dito."
+  },
+  "pairFirst": {
+    "message": "Hindi pa nakaugnay ang browser na ito. Isang beses lang itong ginagawa, gamit ang code na ipinapakita ng LordOS."
+  },
+  "pairButton": {
+    "message": "Iugnay ang Browser na Ito…"
+  },
+  "goOn": {
+    "message": "Magpatuloy…"
+  },
+  "copyUser": {
+    "message": "Kopyahin ang Username"
+  },
+  "copyPassword": {
+    "message": "Kopyahin ang Password"
+  },
+  "seeCode": {
+    "message": "Tingnan ang Code"
+  },
+  "copied": {
+    "message": "Nakopya na."
+  },
+  "copy": {
+    "message": "Kopyahin"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "Napakaraming kahilingan sa maikling panahon. Subukan muli pagkalipas ng ilang minuto."
+  },
+  "pairTitle": {
+    "message": "Iugnay ang browser na ito sa LordOS"
+  },
+  "pairBody": {
+    "message": "Magpapakita ang LordOS ng code na may anim na numero sa sarili nitong window. Isulat ito rito."
+  },
+  "pairType": {
+    "message": "Isulat ang code na may anim na numero na ipinapakita ng window ng LordOS."
+  },
+  "pairCode": {
+    "message": "Code na may anim na numero"
+  },
+  "pairWrong": {
+    "message": "Hindi iyan ang code. Tingnan ulit ito sa window ng LordOS."
+  },
+  "pairOver": {
+    "message": "Wala nang bisa ang code na iyan. Humingi ng iba."
+  },
+  "pairDone": {
+    "message": "Tapos na. Tatanungin ka ng LordOS sa unang pagkakataon sa bawat site. Maaari mo nang isara ang tab na ito."
+  },
+  "pairOnce": {
+    "message": "Isang beses itong ginagawa sa bawat profile ng browser."
+  }
+}

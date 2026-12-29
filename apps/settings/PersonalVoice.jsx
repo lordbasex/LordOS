@@ -18,7 +18,7 @@
 // is let go and the sheet is as it was, so trying again works as the first time did.
 import {
   View, Text, Button, Toggle, TextInput, WindowSheet, useTheme, useLocale, media, usePlayer, spacing, typeScale, fs,
-  addOwnVoice, ownVoiceName, tryVoice, parseWav, roomCheck, takeName, trimSilence, joinPhrases, phraseDone, errorText,
+  MicLine, capturePatch, micToUse, soundState, addOwnVoice, ownVoiceName, tryVoice, parseWav, roomCheck, takeName, trimSilence, joinPhrases, phraseDone, errorText,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 
@@ -82,6 +82,8 @@ export function PersonalVoiceSheet({ lang, onClose }) {
   const [noisy, setNoisy] = useState(null);       // the room check heard this much noise (dB)
   const [name, setName] = useState('');
   const [made, setMade] = useState(null);
+  const [mic, setMic] = useState({ id: '', name: '' });      // for this voice only: '' the system's
+  const pickMic = (id, name) => setMic({ ...mic, ...capturePatch(mic, { id, name }, ['id', 'name']) });   // (Hands) the person's
   const [how, setHow] = useState('read');         // 'read' (phrases) | 'free'
   const rp = usePlayer(rec);
   const clips = useRef([]);                 // Int16Array per phrase
@@ -112,7 +114,7 @@ export function PersonalVoiceSheet({ lang, onClose }) {
     setLevels([]);
     const file = `${home}/${CACHE}/${takeName(kind, Date.now(), ++takes.current)}`;
     let id = null, err = null;
-    try { id = await media.audioRecord('settings', file, { appName: tr('settings.section.ai') }); } catch (e) { err = e; }
+    try { id = await media.audioRecord('settings', file, { source: micToUse(soundState.get(), mic.id).source, appName: tr('settings.section.ai') }); } catch (e) { err = e; }
     if (!alive.current) { if (id) discard(id, file); return; }        // closed while the permission was asked
     if (!id) { setWarn(err ? errorText(err) : tr('settings.ai.clone.denied')); return; }
     what.current = { kind, id, file };
@@ -216,6 +218,7 @@ export function PersonalVoiceSheet({ lang, onClose }) {
             </View>
           ))}
         </View>
+        <MicLine app="settings" value={mic.id} name={mic.name} onChange={pickMic} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s, padding: 10, borderRadius: 8, backgroundColor: th.hover }}>
           <Toggle small on={consent} onChange={setConsent} />
           <Text style={{ flex: 1, fontSize: typeScale.callout, color: th.text, lineHeight: 1.4 }}>{tr('settings.ai.clone.consent')}</Text>

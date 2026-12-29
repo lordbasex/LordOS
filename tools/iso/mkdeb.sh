@@ -147,7 +147,7 @@ for h in lord-media:"libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
          lord-doc:"libpoppler-glib-dev libarchive-dev" lord-ocr:"libtesseract-dev" lord-tts:"tools/tts/fetch-audiocpp.sh" \
          lord-upscale:"tools/upscale/fetch-ncnn.sh" lord-stt:"tools/stt/fetch-whispercpp.sh" \
          lord-screencast:"libpipewire-0.3-dev" \
-         lord-vault:"" lord-maild:"" lord-oauthcb:"" lord-mailsig:"" lord-mailpriv:"" lord-mailimport:"" lord-bench:"" lord-clean:"" lord-lan:"" lord-fetch:"" lord-hidpp:"" lord-nvgpu:"" lord-spell:"" lord-appstream:"" lord-fdroid:"" \
+         lord-vault:"" lord-pwproxy:"" lord-maild:"" lord-oauthcb:"" lord-mailsig:"" lord-mailpriv:"" lord-mailimport:"" lord-bench:"" lord-clean:"" lord-lan:"" lord-fetch:"" lord-hidpp:"" lord-nvgpu:"" lord-spell:"" lord-appstream:"" lord-fdroid:"" \
          lord-tls:"" lord-sftp:"" lord-llm:"" lordos-guest:"" lord-themec:"" lord-model:""; do
     b=${h%%:*}; need=${h#*:}
     [ -x "server/build/$b" ] && continue
@@ -161,7 +161,8 @@ done
 # Install from a file failed on every installed system. A new helper fails the package until it has a line.
 NOT_SHIPPED=" alma-agent-body writing-body bpf2c clip-offers gpu-contention lan-list lan-scan lbcorpus lock-seat lord-llm-abi5 lord-llm-norule lord-media-encfail
  lord-media-hwfall aquarium-render lordos-fetch lordos-guest-asan lordvm-dev lord-web mkguestiso seat-cycle softfido stt-run upscale-run vm-link-tool
- vm-net-cli-dummy wl-globals moddrag-x11 xpopup-x11 fskbd-x11 kdbxw-tool kdbxmerge-long droidclip-x11own fssave-tsan slowdisk-preload.so "
+ vm-net-cli-dummy wl-globals moddrag-x11 xpopup-x11 fskbd-x11 kdbxw-tool kdbxmerge-long droidclip-x11own fssave-tsan slowdisk-preload.so
+ backup-include-tsan backup-sched-asan backup-sched-tsan "
 unlisted=""
 for b in $(grep -ohE '^build/[A-Za-z0-9_.-]+:' server/Makefile server/mk/*.mk | sed 's|^build/||; s|:$||' |
            grep -vE 'test|check|bench$|cli$|fuzz|harness|dump|demo|probe|fake|scene|walk|e2e|-client$|\.o$' | sort -u); do
@@ -222,6 +223,10 @@ ln -s ../lib/lordos/bin/lordos-sysreport "$PKG/usr/bin/lordos-fetch"
 install -D -m 755 packaging/fallback-bin/fastfetch "$L/fallback-bin/fastfetch"
 ln -s fastfetch "$L/fallback-bin/neofetch"
 install -D -m 644 packaging/profile.d/lordos-fallback.sh "$PKG/etc/profile.d/lordos-fallback.sh"
+# LordOS's own `adb`, first in a login shell's PATH: Debian's adb connected to Android while Settings > Android >
+# Debugging (adb) is on (docs/ANDROID-ADB.md); without the adb package it says how to get it
+install -D -m 755 packaging/android-bin/adb "$L/android-bin/adb"
+install -D -m 644 packaging/profile.d/lordos-android.sh "$PKG/etc/profile.d/lordos-android.sh"
 install -m 755 packaging/bin/lordos-issue "$PKG/usr/bin/lordos-issue"
 install -m 755 packaging/bin/lordos-dm-check "$L/lordos-dm-check"
 # ✨ AI Writing from the terminal: in the LordOS folder because it reads its texts from ../assets (alma.json)
@@ -324,6 +329,10 @@ fi
 # lord-vault: Passwords and the system keyring (docs/PASSWORDS.md); lord-server only launches the one in its own folder
 [ -x server/build/lord-vault ] && install -m 755 server/build/lord-vault "$L/bin/lord-vault"
 [ -x "$L/bin/lord-vault" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-vault" 2>/dev/null || true; }
+# lord-pwproxy: what a browser starts for LordOS's Passwords extension (docs/PASSWORDS-BROWSER.md). Nothing here tells any browser
+# about it: the files that do (A6 there) are not in the package
+[ -x server/build/lord-pwproxy ] && install -m 755 server/build/lord-pwproxy "$L/bin/lord-pwproxy"
+[ -x "$L/bin/lord-pwproxy" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-pwproxy" 2>/dev/null || true; }
 # lord-maild: IMAP/SMTP/CalDAV/CardDAV with TLS for Mail (docs/MAIL.md); lord-server only launches the one in its own folder
 [ -x server/build/lord-maild ] && install -m 755 server/build/lord-maild "$L/bin/lord-maild"
 [ -x "$L/bin/lord-maild" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-maild" 2>/dev/null || true; }

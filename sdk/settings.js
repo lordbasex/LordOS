@@ -64,6 +64,7 @@ const DEFAULTS = {
   logs: null,                 // 0.8.9.1 (#199), Logs: { collapsed } the sidebar groups folded (sdk/logfile.js toggleGroup); new key, no migration
   mailView: null,             // Mail roadmap stage 1: Mail's view choices when it runs in the theme's process (a test scene; apps/mail/prefs.js);
                               // isolated, Mail keeps them in its own data folder instead; new key, no migration
+  camera: null,               // Camera: { key, keyName, mic, micName, mirror } which camera ('' the first) and its videos' microphone ('' the system's) (apps/camera/source.js, sdk/sourcemodel.js); migration 14
   recorder: null,             // 0.8.10.5, Voice Recorder: { mic, micName, format } its microphone ('' the system's) and export format (apps/recorder/micmodel.js); new key, no migration
   editor: null,               // 0.8.8.8 (#113), Text Editor: { recent } File → Open Recent (apps/editor/recent.js); new key, no migration
   machinesView: null,         // 0.8.8.7, Machines' library: { view, sort, show } (apps/machines/model.js libView)
@@ -111,7 +112,7 @@ const DEFAULTS = {
 // meaning of a setting, it appends [schema, (settings) => newSettings] here. Each runs once per user,
 // in order, when the session loads the file; "schema" records the last one applied. The system-wide
 // migrations (as root) are the lordos package's (packaging/migrations).
-export const SETTINGS_SCHEMA = 13;
+export const SETTINGS_SCHEMA = 14;
 // A Terminal key mapping that sends what a US keyboard's key types anyway (keys.js names keys by their
 // US position): on a US keyboard it does nothing, on any other it types the wrong character. The iTerm2
 // importer made them from keypad entries before 0.8.8.6 ("-" typed "/" on a Latin American keyboard).
@@ -186,12 +187,24 @@ const MIGRATIONS = [
     // (loginLanguage carryEs). In a person's settings the key does nothing (only the login screen reads it).
     return s && s.language === 'es' && !s.loginLanguage ? { ...s, loginCarryEs: true } : s;
   }],
+  [14, moveCameraDevice], // 0.8.10.6: the Camera keeps its camera by where it is plugged in, not by /dev/videoN
 ];
 // Migration 12: settings.android.mic leaves the settings. A true one is remembered for this session only
 // (takeAndroidMicCarry), never written back: sdk/androidsys.js carryMicChoice hands it to root once (android-mic on) at
 // the desktop's start. Nothing in the settings stays to turn the microphone on later; if that one ask fails, the
 // microphone stays off (the person turns it on again). Anything else in settings.android stays.
 let androidMicCarried = false;
+// Migration 14: settings.camera.device ('/dev/video2') named another camera after a restart or once one was unplugged. It
+// becomes settings.camera { key, keyName }: the port and the name (sdk/sourcemodel.js). There is no list of cameras here, so
+// the number waits in settings.camera.was until the Camera's first list says which one it is (apps/camera/source.js, once).
+// LordOS Studio's camera is the same everywhere.
+export function moveCameraDevice(s) {
+  const c = s && s.camera;
+  if (!c || typeof c !== 'object' || !('device' in c)) return s;
+  const { device, ...rest } = c;
+  if (device === 'studio') return { ...s, camera: { ...rest, key: 'studio' } };
+  return { ...s, camera: /^\/dev\/video\d{1,2}$/.test(device) ? { ...rest, was: device } : rest };
+}
 export function takeAndroidMicCarry() { const v = androidMicCarried; androidMicCarried = false; return v; }
 export function dropAndroidMic(s) {
   const a = s && s.android;

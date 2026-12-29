@@ -74,8 +74,10 @@ export async function attachKey(no = app.get().cur) {
   if (!a.ok) throw Object.assign(new Error(''), { code: a.error });
 }
 
+// quiet: drawing the window again isn't the person using the vault, so its auto-lock goes on. A browser can bring this window up
+// and change an item (docs/PASSWORDS-BROWSER.md), and must never put the lock off by it
 export async function reload() {
-  const r = await req('list');
+  const r = await req('list', { quiet: true });
   app.set((s) => ({ ...s, phase: 'unlocked', meta: r.meta || {}, cats: r.cats || [], tags: r.tags || [], entries: r.entries || [] }));
   reloadLogin();
 }
@@ -200,7 +202,7 @@ export async function setTags(tags) {
 }
 
 // Eventos de lord-vault: bloqueo (automático, pantalla), cambios desde otro lado, toque de la llave
-let wired = false;
+let wired = false, again = null;
 export function wireEvents() {
   if (wired) return;
   wired = true;
@@ -210,6 +212,8 @@ export function wireEvents() {
     if (ev.ev === 'crash' && no) { goTo(no, true).catch(() => {}); return; }
     if (ev.ev === 'locked' && ev.v === 'main') app.set((s) => ({ ...s, phase: s.phase === 'unlocked' ? 'locked' : s.phase, entries: [], touch: false }));
     else if (ev.ev === 'changed' && ev.v === 'login' && app.get().phase === 'unlocked') reloadLogin();
+    else if (ev.ev === 'changed' && ev.v === 'main' && app.get().phase === 'unlocked') { clearTimeout(again); again = setTimeout(() => reload().catch(() => {}), 300); }      // a browser's (web-save)
+    else if (ev.ev === 'browsers') app.set((s) => ({ ...s, browsersRev: (s.browsersRev || 0) + 1 }));
     else if (ev.ev === 'place') refreshStatus();
     else if (ev.ev === 'outside') refreshStatus().then(() => toast(t('passwords.file.updated')));
     else if (ev.ev === 'touch') app.set((s) => ({ ...s, touch: true }));

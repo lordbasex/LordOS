@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "LordOS パスワード"
+  },
+  "description": {
+    "message": "LordOS のパスワードマネージャー「パスワード」で、Web のパスワードを入力・保存します。LordOS が必要です。"
+  },
+  "openMenu": {
+    "message": "パスワードから入力"
+  },
+  "openPasswords": {
+    "message": "パスワードを開く"
+  },
+  "loading": {
+    "message": "「パスワード」を検索中…"
+  },
+  "locked": {
+    "message": "「パスワード」はロックされています。"
+  },
+  "unlock": {
+    "message": "ロックを解除…"
+  },
+  "unlocking": {
+    "message": "LordOS の「パスワード」ウインドウで保管庫を開いてください。このページがパスワードやセキュリティキーを見ることはありません。"
+  },
+  "insecure": {
+    "message": "https 専用として保存されています"
+  },
+  "plainPage": {
+    "message": "このページは暗号化されていません：送信する内容をネットワーク上の誰でも読み取れます。LordOS は入力しません。"
+  },
+  "foreign": {
+    "message": "このフォームは $1 のもので、別のサイトのページ内にあります。入力するには、ブラウザのツールバーにある LordOS ボタンを使ってください。"
+  },
+  "insidePage": {
+    "message": "このページ内：$1"
+  },
+  "insideOther": {
+    "message": "このフォームは $1 のもので、別のサイトのページ内にあります。そこにあると想定していた場合にのみ入力してください。"
+  },
+  "cancel": {
+    "message": "キャンセル"
+  },
+  "back": {
+    "message": "戻る"
+  },
+  "close": {
+    "message": "閉じる"
+  },
+  "suggest": {
+    "message": "強力なパスワードを提案"
+  },
+  "suggestSub": {
+    "message": "「パスワード」が作成し、保存するか確認します"
+  },
+  "suggested": {
+    "message": "このサイト用の新しいパスワード："
+  },
+  "usePassword": {
+    "message": "このパスワードを使う"
+  },
+  "askSave": {
+    "message": "このアカウントを保存または更新しますか？"
+  },
+  "noUser": {
+    "message": "ユーザー名なし"
+  },
+  "save": {
+    "message": "保存"
+  },
+  "never": {
+    "message": "ここでは保存しない"
+  },
+  "notNow": {
+    "message": "今はしない"
+  },
+  "noPage": {
+    "message": "このページには入力できません。"
+  },
+  "noForm": {
+    "message": "このページにはサインインフォームが見当たりません。"
+  },
+  "errUnavailable": {
+    "message": "LordOS が応答しません。この拡張機能は LordOS のセッションでのみ動作します。"
+  },
+  "errNone": {
+    "message": "保管庫がまだありません。作成するには「パスワード」を開いてください。"
+  },
+  "errOff": {
+    "message": "3 回続けて許可しなかったため、LordOS がこのブラウザをオフにしました。「パスワード」でもう一度オンにできます。"
+  },
+  "errDenied": {
+    "message": "このページでは LordOS が許可しませんでした。"
+  },
+  "errBusy": {
+    "message": "「パスワード」は処理中です。もう一度お試しください。"
+  },
+  "errMoved": {
+    "message": "入力中にフォームが変わったため、何も入力されませんでした。"
+  },
+  "errCancelled": {
+    "message": "LordOS でキャンセルされました。"
+  },
+  "errNoForm": {
+    "message": "このページには入力できるものがありません。"
+  },
+  "confirmFill": {
+    "message": "$1 にこのログイン情報を入力しますか？"
+  },
+  "fill": {
+    "message": "入力"
+  },
+  "confirmOutside": {
+    "message": "完了するには、ブラウザのツールバーにある LordOS ボタンを押してください。"
+  },
+  "sendsTo": {
+    "message": "このフォームに入力すると、パスワードが次の宛先に送信されます：$1。LordOS は入力しません。"
+  },
+  "sendsUnknown": {
+    "message": "このフォームがパスワードをどこに送信するのか確認できません。LordOS は入力しません。"
+  },
+  "saveMore": {
+    "message": "保存…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "別のアカウント…"
+  },
+  "lookIn": {
+    "message": "「パスワード」で探す…"
+  },
+  "lordosAsks": {
+    "message": "LordOS のウインドウで選びます。"
+  },
+  "notTold": {
+    "message": "あなたが許可するまで、ここにアカウントがあるかどうかはこのブラウザに知らされません。"
+  },
+  "fillCode": {
+    "message": "2FA コードを入力"
+  },
+  "lock": {
+    "message": "ロック"
+  },
+  "answerThere": {
+    "message": "LordOS のウインドウで答えてください。"
+  },
+  "chooseThere": {
+    "message": "どうするかを LordOS が確認します。"
+  },
+  "pairFirst": {
+    "message": "このブラウザはまだ連携されていません。LordOS が表示するコードを使って、一度だけ行います。"
+  },
+  "pairButton": {
+    "message": "このブラウザを連携…"
+  },
+  "goOn": {
+    "message": "続ける…"
+  },
+  "copyUser": {
+    "message": "ユーザー名をコピー"
+  },
+  "copyPassword": {
+    "message": "パスワードをコピー"
+  },
+  "seeCode": {
+    "message": "コードを表示"
+  },
+  "copied": {
+    "message": "コピーしました。"
+  },
+  "copy": {
+    "message": "コピー"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "短時間に要求が多すぎます。数分後にもう一度お試しください。"
+  },
+  "pairTitle": {
+    "message": "このブラウザを LordOS と連携"
+  },
+  "pairBody": {
+    "message": "LordOS が専用のウインドウに 6 桁のコードを表示します。ここに入力してください。"
+  },
+  "pairType": {
+    "message": "LordOS のウインドウに表示されている 6 桁のコードを入力してください。"
+  },
+  "pairCode": {
+    "message": "6 桁のコード"
+  },
+  "pairWrong": {
+    "message": "コードが違います。LordOS のウインドウでもう一度確認してください。"
+  },
+  "pairOver": {
+    "message": "そのコードはもう使えません。新しいコードを要求してください。"
+  },
+  "pairDone": {
+    "message": "完了しました。サイトごとに、最初に使うときに LordOS が確認します。このタブは閉じてかまいません。"
+  },
+  "pairOnce": {
+    "message": "ブラウザのプロファイルごとに一度だけ行います。"
+  }
+}

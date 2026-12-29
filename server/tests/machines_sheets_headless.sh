@@ -32,7 +32,7 @@ for m in "Ubuntu 24.04" "Base Debian" "Whonix.lordgroup/Gateway" "Whonix.lordgro
 printf '{"os":"ubuntu","osName":"Ubuntu 24.04"}\n' >"$D/home/Machines/Ubuntu 24.04.lordvm/app.json"
 printf '{"os":"debian","osName":"Debian 13","template":true}\n' >"$D/home/Machines/Base Debian.lordvm/app.json"
 { printf 'globalThis.APP_M = '; cat "$ROOT/assets/locales/$LANGID/machines.json"; printf ';\nglobalThis.APP_S = '; cat "$ROOT/assets/locales/$LANGID/shell.json"; printf ';\n'
-  cat tests/machines_sheets_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/machines_sheets_scene/driver.js; } >"$T/theme.bundle.js"
+  cat tests/scene_nodisks.js tests/machines_sheets_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/machines_sheets_scene/driver.js; } >"$T/theme.bundle.js"
 node tests/perf/manifest.mjs "$ROOT" "themes/zmsheets/$THEME/theme.bundle.js" || exit 1
 chmod 700 "$D"
 printf '{"schema": 9, "desktopChosen": true, "language": "%s", "mode": "%s"}\n' "$LANGID" "$MODE" >"$D/home/.config/lordos/settings.json"
