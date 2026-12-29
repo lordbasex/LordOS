@@ -477,7 +477,10 @@ static int use_peek(int bdir, const char *id, const BkSealed *k, Use *u) {
     int fd = plain(bdir, name, &st);
     ssize_t n = fd < 0 ? -1 : pread(fd, b, sizeof b, 0);
     if (fd >= 0) close(fd);
-    return n <= 0 || use_in(b, (size_t)n, k, u) || strcmp(u->id, id) ? -1 : 0;
+    if (n < 0) return -1;
+    if (n && !use_in(b, (size_t)n, k, u) && !strcmp(u->id, id)) return 0;
+    errno = EBADMSG;
+    return -1;
 }
 
 static int by_id(const void *a, const void *b) { return strcmp(a, b); }
@@ -1389,6 +1392,42 @@ static void lists_sweep(int bdir) {
     }
     closedir(d);
 }
+#define DAMAGED "damaged"               /* in the state: the ids of the .use that stopped the last bst_thin because they aren't whole */
+/* its head can't be read, whoever made it; and it isn't of a version that isn't known yet */
+static int head_bad(int bdir, const char *id, Use *u) {
+    static const char L[] = "LordOS backup ";
+    char name[BK_ID_LEN + 8], b[sizeof L + 1];
+    struct stat st;
+    errno = 0;
+    if (!use_peek(bdir, id, NULL, u) || (errno && errno != EBADMSG)) return 0;
+    snprintf(name, sizeof name, "%s.use", id);
+    int fd = plain(bdir, name, &st);
+    if (fd < 0) return 0;
+    ssize_t n = pread(fd, b, sizeof b, 0);
+    close(fd);
+    return n >= 0 && !(n == sizeof b && !memcmp(b, L, sizeof L - 1) && memcmp(b + sizeof L - 1, "2\n", 2));
+}
+int bst_damaged(int mfd, const BkSealed *k, char (*out)[BK_ID_LEN], int max, int *unsigned_) {
+    int bdir = sub(mfd, "backups", 0), n = 0;
+    int st = k->state ? open(k->state, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) : -1;
+    char (*ids)[BK_ID_LEN] = malloc(BK_MAX_SNAPS * sizeof *ids);
+    Use *u = malloc(sizeof *u);
+    size_t len = 0;
+    char *t = st >= 0 ? whole(st, DAMAGED, FILE_READ, &len) : NULL;
+    int c = ids && u && bdir >= 0 ? use_ids(bdir, ids, BK_MAX_SNAPS) : 0;
+    *unsigned_ = 0;
+    for (int i = 0; i < c; i++) {
+        int head = head_bad(bdir, ids[i], u);
+        *unsigned_ += head;
+        char line[BK_ID_LEN + 1];
+        snprintf(line, sizeof line, "%s\n", ids[i]);
+        if ((head || (t && strstr(t, line))) && n < max) memcpy(out[n++], ids[i], BK_ID_LEN);
+    }
+    free(t); free(u); free(ids);
+    if (st >= 0) close(st);
+    if (bdir >= 0) close(bdir);
+    return n;
+}
 static int thin_one(int bdir, int data, const char *id, const Table *hold, Thin *v) {
     size_t n;
     char *b = use_file(bdir, id, NULL, &v->u, &n);
@@ -1434,14 +1473,22 @@ static int thin(int mfd, int bdir, int data, const BkSealed *k, time_t now, uint
     for (int i = 0; i < n && v->sweep; i++) v->keep[i] = 2;
     for (int i = 0; i < n; i++) more += !v->keep[i];
     if (!more && !hold && !v->sweep && (!need || room(mfd) >= need) && st >= 0 && faccessat(st, "sweep", F_OK, AT_SYMLINK_NOFOLLOW)) return 0;
-    /* who uses each piece: everybody, whoever they are. One that can't be read may use any */
+    /* who uses each piece: everybody, whoever they are. One that can't be read may use any. The damaged ones are written down, all of them, for the person to be told:
+     * until they are deleted or whole again no room is freed here */
+    Buf dam = { 0 };
+    int bad = 0;
     for (int i = 0; i < all; i++) {
         size_t len;
+        errno = 0;
         char *b = use_file(bdir, v->ids[i], NULL, &v->u, &len);
-        int bad = !b || use_pieces(b, len, &v->u, refs_more, &v->t2);
+        if (b && !use_pieces(b, len, &v->u, refs_more, &v->t2)) { free(b); continue; }
+        if (b ? errno != ENOMEM : errno == EBADMSG) addf(&dam, "%s\n", v->ids[i]);
         free(b);
-        if (bad) return -1;
+        bad = 1;
     }
+    if (st >= 0) { if (dam.n && !dam.bad) file_put(st, DAMAGED, dam.p, dam.n); else if (!bad) del(st, DAMAGED); }
+    free(dam.p);
+    if (bad) return -1;
     if (st >= 0) file_put(st, "sweep", "", 0);      /* if this is cut, there is something to look for */
     for (int i = 0; i < n; i++) if (!v->keep[i] && !thin_one(bdir, data, v->ids[v->at[i]], hold, v)) { gone++; v->keep[i] = -1; }
     pieces_sweep(data, &v->t2, hold);

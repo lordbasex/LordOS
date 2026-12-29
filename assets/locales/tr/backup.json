@@ -520,6 +520,13 @@
   "keys.rec.seen": "Yenisi oluşturulur. Bugüne kadar alınan yedekler, eskisi ve diskin anahtar dosyasının eski bir kopyasıyla hâlâ açılabilir.",
   "keys.later.title": "Bu diskte yedeklerinizi açmanın başka bir yolu var",
   "keys.later.body": "Bu bilgisayar o yolu bilmiyor. Onu başka bir bilgisayarınız değiştirmiş olabilir. Onunla devam etmek için o yolun parolasıyla, anahtarıyla ya da kurtarma anahtarıyla açın. Bu arada hiçbir şey değişmez ve yedekleriniz alınmaya devam eder.",
+  "keys.unsigned.title": "Burada listenizde olmayan bir bilgisayarın yedekleri var",
+  "keys.unsigned.body": "Sayı: {count}. Gösterilmezler ve onlarla bir şey yapılmaz. Onları başka bir bilgisayarınız aldıysa bu yedekleri o bilgisayarda bir kez açın.",
+  "keys.older.title": "Bu yedekleri açmanın önceki bir yolu hâlâ bu diskte",
+  "keys.older.body": "Bu bilgisayar kayıtlarının bir bölümünü kaybetti ve onu sizin değiştirip değiştirmediğinizi bilemiyor. Parolayı değiştirdiyseniz ya da bir anahtarı kaldırdıysanız önceki yol o zamana kadar alınan yedekleri hâlâ açabilir.",
+  "keys.damaged.title": "{when} tarihli yedek hasarlı",
+  "keys.damaged.body": "Orada olduğu sürece bu diskte yer açılmaz. Devam etmek için onu silin. Diğerleri etkilenmez.",
+  "keys.goesIn": "Bu bilgisayar, öncekinin yerini alan yeni bir parolayla geri döner.",
   "keys.less": "Önceden parola ve güvenlik anahtarı birlikte isteniyordu. Şimdi yalnızca şu isteniyor: {what}. Bunu başka bir bilgisayarda siz değiştirdiyseniz devam edin. Değiştirmediyseniz açmayın: biri bunu diske koymuş olabilir.",
   "keys.move.title": "“{name}” yedeklerini parola ya da güvenlik anahtarıyla şifrele",
   "keys.move.sub": "“{name}” görevi",
@@ -571,6 +578,8 @@
   "keys.err.short": "Parola en az 8 harf, rakam ya da işaretten oluşmalıdır.",
   "keys.err.afar": "Bu yalnızca bu bilgisayarda yapılabilir, uzak masaüstünden yapılamaz.",
   "keys.err.failed": "Yapılamadı. Yeniden deneyin.",
+  "keys.err.in-window": "Önce onları bu bilgisayarın yedekler penceresinde açın.",
+  "keys.err.unsure": "Bu bilgisayarın diskinde hata oluştu ve değişikliğin kaydedilip kaydedilmediği bilinmiyor. İkisini de saklayın: yedeklerinizi önceden açanı ve yenisini.",
   "keys.isOpen": {
     "one": "Açık. {count} dakika sonra kapanır",
     "other": "Açık. {count} dakika sonra kapanır"

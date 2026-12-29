@@ -520,6 +520,13 @@
   "keys.rec.seen": "Se’n crea una de nova. Les còpies fetes fins avui encara es podrien obrir amb l’antiga i una còpia antiga del fitxer de claus del disc.",
   "keys.later.title": "En aquest disc hi ha una altra manera d’obrir les teves còpies",
   "keys.later.body": "Aquest ordinador no la coneix. Potser l’ha canviada un altre ordinador teu. Obre-la amb la seva contrasenya, la seva clau de seguretat o la seva clau de recuperació per continuar amb ella. Mentrestant no canvia res, i les teves còpies es continuen fent.",
+  "keys.unsigned.title": "Aquí hi ha còpies d’un ordinador que no és a la teva llista",
+  "keys.unsigned.body": "Quantes: {count}. No es mostren ni s’hi fa res. Si les ha fet un altre ordinador teu, obre aquestes còpies una vegada en aquell ordinador.",
+  "keys.older.title": "En aquest disc encara hi ha una manera anterior d’obrir aquestes còpies",
+  "keys.older.body": "Aquest ordinador ha perdut part del seu registre i no pot saber si la vas substituir. Si vas canviar la contrasenya o vas treure una clau, l’anterior encara pot obrir les còpies fetes fins aleshores.",
+  "keys.damaged.title": "La còpia de {when} està malmesa",
+  "keys.damaged.body": "Mentre hi sigui, no s’allibera espai en aquest disc. Elimina-la per continuar. Les altres no es veuen afectades.",
+  "keys.goesIn": "Aquest ordinador torna a entrar amb una contrasenya nova, que substitueix l’anterior.",
   "keys.less": "Abans demanaven la contrasenya i la clau de seguretat juntes. Ara demanen només: {what}. Si ho has canviat en un altre ordinador, continua. Si no, no les obris: algú pot haver posat això al disc.",
   "keys.move.title": "Xifra «{name}» amb contrasenya o clau de seguretat",
   "keys.move.sub": "Tasca «{name}»",
@@ -571,6 +578,8 @@
   "keys.err.short": "La contrasenya ha de tenir com a mínim 8 lletres, números o signes.",
   "keys.err.afar": "Això només es pot fer en aquest ordinador, no des d’un escriptori remot.",
   "keys.err.failed": "No s’ha pogut fer. Torna-ho a provar.",
+  "keys.err.in-window": "Primer obre-les a la finestra de Còpies de seguretat d’aquest ordinador.",
+  "keys.err.unsure": "Ha fallat el disc d’aquest ordinador i no se sap si el canvi s’ha desat. Guarda les dues coses: el que obria les teves còpies abans i el nou.",
   "keys.isOpen": {
     "one": "Obertes. Es tanquen d’aquí a {count} minut",
     "other": "Obertes. Es tanquen d’aquí a {count} minuts"

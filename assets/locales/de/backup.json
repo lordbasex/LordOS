@@ -520,6 +520,13 @@
   "keys.rec.seen": "Ein neuer wird erstellt. Die bis heute gemachten Backups ließen sich weiterhin mit dem alten und einer alten Kopie der Schlüsseldatei des Datenträgers öffnen.",
   "keys.later.title": "Auf diesem Datenträger gibt es eine andere Art, deine Backups zu öffnen",
   "keys.later.body": "Dieser Computer kennt sie nicht. Vielleicht hat ein anderer Computer von dir sie geändert. Öffne die Backups mit dem Passwort, dem Sicherheitsschlüssel oder dem Wiederherstellungsschlüssel, die dazugehören, um damit weiterzumachen. Bis dahin ändert sich nichts, und deine Backups werden weiterhin gemacht.",
+  "keys.unsigned.title": "Hier sind Backups von einem Computer, der nicht auf deiner Liste steht",
+  "keys.unsigned.body": "Anzahl: {count}. Sie werden nicht angezeigt, und es passiert nichts mit ihnen. Wenn ein anderer Computer von dir sie gemacht hat, öffne diese Backups einmal auf jenem Computer.",
+  "keys.older.title": "Auf diesem Laufwerk liegt noch eine frühere Art, diese Backups zu öffnen",
+  "keys.older.body": "Dieser Computer hat einen Teil seiner Aufzeichnungen verloren und weiß nicht, ob du sie ersetzt hast. Wenn du das Passwort geändert oder einen Schlüssel entfernt hast, öffnet die frühere Art vielleicht noch die bis dahin gemachten Backups.",
+  "keys.damaged.title": "Das Backup vom {when} ist beschädigt",
+  "keys.damaged.body": "Solange es da ist, wird auf diesem Laufwerk kein Platz frei. Lösche es, um fortzufahren. Die anderen sind nicht betroffen.",
+  "keys.goesIn": "Dieser Computer kommt mit einem neuen Passwort wieder dazu. Es ersetzt das bisherige.",
   "keys.less": "Bisher brauchten sie das Passwort und den Sicherheitsschlüssel zusammen. Jetzt brauchen sie nur noch: {what}. Wenn du das auf einem anderen Computer geändert hast, mach weiter. Wenn nicht, öffne sie nicht: Vielleicht hat jemand das auf den Datenträger gelegt.",
   "keys.move.title": "„{name}“ mit Passwort oder Sicherheitsschlüssel verschlüsseln",
   "keys.move.sub": "Auftrag „{name}“",
@@ -571,6 +578,8 @@
   "keys.err.short": "Das Passwort muss mindestens 8 Buchstaben, Ziffern oder Zeichen haben.",
   "keys.err.afar": "Das geht nur an diesem Computer, nicht über einen Remote-Desktop.",
   "keys.err.failed": "Es hat nicht geklappt. Versuche es erneut.",
+  "keys.err.in-window": "Öffne sie zuerst im Backup-Fenster dieses Computers.",
+  "keys.err.unsure": "Das Laufwerk dieses Computers hatte einen Fehler, und es ist nicht bekannt, ob die Änderung gespeichert wurde. Behalte beides: womit sich deine Backups vorher öffneten und das Neue.",
   "keys.isOpen": {
     "one": "Offen. Sie schließen sich in {count} Minute",
     "other": "Offen. Sie schließen sich in {count} Minuten"

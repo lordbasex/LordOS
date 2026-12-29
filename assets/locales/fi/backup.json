@@ -520,6 +520,13 @@
   "keys.rec.seen": "Luodaan uusi. Tähän päivään mennessä tehdyt varmuuskopiot voisi yhä avata vanhalla palautusavaimella ja levyn avaintiedoston vanhalla kopiolla.",
   "keys.later.title": "Tällä levyllä on toinen tapa avata varmuuskopiosi",
   "keys.later.body": "Tämä tietokone ei tunne sitä tapaa. Toinen tietokoneesi on voinut vaihtaa sen. Avaa varmuuskopiot sen salasanalla, avaimella tai palautusavaimella, niin voit jatkaa sillä. Sillä välin mikään ei muutu, ja varmuuskopiosi tehdään edelleen.",
+  "keys.unsigned.title": "Täällä on varmuuskopioita tietokoneelta, joka ei ole luettelossasi",
+  "keys.unsigned.body": "Määrä: {count}. Niitä ei näytetä, eikä niille tehdä mitään. Jos ne teki toinen tietokoneesi, avaa nämä varmuuskopiot kerran sillä tietokoneella.",
+  "keys.older.title": "Tällä levyllä on yhä aiempi tapa avata nämä varmuuskopiot",
+  "keys.older.body": "Tämä tietokone menetti osan tiedoistaan eikä tiedä, korvasitko sen. Jos vaihdoit salasanan tai poistit avaimen, aiempi tapa voi yhä avata siihen asti tehdyt varmuuskopiot.",
+  "keys.damaged.title": "Varmuuskopio {when} on vioittunut",
+  "keys.damaged.body": "Niin kauan kuin se on siellä, tältä levyltä ei vapaudu tilaa. Jatka poistamalla se. Muihin se ei vaikuta.",
+  "keys.goesIn": "Tämä tietokone tulee takaisin mukaan uudella salasanalla, joka korvaa aiemman.",
   "keys.less": "Aiemmin ne vaativat salasanan ja suojausavaimen yhdessä. Nyt ne vaativat vain tämän: {what}. Jos muutit sen toisella tietokoneella, jatka. Jos et, älä avaa niitä: joku on voinut laittaa tämän levylle.",
   "keys.move.title": "Salaa ”{name}” salasanalla tai suojausavaimella",
   "keys.move.sub": "Työ ”{name}”",
@@ -571,6 +578,8 @@
   "keys.err.short": "Salasanassa on oltava vähintään 8 kirjainta, numeroa tai merkkiä.",
   "keys.err.afar": "Tämän voi tehdä vain tällä tietokoneella, ei etätyöpöydältä.",
   "keys.err.failed": "Se ei onnistunut. Yritä uudelleen.",
+  "keys.err.in-window": "Avaa ne ensin tämän tietokoneen varmuuskopiointi-ikkunassa.",
+  "keys.err.unsure": "Tämän tietokoneen levyssä oli virhe, eikä tiedetä, tallentuiko muutos. Säilytä molemmat: se, millä varmuuskopiosi avattiin ennen, ja uusi.",
   "keys.isOpen": {
     "one": "Auki. Sulkeutuvat {count} minuutin kuluttua",
     "other": "Auki. Sulkeutuvat {count} minuutin kuluttua"

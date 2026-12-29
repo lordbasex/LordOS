@@ -520,6 +520,13 @@
   "keys.rec.seen": "Ne viene creata una nuova. I backup fatti fino a oggi si potrebbero ancora aprire con la vecchia e una vecchia copia del file delle chiavi del disco.",
   "keys.later.title": "Questo disco ha un altro modo di aprire i tuoi backup",
   "keys.later.body": "Questo computer non lo conosce. Forse l’ha cambiato un altro tuo computer. Aprilo con la sua password, la sua chiave di sicurezza o la sua chiave di recupero per continuare con quello. Nel frattempo non cambia nulla, e i tuoi backup si fanno comunque.",
+  "keys.unsigned.title": "Qui ci sono backup di un computer che non è nel tuo elenco",
+  "keys.unsigned.body": "Quanti: {count}. Non vengono mostrati e non se ne fa nulla. Se li ha fatti un altro tuo computer, apri questi backup una volta su quel computer.",
+  "keys.older.title": "Su questo disco c’è ancora un modo precedente di aprire questi backup",
+  "keys.older.body": "Questo computer ha perso parte del suo registro e non può sapere se l’hai sostituito tu. Se hai cambiato la password o tolto una chiave, il modo precedente può ancora aprire i backup fatti fino ad allora.",
+  "keys.damaged.title": "Il backup di {when} è danneggiato",
+  "keys.damaged.body": "Finché è lì, su questo disco non si libera spazio. Eliminalo per continuare. Gli altri non vengono toccati.",
+  "keys.goesIn": "Questo computer rientra con una nuova password, che sostituisce quella di prima.",
   "keys.less": "Prima chiedevano la password e la chiave di sicurezza insieme. Ora chiedono solo: {what}. Se l’hai cambiato su un altro computer, continua. Se no, non aprirli: qualcuno può averlo messo sul disco.",
   "keys.move.title": "Cifra «{name}» con una password o una chiave di sicurezza",
   "keys.move.sub": "Attività «{name}»",
@@ -571,6 +578,8 @@
   "keys.err.short": "La password deve avere almeno 8 lettere, numeri o segni.",
   "keys.err.afar": "Questo si può fare solo da questo computer, non da un desktop remoto.",
   "keys.err.failed": "Non è stato possibile farlo. Riprova.",
+  "keys.err.in-window": "Prima aprili nella finestra dei backup di questo computer.",
+  "keys.err.unsure": "Il disco di questo computer ha avuto un errore e non si sa se la modifica è stata salvata. Conserva entrambe le cose: ciò che apriva i tuoi backup prima e quello nuovo.",
   "keys.isOpen": {
     "one": "Aperti. Si chiudono tra {count} minuto",
     "other": "Aperti. Si chiudono tra {count} minuti"

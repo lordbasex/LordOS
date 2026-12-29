@@ -61,17 +61,22 @@ typedef struct {
     int ngone;                          /* security keys that were in the set and somebody took off its file: their names */
     char gone[BKF_WAYS][BKF_NAME];
     uint8_t (*had)[32];
+    int partial;                        /* some of what it had isn't known any more (known.json was damaged or lost): a file with a lower number may be one of them */
     int napart;                         /* files of this set that were opened and don't have what opens these backups: another computer took something off by its side */
     uint8_t apart[BKF_APART][32];
 } BkfMine;
 void bkf_mine_free(BkfMine *m);
-/* top: ~/.local/share/lordos/backup, open. 0; -1: there is none that can be used. It finishes what a cut left */
+/* top: ~/.local/share/lordos/backup, open. 0; -1: there is none that can be used; BKF_UNREAD: it couldn't be read now (the disk, the memory), nothing was written,
+ * and nothing is known of it. It finishes what a cut left. A known.json that is damaged stays beside it as known.json.damaged */
+#define BKF_UNREAD (-2)
 int  bkf_mine_load(int top, const char *hex, BkfMine *m);
 /* The first time it makes the folder, with the signing key before anything else. m->s is the file to have from now on. 0; -1 errno: the one before is
- * the one that counts, also after a restart. (When that can't be, because the disk lets nothing be put back, it is 0: the new one is there, whole, and counts) */
+ * the one that counts, also after a restart. (When that can't be, because the disk lets nothing be put back, it is 0: the new one is there, whole, and counts.
+ * -2 errno: the disk doesn't say which of them counts) */
 int  bkf_mine_save(int top, BkfMine *m);
-/* the signing key of a folder that can't be used: 0; 1: there is no such folder; -1: it isn't whole. And that folder put aside, with another name */
-int  bkf_mine_seed(int top, const char *hex, uint8_t seed[32]);
+/* What is left in a folder that can't be used, for who begins it again: its signing key and the files it had, into m. 0; 1: there is no such folder; -1: the signing
+ * key isn't whole; BKF_UNREAD. And that folder put aside, with another name */
+int  bkf_mine_rest(int top, const char *hex, BkfMine *m);
 int  bkf_mine_aside(int top, const char *hex, const char *aside);
 /* the file with that hash is one of those (m, here and on this computer's disk). 0 */
 int  bkf_mine_apart(int top, BkfMine *m, const uint8_t sha[32]);

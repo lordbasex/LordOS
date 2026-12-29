@@ -520,6 +520,13 @@
   "keys.rec.seen": "A new one is made. The backups made until today could still be opened with the old one and an old copy of the disk's key file.",
   "keys.later.title": "This disk has another way of opening your backups",
   "keys.later.body": "This computer doesn't know it. Another computer of yours may have changed it. Open it with its password, its key or its recovery key to go on with it. Meanwhile nothing changes, and your backups are still made.",
+  "keys.unsigned.title": "There are backups here from a computer that isn’t on your list",
+  "keys.unsigned.body": "How many: {count}. They aren’t shown, and nothing is done with them. If another computer of yours made them, open these backups once on that computer.",
+  "keys.older.title": "An earlier way of opening these backups is still on this disk",
+  "keys.older.body": "This computer lost part of its record and can’t tell whether you replaced it. If you changed the password or removed a key, the earlier one may still open the backups made until then.",
+  "keys.damaged.title": "The backup of {when} is damaged",
+  "keys.damaged.body": "While it is there, no space is freed on this disk. Delete it to go on. The others are not affected.",
+  "keys.goesIn": "This computer goes back in with a new password, which replaces the one before.",
   "keys.less": "Before, they asked for the password and the security key together. Now they ask only for: {what}. If you changed it on another computer, go on. If you didn’t, don’t open them: somebody may have put this on the disk.",
   "keys.move.title": "Encrypt “{name}” with a password or a security key",
   "keys.move.sub": "Job “{name}”",
@@ -571,6 +578,8 @@
   "keys.err.short": "The password must have at least 8 letters, numbers or signs.",
   "keys.err.afar": "This can be done only at this computer, not from a remote desktop.",
   "keys.err.failed": "It couldn't be done. Try again.",
+  "keys.err.in-window": "Open them first in the Backups window of this computer.",
+  "keys.err.unsure": "This computer’s disk failed, and it isn’t known whether the change was saved. Keep both what opened your backups before and the new one.",
   "keys.isOpen": {
     "one": "Open. It closes in {count} minute",
     "other": "Open. It closes in {count} minutes"

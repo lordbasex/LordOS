@@ -12,8 +12,11 @@
 
 static int fails, checks;
 #define CHECK(ok, ...) do { checks++; if (!(ok)) { fails++; fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
-static int at, now, once, how;
-static int step(const char *what) { (void)what; now++; return at && (once ? now == at : now >= at) ? how : 0; }
+static int at, now, once, how, reads, only_reads;  /* reads: reading fails too, as another step; only_reads: nothing else does */
+static int step(const char *what) {
+    const int r = !strcmp(what, "read");
+    if (r ? !reads : only_reads) return 0;
+    now++; return at && (once ? now == at : now >= at) ? how : 0; }
 
 static BkfSet make(uint32_t n, int who) {       /* who: what tells one of the same number from another */
     char t[700];
@@ -44,6 +47,9 @@ static uint32_t top_of(int dir) { BkfSet v[BKF_FILES]; int n = bkf_list(dir, v, 
 static int count(const char *d, const char *like) { char c[700]; snprintf(c, sizeof c, "find '%s' -name '%s' | wc -l", d, like); FILE *f = popen(c, "r"); int n = -1; if (f) { if (fscanf(f, "%d", &n) != 1) n = -1; pclose(f); } return n; }
 
 static void write_as(const char *d, const char *name, const char *p, size_t n) { char at_[200]; snprintf(at_, sizeof at_, "%s/%s", d, name); FILE *f = fopen(at_, "w"); if (f) { fwrite(p, 1, n, f); fclose(f); } }
+static char *whole_of(const char *d, const char *name) { char p[300]; snprintf(p, sizeof p, "%s/%s", d, name); FILE *f = fopen(p, "r"); char *t = f ? calloc(1, 65536) : NULL; if (t && fread(t, 1, 65535, f)) {} if (f) fclose(f); return t; }
+/* names, times and contents */
+static char *print(const char *d) { char c[600], *t = calloc(1, 200); snprintf(c, sizeof c, "cd '%s' && { find . -printf '%%P %%s %%T@ %%C@\\n' | sort; find . -type f | sort | xargs sha256sum; } | sha256sum", d); FILE *f = popen(c, "r"); if (f) { if (t && fread(t, 1, 199, f)) {} pclose(f); } return t; }
 static int is_here(int dir, const BkfSet *s) { BkfSet v[BKF_FILES]; int n = bkf_list(dir, v, BKF_FILES), r = 0; for (int i = 0; i < n; i++) { r |= v[i].len == s->len && !memcmp(v[i].text, s->text, s->len); bkf_free(&v[i]); } return r; }
 /* what a cut left half written goes the next time, whatever its number; what isn't ours stays */
 static void parts(const char *D, int disk) {
@@ -207,6 +213,121 @@ int main(void) {
         if (end) { if (!mode) { printf("  %s on this computer: %d steps\n", what ? "a change" : "the first", i - 1); first += i; } break; }
     }
     CHECK(first > 10, "steps");
+    /* the same when reading fails too: then it may not be known which one counts, and that has its own answer */
+    int unsure = 0;
+    reads = 1;
+    for (int mode = 0; mode < 4; mode++) for (int i = 1; i < 199; i++) {
+        empty(L);
+        at = 0;
+        CHECK(!bkf_mine_save(here, &m), "before");
+        BkfMine w = mine(4, 1);
+        now = 0; at = i; once = mode & 1; how = mode < 2 ? EIO : ENOSPC;
+        int r = bkf_mine_save(here, &w), end = now < i;
+        at = 0;
+        CHECK(!bkf_mine_load(here, SET, &g) && (r == -2 || g.s.n == (r ? 3 : 4)) && !memcmp(g.seed, m.seed, 32), "also reading, mode %d, step %d: answered %d, and there is %u", mode, i, r, g.s.n);
+        CHECK(g.s.n == 3 || bkf_had(&g, m.s.sha) || g.partial, "also reading, mode %d, step %d: the one before is remembered", mode, i);
+        unsure += r == -2;
+        bkf_mine_free(&g);
+        bkf_mine_free(&w);
+        if (end) break;
+    }
+    CHECK(unsure, "sometimes it isn't known");
+    printf("  and it isn't known which counts, when nothing can be read or deleted any more: %d\n", unsure);
+    /* loading: what can't be read now isn't damaged. Nothing is written, and the next time it is all there */
+    only_reads = 1;
+    BkfMine six = mine(3, 0);
+    for (int k = 0; k < 6; k++) { uint8_t (*p_)[32] = realloc(six.had, 32 * (size_t)(six.nhad + 1)); if (!p_) return 2; six.had = p_; memset(six.had[six.nhad++], 0x40 + k, 32); }
+    int nreads = 0;
+    for (int mode = 0; mode < 2; mode++) for (int i = 1; i < 99; i++) {
+        empty(L);
+        at = 0;
+        CHECK(!bkf_mine_save(here, &six), "six before it");
+        char *was = print(sub);
+        now = 0; at = i; once = mode; how = mode ? ENOMEM : EIO;
+        int r = bkf_mine_load(here, SET, &g), end = now < i;
+        at = 0;
+        char *is = print(sub);
+        CHECK(end ? !r : r == BKF_UNREAD, "read %d fails: %d", i, r);
+        CHECK(!strcmp(was, is), "read %d fails: nothing is written", i);
+        if (!r) bkf_mine_free(&g);
+        BkfMine rest;
+        memset(&rest, 0, sizeof rest);
+        now = 0; at = i;
+        r = bkf_mine_rest(here, SET, &rest);
+        CHECK(now < i ? !r && rest.nhad == 6 : r == BKF_UNREAD, "nor for who begins again: %d, %d", r, rest.nhad);
+        at = 0;
+        bkf_mine_free(&rest);
+        free(is);
+        is = print(sub);
+        CHECK(!strcmp(was, is), "read %d fails, for who begins again: nothing is written", i);
+        CHECK(!bkf_mine_load(here, SET, &g) && !g.partial && g.nhad == 6, "and the next time it is all there: %d", g.nhad);
+        bkf_mine_free(&g);
+        /* nor is another signing key written over one that couldn't be read */
+        BkfMine w = mine(4, 1);
+        now = 0; at = i;
+        r = bkf_mine_save(here, &w);
+        at = 0;
+        CHECK(!bkf_mine_load(here, SET, &g) && !memcmp(g.seed, m.seed, 32), "saving over it: %d", r);
+        bkf_mine_free(&g);
+        bkf_mine_free(&w);
+        free(was); free(is);
+        if (end) break;
+        nreads++;
+    }
+    reads = only_reads = 0;
+    printf("  what can't be read isn't damaged: %d reads failed\n", nreads);
+    /* damaged: cut at every length. The original stays beside it, what could be told of it is taken, and it says that it isn't all */
+    empty(L);
+    CHECK(!bkf_mine_save(here, &six), "six before it");
+    snprintf(p, sizeof p, "%s/known.json", sub);
+    size_t len = 0;
+    char *text = NULL;
+    FILE *kf = fopen(p, "r");
+    if (kf) { text = calloc(1, 65536); len = text ? fread(text, 1, 65535, kf) : 0; fclose(kf); }
+    int most = 0;
+    for (size_t cut = 0; cut + 2 < len; cut += cut < 40 || cut > len - 440 ? 1 : 29) {
+        empty(sub);
+        CHECK(!rmdir(sub) && !bkf_mine_save(here, &six), "again");
+        write_as(sub, "known.json", text, cut);
+        CHECK(!bkf_mine_load(here, SET, &g) && g.partial && !g.nsigners && !g.nnames && g.s.n == 3 && g.nhad >= most, "cut at %zu: %d of 6", cut, g.nhad);
+        for (int k = 0; k < g.nhad; k++) CHECK(g.had[k][0] == 0x40 + k, "cut at %zu: they are right", cut);
+        most = g.nhad;
+        bkf_mine_free(&g);
+        char *d = whole_of(sub, "known.json.damaged");
+        CHECK(d && strlen(d) == cut && !memcmp(d, text, cut) && count(sub, "known.json*") == 2, "cut at %zu: the damaged one is there, as it was", cut);
+        free(d);
+        CHECK(!bkf_mine_load(here, SET, &g) && g.partial && g.nhad == most && count(sub, "known.json*") == 2, "cut at %zu: and the next time it is right, and still says so", cut);
+        bkf_mine_free(&g);
+    }
+    CHECK(most == 6, "%d were told", most);
+    /* one in the middle isn't a hash any more: the others are */
+    char *mid = strstr(text, "\"4242");
+    if (mid) mid[3] = 'x';
+    write_as(sub, "known.json", text, len);
+    CHECK(mid && !bkf_mine_load(here, SET, &g) && g.partial && g.nhad == 5 && count(sub, "known.json.damaged-2") == 1, "a second one: the five that are right, and it has a name of its own: %d", g.nhad);
+    bkf_mine_free(&g);
+    /* cut or failing while it is mended: nothing of it is lost */
+    for (int mode = 0; mode < 2; mode++) for (int i = 1; i < 40; i++) {
+        empty(sub);
+        CHECK(!rmdir(sub) && !bkf_mine_save(here, &six), "again");
+        write_as(sub, "known.json", text, len);
+        now = 0; at = i; once = mode; how = EIO;
+        int r = bkf_mine_load(here, SET, &g), end = now < i;
+        at = 0;
+        CHECK(!r && g.partial && g.nhad == 5, "mending it, step %d fails: %d, %d", i, r, g.nhad);
+        if (!r) bkf_mine_free(&g);
+        CHECK(!bkf_mine_load(here, SET, &g) && g.partial && g.nhad == 5 && count(sub, "known.json.damaged*") == 1, "and the next time, step %d: %d, %d", i, g.nhad, count(sub, "known.json.damaged*"));
+        bkf_mine_free(&g);
+        if (end) break;
+    }
+    free(text);
+    /* lost: there was one, because a set's first file goes after it */
+    snprintf(p, sizeof p, "%s/known.json", sub);
+    CHECK(!unlink(p) && !bkf_mine_load(here, SET, &g) && g.partial && !g.nhad, "without it");
+    bkf_mine_free(&g);
+    CHECK(!bkf_mine_load(here, SET, &g) && g.partial, "and it is remembered that it was lost");
+    bkf_mine_free(&g);
+    bkf_mine_free(&six);
     printf("  told as failed, and nothing changed: %d and %d; told as done although a step failed, and it is: %d and %d\n", failed_[0], failed_[1], done_[0], done_[1]);
     CHECK(failed_[0] && failed_[1], "some were told as failed");
     /* what another LordOS of this home did first isn't undone; and another signing key isn't taken for this one's */
@@ -218,24 +339,26 @@ int main(void) {
     CHECK(bkf_mine_save(here, &w) && errno == EEXIST, "another signing key");
     bkf_mine_free(&w);
     /* damaged ones: known.json is made again from the file when it is opened; with no key file the signing key is still there; without that one, nothing */
-    uint8_t seed[32];
     empty(L);
     CHECK(!bkf_mine_save(here, &m), "from the beginning");
     snprintf(p, sizeof p, "%s/known.json", sub);
-    CHECK(!truncate(p, 40) && !bkf_mine_load(here, SET, &g) && g.s.n == m.s.n && !g.nsigners && !g.nnames && !memcmp(g.seed, m.seed, 32), "with known.json cut short");
+    CHECK(!truncate(p, 40) && !bkf_mine_load(here, SET, &g) && g.s.n == m.s.n && !g.nsigners && !g.nnames && g.partial && !memcmp(g.seed, m.seed, 32), "with known.json cut short");
     CHECK(!bkf_mine_save(here, &m) , "it is written again: %s", strerror(errno));
     bkf_mine_free(&g);
     CHECK(!bkf_mine_load(here, SET, &g) && g.nsigners == 1 && g.nnames == 3, "and it is right again");
     bkf_mine_free(&g);
     snprintf(p, sizeof p, "%s/keys-%u.json", sub, m.s.n);
     CHECK(!truncate(p, 100) && bkf_mine_load(here, SET, &g), "with its key file cut short");
-    CHECK(!bkf_mine_seed(here, SET, seed) && !memcmp(seed, m.seed, 32), "its signing key is there");
+    BkfMine rest;
+    memset(&rest, 0, sizeof rest);
+    CHECK(!bkf_mine_rest(here, SET, &rest) && !memcmp(rest.seed, m.seed, 32) && rest.partial, "its signing key is there");
+    bkf_mine_free(&rest);
     CHECK(!bkf_mine_save(here, &m) && !bkf_mine_load(here, SET, &g) && g.s.n == m.s.n, "so it is saved again: %s", strerror(errno));
     bkf_mine_free(&g);
     snprintf(p, sizeof p, "%s/sign", sub);
-    CHECK(!truncate(p, 7) && bkf_mine_load(here, SET, &g) && bkf_mine_seed(here, SET, seed) == -1, "with its signing key cut short");
+    CHECK(!truncate(p, 7) && bkf_mine_load(here, SET, &g) && bkf_mine_rest(here, SET, &rest) == -1, "with its signing key cut short");
     snprintf(q, sizeof q, "%s.damaged-1", SET);
-    CHECK(!bkf_mine_aside(here, SET, q) && bkf_mine_seed(here, SET, seed) == 1 && !bkf_mine_save(here, &m) && !bkf_mine_load(here, SET, &g), "put aside, and another one there");
+    CHECK(!bkf_mine_aside(here, SET, q) && bkf_mine_rest(here, SET, &rest) == 1 && !bkf_mine_save(here, &m) && !bkf_mine_load(here, SET, &g), "put aside, and another one there");
     bkf_mine_free(&g);
     dir = open(sub, O_RDONLY | O_DIRECTORY);
     CHECK(!unlinkat(dir, "sign", 0) && bkf_mine_load(here, SET, &g), "without its signing key it isn't one");

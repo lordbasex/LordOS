@@ -86,10 +86,13 @@ int bkf_peek(const char *text, size_t len, BkfSet *s) {
 
 /* a whole file, new memory with a 0 after it; NULL: errno */
 static char *whole(int dir, const char *name, size_t max, size_t *n) {
+    *n = 0;
+#ifdef BKF_TEST
+    if (bkf_step && (errno = bkf_step("read"))) return NULL;
+#endif
     int fd = openat(dir, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
     struct stat st;
     char *b = NULL;
-    *n = 0;
     if (fd < 0) return NULL;
     if (fstat(fd, &st) || !S_ISREG(st.st_mode) || (uint64_t)st.st_size > max) errno = EINVAL;
     else if ((b = malloc((size_t)st.st_size + 1))) {
@@ -103,6 +106,9 @@ static char *whole(int dir, const char *name, size_t max, size_t *n) {
     errno = e;
     return b;
 }
+/* why whole() gave nothing: it isn't there, it can't be one of these files whatever is read of it, or it couldn't be read now, which says nothing of what it has */
+enum { NOT_THERE = 1, DAMAGED, UNREAD };
+static int why_not(int e) { return e == ENOENT ? NOT_THERE : e == EINVAL || e == ELOOP ? DAMAGED : UNREAD; }
 /* the same from the disk itself, not from the computer's memory of it */
 static int is_there(int dir, const char *name, const void *p, size_t n) {
     int fd = openat(dir, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
@@ -169,7 +175,8 @@ static int keys_name(const char *s, uint32_t *n) {
     return strcmp(s, want) ? -1 : 0;
 }
 static int newest(const void *a, const void *b) { const BkfSet *x = a, *y = b; return x->n < y->n ? 1 : x->n > y->n ? -1 : strcmp(x->name, y->name); }
-int bkf_list(int dir, BkfSet *out, int max) {
+/* unread: how many of those names couldn't be read, which isn't the same as being damaged */
+static int list_them(int dir, BkfSet *out, int max, int *unread) {
     int fd = openat(dir, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC), n = 0;
     DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
     if (!d) { if (fd >= 0) close(fd); return -1; }
@@ -179,6 +186,7 @@ int bkf_list(int dir, BkfSet *out, int max) {
         if (keys_name(e->d_name, &num)) continue;
         char *t = whole(dir, e->d_name, BKF_MAX, &len);
         BkfSet s;
+        if (!t && why_not(errno) == UNREAD) ++*unread;
         if (t && !bkf_peek(t, len, &s)) {
             /* its number is the one it says inside, which is under its seal */
             if (s.n != num) bkf_free(&s);
@@ -198,6 +206,7 @@ int bkf_list(int dir, BkfSet *out, int max) {
     qsort(out, (size_t)n, sizeof *out, newest);
     return n;
 }
+int bkf_list(int dir, BkfSet *out, int max) { int un = 0; return list_them(dir, out, max, &un); }
 
 /* what a cut left of writing one: it may have a way that a later number no longer has. (Whoever calls has the lock: nobody is writing it.) 0 */
 static int parts_drop(int dir) {
@@ -263,21 +272,35 @@ static int had_more(BkfMine *m, const uint8_t sha[32]) {
 int bkf_apart(const BkfMine *m, const uint8_t sha[32]) { for (int i = 0; i < m->napart; i++) if (!memcmp(m->apart[i], sha, 32)) return 1; return 0; }
 static void hex32(const uint8_t *p, char out[65]) { for (int i = 0; i < 32; i++) snprintf(out + 2 * i, 3, "%02x", p[i]); }
 
-static int known_read(int dir, BkfMine *m, uint8_t of[32]) {
-    size_t n;
-    char *t = whole(dir, "known.json", KNOWN_MAX, &n);
+/* What can still be told of one that is damaged: the files this computer had, each a hash between quotes. (Of its signers and names, what the key file has inside,
+ * sealed, is worth more.) 0; -1 no memory */
+static int had_of(const char *t, size_t n, BkfMine *m) {
+    static const char mark[] = "\"had\":[";
+    const char *p = memmem(t, n, mark, sizeof mark - 1), *e = t + n;
+    uint8_t h[32];
+    char hex[65];
+    for (p = p ? p + sizeof mark - 1 : e; e - p >= 66; p++) {
+        if (*p != '"' || p[65] != '"') continue;
+        memcpy(hex, p + 1, 64);
+        hex[64] = 0;
+        if (unhex(hex, h, 32)) continue;
+        if (had_more(m, h)) return -1;
+        p += 65;
+    }
+    return 0;
+}
+static int known_parse(const char *t, size_t n, BkfMine *m, uint8_t of[32]) {
+    char why[80] = "";
     JDoc d;
-    memset(of, 0, 32);
-    if (!t) return -1;
-    int r = json_parse(t, n, &d, NULL, 0);
-    free(t);
-    if (r) return -1;
-    r = json_num(d.root, "v", 0) == 1 && !unhex(json_str(d.root, "of"), of, 32) ? 0 : -1;
+    int r = json_parse(t, n, &d, why, sizeof why);
+    if (r) return strstr(why, "out of memory") ? UNREAD : DAMAGED;
+    r = json_num(d.root, "v", 0) == 1 && !unhex(json_str(d.root, "of"), of, 32) ? 0 : DAMAGED;
+    m->partial = json_bool(d.root, "partial", 0);
     m->made = (long long)json_num(d.root, "made", 0);
     const JVal *a = json_get(d.root, "signers");
     for (a = a && a->type == J_ARR ? a->kid : NULL; a && m->nsigners < BKF_SIGNERS; a = a->next) {
         BkfSigner *s = &m->signer[m->nsigners];
-        if (unhex(json_str(a, "key"), s->pub, 32)) { r = -1; break; }
+        if (unhex(json_str(a, "key"), s->pub, 32)) { r = DAMAGED; break; }
         const char *q = json_str(a, "name");
         snprintf(s->name, sizeof s->name, "%s", q ? q : "");
         s->added = (long long)json_num(a, "added", 0);
@@ -296,10 +319,43 @@ static int known_read(int dir, BkfMine *m, uint8_t of[32]) {
     a = json_get(d.root, "had");
     for (a = a && a->type == J_ARR ? a->kid : NULL; a && !r; a = a->next) {
         uint8_t h[32];
-        if (a->type != J_STR || unhex(a->str, h, 32) || had_more(m, h)) r = -1;
+        if (a->type != J_STR || unhex(a->str, h, 32)) r = DAMAGED;
+        else if (had_more(m, h)) r = UNREAD;
     }
+    for (size_t i = 0; !r && i < 2; i++) { a = json_get(d.root, i ? "had" : "signers"); if (!a || a->type != J_ARR) r = DAMAGED; }
     json_free(&d);
     return r;
+}
+/* 0, or why not. DAMAGED: m has what could be told of it, and nothing else */
+static int known_read(int dir, BkfMine *m, uint8_t of[32]) {
+    size_t n;
+    char *t = whole(dir, "known.json", KNOWN_MAX, &n);
+    memset(of, 0, 32);
+    if (!t) return why_not(errno);
+    int r = known_parse(t, n, m, of);
+    if (r) {
+        bkf_mine_free(m);
+        memset(of, 0, 32);
+        if (r == DAMAGED && had_of(t, n, m)) { bkf_mine_free(m); r = UNREAD; }
+    }
+    free(t);
+    return r;
+}
+/* The damaged one stays beside, as it is, under a name of its own: known.json.damaged, or with -2, -3... It keeps the name that it had too, until a right one takes
+ * its place: a cut in between loses nothing. 0 */
+static int known_keep(int dir) {
+    struct stat was, st;
+    char to[40];
+    if (fstatat(dir, "known.json", &was, AT_SYMLINK_NOFOLLOW)) return -1;
+    for (int i = 1; i < 100; i++) {
+        snprintf(to, sizeof to, i > 1 ? "known.json.damaged-%d" : "known.json.damaged", i);
+        STEP("keep");
+        if (!linkat(dir, "known.json", dir, to, 0)) return flush(dir);
+        if (errno == EEXIST) { if (!fstatat(dir, to, &st, AT_SYMLINK_NOFOLLOW) && st.st_dev == was.st_dev && st.st_ino == was.st_ino) return 0; continue; }
+        if (!renameat2(dir, "known.json", dir, to, RENAME_NOREPLACE)) return flush(dir);        /* (a disk without links, or something that isn't a file) */
+        if (errno != EEXIST) return -1;
+    }
+    return -1;
 }
 static int known_write(int dir, const BkfMine *m) {
     size_t cap = 512 + (size_t)(BKF_SIGNERS + BKF_WAYS * 2) * (BKF_NAME * 6 + 160) + (size_t)(m->nhad + m->napart) * 70, o = 0;
@@ -307,7 +363,7 @@ static int known_write(int dir, const BkfMine *m) {
     if (!t) return -1;
 #define ADD(...) (o += (size_t)snprintf(t + o, cap - o, __VA_ARGS__))
     hex32(m->s.sha, h);
-    ADD("{\"v\":1,\"of\":\"%s\",\"made\":%lld,\n\"signers\":[", h, m->made);
+    ADD("{\"v\":1,\"of\":\"%s\",\"made\":%lld,%s\n\"signers\":[", h, m->made, m->partial ? "\"partial\":true," : "");
     for (int i = 0; i < m->nsigners; i++) { hex32(m->signer[i].pub, h); json_quote(q, sizeof q, m->signer[i].name); ADD("%s\n{\"key\":\"%s\",\"name\":%s,\"added\":%lld}", i ? "," : "", h, q, m->signer[i].added); }
     ADD("],\n\"ways\":[");
     for (int i = 0; i < m->nnames; i++) { json_quote(q, sizeof q, m->name[i].name); ADD("%s\n{\"name\":%s,\"added\":%lld}", i ? "," : "", q, m->name[i].added); }
@@ -338,14 +394,22 @@ int bkf_mine_load(int top, const char *hex, BkfMine *m) {
     BkfSet *v = NULL;
     memset(m, 0, sizeof *m);
     if (unhex(hex, set, 16)) return -1;
-    int dir = openat(top, hex, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), n = 0, r = -1;
+    int dir = openat(top, hex, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), n = 0, r = -1, un = 0, no = 0, keep = 0;
     size_t len;
-    char *seed = dir >= 0 ? whole(dir, "sign", 32, &len) : NULL;
-    if (seed && len == 32 && (v = calloc(BKF_FILES, sizeof *v)) && (n = bkf_list(dir, v, BKF_FILES)) > 0 && !memcmp(v[0].set, set, 16)) {
-        if (known_read(dir, m, of)) {       /* damaged: what it said is in the file too, sealed, so it is known again when it is opened (what it had before, isn't) */
-            bkf_mine_free(m);
-            memset(of, 0, 32);
-        }
+    if (dir < 0) return why_not(errno) == UNREAD ? BKF_UNREAD : -1;
+    char *seed = whole(dir, "sign", 32, &len);
+    if (!seed && why_not(errno) == UNREAD) un = 1;
+    /* what can't be read now may be right: nothing is concluded, and nothing is written, until it can */
+    if (seed && len == 32) {
+        if (!(v = calloc(BKF_FILES, sizeof *v)) || (n = list_them(dir, v, BKF_FILES, &un)) < 0) { un = 1; n = 0; }
+        if (!un && n && !memcmp(v[0].set, set, 16) && (no = known_read(dir, m, of)) == UNREAD) un = 1;
+    }
+    if (un) r = BKF_UNREAD;
+    else if (n && !memcmp(v[0].set, set, 16)) {
+        /* Damaged, or lost: a set has its known.json before its first file, so it was there. Who may sign and the names are in the file too, sealed, and are known again
+         * when it is opened. Which files this computer had, only as far as could be read: from now on it isn't sure of the ones that it doesn't know */
+        if (no) m->partial = 1;
+        keep = no == DAMAGED;
         memcpy(m->seed, seed, 32);
         m->s = v[0];
         memset(&v[0], 0, sizeof v[0]);
@@ -353,12 +417,12 @@ int bkf_mine_load(int top, const char *hex, BkfMine *m) {
         int other = memcmp(of, m->s.sha, 32) != 0;
         if (other) m->nnames = m->ngone = 0;
         r = 0;
-        if (other || n > 1) tidy(dir, m, v + 1, n - 1, other);          /* (if the disk doesn't let it, the next time) */
+        if ((other || n > 1) && !(keep && known_keep(dir))) tidy(dir, m, v + 1, n - 1, other);          /* (if the disk doesn't let it, the next time) */
     }
     for (int i = 0; i < n; i++) bkf_free(&v[i]);
     free(v);
-    if (seed) { explicit_bzero(seed, 32); free(seed); }
-    if (dir >= 0) close(dir);
+    if (seed) { explicit_bzero(seed, len); free(seed); }
+    close(dir);
     if (r) bkf_mine_free(m);
     return r;
 }
@@ -375,14 +439,21 @@ int bkf_mine_apart(int top, BkfMine *m, const uint8_t sha[32]) {
     return r;
 }
 
-int bkf_mine_seed(int top, const char *hex, uint8_t seed[32]) {
+int bkf_mine_rest(int top, const char *hex, BkfMine *m) {
     size_t n;
+    BkfMine k;
+    uint8_t of[32];
     int dir = openat(top, hex, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-    if (dir < 0) return errno == ENOENT ? 1 : -1;
+    if (dir < 0) return errno == ENOENT ? 1 : why_not(errno) == UNREAD ? BKF_UNREAD : -1;
+    memset(&k, 0, sizeof k);
     char *s = whole(dir, "sign", 32, &n);
-    int r = s && n == 32 ? 0 : -1;
-    if (!r) memcpy(seed, s, 32);
+    int r = s && n == 32 ? 0 : !s && why_not(errno) == UNREAD ? BKF_UNREAD : -1, no = r == BKF_UNREAD ? 0 : known_read(dir, &k, of);
+    if (no == UNREAD || (no == DAMAGED && known_keep(dir))) r = BKF_UNREAD;
+    for (int i = 0; r != BKF_UNREAD && i < k.nhad; i++) if (had_more(m, k.had[i])) r = BKF_UNREAD;
+    if (!r) memcpy(m->seed, s, 32);
+    if (r != BKF_UNREAD) m->partial = 1;
     if (s) { explicit_bzero(s, n); free(s); }
+    bkf_mine_free(&k);
     close(dir);
     return r;
 }
@@ -391,8 +462,8 @@ int bkf_mine_aside(int top, const char *hex, const char *aside) {
     return renameat2(top, hex, top, aside, RENAME_NOREPLACE) || flush(top) ? -1 : 0;
 }
 
-/* A file of a new number was put, or perhaps, and something after it failed. The one before has to be the one that counts again; if it can't be, the new one is what
- * there is, and that has to be said: a person who is told that nothing changed throws the new password away. 0: the new one counts; -1: the one before */
+/* 0: the new one counts; -1: the one before; -2: the disk doesn't say. A file of a new number was put, or perhaps, and something after it failed. The one before has to be the one that counts again; if it can't be, the new one is what
+ * there is, and that has to be said: a person who is told that nothing changed throws the new password away */
 static int put_back(int dir, const BkfSet *s, const char *name, const BkfSet *was, const char *known, size_t len) {
     int e = errno;
     if ((!was || is_there(dir, was->name, was->text, was->len)) && !drop(dir, name)) {
@@ -401,7 +472,7 @@ static int put_back(int dir, const BkfSet *s, const char *name, const BkfSet *wa
         errno = e;
         return -1;
     }
-    int r = is_there(dir, name, s->text, s->len) ? 0 : -1;
+    int r = is_there(dir, name, s->text, s->len) ? 0 : -2;
     errno = e;
     return r;
 }
@@ -417,11 +488,14 @@ int bkf_mine_save(int top, BkfMine *m) {
     if (!v) r = -1;
     if (!r) {
         char *seed = whole(dir, "sign", 32, &len);
-        if (!seed || len != 32) { r = file_put(dir, "sign", m->seed, 32, 1); if (!r) r = flush(top); }
+        if (!seed && why_not(errno) == UNREAD) r = -1;         /* (never another one over it because it couldn't be read) */
+        else if (!seed || len != 32) { r = file_put(dir, "sign", m->seed, 32, 1); if (!r) r = flush(top); }
         else if (memcmp(seed, m->seed, 32)) { errno = EEXIST; r = -1; }
-        if (seed) { explicit_bzero(seed, 32); free(seed); }
+        if (seed) { explicit_bzero(seed, len); free(seed); }
     }
-    if (!r && (n = bkf_list(dir, v, BKF_FILES)) < 0) r = -1;
+    int un = 0;
+    if (!r && ((n = list_them(dir, v, BKF_FILES, &un)) < 0 || un)) { if (n >= 0) errno = EIO; r = -1; }
+    if (n < 0) n = 0;
     if (!r && n && v[0].n >= m->s.n && memcmp(v[0].sha, m->s.sha, 32)) { errno = EEXIST; r = -1; }      /* another LordOS of this home was first */
     snprintf(name, sizeof name, "keys-%u.json", m->s.n);
     size_t nknown = 0;

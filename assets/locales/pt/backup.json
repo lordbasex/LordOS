@@ -520,6 +520,13 @@
   "keys.rec.seen": "Uma nova é criada. As cópias feitas até hoje ainda poderiam ser abertas com a antiga e uma cópia antiga do arquivo de chaves do disco.",
   "keys.later.title": "Este disco tem outra forma de abrir as suas cópias",
   "keys.later.body": "Este computador não a conhece. Outro computador seu pode tê-la mudado. Abra-a com a senha, a chave de segurança ou a chave de recuperação dela para continuar com ela. Enquanto isso, nada muda, e as suas cópias continuam sendo feitas.",
+  "keys.unsigned.title": "Aqui há cópias de um computador que não está na sua lista",
+  "keys.unsigned.body": "Quantas: {count}. Elas não são mostradas e nada é feito com elas. Se outro computador seu as fez, abra estas cópias uma vez nesse computador.",
+  "keys.older.title": "Uma forma anterior de abrir estas cópias ainda está neste disco",
+  "keys.older.body": "Este computador perdeu parte do seu registro e não sabe se você a substituiu. Se você mudou a senha ou tirou uma chave, a anterior ainda pode abrir as cópias feitas até então.",
+  "keys.damaged.title": "A cópia de {when} está danificada",
+  "keys.damaged.body": "Enquanto ela estiver aí, nenhum espaço é liberado neste disco. Apague-a para continuar. As outras não mudam.",
+  "keys.goesIn": "Este computador volta a entrar com uma senha nova, que substitui a anterior.",
   "keys.less": "Antes pediam a senha e a chave de segurança juntas. Agora pedem só: {what}. Se você mudou isso em outro computador, continue. Se não, não os abra: alguém pode ter posto isso no disco.",
   "keys.move.title": "Criptografar “{name}” com senha ou chave de segurança",
   "keys.move.sub": "Tarefa “{name}”",
@@ -571,6 +578,8 @@
   "keys.err.short": "A senha precisa ter pelo menos 8 letras, números ou sinais.",
   "keys.err.afar": "Isto só pode ser feito neste computador, não por uma área de trabalho remota.",
   "keys.err.failed": "Não foi possível fazer isto. Tente de novo.",
+  "keys.err.in-window": "Primeiro abra-as na janela de Cópias de segurança deste computador.",
+  "keys.err.unsure": "O disco deste computador falhou, e não se sabe se a mudança foi salva. Guarde as duas coisas: o que abria as suas cópias antes e o novo.",
   "keys.isOpen": {
     "one": "Abertas. Fecham em {count} minuto",
     "other": "Abertas. Fecham em {count} minutos"

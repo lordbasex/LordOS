@@ -520,6 +520,13 @@
   "keys.rec.seen": "Mpya unaundwa. Hifadhi rudufu zilizofanywa hadi leo bado zitaweza kufunguliwa kwa ufunguo wa zamani wa urejeshaji na nakala ya zamani ya faili ya funguo ya diski.",
   "keys.later.title": "Diski hii ina njia nyingine ya kufungua hifadhi rudufu zako",
   "keys.later.body": "Kompyuta hii haiijui njia hiyo. Huenda kompyuta yako nyingine iliibadilisha. Ili kuendelea nayo, fungua hifadhi rudufu kwa nenosiri lake, ufunguo wake wa usalama au ufunguo wake wa urejeshaji. Kwa sasa hakuna kinachobadilika, na hifadhi rudufu zako bado zinafanywa.",
+  "keys.unsigned.title": "Hapa kuna hifadhi rudufu za kompyuta ambayo haimo kwenye orodha yako",
+  "keys.unsigned.body": "Idadi: {count}. Hazionyeshwi, na hakuna kinachofanywa nazo. Ikiwa kompyuta yako nyingine ilizitengeneza, fungua hifadhi rudufu hizi mara moja kwenye kompyuta hiyo.",
+  "keys.older.title": "Njia ya awali ya kufungua hifadhi rudufu hizi bado iko kwenye diski hii",
+  "keys.older.body": "Kompyuta hii ilipoteza sehemu ya kumbukumbu zake na haiwezi kujua kama uliibadilisha. Ikiwa ulibadilisha nenosiri au uliondoa ufunguo, njia ya awali huenda bado ikafungua hifadhi rudufu zilizofanywa hadi wakati huo.",
+  "keys.damaged.title": "Hifadhi rudufu ya {when} imeharibika",
+  "keys.damaged.body": "Ikiwa bado ipo hapo, hakuna nafasi inayoachwa wazi kwenye diski hii. Ifute ili kuendelea. Nyingine haziathiriwi.",
+  "keys.goesIn": "Kompyuta hii inarudi kwa nenosiri jipya, linalochukua nafasi ya lililotangulia.",
   "keys.less": "Awali zilihitaji nenosiri na ufunguo wa usalama pamoja. Sasa zinahitaji tu: {what}. Ikiwa ulibadilisha kwenye kompyuta nyingine, endelea. Ikiwa hapana, usizifungue: huenda mtu aliweka hii kwenye diski.",
   "keys.move.title": "Simba fiche “{name}” kwa nenosiri au ufunguo wa usalama",
   "keys.move.sub": "Kazi “{name}”",
@@ -571,6 +578,8 @@
   "keys.err.short": "Nenosiri lazima liwe na angalau herufi, nambari au alama 8.",
   "keys.err.afar": "Hili linaweza kufanywa kwenye kompyuta hii tu, si kutoka eneo-kazi la mbali.",
   "keys.err.failed": "Haikuwezekana kufanya hivyo. Jaribu tena.",
+  "keys.err.in-window": "Zifungue kwanza katika dirisha la hifadhi rudufu la kompyuta hii.",
+  "keys.err.unsure": "Diski ya kompyuta hii ilipata hitilafu, na haijulikani kama badiliko lilihifadhiwa. Weka vyote viwili: kilichofungua hifadhi rudufu zako awali na kipya.",
   "keys.isOpen": {
     "one": "Zimefunguliwa. Zitajifunga baada ya dakika {count}",
     "other": "Zimefunguliwa. Zitajifunga baada ya dakika {count}"

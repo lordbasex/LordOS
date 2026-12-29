@@ -520,6 +520,13 @@
   "keys.rec.seen": "Gagawa ng bago. Mabubuksan pa rin ang mga backup na ginawa hanggang ngayong araw gamit ang lumang recovery key at ang lumang kopya ng file ng mga key ng disk.",
   "keys.later.title": "May ibang paraan ng pagbubukas ng mga backup mo ang disk na ito",
   "keys.later.body": "Hindi ito kilala ng computer na ito. Baka binago ito ng iba mong computer. Para magpatuloy gamit ito, buksan ang mga backup gamit ang password nito, ang security key nito o ang recovery key nito. Samantala, walang nagbabago, at ginagawa pa rin ang mga backup mo.",
+  "keys.unsigned.title": "May mga backup dito mula sa computer na wala sa listahan mo",
+  "keys.unsigned.body": "Ilan: {count}. Hindi ipinapakita ang mga ito, at walang ginagawa sa mga ito. Kung ibang computer mo ang gumawa, buksan ang mga backup na ito nang isang beses sa computer na iyon.",
+  "keys.older.title": "Nasa disk na ito pa rin ang dating paraan ng pagbukas sa mga backup na ito",
+  "keys.older.body": "Nawala sa computer na ito ang bahagi ng tala nito at hindi nito alam kung pinalitan mo iyon. Kung pinalitan mo ang password o inalis mo ang isang key, puwede pa ring buksan ng dati ang mga backup na ginawa hanggang noon.",
+  "keys.damaged.title": "Sira ang backup noong {when}",
+  "keys.damaged.body": "Habang naroon ito, walang nababakanteng espasyo sa disk na ito. Burahin ito para magpatuloy. Hindi maaapektuhan ang iba.",
+  "keys.goesIn": "Bumabalik ang computer na ito gamit ang bagong password, na pumapalit sa dati.",
   "keys.less": "Dati, magkasamang hinihingi ang password at ang security key. Ngayon, ito na lang ang hinihingi: {what}. Kung binago mo ito sa ibang computer, magpatuloy. Kung hindi, huwag buksan ang mga ito: maaaring may naglagay nito sa disk.",
   "keys.move.title": "I-encrypt ang “{name}” gamit ang password o security key",
   "keys.move.sub": "Gawaing “{name}”",
@@ -571,6 +578,8 @@
   "keys.err.short": "Dapat may hindi bababa sa 8 titik, numero o simbolo ang password.",
   "keys.err.afar": "Sa computer na ito lang ito magagawa, hindi mula sa remote desktop.",
   "keys.err.failed": "Hindi ito nagawa. Subukan ulit.",
+  "keys.err.in-window": "Buksan muna ang mga ito sa window ng mga backup ng computer na ito.",
+  "keys.err.unsure": "Nagka-error ang disk ng computer na ito, at hindi alam kung na-save ang pagbabago. Itago ang dalawa: ang nagbubukas ng mga backup mo dati at ang bago.",
   "keys.isOpen": {
     "one": "Bukas. Magsasara pagkalipas ng {count} minuto",
     "other": "Bukas. Magsasara pagkalipas ng {count} na minuto"
