@@ -100,6 +100,10 @@ typedef struct { KConflict *v; int n; int added, changed, deleted, back, touched
  * goes apart. Nothing goes to the bin or away if the other side was changing it. Nothing that was typed is dropped unless it is
  * in the result or in the entry's past. 0, or -1 without memory (theirs is then to be thrown away). */
 int  kmap_merge(KdbxDoc *theirs, const KdbxDoc *ours, const KSnap *last, const KSnap *before, int nbefore, int64_t now, KMerge *out);
+/* ours goes into theirs when only the person says that they are of one vault, and they may be wrong: nothing is known of what came before, so nothing is
+ * taken away. What ours deleted, or had in the Trash, stays in theirs and is asked (KC_DELETED_HERE), and so is what theirs deleted and ours has; of an item in both, the one that comes from the other,
+ * or the newest and asked. */
+int kmap_join_said(KdbxDoc *theirs, const KdbxDoc *ours, int64_t now, KMerge *out);
 /* Puts into file what another copy of it has (one a sync service left, that the person chose). file is the one that goes on: in
  * what is told, ours is the file's. seen: the versions the file has been, the newest first; the base is one the copy also was. */
 int  kmap_join(KdbxDoc *file, const KdbxDoc *copy, const KSnap *seen, int nseen, int64_t now, KMerge *out);

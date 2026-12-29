@@ -113,7 +113,8 @@ int vlist_parse(VList *l, const char *text, size_t n) {
             v->no = (unsigned)strtoul(a, NULL, 10);
             seen = 0;
         } else if (!v) {
-            if (!strcmp(line, "next") || !strcmp(line, "save")) { if (!digits(a, 9)) goto bad; *(line[0] == 'n' ? &l->next : &l->save) = (unsigned)strtoul(a, NULL, 10); }
+            if (!strcmp(line, "gone")) { char nm[VLIST_NAME]; if (!vlist_name(a, nm) || strcmp(nm, a)) goto bad; memcpy(l->gone, nm, sizeof nm); }
+            else if (!strcmp(line, "next") || !strcmp(line, "save")) { if (!digits(a, 9)) goto bad; *(line[0] == 'n' ? &l->next : &l->save) = (unsigned)strtoul(a, NULL, 10); }
         } else if (field(v, &seen, line, a)) goto bad;
     }
     if (!ended || !v || !whole(l, v)) goto bad;
@@ -129,6 +130,7 @@ int vlist_text(const VList *l, char *out, size_t cap) {
     size_t o = 0;
 #define PUT(...) do { int r_ = snprintf(out + o, cap - o, __VA_ARGS__); if (r_ < 0 || (size_t)r_ >= cap - o) return -1; o += (size_t)r_; } while (0)
     PUT(HEAD "next %u\nsave %u\n", l->next, l->save);
+    if (l->gone[0]) PUT("gone %s\n", l->gone);
     for (int i = 0; i < l->n; i++) {
         const VItem *v = &l->v[i];
         PUT("vault %u\nname %s\ncolor %s\nicon %s\n", v->no, v->name, v->color, v->icon);
@@ -157,6 +159,12 @@ static void take(VItem *v, const VPlaceIs *p) {
     snprintf(v->vault, sizeof v->vault, "%s", p->path[0] ? p->vault : "");
 }
 
+static void leaves(VList *l, int i) {
+    if (l->save == l->v[i].no) l->save = 0;
+    memcpy(l->gone, l->v[i].name, sizeof l->gone);
+    vlist_drop(l, l->v[i].no);
+}
+
 int vlist_settle(VList *l, const VPlaceIs *now, const VPlaceIs *old, const char *def, int def_there, int *other) {
     VItem *p = &l->v[0];
     *other = -1;
@@ -169,18 +177,15 @@ int vlist_settle(VList *l, const VPlaceIs *now, const VPlaceIs *old, const char 
     /* its own file, with an identity that nobody has: another computer gave it one, or the list wasn't written when it got it */
     if (now->path[0] && !strcmp(p->path, now->path)) in = 0;
     if (!in && !theirs) { take(p, now); return VLS_RIGHT; }
-    /* converted by the version of before: what "place" keeps as the old one is the principal the list knows. The new file may have the name of one
-     * of the list that isn't there any more, whose file was moved or deleted: that one leaves the list, and it is added again when its file is found.
-     * If it has that one's identity it isn't a conversion: it is that one, opened */
-    if (old->path[0] && !theirs && (in < 0 || (now->vault[0] && l->v[in].vault[0]))) {
-        VPlaceIs o = *old;
-        if (!strcmp(o.path, def)) o.path = "";
-        if (same(p, &o)) {
-            take(p, now);
-            if (in > 0) { if (l->save == l->v[in].no) l->save = 0; vlist_drop(l, l->v[in].no); }
-            return VLS_RIGHT;
-        }
-    }
+    /* Converted: what "place" keeps as the old one is the principal that the list knows, and it has the mark of the conversion. A file of one of the
+     * list that has another vault in it now isn't that one's any more: its own was moved or deleted. It leaves the list, it is told, and it is added
+     * again where its file is. Known only of one whose identity was in its file: the rest may have another each time that they are opened, so there it is that very
+     * vault. If it has that one's identity it is that one, opened */
+    VPlaceIs o = *old;
+    if (!strcmp(o.path, def)) o.path = "";
+    int from = old->path[0] && !theirs && same(p, &o);
+    if (from && in > 0 && (now->made || (now->vault[0] && l->v[in].vault[0] && l->v[in].in))) { leaves(l, in); in = -1; }
+    if (from && in < 0 && now->made) { take(p, now); return VLS_RIGHT; }
     /* the file of one of the list, and the identity of another, or of nobody: never two with one file (that isn't a list, whole()). Who it is, is
      * looked at when it is opened (vplace.c whose_ok) */
     if (in >= 0 && in != theirs) { *other = in ? in : theirs; return VLS_BACK; }

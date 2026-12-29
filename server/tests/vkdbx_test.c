@@ -887,6 +887,43 @@ static void snap_take(void) { int s = snap_at; snap_at = 0; sh("rm -rf '%s/snap'
 static int snap_step(const char *w) { (void)w; if (snap_at && ++snap_n == snap_at) snap_take(); return 0; }
 static char *vdir(const char *id, const char *f);
 static void machine_save(const char *path, const char *id, const char *title);
+/* "Join" when it wasn't that vault: a file made from the same one, with the same root group. Nothing goes away and nothing is replaced without asking */
+static const char *id_of(const char *title) { static char i[4][40]; static int n; n = (n + 1) % 4; i[n][0] = 0; for (int k = 0; k < V->m.n; k++) if (!strcmp(V->m.e[k]->title, title)) snprintf(i[n], 40, "%s", V->m.e[k]->id); return i[n]; }
+static int in_trash(const char *title) { for (int k = 0; k < V->m.n; k++) if (!strcmp(V->m.e[k]->title, title)) return V->m.e[k]->trash != 0; return -1; }
+static void joined_apart(void) {
+    char b1[33], one_[40], two_[40], three_[40], j[300];
+    vault_up(); unlock_old(); vault_lock(V);
+    other_file(P("Docs/c.kdbx"), NULL, "stays", 0);
+    machine_save(P("Docs/c.kdbx"), NULL, "goes");
+    machine_save(P("Docs/c.kdbx"), NULL, "changes");
+    machine_save(P("Docs/c.kdbx"), NULL, "to the trash");
+    sh("cp '%s' '%s'", P("Docs/c.kdbx"), P("Docs/copy"));
+    open_other(P("Docs/c.kdbx"));
+    memcpy(b1, V->k->id, 33);
+    snprintf(one_, sizeof one_, "%s", id_of("goes")); snprintf(two_, sizeof two_, "%s", id_of("changes")); snprintf(three_, sizeof three_, "%s", id_of("to the trash"));
+    ok(one_[0] && two_[0] && three_[0], "four items");
+    /* in the first: one deleted for good, one in the Trash, one changed; and it couldn't be saved */
+    rename(P("Docs"), P("Docs-away"));
+    snprintf(j, sizeof j, "{\"op\":\"trash\",\"id\":\"%s\"}", one_); ask(j);
+    snprintf(j, sizeof j, "{\"op\":\"purge\",\"id\":\"%s\"}", one_); ask(j);
+    snprintf(j, sizeof j, "{\"op\":\"trash\",\"id\":\"%s\"}", three_); ask(j);
+    snprintf(j, sizeof j, "{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"changed there\",\"f\":[]}}", two_); ask(j);
+    ok(V->k->waiting && in_trash("goes") == -1, "deleted and changed, and it waits");
+    vault_lock(V);
+    rename(P("Docs-away"), P("Docs"));
+    /* the other one: a copy from before, which went its own way */
+    ok(open_other(P(FILE_)), "the one of always");
+    vault_lock(V);
+    sh("cp '%s' '%s'", P("Docs/copy"), P("Docs/c.kdbx"));
+    machine_save(P("Docs/c.kdbx"), "0123456789abcdef0123456789abcdef", "only here");
+    ok(open_other(P("Docs/c.kdbx")) && in_trash("goes") == 0 && has_title("changes") && strstr(ask("{\"op\":\"status\"}"), b1), "opened, and it is asked");
+    ok(good_(askf("{\"op\":\"place-join\",\"kin\":\"%s\"}", b1)), "joined");
+    ok(in_trash("goes") == 0 && in_trash("to the trash") == 0, "what was deleted there, or put in its Trash, is still here");
+    ok(has_title("only here") && in_trash("only here") == 0 && in_trash("stays") == 0, "and what is only here stays");
+    ok(strstr(ask("{\"op\":\"merge-list\"}"), one_) && strstr(last, three_) && strstr(last, "deleted-here") && V->k->ncf == 2, "and it is asked about");
+    ok(has_title("changed there") && !has_title("changes") && find_text(P("Docs/c.kdbx"), "changes"), "one changed only there is the one there, and what it was is in its past");
+    vault_lock(V);
+}
 static void test_whose(void) {
     char other[33], b1[33];
     snprintf(ctx, sizeof ctx, "whose");
@@ -980,10 +1017,19 @@ static void test_whose(void) {
         ok(good_(askf("{\"op\":\"place-join\",\"kin\":\"%s\"}", b1)) && has_title("c waits") && has_title("from elsewhere") && has_title("c"), "yes: all of both");
         ok(find_text(P("Docs/c.kdbx"), "c waits") && find_text(P("Docs/c.kdbx"), "from elsewhere"), "in the file");
         ok(!strstr(ask("{\"op\":\"status\"}"), "strays") && access(vdir(b1, "pending.kdbx"), F_OK) && !V->k->unmerged, "and nothing waits any more");
+        ok(find_text(vdir(V->k->id, "joined.kdbx"), "c waits"), "what waited is kept as it was");
         ok(kept_n(V->k->id) >= 2 && !kept_n(b1), "the versions came too");
         vault_lock(V);
         ok(good_(unlock_old()) && has_title("c waits") && has_title("from elsewhere"), "the same after locking");
+        ok(!access(vdir(V->k->id, "joined.kdbx"), F_OK) && !V->k->unmerged && !strstr(ask("{\"op\":\"status\"}"), "strays"), "it is still kept, and nothing asks about it");
+        rename(P("Docs"), P("Docs-away"));
+        ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"later\",\"f\":[]}}");
+        ok(V->k->waiting && !access(vdir(V->k->id, "joined.kdbx"), F_OK), "a save that has to wait doesn't take it away");
+        rename(P("Docs-away"), P("Docs"));
+        kd_place_event("place-state", "ok");
+        ok(!V->k->waiting && access(vdir(V->k->id, "joined.kdbx"), F_OK), "one that is in the file, read back, does");
     }
+    joined_apart();
 }
 /* Another program had read the file, something is saved here, and it saves over it: with Passwords open, both are in the
  * file again; a failure at any step, or the disk gone, and it is still here or in a copy */

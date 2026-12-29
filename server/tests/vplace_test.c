@@ -61,7 +61,8 @@ static const char *with(const char *op, unsigned to, const char *text) {
     snprintf(j, sizeof j, "{\"op\":\"%s\",\"to\":%u,\"size\":%zu,\"sha\":\"%s\"}", op, to, strlen(text), hex);
     return ask(j);
 }
-static const char *use(unsigned to, const char *kind, const char *before) { char j[200]; snprintf(j, sizeof j, "{\"op\":\"use\",\"to\":%u,\"kind\":\"%s\",\"before\":\"%s\",\"vault\":\"" VID "\"}", to, kind, before); return ask(j); }
+static const char *whose = VID;                              /* before "made": a conversion */
+static const char *use(unsigned to, const char *kind, const char *before) { char j[260]; snprintf(j, sizeof j, "{\"op\":\"use\",\"to\":%u,\"kind\":\"%s\",\"before\":\"%s\",\"vault\":\"%s\"%s}", to, kind, !strcmp(before, "made") ? "old" : before, whose, !strcmp(before, "made") ? ",\"made\":true" : ""); return ask(j); }
 static const char *check_new(unsigned to) { char j[80]; snprintf(j, sizeof j, "{\"op\":\"check\",\"to\":%u}", to); return ask(j); }
 
 static void wipe(const char *dir) { char c[PATH_MAX + 64]; snprintf(c, sizeof c, "find '%s' -mindepth 1 -delete 2>/dev/null", dir); if (system(c)) { /* */ } }
@@ -348,22 +349,43 @@ static void test_move(void) {
 
 static void test_convert(void) {
     fresh();
-    const char *lv = P(".local/share/lordos/vault/contrasenas.lvault");
+    static char lv[PATH_MAX];
+    snprintf(lv, sizeof lv, "%s", P(".local/share/lordos/vault/contrasenas.lvault"));
     put(lv, body(0, "lv"));
     unsigned t = cand(P("Docs/c.kdbx"), 0);
-    ok(good(with("new", t, body(1, "k"))) && good(use(t, "kdbx", "old")), "converted");
+    ok(good(with("new", t, body(1, "k"))) && good(use(t, "kdbx", "made")), "converted");
     const char *w = ask("{\"op\":\"where\"}");
     ok(has(lv, body(0, "lv")) && strstr(w, "\"old\":{\"kind\":\"lvault\"") && strstr(w, "\"own\":true"), "the one from before stays, and is said");
     ok(good(ask("{\"op\":\"read\",\"old\":true}")) && out_is(body(0, "lv")), "and can be read");
+    ok(strstr(ask("{\"op\":\"where\"}"), "\"made\":true") && good(ask("{\"op\":\"read\",\"old\":true,\"over\":true}")), "it is known that this one was made from it");
     ok(good(ask("{\"op\":\"back\"}")) && strstr(ask("{\"op\":\"where\"}"), "\"state\":\"none\"") && has(P("Docs/c.kdbx"), body(1, "k")) && has(lv, body(0, "lv")), "back; both files are there");
     ok(err(ask("{\"op\":\"back\"}"), "missing") && err(ask("{\"op\":\"old-delete\"}"), "missing"), "nothing to go back to");
     t = cand(P("Docs/d.kdbx"), 0);
-    ok(good(with("new", t, body(1, "k2"))) && good(use(t, "kdbx", "old")), "again");
-    /* opening another file doesn't make it forget the one that waits */
+    ok(good(with("new", t, body(1, "k2"))) && good(use(t, "kdbx", "made")), "again");
+    /* opening another file doesn't make it forget the one that waits; and that one wasn't made from it */
     put(P("Docs/e.kdbx"), body(1, "e"));
     t = cand(P("Docs/e.kdbx"), 1);
+    whose = "ffeeddccbbaa99887766554433221100";
     ok(good(check_new(t)) && out_is(body(1, "e")) && good(use(t, "kdbx", "old")) && strstr(ask("{\"op\":\"where\"}"), "\"old\":{\"kind\":\"lvault\"") && has(P("Docs/d.kdbx"), body(1, "k2")), "another file the person has");
+    whose = VID;
+    ok(strstr(ask("{\"op\":\"where\"}"), "\"made\":false") && err(ask("{\"op\":\"old-delete\"}"), "other") && has(lv, body(0, "lv")), "with another vault in use, the one from before can't be deleted");
+    ok(err(ask("{\"op\":\"read\",\"old\":true,\"over\":true}"), "other") && good(ask("{\"op\":\"read\",\"old\":true}")) && out_is(body(0, "lv")), "nor written with what this one has; it is read");
+    /* the converted one again: it is known, and its conversion still counts after moving it */
+    t = cand(P("Docs/d.kdbx"), 1);
+    ok(good(check_new(t)) && good(use(t, "kdbx", "leave")) && strstr(ask("{\"op\":\"where\"}"), "\"made\":true"), "the converted one, opened again");
+    ok(good(ask("{\"op\":\"read\"}")), "read");
+    t = cand(P("Docs/d2.kdbx"), 0);
+    ok(good(with("new", t, body(1, "k2"))) && good(use(t, "kdbx", "drop")) && strstr(ask("{\"op\":\"where\"}"), "\"made\":true"), "and moved");
+    fsops_init(home, "tester");
+    ok(!vplace_init(home, "tester", note) && strstr(ask("{\"op\":\"where\"}"), "\"made\":true"), "it is remembered");
     ok(good(ask("{\"op\":\"old-delete\"}")) && !there(lv) && !strstr(ask("{\"op\":\"where\"}"), "\"old\""), "deleted by the person");
+    /* in the place of the .lvault, without the mark of a conversion */
+    fresh();
+    put(lv, body(0, "lv"));
+    put(P("Docs/e.kdbx"), body(1, "e"));
+    t = cand(P("Docs/e.kdbx"), 1);
+    ok(good(check_new(t)) && good(use(t, "kdbx", "old")) && strstr(ask("{\"op\":\"where\"}"), "\"made\":false") && err(ask("{\"op\":\"old-delete\"}"), "other") && has(lv, body(0, "lv")), "a file opened from the .lvault isn't a conversion of it");
+    ok(good(ask("{\"op\":\"back\"}")) && strstr(ask("{\"op\":\"where\"}"), "\"state\":\"none\"") && has(lv, body(0, "lv")) && has(P("Docs/e.kdbx"), body(1, "e")), "and there is a way back");
     /* taking back a file just made */
     t = cand(P("Docs/u.kdbx"), 0);
     char j[60];
@@ -389,7 +411,7 @@ static int killed_at(int kind, int step, unsigned t) {
         left_steps = step;
         vplace_step = killer;
         if (kind == 0) with("save", 0, body(1, "two"));
-        if (kind == 1 || kind == 2) { with("new", t, kind == 1 ? body(0, "lv") : body(1, "k")); check_new(t); use(t, kind == 1 ? "lvault" : "kdbx", kind == 1 ? "drop" : "old"); }
+        if (kind == 1 || kind == 2) { with("new", t, kind == 1 ? body(0, "lv") : body(1, "k")); check_new(t); use(t, kind == 1 ? "lvault" : "kdbx", kind == 1 ? "drop" : "made"); }
         if (kind == 3) ask("{\"op\":\"back\"}");
         if (kind == 4) ask("{\"op\":\"old-delete\"}");
         _exit(0);
@@ -411,7 +433,7 @@ static void test_kills(void) {
                 fresh();
                 put(P(".local/share/lordos/vault/contrasenas.lvault"), body(0, "lv"));
                 t = cand(P("Docs/c"), 0);
-                if (kind > 2) { with("new", t, body(1, "k")); use(t, "kdbx", "old"); }
+                if (kind > 2) { with("new", t, body(1, "k")); use(t, "kdbx", "made"); }
             }
             vplace_test_noswap = noswap;
             int killed = killed_at(kind, step, t);
@@ -435,7 +457,7 @@ static void test_kills(void) {
                 if (!killed && (!now_c || there(lv))) bad++;
             } else if (kind == 2) {
                 if (!has(lv, body(0, "lv"))) bad++;                            /* the one from before is never touched */
-                if (now_c ? !has(P("Docs/c"), body(1, "k")) || !strstr(ws, "\"old\"") : !is_default) bad++;
+                if (now_c ? !has(P("Docs/c"), body(1, "k")) || !strstr(ws, "\"made\":true") : !is_default) bad++;
                 if (!killed && !now_c) bad++;
             } else if (kind == 3) {
                 if (!has(lv, body(0, "lv")) || !has(P("Docs/c"), body(1, "k")) || (now_c ? !strstr(ws, "\"old\"") : !is_default)) bad++;

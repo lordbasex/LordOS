@@ -25,6 +25,7 @@ export const app = createStore({
   order: [],                 // their numbers as they were ordered when the window opened
   view: null,                // 'choose': the start, one button for each
   offers: [],                // files opened from outside, waiting for the person's answer (offered)
+  gone: '',                  // the name of one that left the list by itself, until the person has seen it
   vsheet: null,              // { kind: 'add' | 'vaults' | 'remove'… }
   want: null,                // the sheet to open when the vault is: 'settings', 'import'
 });
@@ -205,7 +206,7 @@ export function wireEvents() {
   if (wired) return;
   wired = true;
   onVaultEvent((ev, no) => {
-    if (ev.ev === 'vaults') { const l = ev.list?.vaults || app.get().vaults, cur = app.get().cur; app.set((s) => ({ ...s, vaults: l })); if (l.length < 2 && cur && !app.get().vsheet) start(); return; }
+    if (ev.ev === 'vaults') { const l = ev.list?.vaults || app.get().vaults, cur = app.get().cur; app.set((s) => ({ ...s, vaults: l, gone: ev.list ? ev.list.gone || '' : s.gone })); if (l.length < 2 && cur && !app.get().vsheet) start(); return; }
     if (no !== app.get().cur) return;
     if (ev.ev === 'crash' && no) { goTo(no, true).catch(() => {}); return; }
     if (ev.ev === 'locked' && ev.v === 'main') app.set((s) => ({ ...s, phase: s.phase === 'unlocked' ? 'locked' : s.phase, entries: [], touch: false }));
@@ -231,8 +232,9 @@ export const vaultOf = (no, s = app.get()) => s.vaults.find((v) => v.no === no);
 export const curVault = (s = app.get()) => (several(s) ? vaultOf(s.cur, s) : null);
 export function loadVaults() {
   if (!vaultsOk()) return [];
-  try { const l = vaultCall('list').vaults || []; app.set((s) => ({ ...s, vaults: l })); return l; } catch (e) { return app.get().vaults; }
+  try { const r = vaultCall('list'), l = r.vaults || []; app.set((s) => ({ ...s, vaults: l, gone: r.gone || '' })); return l; } catch (e) { return app.get().vaults; }
 }
+export function toldGone() { try { vaultCall('told'); } catch (e) { /* it is said again the next time */ } app.set((s) => ({ ...s, gone: '' })); }
 // An open vault's name, color and icon are the ones in its file, which another computer or program may have changed: the list goes
 // after them, unless the person gave this one a name only for here (typed)
 function follow(no, main) {
