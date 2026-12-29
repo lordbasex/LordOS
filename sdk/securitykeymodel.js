@@ -41,6 +41,16 @@ export function keyNeeds(key, { use = 'open', wants, must = false, other = false
   return wants === true ? { show: 'pin', field: 'needed', go: filled } : { show: 'pin', field: 'optional', go: true };
 }
 
+// The day a key was added, for its row in a list; and the time too when another row would read the same (with its seconds, if they were added in the same minute).
+// name(s): what its row says; date(secs), time(secs, seconds): as the person reads them
+export function addedAt(s, all, name, date, time) {
+  if (!s.created) return '';
+  const day = date(s.created), same = all.filter((o) => o.id !== s.id && o.created && name(o) === name(s) && date(o.created) === day);
+  if (!same.length) return day;
+  const at = time(s.created, false);
+  return `${day} ${same.some((o) => time(o.created, false) === at) ? time(s.created, true) : at}`;
+}
+
 // a wrong PIN with this many tries left is also told what happens after the last one
 export const FEW_TRIES = 3;
 export const fewTries = (tries) => tries > 0 && tries <= FEW_TRIES;

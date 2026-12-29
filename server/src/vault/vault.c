@@ -472,6 +472,8 @@ typedef struct {
     int slot_tried;
     const char *kept;                  /* whether a key added with its PIN wants it: "yes", "no", or "unknown"; NULL: it wasn't looked at */
     FidoInfo info;
+    int whose;                         /* FJ_INFO: also which of the ways of what is open are its own (mine), without its PIN or a touch */
+    uint8_t mine[VF_MAX_SLOTS];
     int type;                          /* VS_FIDO2, or VS_BOTH: a key that opens it with the password */
     VSlot slots[VF_MAX_SLOTS];         /* the ways of what is about to be opened, as its file has them now; or of what is open */
     int nslots;
@@ -504,6 +506,8 @@ static void *fido_thread(void *arg) {
             if (fj.info.client_pin) fj.err = fj.info.client_pin < 0 ? FIDO_ERR_NO_HMAC : FJ_HAS;
             else if (!(fj.err = fido_set_pin(fj.fd, pin))) fj.err = fido_get_info(fj.fd, &fj.info);
         }
+        for (int i = 0, r = 0; fj.err == FIDO_OK && r >= 0 && i < fj.nslots; i++)      /* one that doesn't say it isn't asked again */
+            if (fj.slots[i].cred_len) fj.mine[i] = (r = fido_has_credential(fj.fd, FIDO_RP_ID, fj.slots[i].cred, fj.slots[i].cred_len)) == 1;
         flock(fj.fd, LOCK_UN);
         goto end;
     }
@@ -563,6 +567,12 @@ static void key_reply(Chan *c, uint32_t id, const FidoInfo *k) {
     if (k->always_uv) vb_kb(&b, "always", 1);
     if (k->replug) vb_kb(&b, "replug", 1);
     if (!k->hmac_secret) vb_kb(&b, "useless", 1);        /* it can't open a vault: said before anybody touches it */
+    if (fj.whose) {
+        vb_key(&b, "mine");
+        vb_open(&b, '[');
+        for (int i = 0; i < fj.nslots; i++) if (fj.mine[i]) { char h[17]; for (int q = 0; q < 8; q++) snprintf(h + 2 * q, 3, "%02x", fj.slots[i].id[q]); vb_sep(&b); vb_str(&b, h); }
+        vb_close(&b, ']');
+    }
     vb_close(&b, '}');
     reply(c, id, &b);
 }
@@ -645,6 +655,18 @@ out:
     fj.password = NULL;
 }
 
+/* A name for a key that is added: its model's, and when the vault has one by that name, "… (2)", "… (3)" */
+static void key_named(const Vault *v, char out[64], const char *model) {
+    size_t n = strlen(model);
+    if (n > 57) n = 57;                                  /* room for the number */
+    while (n && ((unsigned char)model[n] & 0xc0) == 0x80) n--;
+    snprintf(out, 64, "%.*s", (int)n, model);
+    for (int k = 2, had = 1; had && k <= 2 * VF_MAX_SLOTS + 1; k++) {
+        had = va_named(out);
+        for (int i = 0; i < v->h.nslots; i++) had |= !strcmp(v->h.slots[i].label, out);
+        if (had) snprintf(out, 64, "%.*s (%d)", (int)n, model, k);
+    }
+}
 static int fido_start(Chan *c, uint32_t id, int kind, int type, int vi, const Vj *j, int o) {
     if (fido_fd < 0) { reply_err(c, id, "no-device"); return 0; }
     if (fj.busy || safevault_uses_key()) { reply_err(c, id, "busy"); return 0; }
@@ -679,7 +701,8 @@ static int fido_start(Chan *c, uint32_t id, int kind, int type, int vi, const Vj
         if (!(fj.password = vj_gets(j, o, "password")) || !fj.password[0]) { sm_free(fj.password); fj.password = NULL; sm_wipe(fj.pin, sizeof fj.pin); fj.busy = 0; reply_err(c, id, "no-password"); return 0; }
     }
     vj_getsbuf(j, o, "label", fj.label, sizeof fj.label);
-    if (!fj.label[0]) snprintf(fj.label, sizeof fj.label, "%.63s", fido_name[0] ? fido_name : "FIDO2");
+    if (!fj.label[0]) key_named(&vaults[vi], fj.label, fido_name[0] ? fido_name : "FIDO2");
+    if (kind == FJ_INFO && vaults[vi].unlocked && vj_getb(j, o, "whose", 0)) { fj.whose = 1; fj.nslots = vaults[vi].h.nslots; memcpy(fj.slots, vaults[vi].h.slots, sizeof fj.slots); }
     if (kind != FJ_INFO && kind != FJ_PIN) vf_calibrate(700, &fj.kdf, NULL);
     fido_touch_note = 0;
     pthread_t t;

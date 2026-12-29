@@ -317,7 +317,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     - **If you forgot the password**, the recovery key puts another one. When none of your keys is at hand, Passwords says that they haven't been tried with it, and *Try a Key…* tries one
       that is.
     - **If the vault changed in another program or computer while it was open here**, *Type It…* asks for what that file needs: the password and a key, or its recovery key.
-    - Up to 15 keys for each vault.
+    - Up to 15 keys for each vault. Two of the same model can be told apart: the second one is added as *YubiKey 5C NFC (2)*, rows that would read the same show the time too, and the one
+      that is plugged in says *connected now*, without its PIN or a touch.
+    - Esc closes the sheets that change how a vault opens, as *Cancel* does, and what was typed goes.
   - **Passwords says when a vault asks for less than it did.** If this computer knew it as asking for both and now one is enough, or somebody added a key, it says so
     before you type anything. If it wasn't you, close it; you can also open the last copy this computer keeps. Until you answer you can look, and nothing is saved in it.
   - **Passwords knows your security key.** The sheets say to plug it in, that it has a PIN, or that it has none, with a button to give it one there. They say

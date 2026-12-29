@@ -1,19 +1,21 @@
 // Settings.jsx — vault settings (ways to unlock, recovery key, auto-lock, clipboard, Argon2id),
 // import and export, and editing categories and tags. Each sheet is built from inset groups
 // (Group) with the one primary action in the footer (docs/DESIGN.md).
-import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, ScrollView, usePassword, samePasswords, Segmented, pinKeptText, t, formatDate } from '@lordos/sdk';
+import { View, Text, useTheme, useStore, Button, TextInput, ScrollView, usePassword, samePasswords, Segmented, pinKeptText, t } from '@lordos/sdk';
 import { useState } from 'react';
 import { app, req, reqSecret, PLAIN, refreshStatus, reload, errorText, toast, isKdbx, placesOk, setMeta, setCats, setTags, curVault, shown } from './api.js';
 import { allCategories, BUILTIN, ICONS, COLORS, FIELD_TYPES, catName, builtinById } from './templates.js';
-import { Sheet, Label, Hint, Warning, FilePicker, Choice, CatIcon, StrengthBar, Group, Check, RED, GREEN, fileReq, fileName } from './ui.jsx';
+import { Sheet, Label, Hint, Warning, FilePicker, Choice, CatIcon, StrengthBar, Group, Check, RED, GREEN, fileReq, fileName, PasswordField } from './ui.jsx';
 import { Glyph, iconKind } from './glyphs.jsx';
 import { RecoveryView } from './Lock.jsx';
-import { VaultKey, useVaultKey } from './Key.jsx';
+import { VaultKey, useVaultKey, useKeyRows, addedAt } from './Key.jsx';
 import { FileTab, OldVersion } from './VaultFile.jsx';
 import { titleOf } from './Vaults.jsx';
 
 // The glyph of each way to unlock (drawn: glyphs.jsx).
 const slotIcon = { password: 'lock', keyfile: 'drive', passkey: 'drive', fido: 'key', both: 'key', recovery: 'note', session: 'person' };
+
+const rowName = (s) => `${t(`passwords.method.${s.type === 'both' ? 'fido' : s.type}`)}${s.label ? ` · ${s.label}` : ''}`;
 
 // ---- settings ----
 
@@ -32,7 +34,7 @@ export function SettingsSheet({ onClose, onSheet }) {
   const [err, setErr] = useState('');
   const [last, setLast] = useState('');
   const k = useVaultKey({ on: add === 'fido', use: 'make', hold: busy, error: last });
-  const slots = st.status?.main?.slots || [];
+  const slots = st.status?.main?.slots || [], mine = useKeyRows({ on: tab === 'unlock' && !add, slots });
   const meta = st.meta || {};
   const both = !!st.status?.main?.both, kdbx = isKdbx(st), v3 = kdbx && !!st.status?.main?.v3, v = curVault(st);      // v: with several vaults, the one these settings are of
   const wipe = () => { pw.clear(); pw2.clear(); old.clear(); k.clear(); };
@@ -60,7 +62,7 @@ export function SettingsSheet({ onClose, onSheet }) {
   });
   if (rec) return <Sheet title={t('passwords.recovery.title')} onClose={() => setRec(null)} width={600}><RecoveryView code={rec} onDone={() => setRec(null)} /></Sheet>;
   return (
-    <Sheet title={v ? t('passwords.vaults.settingsOf', { name: titleOf(v) }) : t('passwords.set.title')} onClose={onClose} width={560}>
+    <Sheet title={v ? t('passwords.vaults.settingsOf', { name: titleOf(v) }) : t('passwords.set.title')} onClose={onClose} esc={add ? reset : undefined} width={560}>
       <Segmented appearance="neutral" fill value={tab} onChange={(x) => { setConvert(false); setTab(x); }} options={[['unlock', t('passwords.set.tabUnlock')], ...(placesOk() ? [['file', t('passwords.file.tab')]] : []), ['prefs', t('passwords.set.tabPrefs')]]} />
       {tab === 'file' ? <FileTab onSheet={onSheet} first={convert ? 'to4' : null} /> : tab === 'unlock' ? (
         <View style={{ gap: 10 }}>
@@ -70,9 +72,9 @@ export function SettingsSheet({ onClose, onSheet }) {
             <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}>
               <Glyph kind={slotIcon[s.type] || 'key'} size={16} color={th.accent} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ fontSize: 13, color: th.text, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{t(`passwords.method.${s.type === 'both' ? 'fido' : s.type}`)}{s.label ? ` · ${s.label}` : ''}</Text>
-                {s.m || s.created ? <Text style={{ fontSize: 11, color: th.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
-                  {`${s.m ? t('passwords.set.kdf', { m: Math.round(s.m / 1024), t: s.t }).replace(/\s*·\s*$/, s.created ? ' ·' : '') : ''}${s.created ? ` ${formatDate(new Date(s.created * 1000))}` : ''}`.trim()}
+                <Text style={{ fontSize: 13, color: th.text, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{rowName(s)}</Text>
+                {s.m || s.created || mine.includes(s.id) ? <Text style={{ fontSize: 11, color: th.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+                  {[s.m ? t('passwords.set.kdf', { m: Math.round(s.m / 1024), t: s.t }).replace(/\s*·\s*$/, '') : '', addedAt(s, slots, rowName), mine.includes(s.id) ? t('passwords.key.now') : ''].filter(Boolean).join(' · ')}
                 </Text> : null}
               </View>
               {s.main && kdbx && s.type !== 'recovery' ? null : s.type === 'recovery'

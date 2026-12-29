@@ -43,7 +43,7 @@
   const answer = (op, q) => {
     if (V.errors[op]) { const e = V.errors[op]; delete V.errors[op]; return [{ ok: false, error: e }]; }
     if (op === 'status') return [status()];
-    if (op === 'key-state') return [V.key ? { ok: true, pin: V.key.pin, tries: V.key.tries ?? 8, min: 4, always: false, ...(V.key.noPin ? { canPin: false } : null) } : { ok: false, error: 'fido-no-device' }];
+    if (op === 'key-state') return [V.key ? { ok: true, pin: V.key.pin, tries: V.key.tries ?? 8, min: 4, always: false, ...(V.key.noPin ? { canPin: false } : null), ...(q.whose && V.open && !V.key.mute ? { mine: V.key.rows || [] } : null) } : { ok: false, error: 'fido-no-device' }];
     if (op === 'key-pin') { V.key = { ...V.key, pin: true }; return [{ ok: true }]; }
     if (op === 'unlock') {
       if (V.main.less && q.anyway !== V.main.lessMark) return [{ ok: false, error: 'asks-less' }];
@@ -78,7 +78,7 @@
   const vault = { appMode: true, place, available: () => true, request: (j) => request(JSON.parse(j)),
     vaults: (verb) => (verb === 'list' ? { max: 16, save: 0, vaults: [{ no: 0, title: '', color: '', icon: '', typed: false, used: now, kind: 'kdbx', state: 'ok', disk: '', removable: false, file: 'Passwords.kdbx', folder: '~/Passwords', open: V.open }] } : { ok: true, no: 0 }),
     requestSecret: (verb, list, j) => { const f = Object.fromEntries(list.split(',').map((x) => x.split('=')).map(([k, h]) => [k, Number(h)])), q = { op: OPS[verb], ...JSON.parse(j), secrets: Object.fromEntries(Object.entries(f).map(([k, h]) => [k, fields.get(h) || 0])) }; for (const h of Object.values(f)) lord.secret.close(h); return request(q); },
-    keyState: () => (V.key ? { keys: V.key.keys || 1, name: V.key.name || 'YubiKey 5C NFC' } : { keys: 0 }),
+    keyState: () => (V.noUsb ? { error: 'fido-denied' } : V.key ? { keys: V.key.keys || 1, name: V.key.name || 'YubiKey 5C NFC' } : { keys: 0 }),
     poll: () => (out.length ? JSON.stringify(out.splice(0)) : null), pending: () => out.length, lock: () => {}, fidoDevices: () => (V.key ? [{ id: 1, name: 'YubiKey 5C NFC' }] : []), fidoAttach: () => ({ ok: true, name: 'YubiKey 5C NFC' }), promptDone: () => {} };
   try { Object.defineProperty(lord, 'vault', { value: vault, configurable: true, writable: true }); } catch (e) { lord.vault = vault; }
 })();

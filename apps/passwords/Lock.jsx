@@ -5,14 +5,14 @@
 // The passwords, the security key's PIN and the recovery key are typed into secret fields in the app's own process
 // (PasswordField, docs/TEXT-INPUT-SECRET.md "Isolated apps"): the session takes the keys and builds the request for
 // lord-vault from the fields; this code holds a count and a handle.
-import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, Segmented, Dropdown, print, fs, useNarrow, AskLess, LessWas, lessTitle, lessText, RecoveryKeyView, ScrollView, useMoreBelow, MoreBelow, useKeyboard, hasTextFocus, useOpenWays, MoreOptions, WayList, useAppWindow, wm, formatBytes, t } from '@lordos/sdk';
+import { View, Text, useTheme, useStore, Button, usePassword, samePasswords, Segmented, Dropdown, print, fs, useNarrow, AskLess, LessWas, lessTitle, lessText, RecoveryKeyView, ScrollView, useMoreBelow, MoreBelow, useKeyboard, hasTextFocus, useOpenWays, MoreOptions, WayList, useAppWindow, wm, formatBytes, t } from '@lordos/sdk';
 import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { app, req, reqSecret, reqOf, reqSecretOf, PLAIN, refreshStatus, errorText, toast, appMode, placesOk, askPlace, curVault, vsheet, nextOffer, several, vaultOf, choose, shutVault } from './api.js';
 import { VaultKey, KeyKept, useVaultKey, wantsPin } from './Key.jsx';
 import { vaultNames } from './templates.js';
 import { PlaceChoice, useSuggested } from './VaultFile.jsx';
-import { StrengthBar, Hint, Warning, FilePicker, Label, Sheet, RED, fileReq, fileName } from './ui.jsx';
+import { StrengthBar, Hint, Warning, FilePicker, Label, Sheet, RED, fileReq, fileName, PasswordField, useEscHere } from './ui.jsx';
 import { Glyph } from './glyphs.jsx';
 import { BackToAll, Badge, titleOf } from './Vaults.jsx';
 
@@ -119,6 +119,7 @@ export function UnlockForm({ prep, methods, button, onDone, onCancel, onCopy, no
   const k = useVaultKey({ on: needKey, no, use: 'open', wants: methods && !slots.some((s) => s.type === method) ? undefined : wantsPin(slots, method), hold: busy, error: last });
   useEffect(() => { if (needKey) setKeyNow(k.key); }, [needKey, k.key.at, k.key.pin, k.key.tries]);
   useKeyboard((e) => { if (e.key === 'Escape' && w.open) w.hide(); });
+  useEscHere(w.open);
   const clear = () => { pw.clear(); rec.clear(); k.clear(); };
   const look = async () => { const s = await reqOf(no, 'status'); if (of || seen) setSeen(s.main); else if (!of) await refreshStatus(); return s.main; };
   const name = nameOf(no, st, main);
@@ -402,7 +403,7 @@ export function CreateView() {
       {withKey ? <VaultKey k={k} both={method === 'both'} busy={busy && !!st.touch} onSubmit={go} /> : null}
       {err ? <Text style={{ fontSize: 12, color: RED }}>{err}</Text> : null}
       <Button primary disabled={!busy && withKey && !k.ready} label={busy ? (st.touch ? t('passwords.fido.touchShort') : t('passwords.create.working')) : t('passwords.create.button')} onClick={go} />
-      <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'center', lineHeight: 15 }}>{places ? t('passwords.file.any') : t('passwords.create.local')}</Text>
+      {places && method !== 'password' ? null : <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'center', lineHeight: 15 }}>{t(places ? 'passwords.file.any' : 'passwords.create.local')}</Text>}
     </Shell>
   );
 }

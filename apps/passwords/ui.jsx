@@ -1,8 +1,8 @@
 // ui.jsx — small pieces of Passwords: category and item icons, sheets (dialogs), the strength
 // bar, a QR code image, a multi-line field, a file picker and pop-up menus. Spacing, type and
 // controls follow docs/DESIGN.md; icons are drawn (glyphs.jsx), never color emoji.
-import { View, Text, Image, useTheme, useStore, createStore, Button, ScrollView, TextInput, ToolbarButton, takeTextFocus, releaseTextFocus, fs, t, Overlay, FilePicker as SysFilePicker } from '@lordos/sdk';
-import { useEffect, useRef, useState } from 'react';
+import { View, Text, Image, useTheme, useStore, createStore, Button, ScrollView, TextInput, ToolbarButton, takeTextFocus, releaseTextFocus, fs, t, Overlay, FilePicker as SysFilePicker, useKeyboard, PasswordField as SecretField } from '@lordos/sdk';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { builtinById } from './templates.js';
 import { appMode } from './api.js';
 import { Glyph, Tile, iconKind, tint } from './glyphs.jsx';
@@ -53,8 +53,25 @@ export const shade = tint;
 
 // Sheets are drawn over the whole window (not inside the pane that opens them): each <Sheet>
 // registers itself in `overlays` and <Overlays /> (at the end of the app) shows them.
+// esc: what the sheet's Cancel does at that moment, or nothing when it does nothing. Escape does it from anywhere in the sheet, also while a password is being typed
+// (its field empties itself first), but only in the one in front, and not while something of its own has Escape (useEscHere)
 const overlays = createStore([]);           // [{ key, node }]
 let overlaySeq = 0;
+const EscContext = createContext(null);
+
+// on: Escape is that part's for now (a list it goes back from)
+export function useEscHere(on) {
+  const c = useContext(EscContext);
+  useEffect(() => {
+    if (!c || !on) return undefined;
+    c.held++;
+    return () => { setTimeout(() => { c.held--; }, 0); };      // after the press that ended it
+  }, [c, on]);
+}
+export function PasswordField(p) {
+  const c = useContext(EscContext);
+  return <SecretField {...p} onCancel={p.onCancel || (c ? c.press : undefined)} />;
+}
 
 export function Sheet(props) {
   // inline: the panel goes in the layout where it is written, without the dimmed overlay. The lock
@@ -67,7 +84,7 @@ function OverlaySheet(props) {
   const key = useRef(null);
   if (!key.current) key.current = `s${++overlaySeq}`;
   useEffect(() => {
-    const node = <SheetBox {...props} />;
+    const node = <SheetBox {...props} at={key.current} />;
     overlays.set((l) => (l.some((x) => x.key === key.current) ? l.map((x) => (x.key === key.current ? { key: x.key, node } : x)) : [...l, { key: key.current, node }]));
   });
   useEffect(() => () => overlays.set((l) => l.filter((x) => x.key !== key.current)), []);
@@ -79,12 +96,18 @@ export function Overlays() {
   return l.map((x) => <View key={x.key} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>{x.node}</View>);
 }
 
-function SheetBox(props) {
+function SheetBox({ esc, at, ...props }) {
+  const now = useRef(null);
+  now.current = esc;
+  const [c] = useState(() => { const o = { held: 0 }; o.press = () => { const l = overlays.get(); if (!o.held && l[l.length - 1]?.key === at) now.current?.(); }; return o; });
+  useKeyboard((e) => { if (e.key === 'Escape') c.press(); });
   return (
+    <EscContext.Provider value={c}>
     <View onMouseDown={(e) => e.stopPropagation?.()} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 50,
       alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.38)' }}>
       <SheetPanel {...props} />
     </View>
+    </EscContext.Provider>
   );
 }
 

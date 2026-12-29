@@ -295,6 +295,12 @@ back from before the first one. So `mails`, in the encrypted part, is a list, wi
 the lists, and no key is ever replaced by another. A `mail-<id>.lvault` in LordOS's folder that this vault has no key for, and that no other
 vault here is known to have made, isn't touched: Passwords says that it is there and that the version of the vault that opens it may be among the kept ones.
 
+**Which key is which.** A key is added with the name of its model, and with a number when the vault has a way by that name already: *YubiKey 5C NFC*,
+*YubiKey 5C NFC (2)*. Names already in a file stay as they are. In a list, rows with the same name and the same day show the time too. The row of the key
+that is plugged in says *connected now*. That isn't in the file: `key-state` with `whose` asks the key whether it has each of the open vault's credentials,
+with `up` false, so without its PIN or a touch. It is asked when the list opens and when a key comes or goes, and only if the person has already let
+Passwords use keys. No row is marked when several keys are plugged in, or when the key doesn't answer without its PIN.
+
 ### 4.4 A password and a security key, both
 
 *In development (0.8.10.6). Approved by the maintainer on 2026-12-28 (AGENTS.md, "The same for Passwords and Backups", U2).*

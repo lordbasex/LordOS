@@ -51,7 +51,9 @@ int fido_make_credential(int fd, const char *rp, const char *pin, uint8_t *cred,
     *cl = sizeof made;
     return FIDO_OK;
 }
-int fido_get_info(int fd, FidoInfo *info) { (void)fd; (void)info; return FIDO_ERR_IO; }      /* (these two: only safevault.c) */
+static int info_ok;
+int fido_set_pin(int fd, const char *pin) { (void)fd; (void)pin; return FIDO_ERR_IO; }
+int fido_get_info(int fd, FidoInfo *info) { (void)fd; memset(info, 0, sizeof *info); info->hmac_secret = 1; info->pin_retries = -1; return info_ok ? FIDO_OK : FIDO_ERR_IO; }
 void fido_cancel(int fd) { (void)fd; }
 const char *fido_strerror(int e) { return e == FIDO_ERR_NO_CREDENTIAL ? "no-credential" : e == FIDO_ERR_PIN_INVALID ? "pin-invalid" : "error"; }
 
@@ -132,6 +134,42 @@ static void test_not_saved(const char *d) {
     unlinkat(vault_dirfd, "contrasenas.lvault.bak", 0);
 }
 
+/* what a key is called when it is added, and which rows of the list are the key's that is plugged in */
+static int named(const char *l) { int n = 0; for (int i = 0; i < V->h.nslots; i++) n += !strcmp(V->h.slots[i].label, l); return n; }
+static const char *whose(void) { start("{\"op\":\"key-state\",\"whose\":true}"); return touch(); }
+static void test_names(void) {
+    char id[17], w[64];
+    static const char add[] = "{\"op\":\"slot-add\",\"method\":\"fido\"}";
+    snprintf(fido_name, sizeof fido_name, "Model K");
+    ok(good(ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"one\",\"targetMs\":100}")), "a vault");
+    for (int i = 0; i < 3; i++) { vc_random(made, sizeof made); start(add); ok(good(touch()), "a key"); }
+    ok(named("Model K") == 1 && named("Model K (2)") == 1 && named("Model K (3)") == 1, "three of one model: each has a name of its own");
+    for (int i = 0; i < V->h.nslots; i++) if (!strcmp(V->h.slots[i].label, "Model K (2)")) sid(i, id);
+    ok(good(askf("{\"op\":\"slot-del\",\"slot\":\"%s\"}", id)), "one is taken off");
+    vc_random(made, sizeof made); start(add);
+    ok(good(touch()) && named("Model K (2)") == 1 && named("Model K (3)") == 1, "its name is free again");
+    memset(fido_name, 'x', 90); fido_name[90] = 0; memcpy(fido_name + 56, "\xc3\xb1", 2);
+    for (int i = 0; i < 2; i++) { vc_random(made, sizeof made); start(add); ok(good(touch()), "a long name"); }
+    char l[64]; snprintf(l, sizeof l, "%.56s", fido_name);
+    int a = named(l); snprintf(l, sizeof l, "%.56s (2)", fido_name);
+    ok(a == 1 && named(l) == 1, "cut between letters, with room for its number");
+    info_ok = 1; asked = 0; tries = 8;
+    sid(V->h.nslots - 1, id); snprintf(w, sizeof w, "\"mine\":[\"%s\"]", id);
+    ok(strstr(whose(), w) && asked && tries == 8, "the row of the key that is here, with no PIN");
+    vc_random(made, sizeof made);
+    ok(strstr(whose(), "\"mine\":[]"), "another key: none");
+    always = 1; asked = 0;
+    ok(strstr(whose(), "\"mine\":[]") && good(last) && asked == 1, "one that doesn't say it: none, and it is asked once");
+    always = 0;
+    start("{\"op\":\"key-state\"}");
+    ok(good(touch()) && !strstr(last, "mine"), "not when it isn't asked for");
+    vault_lock(V);
+    ok(good(whose()) && !strstr(last, "mine"), "nor for a vault that isn't open");
+    info_ok = 0; fido_name[0] = 0;
+    unlinkat(vault_dirfd, "contrasenas.lvault", 0);
+    unlinkat(vault_dirfd, "contrasenas.lvault.bak", 0);
+}
+
 int main(void) {
     char d[] = "build/vault-fido-XXXXXX";
     int s[2];
@@ -201,6 +239,7 @@ int main(void) {
     vault_lock(&vaults[V_MAIN]);
     unlinkat(vault_dirfd, "contrasenas.lvault", 0);
     unlinkat(vault_dirfd, "contrasenas.lvault.bak", 0);
+    test_names();
     test_not_saved(d);
     rmdir(d);
     printf("vault-fido-test: %d/%d\n", total - fails, total);

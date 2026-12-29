@@ -29,6 +29,7 @@ enum { VA_NONE = 0, VA_CREATE, VA_CONVERT, VA_OPEN, VA_COPY, VA_BACK, VA_CHANGE,
 int  va_armed(void);
 int  kd_for_both(const Vault *v);                          /* 1: it needs a password and a key, or a change of that is prepared */
 void kd_forget(Vault *v);                                  /* what was proved, and a change that was prepared: not any more */
+int  va_named(const char *label);                           /* 1: a key that goes in with the change that is prepared has that name */
 int  va_both(void);                                         /* 1: a change after which it needs the password and a key */
 unsigned va_gen(void);                                     /* it changes with everything prepared or given up */
 /* the ways that a change leaves out, as this request says ("out": their ids); each request of a change says them again. va_out: 1, this one is; 2, it is the one

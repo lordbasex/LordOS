@@ -228,6 +228,7 @@ static unsigned arm_gen = 1;                             /* another number each 
 /* only between requests (vault.c): while one is handled, what was prepared doesn't go away by itself */
 void va_tick(void) { if (arm && mono() - arm->at > 900000) va_disarm(); }
 int va_armed(void) { return arm ? arm->what : VA_NONE; }
+int va_named(const char *l) { for (int i = 0; arm && i < arm->ng; i++) if (!strcmp(arm->gl[i], l)) return 1; return 0; }
 int va_both(void) { return arm && arm->what == VA_CHANGE && arm->both == 1; }
 unsigned va_gen(void) { return arm_gen; }
 static char outs[KWAYS_MAX][17];

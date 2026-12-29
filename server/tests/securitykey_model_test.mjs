@@ -1,5 +1,5 @@
 // securitykey_model_test.mjs — what a sheet asks for about the security key that is plugged in (sdk/securitykeymodel.js).
-import { keyAt, wantsPin, keyNeeds, fewTries, pinKept, worstKept } from '../../sdk/securitykeymodel.js';
+import { keyAt, wantsPin, addedAt, keyNeeds, fewTries, pinKept, worstKept } from '../../sdk/securitykeymodel.js';
 let fails = 0, total = 0;
 const eq = (what, got, want) => { total++; if (JSON.stringify(got) !== JSON.stringify(want)) { fails++; console.log(`FAIL ${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); } };
 
@@ -11,6 +11,19 @@ eq('how many tries are left, and none, and that it didn\'t say', [{ tries: 3 }, 
 eq('its model has none', keyAt({ keys: 1, pin: false, canPin: false }).canPin, false);
 eq('it wants to be taken out', keyAt({ keys: 1, pin: true, replug: true }).replug, true);
 for (const r of [null, undefined, {}, { pin: true }, { keys: 1 }, { keys: 1, pin: 'yes' }, { keys: -1, pin: true }, { keys: 'x' }]) eq(`not an answer: ${JSON.stringify(r)}`, keyAt(r), { at: 'unknown' });
+
+// two keys of one model, added the same day: their rows can be told apart
+const row = (id, label, created) => ({ id, label, created }), D = (x) => `day ${Math.floor(x / 86400)}`, H = (x, s) => `${Math.floor(x % 86400 / 60)}${s ? `:${x % 60}` : ''}`;
+const rows = (l) => l.map((s) => addedAt(s, l, (o) => o.label, D, H));
+eq('the day is enough', rows([row(1, 'A', 86400), row(2, 'A', 172800), row(3, 'B', 86400)]), ['day 1', 'day 2', 'day 1']);
+eq('the same name and day: the time too', rows([row(1, 'A', 86460), row(2, 'A', 86520), row(3, 'B', 86460)]), ['day 1 1', 'day 1 2', 'day 1']);
+eq('and in the same minute, its seconds', rows([row(1, 'A', 86460), row(2, 'A', 86475), row(3, 'A', 86520)]), ['day 1 1:0', 'day 1 1:15', 'day 1 2']);
+eq('one with no day', rows([row(1, 'A', 0), row(2, 'A', 86460)]), ['', 'day 1']);
+
+// what is missing is named: each way by its own name
+const { ERROR_TEXTS } = await import('../../apps/passwords/errormodel.js'), { readFileSync } = await import('node:fs');
+const en = JSON.parse(readFileSync(new URL('../../assets/locales/en/passwords.json', import.meta.url))), text = (w) => en[ERROR_TEXTS[w].replace('passwords.', '')];
+eq('what is missing', [/password.*key file.*security key/.test(text('missing-factor')), text('no-password'), text('no-keyfile')], [true, 'The password is missing.', 'The key file is missing.']);
 
 eq('every way needs it', wantsPin([{ pin: true }, { pin: true }]), true);
 eq('none does', wantsPin([{ pin: false }]), false);

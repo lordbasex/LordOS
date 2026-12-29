@@ -9,6 +9,7 @@
 //  28 the keys that aren't here go on working   29 a lost one is left out   30 it can't be the one that confirms   35 one that this computer can't check
 //  37 more options               38 the same, its PIN locked              39 the same, with the one of last time
 //  40 a forgotten password, with the recovery key: none of the keys was tried   41 one is asked for   42 it was touched   43 the password and a key for a file changed elsewhere
+//  47 two keys of the same model, added the same day, and the one that is plugged in         48 the same, when the password changes
 //  31, 32, 33, 34 narrow: opening it, less than it did, both from now on, a new vault; 36 the keys go on working
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk'), rt = globalThis.__lordos.require('@lordos/runtime');
@@ -55,9 +56,14 @@
 
     // a new vault
     await again({ exists: false });
+    step('with a password: other password programs open it with it', says(P('file.any')));
     await press(P('method.password'));
     await wait('needing both is one of the choices, and not the one chosen', () => has(P('method.both')));
+    await press(P('method.fido'));
+    await wait('with a security key alone: that isn’t said', () => !has(P('method.password')) && !says(P('file.any')));
+    await press(P('method.fido'));
     await press(P('method.both'));
+    step('nor with both', !says(P('file.any')));
     await wait('before it is made: what will open it elsewhere, and that a phone needs the recovery key', () => says(P('both.others')) && says(P('both.phone')));
     await wait('no key: plug it in', () => has(Z('sk.insert')));
     await shot(1, 'a new vault that needs both');
@@ -431,6 +437,110 @@
     await again({ exists: true, both: true, key: K }, 520);
     await wait('narrow: opening it', () => has(Z('sk.here')));
     await shot(31, 'narrow: opening it');
+    // two keys of one model, added the same day
+    const slots = V.slots.both, at = new Date(); at.setHours(9, 0, 0, 0);
+    const day = Math.floor(at / 1000) - 12 * 86400, when = (s) => `${sdk.formatDate(new Date(s * 1000))} ${sdk.formatTime(new Date(s * 1000))}`;
+    V.slots.both = [slots[0], { ...slots[1], label: K.name, created: day }, { ...slots[2], label: `${K.name} (2)`, created: day + 540 }, { ...slots[2], id: 'ac', label: K.name, created: day + 1080 }];
+    const now = (l) => all().filter((s) => s.includes(P('key.now'))).length === l.length && l.every((x) => says(x));
+    await again({ ...both, key: { ...K, rows: ['ab'] } });
+    await settings();
+    await wait('the same name and day: the time too', () => says(when(day)) && says(when(day + 1080)) && !says(when(day + 540)) && has(`${P('method.fido')} · ${K.name} (2)`));
+    await wait('the one that is plugged in says so', () => now([`${sdk.formatDate(new Date(day * 1000))} · ${P('key.now')}`]));
+    await shot(47, 'two keys of the same model');
+    V.plug(null);
+    await wait('taken out: none does', () => now([]));
+    V.plug({ ...K, rows: ['ac'] });
+    await wait('another one: its own row', () => now([`${when(day + 1080)} · ${P('key.now')}`]));
+    V.plug({ ...K, mute: true });
+    await wait('one that doesn’t say it: none', () => now([]));
+    V.noUsb = true;
+    V.plug({ ...K, rows: ['ab'] });
+    await sleep(600);
+    step('and none when Passwords may not use keys, with no question', now([]) && !has(t('privacy.allow')));
+    V.noUsb = false;
+    await again({ ...both, key: { ...K, rows: ['ac'] } });
+    await settings();
+    await press(P('set.change'));
+    await fill(P('unlock.password'), 9);
+    await fill(Z('cfg.pin.field'), 6);
+    await press(P('file.continue'));
+    await wait('and in the change of the password', () => ids(P('file.others.stays')).length === 3 && says(when(day)) && now([when(day + 1080)]));
+    await shot(48, 'the same, when the password changes');
+    V.slots.both = slots;
+
+    // Escape is Cancel, in the sheets that change how it opens
+    const esc = () => (S.word('cancel') ? sleep(400) : key(1, 'Escape'));      // in a secret field lord-server has the key, and says so
+    const open = (what) => { const was = V.reqs.length; return [() => has(P(what)), () => V.reqs.slice(was).some((q) => q.op === 'prepare' && q.what === '')]; };
+    const change = 'set.adding.change';
+    await again({ ...both, key: K });
+    await settings();
+    await press(P('set.change'));
+    let [there, dropped] = open(change);
+    await fill(P('unlock.password'), 9);
+    await press(Z('how.more'));
+    await key(1, 'Escape');
+    await wait('in the list of other ways, Escape goes back to the form', () => there() && !dropped() && has('•'.repeat(9)) && has(Z('how.more')) && !has(Z('how.confirm')));
+    click(ids('•'.repeat(9))[0], 20);
+    await sleep(300);
+    await esc();
+    await wait('while a password is typed: closed, and what was prepared is dropped', () => !there() && dropped() && !asked('password-change'));
+    await settings();
+    await press(P('set.change'));
+    await fill(P('unlock.password'), 9);
+    await fill(Z('cfg.pin.field'), 6);
+    await press(P('file.continue'));
+    await fill(P('create.password'), 12);
+    [there, dropped] = open(change);
+    await esc();
+    await wait('with a new password typed: the same, and nothing was changed', () => !there() && dropped() && !asked('password-change'));
+    await settings();
+    await press(P('set.addFido'));
+    await fill(P('unlock.password'), 9);
+    await fill(Z('cfg.pin.field'), 6);
+    await press(P('file.continue'));
+    await fill(Z('cfg.pin.field'), 6);
+    V.slow = 2500;
+    [there, dropped] = open('set.adding.fido');
+    await press(P('save'));
+    await wait('a key is asked for', () => has(P('fido.touchShort')) && !!asked('slot-add'));
+    await key(1, 'Escape');
+    await sleep(500);
+    step('Cancel does nothing meanwhile, and neither does Escape', there() && !dropped() && has(P('fido.touchShort')));
+    await wait('and it ends by itself', () => !there());
+    // one of the keys that stay is being touched: Cancel is there, and the touch is for nothing
+    V.odd = ['ab'];
+    await again({ ...both, key: K });
+    await settings();
+    await press(P('set.change'));
+    await fill(P('unlock.password'), 9);
+    await fill(Z('cfg.pin.field'), 6);
+    await press(P('file.continue'));
+    await fill(Z('cfg.pin.field'), 6);
+    V.slow = 2500;
+    V.touches = 'ab';
+    [there, dropped] = open(change);
+    await press(P('file.touchOne'));
+    await wait('a key that stays is asked for', () => has(P('fido.touchShort')) && !!asked('slot-add'));
+    await key(1, 'Escape');
+    await wait('closed as with Cancel, and what was prepared is dropped', () => !there() && dropped());
+    await sleep(3000);
+    step('the touch that comes later changes nothing', !there() && !asked('password-change') && !has(P('recovery.title')) && V.reqs.filter((q) => q.op === 'slot-add').length === 1);
+    V.odd = [];
+    V.slow = 0;
+    await again({ ...both, key: K });
+    await settings();
+    await press(P('set.change'));
+    await fill(P('unlock.password'), 9);
+    await fill(Z('cfg.pin.field'), 6);
+    await press(P('file.continue'));
+    await fill(P('create.password'), 12);
+    await fill(P('create.repeat'), 12);
+    await press(P('save'));
+    await wait('the new recovery key', () => has(P('recovery.title')));
+    await key(1, 'Escape');
+    await sleep(500);
+    step('it isn’t closed with Escape: it is shown only once', has(P('recovery.title')));
+
     await again(less, 520);
     await wait('narrow: less than it did', () => has(L) && has(P('cancel')));
     await shot(32, 'narrow: less than it did');
