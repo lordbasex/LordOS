@@ -3372,7 +3372,7 @@ static void op_join(Chan *c, uint32_t id, Vault *v, unsigned to, int later) {
     memcpy(comp, k->o->comp, 32);
     int r = f ? open_kin(k, &k->d, comp, &p, f, n, err, sizeof err) : -1;
     free(f);
-    if (r) { sm_wipe(comp, sizeof comp); reply_err(c, id, !f ? "io" : !strcmp(err, "bad-password") ? "join-key" : code(err)); return; }
+    if (r) { sm_wipe(comp, sizeof comp); reply_err(c, id, !f ? "io" : !strcmp(err, "bad-password") ? k->o->answer ? "missing-factor" : "join-key" : code(err)); return; }      /* saved elsewhere, it would need the YubiKey again, which isn't asked here */
     if (!doc_is(&p, k->id)) { kdbxw_free(&p); sm_wipe(comp, sizeof comp); reply_err(c, id, "join-other"); return; }
     /* into the file as it is on the disk; an external write since our save (or a credential rotation) is caught here, not lost.
      * behind until that version is taken in: any failure then forces refresh()/absorb() before the next save, as absorb does. */

@@ -3877,6 +3877,20 @@ static void yk_home(void) {
 static int is_open(const char *what) { return strstr(strstr(ask("{\"op\":\"status\"}"), "\"main\"") ? strstr(last, "\"main\"") : "", what) != NULL; }
 static void yk_locks(void) { vault_lock(V); }
 static void yk_saves(void) { yk_elsewhere("at that moment", "pw", YS, "pw", YS); }
+static int kdfs;
+static void kdf_count(int on) { kdfs += on; }
+static void yk_sound(const char *item) {                     /* whatever failed: it opens here and elsewhere with what it always did, and nothing is lost */
+    lent();
+    vault_lock(V);
+    int r = yk_type("pw");
+    ok(r && has_title(item) && has_title("phone"), "it opens, with everything");
+    if (!r) printf("  %s\n", last);
+    ok(save_t("after") && elsewhere_has(item, "pw", 0, YS) >= 1 && elsewhere_has("phone", "pw", 0, YS) == 1, "and elsewhere");
+    vault_lock(V);
+    static int turn;
+    if (turn++ % 8 == 0) ok(good_(ask("{\"op\":\"unlock\",\"method\":\"fido\"}")) && has_title(item), "and with the FIDO2 key alone");      /* (each of these measures the computer) */
+    lent(); yk_n();
+}
 static double clock_(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6; }
 
 static void test_yk(void) {
@@ -4055,6 +4069,79 @@ static void test_yk(void) {
     ok(!yk_type("pw") && bad_(last, "cancelled") && !V->unlocked && lent() == 1, "locked meanwhile: cancelled");
     yk_meanwhile = NULL;
 
+    /* a copy of it that was saved elsewhere, to be joined: it has another salt, and the key isn't asked for it */
+    snprintf(ctx, sizeof ctx, "yk: a copy joined");
+    yk_type("pw");
+    ok(save_t("here"), "saved");
+    vault_lock(V);
+    sh("cp '%s' '%s/yk-before.kdbx'", P(YF), root);
+    ok(yk_type("pw") && save_t("here 2"), "saved again");
+    sh("cp '%s/yk-before.kdbx' '%s'", root, P("Docs/yk (copy).kdbx"));
+    ok(join(P("Docs/yk (copy).kdbx")), "one of the same salt is");
+    sh("cp '%s' '%s/yk-now.kdbx'; cp '%s/yk-before.kdbx' '%s'", P(YF), root, root, P(YF));
+    yk_elsewhere("phone", "pw", YS, "pw", YS);
+    sh("cp '%s' '%s'; cp '%s/yk-now.kdbx' '%s'", P(YF), P("Docs/yk (copy).kdbx"), root, P(YF));
+    ok(!join(P("Docs/yk (copy).kdbx")) && bad_(last, "missing-factor") && has_title("here 2"), "one that was saved elsewhere isn't, and it isn't said that its password is another");
+    ok(save_t("here 3") && elsewhere_has("here 3", "pw", 0, YS) == 1, "and nothing happened to the vault");
+    vault_lock(V);
+
+    /* saved on the phone, and everything fails while it is opened and its ways are made again */
+    yk_home();
+    yk_new(P(YF), "pw", 0, YS, "theirs");
+    ok(yk_open("pw") && save_t("ours"), "a vault");
+    char yid[33];
+    snprintf(yid, sizeof yid, "%s", V->k->id);
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); yk_type("pw");
+    ok(touch(1), "with a FIDO2 key");
+    vault_lock(V);
+    yk_elsewhere("phone", "pw", YS, "pw", YS);
+    char keep[PATH_MAX + 20];
+    snprintf(keep, sizeof keep, "%s/yk-home", root);
+    clear(keep);
+    sh("cp -a '%s' '%s'", home, keep);
+    int steps = 0, mem = 0;
+#define YK_AGAIN() do { vault_lock(V); clear(P("Docs")); clear(P(".local")); sh("cp -a '%s/.' '%s/'", keep, home); server_up(); V->exists = 0; plugged = 1; } while (0)
+    for (at = 1; at < 200; at++, steps++) {
+        YK_AGAIN();
+        count = 0;
+        where[0] = 0;
+        vkdbx_step = step_fail;
+        yk_type("pw");
+        vkdbx_step = NULL;
+        if (count < at) break;
+        snprintf(ctx, sizeof ctx, "yk: saved on the phone; fails: %d %s", at, where);
+        yk_sound("ours");
+    }
+    for (long i = 1; i < 100000; i = i < 20 ? i + 1 : i + 1 + i / 7, mem++) {
+        YK_AGAIN();
+        snprintf(ctx, sizeof ctx, "yk: saved on the phone; no memory at %ld", i);
+        sm_test_fail = i;
+        yk_type("pw");
+        long left = sm_test_fail;
+        sm_test_fail = 0;
+        yk_sound("ours");
+        if (left > 0) break;
+    }
+    int skill = 0;
+    for (int p = 1; p < 60; p++, skill++) {                  /* killed while it saves */
+        YK_AGAIN();
+        snprintf(ctx, sizeof ctx, "yk: saved on the phone; killed at %d", p);
+        fflush(stdout);
+        pcount = 0; pat = p; pmode = 3;
+        pid_t pid = fork_still();
+        if (!pid) { alarm(60); server_up(); vplace_step = place_fail; yk_type("pw"); _exit(1); }
+        int st = 0;
+        waitpid(pid, &st, 0);
+        int ended = WIFEXITED(st) && WEXITSTATUS(st) == 1;
+        server_up();
+        wants = dones = lends = 0;
+        for (struct pollfd pf = { yk_sys, POLLIN, 0 }; poll(&pf, 1, 0) > 0;) { VMsg r; if (vw_recv(yk_sys, &r, &vw_malloc)) break; vw_msg_free(&r, &vw_malloc); }
+        yk_sound("ours");
+        if (ended) break;
+    }
+    printf("  opened with the YubiKey after the phone: %d steps failed, %d allocations, %d kills\n", steps, mem, skill);
+    ok(steps > 3 && mem > 20 && skill > 1, "they did fail");
+
     static const struct { const char *pw; int kf, type; const char *what; } made[] = {
         { NULL, 0, 0, "the key alone" }, { "", 0, 0, "the key and an empty password" }, { NULL, 1, 1, "the key and a key file" }, { "", 1, 1, "the key, a key file and an empty password" }, { "pw", 1, 2, "all three" } };
     for (size_t i = 0; i < sizeof made / sizeof *made; i++) {
@@ -4100,10 +4187,13 @@ static void test_yk(void) {
     ok(good_(unlock_old()), "opens");
     vault_lock(V);
     int nk = 0;
+    kdbx_turn = kdf_count;
+    kdfs = 0;
     double t0 = clock_();
     for (; nk < 40; nk++) yk_type("mistyped");
     double each = (clock_() - t0) / nk;
-    ok(!lent() && !yk_n(), "and forty more");
+    ok(!lent() && !yk_n() && kdfs == nk, "and forty more, with one derivation each, as before this mode");
+    kdbx_turn = NULL;
     printf("  a wrong password in an ordinary vault: %.1f ms each, no key asked for\n", each);
     outside_write();
     ok(!yk_type("mistyped") && bad_(last, "bad-key") && !lent(), "saved elsewhere since");
