@@ -58,8 +58,8 @@
 # opened; SCENE_SIZE=1280x1040, SOURCE_STILLS=a folder with pictures for the camera, optional; es and ar too).
 # settings_menus_scene (docs/SETTINGS-MENUS.md: Settings' menus: every row of AI, Privacy, Cloud, Network and Sharing by a
 # click in a wide, a small and a narrow window, with every text in its room; the links to each row, the keyboard, what an AI
-# agent reaches and reads, over a made-up network, cloud and sharing; SCENE_SIZE=1400x1000, SCENE_ONLY=the parts; es, de, el,
-# fil and ar too; the part "empty" goes last).
+# agent reaches and reads, over a made-up network, cloud and sharing; SCENE_SIZE=1400x1000 SCENE_TIMEOUT=560
+# SCENE_WAIT=540, SCENE_ONLY=the parts; es, de, el, fil and ar too; the part "empty" goes last).
 # settings_hands_scene (2026-12-04: Settings → AI → Hands, its column and every page over a made-up status: each control,
 # the links, the page remembered, a search, the chips, and that an agent reads none of it; SCENE_SIZE=1440x900, every
 # style, dark and light, ar too).
@@ -120,6 +120,8 @@
 #     → OUT_DIR/<scene>-<theme>-<language>-<mode>-1.png …
 #   SCENE_TIMEOUT (seconds, default 170): how long the server runs, for a longer scene.
 #   SCENE_SIZE (WxH, default 1280x800): the headless screen's size.
+#   SCENE_WAIT (seconds, default 160): how long the scene may take to say it is done; SCENE_TIMEOUT goes a little over it.
+#   SCENE_ONLY (names with commas): the parts to run, for a scene that has them (settings_menus_scene).
 #   SCENE_GPU (default 0): LORD_GPU for the server.
 #   SCENE_ARGS: more lord-server arguments (e.g. --profile, which logs each frame's repainted share); SCENE_LOG=1 keeps
 #   the server's log (and its compositor.log) as OUT_DIR/<scene>-<theme>-<language>-<mode>-server.log.
@@ -187,6 +189,7 @@ bundle() {
     { printf 'globalThis.SCENE_RESTART = %s;\n' "$1"
       for ns in notes files shell; do printf 'globalThis.L_%s = ' "$ns"; cat "$ROOT/assets/locales/$LANGID/$ns.json"; printf ';\n'; done
       printf 'globalThis.SCENE_DISKS = ["%s"];\n' "$(printf '%s' "${SCENE_DISKS:-}" | tr -cd 'A-Za-z0-9_-')"
+      printf 'globalThis.SCENE_ONLY = "%s";\n' "$(printf '%s' "${SCENE_ONLY:-}" | tr -cd 'A-Za-z0-9_,-')"
       cat tests/scene_nodisks.js "tests/$SCENE/pre.js"
       # a native the scene plays itself, written as a module (safes_scene)
       if [ -f "tests/$SCENE/standin.js" ]; then "$ROOT/node_modules/.bin/esbuild" "tests/$SCENE/standin.js" --bundle --format=iife --global-name=__sceneStandin --log-level=warning; echo "__sceneStandin.installSafeStandin();"; fi
