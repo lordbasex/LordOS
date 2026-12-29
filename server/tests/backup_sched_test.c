@@ -731,7 +731,7 @@ static void c_one_bad(void) {
     CHECK(WAIT(!busy() && strlen(ran) >= 9, 10) && !strstr(status(), "\"silent\":true"), "and it goes on: %s", ran_now());
 }
 
-/* Stop on a slow disk (docs/BACKUP-JOBS.md 16.6): in every phase, from what the window, the menu bar item and the command call, of a backup
+/* Stop on a slow disk (docs/SYSTEM.md "On-disk layout"): in every phase, from what the window, the menu bar item and the command call, of a backup
  * that is overdue by hours. It ends soon, isn't due again until its next time, and "Back up now" works after it */
 static void stop_as(int how) {
     if (how == 0) CHECK(!API(backup_cancel_at(AT(0, 0), err, sizeof err)), "%s", err);          /* the window */

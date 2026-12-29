@@ -66,7 +66,7 @@
     if (w) { sdk.wm.resize(w.id, 1040, 700); sdk.wm.center(w.id); sdk.wm.focus(w.id); }
     await sleep(600);
     const auto = await until(() => dest().state === 'running', 40000);
-    step('overdue by five hours: it begins by itself', auto >= 0, JSON.stringify([dest().state, dest().lastOk, dest().next]));
+    step('overdue by five hours: it begins by itself', auto >= 0, JSON.stringify([dest().state, dest().why, dest().lastOk, dest().next]));
     for (const how of ['window', 'bar', 'command']) {
       for (const [phase, line, there, key] of PHASES) {
         if (!await begin(phase, line, there)) { slow(''); await until(over, 20000); continue; }
@@ -111,7 +111,6 @@
         if (!made && how === 'window') { step(`${phase}: "Stopped" and the next one`, all(t('backup.state.stopped')).length > 0 && has(t('backup.line.stopped'))); await shot(`${phase}: stopped`); }
         // "Copy everything now" after it: it goes on in the folder there was, and leaves what is old for "clean"
         if (phase !== 'clean') { press(all(t('backup.nowAll'))[0]); await sleep(100); await until(() => dest().state === 'running' || dest().last.when > d.last.when, 4000); await until(over, 20000); step(`${phase}, ${how}: Copy everything now, after it`, dest().last.ok === 1, JSON.stringify(dest().last.error)); }
-        if (phase === 'large') { put('..plant', ''); }
       }
     }
     // Pause, and going on, in what takes long
