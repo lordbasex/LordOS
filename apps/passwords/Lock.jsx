@@ -85,7 +85,7 @@ function Shell({ children, wide, picker, back }) {
 
 // The form that opens a vault: this one, another, its last copy, or again to show who is there. prep: what lord-vault is told
 // first ({ what: 'open', … }); methods: which to offer (by default, the ones the vault has). onDone(the answer). onCancel: how to leave it, from the notice that the
-// vault asks for less than this computer knew
+// vault asks for less than this computer knew. methods: the first one is what is shown
 export const ALL_WAYS = ['password', 'fido', 'both', 'passkey', 'keyfile', 'recovery'];
 const KIND = { fido: 'key' }, METHOD = { key: 'fido' };                       // what "More Options" calls each one (sdk/openwaysmodel.js), and lord-vault
 export const kindOf = (method) => KIND[method] || method, methodOf = (kind) => METHOD[kind] || kind;
@@ -100,7 +100,7 @@ export function UnlockForm({ prep, methods, button, onDone, onCancel, onCopy, no
   // open it. The recovery key is always a way in to one that asks for less than it did, whatever the file says of itself
   const has = (type) => (methods ? methods.includes(type) : slots.some((s) => s.type === type) || (type === 'recovery' && !!main.less) || (tried && main.format === 'kdbx' && !needsBoth && !main.unlocked && ['password', 'passkey', 'keyfile'].includes(type)));
   // of a file that isn't known here only its password can be guessed; else the one it was made with (the first one is what the file's own key is made from)
-  const made = methods ? 'password' : needsBoth ? 'both' : slots[0]?.type || '';
+  const made = methods ? methods[0] : needsBoth ? 'both' : slots[0]?.type || '';
   const [keyNow, setKeyNow] = useState(null);      // what is known of the key that is plugged in, once a way that uses it has asked
   // what was typed for another way doesn't stay
   const w = useOpenWays({ ways: ALL_WAYS.filter(has).map((m) => ({ kind: kindOf(m) })), last: methods ? '' : kindOf(main.last), made: kindOf(made), key: keyNow, confirm: prep?.what === 'prove', onPick: () => { clear(); setErr(''); setLast(''); } });
@@ -144,7 +144,7 @@ export function UnlockForm({ prep, methods, button, onDone, onCancel, onCopy, no
       setMs(r.ms ?? null);
       clear();
       if (!of) await refreshStatus();
-      onDone?.(r);
+      onDone?.({ ...r, method });
     } catch (e) {
       clear();
       setLast(e.code);

@@ -11,7 +11,7 @@ export const ERROR_TEXTS = Object.freeze({
   ...same('passwords.file.err.', ['ways-stale', 'read-only', 'waiting', 'changed-now', 'unconfirmed', 'read-back', 'different', 'prove', 'that-key', 'cancelled',
     'not-saved', 'changed-outside', 'no-disk', 'missing', 'readonly', 'full', 'io', 'place-name', 'place-gone', 'place-notfile', 'place-nofolder',
     'place-exists', 'place-network', 'place-cloud', 'place-temp', 'place-outside', 'place-trash', 'place-hidden', 'place-protected', 'place-shared',
-    'place-others', 'place-readonly', 'place-restricted', 'place-home', 'place-safe', 'join-key', 'join-other', 'ways-ask', 'need-both', 'weak-cost', 'same-password', 'key-out', 'keys-away']),
+    'place-others', 'place-readonly', 'place-restricted', 'place-home', 'place-safe', 'join-key', 'join-other', 'ways-ask', 'need-both', 'weak-cost', 'same-password', 'need-key', 'key-out', 'keys-away']),
   // several vaults (server/src/sec/brokervaults.c, vault/vplace.c)
   'vaults-many': 'passwords.vaults.many',
   'vaults-full': 'passwords.vaults.full',

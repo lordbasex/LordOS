@@ -48,10 +48,12 @@
     if (op === 'unlock') {
       if (V.main.less && q.anyway !== V.main.lessMark) return [{ ok: false, error: 'asks-less' }];
       if (V.main.less) V.main = { readOnly: 'ways' };
+      if (V.main.otherBoth && q.method !== 'both' && q.method !== 'recovery') return [{ ok: false, error: 'bad-key' }];      // a file that needs both opens with nothing less
       V.open = true;
       return [{ ok: true }, q.method === 'both' || q.method === 'fido'];
     }
     if (op === 'create') { V.exists = V.open = true; V.both = q.method === 'both'; return [{ ok: true, recovery: code }, V.both || q.method === 'fido', V.both || q.method === 'fido']; }
+    if (op === 'slot-add' && q.new && V.reqs.filter((x) => x.op === 'prepare').pop()?.both !== true) return [{ ok: false, error: 'fido-no-credential' }];      // it is made only for a change prepared for both; else it looks for one of its keys
     if (op === 'slot-add') return [{ ok: true, slot: q.new ? 'dd' : V.touches || 'aa' }, q.method === 'fido', !!q.new];
     if ((op === 'password-change' || op === 'recovery-new') && q.out) V.gone = q.out.split(',');
     if (op === 'password-change' || op === 'recovery-new') return [{ ok: true, recovery: code }];

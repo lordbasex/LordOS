@@ -100,7 +100,7 @@ export function VaultBars({ onSheet }) {
   if (m.conflicts) out.push(<Bar key="cf" text={t('passwords.file.conflicts', { count: m.conflicts })}><Button small label={t('passwords.file.look')} onClick={() => onSheet('merge')} /></Bar>);
   if (m.older) out.push(<Bar key="od" text={t('passwords.file.older')}><Button small label={t('passwords.file.join')} onClick={() => joinCopy({ later: true })} /><Button small label={t('passwords.file.openLater')} onClick={() => onSheet('later')} /></Bar>);
   if (m.unseen) out.push(<Bar key="us" text={t('passwords.file.unseen')}><Button small label={t('passwords.file.join')} onClick={() => joinCopy({ later: true })} /><Button small label={t('passwords.file.openLater')} onClick={() => onSheet('later')} /></Bar>);
-  if (m.unknownKeys && m.readOnly !== 'ways') out.push(<Bar key="uk" tone={RED} text={t('passwords.both.unknown')}><Button small label={t('passwords.set.change')} onClick={() => onSheet('ways', { what: 'password' })} /></Bar>);
+  if (m.unknownKeys && m.readOnly !== 'ways') out.push(<Bar key="uk" tone={RED} text={t('passwords.both.unknown', { remove: t('passwords.file.others.out') })}><Button small label={t('passwords.set.change')} onClick={() => onSheet('ways', { what: 'password' })} /></Bar>);
   if (m.waysStale) out.push(<Bar key="ws" text={t('passwords.file.waysStale')}><Button small label={t('passwords.file.renew')} onClick={() => onSheet('ways', { what: 'renew' })} /></Bar>);
   else if (m.recoveryNew) out.push(<Bar key="rn" text={t('passwords.file.recoveryNew')}><Button small label={t('safes.cfg.recovery.new')} onClick={() => onSheet('ways', { what: 'recovery' })} /></Bar>);
   if (m.waysLost) out.push(<Bar key="wl" text={t('passwords.file.waysLost')} />);
@@ -178,16 +178,20 @@ export function MergeSheet({ onClose }) {
   );
 }
 
+// What can open the file that somebody changed: what it says it asks for first (vkdbx.c "otherBoth"). While it needed a password and a key, here or there, the two together and the
+// recovery key are there too: a file that needs both opens with nothing less
+const rekeyWays = (m) => (m.otherBoth ? ['both', 'recovery', 'password', 'passkey', 'keyfile'] : ['password', 'passkey', 'keyfile', ...(m.both ? ['both', 'recovery'] : [])]);
 // opening again with something else in mind: a password another program put, the later copy, another vault
 export function OpenSheet({ kind, onClose, onSheet }) {
   const prep = kind === 'later' ? { what: 'copy', later: true } : kind.prep || { what: kind };
   const lockFirst = kind === 'later';
+  const [now] = useState(() => app.get().status?.main || {});
   const [ready, setReady] = useState(!lockFirst);
   useEffect(() => { if (lockFirst) req('lock').then(() => setReady(true)).catch(() => {}); }, []);
   return (
     <Sheet title={kind.title || t(`passwords.file.sheet.${kind}`)} onClose={() => { req('prepare', { what: '' }).catch(() => {}); if (lockFirst) refreshStatus(); onClose(); }} width={440}>
-      <Hint>{kind.hint || t(`passwords.file.sheetHint.${kind}`)}</Hint>
-      {ready ? <UnlockForm prep={prep} methods={kind === 'rekey' ? ['password', 'passkey', 'keyfile'] : ALL_WAYS} onCancel={onClose} button={t('passwords.file.open')} onDone={() => (kind === 'rekey' && app.get().status?.main?.waysStale ? onSheet('ways', { what: 'renew' }) : onClose())} /> : null}
+      <Hint>{kind.hint || t(kind === 'rekey' && now.otherBoth ? 'passwords.both.rekeyHint' : `passwords.file.sheetHint.${kind}`)}</Hint>
+      {ready ? <UnlockForm prep={prep} methods={kind === 'rekey' ? rekeyWays(now) : ALL_WAYS} onCancel={onClose} button={t('passwords.file.open')} onDone={() => (kind === 'rekey' && app.get().status?.main?.waysStale ? onSheet('ways', { what: 'renew' }) : onClose())} /> : null}
     </Sheet>
   );
 }
@@ -305,8 +309,8 @@ const keyShort = (s) => s.label || t('passwords.method.fido');           // wher
 const keyDate = (s, all) => (s.created && all.some((o) => o.id !== s.id && keyShort(o) === keyShort(s)) ? formatDate(new Date(s.created * 1000)) : '');
 
 // Those of a vault that needs both, when it changes and goes on needing them: they go on opening it without being here (docs/PASSWORDS-KDBX.md 4.4). One that
-// was lost is left out, by its name; one that this computer can't check has to be touched, or left out
-function StayKeys({ keys, kept, made, outs, onOut }) {
+// was lost is left out, by its name; one that this computer can't check has to be touched, or left out. tried: the ones touched, which are tried with the new password
+function StayKeys({ keys, kept, made, outs, tried = [], onOut }) {
   const th = useTheme(), gone = keys.filter((s) => outs.includes(s.id));
   return (
     <View style={{ gap: 8 }}>
@@ -314,7 +318,7 @@ function StayKeys({ keys, kept, made, outs, onOut }) {
       <Hint>{t('passwords.file.others.why')}</Hint>
       <Group>
         {keys.map((s) => {
-          const no = outs.includes(s.id), under = [keyDate(s, keys), !no && !s.stays && !kept.includes(s.id) ? t('passwords.file.others.touch') : ''].filter(Boolean).join(' · ');
+          const no = outs.includes(s.id), under = [keyDate(s, keys), !no && !s.stays && !kept.includes(s.id) ? t('passwords.file.others.touch') : !no && tried.includes(s.id) ? t('passwords.both.willTry') : ''].filter(Boolean).join(' · ');
           return (
             <View key={s.id} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, minHeight: 44, paddingTop: 6, paddingBottom: 6 }}>
               <Glyph kind="key" size={15} color={no ? th.textDim : GREEN} />
@@ -340,8 +344,9 @@ function StayKeys({ keys, kept, made, outs, onOut }) {
 }
 
 // removing: false when they open a new file and nothing is taken off. both: from now on they go with the password, so a key file has no place; and one can be made here
-// for it, that goes in with the change. rest: how many go on opening it without being touched; outs: the ones left out (StayKeys). onKept(id, isNew)
-function KeepKeys({ keys, kept, onKept, onErr, removing = true, both = false, made = 0, rest = 0, outs }) {
+// for it, that goes in with the change. rest: how many go on opening it without being touched; outs: the ones left out (StayKeys). tries: the ones that
+// stay and that nobody has touched, when one of them could be tried with the new password: it is offered, or asked for (must). onKept(id, isNew)
+function KeepKeys({ keys, kept, onKept, onErr, removing = true, both = false, made = 0, rest = 0, outs, tries = [], must = false }) {
   const th = useTheme();
   const st = useStore(app);
   const [picking, setPicking] = useState(false);
@@ -350,9 +355,10 @@ function KeepKeys({ keys, kept, onKept, onErr, removing = true, both = false, ma
   const isKey = (s) => s.type === 'fido' || s.type === 'both', left = keys.filter((s) => !kept.includes(s.id));
   const fido = left.some(isKey), file = !both && left.some((s) => s.type === 'keyfile');
   const [fresh, setFresh] = useState(false);
+  const [asked, setAsked] = useState(false), trying = !fido && !fresh && tries.length > 0 && (asked || must);
   const making = both && (fresh || (!fido && !kept.length && !made && !rest));      // with none that stays, one is made
-  const more = fido || making;
-  const k = useVaultKey({ on: more, use: making ? 'make' : 'open', wants: wantsPin(left, left.some((s) => s.type === 'both') ? 'both' : 'fido'), hold: busy, error: last.error, other: (key) => key.at === 'one' && last.turn === key.turn });
+  const more = fido || making || trying, ones = trying ? tries : left;
+  const k = useVaultKey({ on: more, use: making ? 'make' : 'open', wants: wantsPin(ones, ones.some((s) => s.type === 'both') ? 'both' : 'fido'), hold: busy, error: last.error, other: (key) => key.at === 'one' && last.turn === key.turn });
   const add = async (type, f) => {
     if (busy) return;
     setBusy(true); onErr(''); setLast((l) => ({ ...l, error: '' }));
@@ -362,7 +368,7 @@ function KeepKeys({ keys, kept, onKept, onErr, removing = true, both = false, ma
       let files;
       if (type === 'fido') await k.give(fields, args); else files = fileReq([f, 'r']);
       const r = Object.values(fields).some((h) => h > 0) ? await reqSecret('vault.slot-add', fields, args, files) : await req('slot-add', args, files);
-      if (type === 'fido') { setLast({ turn: k.key.turn, error: '' }); setFresh(false); }
+      if (type === 'fido') { setLast({ turn: k.key.turn, error: '' }); setFresh(false); setAsked(false); }
       onKept(r.slot, making && type === 'fido');
     } catch (e) { onErr(errorText(e.code)); setLast((l) => ({ ...l, error: e.code })); }
     k.clear();
@@ -387,7 +393,8 @@ function KeepKeys({ keys, kept, onKept, onErr, removing = true, both = false, ma
       {more ? <VaultKey k={k} both={both} busy={busy && !!st.touch} onSubmit={() => k.ready && add('fido')} /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {more ? <Button small disabled={!busy && !k.ready} label={busy && st.touch ? t('passwords.fido.touchShort') : busy ? t('passwords.fido.insertShort') : t(making ? 'passwords.both.addThis' : 'passwords.file.touchOne')} onClick={() => add('fido')} /> : null}
-        {both && (fido || !making || fresh) ? <Button small label={t(fresh ? 'passwords.cancel' : 'passwords.both.addNew')} onClick={() => { if (!busy) setFresh(!fresh); }} /> : null}
+        {tries.length && !fido && !fresh && !must ? <Button small label={t(trying ? 'passwords.cancel' : 'passwords.both.try')} onClick={() => { if (!busy) { onErr(''); setAsked(!trying); } }} /> : null}
+        {both && !trying && (fido || !making || fresh) ? <Button small label={t(fresh ? 'passwords.cancel' : 'passwords.both.addNew')} onClick={() => { if (!busy) setFresh(!fresh); }} /> : null}
         {file ? <Button small label={t('passwords.unlock.chooseKeyfile')} onClick={() => !busy && setPicking(true)} /> : null}
       </View>
       {picking && <FilePicker title={t('passwords.unlock.chooseKeyfile')} onClose={() => setPicking(false)} onPick={(p) => { setPicking(false); add('keyfile', p); }} />}
@@ -408,6 +415,8 @@ export function WaysSheet({ what, slot, onClose }) {
   const keys = adds ? [] : (m.slots || []).filter((s) => !s.main && s.type !== 'recovery' && s.id !== slot?.id);
   // the vault's password changed in another program: they have just typed it (vkdbx.c), and nothing else is asked
   const [proved, setProved] = useState(what === 'renew' && !!m.proved);
+  const [byRec, setByRec] = useState(false);       // with the recovery key: no key of the vault has answered
+  const [must, setMust] = useState(false);         // and lord-vault wants one to ("need-key")
   const [change, setChange] = useState(false);     // and a new password in the same step
   const [why, setWhy] = useState(what === 'recovery' ? '' : 'lost');
   const how = begins ? 'password' : change ? (m.mainKey === 'passkey' ? 'passkey' : 'password') : what;
@@ -429,7 +438,7 @@ export function WaysSheet({ what, slot, onClose }) {
   const k = useVaultKey({ on: proved && what === 'fido', use: 'make', hold: busy, error: last });
   const prepared = async () => {
     setProved(true); setKept([]); setMade(0);
-    if (!adds) await req('prepare', { what: 'change', slot: slot?.id || '', ...(begins ? { both: to } : null) }).catch((e) => setErr(errorText(e.code)));
+    if (!adds) await req('prepare', { what: 'change', slot: slot?.id || '', ...(begins || staying ? { both: to } : null) }).catch((e) => setErr(errorText(e.code)));
   };
   // The file's own key is made from the password: a key that is replaced or taken off still leads to it, with an earlier copy,
   // until the password changes (docs/PASSWORDS-KDBX.md 4.3). Said here, and offered. Where both are needed it is made from the recovery key, and it changes with each of these
@@ -440,8 +449,10 @@ export function WaysSheet({ what, slot, onClose }) {
   const out = staying && outs.length ? { out: outs.join(',') } : null;
   // it asks for a key from now on, and none has been shown; or there is one that has to be touched, or left out
   const noKey = staying && (typed || keys.length) ? !!need.length || (!rest && !made && !kept.some((id) => !outs.includes(id))) : to && typed && !kept.length && !made;
+  // None of the ones that stay has been here with the new password: one is offered to be tried, and what it means is said before saving
+  const untried = staying && typed && (byRec || must) && !made && !kept.some((id) => !outs.includes(id)), tries = untried ? keys.filter((s) => s.stays && !outs.includes(s.id)) : [];
   const go = async () => {
-    if (busy || noKey || (what === 'fido' && !k.ready)) return;
+    if (busy || noKey || (untried && must) || (what === 'fido' && !k.ready)) return;
     setErr(''); setLast('');
     if (typed && (pw.chars < 8 || !samePasswords(pw, pw2))) { setErr(pw.chars < 8 ? t('passwords.create.short') : t('passwords.create.mismatch')); return; }
     if (makes && !path) { setErr(t('passwords.create.needKeyPath')); return; }
@@ -465,6 +476,7 @@ export function WaysSheet({ what, slot, onClose }) {
       else if (what === 'fido' && pinKeptText(app.get().kept)) setSaid(true);
       else { toast(t(what === 'del' ? 'passwords.set.removed' : 'passwords.set.added')); onClose(); }
     } catch (e) { setErr(e.code === 'mismatch' ? t('passwords.create.mismatch') : errorText(e.code)); setLast(e.code); if (e.code === 'prove') { setProved(false); setKept([]); setMade(0); }
+      if (e.code === 'need-key') setMust(true);
       // the one that is left out can't confirm: they show another one, and what they chose stays. The ways aren't the ones they saw: they choose again, from what there is
       if (e.code === 'key-out') { if (outs.length === 1) setErr(`${keyShort(keys.find((s) => s.id === outs[0]) || {})}: ${errorText(e.code)}`); setProved(false); }
       if (e.code === 'changed-now' || e.code === 'keys-away') { if (e.code === 'changed-now') { setOuts([]); setKept([]); } await refreshStatus().catch(() => {}); }
@@ -492,11 +504,11 @@ export function WaysSheet({ what, slot, onClose }) {
   return (
     <Sheet title={title} onClose={busy ? undefined : close} width={520} footer={proved ? [
       <Button key="c" label={t('passwords.cancel')} onClick={busy ? undefined : close} />,
-      <Button key="g" primary={what !== 'del'} destructive={what === 'del'} disabled={!busy && (noKey || (what === 'fido' && !k.ready))} label={busy ? (st.touch ? t('passwords.fido.touchShort') : t('passwords.saving')) : what === 'del' ? t('passwords.set.remove') : t('passwords.save')} onClick={go} />] : null}>
+      <Button key="g" primary={what !== 'del'} destructive={what === 'del'} disabled={!busy && (noKey || (untried && must) || (what === 'fido' && !k.ready))} label={busy ? (st.touch ? t('passwords.fido.touchShort') : t('passwords.saving')) : what === 'del' ? t('passwords.set.remove') : t('passwords.save')} onClick={go} />] : null}>
       {proved ? null : what === 'both' ? <><Hint>{t('passwords.create.about.both')}</Hint><BothNote /></> : what === 'single' ? <Hint>{t('passwords.both.endHint')}</Hint> : null}
-      {!proved ? <><Hint>{t(what === 'del' && was ? 'passwords.both.delWith' : 'passwords.file.proveHint')}</Hint><UnlockForm prep={{ what: 'prove' }} methods={ask} button={t('passwords.file.continue')} onCancel={close} onDone={() => { setErr(''); prepared(); }} />{err ? <Err>{err}</Err> : null}</> : <>
-        {staying && (keys.length || made) ? <StayKeys keys={keys} kept={kept} made={made} outs={outs} onOut={(id, no) => setOuts((l) => (no ? [...l.filter((o) => o !== id), id] : l.filter((o) => o !== id)))} /> : null}
-        {staying ? (!typed && !keys.length ? null : <KeepKeys both keys={need} kept={[]} made={made} rest={rest + kept.length} outs={outs} onKept={(id, isNew) => (isNew ? setMade((n) => n + 1) : setKept((l) => [...l, id]))} onErr={setErr} />)
+      {!proved ? <><Hint>{t(what === 'del' && was ? 'passwords.both.delWith' : 'passwords.file.proveHint')}</Hint><UnlockForm prep={{ what: 'prove' }} methods={ask} button={t('passwords.file.continue')} onCancel={close} onDone={(r) => { setErr(''); setMust(false); setByRec(r.method === 'recovery'); prepared(); }} />{err ? <Err>{err}</Err> : null}</> : <>
+        {staying && (keys.length || made) ? <StayKeys keys={keys} kept={kept} made={made} outs={outs} tried={typed ? kept : []} onOut={(id, no) => setOuts((l) => (no ? [...l.filter((o) => o !== id), id] : l.filter((o) => o !== id)))} /> : null}
+        {staying ? (!typed && !keys.length ? null : <KeepKeys both keys={need} kept={[]} made={made} rest={rest + kept.length} outs={outs} tries={tries} must={must} onKept={(id, isNew) => (isNew ? setMade((n) => n + 1) : setKept((l) => [...l, id]))} onErr={setErr} />)
           : !adds && (keys.length || to) && !(to && !typed && !keys.length) ? <KeepKeys both={to} keys={keys} kept={kept} made={made} onKept={(id, isNew) => (isNew ? setMade((n) => n + 1) : setKept((l) => [...l, id]))} onErr={setErr} /> : null}
         {typed ? <>
           {begins ? <Hint>{t(what === 'single' ? 'passwords.both.endPassword' : 'passwords.both.password')}</Hint> : null}
@@ -508,7 +520,8 @@ export function WaysSheet({ what, slot, onClose }) {
           </View>
         ) : null}
         {what === 'fido' ? <VaultKey k={k} both={was} busy={busy && !!st.touch} autoFocus onSubmit={go} /> : null}
-        {!adds ? <Warning tone="orange">{t(!leaves ? 'passwords.file.oldCopies' : what === 'del' ? 'passwords.file.oldCopiesKey' : 'passwords.file.oldRecovery')}</Warning> : null}
+        {untried && !must ? <Warning tone="orange">{t('passwords.both.notTried')}</Warning> : null}
+        {!adds ? <Warning tone="orange">{t(!leaves ? (was && !m.waysStale ? 'passwords.both.oldCopies' : 'passwords.file.oldCopies') : what === 'del' ? 'passwords.file.oldCopiesKey' : 'passwords.file.oldRecovery')}</Warning> : null}
         {offers ? <Check on={change} onChange={setChange} label={t('passwords.file.changeToo')} /> : null}
         <Err>{err}</Err>
       </>}

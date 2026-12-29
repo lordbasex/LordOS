@@ -8,6 +8,7 @@
 //  24 open here, and somebody changed it   25 it asks for a lot        26 the recovery key, for one that asks for less         27 a recovery key never seen
 //  28 the keys that aren't here go on working   29 a lost one is left out   30 it can't be the one that confirms   35 one that this computer can't check
 //  37 more options               38 the same, its PIN locked              39 the same, with the one of last time
+//  40 a forgotten password, with the recovery key: none of the keys was tried   41 one is asked for   42 it was touched   43 the password and a key for a file changed elsewhere
 //  31, 32, 33, 34 narrow: opening it, less than it did, both from now on, a new vault; 36 the keys go on working
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk'), rt = globalThis.__lordos.require('@lordos/runtime');
@@ -324,6 +325,65 @@
     V.odd = [];
     Object.assign(spare, was);
 
+    // the password was forgotten: the recovery key puts another one, and none of the keys has been tried with it
+    const forgotten = async (set) => {
+      await again({ ...both, ...set });
+      await settings();
+      await press(P('set.change'));
+      await press(Z('how.more'));
+      await press(P('method.recovery'));
+      await fill('XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX', 47);
+      await press(P('file.continue'));
+      await wait('the keys stay, and it says that none was tried', () => ids(F('stays')).length === 2 && has(P('both.notTried')) && has(P('both.try')) && has(P('both.oldCopies')) && !has(P('file.touchOne')) && !has(Z('cfg.pin.field')));
+      await fill(P('create.password'), 12);
+      await fill(P('create.repeat'), 12);
+    };
+    await forgotten({ key: null });
+    await shot(40, 'none of the keys was tried');
+    await press(P('save'));
+    await wait('with none at hand it is saved, and the new recovery key is shown', () => asked('password-change')?.secrets.password === 12 && !asked('slot-add') && has(P('recovery.title')));
+    await forgotten({});
+    await press(P('both.try'));
+    await fill(Z('cfg.pin.field'), 6);
+    await press(P('file.touchOne'));
+    await wait('one is touched: it will be tried, and nothing more is said', () => has(P('both.willTry')) && !has(P('both.notTried')) && !has(P('both.try')) && asked('slot-add') && !asked('slot-add').new && !asked('password-change'));
+    await shot(42, 'one was touched');
+    await press(P('save'));
+    await wait('and it is saved', () => !!asked('password-change') && has(P('recovery.title')));
+    await again(both);
+    await settings();
+    await press(P('set.change'));
+    await fill(P('unlock.password'), 9);
+    await fill(Z('cfg.pin.field'), 6);
+    await press(P('file.continue'));
+    await wait('shown with a key: nothing about trying them', () => ids(F('stays')).length === 2 && !has(P('both.notTried')) && !has(P('both.try')));
+    await fill(P('create.password'), 12);
+    await fill(P('create.repeat'), 12);
+    V.errors['password-change'] = 'need-key';
+    await press(P('save'));
+    await wait('one is asked for', () => has(P('file.err.need-key')) && has(Z('cfg.pin.field')) && has(P('file.touchOne')) && !has(P('both.notTried')));
+    await shot(41, 'one is asked for');
+    V.reqs.length = 0;
+    await fill(P('create.password'), 12);
+    await fill(P('create.repeat'), 12);
+    await press(P('save'));
+    step('it doesn’t go on without it', !asked('password-change'));
+    await fill(Z('cfg.pin.field'), 6);
+    await press(P('file.touchOne'));
+    await wait('touched', () => has(P('both.willTry')));
+    await press(P('save'));
+    await wait('and it is done', () => !!asked('password-change') && has(P('recovery.title')));
+    await again(both);
+    await settings();
+    await press(P('set.change'));
+    await fill(P('unlock.password'), 9);
+    await fill(Z('cfg.pin.field'), 6);
+    await press(P('file.continue'));
+    await press(P('both.addNew'));
+    await fill(Z('cfg.pin.field'), 6);
+    await press(P('both.addThis'));
+    await wait('a new key goes in with the change', () => has(P('both.added')) && asked('slot-add')?.new === true);
+
     // a key taken off
     await again(both);
     await settings();
@@ -333,19 +393,39 @@
 
     // one that isn't theirs, and a file changed while it is open
     await again({ ...both, main: { unknownKeys: 1 } });
-    await wait('a key that isn’t theirs: how it goes', () => has(P('both.unknown')) && has(P('set.change')));
+    await wait('a key that isn’t theirs: how it goes', () => has(P('both.unknown', { remove: P('file.others.out') })) && has(P('set.change')));
     await shot(23, 'a key that isn’t yours');
-    await again({ ...both, main: { otherKey: true } });
+    await again({ ...both, main: { otherKey: true, otherBoth: true } });
     await press(P('file.typeIt'));
+    await wait('it needs both: they are what is asked for', () => says(P('both.rekeyHint')) && has(P('unlock.password')) && has(Z('sk.here')));
+    await shot(43, 'the password and a key for a file changed elsewhere');
+    await press(Z('how.more'));
+    await wait('and the recovery key is another way', () => has(P('method.recovery')) && has(P('method.password')));
+    await press(P('method.password'));
     await fill(P('unlock.password'), 9);
-    V.errors.unlock = 'ways-ask'; V.main = { otherKey: true, lessMark: 'd'.repeat(64) };
+    await press(P('file.open'));
+    await wait('its password alone doesn’t open it', () => has(P('err.bad-key')) && asked('unlock').method === 'password' && has(P('file.open')));
+    await press(Z('how.more'));
+    await press(Z('how.name.both'));
+    await fill(P('unlock.password'), 9);
+    await fill(Z('cfg.pin.field'), 6);
+    V.errors.unlock = 'ways-ask'; V.main = { otherKey: true, otherBoth: true, lessMark: 'd'.repeat(64) };
     await press(P('file.open'));
     await wait('open here, and somebody changed how it opens: was it you?', () => has(Z('less.ask', { name: 'Passwords' })) && has(Z('less.me')) && has(Z('less.notMe')));
     await shot(24, 'changed while it is open');
     await press(Z('less.me'));
     await fill(P('unlock.password'), 9);
+    await fill(Z('cfg.pin.field'), 6);
     await press(P('file.open'));
-    await wait('the yes goes with that file', () => asked('prepare')?.sure === 'd'.repeat(64));
+    await wait('the yes goes with that file, and it opens with both', () => asked('prepare')?.sure === 'd'.repeat(64) && asked('unlock').method === 'both' && !has(P('file.open')));
+    await again({ ...both, main: { otherKey: true } });
+    await press(P('file.typeIt'));
+    await press(Z('how.more'));
+    await wait('it needed both and doesn’t say so any more: its password first, and the others are there', () => has(P('file.sheetHint.rekey')) && has(P('method.password')) && has(Z('how.name.both')) && has(P('method.recovery')));
+    await again({ exists: true, open: true, main: { otherKey: true } });
+    await press(P('file.typeIt'));
+    await press(Z('how.more'));
+    await wait('one that never did: neither of those', () => has(P('method.password')) && !has(Z('how.name.both')) && !has(P('method.recovery')));
 
     // narrow
     await again({ exists: true, both: true, key: K }, 520);
