@@ -135,6 +135,7 @@ static BkPlace *PL(int i) { return &R.places[i]; }
 static const char *const *incl; static int nincl;
 static const char *excl[4];
 static int (*point)(BkRun *r);
+static void (*told)(BkRun *r, const char *rel);
 static int src_there(BkRun *r, int i) { (void)r; return !pulled[i]; }
 static int hold_(BkRun *r, const char *rel) { (void)r; return strstr(rel, "/held") != NULL; }
 
@@ -154,7 +155,7 @@ static void away(int i, int is_away) { V[i].carry = is_away; }
 static int backup(void) {
     BkSealed k = key(0);
     memset(&R, 0, sizeof R);
-    R = (BkRun){ .home = H, .machine = M, .min_free = 1, .srcs = V, .nsrcs = nv, .src_there = src_there, .incl = incl, .nincl = nincl, .checkpoint = point, .vm_meta = bk_vm_meta, .hold = hold_ };
+    R = (BkRun){ .home = H, .machine = M, .min_free = 1, .srcs = V, .nsrcs = nv, .src_there = src_there, .incl = incl, .nincl = nincl, .checkpoint = point, .progress = told, .vm_meta = bk_vm_meta, .hold = hold_ };
     for (int i = 0; i < 4 && excl[i]; i++) R.excl[R.nexcl++] = excl[i];
     BkSrc given[8];
     memcpy(given, V, sizeof given);
@@ -165,8 +166,24 @@ static int backup(void) {
     memcpy(V, given, sizeof given);
     return r;
 }
+/* the other disks, all of them, as they are: they are only read */
+static char *others(void) {
+    size_t cap = 1 << 20;
+    char *o = calloc(1, cap), c[900];
+    snprintf(c, sizeof c, "cd '%s' && find . -name LordOS-Backups -prune -o -printf '%%y %%m %%s %%T@ %%C@ %%i %%p\\n' | LC_ALL=C sort", P);
+    FILE *f = popen(c, "r");
+    must(!f || !o, "popen");
+    o[fread(o, 1, cap - 1, f)] = 0;
+    pclose(f);
+    return o;
+}
+static int in_it;                       /* the destination is on one of them */
 static int good(const char *what) {
+    char *was = others();
     int r = backup();
+    char *is_now = others();
+    if (!in_it) CHECK(!strcmp(was, is_now), "%s: a source was written to", what);
+    free(was); free(is_now);
     CHECK(!r && !R.errors, "%s: %d \"%s\", %llu errors", what, r, R.error, U(R.errors));
     return !r;
 }
@@ -275,7 +292,7 @@ static void anew(void) {
 /* ---- two folders with the same names, and a file ---- */
 static void test_two(void) {
     anew();
-    sh(TWO "; mkdir -p home/.lordos-places/1; echo mine > home/.lordos-places/1/x; mkdir home/.lost home/.m; echo l > home/.lost/l; echo m > home/.m/m");
+    sh(TWO "; mkdir -p home/.lordos-places/1; echo mine > home/.lordos-places/1/x; mkdir home/.lost home/.m home/.lordos-places-old home/.lordos-places.bak home/.lordos-place; for d in -old .bak; do echo \"$d\" > home/.lordos-places$d/x; done; echo l > home/.lost/l; echo m > home/.m/m");
     if (kind != PASS) sh("ln -s x other/B/Code/l; ln -s h home/.lost/k");
     src(0, 1, "A/Code", NULL); src(1, 2, "B/Code", NULL); src(2, 10, "C", "plan.ods");
     if (!good("the first")) return;
@@ -652,12 +669,23 @@ static void test_inside(void) {
     snprintf(M, sizeof M, "%s/A/Code/Disk/" BK_DIRNAME "/" JOB "%s", P, kind == SEALED ? ".v2" : "");
     if (kind == PASS) pass_on();
     src(0, 1, "A/Code", NULL);
+    in_it = 1;                          /* (only its own folder changes there) */
     for (int i = 0; i < 3; i++) good("the destination is inside the source");
+    in_it = 0;
     CHECK(has_place(R.id, 1) && there(at(H, "R/x")) && there(at(H, "R/Disk")) && !there(at(H, "R/Disk/LordOS-Backups")) && !there(at(H, "R/lordos-backups")), "no backup of a backup");
     CHECK(R.skipped >= 2, "and it is counted as left out: %llu", U(R.skipped));
 }
 
 /* ---- machines ---- */
+static const char *starts;
+static void starts_now(BkRun *r, const char *rel) {
+    (void)r;
+    if (!starts || strcmp(rel, ".lordos-places/1/disks/d")) return;
+    int fd = open(starts, O_RDONLY | O_CREAT | O_CLOEXEC, 0600);
+    must(fd < 0, starts);
+    close(fd);
+    starts = NULL;
+}
 static void test_machine(void) {
     anew();
     sh("mkdir -p other/M/Work.lordvm/disks other/M/Off.lordvm/disks; echo '{\"name\":\"Work\"}' > other/M/Work.lordvm/machine.json; echo disk1 > other/M/Work.lordvm/disks/d; echo run > other/M/Work.lordvm/run.json; echo '{\"name\":\"Off\",\"backup\":false}' > other/M/Off.lordvm/machine.json");
@@ -665,6 +693,16 @@ static void test_machine(void) {
     good("a machine that is a place itself");
     CHECK(has_place(R.id, 1) && is(at(H, "R/disks/d"), "disk1\n") && !there(at(H, "R/run.json")) && !there(at(H, "R/lock")), "without its temporary files");
     CHECK(R.vm_left_out == 1 && !(has_place(R.id, 2) && there(at(H, "R/machine.json"))) && PL(1)->state == BKS_OUT, "one with \"backup\": false is left out: %llu, %d", U(R.vm_left_out), PL(1)->state);
+    CHECK(!there(at(P, "M/Work.lordvm/lock")), "nothing was made on the other disk, not even its lock");
+    /* so nothing keeps it from being started while it is copied: then that copy isn't told as a good one */
+    starts = at(P, "M/Work.lordvm/lock");
+    sh("echo more > other/M/Work.lordvm/disks/d");
+    told = starts_now;
+    backup();
+    told = NULL;
+    CHECK(!starts && R.errors == 1 && PL(0)->errors == 1, "started in the middle: %llu errors", U(R.errors));
+    sh("rm -f other/M/Work.lordvm/lock; echo disk1 > other/M/Work.lordvm/disks/d");
+    good("off again");
     sh("echo half written > other/M/Work.lordvm/disks/d");
     int l = open(at(P, "M/Work.lordvm/lock"), O_RDONLY | O_CREAT | O_CLOEXEC, 0600);
     must(l < 0 || flock(l, LOCK_EX | LOCK_NB), "lock");

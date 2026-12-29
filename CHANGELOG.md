@@ -139,6 +139,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - *Not yet:* clouds, security keys and folders outside the home folder. *Not verified:* days of use on real disks, and the security
     review.
 
+  - **Folders and files on other disks, in the engine** (stage 1b, docs/BACKUP-JOBS.md 17). In development: the settings and the window don't offer it yet.
+    A job can have folders and files that aren't in the home, in the three kinds of backup. They are only read.
+    - When one's disk isn't there, or is taken out in the middle, the new backup has its last copy, whole, and says from which day it is. It is
+      never a mix of two days. A backup never says that it copied something that it didn't.
+    - A folder that is suddenly empty isn't taken for right: its last copy goes on until the person answers.
+    - While a disk is away, the last backup that has it isn't thinned out, also where there are no links (exFAT, FAT).
+    - Restoring writes where this computer's settings say, and never where the disk says.
+  - A folder whose listing the disk cuts short with an error is told as an error. It was taken for a shorter folder, in the home too. An error isn't
+    counted twice any more (once by the count and once by the copy).
+  - A running machine whose last disks can't be carried over whole into a new encrypted backup is told as an error. It was silent. And with only a folder of
+    those disks chosen, what is in it is carried over.
 - **Cloud: Google Drive is a verified provider (#693).** A person's Check This Account report on 0.8.10.4 (x86-64, rclone v1.75.2) passed its
   10 steps, links included, so Add Account lists it with the verified ones (`assets/cloud/providers.json`, docs/CLOUD.md 19.1). As
   with every verified provider, Add Account no longer asks which app signs in; your own app stays in the account's Advanced.

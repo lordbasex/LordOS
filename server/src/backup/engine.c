@@ -363,6 +363,7 @@ typedef struct {
     int counting, stop, fatal;
     struct {                                    /* the machine folder being walked, if any */
         int on, busy, lockfd;                   /* lockfd: our shared flock on its lock, or -1 */
+        int loose;                              /* of a place, which is only read: it had no lock, and none was made. Nothing keeps it from being started */
         size_t len;                             /* strlen(rel) */
         char rel[PATH_MAX];
     } vm;
@@ -836,11 +837,12 @@ static int vm_read_meta(Walk *w, int dfd, int *backup, char *name, size_t n) {
 }
 
 /* Takes the machine's lock shared, without waiting. 1: taken (*fd holds it); 0: not running and it
- * cannot be started (no lock file and none can be made: a read-only folder); -1: busy (lord-vm holds
- * it, or the lock is not a plain file: a link is never followed). */
-static int vm_lock(int dfd, int *fd) {
+ * cannot be started (no lock file and none can be made: a read-only folder), or, without make, there
+ * is none; -1: busy (lord-vm holds it, or the lock is not a plain file: a link is never followed). */
+static int vm_lock(int dfd, int make, int *fd) {
     *fd = -1;
     int lfd = openat(dfd, "lock", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
+    if (lfd < 0 && errno == ENOENT && !make) return 0;
     if (lfd < 0 && errno == ENOENT) {
         /* lord-vm makes it the same way when it starts: made now, a start during the copy waits for us */
         lfd = openat(dfd, "lock", O_RDONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC, 0600);
@@ -860,7 +862,13 @@ static int vm_lock(int dfd, int *fd) {
 static void vm_leave(Walk *w) {
     if (w->vm.lockfd >= 0) { flock(w->vm.lockfd, LOCK_UN); close(w->vm.lockfd); }
     w->vm.lockfd = -1;
-    w->vm.on = w->vm.busy = 0;
+    w->vm.on = w->vm.busy = w->vm.loose = 0;
+}
+/* A machine that was copied without its lock: was it started meanwhile (lord-vm makes it then)? Its disks may be of two moments */
+__attribute__((noinline)) static void vm_started(Walk *w, const char *src) {
+    char p[PATH_MAX];
+    struct stat st;
+    if (w->vm.loose && (pathf(p, sizeof p, "%s/lock", src) || !lstat(p, &st))) w->r->errors++;
 }
 
 /* The walk reached a folder named "*.lordvm" (st: its lstat). 0: an ordinary folder (no machine.json);
@@ -893,7 +901,8 @@ static int vm_enter(Walk *w, const char *rel, const char *as, const char *src, c
     w->vm.len = strlen(rel);
     snprintf(w->vm.rel, sizeof w->vm.rel, "%s", rel);
     if (w->counting) { close(dfd); return 1; }
-    int lk = vm_lock(dfd, &w->vm.lockfd);
+    int lk = vm_lock(dfd, !w->pl, &w->vm.lockfd);
+    w->vm.loose = w->pl && !lk;
     close(dfd);
     if (lk > 0) {
         /* locked: is the path still that folder? (one swapped in meanwhile is not copied) */
@@ -1278,7 +1287,7 @@ static void entry_at(Walk *w, const char *rel, int depth, char *buf) {
         }
         w->resumed = old;
         w->made = 1;
-        if (vm) vm_leave(w);
+        if (vm) { vm_started(w, src); vm_leave(w); }
         return;
     }
     mark_here(w, rel);

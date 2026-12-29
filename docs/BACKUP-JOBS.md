@@ -971,7 +971,8 @@ typedef struct { int state, why; time_t copied; uint64_t files, bytes, errors; }
 /* in BkRestore: where each place is now, by this computer's settings; and, output, the ones that had nowhere to go */
     const BkPlaceTo *to; int nto;
     int left[BK_PLACES], nleft;
-typedef struct { int n; const char *base, *as, *file; } BkPlaceTo;
+typedef struct { int n; const char *base, *as, *file; dev_t dev; ino_t ino; } BkPlaceTo;     /* ino: base is still that folder, or nothing is written */
+int  bk_places_keep(const BkRun *r, char (*out)[32], int max);                                /* what bk_thin has to be told to keep, with thin_later */
 
 /* backup/workers.h: pure */
 typedef struct { int kind, dest, asked, busy; time_t due; const BkGroup *g; } BkwItem;
@@ -1043,7 +1044,9 @@ folder with nothing in it, its last copy had something, and `empty` doesn't say 
   each would be a folder that never was (a Git repository whose references are of today and whose objects are of yesterday).
 - **Except when there is no last copy.** Then what an interrupted backup had stays, and is told as a part: a first copy that takes ten hours would
   otherwise begin from nothing each time that its disk is taken away.
-- **If nothing was read,** neither of the home nor of a place, there is no backup: `backup.placeAway`. What was half done stays for the next run.
+- **If nothing was read,** neither of the home nor of a place, there is no backup: `backup.placeAway`. What was half done stays for the next run,
+  also when it was a job's only source that went away in the middle: what was copied of it isn't replaced by its last copy, because there is no backup to put
+  that in.
 - **Since when.** Each backup says it of itself: in `places.json`, `"state"` and `"copied"` for each place that wasn't copied in that same backup. A
   place that is kept again takes the date of the backup that it is taken from. So it can be told in the list, in the window and when restoring,
   also of an old backup and on another computer: "Code is from the backup of 3 January". It is only for a person to read: a date that is after its own
@@ -1052,6 +1055,10 @@ folder with nothing in it, its last copy had something, and `empty` doesn't say 
 - **It never decides alone that an empty folder is right,** however many times it finds it so. 17.4's answer is the only way, and a new file in it.
 - **Thinning.** While a place isn't being copied, the last backup that has it isn't deleted, whatever its age and however little room there is.
 - **A machine** may be the place itself (`…/Work.lordvm`): `name` tells it. `LordOS-Backups`, by whatever capitals, is never entered inside a place.
+- **A source is only read.** In the home, a machine that has no `lock` yet is given one, so that it can't be started while it is copied. On another disk none is
+  made: a lock that is there is taken, and if one appears while the machine is copied, it was started, and that copy counts as an error. The test compares the
+  whole of the other disks before and after each backup: names, dates, permissions and inodes.
+- **`lost+found`** at the top of a place is left out when only root can read it: it would be an error in every backup of a whole disk.
 
 **Restoring.** `.lordos-places` is never restored as a folder, nor `places.json`. `to` says where each `n` goes: `base`, or `base/as`. One that isn't in `to`
 isn't restored: alone it is refused, `backup.placeAway`; with the rest, its number is in `left`. Of a place that is a file, only that file is
@@ -1065,7 +1072,7 @@ restored, whatever else is in its folder: a disk may have been changed by others
 | **Kept** | `bst_keep_under`: the lines of the last list go into this one, with their pieces and their dates. It takes no room, also on exFAT and FAT32, so `BKS_LEFT` is only for the row after the next |
 | **A part** | The same, from the list of the interrupted run (`bst_keep_part`) |
 | **What the last backup had isn't known** (the index was lost) | `all_again` asks, as today. If it goes on, a place that is away can't be kept: `BKS_LEFT`, and nothing is thinned out until the index is made again, because which backup has it isn't known |
-| **Had it anything?** | `bst_had`, from the index, without beginning a backup |
+| **Had it anything?** | `bst_had`, from the index, for all the places at once and without beginning a backup. An index made again from a backup (`bst_reindex`), perhaps another computer's, says nothing of since when, and then what it has of a place isn't taken for this computer's: `BKS_LEFT` |
 | **`places.json`** | A file of the list like the rest, encrypted. Its date is made from its text, so that an hour in which no place changed doesn't write its segment again |
 | **Since when** | `places.json` is encrypted, and a copy that runs by itself can't read the last one. So its text is also kept beside the index, in the person's home (`~/.local/share/lordos/backup/`, 0700, in no backup), for the last backup and for each earlier one that has something to say. The list tells it from there without opening them. **It is a hint:** once a backup is open, what its signed list says is what counts. It is as lasting as the index: without it nothing can be kept either |
 | **To get out of an index that was lost** | One backup with every disk there: all is copied again, the index is new, and thinning goes on. Or open the backups once (`bst_reindex`) |
