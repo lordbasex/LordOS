@@ -1186,5 +1186,7 @@
   "macwifi.notBuiltBut": "Telepítve van, de nincs előkészítve a használt Linux {kernel} verzióhoz. A használatához indítsd újra a gépet, és induláskor a „Speciális lehetőségek” között válaszd a Linux {old} verziót.",
   "macwifi.rebuild": "Illesztőprogram előkészítése",
   "macwifi.prepareTitle": "Előkészíted a Wi-Fi-illesztőprogramot?",
-  "macwifi.prepareWhat": "A használt Linux {kernel} verzióhoz hiányzik egy csomag, amellyel az illesztőprogram elkészül. A LordOS csak akkor telepíti, ha igent mondasz."
+  "macwifi.prepareWhat": "A használt Linux {kernel} verzióhoz hiányzik egy csomag, amellyel az illesztőprogram elkészül. A LordOS csak akkor telepíti, ha igent mondasz.",
+  "macwifi.finishWhat": "Az illesztőprogram telepítése megszakadt. A LordOS csak akkor fejezi be, ha igent mondasz: telepíti, ami hiányzik az illesztőprogramból, az elkészítéséhez való eszközökből és abból, amire a Linuxból szüksége van.",
+  "macwifi.finishOnline": "Ha valamit le kell tölteni, az a Debiantól jön: hálózati kábel vagy USB-n csatlakoztatott telefon kell hozzá. Az előkészítés néhány percig tart."
 }

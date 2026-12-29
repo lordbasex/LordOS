@@ -94,7 +94,7 @@
     // the card, with the driver installed and this kernel without it
     const NOW = '7.3.8', OLD = '6.12.122';
     const state = async (what, d, m, key, button) => {
-      Object.assign(P.dkms, d); Object.assign(P.mac, { installed: true, active: false, built: false, ...m });
+      Object.assign(P.dkms, d); Object.assign(P.mac, { installed: true, unfinished: false, active: false, built: false, ...m });
       globalThis.__lordAdmin(0, 'EVENT', 'pkg changed');
       await sleep(500);
       step(what, shows(t(key, { kernel: NOW, old: OLD, model: 'MacBookPro8,2', chip: 'BCM4331' })) && shows(t('shell.macwifi.rebuild')) === button && !shows(t('shell.macwifi.restart')) === (key !== 'shell.macwifi.restart'));
@@ -126,6 +126,18 @@
     P.plan.answer('OK', 'macwifi.restart');
     await sleep(500);
     click(t('network.close'));
+    for (const store of [true, false]) {
+      const had = P.sent.length;
+      await state(`its installation was cut short, ${store ? 'with' : 'without'} its packages here`, { built: [], why: {} }, { headers: true, unfinished: true, store }, 'shell.macwifi.notBuilt', true);
+      click(t('shell.macwifi.rebuild'));
+      await sleep(600);
+      step('finishing it asks first, and says what is installed and from where', shows(t('shell.macwifi.prepareTitle')) && shows(t('shell.macwifi.finishWhat')) && shows(t(`shell.macwifi.${store ? 'offline' : 'finishOnline'}`)) && P.sent.length === had);
+      closed('that question too', t('shell.macwifi.finishWhat'));
+      await shot(`finish-${store ? 'offline' : 'online'}`);
+      globalThis.__lordKey(28, 1, 'Enter', '', '', 0); globalThis.__lordKey(28, 0, 'Enter', '', '', 0);
+      await sleep(600);
+      step('Enter is no here too', !shows(t('shell.macwifi.prepareTitle')) && P.sent.length === had);
+    }
     P.gone = true;
     await state('the kernel is no longer in Debian', { built: [], why: {} }, { installed: false, store: false }, 'shell.macwifi.updateFirst', false);
     click(t('shell.macwifi.yes'));

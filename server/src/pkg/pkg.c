@@ -1060,7 +1060,7 @@ static void browser_defaults(const char *name) {
  * neither OK nor ERR, only its LOG lines. Actions run one per process (A_FORK). */
 static int plan_quiet;
 static int (*plan_starts)(const Plan *);       /* called just before dpkg changes anything; not 0: it isn't started */
-#define MACWIFI_JOURNAL PKG_DIR "/mac-wifi.new"         /* what mac-wifi-driver brings, while it isn't finished (below) */
+#define MACWIFI_JOURNAL PKG_SYS MACWIFI_NEW         /* what mac-wifi-driver brings, while it isn't finished (below) */
 #define PLAN_ERR(...) do { if (plan_quiet) admin_log(__VA_ARGS__); else admin_err(__VA_ARGS__); } while (0)
 
 /* What stopped apply_plan. Until PF_DPKG nothing had been installed. */

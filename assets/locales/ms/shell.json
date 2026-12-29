@@ -1179,5 +1179,7 @@
   "macwifi.notBuiltBut": "Ia telah dipasang, tetapi belum disediakan untuk Linux {kernel}, versi yang digunakan. Untuk menggunakannya, mulakan semula dan pilih Linux {old} semasa komputer dihidupkan, di bawah “Pilihan lanjutan”.",
   "macwifi.rebuild": "Sediakan Pemacu",
   "macwifi.prepareTitle": "Sediakan pemacu Wi-Fi?",
-  "macwifi.prepareWhat": "Bagi Linux {kernel}, versi yang digunakan, tiada pakej yang diperlukan untuk membina pemacu. LordOS memasangnya hanya jika anda bersetuju."
+  "macwifi.prepareWhat": "Bagi Linux {kernel}, versi yang digunakan, tiada pakej yang diperlukan untuk membina pemacu. LordOS memasangnya hanya jika anda bersetuju.",
+  "macwifi.finishWhat": "Pemasangan pemacu terhenti. LordOS menyelesaikannya hanya jika anda bersetuju: ia memasang apa yang kurang daripada pemacu, alat yang membinanya dan apa yang diperlukannya daripada Linux.",
+  "macwifi.finishOnline": "Jika ada yang perlu dimuat turun, ia datang daripada Debian: anda memerlukan kabel rangkaian atau telefon yang disambungkan melalui USB. Penyediaannya mengambil masa beberapa minit."
 }

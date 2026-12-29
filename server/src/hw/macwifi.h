@@ -17,6 +17,7 @@
 #define MACWIFI_LIST  MACWIFI_DIR "/macs.json"
 #define MACWIFI_STORE MACWIFI_DIR "/store"      /* Debian's packages, kept only on a Mac of the list (tools/iso/mac-wifi-store.sh) */
 #define MACWIFI_PKG   "broadcom-sta-dkms"
+#define MACWIFI_NEW   "/var/lib/lordos/pkg/mac-wifi.new"        /* there while an installation of it isn't finished (pkg/pkg.c); only root reads what it says */
 
 typedef struct {
     char model[48];                     /* "MacBookPro9,2" */
@@ -31,8 +32,9 @@ int macwifi_match(const char *root, const char *list, MacWifi *m);
 /* The driver bound to the card ("wl", "bcma-pci-bridge"…), "" for none. */
 void macwifi_bound(const char *root, const MacWifi *m, char *out, int n);
 
-/* What the desktop needs, as JSON (malloc'd): { match, model, chip, installed, built, active, store }. installed: Debian's
- * package is in dpkg's database; built: its module is there for the kernel in use; active: the card works with it now; store: its packages are on this disk and serve for
+/* What the desktop needs, as JSON (malloc'd): { match, model, chip, headers, installed, unfinished, built, active, store }.
+ * headers: this kernel's are there; installed: Debian's package is in dpkg's database; unfinished: dpkg doesn't have it whole, or its
+ * installation was cut short, so finishing it may install packages; built: its module is there for the kernel in use; active: the card works with it now; store: its packages are on this disk and serve for
  * the kernel in use, whose headers are among them or installed (no Internet needed). */
 char *macwifi_json(const char *root, const char *list);
 

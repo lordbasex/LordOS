@@ -128,7 +128,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Only the person can answer, with this computer's own keyboard or mouse: neither an AI agent nor somebody connected from another
     computer. While somebody is connected, or the screen is shared, it waits.
   - "Prepare Driver", for a version of Linux it wasn't built for, never touches the driver of the other versions. If a package has to be
-    installed for that, it asks first.
+    installed for that, or the driver's own installation was cut short and has to be finished, it asks first and says what is installed.
   - After a power cut in the middle of the installation, the next try goes on from what is there, without Internet when nothing is missing. If
     it can't be built in the end, the driver is taken out, with what that try brought: the packages of the one that was cut may be in use for
     something else by then, so they stay and that is said. A package that was there before, or that somebody installs meanwhile, is never

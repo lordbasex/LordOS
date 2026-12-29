@@ -1186,5 +1186,7 @@
   "macwifi.notBuiltBut": "Yüklü, ancak kullanılan sürüm olan Linux {kernel} için hazırlanmadı. Kullanmak için yeniden başlatın ve bilgisayar açılırken “Gelişmiş seçenekler” altında Linux {old} sürümünü seçin.",
   "macwifi.rebuild": "Sürücüyü Hazırla",
   "macwifi.prepareTitle": "Wi-Fi sürücüsü hazırlansın mı?",
-  "macwifi.prepareWhat": "Kullanılan sürüm olan Linux {kernel} için sürücünün derlenmesinde gereken bir paket eksik. LordOS onu yalnızca siz evet derseniz yükler."
+  "macwifi.prepareWhat": "Kullanılan sürüm olan Linux {kernel} için sürücünün derlenmesinde gereken bir paket eksik. LordOS onu yalnızca siz evet derseniz yükler.",
+  "macwifi.finishWhat": "Sürücünün yüklenmesi yarıda kesildi. LordOS bunu yalnızca siz evet derseniz tamamlar: sürücüden, onu derleyen araçlardan ve Linux'tan gerekenlerden eksik olanı yükler.",
+  "macwifi.finishOnline": "İndirilmesi gereken bir şey varsa Debian'dan gelir: ağ kablosu ya da USB ile bağlı bir telefon gerekir. Hazırlanması birkaç dakika sürer."
 }

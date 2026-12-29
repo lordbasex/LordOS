@@ -1179,5 +1179,7 @@
   "macwifi.notBuiltBut": "Đã được cài, nhưng chưa được chuẩn bị cho Linux {kernel}, phiên bản đang dùng. Để dùng, hãy khởi động lại và chọn Linux {old} khi bật máy, trong mục “Tùy chọn nâng cao”.",
   "macwifi.rebuild": "Chuẩn bị trình điều khiển",
   "macwifi.prepareTitle": "Chuẩn bị trình điều khiển Wi-Fi?",
-  "macwifi.prepareWhat": "Đối với Linux {kernel}, phiên bản đang dùng, còn thiếu một gói cần để dựng trình điều khiển. LordOS chỉ cài khi bạn đồng ý."
+  "macwifi.prepareWhat": "Đối với Linux {kernel}, phiên bản đang dùng, còn thiếu một gói cần để dựng trình điều khiển. LordOS chỉ cài khi bạn đồng ý.",
+  "macwifi.finishWhat": "Việc cài trình điều khiển bị gián đoạn. LordOS chỉ hoàn tất khi bạn đồng ý: cài những gì còn thiếu của trình điều khiển, của các công cụ dựng nó và của những thứ nó cần từ Linux.",
+  "macwifi.finishOnline": "Nếu phải tải gì đó, nó đến từ Debian: bạn cần cáp mạng hoặc điện thoại nối qua USB. Việc chuẩn bị mất vài phút."
 }

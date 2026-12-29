@@ -1186,5 +1186,7 @@
   "macwifi.notBuiltBut": "Està instal·lat, però no s’ha preparat per a Linux {kernel}, la versió en ús. Per fer-lo servir, reinicia i tria Linux {old} en engegar l’ordinador, a «Opcions avançades».",
   "macwifi.rebuild": "Prepara el controlador",
   "macwifi.prepareTitle": "Vols preparar el controlador de Wi-Fi?",
-  "macwifi.prepareWhat": "Per a Linux {kernel}, la versió en ús, falta un paquet que cal per construir el controlador. LordOS només l’instal·la si dius que sí."
+  "macwifi.prepareWhat": "Per a Linux {kernel}, la versió en ús, falta un paquet que cal per construir el controlador. LordOS només l’instal·la si dius que sí.",
+  "macwifi.finishWhat": "La instal·lació del controlador es va interrompre. LordOS només l’acaba si dius que sí: instal·la el que falta del controlador, de les eines que el construeixen i del que necessita de Linux.",
+  "macwifi.finishOnline": "Si cal baixar alguna cosa, ve de Debian: cal un cable de xarxa o un telèfon connectat per USB. Preparar-lo triga uns minuts."
 }

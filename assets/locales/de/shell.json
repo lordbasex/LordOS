@@ -1186,5 +1186,7 @@
   "macwifi.notBuiltBut": "Er ist installiert, wurde aber nicht für Linux {kernel}, die verwendete Version, vorbereitet. Um es zu verwenden, starte neu und wähle beim Start des Computers unter „Erweiterte Optionen“ Linux {old}.",
   "macwifi.rebuild": "Treiber vorbereiten",
   "macwifi.prepareTitle": "Den WLAN-Treiber vorbereiten?",
-  "macwifi.prepareWhat": "Für Linux {kernel}, die verwendete Version, fehlt ein Paket, mit dem der Treiber gebaut wird. LordOS installiert es nur, wenn du zustimmst."
+  "macwifi.prepareWhat": "Für Linux {kernel}, die verwendete Version, fehlt ein Paket, mit dem der Treiber gebaut wird. LordOS installiert es nur, wenn du zustimmst.",
+  "macwifi.finishWhat": "Die Installation des Treibers wurde abgebrochen. LordOS schließt sie nur ab, wenn du zustimmst: Es installiert, was vom Treiber, von den Werkzeugen, die ihn bauen, und von dem, was er von Linux braucht, noch fehlt.",
+  "macwifi.finishOnline": "Falls etwas heruntergeladen werden muss, kommt es von Debian: Du brauchst ein Netzwerkkabel oder ein per USB verbundenes Telefon. Die Vorbereitung dauert ein paar Minuten."
 }

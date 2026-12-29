@@ -1186,5 +1186,7 @@
   "macwifi.notBuiltBut": "Se on asennettu, mutta sitä ei ole valmisteltu käytössä olevalle versiolle Linux {kernel}. Jos haluat käyttää sitä, käynnistä uudelleen ja valitse Linux {old} tietokoneen käynnistyessä kohdasta ”Lisäasetukset”.",
   "macwifi.rebuild": "Valmistele ajuri",
   "macwifi.prepareTitle": "Valmistellaanko Wi-Fi-ajuri?",
-  "macwifi.prepareWhat": "Käytössä olevalta versiolta Linux {kernel} puuttuu paketti, jolla ajuri käännetään. LordOS asentaa sen vain, jos vastaat kyllä."
+  "macwifi.prepareWhat": "Käytössä olevalta versiolta Linux {kernel} puuttuu paketti, jolla ajuri käännetään. LordOS asentaa sen vain, jos vastaat kyllä.",
+  "macwifi.finishWhat": "Ajurin asennus keskeytyi. LordOS vie sen loppuun vain, jos vastaat kyllä: se asentaa sen, mitä puuttuu ajurista, sen kääntävistä työkaluista ja siitä, mitä ajuri tarvitsee Linuxista.",
+  "macwifi.finishOnline": "Jos jotain on ladattava, se tulee Debianilta: tarvitset verkkokaapelin tai USB:llä liitetyn puhelimen. Valmistelu kestää muutaman minuutin."
 }

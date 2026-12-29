@@ -6,7 +6,7 @@ const ID = 'broadcom-sta';               // DKMS's name for it
 
 // What lord.hwinfo.macWifi() says, and on which kernels it is built (lord.hwinfo.driverKernels()), safe to read. kernel: the
 // one in use; built: for it; other: the newest other kernel that has it, '' for none; never: there is no driver for this
-// kernel yet, so trying again is of no use. headers: what it is built with is there for this kernel. gone: to install it from Debian the kernel in use has to be a newer one (its
+// kernel yet, so trying again is of no use. unfinished: its installation was cut short, so finishing it may install packages. headers: what it is built with is there for this kernel. gone: to install it from Debian the kernel in use has to be a newer one (its
 // headers aren't in the archive any more).
 export function macWifiState(raw, dkms = null, gone = false) {
   const o = raw && typeof raw === 'object' ? raw : {};
@@ -14,7 +14,7 @@ export function macWifiState(raw, dkms = null, gone = false) {
   const d = (Array.isArray(dkms?.drivers) ? dkms.drivers : []).find((x) => x && x.id === ID);
   const built = Array.isArray(d?.built) ? d.built : [];
   return {
-    match: o.match === true, model: String(o.model || ''), chip: String(o.chip || ''), installed: o.installed === true, active: o.active === true, store: o.store === true, headers: o.headers === true,
+    match: o.match === true, model: String(o.model || ''), chip: String(o.chip || ''), installed: o.installed === true, unfinished: o.unfinished === true, active: o.active === true, store: o.store === true, headers: o.headers === true,
     kernel: running, built: o.built === true, other: built.filter((k) => k !== running).pop() || '', never: notForIt((d?.why || {})[running]),
     gone: gone === true && o.store !== true,
   };
@@ -31,7 +31,7 @@ export function cardOf(st) {
   if (st.never) return say([st.other ? 'shell.drivers.now' : 'shell.drivers.nowhere'], '', true);
   const why = st.other ? 'shell.macwifi.notBuiltBut' : 'shell.macwifi.notBuilt';
   if (!st.headers && st.gone) return say([why, 'shell.macwifi.updateFirst'], '', true);
-  return say([why], st.headers ? 'rebuild' : 'prepare', true);
+  return say([why], st.headers && !st.unfinished ? 'rebuild' : 'prepare', true);
 }
 
 // asked by itself once: only on such a Mac, without the driver, to an administrator, when it can be installed, and never again after an answer
@@ -43,8 +43,10 @@ export function questionLines(st) {
     ...(st.chip === 'BCM4360' ? [] : ['shell.macwifi.free']), 'shell.macwifi.remove'];
 }
 
-// The same before "Prepare Driver" installs what is missing for the kernel in use
-export const prepareLines = (st) => ['shell.macwifi.prepareWhat', st.store ? 'shell.macwifi.offline' : 'shell.macwifi.online'];
+// The same before "Prepare Driver" installs what is missing: the headers of the kernel in use, or what an installation that was
+// cut short had left to do. Then something may still have to be downloaded, or nothing: only root knows.
+export const prepareLines = (st) => (st.unfinished ? ['shell.macwifi.finishWhat', st.store ? 'shell.macwifi.offline' : 'shell.macwifi.finishOnline']
+  : ['shell.macwifi.prepareWhat', st.store ? 'shell.macwifi.offline' : 'shell.macwifi.online']);
 
 // Every text the panels show, by step: [title, detail]. A key of the catalog that isn't there shows its own name, so
 // tests/macwifi_model_test.mjs looks each of them up.

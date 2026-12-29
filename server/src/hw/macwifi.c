@@ -185,6 +185,30 @@ static int store_serves(const char *root) {
     return yes || headers(root);
 }
 
+/* Did an installation of the driver stay half done: dpkg doesn't have it whole, or the root action's own list of what it was
+ * bringing is still there? Finishing it may install packages. When dpkg's list can't be read it may be, too. */
+static int unfinished(const char *root) {
+    char p[PATH_MAX], *line = NULL;
+    size_t cap = 0;
+    struct stat st;
+    snprintf(p, sizeof p, "%s" MACWIFI_NEW, root);
+    if (!lstat(p, &st)) return 1;
+    snprintf(p, sizeof p, "%s/var/lib/dpkg/status", root);
+    FILE *f = fopen(p, "re");
+    int in = 0, whole = 0;
+    while (f && getline(&line, &cap, f) > 0) {
+        line[strcspn(line, "\n")] = 0;
+        if (!strncmp(line, "Package: ", 9)) in = !strcmp(line + 9, MACWIFI_PKG);
+        else if (in && !strncmp(line, "Status: ", 8)) {
+            whole = strstr(line, " ok installed") || strstr(line, " ok triggers-");       /* waiting for a trigger is configured */
+            break;
+        }
+    }
+    free(line);
+    if (f) fclose(f);
+    return !whole;
+}
+
 char *macwifi_json(const char *root, const char *list) {
     MacWifi m;
     char p[PATH_MAX], drv[64] = "";
@@ -198,7 +222,7 @@ char *macwifi_json(const char *root, const char *list) {
     hb_str(&b, m.model);
     hb_printf(&b, ",\"chip\":");
     hb_str(&b, m.chip);
-    hb_printf(&b, ",\"headers\":%s,\"installed\":%s,\"built\":%s,\"active\":%s,\"store\":%s}", headers(root) ? "true" : "false", installed ? "true" : "false", built(root) ? "true" : "false",
+    hb_printf(&b, ",\"headers\":%s,\"installed\":%s,\"unfinished\":%s,\"built\":%s,\"active\":%s,\"store\":%s}", headers(root) ? "true" : "false", installed ? "true" : "false", yes && installed && unfinished(root) ? "true" : "false", built(root) ? "true" : "false",
               yes && !strcmp(drv, "wl") ? "true" : "false", store_serves(root) ? "true" : "false");
     return hb_take(&b);
 }

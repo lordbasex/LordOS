@@ -1193,5 +1193,7 @@
   "macwifi.notBuiltBut": "Ji įdiegta, bet neparengta naudojamai versijai „Linux“ {kernel}. Jei nori naudoti, paleisk iš naujo ir įjungdamas kompiuterį pasirink „Linux“ {old} dalyje „Išplėstinės parinktys“.",
   "macwifi.rebuild": "Paruošti tvarkyklę",
   "macwifi.prepareTitle": "Paruošti „Wi-Fi“ tvarkyklę?",
-  "macwifi.prepareWhat": "Naudojamai versijai „Linux“ {kernel} trūksta paketo, su kuriuo kuriama tvarkyklė. LordOS jį diegia tik tau sutikus."
+  "macwifi.prepareWhat": "Naudojamai versijai „Linux“ {kernel} trūksta paketo, su kuriuo kuriama tvarkyklė. LordOS jį diegia tik tau sutikus.",
+  "macwifi.finishWhat": "Tvarkyklės diegimas nutrūko. LordOS jį užbaigia tik tau sutikus: įdiegia tai, ko trūksta iš tvarkyklės, ją kuriančių įrankių ir to, ko jai reikia iš „Linux“.",
+  "macwifi.finishOnline": "Jei ką nors reikia atsisiųsti, tai gaunama iš „Debian“: reikia tinklo kabelio arba per USB prijungto telefono. Paruošimas užtrunka kelias minutes."
 }

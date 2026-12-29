@@ -1186,5 +1186,7 @@
   "macwifi.notBuiltBut": "Quraşdırılıb, amma istifadə olunan versiya, Linux {kernel} üçün hazırlanmayıb. İstifadə etmək üçün yenidən başladın və kompüter açılanda “Qabaqcıl seçimlər” bölməsində Linux {old} seçin.",
   "macwifi.rebuild": "Drayveri hazırla",
   "macwifi.prepareTitle": "Wi-Fi drayveri hazırlansın?",
-  "macwifi.prepareWhat": "İstifadə olunan versiya, Linux {kernel} üçün drayverin qurulmasına lazım olan paket çatışmır. LordOS onu yalnız siz razı olsanız quraşdırır."
+  "macwifi.prepareWhat": "İstifadə olunan versiya, Linux {kernel} üçün drayverin qurulmasına lazım olan paket çatışmır. LordOS onu yalnız siz razı olsanız quraşdırır.",
+  "macwifi.finishWhat": "Drayverin quraşdırılması yarımçıq kəsildi. LordOS onu yalnız siz razı olsanız tamamlayır: drayverdən, onu quran alətlərdən və Linux-dan ona lazım olanlardan nə çatışmırsa, quraşdırır.",
+  "macwifi.finishOnline": "Nəsə endirmək lazım olsa, Debian-dan gəlir: şəbəkə kabeli və ya USB ilə qoşulmuş telefon lazımdır. Hazırlanması bir neçə dəqiqə çəkir."
 }

@@ -1186,5 +1186,7 @@
   "macwifi.notBuiltBut": "It is installed, but it wasn't prepared for Linux {kernel}, the version in use. To use it, restart and choose Linux {old} when the computer starts, under Advanced options.",
   "macwifi.rebuild": "Prepare Driver",
   "macwifi.prepareTitle": "Prepare the Wi-Fi driver?",
-  "macwifi.prepareWhat": "A package that the driver is built with is missing for Linux {kernel}, the version in use. LordOS installs it only if you say yes."
+  "macwifi.prepareWhat": "A package that the driver is built with is missing for Linux {kernel}, the version in use. LordOS installs it only if you say yes.",
+  "macwifi.finishWhat": "The driver's installation was cut short. LordOS finishes it only if you say yes: it installs what is missing of the driver, the tools that build it and what it needs from Linux.",
+  "macwifi.finishOnline": "If something has to be downloaded, it comes from Debian: you need a network cable, or a phone connected by USB. Preparing it takes a few minutes."
 }

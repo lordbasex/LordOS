@@ -1186,5 +1186,7 @@
   "macwifi.notBuiltBut": "Den är installerad, men den har inte förberetts för Linux {kernel}, versionen som används. Starta om och välj Linux {old} under ”Avancerade alternativ” när datorn startar för att använda det.",
   "macwifi.rebuild": "Förbered drivrutinen",
   "macwifi.prepareTitle": "Förbereda Wi-Fi-drivrutinen?",
-  "macwifi.prepareWhat": "För Linux {kernel}, versionen som används, saknas ett paket som drivrutinen byggs med. LordOS installerar det bara om du säger ja."
+  "macwifi.prepareWhat": "För Linux {kernel}, versionen som används, saknas ett paket som drivrutinen byggs med. LordOS installerar det bara om du säger ja.",
+  "macwifi.finishWhat": "Installationen av drivrutinen avbröts. LordOS slutför den bara om du säger ja: det som saknas av drivrutinen, av verktygen som bygger den och av det den behöver från Linux installeras.",
+  "macwifi.finishOnline": "Om något måste hämtas kommer det från Debian: du behöver en nätverkskabel eller en telefon ansluten med USB. Förberedelsen tar några minuter."
 }

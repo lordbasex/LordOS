@@ -1186,5 +1186,7 @@
   "macwifi.notBuiltBut": "Naka-install ito, pero hindi ito naihanda para sa Linux {kernel}, ang ginagamit na bersyon. Para magamit ito, mag-restart at piliin ang Linux {old} pagbukas ng computer, sa ilalim ng “Mga advanced na opsyon”.",
   "macwifi.rebuild": "Ihanda ang Driver",
   "macwifi.prepareTitle": "Ihanda ang Wi-Fi driver?",
-  "macwifi.prepareWhat": "Para sa Linux {kernel}, ang ginagamit na bersyon, may kulang na package na kailangan sa pagbuo ng driver. Ini-install lang ito ng LordOS kapag pumayag ka."
+  "macwifi.prepareWhat": "Para sa Linux {kernel}, ang ginagamit na bersyon, may kulang na package na kailangan sa pagbuo ng driver. Ini-install lang ito ng LordOS kapag pumayag ka.",
+  "macwifi.finishWhat": "Naputol ang pag-install ng driver. Tinatapos lang ito ng LordOS kapag pumayag ka: ini-install nito ang kulang sa driver, sa mga tool na bumubuo rito, at sa kailangan nito mula sa Linux.",
+  "macwifi.finishOnline": "Kung may kailangang i-download, galing ito sa Debian: kailangan mo ng network cable, o ng teleponong nakakonekta sa USB. Ilang minuto ang paghahanda."
 }

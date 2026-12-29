@@ -156,15 +156,17 @@ int main(int argc, char **argv) {
     /* what the desktop reads */
     mac("Apple Inc.", "MacBookPro9,2", "4331");
     char *j = macwifi_json(root, LIST);
-    CHECK(j && !strcmp(j, "{\"match\":true,\"model\":\"MacBookPro9,2\",\"chip\":\"BCM4331\",\"headers\":false,\"installed\":false,\"built\":false,\"active\":false,\"store\":false}"), "json: %s", j ? j : "");
+    CHECK(j && !strcmp(j, "{\"match\":true,\"model\":\"MacBookPro9,2\",\"chip\":\"BCM4331\",\"headers\":false,\"installed\":false,\"unfinished\":false,\"built\":false,\"active\":false,\"store\":false}"), "json: %s", j ? j : "");
     free(j);
     bind("0000:03:00.0", "wl");
     put("var/lib/dpkg/info/" MACWIFI_PKG ".postinst", "");
+#define DPKG(state) "Package: broadcom-sta\nStatus: install ok half-installed\nVersion: 1\n\nPackage: " MACWIFI_PKG "\nStatus: " state "\nPriority: optional\nVersion: 6\n\nPackage: dkms\nStatus: install ok unpacked\n\n"
+    put("var/lib/dpkg/status", DPKG("install ok installed"));
 #define STORE "usr/lib/lordos/mac-wifi/store/Packages"
     put("proc/sys/kernel/osrelease", "6.12.122+deb13-amd64\n");
     put(STORE, "Package: dkms\nVersion: 3\n\nPackage: linux-headers-6.12.122+deb13-amd64\nVersion: 1\n\n");
     j = macwifi_json(root, LIST);
-    CHECK(j && strstr(j, "\"installed\":true,\"built\":false,\"active\":true,\"store\":true}"), "json, installed: %s", j ? j : "");
+    CHECK(j && strstr(j, "\"installed\":true,\"unfinished\":false,\"built\":false,\"active\":true,\"store\":true}"), "json, installed: %s", j ? j : "");
     free(j);
     put("lib/modules/6.12.99+deb13-amd64/updates/dkms/wl.ko.xz", "");
     put("lib/modules/6.12.122+deb13-amd64/updates/dkms/v4l2loopback.ko.xz", "");
@@ -175,6 +177,20 @@ int main(int argc, char **argv) {
     j = macwifi_json(root, LIST);
     CHECK(j && strstr(j, "\"built\":true"), "built for this one: %s", j ? j : "");
     free(j);
+    /* "Prepare Driver" may install packages when dpkg doesn't have the driver whole, or an installation of it was cut */
+    static const struct { const char *status; int yes; } half[] = {
+        { DPKG("install ok installed"), 0 }, { DPKG("hold ok installed"), 0 }, { DPKG("deinstall ok installed"), 0 }, { DPKG("install ok triggers-awaited"), 0 }, { DPKG("install ok triggers-pending"), 0 },
+        { DPKG("install ok unpacked"), 1 }, { DPKG("install ok half-configured"), 1 }, { DPKG("install reinstreq half-installed"), 1 }, { DPKG("install reinstreq installed"), 1 },
+        { DPKG("deinstall ok config-files"), 1 }, { "Package: " MACWIFI_PKG "\nVersion: 6\n\nPackage: dkms\nStatus: install ok installed\n\n", 1 },
+        { "Package: x\nStatus: install ok installed\nDescription: d\n Package: " MACWIFI_PKG "\n\n", 1 }, { "Package: " MACWIFI_PKG "\nStatus: install ok installed", 0 }, { "", 1 } };
+    for (size_t i = 0; i <= sizeof half / sizeof *half; i++) {
+        int cut = i == sizeof half / sizeof *half;
+        put("var/lib/dpkg/status", half[cut ? 0 : i].status);
+        if (cut) put(MACWIFI_NEW + 1, "n dkms\n");
+        j = macwifi_json(root, LIST);
+        CHECK(j && strstr(j, (cut || half[i].yes) ? "\"unfinished\":true" : "\"unfinished\":false"), "%zu, %s: %s", i, cut ? "cut short" : half[i].status, j ? j : "");
+        free(j);
+    }
     /* "you don't need the Internet" only when that is so for the kernel in use */
     static const struct { const char *kernel; int headers, yes; } net[] = {
         { "6.12.140+deb13-amd64", 0, 0 }, { "6.12.140+deb13-amd64", 1, 1 }, { "6.12.122+deb13", 0, 0 }, { "6.12.122+deb13-rt-amd64", 0, 0 }, { "6.12.122+deb13-amd64", 0, 1 }, { "", 0, 0 } };

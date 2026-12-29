@@ -1179,5 +1179,7 @@
   "macwifi.notBuiltBut": "Sudah terpasang, tetapi belum disiapkan untuk Linux {kernel}, versi yang dipakai. Untuk memakainya, mulai ulang dan pilih Linux {old} saat komputer dinyalakan, di “Opsi lanjutan”.",
   "macwifi.rebuild": "Siapkan Driver",
   "macwifi.prepareTitle": "Siapkan driver Wi-Fi?",
-  "macwifi.prepareWhat": "Untuk Linux {kernel}, versi yang dipakai, ada paket yang diperlukan untuk membuat driver yang belum terpasang. LordOS memasangnya hanya jika Anda setuju."
+  "macwifi.prepareWhat": "Untuk Linux {kernel}, versi yang dipakai, ada paket yang diperlukan untuk membuat driver yang belum terpasang. LordOS memasangnya hanya jika Anda setuju.",
+  "macwifi.finishWhat": "Pemasangan driver terputus. LordOS menyelesaikannya hanya jika Anda setuju: LordOS memasang yang masih kurang dari driver, alat pembuatnya, dan yang diperlukannya dari Linux.",
+  "macwifi.finishOnline": "Jika ada yang harus diunduh, asalnya dari Debian: Anda perlu kabel jaringan atau ponsel yang terhubung lewat USB. Penyiapannya butuh beberapa menit."
 }

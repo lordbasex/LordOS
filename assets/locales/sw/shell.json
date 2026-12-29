@@ -1186,5 +1186,7 @@
   "macwifi.notBuiltBut": "Kimesakinishwa, lakini hakikuandaliwa kwa Linux {kernel}, toleo linalotumika. Ili kuitumia, washa upya na uchague Linux {old} kompyuta inapowaka, chini ya “Chaguo za kina”.",
   "macwifi.rebuild": "Andaa Kiendeshi",
   "macwifi.prepareTitle": "Uandae kiendeshi cha Wi-Fi?",
-  "macwifi.prepareWhat": "Kwa Linux {kernel}, toleo linalotumika, kifurushi kinachohitajika kuunda kiendeshi hakipo. LordOS hukisakinisha ukikubali tu."
+  "macwifi.prepareWhat": "Kwa Linux {kernel}, toleo linalotumika, kifurushi kinachohitajika kuunda kiendeshi hakipo. LordOS hukisakinisha ukikubali tu.",
+  "macwifi.finishWhat": "Usakinishaji wa kiendeshi ulikatizwa. LordOS huumalizia ukikubali tu: husakinisha kinachokosekana cha kiendeshi, cha zana zinazokiunda na cha kile kinachohitaji kutoka Linux.",
+  "macwifi.finishOnline": "Ikiwa kuna kitu cha kupakua, kinatoka Debian: unahitaji kebo ya mtandao, au simu iliyounganishwa kwa USB. Kukiandaa huchukua dakika chache."
 }

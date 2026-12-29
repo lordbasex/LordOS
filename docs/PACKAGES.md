@@ -671,9 +671,10 @@ them, or installed. When they aren't and Debian's index doesn't have them any mo
 only), the question doesn't come and the card says to update and restart first.
 
 **The card** says what is so for the kernel in use: not installed; in use; built and waiting for a restart; left out of this kernel,
-with the one to start instead; or installed and not built, with "Prepare Driver". That one builds only what is already there and
-doesn't ask. When this kernel's headers are missing it has to install them, so it asks first, with "Not Now" as the default, and says
-whether they are on this disk or are downloaded.
+with the one to start instead; or installed and not built, with "Prepare Driver". When everything is there it only builds and
+doesn't ask. It asks first, with "Not Now" as the default, when it may install packages: this kernel's headers are missing, dpkg
+doesn't have the driver whole, or an installation of it was cut short (`mac-wifi.new` is there, below). The question says what is
+installed (the headers; or what is missing of the driver, of what builds it and of what it needs from Linux) and whether it is on this disk or is downloaded.
 
 **The ISO** carries what is needed without a network, stored and not installed (`tools/iso/mac-wifi-store.sh`, amd64):
 `/usr/lib/lordos/mac-wifi/store` holds Debian's packages, unmodified, and `Packages` with each one's SHA-256; next to it is

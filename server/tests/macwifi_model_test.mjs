@@ -43,6 +43,12 @@ assert.deepEqual(card({}, [], '').slice(0, 3), ['macwifi.notBuilt', 'rebuild', t
 assert.deepEqual(card({ headers: false }, [OLD], 'again').slice(0, 3), ['macwifi.notBuiltBut', 'prepare', true], 'a package has to be installed for it: that is asked');
 assert.deepEqual(card({ headers: undefined }, [], '').slice(0, 3), ['macwifi.notBuilt', 'prepare', true], 'also when it isn\'t known');
 assert.deepEqual(card({ headers: false }, [], '', true).slice(0, 3), ['macwifi.notBuilt macwifi.updateFirst', '', true], 'and Debian no longer has it: first update and restart');
+assert.deepEqual(card({ unfinished: true }, [OLD], 'again').slice(0, 3), ['macwifi.notBuiltBut', 'prepare', true], 'its installation was cut short: finishing it may install packages, so it is asked');
+assert.deepEqual(card({ unfinished: true, headers: false }, [], '', true).slice(0, 3), ['macwifi.notBuilt macwifi.updateFirst', '', true]);
+assert.deepEqual(card({ unfinished: true, active: true, built: true }, [RUN]).slice(0, 2), ['macwifi.inUse', ''], 'nothing is asked when it works');
+assert.deepEqual(prepareLines({ headers: true, unfinished: true, store: true }), ['shell.macwifi.finishWhat', 'shell.macwifi.offline'], 'what is installed then, and from where');
+assert.deepEqual(prepareLines({ headers: false, unfinished: true, store: false }), ['shell.macwifi.finishWhat', 'shell.macwifi.finishOnline']);
+assert.equal(prepareLines({ headers: false, unfinished: false, store: true })[0], 'shell.macwifi.prepareWhat');
 assert.deepEqual(card({}, [], '', true).slice(0, 3), ['macwifi.notBuilt', 'rebuild', true], 'no matter, when it is there');
 assert.deepEqual([prepareLines({ store: true })[1], prepareLines({ store: false })[1]], ['shell.macwifi.offline', 'shell.macwifi.online'], 'and it says whether it needs the Internet');
 assert.equal(shouldAsk({ ...mac, gone: true }, {}, true), false, 'nothing is asked that can\'t be done yet');
@@ -50,7 +56,7 @@ assert.equal(shouldAsk({ ...mac, gone: true }, {}, true), false, 'nothing is ask
 // every text these can show is in the English catalog, with the variables that are given
 const en = JSON.parse(fs.readFileSync(new URL('../../assets/locales/en/shell.json', import.meta.url), 'utf8'));
 const keys = new Set(Object.values(PANELS).flat().filter(Boolean));
-for (const chip of ['BCM4331', 'BCM4360']) for (const store of [true, false]) [...questionLines({ chip, store }), ...prepareLines({ store }), 'shell.macwifi.prepareTitle'].forEach((k) => keys.add(k));
+for (const chip of ['BCM4331', 'BCM4360']) for (const store of [true, false]) [...questionLines({ chip, store }), ...prepareLines({ store }), ...prepareLines({ store, unfinished: true }), 'shell.macwifi.prepareTitle'].forEach((k) => keys.add(k));
 for (const o of [{ installed: false }, { active: true }, {}]) for (const b of [[], [OLD], [RUN], [OLD, RUN]]) for (const w of ['build', 'no', 'again', '']) for (const g of [false, true]) card(o, b, w, g)[0].split(' ').forEach((k) => keys.add(`shell.${k}`));
 assert(keys.has('shell.macwifi.removedDetail') && keys.size >= 24, `${keys.size}`);
 for (const k of keys) {

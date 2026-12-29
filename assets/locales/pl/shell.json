@@ -1193,5 +1193,7 @@
   "macwifi.notBuiltBut": "Jest zainstalowany, ale nie został przygotowany dla Linuksa {kernel}, używanej wersji. Aby z tego korzystać, uruchom komputer ponownie i wybierz Linux {old} w „Opcjach zaawansowanych”.",
   "macwifi.rebuild": "Przygotuj sterownik",
   "macwifi.prepareTitle": "Przygotować sterownik Wi-Fi?",
-  "macwifi.prepareWhat": "Dla Linuksa {kernel}, używanej wersji, brakuje pakietu potrzebnego do zbudowania sterownika. LordOS instaluje go tylko za Twoją zgodą."
+  "macwifi.prepareWhat": "Dla Linuksa {kernel}, używanej wersji, brakuje pakietu potrzebnego do zbudowania sterownika. LordOS instaluje go tylko za Twoją zgodą.",
+  "macwifi.finishWhat": "Instalacja sterownika została przerwana. LordOS kończy ją tylko za Twoją zgodą: instaluje to, czego brakuje ze sterownika, z narzędzi do jego zbudowania i z tego, czego potrzebuje z Linuksa.",
+  "macwifi.finishOnline": "Jeśli trzeba coś pobrać, pochodzi to z Debiana: potrzebny jest kabel sieciowy albo telefon podłączony przez USB. Przygotowanie trwa kilka minut."
 }

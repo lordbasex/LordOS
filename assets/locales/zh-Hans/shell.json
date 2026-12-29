@@ -1179,5 +1179,7 @@
   "macwifi.notBuiltBut": "已安装，但尚未为正在使用的版本 Linux {kernel} 做好准备。要使用它，请重新启动，并在开机时的“高级选项”中选择 Linux {old}。",
   "macwifi.rebuild": "准备驱动程序",
   "macwifi.prepareTitle": "要准备 Wi-Fi 驱动程序吗？",
-  "macwifi.prepareWhat": "正在使用的版本 Linux {kernel} 缺少构建驱动程序所需的软件包。只有在你同意时，LordOS 才会安装它。"
+  "macwifi.prepareWhat": "正在使用的版本 Linux {kernel} 缺少构建驱动程序所需的软件包。只有在你同意时，LordOS 才会安装它。",
+  "macwifi.finishWhat": "驱动程序的安装中途被打断。只有在你同意时，LordOS 才会完成安装：安装驱动程序、构建它的工具以及它需要的 Linux 文件中缺少的部分。",
+  "macwifi.finishOnline": "如果需要下载，内容来自 Debian：你需要网线，或通过 USB 连接的手机。准备过程需要几分钟。"
 }
