@@ -528,6 +528,7 @@ static const char *const function_words[] = {
     "どの", "もう", "まだ", "それ", "これ", "あれ", "どれ", "ここ", "そこ", "どこ", "とても", "ちょっと", "みんな",
     "そう", "よく", "すごく", "そして", "でも", "しかし", "また", "さん", "くん", "ちゃん", "さま",
     "しています", "していました", "している", "していた", "いません", "いませんでした", "ありません", "ありませんでした", "あります", "ありました",
+    "ていく", "てくる", "てしまう", "ておく", "てみる", "てほしい", "なければ", "なくて", "ながら", "たり", "だり", "たら", "なら", "ても", "でも", "のに", "くて", "くては",
 };
 enum { W_PLAIN = 2 };
 
@@ -540,6 +541,23 @@ static int is_function_word(const char *r) {
  * particle 7, lone kana 15, minus the square of the length (with the same number of words the
  * partition with longer words wins); -1 if it is not a word. kind: 1 okurigana, W_PLAIN
  * ending that stays in hiragana. */
+
+/* A reading with a long-vowel mark or small kana is most likely a loanword:
+ * it should stay one segment even when the dictionary has no entry for it
+ * (こんぴゅーたー must not split into 朝日+ユ〜+他). */
+static int is_loanword_reading(int i, int n) {
+    if (n < 3 || n > 8) return 0;
+    for (int k = i; k < i + n; k++) {
+        uint32_t cp = kcp[k];
+        if (cp == 0x3092 || cp == 0x306F || cp == 0x304C || cp == 0x306B || cp == 0x3078) return 0; /* をはがにへ: phrase, not a loanword */
+    }
+    for (int k = i; k < i + n; k++) {
+        uint32_t cp = kcp[k];
+        if (cp == 0x30FC || cp == 0x3094) return 1;                    /* ー ヴ */
+        if (cp == 0x3041 || cp == 0x3043 || cp == 0x3045 || cp == 0x3047 || cp == 0x3049) return 1; /* ぁぃぅぇぉ */
+    }
+    return 0;
+}
 static int word_cost_(int i, int n, int *kind);
 static int word_cost(int i, int n, int *kind) {
     int c = word_cost_(i, n, kind);
@@ -565,7 +583,10 @@ static int word_cost_(int i, int n, int *kind) {
         if (l && sl + 2 < sizeof stem) { stem[sl] = l; stem[sl + 1] = 0; okuri = skk_line(stem, 1, &kl) != NULL; }
     }
     uint32_t n1 = i + n < nk ? kcp[i + n] : 0, n2 = i + n + 1 < nk ? kcp[i + n + 1] : 0;
-    int verb_follows = n1 == 0x307E && (n2 == 0x3059 || n2 == 0x3057 || n2 == 0x305B);     /* ます まし ませ */
+    int verb_follows = (n1 == 0x307E && (n2 == 0x3059 || n2 == 0x3057 || n2 == 0x305B)) /* ます まし ませ */
+        || n1 == 0x3066 || n1 == 0x305F /* て た */
+        || (n1 == 0x306A && n2 == 0x3044) /* ない */
+        || (n1 == 0x305F && n2 == 0x3044); /* たい */
     /* mid-phrase, a word that starts with a particle and whose rest is a verb or an
      * ending ("はいい" = は + いい, "へいき" = へ + 行き) is usually particle + word;
      * "にほん" (日本: the rest is a noun) is not */
@@ -605,6 +626,12 @@ static int word_cost_(int i, int n, int *kind) {
         return c;
     }
     if (okuri) { *kind = 1; return 1000 - sq + pen; }
+    /* Loanwords and a whole unknown reading stay one segment (kind 4:
+     * katakana first). Without this the DP splits them into dictionary
+     * fragments. A mid-phrase unknown word is still not allowed, so normal
+     * phrase segmentation is unchanged. */
+    if (is_loanword_reading(i, n)) { *kind = 4; return 950 - sq + pen; }
+    if (i == 0 && i + n == nk && n >= 3) { *kind = 4; return 900 * n; } /* dearer than a real segmentation */
     return n == 1 ? 1500 - sq : -1;
 }
 
@@ -729,7 +756,8 @@ static void seg_cands(Seg *s) {
     }
     /* A reading with no dictionary candidate, or with a long-vowel mark, is most
      * likely a loanword: katakana comes before hiragana instead of last. */
-    if (!plain_first && (s->ncand == 0 || strstr(r, "ー"))) add_to(s->cand, &s->ncand, SEG_CAND, kata);
+    if (s->okuri == 4 && s->ncand == 0) add_to(s->cand, &s->ncand, SEG_CAND, kata);
+    else if (!plain_first && (s->ncand == 0 || strstr(r, "ー"))) add_to(s->cand, &s->ncand, SEG_CAND, kata);
     add_to(s->cand, &s->ncand, SEG_CAND, r);
     add_to(s->cand, &s->ncand, SEG_CAND, kata);
     learned_first(s, plain_first);
