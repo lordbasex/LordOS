@@ -135,9 +135,10 @@ static const char *const FAMILY[2][5] = {
 static const char *const *family_of(const char *way) { return way == OLD_SEED ? FAMILY[0] : way == OLD_TIMEOTP ? FAMILY[1] : NULL; }
 
 /* names that say what a value is: a field that only is called that gets another */
+static int of_code(const char *a) { for (int i = 0; i < 2; i++) for (int k = 0; FAMILY[i][k]; k++) if (!strcmp(a, FAMILY[i][k])) return 1; return 0; }
 static int reserved(const char *a) {
     for (int i = 0; STD[i]; i++) if (!strcmp(a, STD[i])) return 1;
-    for (int i = 0; i < 2; i++) for (int k = 0; FAMILY[i][k]; k++) if (!strcmp(a, FAMILY[i][k])) return 1;
+    if (of_code(a)) return 1;
     return !strncmp(a, "KP2A_URL", 8) || !strncmp(a, "KPEX_", 5);
 }
 
@@ -250,10 +251,10 @@ static int next_of(const Seen *s, int ns, const char *name) { for (int q = 0; q 
 
 /* Where each field of an item is in its entry: no two in the same place. a: the attribute's name, our own copy (the entry's goes
  * away with the attribute); "": only in our note, with nothing in it. way: one of the two above, or NULL. s: its String, only until
- * the entry changes. */
-typedef struct { char *a; const char *way; XNode *s; } Src;
+ * the entry changes. twice: the name it had, when it wasn't the only one with it (own_names). */
+typedef struct { char *a, *twice; const char *way; XNode *s; } Src;
 typedef struct { Src *v; int n; } Srcs;
-static void srcs_free(Srcs *src) { for (int i = 0; i < src->n; i++) sm_free(src->v[i].a); sm_free(src->v); src->v = NULL; src->n = 0; }
+static void srcs_free(Srcs *src) { for (int i = 0; i < src->n; i++) { sm_free(src->v[i].a); sm_free(src->v[i].twice); } sm_free(src->v); src->v = NULL; src->n = 0; }
 
 /* the strings of an entry as fields: first the ones LordOS_Item names, in its order, then the rest. src (or NULL): where each is */
 static int read_fields(const XNode *en, const Vj *it, VEntry *e, int *passkey, Srcs *src) {
@@ -328,18 +329,17 @@ static int read_fields(const XNode *en, const Vj *it, VEntry *e, int *passkey, S
 
 /* Each field's attribute with a name that only it has, so that from here on a name says which one it is: "Key", "Key 2". What a
  * program does with a repeated one is its own business (some don't open the file); this way none of them is lost. */
+static XNode *str_node(const XNode *en, const char *name) { for (int i = 0; i < en->nkids; i++) if (is(en->kids[i], "String") && !strcmp(xml_text(xml_child(en->kids[i], "Key")), name)) return en->kids[i]; return NULL; }
 static int own_names(XNode *en, Srcs *src) {
     for (int i = 0; i < src->n; i++) {
         Src *o = &src->v[i];
-        XNode *first = NULL;
-        for (int k = 0; o->s && k < en->nkids && !first; k++) if (is(en->kids[k], "String") && !strcmp(xml_text(xml_child(en->kids[k], "Key")), o->a)) first = en->kids[k];
-        if (!o->s || first == o->s) { o->s = NULL; continue; }
+        if (!o->s || str_node(en, o->a) == o->s) { o->s = NULL; continue; }
         size_t len = strlen(o->a) + 24;
         char *c = sm_alloc(len);
         if (!c) return -1;
         int url = !strncmp(o->a, "KP2A_URL", 8), n = url ? 1 : 2;
         do snprintf(c, len, url ? "KP2A_URL_%d" : reserved(o->a) ? "%2$s (%1$d)" : "%2$s %1$d", n++, o->a); while (kdbxw_str(en, c, NULL));
-        sm_free(o->a);
+        o->twice = o->a;
         o->a = c;
         if (kdbxw_child_set(o->s, "Key", c)) return -1;
         o->s = NULL;
@@ -925,6 +925,14 @@ static int change_fields(KdbxDoc *d, XNode *en, const VEntry *e, VjB *item) {
         if (keep && !(name[i] = sm_strdup(s))) bad = 1;
         if (!keep && s[0]) { src_del(en, o); o->way = NULL; }         /* a code given a name of its own: an attribute like any other */
         if (keep && o->way) fam = family_of(o->way);
+    }
+    /* one that had the name of another has it back, when that one is gone. (Not the code's: it would be taken for the code) */
+    for (int i = 0; i < nf && !bad; i++) {
+        const char *w = name[i] ? src.v[from[i]].twice : NULL;
+        XNode *one = w && !of_code(w) && !kdbxw_str(en, w, NULL) && (!strcmp(f[i].k, "url") || !strcmp(t.a[i], w) || !taken(&t, nf, w)) ? str_node(en, name[i]) : NULL;
+        if (!one) continue;
+        sm_free(name[i]);
+        bad = !(name[i] = sm_strdup(w)) || kdbxw_child_set(one, "Key", w);
     }
     for (int i = 0; i < nf && !bad; i++) {
         if (!name[i] && !(name[i] = free_name(en, name, nf, fam, t.a[i], !strcmp(f[i].k, "url")))) bad = 1;

@@ -388,6 +388,7 @@ static void test_shared(void) {
         ok(how == GONE || how == ALL_GONE || (title && !which && how != OTHER) || no_repeats(e, "String"), "each its own name");
         ok(xml_child(e, "History") || (title && !which && (how == GONE || how == LABEL || how == VALUE)), "as it was, in its past");
         if (xml_child(e, "History")) for (int i = 0; i < 3; i++) ok(values(xml_child(e, "History")->kids[0], "String", vals[i]) == 1, "all of it");
+        if (how == GONE && !which && !title && strncmp(names[n], "T", 1)) ok(values(e, "String", vals[1]) == 1 && eq(kdbxw_str(e, names[n], NULL), vals[1]), "the next one has the name");
         ok(!kmap_load(&v, &d), "load again");
         ok(v.n == 1 && v.e[0]->nf == x->nf, "as many fields");
         for (int i = 0; i < x->nf && i < v.e[0]->nf; i++) ok(eq(v.e[0]->f[i].v, x->f[i].v) || eq(x->f[i].t, "totp"), "and the same");
@@ -465,6 +466,10 @@ static void test_shared_more(void) {
             kmap_set_bin(&x->att[3], x->id, (const uint8_t *)"c", 1, kmap_bin(&x->att[3]));
         }
         ok(!kmap_store(&d, &m, NOW + 5) && !kmap_load(&v, &d) && v.e[0]->natt == x->natt, "store");
+        XNode *h = xml_child(e, "History");
+        int had = 0;
+        for (int k = 0; h && k < h->kids[0]->nkids; k++) had += eq(h->kids[0]->kids[k]->name, "Binary");
+        ok(had == 3, "and the ones there were, in its past");
         for (int i = 0; i < x->natt && i < v.e[0]->natt; i++) { size_t l = 0; void *dr; const uint8_t *p = get(&d, &v.e[0]->att[i], &l, &dr); ok(p && l == 1 && *p == (which == 3 ? "abbc" : which ? "ab" : "bb")[i], "the ones that stay"); }
         vm_free(&m); vm_free(&v);
         kdbxw_free(&d);
