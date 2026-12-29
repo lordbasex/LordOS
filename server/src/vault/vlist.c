@@ -164,6 +164,14 @@ int vlist_settle(VList *l, const VPlaceIs *now, const VPlaceIs *old, const char 
     int gone = !now->path[0] && p->path[0] && !def_there;    /* no record at all, and no .lvault of always: the record was lost */
     if (!gone && same(p, now)) { take(p, now); return VLS_RIGHT; }
     if (gone) return VLS_BACK;
+    int theirs = 0, in = -1;                                 /* the one of the others with that identity, and the one with that file */
+    for (int i = 1; now->path[0] && i < l->n; i++) { if (now->vault[0] && !strcmp(l->v[i].vault, now->vault)) theirs = i; if (!strcmp(l->v[i].path, now->path)) in = i; }
+    /* its own file, with an identity that nobody has: another computer gave it one, or the list wasn't written when it got it */
+    if (now->path[0] && !strcmp(p->path, now->path)) in = 0;
+    if (!in && !theirs) { take(p, now); return VLS_RIGHT; }
+    /* the file of one of the list, and the identity of another, or of nobody: never two with one file (that isn't a list, whole()). Who it is, is
+     * looked at when it is opened (vplace.c whose_ok) */
+    if (in >= 0 && in != theirs) { *other = in ? in : theirs; return VLS_BACK; }
     /* converted by the version of before: what "place" keeps as the old one is the principal the list knows */
     if (old->path[0]) {
         VPlaceIs o = *old;

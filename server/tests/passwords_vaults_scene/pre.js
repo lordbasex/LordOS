@@ -40,6 +40,8 @@
     if (op === 'unlock' || op === 'create') { v.open = true; if (V.fresh === no) V.fresh = -1; event({ ev: 'unlocked', v: 'main' }, no); V.changed(); return op === 'create' ? { ok: true, recovery: 'ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH' } : { ok: true }; }
     if (op === 'vault-look') { v.look = { title: q.title, color: q.color, icon: q.icon }; return { ok: true }; }
     if (op === 'lock') { V.lock(v); return { ok: true }; }
+    if (op === 'move-give' && V.refs && !q.refs) { V.given = null; return { ok: false, error: 'refs', ...V.refs }; }
+    if (op === 'move-take' && !V.given) return { ok: false, error: 'pipe' };
     if (op === 'move-give') { V.given = { no, items: v.items.filter((e) => q.ids.includes(e.id)) }; return { ok: true, count: V.given.items.length }; }
     if (op === 'move-take' && V.part && !q.part) return { error: 'part', what: V.part };
     if (op === 'move-take') { const got = V.given.items.map((e) => ({ ...e, id: `f${e.id.slice(1)}` })); v.items.push(...got); return { ok: true, saved: !V.waits, items: got.map((e, i) => ({ from: V.given.items[i].id, id: e.id, sum: 'a'.repeat(32) })) }; }

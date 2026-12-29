@@ -344,6 +344,8 @@ static int list_write(void) {
     unlink(t);
     int fd = n > 0 ? open(t, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600) : -1;
     int bad = fd < 0 || write_all(fd, b, (size_t)n) || fsync(fd);
+    static VList back;
+    bad = bad || vlist_parse(&back, b, (size_t)n);           /* one that the next start wouldn't take is said now: the one there is goes on being it */
     if (fd >= 0) close(fd);
     free(b);
     STEP("list-written");
@@ -1100,8 +1102,11 @@ static int dup_cloexec(int fd) { return fd < 0 ? -1 : fcntl(fd, F_DUPFD_CLOEXEC,
  * "Open Another…" with one vault leaves v-<identity>/ beside the principal's, with changes that may be waiting. Once that vault is
  * one of the list it goes to others/<no>/: in one rename; and if there is one there already (it was in the list, and an earlier
  * version opened it), file by file: what waits and the copies take names nobody has, the lists of what was taken away are put
- * together, and of the rest the one from here, which is later, stays. Doing it twice is the same as once. */
-static int bring_file(int from, int to, const char *n) {
+ * together, and of the rest the one from here, which is later, stays. Doing it twice is the same as once.
+ * And from others/<m>/, when no vault of the list has that number: it was in the list, and the list was lost or is an old one, or the
+ * person didn't finish adding it. All the ones there are, each joined to the others; of the rest, the later one by its date. */
+enum { OF_MAIN, OF_OLD, OF_KEPT };
+static int bring_file(int from, int to, const char *n, int of) {
     char t[300];
     struct stat st;
     if (!strcmp(n, "forget") || !strcmp(n, "mail")) {        /* both, one after the other */
@@ -1127,14 +1132,29 @@ static int bring_file(int from, int to, const char *n) {
         for (int i = 1; i < 1000 && syscall(SYS_renameat2, from, n, to, t, RENAME_NOREPLACE); i++) { if (errno != EEXIST) return -1; snprintf(t, sizeof t, "pending-%d.kdbx", i); }
         return !fstatat(from, n, &st, AT_SYMLINK_NOFOLLOW) ? -1 : 0;
     }
-    return renameat(from, n, to, n);                         /* a kept copy's name says when it was: the same name is the same one */
+    if (of == OF_KEPT) {                                     /* its name says when it was: the same name is the same one, or the next moment that is free */
+        char *rest = NULL;
+        long long ms = strtoll(strncmp(n, "later-", 6) ? n : n + 6, &rest, 10);
+        snprintf(t, sizeof t, "%.255s", n);
+        for (int i = 1; i < 1000 && syscall(SYS_renameat2, from, n, to, t, RENAME_NOREPLACE); i++) {
+            if (errno != EEXIST) return -1;
+            int f = open_file(from, n), same = f >= 0 && same_file(open_file(to, t), f);
+            if (f >= 0) close(f);
+            if (same) return unlinkat(from, n, 0);
+            snprintf(t, sizeof t, "%s%013lld%.200s", n[0] == 'l' ? "later-" : "", ms + i, rest ? rest : "");
+        }
+        return !fstatat(from, n, &st, AT_SYMLINK_NOFOLLOW) ? -1 : 0;
+    }
+    struct stat a;
+    if (of == OF_OLD && !fstatat(to, n, &a, AT_SYMLINK_NOFOLLOW) && !fstatat(from, n, &st, AT_SYMLINK_NOFOLLOW) &&
+        (a.st_mtim.tv_sec != st.st_mtim.tv_sec ? a.st_mtim.tv_sec > st.st_mtim.tv_sec : a.st_mtim.tv_nsec >= st.st_mtim.tv_nsec)) return unlinkat(from, n, 0);
+    return renameat(from, n, to, n);
 }
-static int bring(const char *id) {
+static int bring_from(int from, const char *id, int of) {    /* from is closed */
     char n[36];
     struct stat st;
-    if (!V->no || !vault_ok(id)) return 0;
     own_name(id, n);
-    int from = base_open(), to = vault_dir(V->no, 1), bad = from < 0 || to < 0;
+    int to = vault_dir(V->no, 1), bad = from < 0 || to < 0;
     if (bad) goto out;
     if (fstatat(from, n, &st, AT_SYMLINK_NOFOLLOW)) { bad = errno != ENOENT; goto out; }
     if (!S_ISDIR(st.st_mode)) { bad = 1; goto out; }
@@ -1148,7 +1168,7 @@ static int bring(const char *id) {
         if (!d) { close(f); if (t >= 0) close(t); if (up >= 0) close(up); bad = 1; continue; }
         for (struct dirent *e; !bad && (e = readdir(d));) {
             if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || (k && !strcmp(e->d_name, "kept"))) continue;
-            bad = bring_file(f, t, e->d_name) != 0;
+            bad = bring_file(f, t, e->d_name, k ? of : OF_KEPT) != 0;
             STEP("brought-one");
         }
         fsync(t);
@@ -1162,9 +1182,39 @@ out:
     if (to >= 0) close(to);
     return bad ? -1 : 0;
 }
+static Vp *vp_of(unsigned no);
+/* with lmu held: from every place where there may be something of it, to this vault's folder */
+static int bring(const char *id) {
+    char n[36], p[60];
+    struct stat st;
+    int bad = 0;
+    if (!vault_ok(id)) return 0;
+    own_name(id, n);
+    for (unsigned last = 1000000000, m; last; last = m) {    /* the last number first: what it had there is the latest */
+        int o = down(base_open(), "others", 0);
+        DIR *d = o >= 0 ? fdopendir(o) : NULL;
+        m = 0;
+        if (!d) { if (o >= 0) close(o); break; }
+        for (struct dirent *e; (e = readdir(d));) {
+            char *end;
+            unsigned long k = strtoul(e->d_name, &end, 10);
+            if (e->d_name[0] < '1' || e->d_name[0] > '9' || *end || k >= last || k <= m || k == V->no || vlist_find(&list, (unsigned)k) || vp_of((unsigned)k)) continue;
+            snprintf(p, sizeof p, "%lu/%s", k, n);
+            if (!fstatat(dirfd(d), p, &st, AT_SYMLINK_NOFOLLOW)) m = (unsigned)k;
+        }
+        if (m) {
+            bad |= bring_from(vault_dir(m, 0), id, OF_OLD) != 0;
+            snprintf(p, sizeof p, "%u", m);
+            unlinkat(dirfd(d), p, AT_REMOVEDIR);             /* if there is nothing else in it */
+        }
+        closedir(d);
+    }
+    if (V->no) bad |= bring_from(base_open(), id, OF_MAIN) != 0;
+    return bad ? -1 : 0;
+}
 
-/* {"op":"who","vault":…,"in":…,"root":…}: another vault than the principal, just decrypted: before lord-vault looks for anything kept
- * of it. "copy": it is one of the list already (section 7), and it isn't opened as another */
+/* {"op":"who","vault":…,"in":…,"root":…}: another vault than the principal, or one that is opened in its place, just decrypted: before lord-vault
+ * looks for anything kept of it. "copy": it is one of the list already (section 7), and it isn't opened as another */
 static void op_who(const JDoc *d, char *rep, size_t rn) {
     const char *id = str(d, "vault"), *rh = str(d, "root");
     const JVal *in = json_get(d->root, "in");
@@ -1172,10 +1222,10 @@ static void op_who(const JDoc *d, char *rep, size_t rn) {
     int id_in = in && in->type == J_BOOL && in->num != 0;
     if (!vault_ok(id) || strlen(rh) != 32 || hex_decode(rh, root, 16)) { answer(rep, rn, "bad-request"); return; }
     pthread_mutex_lock(&lmu);
-    int n = listed(NULL, id, id_in, root, V->no);
+    int n = V->no || list.n > 1 ? listed(NULL, id, id_in, root, V->no) : -1, bad = n < 0 && bring(id);
     pthread_mutex_unlock(&lmu);
     V->same = n;
-    answer(rep, rn, n >= 0 ? "copy" : bring(id) ? "io" : NULL);
+    answer(rep, rn, n >= 0 ? "copy" : bad ? "io" : NULL);
 }
 
 /* is something kept under that identity in a folder that isn't this vault's: the principal's, or another's, listed or not */
@@ -1845,8 +1895,31 @@ static void versions_gone(int others, unsigned no, const char *vault) {
     if (!theirs) folder_gone(others, n, 2);
 }
 
-/* Out of the list; its file stays where it is. versions: what is kept of it here goes too. Its lord-vault has ended already
- * (vclient.c). "waiting": it has changes that aren't in the file */
+/* is there anything of a vault's in that folder that isn't made again when it is opened: what waits to be saved, a version, what was taken away, its keys? What
+ * can't be looked at counts */
+static int holds(int others, unsigned no) {
+    char n[16];
+    snprintf(n, sizeof n, "%u", no);
+    int fd = down(dup_cloexec(others), n, 0), r = fd < 0 && errno != ENOENT;
+    DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
+    if (fd >= 0 && !d) { close(fd); return 1; }
+    for (struct dirent *e; d && !r && (e = readdir(d));) {
+        if (strncmp(e->d_name, "v-", 2)) continue;
+        for (int k = 0; k < 2 && !r; k++) {
+            int f = down(dup_cloexec(dirfd(d)), e->d_name, 0);
+            if (k) f = down(f, "kept", 0);
+            DIR *in = f >= 0 ? fdopendir(f) : NULL;
+            if (!in) { r = f >= 0 || errno != ENOENT; if (f >= 0) close(f); continue; }
+            for (struct dirent *x; !r && (x = readdir(in));) { const char *f = x->d_name; r = k ? f[0] != '.' : !strncmp(f, "pending", 7) || !strncmp(f, "known", 5) || !strcmp(f, "forget") || !strcmp(f, "mail"); }
+            closedir(in);
+        }
+    }
+    if (d) closedir(d);
+    return r;
+}
+
+/* Out of the list; its file stays where it is. versions: what is kept of it here goes too, but not without its file at hand ("no-file"): it may be
+ * all there is of it. Its lord-vault has ended already (vclient.c). "waiting": it has changes that aren't in the file */
 const char *vplace_remove(unsigned no, int versions) {
     char p[36];
     if (!no || !ready) return "main";
@@ -1861,10 +1934,15 @@ const char *vplace_remove(unsigned no, int versions) {
         own_name(it->vault, p);
         int fd = down(vault_dir(no, 0), p, 0);
         DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
-        if (fd >= 0 && !d) close(fd);
+        if (!d) { bad = fd >= 0 || (errno != ENOENT && errno != ENOTDIR && errno != ELOOP); if (fd >= 0) close(fd); }
         for (struct dirent *e; d && (e = readdir(d));) bad |= !strncmp(e->d_name, "pending", 7);
         if (d) closedir(d);
         if (bad) { pthread_mutex_unlock(&lmu); return "waiting"; }
+    }
+    if (it && versions) {
+        static Where w;
+        where_item(&w, it);
+        if (strcmp(state_of(&w), "ok") || begins(w.path)) { pthread_mutex_unlock(&lmu); return "no-file"; }
     }
     if (it) {
         static VList was;
@@ -1875,7 +1953,7 @@ const char *vplace_remove(unsigned no, int versions) {
     }
     int o = down(base_open(), "others", 0);
     snprintf(p, sizeof p, "%u", no);
-    if (o >= 0 && fresh) folder_gone(o, p, 2);               /* made for it when it was begun (vplace_new) */
+    if (o >= 0 && fresh) { if (!holds(o, no)) folder_gone(o, p, 2); }      /* made for it when it was begun (vplace_new). What came along with it stays, for when it is opened (bring) */
     else if (o >= 0 && versions) versions_gone(o, no, whose);
     else if (o >= 0) unlinkat(o, p, AT_REMOVEDIR);           /* nothing in it: nothing to keep */
     if (o >= 0) close(o);

@@ -265,7 +265,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **With one vault nothing changes**: the menu item is all there is to see, nothing new is written, and its file isn't touched.
     Going back to 0.8.10.5 and coming again was tried with that version's own programs, with `.kdbx` and `.lvault` vaults.
   - **Adding a file changes nothing in it.** One loose in the home folder can be moved, as it is, to the vaults' folder. The same file
-    twice opens the one listed. *Remove from the List…* never deletes the file.
+    twice opens the one listed. *Remove from the List…* never deletes the file. The earlier versions that LordOS keeps can be removed too, but only with the
+    file within reach: without it they may be the last copies. A vault that is added again finds the changes and versions that were kept of it.
   - **Inside**, each open vault is a `lord-vault` process of its own that can't reach another's folder, the session keyring or the bus.
     Hands, Alma and other apps get nothing, not even a name.
   - **Each vault's settings.** *Settings of the Vaults…*, in the pop-up over the search, has the name, colour and icon of each, and a button for its own settings
@@ -281,9 +282,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     one-time codes and passkeys go with it. It is deleted from the first only after the other has saved it and read it back. If
     something cuts it halfway it may be in both, never in none, and Passwords says so. It also says when the other vault asks for less.
     A vault in LordOS's earlier format can't hold a passkey, an icon or another program's data: Passwords says which before moving
-    anything, and offers a copy without them.
+    anything, and offers a copy without them. If other items take a field from the one that goes (`{REF:…}`, which other programs write), it says which before
+    moving it.
   - **A file that is a copy of a vault in the list** is recognised when adding it, and Passwords offers to join it instead.
   - A real security key in two vaults hasn't been tried.
+- **A `.kdbx` with two entries that share an identifier** (another program's mistake) shows both in Passwords, and each one is changed, moved or deleted by itself.
 - **A double click on a `.kdbx` opens it in Passwords.** From Files, the desktop, a search, *Open With* or a Linux program. If that vault is
   in the list, it comes to the front. If not, Passwords asks whether to add it, with a name (the file's, to begin with), where it is,
   and that adding it changes nothing in it. It is added only when its own password or key opens it. An empty or damaged file, one in the older

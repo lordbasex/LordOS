@@ -448,9 +448,10 @@ export function RemoveVault({ no, onClose }) {
   const [v] = useState(() => vaultOf(no, st) || {});
   const [versions, setVersions] = useState(false);
   const [err, setErr] = useState('');
+  const far = away(v);                                      // what LordOS keeps of it may be all there is: removing that isn't offered
   const go = () => {
     setErr('');
-    try { vaultCall('remove', no, versions); } catch (e) { setErr(e.code === 'vaults-waiting' ? V('removeWaiting') : errorText(e.code)); if (app.get().cur === no) goTo(no, true).catch(() => {}); return; }
+    try { vaultCall('remove', no, versions); } catch (e) { setErr(errorText(e.code)); if (app.get().cur === no) goTo(no, true).catch(() => {}); return; }
     const l = loadVaults();
     onClose();
     if (app.get().cur === no) { goTo(0).catch(() => {}); if (l.length > 1) choose(); }
@@ -461,7 +462,7 @@ export function RemoveVault({ no, onClose }) {
       <Group><RowLine icon="drive" label={v.file} hint={v.folder} /></Group>
       <Hint>{V('removeAgain')}</Hint>
       <Hint>{V('removeOpen')}</Hint>
-      <Check on={versions} onChange={setVersions} label={V('removeVersions')} />
+      {far ? <Hint>{V('removeNoFile')}</Hint> : <Check on={versions} onChange={setVersions} label={V('removeVersions')} />}
       {err ? <Text style={{ fontSize: 12, color: RED, lineHeight: 17 }}>{err}</Text> : null}
     </Sheet>
   );

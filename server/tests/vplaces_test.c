@@ -147,6 +147,7 @@ static void test_look(void) {
     ok(p && q && atoll(p + 7) > atoll(q + 7), "and which was used last");
 }
 
+#define KEPT_T "/v-" B "/kept/0000000000001-T.kdbx"
 static void test_remove(void) {
     one();
     add("Work/T.kdbx", B);
@@ -158,15 +159,14 @@ static void test_remove(void) {
     put(VD "/others/1/v-" B "/kept/0000000000001-T.kdbx", "x", 1);
     ok(!vplace_remove(1, 0) && vplace_count() == 1 && !there(VD "/vaults") && !there(VD "/vaults.old") && !strcmp(get("Work/T.kdbx"), body("work")) && !fsops_vault(P("Work/T.kdbx")), "out: its file is as it was, and nobody's any more");
     ok(there(VD "/others/1/v-" B "/kept/0000000000001-T.kdbx"), "its versions stay");
-    ok(add("Work/T.kdbx", B) == 2, "and its number isn't given to another");
-    ok(!vplace_remove(2, 1) && !there(VD "/others/2"), "or go, when the person says so");
+    ok(add("Work/U.kdbx", C) == 2 && there(VD "/others/1" KEPT_T), "and its number isn't given to another");
+    ok(add("Work/T.kdbx", B) == 3 && there(VD "/others/3" KEPT_T) && !there(VD "/others/1"), "but it finds them if it is added again");
+    ok(!vplace_remove(2, 1) && !vplace_remove(3, 1) && !there(VD "/others/2") && !there(VD "/others/3"), "or go, when the person says so");
     again();
     ok(vplace_count() == 1, "one again");
-    ok(add("Work/T.kdbx", B) == 2, "the folder of the first is still there");
 }
 
 /* ---- a list that isn't the last one: nobody gets the folder of another, and nothing of another is removed ---- */
-#define KEPT_T "/v-" B "/kept/0000000000001-T.kdbx"
 static void copies(unsigned no, const char *id, const char *what) {
     char d[200];
     snprintf(d, sizeof d, VD "/others/%u", no); mkdir(P(d), 0700);
@@ -318,6 +318,118 @@ static void test_back(void) {
     ok(n == 1 && !there(VD "/v-" B) && !strcmp(get(VD "/others/1/v-" B "/pending.kdbx"), "from before") && there(VD "/v-" A "/pending.kdbx"), "what was left waiting of it comes along");
 }
 
+/* What is kept of a vault, and what waits to be saved, may be nowhere else (the review of 2026-12-29) */
+static int count_(const char *cmd) {                         /* cmd has one %s: our folder */
+    char q[2 * PATH_MAX + 200];
+    int n = -1;
+    snprintf(q, sizeof q, cmd, P(VD));
+    FILE *f = popen(q, "r");
+    if (f) { if (fscanf(f, "%d", &n) != 1) n = -1; pclose(f); }
+    return n;
+}
+static int waits_(const char *text) { char c[300]; snprintf(c, sizeof c, "find '%%s' -name 'pending*' -exec grep -lx '%s' {} + 2>/dev/null | wc -l", text); return count_(c); }
+static void before_(const char *dir, const char *id, const char *waits, const char *kept) {      /* what "Open Another…" left of it with one vault, or a vault that was in the list */
+    char d[200];
+    mkdir(P(VD "/others"), 0700);
+    mkdir(P(dir), 0700);
+    snprintf(d, sizeof d, "%s/v-%s", dir, id); mkdir(P(d), 0700);
+    if (waits) { snprintf(d, sizeof d, "%s/v-%s/pending.kdbx", dir, id); put(d, waits, strlen(waits)); }
+    snprintf(d, sizeof d, "%s/v-%s/kept", dir, id); mkdir(P(d), 0700);
+    snprintf(d, sizeof d, "%s/v-%s/kept/%s", dir, id, kept); put(d, kept, strlen(kept));
+}
+static void test_last_copies(void) {
+    char d[300];
+    /* 1: it was being added, and the person left: what came along with it isn't deleted */
+    for (int how = 0; how < 3; how++) {
+        one();
+        before_(VD, B, how == 1 ? NULL : "passwords of today", "0000000000003-T.kdbx");
+        int n = vplace_new("Trabajo", "#0a84ff", "briefcase");
+        vplace_test_as((unsigned)n);
+        ok(n == 1 && good(who(B, 1, "00112233445566778899aabbccddeeff")), "who it is");
+        if (how == 2) { mkdir(P(VD "/vaults.tmp"), 0700); ok(err(use(cand("Work/T.kdbx"), B), "io"), "the list can't be written"); }
+        vplace_test_as(0);
+        ok(!vplace_remove((unsigned)n, 1), "left");
+        ok(waits_("passwords of today") == (how != 1), "what waited is there");
+        ok(count_("find '%s' -name '0000000000003-T.kdbx' | wc -l") == 1, "and its versions");
+        if (how == 2) rmdir(P(VD "/vaults.tmp"));
+        int m = add("Work/T.kdbx", B);
+        snprintf(d, sizeof d, VD "/others/%d/v-" B "/pending.kdbx", m);
+        ok(m > 0 && (how == 1 || !strcmp(get(d), "passwords of today")), "added after all, it has them");
+        if (how == 1) {                                      /* no version, but what was taken away of it */
+            one();
+            mkdir(P(VD "/v-" B), 0700); put(VD "/v-" B "/forget", "0123456789abcdef", 16);
+            n = vplace_new("Trabajo", "#0a84ff", "briefcase");
+            vplace_test_as((unsigned)n); who(B, 1, "00112233445566778899aabbccddeeff"); vplace_test_as(0);
+            ok(!vplace_remove((unsigned)n, 1) && count_("find '%s' -name forget | wc -l") == 1, "the list of what was taken away stays too");
+        }
+        /* a new one with nothing of anybody's leaves nothing */
+        n = vplace_new("Otra", "#0a84ff", "briefcase");
+        snprintf(d, sizeof d, VD "/others/%d", n);
+        ok(n > 0 && there(d) && !vplace_remove((unsigned)n, 1) && !there(d), "nothing in it: nothing stays");
+    }
+    /* 2: a vault that is added again finds what waits in the folder it had, or in each of the ones it had */
+    one();
+    add("Work/T.kdbx", B);
+    before_(VD "/others/1", B, "passwords of today", "0000000000003-T.kdbx");
+    unlink(P(VD "/vaults")); unlink(P(VD "/vaults.old"));
+    again();
+    int n = add("Work/T.kdbx", B);
+    snprintf(d, sizeof d, VD "/others/%d/v-" B "/pending.kdbx", n);
+    ok(n > 0 && !strcmp(get(d), "passwords of today") && waits_("passwords of today") == 1, "the list was lost: what waited is with the vault again");
+    snprintf(d, sizeof d, VD "/others/%d/v-" B "/kept/0000000000003-T.kdbx", n);
+    ok(there(d) && (n == 1 || !there(VD "/others/1")), "and its versions, and the folder it had isn't there any more");
+    one();
+    add("Work/U.kdbx", C);
+    before_(VD "/others/4", B, "one", "0000000000003-T.kdbx");
+    before_(VD "/others/7", B, "two", "0000000000004-T.kdbx");
+    before_(VD "/others/9", B, "three", "0000000000003-T.kdbx");
+    put(VD "/others/9/v-" B "/kept/0000000000003-T.kdbx", "another with that name", 22);
+    before_(VD "/others/9", ROOT("1d"), "of somebody else", "0000000000003-W.kdbx");
+    before_(VD, B, "four", "0000000000005-T.kdbx");
+    put(VD "/others/4/v-" B "/forget", "fedcba9876543210", 16); put(VD "/others/7/v-" B "/forget", "0123456789abcdef", 16);
+    n = add("Work/T.kdbx", B);
+    static const char *const each[] = { "one", "two", "three", "four", NULL };
+    for (int i = 0; each[i]; i++) {
+        int in = 0;
+        for (int k = 0; k < 5; k++) { if (k) snprintf(d, sizeof d, VD "/others/%d/v-" B "/pending-%d.kdbx", n, k); else snprintf(d, sizeof d, VD "/others/%d/v-" B "/pending.kdbx", n); in += !strcmp(get(d), each[i]); }
+        ok(n > 0 && in == 1 && waits_(each[i]) == 1, each[i]);
+    }
+    snprintf(d, sizeof d, "ls '%%s/others/%d/v-" B "/kept' | wc -l", n);
+    ok(count_(d) == 4, "the versions of all of them: two with one name and other bytes are two");
+    snprintf(d, sizeof d, VD "/others/%d/v-" B "/forget", n);
+    ok(strlen(get(d)) == 32, "and what was taken away in each");
+    ok(!there(VD "/others/4") && !there(VD "/others/7") && !there(VD "/others/9/v-" B) && !strcmp(get(VD "/others/9/v-" ROOT("1d") "/pending.kdbx"), "of somebody else"), "nobody else's is touched");
+    ok(!there(VD "/others/1/v-" B), "nor put in another's folder");
+    /* the same, found at the start: it is in the list, and an old folder of its is there too */
+    one();
+    add("Work/T.kdbx", B);
+    before_(VD "/others/1", B, "here", "0000000000003-T.kdbx");
+    before_(VD "/others/5", B, "there", "0000000000004-T.kdbx");
+    again();
+    ok(no_of(B) == 1 && !strcmp(get(VD "/others/1/v-" B "/pending.kdbx"), "here") && !strcmp(get(VD "/others/1/v-" B "/pending-1.kdbx"), "there") && !there(VD "/others/5"), "at the start too");
+    /* 3: the principal's file has another identity, and "place" knows it: it isn't a second vault */
+    one();
+    add("Work/T.kdbx", B);
+    before_(VD, C, "of the principal", "0000000000003-P.kdbx");
+    place("Docs/P.kdbx", C);
+    for (int i = 0; i < 3; i++) {
+        again();
+        ok(vplace_count() == 2 && no_of(B) == 1 && !strcmp(get(VD "/v-" C "/pending.kdbx"), "of the principal") && strstr(get(VD "/vaults"), "id " C), "it is the principal, with what waits of it");
+    }
+    /* 5: with its file out of reach, what is kept here may be all there is of it */
+    static const char *const gone[] = { "deleted", "empty", "another thing in its place", "its folder can't be looked at", NULL };
+    for (int i = 0; gone[i]; i++) {
+        one();
+        add("Work/T.kdbx", B);
+        before_(VD "/others/1", B, NULL, "0000000000003-T.kdbx");
+        if (!i) unlink(P("Work/T.kdbx")); else if (i < 3) put("Work/T.kdbx", "a letter, longer than a header", i == 1 ? 0 : 30); else chmod(P("Work"), 0);
+        const char *w = vplace_remove(1, 1);
+        chmod(P("Work"), 0700);
+        ok(w && !strcmp(w, "no-file") && vplace_count() == 2 && there(VD "/others/1/v-" B "/kept/0000000000003-T.kdbx"), gone[i]);
+        ok((!w || !vplace_remove(1, 0)) && vplace_count() == 1 && there(VD "/others/1/v-" B "/kept/0000000000003-T.kdbx"), "without the versions, it goes");
+    }
+}
+
 static void test_bad(void) {
     one();
     add("Work/T.kdbx", B);
@@ -337,14 +449,15 @@ static void test_bad(void) {
 static int left;
 static void step(const char *w) { (void)w; if (!--left) _exit(9); }
 static void test_kills(void) {
-    static const char *const names[] = { "add", "add, with what was left of it", "remove", "come back from an earlier version", "the same, into a folder with things" };
-    for (int kind = 0; kind < 5; kind++) {
+    static const char *const names[] = { "add", "add, with what was left of it", "remove", "come back from an earlier version", "the same, into a folder with things", "add, with what was left of it in three places" };
+    for (int kind = 0; kind < 6; kind++) {
         int steps = 0, bad = 0;
         for (int k = 1; k < 200; k++) {
             one();
             if (kind == 1) { mkdir(P(VD "/v-" B), 0700); put(VD "/v-" B "/pending.kdbx", "waits", 5); }
-            if (kind >= 2) add("Work/T.kdbx", B);
-            if (kind >= 3) went_back("Work/T.kdbx", B, "waits");
+            if (kind >= 2 && kind < 5) add("Work/T.kdbx", B);
+            if (kind == 5) { before_(VD "/others/3", B, "waits", "0000000000003-T.kdbx"); before_(VD "/others/6", B, "waits too", "0000000000004-T.kdbx"); before_(VD, B, "and this", "0000000000003-T.kdbx"); }
+            if (kind == 3 || kind == 4) went_back("Work/T.kdbx", B, "waits");
             if (kind == 4) put(VD "/others/1/v-" B "/pending.kdbx", "waits too", 9);
             if (kind == 3) { char c[2 * PATH_MAX]; snprintf(c, sizeof c, "rm -r '%s'", P(VD "/others/1/v-" B)); if (system(c)) { /* */ } }
             fflush(stdout);
@@ -352,7 +465,7 @@ static void test_kills(void) {
             if (!p) {
                 left = k;
                 vplace_step = step;
-                if (kind < 2) add("Work/T.kdbx", B);
+                if (kind < 2 || kind == 5) add("Work/T.kdbx", B);
                 else if (kind == 2) vplace_remove(1, 1);
                 else { vplace_test_again(); vplace_init(home, "tester", note); }
                 _exit(0);
@@ -363,7 +476,7 @@ static void test_kills(void) {
             if (killed) steps++;
             again();
             int c = vplace_count();
-            int fine = strstr(get(VD "/place"), "/Docs/P.kdbx") && !strcmp(get("Docs/P.kdbx"), body("personal")) && !strcmp(get("Work/T.kdbx"), body("work")) && (c == 2 || (c == 1 && kind < 3));
+            int fine = strstr(get(VD "/place"), "/Docs/P.kdbx") && !strcmp(get("Docs/P.kdbx"), body("personal")) && !strcmp(get("Work/T.kdbx"), body("work")) && (c == 2 || (c == 1 && (kind < 3 || kind == 5)));
             if (fine && c == 1) fine = add("Work/T.kdbx", B) > 0;         /* it can be added, still */
             if (kind == 1 || kind >= 3) {
                 char q[2 * PATH_MAX + 80];
@@ -371,7 +484,7 @@ static void test_kills(void) {
                 snprintf(q, sizeof q, "find '%s' -name 'pending*' | wc -l", P(VD));
                 FILE *f = popen(q, "r");
                 if (f) { if (fscanf(f, "%d", &n) != 1) n = -1; pclose(f); }
-                fine = fine && n == (kind == 4 ? 2 : 1) && !there(VD "/v-" B);
+                fine = fine && n == (kind == 5 ? 3 : kind == 4 ? 2 : 1) && !there(VD "/v-" B);
             }
             if (!fine) { bad++; printf("  %s: killed at step %d: %d vaults, %s\n", names[kind], k, c, get(VD "/place")); }
             if (!killed) break;
@@ -720,6 +833,7 @@ int main(void) {
     test_remove();
     test_folders();
     test_back();
+    test_last_copies();
     test_bad();
     test_kills();
     test_protected();

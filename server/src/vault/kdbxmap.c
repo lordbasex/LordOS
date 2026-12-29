@@ -2710,6 +2710,95 @@ char *kmap_past(const KdbxDoc *d, const uint8_t id[16], const uint8_t other[16])
     return b.p;
 }
 
+static int uuid_set(XNode *en, const char *t) {
+    if (kdbxw_child_set(en, "UUID", t)) return -1;
+    XNode *h = xml_child(en, "History");
+    for (int i = 0; h && i < h->nkids; i++) if (is(h->kids[i], "Entry") && kdbxw_child_set(h->kids[i], "UUID", t)) return -1;
+    return 0;
+}
+
+/* ---- two entries with one UUID ----
+ * Another program's mistake: all that is done here goes by the UUID, so only the first was seen, and moving or deleting that one left the other with
+ * the UUID of one that was deleted, or took the other away. The first keeps it, as in KeePass, and each of the rest gets one of its own, made of what
+ * it has: the same in every computer and each time that the file is read, until it is saved with them. 0, or -1 without memory */
+typedef struct { uint8_t id[16]; int at; XNode *n; } Twin;
+static int twin_cmp(const void *a, const void *b) { const Twin *x = a, *y = b; int c = memcmp(x->id, y->id, 16); return c ? c : x->at < y->at ? -1 : x->at > y->at; }
+int kmap_ids_once(KdbxDoc *d) {
+    int again = 1, bad = 0;
+    for (int pass = 0; again && !bad && pass < 4; pass++) {
+        Idx x;
+        memset(&x, 0, sizeof x);
+        bad = idx_walk(&x, kdbxw_top(d));
+        Twin *t = bad ? NULL : sm_alloc(sizeof *t * (size_t)(x.n + 1));
+        int n = 0;
+        for (int i = 0; t && i < x.n; i++) if (is(x.v[i].n, "Entry")) { memcpy(t[n].id, x.v[i].id, 16); t[n].at = i; t[n++].n = x.v[i].n; }
+        if (n) qsort(t, (size_t)n, sizeof *t, twin_cmp);
+        again = 0;
+        for (int i = 1, k = 0; i < n && !bad; i++) {
+            if (memcmp(t[i].id, t[i - 1].id, 16)) { k = 0; continue; }
+            Hash h;
+            uint8_t has[16], own[16];
+            k++;
+            node_hash(d, t[i].n, has, NULL);
+            hstart(&h, "an id that two had");
+            hb(&h, t[i].id, 16); hb(&h, has, 16); hb(&h, &k, sizeof k); hb(&h, &pass, sizeof pass);
+            crypto_blake2b_final(&h.c, own);
+            char *u = b64_encode(own, 16);
+            bad = !u || uuid_set(t[i].n, u);
+            sm_free(u);
+            again = 1;
+        }
+        bad = bad || !t;
+        sm_free(t);
+        sm_free(x.v);
+    }
+    return bad ? -1 : 0;
+}
+int kmap_buried(const KdbxDoc *d, const uint8_t id[16]) { return tomb(d, id) != NULL; }
+
+/* a field that says {REF:x@I:<32 hex digits>} takes its text from the entry with that UUID, of the same file; {REF:…} also by other fields */
+static int ref_in(const char *s, size_t n, const uint8_t (*id)[16], int nid) {      /* 2: to one of these; 1: to something; 0 */
+    int r = 0;
+    for (size_t i = 0; n >= 5 && i <= n - 5; i++) {
+        if (s[i] != '{' || strncasecmp(s + i, "{REF:", 5)) continue;
+        r = r ? r : 1;
+        if (n - i < 42 || s[i + 6] != '@' || (s[i + 7] | 32) != 'i' || s[i + 8] != ':' || s[i + 41] != '}') continue;
+        char h[33];
+        uint8_t u[16];
+        memcpy(h, s + i + 9, 32);
+        h[32] = 0;
+        if (strspn(h, "0123456789abcdefABCDEF") != 32 || unhex(h, u)) continue;
+        for (int k = 0; k < nid; k++) if (!memcmp(id[k], u, 16)) return 2;
+    }
+    return r;
+}
+int kmap_refs(const KdbxDoc *d, const uint8_t (*id)[16], int n, uint8_t (*by)[16], int cap, int *has) {
+    Idx x;
+    int got = 0;
+    *has = 0;
+    if (idx_make(&x, d)) return -1;
+    const XNode *bin = bin_group(d, &x);
+    for (int i = 0; i < x.n; i++) {
+        const XNode *e = x.v[i].n, *p = e;
+        int own = 0, to = 0;
+        if (!is(e, "Entry")) continue;
+        while (p && p != bin) p = p->parent;
+        if (p) continue;                                     /* in the Trash */
+        for (int k = 0; k < n; k++) own |= !memcmp(id[k], x.v[i].id, 16);
+        for (int k = 0; k < e->nkids; k++) {
+            const XNode *v = is(e->kids[k], "String") ? xml_child(e->kids[k], "Value") : NULL;
+            int r = v && v->tlen ? ref_in(v->text, v->tlen, id, n) : 0;
+            if (r > to) to = r;
+        }
+        *has += own && to;
+        if (own || to < 2) continue;
+        if (got < cap) memcpy(by[got], x.v[i].id, 16);
+        got++;
+    }
+    sm_free(x.v);
+    return got;
+}
+
 /* ================= one item to another vault (docs/PASSWORDS-VAULTS.md 6) ================= */
 
 static int icon_too(KdbxDoc *to, const KdbxDoc *from, const XNode *en) {
@@ -2744,13 +2833,6 @@ static XNode *cat_like(KdbxDoc *to, GCats *ct, const GCats *cf, const XNode *g, 
     snprintf(j, sizeof j, "{\"id\":\"%s\"}", id);
     if (!(n = kdbxw_group_add(kdbxw_top(to), cat_name(g)[0] ? cat_name(g) : id, NULL, now))) return NULL;
     return kdbxw_custom_set(n, CATEGORY, j) || gcat_add(ct, n, id) ? NULL : n;
-}
-
-static int uuid_set(XNode *en, const char *t) {
-    if (kdbxw_child_set(en, "UUID", t)) return -1;
-    XNode *h = xml_child(en, "History");
-    for (int i = 0; h && i < h->nkids; i++) if (is(h->kids[i], "Entry") && kdbxw_child_set(h->kids[i], "UUID", t)) return -1;
-    return 0;
 }
 
 static int bring(KdbxDoc *to, GCats *ct, const Idx *xt, const KdbxDoc *from, const GCats *cf, const XNode *en, const uint8_t as[16], int make, int64_t now) {

@@ -16,6 +16,7 @@ export const ERROR_TEXTS = Object.freeze({
   'vaults-many': 'passwords.vaults.many',
   'vaults-full': 'passwords.vaults.full',
   'vaults-waiting': 'passwords.vaults.removeWaiting',
+  'vaults-no-file': 'passwords.vaults.removeNoFile',
   'vaults-failed': 'passwords.vaults.failed',
   'vaults-bad-request': 'passwords.vaults.failed',
   'vaults-missing': 'passwords.vaults.failed',

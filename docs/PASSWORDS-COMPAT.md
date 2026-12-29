@@ -24,7 +24,7 @@ there, and read here again.
 |---|---|
 | kpcli 3.8.1 | It only opens version 3.1, and has to import 4. A 3.1 file goes on being 3.1 here, so it goes on opening there. The files LordOS makes are 4.1 |
 | A file in 3.1 | It is opened, changed and saved in 3.1. To change its password or its key file, or to add a security key, it has to be converted to 4 first, which Passwords offers and asks about |
-| `{REF:…}` (a field taken from another entry) | Shown and copied as it is written, not what it stands for. Kept |
+| `{REF:…}` (a field taken from another entry) | Shown and copied as it is written, not what it stands for. Kept. Before an item goes to another vault, Passwords says which others take a field from it by its UUID |
 | Passkeys, Auto-Type, icons and colours, expiry dates, add-ons' data | Kept, also when the item is changed here. Not shown or used (of a passkey, it is said that there is one) |
 | Recycle bin turned off in the file | An item deleted here still goes to a bin. The file's setting isn't changed |
 | XML comments | Not kept. No program shows them |
