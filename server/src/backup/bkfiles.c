@@ -260,6 +260,7 @@ static int had_more(BkfMine *m, const uint8_t sha[32]) {
     memcpy(m->had[m->nhad++], sha, 32);
     return 0;
 }
+int bkf_apart(const BkfMine *m, const uint8_t sha[32]) { for (int i = 0; i < m->napart; i++) if (!memcmp(m->apart[i], sha, 32)) return 1; return 0; }
 static void hex32(const uint8_t *p, char out[65]) { for (int i = 0; i < 32; i++) snprintf(out + 2 * i, 3, "%02x", p[i]); }
 
 static int known_read(int dir, BkfMine *m, uint8_t of[32]) {
@@ -290,6 +291,8 @@ static int known_read(int dir, BkfMine *m, uint8_t of[32]) {
     }
     a = json_get(d.root, "gone");
     for (a = a && a->type == J_ARR ? a->kid : NULL; a && m->ngone < BKF_WAYS; a = a->next) if (a->type == J_STR) snprintf(m->gone[m->ngone++], BKF_NAME, "%s", a->str);
+    a = json_get(d.root, "apart");
+    for (a = a && a->type == J_ARR ? a->kid : NULL; a && m->napart < BKF_APART; a = a->next) if (a->type == J_STR && !unhex(a->str, m->apart[m->napart], 32)) m->napart++;
     a = json_get(d.root, "had");
     for (a = a && a->type == J_ARR ? a->kid : NULL; a && !r; a = a->next) {
         uint8_t h[32];
@@ -299,7 +302,7 @@ static int known_read(int dir, BkfMine *m, uint8_t of[32]) {
     return r;
 }
 static int known_write(int dir, const BkfMine *m) {
-    size_t cap = 512 + (size_t)(BKF_SIGNERS + BKF_WAYS * 2) * (BKF_NAME * 6 + 160) + (size_t)m->nhad * 70, o = 0;
+    size_t cap = 512 + (size_t)(BKF_SIGNERS + BKF_WAYS * 2) * (BKF_NAME * 6 + 160) + (size_t)(m->nhad + m->napart) * 70, o = 0;
     char *t = malloc(cap), h[65], q[BKF_NAME * 6 + 8];
     if (!t) return -1;
 #define ADD(...) (o += (size_t)snprintf(t + o, cap - o, __VA_ARGS__))
@@ -310,6 +313,8 @@ static int known_write(int dir, const BkfMine *m) {
     for (int i = 0; i < m->nnames; i++) { json_quote(q, sizeof q, m->name[i].name); ADD("%s\n{\"name\":%s,\"added\":%lld}", i ? "," : "", q, m->name[i].added); }
     if (m->ngone) ADD("],\n\"gone\":[");
     for (int i = 0; i < m->ngone; i++) { json_quote(q, sizeof q, m->gone[i]); ADD("%s%s", i ? "," : "", q); }
+    if (m->napart) ADD("],\n\"apart\":[");
+    for (int i = 0; i < m->napart; i++) { hex32(m->apart[i], h); ADD("%s\"%s\"", i ? "," : "", h); }
     ADD("],\n\"had\":[");
     for (int i = 0; i < m->nhad; i++) { hex32(m->had[i], h); ADD("%s\n\"%s\"", i ? "," : "", h); }
     ADD("]}\n");
@@ -351,6 +356,18 @@ int bkf_mine_load(int top, const char *hex, BkfMine *m) {
     if (seed) { explicit_bzero(seed, 32); free(seed); }
     if (dir >= 0) close(dir);
     if (r) bkf_mine_free(m);
+    return r;
+}
+
+int bkf_mine_apart(int top, BkfMine *m, const uint8_t sha[32]) {
+    char hex[33];
+    if (bkf_apart(m, sha)) return 0;
+    if (m->napart == BKF_APART) memmove(m->apart[0], m->apart[1], 32 * (size_t)--m->napart);
+    memcpy(m->apart[m->napart++], sha, 32);
+    bkf_hex(m->s.set, hex);
+    int dir = openat(top, hex, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), r = dir < 0 ? -1 : known_write(dir, m), e = errno;
+    if (dir >= 0) close(dir);
+    errno = e;
     return r;
 }
 

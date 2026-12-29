@@ -19,6 +19,7 @@
 #define BKF_SIGNERS 16
 #define BKF_NAME    260                 /* bytes of a name */
 #define BKF_HAD     512                 /* files remembered, the last ones */
+#define BKF_APART   16
 
 enum { BKF_PASSWORD = 1, BKF_KEY, BKF_BOTH, BKF_RECOVERY };
 typedef struct { int kind, pin; char id[33]; } BkfWay;     /* id: which security key, by a hash of its credential (vault/bkways.h `way`); "" for the others */
@@ -60,12 +61,17 @@ typedef struct {
     int ngone;                          /* security keys that were in the set and somebody took off its file: their names */
     char gone[BKF_WAYS][BKF_NAME];
     uint8_t (*had)[32];
+    int napart;                         /* files of this set that were opened and don't have what opens these backups: another computer took something off by its side */
+    uint8_t apart[BKF_APART][32];
 } BkfMine;
 void bkf_mine_free(BkfMine *m);
 /* top: ~/.local/share/lordos/backup, open. 0; -1: there is none that can be used. It finishes what a cut left */
 int  bkf_mine_load(int top, const char *hex, BkfMine *m);
 /* The first time it makes the folder, with the signing key before anything else. m->s is the file to have from now on. 0; -1 errno: the one before is still there */
 int  bkf_mine_save(int top, BkfMine *m);
+/* the file with that hash is one of those (m, here and on this computer's disk). 0 */
+int  bkf_mine_apart(int top, BkfMine *m, const uint8_t sha[32]);
+int  bkf_apart(const BkfMine *m, const uint8_t sha[32]);
 int  bkf_had(void *mine, const uint8_t sha[32]);            /* a BkfKnows: one it had, or has */
 
 #ifdef BKF_TEST

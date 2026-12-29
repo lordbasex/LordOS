@@ -319,6 +319,7 @@ static void check_go(void);
 static void check_forget(Dest *d);
 static void threads_go(void);
 static long look(Dest *d);
+static int key_places(char (*out)[PATH_MAX], int max);
 static void keys_news(void);
 
 /* ---- the destinations (all with mu held) ---- */
@@ -907,8 +908,8 @@ static char (*list_of(const char *machine, int *n))[BK_ID_LEN] {
  * which is only shown. -1: it can't be read, and what was known stays */
 static char (*list_sealed(const Dest *d, int fd, int *n, int *others))[BK_ID_LEN] {
     char (*ids)[BK_ID_LEN] = malloc(BK_MAX_SNAPS * sizeof *ids);
-    BkoUse *u = bko_use(d->keys, d->folder, NULL, 0);
-    if (!u) u = bko_use(d->keys, d->folder, NULL, 1);
+    BkoUse *u = bko_use(d->keys, d->folder, NULL, BKO_TO_LIST);
+    if (!u) u = bko_use(d->keys, d->folder, NULL, BKO_OPENED);
     BstOne *all = u ? malloc(BK_MAX_SNAPS * sizeof *all) : NULL;
     *others = 0;
     *n = !ids || (u && !all) ? -1 : u ? bst_list(fd, &u->k, all, BK_MAX_SNAPS, others) : bst_names(fd, ids, BK_MAX_SNAPS);
@@ -1884,7 +1885,7 @@ static int sealed_ready(const Dest *d, int fd, char *err, size_t n) {
     snprintf(seg, sizeof seg, "%s/seg", d->kstate);
     mkdir(d->kstate, 0700);
     if (access(p, F_OK) || access(seg, F_OK)) {
-        BkoUse *u = bko_use(d->keys, d->folder, d->kstate, 1);
+        BkoUse *u = bko_use(d->keys, d->folder, d->kstate, BKO_OPENED);
         if (u) { bst_reindex(fd, &u->k, no, sizeof no); bko_done(u); }
     }
     return 0;
@@ -1942,12 +1943,13 @@ static void do_snapshot(Dest *d, long asked) {
     run->nincl = incl ? nmarks : 0;
     run->cancel = NULL;                     /* checkpoint says it, with mu: asked at the same places */
     run->key = how == RUN_ENCRYPTED ? take_key(d) : NULL;
-    BkoUse *use = how == RUN_SEALED ? bko_use(d->keys, d->folder, d->kstate, 0) : NULL;
+    BkoUse *use = how == RUN_SEALED ? bko_use(d->keys, d->folder, d->kstate, BKO_TO_MAKE) : NULL;
+    const int left_out = how == RUN_SEALED && !use && errno == EKEYREJECTED;
     if (how == RUN_SEALED && !use) {        /* never the other kind instead */
         rels_free(incl, nmarks);
         rels_free(excl, nexcl);
         free(strict);
-        failed_early(d, "sys.unknown");
+        failed_early(d, left_out ? "backup.keysLeftOut" : "sys.unknown");
         return;
     }
     run->sealed = use ? &use->k : NULL;
@@ -2134,7 +2136,7 @@ static void do_restore(void) {
     int fd = no ? -1 : bk_open(d->machine, 0, at);
     if (!no && fd < 0) no = errno == ELOOP ? "backup.folderIsLink" : "backup.noSuchBackup";
     /* one of a key set: what opens it is wiped under us by Lock, and then it stops (keys_news). What isn't signed by a computer of the set isn't there */
-    BkoUse *use = !no && keyed(d) ? bko_use(d->keys, d->folder, NULL, 1) : NULL;
+    BkoUse *use = !no && keyed(d) ? bko_use(d->keys, d->folder, NULL, BKO_OPENED) : NULL;
     BkView *view = NULL;
     char vno[256] = "";
     if (!no && keyed(d)) {
@@ -2216,7 +2218,7 @@ static void do_delete(Dest *d) {
     emit();
     pthread_mutex_unlock(&mu);
     char at[BK_AT];
-    BkoUse *use = keyed(d) && !no ? bko_use(d->keys, d->folder, d->kstate, 0) : NULL;
+    BkoUse *use = keyed(d) && !no ? bko_use(d->keys, d->folder, d->kstate, BKO_TO_LIST) : NULL;
     int fd = use ? bk_open(d->machine, 0, at) : -1;
     gate(d);
     if (fd >= 0 && !bk_lock(fd) && !bst_delete(fd, &use->k, id)) bst_sweep(fd, &use->k);
@@ -2377,6 +2379,7 @@ int backup_start(const char *h, const char *u) {
     efd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     mlock(secrets, sizeof secrets);     /* no key goes to swap */
     /* before the settings: which sets this computer has. (hn: what the other computers of a set call this one) */
+    bko_places(key_places);
     bko_start(home, hn, keys_news);
     int save = load_config();           /* (nobody else is here yet: without mu) */
     started_at = time(NULL);
@@ -3303,7 +3306,7 @@ static char *ls_sealed(const Dest *d, const char *id, const char *rel, char *err
     char at[BK_AT], no[256] = "";
     Ents l = { 0 };
     struct stat st;
-    BkoUse *u = bko_use(d->keys, d->folder, NULL, 1);
+    BkoUse *u = bko_use(d->keys, d->folder, NULL, BKO_OPENED);
     if (!u) { lerr_set(err, en, "backup.openFirst", NULL); return NULL; }
     int fd = bk_open(d->machine, 0, at), r = 0;
     BkView *v = fd >= 0 ? bst_view(fd, &u->k, id, no, sizeof no) : NULL;
@@ -3641,6 +3644,30 @@ static int look_found(const char *path, const char *folder) {
     return hit;
 }
 
+static int may_look(const char *path) {
+    char real[PATH_MAX];
+    return realpath(path, real) && fsops_allowed(real) && !fsops_protected(real) && !fsops_cloud_path(real);
+}
+/* bko_places: every folder with encrypted backups of the disks that are in, a destination's or not (from a question's thread, without mu) */
+static int key_places(char (*out)[PATH_MAX], int max) {
+    enum { ROOTS = 32 };
+    char (*root)[PATH_MAX] = malloc(ROOTS * sizeof *root);
+    int n = 0, k = 0;
+    if (!root) return 0;
+    pthread_mutex_lock(&mu);
+    for (int i = 0; i < ndests && n < ROOTS; i++) {
+        const Dest *d = dests[i];
+        int had = d->disk.known < 2 || !d->disk.avail;          /* (one that doesn't answer isn't waited for) */
+        for (int j = 0; j < n && !had; j++) had = !strcmp(root[j], d->path);
+        if (!had) memcpy(root[n++], d->path, strlen(d->path) + 1);
+    }
+    pthread_mutex_unlock(&mu);
+    n += bkj_disks(may_look, root + n, ROOTS - n);
+    for (int i = 0; i < n; i++) if (may_look(root[i])) k += bkj_key_folders(root[i], out + k, max - k);
+    free(root);
+    return k;
+}
+
 /* its number, or -1. Where the disk's own key files are looked at is only a folder of a destination, or of what a look found: never a path that is given */
 int backup_keys_ask(const BackupKeysAsk *q, char *err, size_t n) {
     static const struct { const char *word; int what; } whats[] = { { "make", BKO_MAKE }, { "open", BKO_OPEN }, { "change", BKO_CHANGE }, { "join", BKO_JOIN } };
@@ -3653,7 +3680,8 @@ int backup_keys_ask(const BackupKeysAsk *q, char *err, size_t n) {
     if (!a.what) { lerr_set(err, n, "sys.badArgument", NULL); return -1; }
     pthread_mutex_lock(&mu);
     if (q->path) {
-        bad = !q->folder || !bkj_folder_ok(q->folder) || !bkj_is_v2(q->folder) || q->path[0] != '/' || !look_found(q->path, q->folder) || pathf(folder, sizeof folder, "%s/" BK_DIRNAME "/%s", q->path, q->folder);
+        bad = !q->folder || !bkj_folder_ok(q->folder) || !bkj_is_v2(q->folder) || q->path[0] != '/' || pathf(folder, sizeof folder, "%s/" BK_DIRNAME "/%s", q->path, q->folder) ||
+              (!look_found(q->path, q->folder) && !bko_where(folder));         /* or where a change was told that another computer made one */
     } else if (q->job || q->dest) {
         const Dest *d = q->job && q->dest ? dest_of(q->job, q->dest) : NULL;
         bad = !d || !keyed(d);

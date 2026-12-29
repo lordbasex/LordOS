@@ -296,3 +296,33 @@ int bkj_found(const char *dest, BkjFound *out, int max) {
     free(ids);
     return n;
 }
+
+/* the folders there whose name is of backups that open with a key set, also without a backup yet */
+int bkj_key_folders(const char *dest, char (*out)[PATH_MAX], int max) {
+    int fd = backups_dir(dest), n = 0, seen = 0;
+    DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
+    for (struct dirent *e; d && n < max && seen++ < FOUND_ENTRIES && (e = readdir(d));)
+        if (bkj_folder_ok(e->d_name) && bkj_is_v2(e->d_name) && !pathf(out[n], "%s/" BK_DIRNAME "/%s", dest, e->d_name)) n++;
+    if (d) closedir(d); else if (fd >= 0) close(fd);
+    return n;
+}
+/* where the disks that are in are mounted: a device of this computer, and not the network's nor a program's */
+int bkj_disks(int (*ok)(const char *path), char (*out)[PATH_MAX], int max) {
+    char *l = NULL;
+    size_t cap = 0;
+    int n = 0;
+    FILE *f = fopen(bkj_mounts, "re");
+    while (f && n < max && getline(&l, &cap, f) > 0) {
+        char *save, *w = strtok_r(l, " \n", &save), *at = NULL, *type, *src;
+        for (int i = 0; w && i < 4; i++) at = w = strtok_r(NULL, " \n", &save);          /* the fifth */
+        while (w && strcmp(w, "-")) w = strtok_r(NULL, " \n", &save);
+        type = w ? strtok_r(NULL, " \n", &save) : NULL;
+        src = type ? strtok_r(NULL, " \n", &save) : NULL;
+        if (!src || strncmp(src, "/dev/", 5) || (!strncmp(type, "fuse", 4) && strcmp(type, "fuseblk"))) continue;
+        unescape(at);
+        if (ok(at) && !pathf(out[n], "%s", at)) n++;
+    }
+    free(l);
+    if (f) fclose(f);
+    return n;
+}

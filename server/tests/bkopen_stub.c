@@ -23,3 +23,5 @@ char   *bko_op_json(void) { return strdup("null"); }
 int      bko_accept(int id) { (void)id; return -1; }
 unsigned bko_from_terminal(void) { return 0; }
 void     bko_told(unsigned n) { (void)n; }
+void    bko_places(int (*fn)(char (*out)[4096], int max)) { (void)fn; }
+int     bko_where(const char *folder) { (void)folder; return 0; }
