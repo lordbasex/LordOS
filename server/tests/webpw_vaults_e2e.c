@@ -11,8 +11,9 @@
 
 static int chan[8];                         /* Passwords' channel to each */
 static unsigned tag[8];
-#define AT(k) (app = chan[k])
-static int join_vault(int k, unsigned no) { chan[k] = vc_attach_app_of(no, &tag[k]); return chan[k] >= 0; }
+static unsigned vno[sizeof chan / sizeof *chan];
+#define AT(k) (at_vault = vno[k], app = chan[k])
+static int join_vault(int k, unsigned no) { vno[k] = no; chan[k] = vc_attach_app_of(no, &tag[k]); return chan[k] >= 0; }
 static int made(int k, const char *title, const char *rel) {
     const char *why = NULL;
     char j[9000], path[400];
