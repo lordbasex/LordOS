@@ -1176,7 +1176,9 @@
   "macwifi.undoneKept": "Ce qui avait été installé pour lui a été supprimé ; les paquets qu’il a fallu mettre à jour le restent ({count})",
   "macwifi.notUndone": "Ce qui a été installé pour lui n’a pas pu être supprimé et se trouve encore sur cet ordinateur",
   "macwifi.asBefore": "Le pilote est toujours installé, comme avant",
+  "macwifi.asBeforeKept": "Le pilote est toujours installé ; les paquets qu’il a fallu mettre à jour le restent ({count})",
   "macwifi.nothingChanged": "Rien d’autre n’a changé",
   "macwifi.notHere": "Cela ne peut se faire que sur cet ordinateur, avec son propre clavier ou sa souris",
+  "macwifi.watched": "Cela ne peut pas se faire tant que quelqu’un est connecté à cet ordinateur depuis un autre ou que son écran est partagé. Mettez-y fin et réessayez",
   "macwifi.conflict": "Installer le pilote supprimerait d’autres programmes : rien n’a été installé"
 }

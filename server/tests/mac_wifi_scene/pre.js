@@ -13,7 +13,7 @@
   const make = lord.createNode;
   lord.createNode = (...a) => { const id = make(...a); forget(id); return id; };
   wrap('setProp', (id, k, v) => { if (k === 'handsDeny') { if (v) deny.set(id, String(v)); else deny.delete(id); } });
-  const mac = { match: true, model: 'MacBookPro8,2', chip: 'BCM4331', installed: false, built: false, active: false, store: true };
+  const mac = { match: true, model: 'MacBookPro8,2', chip: 'BCM4331', headers: true, installed: false, built: false, active: false, store: true };
   const OLD = '6.12.122+deb13-amd64', NOW = '7.3.8+deb13-amd64';
   const dkms = { running: NOW, built: [], why: {} };
   const sent = [], asked = [];         // asked: what the real lord.admin said of each press, "" when it let it through

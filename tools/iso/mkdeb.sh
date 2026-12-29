@@ -821,19 +821,6 @@ if [ "$1" = triggered ]; then case "$2" in *smbd*|*samba*) fileshare=1 ;; esac; 
 if [ -n "$fileshare" ] && [ -d /run/systemd/system ]; then
     systemctl try-restart lordos-fileshare-net.service lordos-fileshare.service >/dev/null 2>&1 || true
 fi
-# the drivers that DKMS builds (docs/PACKAGES.md, "Drivers that don't build on a newer kernel"): when Debian's package of
-# one was installed, updated or removed (DEBIAN/triggers), what was noted about it is forgotten; then, and after each
-# LordOS update, what is missing is built
-if [ "$1" = triggered ]; then
-    for p in $2; do case "$p" in
-        /usr/share/doc/broadcom-sta-dkms) rm -f /var/lib/lordos/dkms/broadcom-sta--* ;;
-        /usr/share/doc/v4l2loopback-dkms) rm -f /var/lib/lordos/dkms/v4l2loopback--* ;;
-        /usr/share/doc/apfs-dkms) rm -f /var/lib/lordos/dkms/linux-apfs-rw--* ;;
-    esac; done
-fi
-if { [ "$1" = configure ] || [ "$1" = triggered ]; } && [ -x /usr/lib/lordos/dkms-try ]; then
-    /usr/lib/lordos/dkms-try || true
-fi
 # the LordOS repository: added when missing, so an administrator's edit (Enabled: no) is kept; not a
 # conffile, so removing the package also removes it and apt keeps working (docs/UPDATES.md)
 if [ "$1" = configure ] && [ ! -e /etc/apt/sources.list.d/lordos.sources ] && [ -d /etc/apt/sources.list.d ]; then
@@ -888,6 +875,21 @@ fi
 if [ "$1" = configure ] && [ -x /usr/sbin/plymouth-set-default-theme ] &&
    [ "$(/usr/sbin/plymouth-set-default-theme 2>/dev/null)" = lordos ] && command -v update-initramfs >/dev/null 2>&1; then
     dpkg-trigger --no-await update-initramfs 2>/dev/null || true
+fi
+# the drivers that DKMS builds (docs/PACKAGES.md, "Drivers that don't build on a newer kernel"), last because it can take
+# minutes: when Debian's package of one was installed, updated or removed (DEBIAN/triggers), what was noted about it is
+# forgotten, unless it still waits to be configured; then, and after each LordOS update, what is missing is built
+drivers=; [ "$1" != configure ] || drivers=1
+for d in broadcom-sta:broadcom-sta-dkms v4l2loopback:v4l2loopback-dkms linux-apfs-rw:apfs-dkms; do
+    [ "$1" = triggered ] || break
+    case " $2 " in *" /usr/share/doc/${d#*:} "*) drivers=1 ;; *) continue ;; esac
+    case "$(dpkg-query -W -f '${db:Status-Status}' "${d#*:}" 2>/dev/null || true)" in
+        unpacked|half-*) ;;
+        *) rm -f "/var/lib/lordos/dkms/${d%%:*}"--* || true ;;
+    esac
+done
+if [ -n "$drivers" ] && [ -x /usr/lib/lordos/dkms-try ]; then
+    /usr/lib/lordos/dkms-try || true
 fi
 C
 chmod 755 "$PKG/DEBIAN/postinst"

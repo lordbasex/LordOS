@@ -1191,5 +1191,7 @@
   "macwifi.updateFirst": "Używanej wersji Linuksa ({kernel}) nie ma już w archiwum Debiana. Najpierw zaktualizuj system w Sklepie i uruchom komputer ponownie; potem można zainstalować sterownik.",
   "macwifi.notBuilt": "Jest zainstalowany, ale nie został przygotowany dla Linuksa {kernel}, używanej wersji.",
   "macwifi.notBuiltBut": "Jest zainstalowany, ale nie został przygotowany dla Linuksa {kernel}, używanej wersji. Aby z tego korzystać, uruchom komputer ponownie i wybierz Linux {old} w „Opcjach zaawansowanych”.",
-  "macwifi.rebuild": "Przygotuj sterownik"
+  "macwifi.rebuild": "Przygotuj sterownik",
+  "macwifi.prepareTitle": "Przygotować sterownik Wi-Fi?",
+  "macwifi.prepareWhat": "Dla Linuksa {kernel}, używanej wersji, brakuje pakietu potrzebnego do zbudowania sterownika. LordOS instaluje go tylko za Twoją zgodą."
 }

@@ -1177,5 +1177,7 @@
   "macwifi.updateFirst": "正在使用的 Linux 版本 ({kernel}) 已不在 Debian 的套件庫中。請先在商店中更新系統並重新啟動電腦，之後即可安裝驅動程式。",
   "macwifi.notBuilt": "已安裝，但尚未為正在使用的版本 Linux {kernel} 做好準備。",
   "macwifi.notBuiltBut": "已安裝，但尚未為正在使用的版本 Linux {kernel} 做好準備。若要使用，請重新啟動，並在開機時的「進階選項」中選擇 Linux {old}。",
-  "macwifi.rebuild": "準備驅動程式"
+  "macwifi.rebuild": "準備驅動程式",
+  "macwifi.prepareTitle": "要準備 Wi-Fi 驅動程式嗎？",
+  "macwifi.prepareWhat": "正在使用的版本 Linux {kernel} 缺少建置驅動程式所需的套件。只有在你同意時，LordOS 才會安裝。"
 }

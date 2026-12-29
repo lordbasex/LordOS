@@ -1176,7 +1176,9 @@
   "macwifi.undoneKept": "Kilichosakinishwa kwa ajili yake kimeondolewa; vifurushi vilivyohitaji kusasishwa vinabaki vimesasishwa ({count})",
   "macwifi.notUndone": "Kilichosakinishwa kwa ajili yake hakikuweza kuondolewa na bado kipo kwenye kompyuta hii",
   "macwifi.asBefore": "Kiendeshi bado kimesakinishwa, kama kilivyokuwa",
+  "macwifi.asBeforeKept": "Kiendeshi bado kimesakinishwa; vifurushi vilivyohitaji kusasishwa vinabaki vimesasishwa ({count})",
   "macwifi.nothingChanged": "Hakuna kingine kilichobadilika",
   "macwifi.notHere": "Hili linaweza kufanywa kwenye kompyuta hii pekee, kwa kibodi au kipanya chake",
+  "macwifi.watched": "Hili haliwezi kufanywa mtu akiwa ameunganishwa na kompyuta hii kutoka nyingine au skrini yake ikishirikiwa. Maliza hilo kisha ujaribu tena",
   "macwifi.conflict": "Kusakinisha kiendeshi kungeondoa programu nyingine, hivyo hakuna kilichosakinishwa"
 }

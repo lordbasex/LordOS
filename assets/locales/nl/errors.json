@@ -1176,7 +1176,9 @@
   "macwifi.undoneKept": "Wat ervoor was geïnstalleerd, is verwijderd; de pakketten die moesten worden bijgewerkt, blijven bijgewerkt ({count})",
   "macwifi.notUndone": "Wat ervoor is geïnstalleerd, kon niet worden verwijderd en staat nog op deze computer",
   "macwifi.asBefore": "De driver is nog geïnstalleerd, zoals hij was",
+  "macwifi.asBeforeKept": "De driver is nog geïnstalleerd; de pakketten die moesten worden bijgewerkt, blijven bijgewerkt ({count})",
   "macwifi.nothingChanged": "Verder is er niets veranderd",
   "macwifi.notHere": "Dit kan alleen op deze computer, met zijn eigen toetsenbord of muis",
+  "macwifi.watched": "Dit kan niet zolang iemand vanaf een andere computer met deze is verbonden of het scherm wordt gedeeld. Beëindig dat en probeer het opnieuw",
   "macwifi.conflict": "De driver zou andere programma’s verwijderen, dus er is niets geïnstalleerd"
 }

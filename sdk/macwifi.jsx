@@ -18,11 +18,11 @@ import { ConfirmDialog, ProgressBar, typeScale, spacing } from './controls.jsx';
 import { Button } from './components.jsx';
 import { isLiveSystem } from './windows.js';
 import { useFirstStartOpen } from './firststart.jsx';
-import { macWifiState, shouldAsk, questionLines, outcome, progressOf, cardOf, PANELS } from './macwifimodel.js';
+import { macWifiState, shouldAsk, questionLines, prepareLines, outcome, progressOf, cardOf, PANELS } from './macwifimodel.js';
 
 const PKG = 'broadcom-sta-dkms';
 export const macWifi = createStore(macWifiState(null));
-const step = createStore(null);          // null, or { at: 'ask' | 'work' | 'ready' | 'restart' | 'install' | 'failed' | 'remove' | 'removing' | 'removed', progress, error }
+const step = createStore(null);          // null, or { at: 'ask' | 'prepare' | 'work' | 'ready' | 'restart' | 'install' | 'failed' | 'remove' | 'removing' | 'removed', progress, error }
 
 export function refreshMacWifi() {
   let raw = null, dkms = null, gone = false;
@@ -62,6 +62,14 @@ function Steps({ s, st, th }) {
       <ConfirmDialog width={480} cautious handsDeny="never" final title={t('shell.macwifi.title')} okLabel={t('shell.macwifi.yes')} cancelLabel={t('shell.macwifi.no')}
         onOk={install} onCancel={() => { remember(); close(); }}>
         <View style={{ gap: spacing.s }}>{questionLines(st).map((k) => <Line key={k} th={th}>{t(k, vars)}</Line>)}</View>
+      </ConfirmDialog>
+    );
+  }
+  if (s.at === 'prepare') {
+    const c = cardOf(st);
+    return (
+      <ConfirmDialog width={440} cautious handsDeny="never" final title={t('shell.macwifi.prepareTitle')} okLabel={t('shell.macwifi.rebuild')} cancelLabel={t('shell.macwifi.no')} onOk={install} onCancel={close}>
+        <View style={{ gap: spacing.s }}>{prepareLines(st).map((k) => <Line key={k} th={th}>{t(k, c.vars)}</Line>)}</View>
       </ConfirmDialog>
     );
   }
@@ -113,7 +121,8 @@ export function MacWifiCard({ glyph, boxStyle }) {
           <Text style={{ fontSize: typeScale.callout, color: th.textDim, lineHeight: 1.4, textAlign: 'start' }}>{t('shell.macwifi.flaws')}</Text>
         </View>
         <View style={{ gap: spacing.s, alignItems: 'stretch' }}>
-          {card.act === 'rebuild' ? <Button handsDeny="never" disabled={!isAdmin} label={t('shell.macwifi.rebuild')} onClick={install} /> : null}
+          {card.act === 'rebuild' || card.act === 'prepare'
+            ? <Button handsDeny="never" disabled={!isAdmin} label={t('shell.macwifi.rebuild')} onClick={card.act === 'prepare' ? () => step.set({ at: 'prepare' }) : install} /> : null}
           {card.remove ? <Button disabled={!isAdmin} label={t('shell.macwifi.removeYes')} onClick={() => step.set({ at: 'remove' })} />
             : <Button disabled={!isAdmin || card.act !== 'install'} label={t('shell.macwifi.yes')} onClick={() => step.set({ at: 'ask' })} />}
         </View>

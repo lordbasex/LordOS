@@ -1177,5 +1177,7 @@
   "macwifi.updateFirst": "Phiên bản Linux đang dùng ({kernel}) không còn trong kho của Debian. Trước tiên hãy cập nhật hệ thống trong Cửa hàng và khởi động lại máy tính; sau đó có thể cài trình điều khiển.",
   "macwifi.notBuilt": "Đã được cài, nhưng chưa được chuẩn bị cho Linux {kernel}, phiên bản đang dùng.",
   "macwifi.notBuiltBut": "Đã được cài, nhưng chưa được chuẩn bị cho Linux {kernel}, phiên bản đang dùng. Để dùng, hãy khởi động lại và chọn Linux {old} khi bật máy, trong mục “Tùy chọn nâng cao”.",
-  "macwifi.rebuild": "Chuẩn bị trình điều khiển"
+  "macwifi.rebuild": "Chuẩn bị trình điều khiển",
+  "macwifi.prepareTitle": "Chuẩn bị trình điều khiển Wi-Fi?",
+  "macwifi.prepareWhat": "Đối với Linux {kernel}, phiên bản đang dùng, còn thiếu một gói cần để dựng trình điều khiển. LordOS chỉ cài khi bạn đồng ý."
 }

@@ -38,7 +38,7 @@ int main(int argc, char **argv) {
                "{\"id\":\"v4l2loopback\",\"built\":[\"6.12.122+deb13-amd64\"],\"why\":{\"6.12.99+deb13-amd64\":\"\",\"7.3.8+deb13-amd64\":\"\"}}]}");
     /* dkms-try's notes: why one isn't there */
     sh(root, "rm -rf var/lib/dkms/broadcom-sta && mkdir -p var/lib/lordos/dkms && cd var/lib/lordos/dkms && "
-             "echo '0.15.0-2 build' > v4l2loopback--0.15.0--7.3.8+deb13-amd64 && echo '0.15.0-2 again' > v4l2loopback--0.15.0--6.12.99+deb13-amd64 && "
+             "echo '0.15.0-2 build' > v4l2loopback--0.15.0--7.3.8+deb13-amd64 && printf '0.15.0-2 again\\n2 0.8.10.6\\n' > v4l2loopback--0.15.0--6.12.99+deb13-amd64 && "
              "echo '0.15.0-2 build' > v4l2loopback--0.15.0--6.12.122+deb13-amd64 && echo '1 build' > v4l2loopback--0.15.0--17.3.8+deb13-amd64 && "
              "echo '1 again' > broadcom-sta--1--7.3.8+deb13-amd64");
 #define WHY(old, new) KERNELS "\"drivers\":[{\"id\":\"v4l2loopback\",\"built\":[\"6.12.122+deb13-amd64\"],\"why\":{\"6.12.99+deb13-amd64\":\"" old "\",\"7.3.8+deb13-amd64\":\"" new "\"}}]}"

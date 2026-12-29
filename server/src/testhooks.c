@@ -88,6 +88,7 @@ static void command(int fd, char *line) {
         return;
     }
     if (n >= 4 && !strcmp(verb, "own") && host.own && (a == 0 || a == 1) && b >= 0 && b < 0x300) { host.own((unsigned)a, (unsigned)b, (int)c); reply(fd, "ok", -1); return; }
+    if (n == 2 && !strcmp(verb, "watched") && (a == 0 || a == 1) && host.watched) { host.watched((int)a); reply(fd, "ok", -1); return; }
     if (n >= 4 && (!strcmp(verb, "pen") || !strcmp(verb, "pad")) && a >= 0 && a <= 0x1f && b >= 0 && b < 0x300) {
         int r = host.tablet_event(!strcmp(verb, "pad"), (unsigned)a, (unsigned)b, (int)c);
         reply(fd, r ? "err no tablet (tablet add first)" : "ok", -1);

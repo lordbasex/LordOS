@@ -1177,7 +1177,9 @@
   "macwifi.undoneKept": "To, co dla niego zainstalowano, zostało usunięte; pakiety, które trzeba było zaktualizować, pozostają zaktualizowane ({count})",
   "macwifi.notUndone": "Tego, co dla niego zainstalowano, nie udało się usunąć i nadal jest na tym komputerze",
   "macwifi.asBefore": "Sterownik jest nadal zainstalowany, tak jak był",
+  "macwifi.asBeforeKept": "Sterownik jest nadal zainstalowany; pakiety, które trzeba było zaktualizować, pozostają zaktualizowane ({count})",
   "macwifi.nothingChanged": "Nic więcej się nie zmieniło",
   "macwifi.notHere": "Można to zrobić tylko na tym komputerze, jego własną klawiaturą lub myszą",
+  "macwifi.watched": "Nie można tego zrobić, dopóki ktoś jest połączony z tym komputerem z innego lub jego ekran jest udostępniany. Zakończ to i spróbuj ponownie",
   "macwifi.conflict": "Instalacja sterownika usunęłaby inne programy, więc niczego nie zainstalowano"
 }

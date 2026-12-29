@@ -1177,5 +1177,7 @@
   "macwifi.updateFirst": "사용 중인 Linux 버전({kernel})이 더 이상 Debian 저장소에 없습니다. 먼저 스토어에서 시스템을 업데이트하고 컴퓨터를 다시 시작하세요. 그런 다음 드라이버를 설치할 수 있습니다.",
   "macwifi.notBuilt": "설치되어 있지만 사용 중인 버전인 Linux {kernel}용으로 준비되지 않았습니다.",
   "macwifi.notBuiltBut": "설치되어 있지만 사용 중인 버전인 Linux {kernel}용으로 준비되지 않았습니다. 사용하려면 다시 시작하고 컴퓨터를 켤 때 ‘고급 옵션’에서 Linux {old}을(를) 선택하세요.",
-  "macwifi.rebuild": "드라이버 준비"
+  "macwifi.rebuild": "드라이버 준비",
+  "macwifi.prepareTitle": "Wi-Fi 드라이버를 준비할까요?",
+  "macwifi.prepareWhat": "사용 중인 버전인 Linux {kernel}용으로 드라이버를 빌드하는 데 필요한 패키지가 없습니다. LordOS는 사용자가 동의할 때만 설치합니다."
 }

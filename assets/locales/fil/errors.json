@@ -1176,7 +1176,9 @@
   "macwifi.undoneKept": "Inalis ang mga na-install para dito; mananatiling updated ang mga package na kinailangang i-update ({count})",
   "macwifi.notUndone": "Hindi maalis ang mga na-install para dito at nasa computer na ito pa rin",
   "macwifi.asBefore": "Naka-install pa rin ang driver, gaya ng dati",
+  "macwifi.asBeforeKept": "Naka-install pa rin ang driver; mananatiling updated ang mga package na kinailangang i-update ({count})",
   "macwifi.nothingChanged": "Wala nang ibang nabago",
   "macwifi.notHere": "Magagawa lang ito sa computer na ito, gamit ang sarili nitong keyboard o mouse",
+  "macwifi.watched": "Hindi ito magagawa habang may nakakonekta sa computer na ito mula sa iba o nakabahagi ang screen nito. Tapusin iyon at subukang muli",
   "macwifi.conflict": "Mag-aalis ng ibang program ang pag-install ng driver, kaya walang na-install"
 }

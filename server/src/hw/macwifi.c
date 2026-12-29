@@ -161,6 +161,15 @@ static int built(const char *root) {
     return yes;
 }
 
+/* What the driver is built with, for the kernel in use: without it "Prepare Driver" has to install a package, so it asks. The
+ * root action looks at the same file (pkg.c macwifi_install). */
+static int headers(const char *root) {
+    char p[PATH_MAX], kernel[128];
+    if (!running(root, kernel, sizeof kernel)) return 0;
+    snprintf(p, sizeof p, "%s/lib/modules/%s/build/Makefile", root, kernel);
+    return !access(p, F_OK);
+}
+
 /* Do the packages on this disk serve for the kernel in use? The ISO's are for the kernel it was made with: after an update
  * its headers have to be downloaded, unless they are installed. */
 static int store_serves(const char *root) {
@@ -173,8 +182,7 @@ static int store_serves(const char *root) {
     int yes = 0;
     while (!yes && fgets(line, sizeof line, f)) yes = !strcmp(line, want);
     fclose(f);
-    snprintf(p, sizeof p, "%s/lib/modules/%s/build/Makefile", root, kernel);
-    return yes || !access(p, F_OK);
+    return yes || headers(root);
 }
 
 char *macwifi_json(const char *root, const char *list) {
@@ -190,7 +198,7 @@ char *macwifi_json(const char *root, const char *list) {
     hb_str(&b, m.model);
     hb_printf(&b, ",\"chip\":");
     hb_str(&b, m.chip);
-    hb_printf(&b, ",\"installed\":%s,\"built\":%s,\"active\":%s,\"store\":%s}", installed ? "true" : "false", built(root) ? "true" : "false",
+    hb_printf(&b, ",\"headers\":%s,\"installed\":%s,\"built\":%s,\"active\":%s,\"store\":%s}", headers(root) ? "true" : "false", installed ? "true" : "false", built(root) ? "true" : "false",
               yes && !strcmp(drv, "wl") ? "true" : "false", store_serves(root) ? "true" : "false");
     return hb_take(&b);
 }

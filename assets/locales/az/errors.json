@@ -1176,7 +1176,9 @@
   "macwifi.undoneKept": "Onun üçün quraşdırılanlar silindi; yenilənməli olan paketlər yenilənmiş qalır ({count})",
   "macwifi.notUndone": "Onun üçün quraşdırılanları silmək olmadı və hələ də bu kompüterdədir",
   "macwifi.asBefore": "Drayver olduğu kimi quraşdırılmış qalır",
+  "macwifi.asBeforeKept": "Drayver quraşdırılmış qalır; yenilənməli olan paketlər yenilənmiş qalır ({count})",
   "macwifi.nothingChanged": "Başqa heç nə dəyişmədi",
   "macwifi.notHere": "Bunu yalnız bu kompüterdə, onun öz klaviaturası və ya siçanı ilə etmək olar",
+  "macwifi.watched": "Kimsə bu kompüterə başqa kompüterdən qoşulu olduqda və ya onun ekranı paylaşıldıqda bunu etmək olmaz. Onu bitirib yenidən cəhd edin",
   "macwifi.conflict": "Drayverin quraşdırılması başqa proqramları siləcəkdi, ona görə heç nə quraşdırılmadı"
 }

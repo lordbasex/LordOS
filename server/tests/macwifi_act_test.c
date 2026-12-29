@@ -40,6 +40,8 @@ static int test_statvfs(const char *p, struct statvfs *v);
 
 #define K "6.12.122+deb13-amd64"
 #define NEWER "6.12.140+deb13-amd64"
+#define OTHER "6.12.100+deb13-amd64"
+#define JOURNAL PKG_DIR "/mac-wifi.new"
 static int fails, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { fails++; printf("  FAIL "); printf(__VA_ARGS__); printf("\n    said: %s\n    ran: %s\n    dpkg: %s\n", said, ran, slurp(PKG_SYS "/dpkg.log")); } } while (0)
 
@@ -56,8 +58,10 @@ void admin_say(const char *kind, const char *fmt, ...) {
     snprintf(said + n, sizeof said - n, "%s %s\n", kind, l);
 }
 void admin_event(const char *fmt, ...) { (void)fmt; }
+static void made_up_try(const char *k);
 int admin_run_quiet(const char *const argv[]) {
     for (int i = 0; argv[i]; i++) { size_t n = strlen(ran); snprintf(ran + n, sizeof ran - n, "%s%s", argv[i], argv[i + 1] ? " " : "|"); }
+    if (!strcmp(argv[0], "/usr/lib/lordos/dkms-try")) made_up_try(argv[1]);
     if (driver_wakes && !strcmp(argv[1], "wl") && symlink("../wl", PKG_SYS "/sys/bus/pci/devices/0000:03:00.0/driver")) fails++;
     return 0;
 }
@@ -191,23 +195,49 @@ static int test_fetch(FetchItem *it, int n) {
 
 /* dpkg, made up. <system>/mode says how the driver's build goes:
  *   ok; refused, cut (dkms-try's two notes); silent (no module and no note); fails; full (dpkg says the disk is full);
- *   busy (refused, and the lock can't be taken again afterwards); stuck (refused, and it doesn't purge) */
+ *   busy (refused, and the lock can't be taken again afterwards); stuck (refused, and it doesn't purge); power (a power cut
+ *   when dkms, gcc and the driver are unpacked: the action and dpkg end at once); hook (the headers' own hook tried it and left its note) */
 static const char fake_dpkg[] =
-    "#!/bin/sh\nset -u\nR=${0%/usr/bin/dpkg}; I=$R/var/lib/dpkg/info; M=$(cat $R/mode); echo \"${0##*/} $*\" >> $R/dpkg.log; rc=0\n"
+    "#!/bin/sh\nset -u\nR=${0%/usr/bin/dpkg}; I=$R/var/lib/dpkg/info; S=$R/var/lib/dpkg/status; M=$(cat $R/mode); echo \"${0##*/} $*\" >> $R/dpkg.log; rc=0\n"
     "N=$R/var/lib/lordos/dkms; W=$R/lib/modules/" K "/updates/dkms; what=\n"
-    "for a in \"$@\"; do case \"$a\" in --purge|--remove|--install) what=$a; continue;; --*) continue;; esac\n"
+    "drop() { awk -v p=\"$1\" 'BEGIN { RS = \"\"; ORS = \"\\n\\n\" } $2 != p' $S > $S.n; mv $S.n $S; }\n"
+    "[ ! -e $R/journal.log ] && [ -e $R/var/lib/lordos/pkg/mac-wifi.new ] && cp $R/var/lib/lordos/pkg/mac-wifi.new $R/journal.log\n"
+    "for a in \"$@\"; do case \"$a\" in --purge|--remove|--install|--configure) what=$a; continue;; -*) continue;; esac\n"
     "  case $what in\n"
-    "  --install) b=${a##*/}; p=${b%%_*}; [ \"$(head -c 4 \"$a\")\" = 'deb ' ] || echo \"BAD FILE $b\" >> $R/dpkg.log; echo '/.' > $I/$p.list\n"
+    "  --install) b=${a##*/}; p=${b%%_*}; v=${b#*_}; [ \"$(head -c 4 \"$a\")\" = 'deb ' ] || echo \"BAD FILE $b\" >> $R/dpkg.log; echo '/.' > $I/$p.list\n"
+    "    drop $p; printf 'Package: %s\\nStatus: install ok unpacked\\nVersion: %s\\nArchitecture: amd64\\nDescription: d\\n\\n' $p ${v%_*} >> $S\n"
+    "    case $p in linux-headers-[0-9]*) mkdir -p $R/lib/modules/${p#linux-headers-}/build; echo > $R/lib/modules/${p#linux-headers-}/build/Makefile\n"
+    "      [ $M != hook ] || echo '6.30.223.271-26 again' > $N/broadcom-sta--6.30.223.271--" K ";; esac\n"
     "    [ $p = " MACWIFI_PKG " ] || continue\n"
+    "    [ $M != power ] || { kill -9 $PPID; exit 1; }\n"
     "    for n in $N/broadcom-sta--*; do [ -e \"$n\" ] || continue; echo \"${n##*/}\" >> $R/notes.log; unlink \"$n\"; done\n"
     "    case $M in ok) mkdir -p $W; echo ko > $W/wl.ko.xz;;\n"
     "    refused|busy|stuck) echo '6.30.223.271-26 build' > $N/broadcom-sta--6.30.223.271--" K ";;\n"
     "    cut) echo '6.30.223.271-26 again' > $N/broadcom-sta--6.30.223.271--" K ";;\n"
     "    fails) rc=1;; full) echo \"cp: error writing 'x': No space left on device\"; rc=1;; esac\n"
     "    [ $M != busy ] || { unlink $R/var/lib/dpkg/lock-frontend; mkdir $R/var/lib/dpkg/lock-frontend; };;\n"
-    "  --purge|--remove) [ $M = stuck ] || unlink $I/$a.list;; esac\ndone\nexit $rc\n";
+    "  --purge|--remove) [ $M = stuck ] || { drop $a; unlink $I/$a.list; };; esac\ndone\n"
+    "[ $rc != 0 ] || sed -i 's/ok unpacked$/ok installed/' $S\nexit $rc\n";
 
 static void mode(const char *m) { put(PKG_SYS "/mode", m); }
+/* /usr/lib/lordos/dkms-try <kernel>, run by the action itself: the same modes; loses: another kernel's module goes meanwhile */
+static void made_up_try(const char *k) {
+    char f[300], held[8];
+    const char *m = slurp(PKG_SYS "/mode");
+    CHECK(count(MACWIFI_NOTES "/broadcom-sta--*--" K) == 0, "dkms-try would find this kernel's note, and leave it");
+    int fd = open(PKG_SYS "/var/lib/dpkg/lock-frontend", O_RDWR);
+    struct flock fl = { .l_type = F_WRLCK, .l_whence = SEEK_SET };
+    pid_t c = fork();
+    if (!c) _exit(fd >= 0 && fcntl(fd, F_SETLK, &fl) ? 0 : 1);         /* another process can't take it now */
+    int st = 0;
+    waitpid(c, &st, 0);
+    snprintf(held, sizeof held, "%d", WEXITSTATUS(st));
+    CHECK(fd >= 0 && !strcmp(held, "0"), "dkms-try runs with dpkg's lock held");
+    if (fd >= 0) close(fd);
+    if (!strcmp(m, "ok") || !strcmp(m, "nohook")) { snprintf(f, sizeof f, PKG_SYS "/lib/modules/%s/updates/dkms/wl.ko.xz", k); put(f, "ko"); }
+    else { snprintf(f, sizeof f, MACWIFI_NOTES "/broadcom-sta--6.30.223.271--%s", k); put(f, !strcmp(m, "refused") ? "6.30.223.271-26 build\n" : "6.30.223.271-26 again\n1 0.8.10.6\n"); }
+    if (!strcmp(m, "loses")) unlink(PKG_SYS "/lib/modules/" OTHER "/updates/dkms/wl.ko.xz");
+}
 
 /* a fresh system: a MacBookPro8,2 with its card, the list, Debian's store and nothing of the driver */
 static void fresh(void) {
@@ -248,6 +278,18 @@ static const char *act(const char *arg) {
     return said;
 }
 #define SAYS(want) CHECK(!strcmp(act("install"), want "\n"), "wanted: %s", want)
+/* the action in a process of its own, for a power cut in the middle */
+static int ran_dpkg(void);
+static void act_cut(void) {
+    fflush(stdout);
+    pid_t c = fork();
+    if (!c) { act("install"); _exit(0); }
+    int st = 0;
+    waitpid(c, &st, 0);
+    CHECK(WIFSIGNALED(st) && WTERMSIG(st) == SIGKILL && ran_dpkg(), "the power was cut in the middle of dpkg");
+    unlink(PKG_SYS "/dpkg.log");
+    unlink(PKG_SYS "/journal.log");
+}
 static int listed(const char *pkg) { char f[300]; snprintf(f, sizeof f, PKG_SYS "/var/lib/dpkg/info/%s.list", pkg); return !access(f, F_OK); }
 static int ran_dpkg(void) { return !access(PKG_SYS "/dpkg.log", F_OK); }
 static const char *dpkg_log(void) { return slurp(PKG_SYS "/dpkg.log"); }
@@ -299,9 +341,10 @@ int main(void) {
     CHECK(!strstr(dpkg_log(), "BAD FILE") && !strstr(dpkg_log(), "--purge"), "whole files, nothing removed");
     CHECK(!fetches, "from the store: no download");
     CHECK(!strcmp(ran, "/usr/sbin/modprobe -r bcma|/usr/sbin/modprobe wl|"), "only modprobe, by its fixed path");
+    CHECK(strstr(slurp(PKG_SYS "/journal.log"), "\ngcc\n") && access(JOURNAL, F_OK), "what is new is written down before dpkg starts, and taken away at the end: %s", slurp(PKG_SYS "/journal.log"));
     CHECK(!strcmp(slurp(PKG_SYS "/notes.log"), "broadcom-sta--" K "\n"), "while its package is configured nothing is built (it could fail there)");
     { const char *a = auto_list();
-      CHECK(strstr(a, "other\n") && strstr(a, "\ngcc\n") && strstr(a, "\nlibx\n") && strstr(a, "\ndkms\n") && !strstr(a, "headers") && !strstr(a, "broadcom"), "its dependencies are written down as such: %s", a); }
+      CHECK(strstr(a, "other\n") && strstr(a, "\ngcc\n") && strstr(a, "\nlibx\n") && strstr(a, "\ndkms\n") && strstr(a, "\nlinux-headers-" K "\n") && !strstr(a, "headers-amd64") && !strstr(a, "broadcom"), "its dependencies are written down as such: %s", a); }
     tidy("installed");
     CHECK(!strcmp(act("install"), "OK macwifi.restart\n") && !ran_dpkg(), "already built: nothing is installed again");
     fresh(); driver_wakes = 1;
@@ -402,20 +445,94 @@ int main(void) {
     fresh(); mode("stuck");
     SAYS("ERR macwifi.buildFailed kernel=6.12.122+deb13-amd64 reason=macwifi.notUndone");
 
-    /* ---- the package is there and the module isn't: it is built again ---- */
+    /* ---- the package is there and the module isn't ("Prepare Driver"): it is never installed again ---- */
     P full[2 + NALL];
     memcpy(full, base, sizeof base);
     memcpy(full + 2, all, sizeof all);
-#define THERE() (fresh(), installed(full, 2 + NALL), put(MACWIFI_NOTES "/broadcom-sta--6.30.223.271--" K, "6.30.223.271-26 build\n"))
+    /* ... with this kernel's headers, a note about it, and another kernel that has the driver and a note of its own */
+#define MAKEFILE PKG_SYS "/lib/modules/" K "/build/Makefile"
+#define ELSEWHERE PKG_SYS "/lib/modules/" OTHER "/updates/dkms/wl.ko.xz"
+#define THERE() (fresh(), installed(full, 2 + NALL), put(MAKEFILE, ""), put(ELSEWHERE, "ko"), put(MACWIFI_NOTES "/broadcom-sta--6.30.223.271--" K, "6.30.223.271-26 build\n"), \
+                 put(MACWIFI_NOTES "/broadcom-sta--6.30.223.271--" NEWER, "6.30.223.271-26 build\n"))
+#define TRY "/usr/lib/lordos/dkms-try " K "|"
     THERE(); SAYS("OK macwifi.restart");
-    CHECK(strstr(dpkg_log(), "--install") && !strstr(dpkg_log(), "gcc") && !strstr(dpkg_log(), "headers"), "only the driver's package is installed again");
-    CHECK(!strcmp(slurp(PKG_SYS "/notes.log"), "broadcom-sta--" K "\n"), "what it couldn't build before is tried again: %s", slurp(PKG_SYS "/notes.log"));
+    CHECK(!ran_dpkg() && !fetches && !access(ELSEWHERE, F_OK), "nothing is installed, and the other kernel keeps its module");
+    CHECK(!strncmp(ran, TRY "/usr/sbin/modprobe", sizeof TRY + 17), "dkms-try, by its fixed path, for this kernel only");
+    CHECK(count(MACWIFI_NOTES "/broadcom-sta--*--" NEWER) == 1, "another kernel's note stays");
     THERE(); mode("refused");
     SAYS("ERR macwifi.buildFailed kernel=6.12.122+deb13-amd64 reason=macwifi.asBefore");
-    CHECK(listed(MACWIFI_PKG) && listed("dkms") && !strstr(dpkg_log(), "--purge"), "and nothing is removed when it can't be: it may work on another kernel");
+    CHECK(!ran_dpkg() && !access(ELSEWHERE, F_OK) && !strcmp(ran, TRY), "nothing is removed: it works on another kernel");
     CHECK(count(MACWIFI_NOTES "/broadcom-sta--*--" K) == 1, "why is still written down");
+    THERE(); mode("cut"); SAYS("ERR macwifi.buildCut kernel=6.12.122+deb13-amd64 reason=macwifi.asBefore");
+    THERE(); mode("loses"); act("install");
+    CHECK(!strncmp(said, "ERR macwifi.buildCut", 20) && !strstr(said, "asBefore"), "a kernel lost it: not \"as it was\"");
     THERE(); room_mb = 300; SAYS("OK macwifi.restart");
     THERE(); room_mb = 100; SAYS("ERR macwifi.space mb=175");
+
+    /* its headers are missing: only they are installed, as a dependency */
+    P noh[2 + NALL];
+    int nn = 0;
+    for (int i = 0; i < 2 + NALL; i++) if (strcmp(full[i].name, "linux-headers-" K)) noh[nn++] = full[i];
+#define HEADLESS() (THERE(), gone(PKG_SYS "/lib/modules/" K "/build"), installed(noh, nn), put(PKG_DIR "/auto", "gcc\n"))
+    HEADLESS(); unlink(PKG_SYS "/var/lib/dpkg/info/linux-headers-" K ".list"); mode("nohook"); SAYS("OK macwifi.restart");
+    CHECK(!strstr(dpkg_log(), MACWIFI_PKG) && !strstr(dpkg_log(), "gcc") && strstr(dpkg_log(), "linux-headers-" K), "only the headers");
+    CHECK(!strcmp(auto_list(), "gcc\nlinux-headers-" K "\n") && !strncmp(ran, TRY, sizeof TRY - 1), "written down as a dependency: %s", auto_list());
+    HEADLESS(); unlink(PKG_SYS "/var/lib/dpkg/info/linux-headers-" K ".list"); mode("refused");
+    SAYS("ERR macwifi.buildFailed kernel=6.12.122+deb13-amd64 reason=macwifi.asBefore");
+    CHECK(!listed("linux-headers-" K) && listed(MACWIFI_PKG) && listed("gcc") && !strcmp(auto_list(), "gcc\n") && !access(ELSEWHERE, F_OK), "taken out again, and nothing else: %s", auto_list());
+    HEADLESS(); unlink(PKG_SYS "/var/lib/dpkg/info/linux-headers-" K ".list"); mode("hook");
+    SAYS("ERR macwifi.buildCut kernel=6.12.122+deb13-amd64 reason=macwifi.asBefore"); CHECK(!strstr(ran, "dkms-try"), "the headers' hook has just tried it: not twice");
+    HEADLESS(); unlink(PKG_SYS "/var/lib/dpkg/info/linux-headers-" K ".list"); gone(PKG_SYS MACWIFI_STORE); debian(all, NALL);
+    SAYS("ERR macwifi.noInternet"); CHECK(!ran_dpkg() && !strstr(ran, "dkms-try"), "no Internet for them");
+    /* and they need a newer version of a package that is there: it stays, and that is said */
+    static const P hdr2[] = { { "linux-headers-" K, "6.12.122-1", "libx (>= 2)" }, { "libx", "2.0-1", "base" } };
+    HEADLESS(); unlink(PKG_SYS "/var/lib/dpkg/info/linux-headers-" K ".list");
+    for (int i = 0; i < nn; i++) if (!strcmp(noh[i].name, "libx")) noh[i].ver = "1.0-1";
+    installed(noh, nn); store(hdr2, 2); mode("refused");
+    SAYS("ERR macwifi.buildFailed kernel=6.12.122+deb13-amd64 reason=macwifi.asBeforeKept%20count%3D1");
+
+    /* ---- never an older one than what is there ---- */
+    P newer[2 + NALL];
+    memcpy(newer, full, sizeof full);
+    newer[2].ver = "6.30.223.271-27";
+    THERE(); installed(newer, 2 + NALL); SAYS("OK macwifi.restart"); CHECK(!ran_dpkg(), "the store has an older driver: it isn't installed");
+    static const P newlib[] = { { "base", "1", "" }, { "lordos", "0.8.10.6", "base" }, { "libx", "3.0-1", "base" } };
+    static const P oldstore[] = { { MACWIFI_PKG, "6.30.223.271-26", "dkms" }, { "dkms", "3.2.2-1", "libx (= 2.0-1)" }, { "libx", "2.0-1", "base" },
+                                  { "linux-headers-" K, "6.12.122-1", "base" }, { "linux-headers-amd64", "6.12.122-1", "linux-headers-" K } };
+    fresh(); installed(newlib, 3); store(oldstore, 5);
+    act("install"); CHECK(!strncmp(said, "ERR", 3) && !ran_dpkg(), "nor an older version of anything else");
+
+    /* ---- a first installation that a power cut ended: known the next time ---- */
+#define NEW_ONES() (listed(MACWIFI_PKG) || listed("dkms") || listed("gcc") || listed("libx") || listed("linux-headers-" K) || listed("linux-headers-amd64"))
+#define CUT() (fresh(), mode("power"), act_cut(), mode("ok"))
+    CUT();
+    { struct stat js;
+      CHECK(listed(MACWIFI_PKG) && !stat(JOURNAL, &js) && (js.st_mode & 07777) == 0600 && !strcmp(auto_list(), "other\n"), "half of it is there, and written down for root only: %s", slurp(JOURNAL)); }
+    SAYS("OK macwifi.restart");
+    { const char *a = auto_list();
+      CHECK(strstr(a, "\ngcc\n") && strstr(a, "\nlibx\n") && strstr(a, "\ndkms\n") && !strstr(a, MACWIFI_PKG) && access(JOURNAL, F_OK), "tried again and well: its dependencies are written down, and the journal goes: %s", a); }
+    CUT(); mode("refused");
+    SAYS("ERR macwifi.buildFailed kernel=6.12.122+deb13-amd64 reason=macwifi.undone");
+    CHECK(!NEW_ONES() && listed("base") && listed("lordos") && !strcmp(auto_list(), "other\n") && access(JOURNAL, F_OK) && !count(MACWIFI_NOTES "/*"), "tried again and not built: all of it goes, nothing \"was there before\"");
+    CUT(); gone(PKG_SYS MACWIFI_STORE);
+    SAYS("ERR macwifi.needsInternet"); CHECK(!NEW_ONES() && !strcmp(auto_list(), "other\n") && access(JOURNAL, F_OK), "tried again without the packages: nothing of it is left");
+    CUT(); mode("stuck"); act("install");
+    CHECK(strstr(auto_list(), "\ngcc\n") && strstr(said, "macwifi.notUndone"), "what doesn't go is a dependency from then on: %s", auto_list());
+    /* it was finished by somebody else, and works on a kernel: it isn't a first installation any more */
+    CUT(); put(ELSEWHERE, "ko"); put(MAKEFILE, ""); mode("refused"); act("install");
+    CHECK(listed(MACWIFI_PKG) && listed("gcc") && !access(ELSEWHERE, F_OK) && !strstr(dpkg_log(), "--purge") && strstr(auto_list(), "\ngcc\n") && access(JOURNAL, F_OK), "a kernel has the driver: nothing is taken out");
+    /* a journal that isn't root's, or isn't one, is never followed */
+    static const char *const not_one[] = { "gcc\n--force-all\n" MACWIFI_PKG "\n", "../gcc\n" MACWIFI_PKG "\n", "gcc " MACWIFI_PKG "\n", "gcc\n" MACWIFI_PKG };
+    for (int i = 0; i < 6; i++) {
+        fresh(); mode("refused"); installed(full, 2 + NALL); put(MAKEFILE, ""); put(JOURNAL, i < 4 ? not_one[i] : "gcc\n" MACWIFI_PKG "\n"); chmod(JOURNAL, i == 4 ? 0622 : 0600);
+        if (i == 5 && (rename(JOURNAL, PKG_SYS "/j") || symlink("../../../../j", JOURNAL))) return 2;
+        act("install"); CHECK(listed("gcc") && listed(MACWIFI_PKG) && !strstr(dpkg_log(), "purge"), "journal %d isn't followed", i);
+    }
+    /* cut while downloading: nothing was installed, so nothing is written down that could be somebody else's later */
+    online(); act("install"); CHECK(access(JOURNAL, F_OK), "no journal before dpkg");
+    /* dpkg was cut by something else: finished first, then looked at */
+    THERE(); { FILE *f = fopen(DPKG_STATUS, "a"); if (!f) return 2; fputs("Package: mine\nStatus: install ok unpacked\nVersion: 1\nArchitecture: amd64\nDescription: d\n\n", f); fclose(f); }
+    SAYS("OK macwifi.restart"); CHECK(strstr(dpkg_log(), "--configure -a") && !strstr(dpkg_log(), "--install"), "what dpkg had left waiting is finished first");
 
     if (chdir("/")) return 2;
     gone(dir);

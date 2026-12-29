@@ -156,7 +156,7 @@ int main(int argc, char **argv) {
     /* what the desktop reads */
     mac("Apple Inc.", "MacBookPro9,2", "4331");
     char *j = macwifi_json(root, LIST);
-    CHECK(j && !strcmp(j, "{\"match\":true,\"model\":\"MacBookPro9,2\",\"chip\":\"BCM4331\",\"installed\":false,\"built\":false,\"active\":false,\"store\":false}"), "json: %s", j ? j : "");
+    CHECK(j && !strcmp(j, "{\"match\":true,\"model\":\"MacBookPro9,2\",\"chip\":\"BCM4331\",\"headers\":false,\"installed\":false,\"built\":false,\"active\":false,\"store\":false}"), "json: %s", j ? j : "");
     free(j);
     bind("0000:03:00.0", "wl");
     put("var/lib/dpkg/info/" MACWIFI_PKG ".postinst", "");
@@ -191,7 +191,7 @@ int main(int argc, char **argv) {
     put("proc/sys/kernel/osrelease", "6.12.122+deb13-amd64\n");
     put("lib/modules/6.12.122+deb13-amd64/build/Makefile", "");
     j = macwifi_json(root, LIST);
-    CHECK(j && strstr(j, "\"store\":false}"), "no packages on this disk: %s", j ? j : "");
+    CHECK(j && strstr(j, "\"store\":false}") && strstr(j, "\"headers\":true"), "no packages on this disk; this kernel's headers are: %s", j ? j : "");
     free(j);
     snprintf(p, sizeof p, "rm -rf '%s'", root);
     if (system(p)) bad++;

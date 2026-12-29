@@ -1191,5 +1191,7 @@
   "macwifi.updateFirst": "Naudojamos „Linux“ versijos ({kernel}) „Debian“ archyve nebėra. Pirmiausia atnaujink sistemą Parduotuvėje ir paleisk kompiuterį iš naujo; tada bus galima įdiegti tvarkyklę.",
   "macwifi.notBuilt": "Ji įdiegta, bet neparengta naudojamai versijai „Linux“ {kernel}.",
   "macwifi.notBuiltBut": "Ji įdiegta, bet neparengta naudojamai versijai „Linux“ {kernel}. Jei nori naudoti, paleisk iš naujo ir įjungdamas kompiuterį pasirink „Linux“ {old} dalyje „Išplėstinės parinktys“.",
-  "macwifi.rebuild": "Paruošti tvarkyklę"
+  "macwifi.rebuild": "Paruošti tvarkyklę",
+  "macwifi.prepareTitle": "Paruošti „Wi-Fi“ tvarkyklę?",
+  "macwifi.prepareWhat": "Naudojamai versijai „Linux“ {kernel} trūksta paketo, su kuriuo kuriama tvarkyklė. LordOS jį diegia tik tau sutikus."
 }

@@ -1184,5 +1184,7 @@
   "macwifi.updateFirst": "A használt Linux-verzió ({kernel}) már nincs a Debian archívumában. Előbb frissítsd a rendszert az Áruházban, és indítsd újra a számítógépet; utána telepíthető az illesztőprogram.",
   "macwifi.notBuilt": "Telepítve van, de nincs előkészítve a használt Linux {kernel} verzióhoz.",
   "macwifi.notBuiltBut": "Telepítve van, de nincs előkészítve a használt Linux {kernel} verzióhoz. A használatához indítsd újra a gépet, és induláskor a „Speciális lehetőségek” között válaszd a Linux {old} verziót.",
-  "macwifi.rebuild": "Illesztőprogram előkészítése"
+  "macwifi.rebuild": "Illesztőprogram előkészítése",
+  "macwifi.prepareTitle": "Előkészíted a Wi-Fi-illesztőprogramot?",
+  "macwifi.prepareWhat": "A használt Linux {kernel} verzióhoz hiányzik egy csomag, amellyel az illesztőprogram elkészül. A LordOS csak akkor telepíti, ha igent mondasz."
 }

@@ -1176,7 +1176,9 @@
   "macwifi.undoneKept": "Ami ehhez települt, el lett távolítva; a csomagok, amelyeket frissíteni kellett, frissítve maradnak ({count})",
   "macwifi.notUndone": "Ami ehhez települt, azt nem sikerült eltávolítani, és továbbra is ezen a számítógépen van",
   "macwifi.asBefore": "Az illesztőprogram továbbra is telepítve van, ahogy volt",
+  "macwifi.asBeforeKept": "Az illesztőprogram továbbra is telepítve van; a csomagok, amelyeket frissíteni kellett, frissítve maradnak ({count})",
   "macwifi.nothingChanged": "Semmi más nem változott",
   "macwifi.notHere": "Ez csak ennél a számítógépnél végezhető el, a saját billentyűzetével vagy egerével",
+  "macwifi.watched": "Ez nem végezhető el, amíg valaki egy másik számítógépről csatlakozik ehhez, vagy amíg a képernyője meg van osztva. Fejezd be azt, és próbáld újra",
   "macwifi.conflict": "Az illesztőprogram telepítése más programokat távolítana el, ezért semmi sem települt"
 }

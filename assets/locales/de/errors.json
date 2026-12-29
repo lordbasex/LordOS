@@ -1176,7 +1176,9 @@
   "macwifi.undoneKept": "Was dafür installiert wurde, ist wieder entfernt; die Pakete, die aktualisiert werden mussten, bleiben aktualisiert ({count})",
   "macwifi.notUndone": "Was dafür installiert wurde, konnte nicht entfernt werden und ist noch auf diesem Computer",
   "macwifi.asBefore": "Der Treiber ist weiterhin installiert, wie zuvor",
+  "macwifi.asBeforeKept": "Der Treiber ist weiterhin installiert; die Pakete, die aktualisiert werden mussten, bleiben aktualisiert ({count})",
   "macwifi.nothingChanged": "Sonst hat sich nichts geändert",
   "macwifi.notHere": "Das geht nur an diesem Computer, mit seiner eigenen Tastatur oder Maus",
+  "macwifi.watched": "Das geht nicht, solange jemand von einem anderen Computer aus mit diesem verbunden ist oder sein Bildschirm geteilt wird. Beende das und versuche es noch einmal",
   "macwifi.conflict": "Der Treiber würde andere Programme entfernen, deshalb wurde nichts installiert"
 }

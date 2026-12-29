@@ -1177,5 +1177,7 @@
   "macwifi.updateFirst": "Versi Linux yang digunakan ({kernel}) tiada lagi dalam arkib Debian. Kemas kini sistem di Kedai dahulu dan mulakan semula komputer; selepas itu pemacu boleh dipasang.",
   "macwifi.notBuilt": "Ia telah dipasang, tetapi belum disediakan untuk Linux {kernel}, versi yang digunakan.",
   "macwifi.notBuiltBut": "Ia telah dipasang, tetapi belum disediakan untuk Linux {kernel}, versi yang digunakan. Untuk menggunakannya, mulakan semula dan pilih Linux {old} semasa komputer dihidupkan, di bawah “Pilihan lanjutan”.",
-  "macwifi.rebuild": "Sediakan Pemacu"
+  "macwifi.rebuild": "Sediakan Pemacu",
+  "macwifi.prepareTitle": "Sediakan pemacu Wi-Fi?",
+  "macwifi.prepareWhat": "Bagi Linux {kernel}, versi yang digunakan, tiada pakej yang diperlukan untuk membina pemacu. LordOS memasangnya hanya jika anda bersetuju."
 }

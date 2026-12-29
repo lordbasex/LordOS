@@ -1176,7 +1176,9 @@
   "macwifi.undoneKept": "Se quitó lo que se había instalado para eso; los paquetes que hubo que actualizar quedan actualizados ({count})",
   "macwifi.notUndone": "Lo que se instaló para eso no se pudo quitar y sigue en esta computadora",
   "macwifi.asBefore": "El controlador sigue instalado, como estaba",
+  "macwifi.asBeforeKept": "El controlador sigue instalado; los paquetes que hubo que actualizar quedan actualizados ({count})",
   "macwifi.nothingChanged": "No cambió nada más",
   "macwifi.notHere": "Esto solo se puede hacer en esta computadora, con su propio teclado o mouse",
+  "macwifi.watched": "Esto no se puede hacer mientras alguien esté conectado a esta computadora desde otro equipo o se comparta su pantalla. Terminá eso y probá de nuevo",
   "macwifi.conflict": "Instalar el controlador quitaría otros programas, así que no se instaló nada"
 }

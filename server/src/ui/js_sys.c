@@ -666,6 +666,9 @@ static JSValue f_admin_available(JSContext *c, JSValueConst this_val, int argc, 
 /* lord.admin.request(action, argument): returns the request id (0 if it couldn't be sent);
  * responses arrive at __lordAdmin(id, kind, text). Only actions from admin.c's closed list,
  * which also validates each argument on the root side. */
+static int (*watched_fn)(void);
+void js_sys_set_watched(int (*fn)(void)) { watched_fn = fn; }
+
 static JSValue f_admin_request(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc;
     size_t len = 0;
@@ -675,11 +678,15 @@ static JSValue f_admin_request(JSContext *c, JSValueConst this_val, int argc, JS
      * android-app-install / android-app-remove neither: only the Store's own jobs send them (js_androidstore.c), after the
      * APK was checked against the signed index during a real person's click (admin.h admin_js_refused) */
     /* Broadcom's driver in the kernel: only while a key or a click of this computer's own is being dispatched, as the Store's
-     * Android installs (js_androidstore.h); never a remote viewer's, an AI agent's, a timer's or a promise's */
-    if (a && !strcmp(a, "mac-wifi-driver") && !js_androidstore_person_now()) {
-        JS_FreeCString(c, a);
-        if (arg) JS_FreeCString(c, arg);
-        return js_throw_code(c, "macwifi.notHere", NULL);
+     * Android installs (js_androidstore.h); never a remote viewer's, an AI agent's, a timer's or a promise's. Nor while
+     * somebody else sees and moves this desktop: they could leave the pointer, or the default button, where they want it */
+    if (a && !strcmp(a, "mac-wifi-driver")) {
+        const char *no = !js_androidstore_person_now() ? "macwifi.notHere" : !watched_fn || watched_fn() ? "macwifi.watched" : NULL;
+        if (no) {
+            JS_FreeCString(c, a);
+            if (arg) JS_FreeCString(c, arg);
+            return js_throw_code(c, no, NULL);
+        }
     }
     int id = a && arg && admin_known(a) && !admin_js_refused(a) ? admin_send(a, arg, len) : -1;
     if (a) JS_FreeCString(c, a);

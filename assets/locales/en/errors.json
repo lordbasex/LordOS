@@ -1176,7 +1176,9 @@
   "macwifi.undoneKept": "What had been installed for it was removed; the packages that had to be updated stay updated ({count})",
   "macwifi.notUndone": "What was installed for it couldn't be removed and is still on this computer",
   "macwifi.asBefore": "The driver is still installed, as it was",
+  "macwifi.asBeforeKept": "The driver is still installed; the packages that had to be updated stay updated ({count})",
   "macwifi.nothingChanged": "Nothing else changed",
   "macwifi.notHere": "This can only be done at this computer, with its own keyboard or mouse",
+  "macwifi.watched": "This can't be done while somebody is connected to this computer from another one, or its screen is shared. End that and try again",
   "macwifi.conflict": "Installing the driver would remove other programs, so nothing was installed"
 }

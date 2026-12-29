@@ -864,7 +864,13 @@ static const SecFieldHost secfield_host_impl = { secfield_event, secfield_now, s
 /* can a secret field be typed into now (lord.secret.usable)? Only this computer's keyboards type into one: not without
  * one, not while a remote-desktop viewer is connected, not while the screen-sharing API holds the session. The SDK's
  * password field is an ordinary TextInput then, as before (sdk/passwordfield.jsx). */
-static int secfield_usable(void) { return secfield_local_keyboard && !mirror_viewers() && !share_holder(); }
+#ifdef LORD_TEST_HOOKS
+static int test_watched;                /* "watched 1" (testhooks.h): as if a viewer were connected */
+#else
+#define test_watched 0
+#endif
+static int session_watched(void) { return test_watched || mirror_viewers() || share_holder(); }
+static int secfield_usable(void) { return secfield_local_keyboard && !session_watched(); }
 
 static void remote_key(int code, int value) {
     Server *s = remote_server;
@@ -2190,6 +2196,7 @@ static void test_own(unsigned type, unsigned code, int value) {
     struct input_event ev = { .type = (unsigned short)type, .code = (unsigned short)code, .value = value };
     on_input(remote_server, &d, &ev);
 }
+static void test_watch(int on) { test_watched = on; }
 /* "displays N" (testhooks.h): the headless frame split into N displays side by side, as N monitors would be for the
  * Wayland apps (one wl_output each) and the theme (lord.screen.displays); one frame is still painted, so each display's
  * key is 0 (out[0] presents them all). Several monitors without a monitor: the full-screen keyboard test. */
@@ -4430,6 +4437,7 @@ int main(int argc, char **argv) {
     secfield_init(&secfield_host_impl);     /* password fields typed outside JavaScript (secret/secfield.h) */
     seckeep_init(secfield_now);             /* passwords kept for more than one use (secret/seckeep.h) */
     js_secfield_set_usable(secfield_usable);
+    js_sys_set_watched(session_watched);    /* and what only the person at this computer may start (ui/js_sys.c f_admin_request) */
     brokersafe_init(js_safe_ask);
     sleeplock_set_wait(safe_sleep, safe_closing);
     brokersecret_set_usable(secfield_usable);   /* and an isolated system app's (sec/brokersecret.c) */
@@ -4462,7 +4470,7 @@ int main(int argc, char **argv) {
     if (ok && !s.greeter && share_start(&share_host)) fprintf(stderr, "lord-server: no screen-sharing API (socket)\n");
 #ifdef LORD_TEST_HOOKS
     static const TestHooks test_host = { test_pointer, remote_button, remote_wheel, test_tablet, test_tablet_event, wl_test_xwl, drmlease_fake_card, test_key,
-                                         test_frame, test_painted, test_where, test_displays, test_theme, wl_test_droid, test_own };
+                                         test_frame, test_painted, test_where, test_displays, test_theme, wl_test_droid, test_own, test_watch };
     if (ok && test_hooks && testhooks_start(&test_host)) fprintf(stderr, "lord-server: no test hooks socket\n");
 #endif
     char current[sizeof ui.theme_request];

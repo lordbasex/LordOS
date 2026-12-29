@@ -45,8 +45,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - A computer already stopped halfway finishes the kernel's installation with this update.
   - The same for `apfs-dkms` (disks in APFS), with its limit in `lordos-disk-formats`. For a kernel nobody has tried, LordOS builds these
     drivers just before Debian's own step, and one that fails is left out of that kernel.
-  - One that couldn't be built for another reason (a full disk, no memory) isn't given up: it is tried again at the next kernel or LordOS
-    update, and when its package is installed again. LordOS says which of the two it was.
+  - One that couldn't be built for another reason (a full disk, no memory, a power cut) isn't given up: it is tried again with the next
+    LordOS update and when its package is installed again, up to three times with the same versions. LordOS says which of the two it was.
+  - It uses only kernel and driver files that belong to the system, never those of a kernel installed from somebody's own folder.
   - LordOS says what stops working and which kernel to choose in the boot menu to keep it, before the restart. The same notice covers
     Wi-Fi with Broadcom's driver and disks in APFS, whose drivers are built the same way.
   - Tested in a Debian 13 system with dkms 3.2.2 and the kernels 6.12.122 and 7.3.8: installing, updating from 0.8.10.5, the driver's
@@ -56,8 +57,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **Cleaning up packages no longer removes the previous kernel, or the one in use.** After an update brought a new kernel, removing any
   program in the Store, or "remove what is no longer needed", could also take away the kernel in use and the one before it: they came as
   parts of another package and nothing asked for them any more. Now the one in use and the two newest versions always stay, as in Debian's
-  own tools, each with the flavours it has (real time, cloud); older ones still go, and a kernel removed by its name goes too. In a
-  small `/boot` of its own without room for the next version, only the newest and the one in use stay. Test: `build/pkg-test`.
+  own tools, each with the flavours it has (real time, cloud); older ones still go, and a kernel removed by its name goes too. When the one
+  in use lacks a driver that LordOS builds, the newest kernel that has it stays as well. In a small `/boot` of its own that wouldn't have
+  room for the next version even without the older ones, the previous one goes too. Removing `linux-headers-amd64` takes the kernels'
+  headers with it. Test: `build/pkg-test`.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
   open files 0.3 s after any program opens or closes one, and every 3 s while it is in use, a video call for example. It did so on the thread that
   draws: 26 ms each time on a fast desktop with some 800 processes. It has a thread of its own now; what the indicator shows is the
@@ -90,7 +93,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - The Store's card says what is so for the version of Linux in use: a restart is missing, which version to start instead, or that it
     can be prepared again. When Debian no longer has what that version needs, it says to update and restart first.
   - Only the person can answer, with this computer's own keyboard or mouse: neither an AI agent nor somebody connected from another
-    computer.
+    computer. While somebody is connected, or the screen is shared, it waits.
+  - "Prepare Driver", for a version of Linux it wasn't built for, never touches the driver of the other versions. If a package has to be
+    installed for that, it asks first.
+  - After a power cut in the middle of the installation, the next try takes out what was left and starts again.
   - Installing LordOS on the disk takes the driver along.
   - *Not tried on a real computer of the list yet.* Tests: `build/macwifi-test` (112 models), `build/macwifi-act-test`,
     `build/macwifi-carry-test`, `tests/macwifi_model_test.mjs`, `tests/mac_wifi_scene`. See docs/PACKAGES.md.

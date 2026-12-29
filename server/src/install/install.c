@@ -1327,7 +1327,7 @@ static void mac_wifi_carry(void) {
     mkdir(TARGET "/var/lib/lordos/pkg", 0755);
     FILE *f = fopen(TARGET "/var/lib/lordos/pkg/auto", "ae");
     for (int i = 0; f && i < nf; i++)
-        if (strcmp(fresh[i], MACWIFI_PKG) && strncmp(fresh[i], "linux-headers-", 14)) fprintf(f, "%s\n", fresh[i]);
+        if (strcmp(fresh[i], MACWIFI_PKG) && strcmp(fresh[i], "linux-headers-amd64")) fprintf(f, "%s\n", fresh[i]);
     if (f) fclose(f);
 }
 

@@ -1177,7 +1177,9 @@
   "macwifi.undoneKept": "Ce fusese instalat pentru el a fost eliminat; pachetele care au trebuit actualizate rămân actualizate ({count})",
   "macwifi.notUndone": "Ce s-a instalat pentru el nu a putut fi eliminat și este încă pe acest computer",
   "macwifi.asBefore": "Driverul este instalat în continuare, ca înainte",
+  "macwifi.asBeforeKept": "Driverul este instalat în continuare; pachetele care au trebuit actualizate rămân actualizate ({count})",
   "macwifi.nothingChanged": "Nimic altceva nu s-a schimbat",
   "macwifi.notHere": "Acest lucru se poate face doar la acest computer, cu tastatura sau mausul lui",
+  "macwifi.watched": "Acest lucru nu se poate face cât timp cineva este conectat la acest computer de pe altul sau ecranul lui este partajat. Încheie asta și încearcă din nou",
   "macwifi.conflict": "Instalarea driverului ar elimina alte programe, așa că nu s-a instalat nimic"
 }

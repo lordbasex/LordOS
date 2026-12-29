@@ -1184,5 +1184,7 @@
   "macwifi.updateFirst": "Toleo la Linux linalotumika ({kernel}) halipo tena kwenye hifadhi ya Debian. Kwanza sasisha mfumo katika Duka na uwashe kompyuta upya; kisha kiendeshi kinaweza kusakinishwa.",
   "macwifi.notBuilt": "Kimesakinishwa, lakini hakikuandaliwa kwa Linux {kernel}, toleo linalotumika.",
   "macwifi.notBuiltBut": "Kimesakinishwa, lakini hakikuandaliwa kwa Linux {kernel}, toleo linalotumika. Ili kuitumia, washa upya na uchague Linux {old} kompyuta inapowaka, chini ya “Chaguo za kina”.",
-  "macwifi.rebuild": "Andaa Kiendeshi"
+  "macwifi.rebuild": "Andaa Kiendeshi",
+  "macwifi.prepareTitle": "Uandae kiendeshi cha Wi-Fi?",
+  "macwifi.prepareWhat": "Kwa Linux {kernel}, toleo linalotumika, kifurushi kinachohitajika kuunda kiendeshi hakipo. LordOS hukisakinisha ukikubali tu."
 }

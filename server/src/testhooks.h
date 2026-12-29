@@ -16,6 +16,8 @@
  *   own T C V           one evdev event (type, code, value) of a keyboard and mouse of this computer's own, through main.c's
  *                       on_input as a real device's: what only the person at the computer may do, and a remote viewer's
  *                       ptr, btn and key above may not (tests/mac_wifi_scene)
+ *   watched 1|0         as if somebody were connected from another computer (remote.sock takes only root's connections): what
+ *                       is refused then, a secret field and Broadcom's driver (tests/mac_wifi_scene)
  *   tablet add|remove   a fake graphics tablet's pen and pad appear or go away (tablet.c's own tablet_new)
  *   pen|pad T C V       one evdev event (type, code, value) of that pen or pad, through tablet.c and wl_tablet.c as a
  *                       real device's
@@ -68,6 +70,7 @@ typedef struct {
     int  (*theme)(const char *bundle);                           /* 0 when the switch to that bundle was asked for */
     int  (*droid)(char *pkg, int n);                             /* the first Android window's `own` and package; -9: none */
     void (*own)(unsigned type, unsigned code, int value);        /* an evdev event of this computer's own keyboard or mouse */
+    void (*watched)(int on);                                     /* a remote viewer, made up */
 } TestHooks;
 
 int  testhooks_start(const TestHooks *h);   /* after dropping privileges; 0 when the socket listens */

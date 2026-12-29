@@ -1184,5 +1184,7 @@
   "macwifi.updateFirst": "The version of Linux in use ({kernel}) is no longer in Debian's archive. First update the system in the Store and restart the computer; then the driver can be installed.",
   "macwifi.notBuilt": "It is installed, but it wasn't prepared for Linux {kernel}, the version in use.",
   "macwifi.notBuiltBut": "It is installed, but it wasn't prepared for Linux {kernel}, the version in use. To use it, restart and choose Linux {old} when the computer starts, under Advanced options.",
-  "macwifi.rebuild": "Prepare Driver"
+  "macwifi.rebuild": "Prepare Driver",
+  "macwifi.prepareTitle": "Prepare the Wi-Fi driver?",
+  "macwifi.prepareWhat": "A package that the driver is built with is missing for Linux {kernel}, the version in use. LordOS installs it only if you say yes."
 }

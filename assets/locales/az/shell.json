@@ -1184,5 +1184,7 @@
   "macwifi.updateFirst": "İstifadə olunan Linux versiyası ({kernel}) artıq Debian arxivində yoxdur. Əvvəlcə Mağazada sistemi yeniləyin və kompüteri yenidən başladın; sonra drayveri quraşdırmaq olar.",
   "macwifi.notBuilt": "Quraşdırılıb, amma istifadə olunan versiya, Linux {kernel} üçün hazırlanmayıb.",
   "macwifi.notBuiltBut": "Quraşdırılıb, amma istifadə olunan versiya, Linux {kernel} üçün hazırlanmayıb. İstifadə etmək üçün yenidən başladın və kompüter açılanda “Qabaqcıl seçimlər” bölməsində Linux {old} seçin.",
-  "macwifi.rebuild": "Drayveri hazırla"
+  "macwifi.rebuild": "Drayveri hazırla",
+  "macwifi.prepareTitle": "Wi-Fi drayveri hazırlansın?",
+  "macwifi.prepareWhat": "İstifadə olunan versiya, Linux {kernel} üçün drayverin qurulmasına lazım olan paket çatışmır. LordOS onu yalnız siz razı olsanız quraşdırır."
 }

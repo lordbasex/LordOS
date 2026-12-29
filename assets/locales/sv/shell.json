@@ -1184,5 +1184,7 @@
   "macwifi.updateFirst": "Linuxversionen som används ({kernel}) finns inte längre i Debians arkiv. Uppdatera först systemet i Butik och starta om datorn; sedan kan drivrutinen installeras.",
   "macwifi.notBuilt": "Den är installerad, men den har inte förberetts för Linux {kernel}, versionen som används.",
   "macwifi.notBuiltBut": "Den är installerad, men den har inte förberetts för Linux {kernel}, versionen som används. Starta om och välj Linux {old} under ”Avancerade alternativ” när datorn startar för att använda det.",
-  "macwifi.rebuild": "Förbered drivrutinen"
+  "macwifi.rebuild": "Förbered drivrutinen",
+  "macwifi.prepareTitle": "Förbereda Wi-Fi-drivrutinen?",
+  "macwifi.prepareWhat": "För Linux {kernel}, versionen som används, saknas ett paket som drivrutinen byggs med. LordOS installerar det bara om du säger ja."
 }

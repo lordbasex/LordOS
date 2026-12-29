@@ -1176,7 +1176,9 @@
   "macwifi.undoneKept": "Det som hade installerats för den har tagits bort; paketen som behövde uppdateras förblir uppdaterade ({count})",
   "macwifi.notUndone": "Det som installerades för den kunde inte tas bort och finns kvar på den här datorn",
   "macwifi.asBefore": "Drivrutinen är fortfarande installerad, som förut",
+  "macwifi.asBeforeKept": "Drivrutinen är fortfarande installerad; paketen som behövde uppdateras förblir uppdaterade ({count})",
   "macwifi.nothingChanged": "Inget annat har ändrats",
   "macwifi.notHere": "Det här går bara att göra vid den här datorn, med dess eget tangentbord eller mus",
+  "macwifi.watched": "Det här går inte att göra medan någon är ansluten till den här datorn från en annan eller dess skärm delas. Avsluta det och försök igen",
   "macwifi.conflict": "Drivrutinen skulle ta bort andra program, så inget installerades"
 }

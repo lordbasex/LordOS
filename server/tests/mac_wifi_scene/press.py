@@ -1,5 +1,6 @@
 # press.py RUNTIME — the presses of mac_wifi_scene's driver.js, which writes ~/press-1, ~/press-2… as "remote X Y" (the way a
-# remote viewer's click comes in) or "own X Y" (evdev events of this computer's own mouse, src/testhooks.h). ~/pressing says
+# remote viewer's click comes in) or "own X Y" (evdev events of this computer's own mouse, src/testhooks.h),
+# or "watched X Y", the same while a remote viewer is connected. ~/pressing says
 # that somebody presses.
 import os, socket, sys, time
 home = sys.argv[1] + '/home'
@@ -19,10 +20,11 @@ while time.time() < end:
         time.sleep(0.1)
         continue
     n += 1
+    do(f'watched {int(who == "watched")}')
     do(f'ptr {x} {y}')
     time.sleep(0.2)
     for v in (1, 0):
-        if who == 'own':
+        if who != 'remote':
             do(f'own 1 272 {v}')        # EV_KEY BTN_LEFT, EV_SYN
             do('own 0 0 0')
         else:

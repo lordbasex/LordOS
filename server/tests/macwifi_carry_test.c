@@ -60,6 +60,7 @@ int admin_run(const char *const argv[]) {
     put(TARGET "/var/lib/dpkg/info/broadcom-sta-dkms.list", "");
     put(TARGET "/var/lib/dpkg/info/dkms.list", "");
     put(TARGET "/var/lib/dpkg/info/linux-headers-" K ":amd64.list", "");
+    put(TARGET "/var/lib/dpkg/info/linux-headers-amd64:amd64.list", "");
     if (dpkg == BUILDS) put(TARGET "/lib/modules/" K "/updates/dkms/wl.ko.xz", "");
     return dpkg == FAILS;
 }
@@ -76,7 +77,7 @@ static void fresh(const char *model, int yes) {
     put(MW_LIVE "/sys/bus/pci/devices/0000:03:00.0/class", "0x028000\n");
     put(MW_LIVE MACWIFI_LIST, "{\"vendors\":[\"Apple Inc.\"],\"chips\":[{\"chip\":\"BCM4331\",\"device\":\"4331\",\"models\":[\"MacBookPro8,2\"]}]}");
     if (yes) put(MW_LIVE "/var/lib/dkms/broadcom-sta/6.30.223.271/source", "");
-    put(STORE "/Packages", "Package: broadcom-sta-dkms\nVersion: 1\n\nPackage: dkms\nVersion: 3\n\nPackage: gcc\nVersion: 14\n\nPackage: linux-headers-" K "\nVersion: 1\n\nPackage: ../../x\nVersion: 1\n\n");
+    put(STORE "/Packages", "Package: broadcom-sta-dkms\nVersion: 1\n\nPackage: dkms\nVersion: 3\n\nPackage: gcc\nVersion: 14\n\nPackage: linux-headers-" K "\nVersion: 1\n\nPackage: linux-headers-amd64\nVersion: 1\n\nPackage: ../../x\nVersion: 1\n\n");
     put(STORE "/dkms_3_all.deb", "deb");
     put(LIC, "licence");
     put(TARGET "/var/lib/dpkg/info/gcc.list", "");            /* the image already has this one */
@@ -118,7 +119,7 @@ int main(void) {
     fresh("MacBookPro8,2\n", 1);
     mac_wifi_carry();
     CHECK(!strcmp(ran, "/usr/sbin/chroot " TARGET " /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/dpkg --force-confdef --force-confold --install --recursive " MACWIFI_STORE "|"), "installed in the new system from those files");
-    CHECK(!strcmp(slurp(TARGET "/var/lib/lordos/pkg/auto"), "dkms\n") && !said[0], "its dependencies are written down: %s", slurp(TARGET "/var/lib/lordos/pkg/auto"));
+    CHECK(!strcmp(slurp(TARGET "/var/lib/lordos/pkg/auto"), "dkms\nlinux-headers-" K "\n") && !said[0], "its dependencies are written down: %s", slurp(TARGET "/var/lib/lordos/pkg/auto"));
     fresh("MacBookPro8,2\n", 1);
     unlink(STORE "/Packages");
     mac_wifi_carry();
@@ -129,7 +130,7 @@ int main(void) {
         fresh("MacBookPro8,2\n", 1);
         dpkg = i ? FAILS : DOESNT_BUILD;
         mac_wifi_carry();
-        CHECK(strstr(ran, "| /usr/sbin/chroot") == NULL && strstr(ran, "/usr/bin/dpkg --force-depends --purge broadcom-sta-dkms dkms linux-headers-" K "|"), "what it brought is purged, and not what was there");
+        CHECK(strstr(ran, "| /usr/sbin/chroot") == NULL && strstr(ran, "/usr/bin/dpkg --force-depends --purge broadcom-sta-dkms dkms linux-headers-" K " linux-headers-amd64|"), "what it brought is purged, and not what was there");
         CHECK(strstr(said, "LOG install.macWifiWarning") && access(TARGET "/var/lib/lordos/pkg/auto", F_OK), "and said");
     }
 

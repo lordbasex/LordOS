@@ -1176,7 +1176,9 @@
   "macwifi.undoneKept": "Onun için yüklenenler kaldırıldı; güncellenmesi gereken paketler güncel kalır ({count})",
   "macwifi.notUndone": "Onun için yüklenenler kaldırılamadı ve hâlâ bu bilgisayarda",
   "macwifi.asBefore": "Sürücü olduğu gibi yüklü duruyor",
+  "macwifi.asBeforeKept": "Sürücü yüklü duruyor; güncellenmesi gereken paketler güncel kalır ({count})",
   "macwifi.nothingChanged": "Başka hiçbir şey değişmedi",
   "macwifi.notHere": "Bu yalnızca bu bilgisayarın başında, kendi klavyesi veya faresiyle yapılabilir",
+  "macwifi.watched": "Biri bu bilgisayara başka bir bilgisayardan bağlıyken veya ekranı paylaşılırken bu yapılamaz. Bunu sonlandırıp yeniden deneyin",
   "macwifi.conflict": "Sürücüyü yüklemek başka programları kaldıracaktı, bu yüzden hiçbir şey yüklenmedi"
 }

@@ -1175,7 +1175,9 @@
   "macwifi.undoneKept": "Yang dipasang untuknya telah dihapus; paket yang harus diperbarui tetap diperbarui ({count})",
   "macwifi.notUndone": "Yang dipasang untuknya tidak dapat dihapus dan masih ada di komputer ini",
   "macwifi.asBefore": "Driver masih terpasang, seperti sebelumnya",
+  "macwifi.asBeforeKept": "Driver masih terpasang; paket yang harus diperbarui tetap diperbarui ({count})",
   "macwifi.nothingChanged": "Tidak ada hal lain yang berubah",
   "macwifi.notHere": "Ini hanya bisa dilakukan di komputer ini, dengan papan ketik atau tetikusnya sendiri",
+  "macwifi.watched": "Ini tidak bisa dilakukan selama seseorang terhubung ke komputer ini dari komputer lain atau layarnya dibagikan. Akhiri dulu, lalu coba lagi",
   "macwifi.conflict": "Memasang driver akan menghapus program lain, jadi tidak ada yang dipasang"
 }

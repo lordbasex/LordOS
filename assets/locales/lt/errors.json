@@ -1177,7 +1177,9 @@
   "macwifi.undoneKept": "Tai, kas jai buvo įdiegta, pašalinta; paketai, kuriuos reikėjo atnaujinti, lieka atnaujinti ({count})",
   "macwifi.notUndone": "To, kas jai buvo įdiegta, nepavyko pašalinti ir tai tebėra šiame kompiuteryje",
   "macwifi.asBefore": "Tvarkyklė tebėra įdiegta, kaip buvo",
+  "macwifi.asBeforeKept": "Tvarkyklė tebėra įdiegta; paketai, kuriuos reikėjo atnaujinti, lieka atnaujinti ({count})",
   "macwifi.nothingChanged": "Daugiau niekas nepasikeitė",
   "macwifi.notHere": "Tai galima padaryti tik šiame kompiuteryje, jo paties klaviatūra ar pele",
+  "macwifi.watched": "To negalima padaryti, kol kas nors prisijungęs prie šio kompiuterio iš kito arba bendrinamas jo ekranas. Baik tai ir bandyk dar kartą",
   "macwifi.conflict": "Įdiegus tvarkyklę būtų pašalintos kitos programos, todėl nieko neįdiegta"
 }

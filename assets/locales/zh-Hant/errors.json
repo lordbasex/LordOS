@@ -1175,7 +1175,9 @@
   "macwifi.undoneKept": "為它安裝的內容已移除；必須更新的套件保持更新後的版本（{count}）",
   "macwifi.notUndone": "為它安裝的內容無法移除，仍在這台電腦上",
   "macwifi.asBefore": "驅動程式仍照原樣安裝",
+  "macwifi.asBeforeKept": "驅動程式仍已安裝；必須更新的套件保持更新後的版本（{count}）",
   "macwifi.nothingChanged": "其他內容沒有改變",
   "macwifi.notHere": "只能在這台電腦前，用它自己的鍵盤或滑鼠進行此操作",
+  "macwifi.watched": "有人從另一台電腦連線到這台電腦，或其螢幕正在分享時，無法進行此操作。請先結束，然後再試一次",
   "macwifi.conflict": "安裝該驅動程式會移除其他程式，因此沒有安裝任何內容"
 }

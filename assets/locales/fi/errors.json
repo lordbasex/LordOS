@@ -1176,7 +1176,9 @@
   "macwifi.undoneKept": "Sitä varten asennettu poistettiin; paketit, jotka piti päivittää, jäävät päivitetyiksi ({count})",
   "macwifi.notUndone": "Sitä varten asennettua ei voitu poistaa, ja se on yhä tällä tietokoneella",
   "macwifi.asBefore": "Ajuri on yhä asennettuna, kuten ennenkin",
+  "macwifi.asBeforeKept": "Ajuri on yhä asennettuna; paketit, jotka piti päivittää, jäävät päivitetyiksi ({count})",
   "macwifi.nothingChanged": "Mikään muu ei muuttunut",
   "macwifi.notHere": "Tämän voi tehdä vain tällä tietokoneella, sen omalla näppäimistöllä tai hiirellä",
+  "macwifi.watched": "Tätä ei voi tehdä, kun joku on yhteydessä tähän tietokoneeseen toiselta tai sen näyttö on jaettu. Lopeta se ja yritä uudelleen",
   "macwifi.conflict": "Ajurin asentaminen poistaisi muita ohjelmia, joten mitään ei asennettu"
 }
