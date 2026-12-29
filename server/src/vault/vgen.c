@@ -55,14 +55,16 @@ void vg_set_lists(const char *w, size_t wlen, const char *c, size_t clen) {
 
 size_t vg_word_count(void) { return nwords; }
 
+static int no_random;                           /* the system gave none: what was made isn't given out */
 static uint32_t rnd_below(uint32_t n) {
     if (n <= 1) return 0;
     uint32_t lim = UINT32_MAX - UINT32_MAX % n, r;
-    do { vc_random(&r, sizeof r); } while (r >= lim);
+    do { if (vc_random(&r, sizeof r)) { no_random = 1; return 0; } } while (r >= lim);
     return r % n;
 }
 
 int vg_generate(const VGenOpts *o, char *out, size_t cap, double *bits) {
+    no_random = 0;
     if (o->words > 0) {
         if (!nwords) return -1;
         int nw = o->words < 3 ? 3 : o->words > 12 ? 12 : o->words;
@@ -79,6 +81,7 @@ int vg_generate(const VGenOpts *o, char *out, size_t cap, double *bits) {
             if (i == dig_at) out[k++] = (char)('0' + rnd_below(10));
         }
         out[k] = 0;
+        if (no_random) { sm_wipe(out, cap); return -1; }
         if (bits) *bits = nw * log2((double)nwords) + (o->add_digit ? log2(10.0) + log2((double)nw) : 0);
         return 0;
     }
@@ -110,6 +113,7 @@ int vg_generate(const VGenOpts *o, char *out, size_t cap, double *bits) {
         for (int c = 0; c < ncls && ok; c++) if (!strpbrk(out, cls[c])) ok = 0;
         if (ok || len < ncls) break;
     }
+    if (no_random) { sm_wipe(out, cap); return -1; }
     if (bits) *bits = len * log2((double)pn);
     sm_wipe(pool, sizeof pool);
     return 0;
