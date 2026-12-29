@@ -2,7 +2,8 @@
 // notes down by itself while windows open, move and close (session restore's list, each window's last place) never draws
 // the desktop again. Opening a window wrote both about 0.75 s later, and each time every bar item, the menu bar and the
 // theme's root (useDockEntries) rendered: two runs of the main thread for the whole desktop, found by wltiming as a frame
-// 53 ms late. Any other setting still renders who shows it, and nobody loses a change that comes with one of those.
+// 53 ms late. Nor is anything that listens to the settings (the menus, the cube, the keyboard…: some 90 in Lord Flow) told of
+// it: counted here, not timed. They are saved all the same. Any other setting still renders who shows it, and nobody loses a change that comes with one of those.
 // Prints one line per check: "ok <name>" or "FAIL <name> <detail>".
 import React from 'react';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -35,6 +36,24 @@ r = await during({ accent: 'test-b', sessionSaved: null });
 check('one that comes with a saved session too', r === 'all one spread dock' && last.all === 'test-b' && last.one === 'test-b' && last.spread === 'test-b', `${r} ${JSON.stringify(last)}`);
 r = await during({ storeSidebar: 123 });
 check('a setting nobody reads by name: only who takes them all', r === 'all spread dock', r);
+
+// those who listen: counted
+let calls = 0;
+const saves = [], off = Array.from({ length: 50 }, () => settings.subscribe(() => { calls++; })), save = lord.settings.save;
+lord.settings.save = (t) => { saves.push(t); return true; };
+settings.set({ windowPlaces: { 'app:files': { x: 9, y: 9, w: 300, h: 200 } } });
+settings.set({ sessionSaved: { clean: false, windows: [], active: 7 } });
+settings.set({ packagedSeen: ['other.app'] });
+check('nobody who listens to the settings is told of the three', calls === 0, calls);
+for (let i = 0; i < 100 && !saves.length; i++) await new Promise((res) => setTimeout(res, 20));
+const file = JSON.parse(saves[0] || '{}');
+check('and the three are saved, once', saves.length === 1 && file.windowPlaces?.['app:files']?.x === 9 && file.sessionSaved?.active === 7 && file.packagedSeen?.[0] === 'other.app', `${saves.length} ${String(saves[0]).slice(0, 80)}`);
+settings.set({ accent: 'test-c', windowPlaces: null });
+check('each is told once of another setting that comes with one', calls === 50 && settings.get().windowPlaces === null, calls);
+off.forEach((f) => f());
+settings.set({ accent: 'test-d' });
+check('and no more once it stops listening', calls === 50, calls);
+lord.settings.save = save;
 
 // the whole store with no selector goes around all this: the SDK's shell parts use the hooks
 const dir = new URL('../sdk/', `file://${process.cwd()}/`).pathname;

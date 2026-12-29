@@ -1811,6 +1811,7 @@ int vp_lvault_save(Vault *v, const uint8_t *plain, size_t plen, const VAttOut *o
                 v->m = m;
                 vf_header_free(&v->h);
                 v->h = th;
+                v->took = 1;
                 close(v->fd);
                 v->fd = theirs;
                 theirs = -1;
@@ -1930,8 +1931,7 @@ static int read_back(unsigned to, const uint8_t *b, size_t n, const Kd *k, const
 static int recovery_keep(char rec[48], KWKeep *g) {
     memset(g, 0, sizeof *g);
     g->type = KW_RECOVERY;
-    vf_recovery_new(rec);
-    return vc_random(g->salt, 32) || vf_recovery_secret(rec, g->secret) ? -1 : 0;
+    return vf_recovery_new(rec) || vc_random(g->salt, 32) || vf_recovery_secret(rec, g->secret) ? -1 : 0;
 }
 
 /* How the vault opens from now on: main and f, the file's own key (f NULL: it stays); a new ring key; the ways that were

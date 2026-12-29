@@ -36,6 +36,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Opening a window no longer makes everything look at all the settings again.** About half a second after a window opened, LordOS noted down where
+  it was and what was open, and told some 90 parts of the desktop (the menus, the cube, the keyboard, the widgets…) that the settings had changed: none of them draws
+  either. On a slow or a busy computer the frame in between came 40 to 50 ms late. Now nobody is told of what LordOS notes down by itself. Each save also looked for the paths of a
+  safe in every text of the settings, although no safe had been open since signing in: that is now done only once one has, and takes about half as long. With 100 KB of settings
+  it was 11 to 19 ms at each window on a fast computer. In every theme.
+- **Passwords: a change of how a vault opens that can't be saved is undone.** With the disk full or read only, a new recovery key, a new password or a way added or taken off was told as
+  failed and stayed in memory, so a later save could write it. It is now put back as it was. And a vault with every place taken says so when there is none for a recovery key.
+- **Passwords: a key is never made without random bytes.** If the system couldn't give any, a recovery key, a generated password, a key file or a vault would have been made with
+  what was in memory at that moment. Linux gives them from the first seconds of starting up, so nobody is known to have met this. Now nothing is made, nothing is written, and it is said; a new
+  recovery key takes the place of today's only once it exists.
 - **半角/全角 on a Japanese keyboard switches the input source (#675)**, as ⌃⌥Space does, over LordOS's apps and Linux ones, with two
   or more input sources. Not tried on a real Japanese keyboard yet.
 - **Passwords says why a PIN isn't taken by a security key that has none.** It said "Wrong PIN."; now it says that the key has no PIN yet.

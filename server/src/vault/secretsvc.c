@@ -304,7 +304,7 @@ static void encode_secret(DBuf *w, Sess *s, const uint8_t *sec, size_t len, cons
     dw_str(w, sp);
     if (s->dh) {
         uint8_t iv[16], iv2[16];
-        vc_random(iv, 16);
+        if (vc_random(iv, 16)) { w->oom = 1; return; }
         memcpy(iv2, iv, 16);
         size_t pl = len / 16 * 16 + 16;
         uint8_t *buf = sm_alloc(pl);
@@ -606,7 +606,7 @@ static void open_session(const DMsg *m) {
         if (r.err || !n || n > 128) { dw_free(&b); dbus_error(&C, m, E_ARGS, "bad public key"); return; }
         memcpy(y + 128 - n, pub, n);
         if (!dh_pub_ok(y)) { dw_free(&b); dbus_error(&C, m, E_ARGS, "bad public key"); return; }
-        vc_random(x, sizeof x);
+        if (vc_random(x, sizeof x)) { dw_free(&b); dbus_error(&C, m, E_FAILED, "dh"); return; }
         x[0] &= 0x7f;
         g[127] = 2;
         if (ss_dh_modexp(g, x, P1024, gy) || ss_dh_modexp(y, x, P1024, shared)) { dw_free(&b); dbus_error(&C, m, E_FAILED, "dh"); return; }

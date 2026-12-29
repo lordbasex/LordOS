@@ -2,12 +2,13 @@
 # wltiming_headless.sh — build/wltiming-client (tests/wltiming_client.c) against a headless lord-server on the CPU path,
 # in a private runtime folder and home (docs/WAYLAND.md, "Frame timing"):
 #   globals   wp_fifo_manager_v1, wp_commit_timing_manager_v1, wp_tearing_control_manager_v1, wp_content_type_manager_v1
-#   fifo      Mesa's FIFO present for 3 s: about the display's rate (45–75 a second here), no update shown in the same
-#             refresh as the one before, none left waiting; the same without fifo must share refreshes (the check works)
+#   fifo      Mesa's FIFO present for 3 s, once the window is open: about the display's rate (75 a second here at most; 45
+#             at least, but for the refreshes missed while lord-server's main thread had no processor), no update shown in the
+#             same refresh as the one before, none left waiting; the same without fifo must share refreshes (the check works)
 #   timing    targets 17–400 ms ahead: none presented before its target, none more than two refreshes after it, but for
 #             the time lord-server's main thread had no processor (the kernel's count: tests/wltiming_client.c)
-#   canfail   the same with build/lord-server-test's main loop blocked for 50 ms at each target, asleep and then busy:
-#             every one of those frames must be found late; skipped without build/lord-server-test
+#   canfail   both with build/lord-server-test's main loop blocked for 50 ms, every two frames and at each target, asleep and
+#             then busy: fewer than 45 a second, and every one of those frames late, must be found; skipped without build/lord-server-test
 #   errors    each protocol error the four protocols define
 #   destroy   a surface destroyed with updates held; nomap: a surface never on screen never stalls; hints: no error
 #   vkcube    if vkcube and Mesa's lavapipe are installed: vkcube in FIFO mode binds fifo and commit timing, runs at about
@@ -57,7 +58,8 @@ if want fifo; then
     out=$(client fifo 3) || fail "fifo: the client"
     echo "$out"
     rate=$(echo "$out" | sed -n 's/.*= \([0-9]*\)\.[0-9] per second.*/\1/p')
-    [ -n "$rate" ] && [ "$rate" -ge 45 ] && [ "$rate" -le 75 ] || fail "fifo: $rate commits a second"
+    own=$(echo "$out" | sed -n 's/.* per second, \([0-9]*\)\.[0-9] without the .*/\1/p')
+    [ -n "$rate" ] && [ -n "$own" ] && [ "$own" -ge 45 ] && [ "$rate" -le 75 ] || fail "fifo: $rate commits a second, $own with the processor"
     off=$(client fifo 2 off) || fail "fifo off: the client"
     echo "$off"
     shared=$(echo "$off" | sed -n 's/.*; \([0-9]*\) presented in the same refresh.*/\1/p')
@@ -102,7 +104,13 @@ if want canfail; then
         kill $P 2>/dev/null
         wait $P 2>/dev/null
         serve canfail ./build/lord-server-test --test-hooks
-        for k in sleep spin; do client timing $k || { fail "timing $k: the check can't fail"; said; }; done
+        for k in sleep spin; do
+            out=$(client fifo 2 $k) || fail "fifo $k: the client"
+            echo "$out"
+            own=$(echo "$out" | sed -n 's/.* per second, \([0-9]*\)\.[0-9] without the .*/\1/p')
+            [ -n "$own" ] && [ "$own" -lt 45 ] || { fail "fifo $k: the check can't fail"; said; }
+            client timing $k || { fail "timing $k: the check can't fail"; said; }
+        done
     else echo "canfail: skipped: needs build/lord-server-test"; fi
 fi
 [ $R = 0 ] && echo "wltiming: ok"
