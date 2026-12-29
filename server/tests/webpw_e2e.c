@@ -37,6 +37,8 @@ static int agent(void) { return is_agent; }
 static int was_agent;
 static int lately(void) { return is_agent || was_agent; }
 static int has_pressed, nagent;
+static int no_ext;
+static int installed(const char *browser) { (void)browser; return !no_ext; }
 static int pressed(void) { return has_pressed; }
 static char ev[1024], clip[256];
 static int nsheet, nopen, clip_s;
@@ -447,7 +449,7 @@ int main(int argc, char **argv) {
     setenv("XDG_RUNTIME_DIR", c, 1);
     unsetenv("DBUS_SESSION_BUS_ADDRESS");
     fsops_init(home, "ana");
-    static const WebpwHooks h = { agent, lately, pressed, event, copy, NULL, NULL };
+    static const WebpwHooks h = { agent, lately, pressed, event, copy, installed, NULL };
     if (!vc_available()) { printf("webpw-e2e: skipped: needs build/lord-vault\n"); return 77; }
     OK("the socket", !webpw_start(&h));
     snprintf(c, sizeof c, "%s/" WP_SOCK, getenv("XDG_RUNTIME_DIR"));
@@ -847,6 +849,15 @@ int main(int argc, char **argv) {
 
     links_of(k2, kdbx);
     OK("a new one", !pair(k2) && hello(k2, "ready"));
+    /* its extension taken away in Passwords: nothing for one that is still open there, linked as it is */
+    no_ext = 1;
+    int off = 1;
+    static const char *const ops[] = { "hello\",\"key\":\"%s", "unlock\",\"key\":\"%s", "lock\",\"key\":\"%s", "generate\",\"key\":\"%s", "open", "pair" };
+    for (int i = 0; i < 6; i++) { char m[200], q[300]; snprintf(m, sizeof m, ops[i], k2); snprintf(q, sizeof q, "{\"v\":2,\"op\":\"%s\"}", m); SAY("%s", q); off &= is("\"off\""); if (!is("\"off\"")) printf("  %s %.100s\n", q, A); }
+    FILL(k2, id2, "ana.trabajo@example.com", "www.example.com", "login");
+    OK("without the extension every question gets \"off\"", off && is("\"error\":\"off\"") && !webpw_sheet()[0]);
+    no_ext = 0;
+    OK("and with it again, as it was", hello(k2, "ready"));
 
     /* a new password for the vault keeps its browsers, and nothing of what each site was allowed */
     if (kdbx) {
