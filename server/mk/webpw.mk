@@ -46,3 +46,10 @@ build/webpw-t/lord-pwproxy: src/webpw/pwproxy.c src/webpw/wpwire.h
 	$(CC) -D_GNU_SOURCE -DWEBPW_TEST_BUILD $(CFLAGS) $(WARN) -std=gnu11 -static -o $@ src/webpw/pwproxy.c
 build/webpw-t/webpw-who: tests/webpw_who.c $(WEBPW_WHO) $(WEBPW_HDR) build/lord-pwproxy build/webpw-t/lord-pwproxy
 	$(CC) $(CPPFLAGS) -DWEBPW_TEST_BUILD $(CFLAGS) $(WARN) -std=gnu11 -o $@ $(filter %.c,$^)
+
+# LordOS's extension put in the browsers and taken away (src/webpw/wpext.c)
+test: build/wpext-test
+build/wpext-test: tests/wpext_test.c src/webpw/wpext.c src/webpw/wpext.h src/adminjs.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WEBPW_SAN) $(WARN) -std=gnu11 -o $@ tests/wpext_test.c src/webpw/wpext.c
+	./$@ || { rm -f $@; exit 1; }

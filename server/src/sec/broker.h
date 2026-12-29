@@ -104,6 +104,9 @@ enum BrokerOp {
                          * that vault's own lord-vault) | "new\0name\0color\0icon" | "set\0no\0name\0color\0icon\0typed" |
                          * "remove\0no\0versions" | "pipe\0from\0to" | "left\0no". Event "vaults": the list changed. Refused on an AI agent's input. See
                          * sec/brokervaults.c, AGENTS.md "Several vaults" */
+    BOP_BROWSER_EXT,    /* (Passwords only, 2026-12-29) LordOS's extension in the browsers that are here: payload "rows" → which, and
+                         * how each is | "on\0id" | "off\0id" → "" or an error (refused on an AI agent's input). One of three
+                         * browsers and nothing else. See sec/brokerext.c, docs/PASSWORDS-BROWSER.md "Installing from Passwords" */
     BOP_EVENT = 100,    /* server → app, unrequested (reqid 0): payload "type\0json" */
 };
 

@@ -6,7 +6,6 @@
 // siteOf(host) → the registrable domain ("example.co.uk"), or '' for a public suffix, an address or an unknown name.
 // In the browser it is chrome.publicSuffix; in the tests, a small fixed list.
 
-const LOOPBACK = /^(localhost|.+\.localhost|127(\.\d{1,3}){3}|\[::1\])$/;
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 
 // The parts of a web origin, or null. Only http and https; never an opaque origin ("null": a sandboxed frame, a
@@ -36,20 +35,18 @@ export function parseSaved(text) {
 }
 
 export const isAddress = (host) => IPV4.test(host) || host.startsWith('[');
-export const isLoopback = (host) => LOOPBACK.test(host);
 
 // How a saved address stands to the page:
 //   'exact'     the same host, port and scheme (or saved for http and the page is that same host on https)
 //   'site'      another host of the same registrable domain, both on https and on the default port: never offered as
 //               if it were the same, the person confirms it
-//   'insecure'  the login was saved for https and this page is the same host without it: never filled
-//   null        nothing to do with this page
+//   null        nothing to do with this page; also a page without https of a login saved with it
 export function compare(savedText, pageText, siteOf) {
   const saved = parseSaved(savedText);
   const page = parseOrigin(pageText);
   if (!saved || !page) return null;
   if (saved.host === page.host) {
-    if (saved.https && !page.https) return saved.plain && page.plain ? 'insecure' : null;
+    if (saved.https && !page.https) return null;
     if (saved.https === page.https) return saved.port === page.port ? 'exact' : null;
     return saved.plain && page.plain ? 'exact' : null;                    // http → https, default ports
   }
@@ -60,7 +57,7 @@ export function compare(savedText, pageText, siteOf) {
 }
 
 // Best of an entry's addresses (its website, and the ones the person added with "Always here").
-const RANK = { exact: 3, site: 2, insecure: 1 };
+const RANK = { exact: 2, site: 1 };
 export function best(urls, pageText, siteOf) {
   let kind = null;
   for (const url of urls || []) {

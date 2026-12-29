@@ -7,6 +7,8 @@ node_modules/
 themes/*/theme.bundle.js
 assets/app-host.bundle.js
 assets/theme-host.bundle.js
+assets/browser/passwords.crx
+assets/browser/passwords.json
 *.iso
 *.img
 *.img.xz

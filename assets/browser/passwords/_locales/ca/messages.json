@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Obre la caixa forta a la finestra de Contrasenyes de LordOS. Aquesta pàgina no veu mai la teva contrasenya ni la teva clau de seguretat."
   },
-  "insecure": {
-    "message": "Desat només per a https"
-  },
-  "plainPage": {
-    "message": "Aquesta pàgina no està xifrada: qualsevol persona de la xarxa pot llegir el que envies. LordOS no l’emplena."
-  },
   "foreign": {
     "message": "Aquest formulari és de $1, dins de la pàgina d’un altre lloc. Per emplenar-lo, fes servir el botó de LordOS a la barra d’eines del navegador."
   },
@@ -75,7 +69,7 @@
     "message": "Ara no"
   },
   "noPage": {
-    "message": "Aquesta pàgina no es pot emplenar."
+    "message": "LordOS només omple pàgines https, i aquesta no ho és, o és una pàgina del navegador."
   },
   "noForm": {
     "message": "No hi ha cap formulari d’inici de sessió a la vista en aquesta pàgina."
@@ -87,7 +81,7 @@
     "message": "Encara no tens cap caixa forta. Obre Contrasenyes per crear-la."
   },
   "errOff": {
-    "message": "LordOS ha desactivat aquest navegador perquè has dit que no tres vegades seguides. El pots tornar a activar a Contrasenyes."
+    "message": "Aquest navegador està apagat a Contrasenyes de LordOS: s’hi ha eliminat, o has dit que no tres vegades seguides. El pots activar a «Navegadors i llocs»."
   },
   "errDenied": {
     "message": "LordOS no ho ha permès per a aquesta pàgina."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Es fa una sola vegada a cada perfil del navegador."
+  },
+  "ownTitle": {
+    "message": "L’oferiment del navegador"
+  },
+  "ownBody": {
+    "message": "El teu navegador també ofereix desar cada contrasenya: una segona còpia, fora de la teva caixa. Ho pots apagar. El navegador et preguntarà si permets canviar la seva configuració de privadesa: LordOS només canvia això."
+  },
+  "ownStop": {
+    "message": "Que el navegador no ho ofereixi"
+  },
+  "ownDone": {
+    "message": "El navegador ja no ofereix desar contrasenyes. Les que ja tenia es queden com estan, i si elimines aquesta extensió ho tornarà a oferir."
+  },
+  "ownBack": {
+    "message": "Que ho torni a oferir"
+  },
+  "ownOther": {
+    "message": "Això ja ho decideix el teu navegador, una altra extensió o una regla d’aquest ordinador."
   }
 }

@@ -130,6 +130,8 @@ import { PermissionPrompt } from './privacy.js';
 import { Powerbox } from './powerbox.jsx';
 import { MailPickPrompt } from './mailpick.jsx';
 import { WebPwPrompt, WebPwCard } from './webpwprompt.jsx';
+export { VAULT_CATS } from './vaultcats.js';   // Passwords' own categories and glyphs, which LordOS's question about a browser's login shows too
+export { Glyph as VaultGlyph, Tile as VaultTile, iconKind as vaultGlyphOf, tint as vaultTint, GLYPH_KINDS as VAULT_GLYPHS } from './vaultglyphs.jsx';
 export { openFile, saveFile, Powerbox } from './powerbox.jsx';
 // documents and printing (M9): PDF, archives, fonts, print dialog and emoji
 export { docAvailable, DocImage, releaseImage, releaseBlob, saveBlob, fontInfo, fontSample, fontGrid, decodeImage, convertImage, makeTextPdf, makeImagePdf, pdfThumb, warmDocs } from './doc.js';

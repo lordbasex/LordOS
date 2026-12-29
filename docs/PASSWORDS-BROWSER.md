@@ -1,12 +1,12 @@
 # Passwords in the browser
 
-Design, 2026-12-23; the connector (stage 1) was approved by the maintainer on 2026-12-28 and is **built and tried with Chromium,
-Google Chrome and Firefox ESR on a test VM. Not released, and nothing is installed in any browser.** Approved: the small program,
-its socket, `lord-vault`'s verbs, LordOS's questions and the page in Passwords (A1, A2, A3, A5), with three rules: each browser is
-allowed once by the person; the first time on each site LordOS asks, and again after the vault locks; the browser gets the login
-of that site and never the vault. The same day, two more requests: **copy** that login's password (LordOS's own secret clipboard;
-the browser never has it) and **lock**. The rest of [Approvals](#approvals) is still to be asked. Our own extension is the route
-chosen (b); route (a) stays as studied.
+Design, 2026-12-23. Approved by the maintainer and **built, not released:** the connector (2026-12-28: the small program, its socket,
+`lord-vault`'s verbs, LordOS's questions and the page in Passwords; A1, A2, A3, A5) and, on 2026-12-29, **installing our extension
+from Passwords** in Chromium, Google Chrome and Firefox ESR (A6, A8 to A11, A13) and choosing the category of a new account.
+**No browser has the extension until somebody presses Install.** Three rules: each browser is linked once by the person; the first time
+on each site LordOS asks, and again after the vault locks; the browser gets the login of that site and never the vault. Two more
+requests came with them: **copy** that login's password (LordOS's own secret clipboard; the browser never has it) and **lock**. The
+rest of [Approvals](#approvals) is still to be asked. Our own extension is the route chosen (b); route (a) stays as studied.
 
 The goal: the logins kept in Passwords can be used, saved and updated in the browsers, installed from Passwords in one
 click. It works as KeePassXC does: the browser starts a small program (native messaging), that program talks to a socket
@@ -22,13 +22,13 @@ found nothing, and a cell about others with no mark is what is commonly known of
 
 | | 1Password | Apple Passwords (iCloud Passwords in Chrome, Edge, Firefox) | Bitwarden | LordOS, this stage | What LordOS would need for the rest |
 |---|---|---|---|---|---|
-| **Pairing a browser** | None by the person for well-known browsers; others are added to a list, on Linux a root file [doc 1, 3] | A six-digit code shown by the system, typed in the extension [doc 5]. Asked again each time the browser restarts [people] | A switch in the desktop app; optionally a check each time the link is made [doc 7] | A six-digit code LordOS shows and the person types in the extension, once for each browser profile | Installing the extension: A6, A8 to A12 |
-| **Who is calling** | The browser's code signature (macOS, Windows). On Linux, that it seems installed by the package manager and belongs to root [doc 1, 2]. The extension's id and the native messaging file [doc 2] | [?] | [?] | The program's file, the browser's root-owned file from a closed list, the extension's id, no tracer, no sandbox; then the browser's own key from the pairing | A fixed Chromium id: A11 |
+| **Pairing a browser** | None by the person for well-known browsers; others are added to a list, on Linux a root file [doc 1, 3] | A six-digit code shown by the system, typed in the extension [doc 5]. Asked again each time the browser restarts [people] | A switch in the desktop app; optionally a check each time the link is made [doc 7] | A six-digit code LordOS shows and the person types in the extension, once for each browser profile | The stores: A12 |
+| **Who is calling** | The browser's code signature (macOS, Windows). On Linux, that it seems installed by the package manager and belongs to root [doc 1, 2]. The extension's id and the native messaging file [doc 2] | [?] | [?] | The program's file, the browser's root-owned file from a closed list, the extension's id, no tracer, no sandbox; then the browser's own key from the pairing | Nothing |
 | **What reaches the extension** | The accounts and encryption keys: the extension opens the vault itself [doc 1] | One login at a time [?] | The vault is in the extension; the app only unlocks it [doc 7] | One login of that site. No list, no key, no vault | Nothing |
 | **Asking** | For the session. An optional "ask before filling" since August 2025, after the clickjacking study [doc 4] | Before anything is given to an app: "exposes no credential information to an app until a user consents" [doc 6] | For the session; optional master password again for an item [doc 8] | LordOS's own prompt, the first time for each login on each site until the vault locks; saving always | Fingerprint or key again for each use, as an option of an item |
 | **Locking** | App and extension lock together [doc 1, 2] | With the browser's end [people] | Together, if set [doc 7] | One lock, LordOS's. Everything the browser was allowed is forgotten with it | Nothing |
 | **Unlocking** | Password, fingerprint, system sign-in; security keys as the account's second factor | Mac's password or Touch ID | Master password, PIN, biometrics (polkit on Linux) [doc 7] | Passwords' own window: password, key file, **security key (YubiKey)**, recovery key. The extension has no field for any of them | Fingerprint for the vault: another design |
-| **Sub-domains and look-alikes** | The whole site by default ("including subdomains", related sites too); "exact host" for each address [doc 9] | A site and the apps it names; nothing about look-alikes [doc 6] | "Base domain" by default; host, exact, regular expression, never [doc 10] | The exact host by itself. Another host of the same registrable domain is named and picked by the person. Look-alikes, other ports, `github.io` neighbours: nothing | "Exact only" and "never" for each address of an item. The public suffix list: a dependency (A10) |
+| **Sub-domains and look-alikes** | The whole site by default ("including subdomains", related sites too); "exact host" for each address [doc 9] | A site and the apps it names; nothing about look-alikes [doc 6] | "Base domain" by default; host, exact, regular expression, never [doc 10] | The exact host by itself. Another host of the same registrable domain is named and picked by the person. Look-alikes, other ports, `github.io` neighbours: nothing | "Exact only" and "never" for each address of an item |
 | **Frames, clickjacking** | "It's a browser-level limitation" [doc 4] | [?] | [?] | Nothing filled in another site's frame from the page; the choice is in LordOS's prompt, which no page can cover | Nothing |
 | **Save and update** | Offers both [doc 11] | Offers both [doc 5] | Offers both | Both, asked in LordOS's prompt | Nothing |
 | **One-time codes** | Filled | "Filled in automatically" [doc 5]; set up from a QR code on the page | Copied or filled | Filled; the secret never leaves the vault | Setting one up from a page's QR code: a new verb |
@@ -253,7 +253,7 @@ browser's `key`.
 
 | Ask | Carries | Gets back |
 |---|---|---|
-| `hello` | | `ready`, `locked`, `none` (no vault), `off` (turned off in Passwords), or `pair` (this browser isn't allowed yet) |
+| `hello` | | `ready`, `locked`, `none` (no vault), `off` (turned off in Passwords, or LordOS's extension isn't installed for that browser), or `pair` (this browser isn't allowed yet) |
 | `unlock` | the address, to say it in the card | `ready` when the person has opened it in Passwords' window, or `cancelled` |
 | `pair` | | a number for this pairing. LordOS shows the six digits |
 | `code` | that number, six digits | the browser's `key`, once |
@@ -272,10 +272,18 @@ browser's `key`.
 There is no way to list the vault, read notes, cards, documents, keys or attachments, delete, or export, and `lord-vault` takes these
 questions only from `lord-server`'s own code: not from JavaScript, not from an app.
 
-**https only.** A login is given to an `https` page, or to this computer's own (`localhost`, `127.0.0.1`, `[::1]`). The first
-design also filled plain `http` pages the login was saved for (a router); the maintainer's text for this stage says https only, so
-the connector gives nothing there and the menu says why. **Later, if he wants it:** http for this network's own addresses, with a
-warning of its own in LordOS's question each time and never "until it locks" ([to decide](#left-for-the-maintainer)).
+**The category of a new account** (approved 2026-12-29) is chosen in LordOS's own question and nowhere else: "Internet", or another
+one the person has. No new word in the list, and the browser isn't told that there are categories: one it names is an unknown part,
+so an error. Inside LordOS, `lord-vault`'s answer to `lord-server` about that question (`web-look`) carries the person's own categories (at
+most 200, names on one line) and the category of each login already there, and `web-save` carries the identity of the one chosen,
+looked up again in `lord-vault`: if it isn't one of them any more, the account goes to "Internet". Changing a password never moves
+the entry.
+
+**https only.** The extension is on `https` pages only, **with no exception for this computer's own addresses, a router or a printer**
+(decided by the maintainer 2026-12-29): on any other page it isn't there, sees nothing and puts no key in the fields. If somebody
+opens its button there, it says that LordOS only fills https pages, or that this is a page of the browser; which of the two, it
+can't know without a permission over the page. `lord-vault` still takes an address of this computer without https (`localhost`,
+`127.0.0.1`, `[::1]`), as approved with the connector; **the extension never gets there.**
 
 **A yes for one time.** "Use Once" for another address of the site, and every yes with "Ask on every fill", are good for one fill
 or one copy. Used up, they say nothing any more, not even if a password is the same. Changing a password from there doesn't make
@@ -392,7 +400,7 @@ address is always the browser's word (`sender.origin`), never text from the page
 | `https://www.example.com` | `https://www.example.com` | **exact**: offered |
 | `http://example.com` | `https://example.com` | **exact**: the site moved to https |
 | `https://accounts.example.com` | `https://www.example.com` | **site**: listed apart, "Saved for accounts.example.com". Asked in the toolbar's popup: "Always Here" or "Use Once" |
-| `https://example.com` | `http://example.com` | **insecure**: named, never filled |
+| `https://example.com` | `http://example.com` | nothing |
 | `https://example.com` | `https://example.com:8443` | nothing: another port is another server |
 | `https://ana.github.io` | `https://eve.github.io` | nothing: `github.io` is a public suffix |
 | `https://example.com` | `https://examp1e.com`, `https://example.com.evil.test`, `https://xn--…` | nothing |
@@ -402,13 +410,12 @@ address is always the browser's word (`sender.origin`), never text from the page
   knows the list since Chrome 153 and Firefox 153:
   [`publicSuffix`](https://developer.chrome.com/docs/extensions/reference/api/publicSuffix), a permission without a warning
   ([list](https://developer.chrome.com/docs/extensions/reference/permissions-list)) [doc]. That is why the extension asks for
-  version 153. LordOS's side uses Debian's `publicsuffix` package, not the browser's word. **Without that package** (it isn't a
-  dependency yet, A10) LordOS can't tell `accounts.example.com` from a stranger's `eve.github.io`, so it doesn't guess: a login is
+  version 153. LordOS's side uses Debian's `publicsuffix` package, a dependency of LordOS's, not the browser's word. **Without its file** LordOS can't tell `accounts.example.com` from a stranger's `eve.github.io`, so it doesn't guess: a login is
   offered at its exact host only, and the page in Passwords says so. One kept for another address isn't shown: the person opens
   Passwords and copies it, or adds that address to it.
 - **Look-alikes** need no list of their own: a site that isn't the saved one gets nothing, and the menu shows its real name
   (`xn--…` as such). An empty menu where there should be a login is the warning.
-- **http.** Nothing is filled there in this stage ([above](#what-it-may-ask)).
+- **http.** The extension isn't there ([above](#what-it-may-ask)).
 - **Forms that send elsewhere** aren't filled: to another site, from https to http, or to where can't be told. The menu says so and
   names every place. **No button overrides it.** Some sites do sign in through another company's address; there the person
   copies the password from Passwords. We prefer that to a question most people would answer yes to.
@@ -561,7 +568,7 @@ black in every capture and out of an agent's reach. Escape is a no; no key is a 
 | This account is for another address of the same site | It was chosen from the list below the others, "For another address of the same site". Never chosen beforehand | **Always Here**, **Use Once**, Back |
 | This isn't your account's site | The address was made to look like one of the person's | Only closing it |
 | *Browser* got nothing | They clicked just after an AI agent did (rule 6 [above](#who-is-calling-what-lordos-can-know)) | Close. It goes by itself in 12 seconds |
-| Save this account? · Update the password? | "Save…" in the browser. If it is already kept, it says so to the person, and offers to update it | **Save**, **Update**, Save as New, Not Now, Never on This Site |
+| Save this account? · Update the password? | "Save…" in the browser. If it is already kept, it says so to the person, and offers to update it. A new one shows its category, "Internet", which can be changed there | **Save**, **Update**, Save as New, Not Now, Never on This Site |
 
 The person picks **one** account for each yes; another one of theirs there is "Another account…" and another yes. These cards are
 dark in a light desktop too, as every question of the system is today.
@@ -643,33 +650,61 @@ the security key, always one press away, and a test that a site registered with 
 
 ## Installing from Passwords
 
-Passwords → Settings → **Browsers** lists the browsers installed, each with a switch. On: the extension is installed and
-that browser is allowed. Off: both are undone. Nothing is installed by updating LordOS, and nothing without that click.
+Approved by the maintainer on 2026-12-29, with its pictures. Passwords → **Browsers and sites** has a row for each of the three
+browsers that is installed, with **Install** or **Remove**, and says what happens next: it shows up the next time that browser is
+opened; then its key in the toolbar links it. Nothing is installed by updating LordOS, and nothing without that click.
 
-```
- Navegadores
- Chromium            Activado · completó 3 veces hoy                    [ on ]
- Firefox ESR         Reiniciá Firefox para terminar                     [ on ]
- Google Chrome       Se instala desde la tienda de Chrome               [ off ]
- Firefox (Flatpak)   Todavía no: Flatpak no deja que hable con LordOS
-```
+**Installing is one symbolic link** in the place where that browser looks, to a file of LordOS's package:
 
-| Browser | How Passwords installs our extension | Root | Store or signature first | The person confirms in the browser | Removing it |
-|---|---|---|---|---|---|
-| **Chromium** (Debian) | A file of ours, `~/.config/chromium/External Extensions/<id>.json`, naming our package in `/usr/share/lordos` | **No** | **Neither.** Our own key signs the package | No. It is there and on at the next start [VM] | In the browser, and it stays removed [VM]; or the switch in Passwords |
-| **Firefox ESR** (Debian) | Its folder in `/usr/share/mozilla/extensions/{ec8030f7-c20a-464f-9b0e-13a3a9e97384}/passwords@lordos.org` | Yes: only system folders may hold an unsigned one | **Neither** | No. On at the next start [VM] | The switch in Passwords. In the browser it can be turned off; whether it can be removed there wasn't tried [unverified] |
-| **Google Chrome** (deb) | `/usr/share/google-chrome/extensions/<id>.json` with the store's address | Yes: on Linux Chrome has no such folder for one person ([source](https://chromium.googlesource.com/chromium/src/+/main/chrome/common/chrome_paths.cc)) | Chrome Web Store. A package of ours is documented for Linux too, not tried on Chrome | No ("installed automatically") [doc] | In the browser, and it is remembered [doc] |
-| **Microsoft Edge** | `~/.config/microsoft-edge/External Extensions/<id>.json` ([doc](https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/alternate-distribution-options)) | No | Edge's or Chrome's store; a package of ours is documented for Linux | Not said [unverified] | Deleting the file [doc] |
-| **Brave** | Passwords opens the Chrome Web Store page | No | Chrome Web Store | Yes, one click | In the browser |
-| **Firefox** (Mozilla's deb or tarball) | Passwords opens the signed file or its page | No | Mozilla's signature, as "self-distributed" (no public page needed) | Yes, **Add** | In the browser |
-| … the same, without a click | Policy `normal_installed` in `/etc/firefox/policies/policies.json` | Yes | Mozilla's signature | No | Only turned off in the browser; removed from Passwords. Not proposed for now |
-| **Vivaldi, Opera** and others | Passwords opens the store page [unverified] | No | Chrome Web Store | Yes | In the browser |
-| **Any Flatpak browser** | Not at first ([below](#flatpak-browsers)) | | | | |
+| Browser | The link | To (in `/usr/lib/lordos/assets/browser`) | Made by | For |
+|---|---|---|---|---|
+| **Chromium** (Debian) | `~/.config/chromium/External Extensions/<id>.json` | `passwords.json`, which names `passwords.crx` | `lord-server` | This person |
+| **Google Chrome** (Google's package) | `/usr/share/google-chrome/extensions/<id>.json` | the same | root action | Every account of the computer |
+| **Firefox ESR** (Debian) | `/usr/share/mozilla/extensions/{ec8030f7-c20a-464f-9b0e-13a3a9e97384}/passwords@lordos.org` | `passwords`, the folder | root action | Every account of the computer |
+
+- **Why for every account:** on Linux Chrome and Firefox take a package that isn't from their store only from a system folder. The page
+  says it before the click. Another account finds the extension in its browser, and it can do nothing until that person links it
+  with six digits of their own.
+- **The root action,** `browser-ext firefox-esr|google-chrome on|off` (`webpw/wpext_admin.c`), is for administrators, sent only by
+  `lord-server`'s own code for the Passwords app and never while an AI agent has the mouse or the keyboard. No path, address or text
+  from the caller.
+- **Only our link is ever removed:** `off` takes away a symbolic link with that exact target. A file, a folder or somebody else's link
+  there is left alone, and the page says where it is. No folder on the way is followed through a link; root's must be root's alone.
+- **Updates come with LordOS:** the link is the same, its target changes. A system that never pressed Install gets nothing, and there
+  is nothing to migrate.
+- **Removing LordOS** removes the two system links (the package's `postrm`, never on an upgrade). A link left in somebody's own folder
+  for Chromium names a file that is no longer there.
+- **`lord-server` answers `off`** to a browser that doesn't have LordOS's link in its place.
+
+| If the person removes it… | Chromium, Google Chrome | Firefox ESR |
+|---|---|---|
+| in Passwords | It goes the next time the browser is opened. **Install** brings it back | The same |
+| in the browser | **It stays removed:** that browser never takes it from LordOS again, also with a newer version [VM]. The page says so beforehand | The browser only lets it be turned off, and it stays off [VM] |
+
+**The package for Chromium and Chrome** (`tools/passwords-extension.mjs`) is a CRX3 signed with the extension's own key. The same files give
+the same bytes, so **the key signs once for each content** (`tools/release/sign-extension.sh`, `docs/SIGNING.md`): the signature is
+in the repository, and every build puts the package together again and checks it with the public half. If the content was changed after,
+there is no package, and a release's build stops. Firefox takes the folder, not signed.
+
+**The browser's own offer to save** (A13). The extension's options page has "Don't let the browser offer it". Only then the browser
+itself asks for its permission ("Change your privacy-related settings"), which is optional; `own.js` sets one setting,
+`privacy.services.passwordSavingEnabled`, and gives both back with the other button or when the extension is removed. If a policy or
+another extension decides that setting, it says so and has no button.
+
+**Other browsers,** as studied, none approved:
+
+| Browser | How it could be | Root | Store or signature first |
+|---|---|---|---|
+| **Microsoft Edge** | `~/.config/microsoft-edge/External Extensions/<id>.json` ([doc](https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/alternate-distribution-options)) | No | Edge's or Chrome's store; a package of ours is documented for Linux |
+| **Brave** | Passwords opens the Chrome Web Store page | No | Chrome Web Store |
+| **Firefox** (Mozilla's deb or tarball) | Passwords opens the signed file or its page; or a policy, not proposed | No | Mozilla's signature, as "self-distributed" (no public page needed) |
+| **Vivaldi, Opera** and others | Passwords opens the store page [unverified] | No | Chrome Web Store |
+| **Any Flatpak browser** | Not at first ([below](#flatpak-browsers)) | | |
 
 Native messaging needs nothing from the person: the files that name `lord-pwproxy` come in the package, in
 `/etc/chromium/native-messaging-hosts`, `/etc/opt/chrome/native-messaging-hosts` (Brave reads this one too,
-[source](https://github.com/brave/brave-core/blob/master/app/brave_main_delegate.cc)), `/etc/opt/edge/native-messaging-hosts` and
-`/usr/lib/mozilla/native-messaging-hosts` [doc].
+[source](https://github.com/brave/brave-core/blob/master/app/brave_main_delegate.cc), and `lord-server` refuses it) and
+`/usr/lib/mozilla/native-messaging-hosts`.
 
 **Tried and rejected for Debian's Chromium.** The folder the video extension uses, `/usr/share/chromium/extensions/<name>/`: it
 loads, but if the person removes it, it is back at the next start [VM]. A `.json` in that folder: Debian's start script takes it for
@@ -686,10 +721,9 @@ organization". An *external extension* file
 on Linux without asking, and if the person removes it the browser remembers and doesn't install it again [doc]. We use
 external files or the store's own page, no policies, and never `force_installed`.
 
-**One id everywhere.** A Chromium extension's id comes from its key. A folder without one gets an id from its path, and the
-store gives its own. So the Chrome Web Store item is created first (as a draft), and its public key goes in our
-`manifest.json`: then the package, the store and the program's list of allowed extensions name the same id. If we never go
-to that store, we make a key and keep the private half with the release keys.
+**One id everywhere.** A Chromium extension's id comes from its key: `jdkpbifmlakdgfakopchnlcdolcaldka`. Its public half is the `key` of
+`manifest.json`; the private one is with the release keys. `tests/passwords_ext_test.mjs` checks that the code, the native messaging file
+and the package's `postrm` name that id. If we ever publish in the Chrome Web Store, the item has to be made with this key.
 
 **Updates.** What LordOS installs as a file updates with LordOS. What comes from a store updates from the store.
 
@@ -700,7 +734,7 @@ true *for that way*. Debian builds it with `--with-unsigned-addon-scopes=app,sys
 ([debian/browser.mozconfig.in](https://sources.debian.org/src/firefox-esr/153.5.1esr-1~deb13u1/debian/browser.mozconfig.in/)) and ships
 `extensions.unsignedScopes = 12` [doc]: an extension in the system folder `/usr/share/mozilla/extensions/` needs no
 signature. It is how Debian's own `webext-*` packages work. We put ours there, unsigned, on Firefox ESR 153.9: it was active at
-the first start, with no question [VM]. So Firefox ESR needs neither Mozilla's signature nor a policy, and the video extension
+the first start, with no question [VM], and so it does through a link in that folder. So Firefox ESR needs neither Mozilla's signature nor a policy, and the video extension
 could use the same folder. Mozilla's own builds can't: they have no sideloading since Firefox 74, only ESR does ([bug
 1884677](https://bugzilla.mozilla.org/show_bug.cgi?id=1884677)) [doc].
 
@@ -716,11 +750,9 @@ the same checks: another approval, then.
 
 ## Other password managers
 
-- **The browser's own.** Two offers to save and two menus in one field. We don't turn it off behind the person's back:
-  Passwords' Browsers page says how, and a later version can offer a button. It needs the `privacy` permission ("Change your
-  privacy-related settings"), asked only at that click, for one setting,
-  [`passwordSavingEnabled`](https://developer.chrome.com/docs/extensions/reference/api/privacy) [doc]. A policy could do it too
-  (`PasswordManagerEnabled`), but the person couldn't undo it, so no.
+- **The browser's own.** Two offers to save and two menus in one field. We don't turn it off behind the person's back: the extension's
+  options page has a button ([above](#installing-from-passwords)). A policy could do it too (`PasswordManagerEnabled`), but the person
+  couldn't undo it, so no.
 - **Import first.** Passwords already imports Chrome's and Firefox's exported CSV. The Browsers page offers it.
 - **1Password, Bitwarden and the rest:** both menus appear. We don't detect or hide them. Passwords asks to keep one.
 - **KeePassXC:** see [route (a)](#what-route-a-needs-checked).
@@ -745,9 +777,10 @@ lordos.org, test notes (a reviewer has no LordOS: the page must say so and show 
 
 | Permission | Why |
 |---|---|
-| Content scripts on `https://*/*` and `http://*/*` | A login can be on any site. The script finds sign-in fields and draws the menu when the person uses one. http, for routers and the like at home |
+| Content scripts on `https://*/*` | A login can be on any site. The script finds sign-in fields and draws the menu when the person uses one |
 | `nativeMessaging` | The logins are in LordOS's Passwords, on the same computer. It is the only place the extension talks to |
 | `publicSuffix` | To know whether two addresses are the same site, so a login isn't offered on another one |
+| `privacy`, optional | So that the browser's own manager stops offering to save the same login, if the person asks for it. One setting |
 
 **Edge can wait:** it isn't in Debian, and Edge installs from Chrome's store too. **AMO's data question** is open: the
 documentation counts data "handled outside the add-on or the local browser" and doesn't mention a program on the same
@@ -755,7 +788,7 @@ computer. We declare `authenticationInfo` and `browsingActivity` rather than arg
 
 ## Approvals
 
-**A1, A2, A3 and A5 are approved and written; the rest is neither.** Each is an exception for `AGENTS.md`.
+**A1, A2, A3 and A5 (2026-12-28) and A6, A8, A9, A10, A11 and A13 (2026-12-29) are approved and written; A4, A7, A12 and A14 are neither.** Each is an exception for `AGENTS.md`.
 
 | # | What | Why |
 |---|---|---|
@@ -764,27 +797,28 @@ computer. We declare `authenticationInfo` and `browsingActivity` rather than arg
 | A3 ✓ | **New verbs in `lord-vault`**, on the private channel only: match an address, one login for it, check, save, "never here", approved browsers, the record. The matching in C | The address is checked where the logins are. The existing `list` and `reveal` give too much |
 | A4 | **Box cryptography in `lord-vault`**: HSalsa20 and XSalsa20-Poly1305, written by us, NaCl's test vectors | The published protocol needs it. Our own route doesn't: not needed, not built |
 | A5 ✓ | **Two prompts of LordOS's**: allow a browser, and allow a site's logins. The first time for each site until it locks; always, if the person turns that on | They are what protects the vault from another program of the same person |
-| A6 | **Manifests in the package**, in the system folders of Chromium, Chrome (Brave reads Chrome's), Edge and Mozilla, naming `lord-pwproxy`. While a browser is off in Passwords it answers `off` | Without the file the browser doesn't find the program. In the package there is no root action for it |
+| A6 ✓ | **Native messaging files in the package**, in the system folders of Chromium, Chrome (Brave reads Chrome's) and Mozilla, naming `lord-pwproxy`. While a browser is off in Passwords it answers `off`. Edge's isn't: Edge wasn't approved | Without the file the browser doesn't find the program. In the package there is no root action for it |
 | A7 | **Answering under KeePassXC's host name** (`org.keepassxc.keepassxc_browser`), after the maintainer writes to that project | Route (a). It is another project's name |
-| A8 | **A root action** `browser-ext firefox-esr\|google-chrome on\|off`: puts or removes one fixed thing for each (our folder in Mozilla's system folder; Chrome's external-extension file). No path, address or text from the caller | Those two folders are root's. They serve every account of the computer: for a person who hasn't turned the browser on, `lord-pwproxy` answers `off` |
-| A9 | **`lord-server` writes one fixed file** in the person's own folder of Chromium or Edge (`External Extensions/<id>.json`), and removes it | It is another program's folder. No root |
-| A10 | **Our extension in the package**, in the list of `tools/code-manifest.mjs`, and Debian's `publicsuffix` as a dependency | To install it without a store, checked like the rest of our code |
-| A11 | **The extension's key**, kept with the release keys | Its id depends on it; whoever has it can publish as us |
+| A8 ✓ | **A root action** `browser-ext firefox-esr\|google-chrome on\|off`: puts or removes one fixed link for each, to a file of LordOS's package. No path, address or text from the caller | Those two folders are root's. They serve every account of the computer, each of which links its own browser |
+| A9 ✓ | **`lord-server` puts one fixed link** in the person's own folder of Chromium (`External Extensions/<id>.json`), and removes it | It is another program's folder. No root |
+| A10 ✓ | **Our extension in the package**, in the list of `tools/code-manifest.mjs`, and Debian's `publicsuffix` as a dependency | To install it without a store, checked like the rest of our code |
+| A11 ✓ | **The extension's key**, kept with the release keys | Its id depends on it; whoever has it can publish as us |
 | A12 | **Accounts and publishing** in each store, by the maintainer | Cost, identity and terms are his |
-| A13 | **The `privacy` permission in the extension** (Chromium and Firefox). *Reason:* after a fill or a sign-in, Chromium and Chrome offer to save that login in their own manager too: a second copy of the password outside the vault, which in a Chrome signed in to a Google account goes to that account [unverified here]. In Chrome their offer opens on top of ours and hides it [VM]. *Scope:* optional, asked by the browser itself only when the person presses a button "Turn off the browser's own"; one setting, `privacy.services.passwordSavingEnabled`, set to false, and given back when they press it again or remove the extension. No other setting of that permission is touched and a test would say so. *What it costs:* the browser words it "Change your privacy-related settings", and it could reach other settings of that family | Not added. Until then the page in Passwords can only say how to turn it off by hand |
+| A13 ✓ | **The `privacy` permission in the extension** (Chromium and Firefox). *Reason:* after a fill or a sign-in, Chromium and Chrome offer to save that login in their own manager too: a second copy of the password outside the vault, which in a Chrome signed in to a Google account goes to that account [unverified here]. In Chrome their offer opens on top of ours and hides it [VM]. *Scope:* optional, asked by the browser itself only when the person presses a button "Turn off the browser's own"; one setting, `privacy.services.passwordSavingEnabled`, set to false, and given back when they press it again or remove the extension. No other setting of that permission is touched and a test would say so. *What it costs:* the browser words it "Change your privacy-related settings", and it could reach other settings of that family | So that one login isn't kept in two places. Without it, it can only be turned off by hand |
 | A14 | `xdg-native-messaging-proxy` for Flatpak browsers | When Firefox turns it on |
 | ✓ | **`copy` and `lock`** in the closed list | Approved 2026-12-28, after the mock-ups |
+| ✓ | **The category of a new account**, chosen in LordOS's question | Approved 2026-12-29, with its pictures |
 
 ## Stages
 
 | Stage | What | Gate to the next |
 |---|---|---|
 | 0 | This design, our extension against the stand-in | The maintainer chooses the routes and the approvals |
-| 1, **here** | A1, A2, A3, A5: program, socket, verbs, prompts, page in Passwords. Nothing installed in any browser | Fuzzing of every message; a hostile client test (another program, a traced one, a made-up browser); Claude Security with no open finding; Hands can't answer a prompt |
+| 1, done | A1, A2, A3, A5: program, socket, verbs, prompts, page in Passwords. Nothing installed in any browser | Fuzzing of every message; a hostile client test (another program, a traced one, a made-up browser); Claude Security with no open finding; Hands can't answer a prompt |
 | 2 | Route (a): A6, A7, the person gets the extension from their store | The project's answer, or the maintainer's decision without it; fill, save, 2FA and lock on a VM with Chromium, Chrome and Firefox; KeePassXC installed at the same time keeps working |
-| 3 | Route (b) in Debian's Chromium and Firefox ESR: A6, A8–A11 | The browser suite with the real path in place of the stand-in; installing, removing and staying removed, on a VM; texts in every language of LordOS |
-| 4 | Stores (A12), then Chrome, Edge, Brave and Mozilla's Firefox | Approved by each store; the same suite with the store's copy |
-| 5 | Flatpak, the browser's own manager, passkeys | Each with its own design |
+| 3, **here** | Route (b) in Debian's Chromium and Firefox ESR and in Google Chrome, without a store: A6, A8–A11, A13 | The browser suite with the real path in place of the stand-in; installing, removing and staying removed, on a VM; texts in every language of LordOS |
+| 4 | Stores (A12), then Edge, Brave and Mozilla's Firefox | Approved by each store; the same suite with the store's copy |
+| 5 | Flatpak, passkeys | Each with its own design |
 
 ## The code that exists
 
@@ -801,12 +835,15 @@ computer. We declare `authenticationInfo` and `browsingActivity` rather than arg
 | `server/src/vault/webmatch.c` | [Matching](#matching), and the public suffix list when it is installed |
 | `server/src/vault/webfill.c` | `lord-vault`'s verbs: linked browsers, what was allowed since it was opened, one login |
 | `sdk/webpwprompt.jsx`, `sdk/webpwmodel.js` | LordOS's questions |
-| `apps/passwords/Browsers.jsx` | "Browsers and sites" in Passwords |
+| `apps/passwords/Browsers.jsx`, `BrowserExt.jsx` | "Browsers and sites" in Passwords; installing the extension |
+| `server/src/webpw/wpext.c` | The link in each browser's place: what is there, putting ours, removing only ours |
+| `server/src/webpw/wpext_admin.c`, `server/src/sec/brokerext.c` | The root action; what the Passwords app may ask for |
+| `packaging/browser/` | The native messaging files |
+| `tools/passwords-extension.mjs` | The extension's package: made, signed once, checked at each build |
 
 The linked browsers are in one sealed file beside the vault, not in it: a copy of a `.kdbx` taken elsewhere says nothing about them.
 Three browsers may ask, each as itself and linked apart: Debian's Chromium, Debian's Firefox ESR and Google's own package of Chrome
-(`/opt/google/chrome/chrome`), recognised the same way. **Chromium and Chrome are refused in the normal build,** because our extension
-has no fixed id for them until its key exists (A11). The tests on the VM used a build of their own with the id of the folder there.
+(`/opt/google/chrome/chrome`), recognised the same way.
 
 **The extension,** `assets/browser/passwords/`: Manifest V3, one manifest for both browsers, no library, no build step, about 1,600
 lines of JavaScript.
@@ -821,9 +858,10 @@ lines of JavaScript.
 | `background.js`, `host.js` | Who may ask for what; the closed list and its answers |
 | `key.js`, `pair.*` | The browser's own key, and the page where the six digits are written |
 | `popup.*` | The toolbar's popup |
+| `options.*`, `own.js` | The options page: the browser's own offer to save, and the only code that touches `privacy` |
 | `_locales/` | Every language of LordOS |
 
-It asks for `nativeMessaging` and `publicSuffix`, and runs on http and https pages. It keeps one thing, its key. Of what it filled it
+It asks for `nativeMessaging` and `publicSuffix`, may ask for `privacy` later, and runs on https pages only. It keeps one thing, its key. Of what it filled it
 remembers a salted digest while the tab lives, so as not to offer to save it. The pages of the extension have a policy that allows no
 connection at all, and a test fails if any file contains a way to make one, to run text as code or to write HTML.
 
@@ -831,11 +869,13 @@ connection at all, and a test fails if any file contains a way to make one, to r
 
 ```sh
 make -C server test                    # among them: webpw-test, webmatch-test (ASan, UBSan, random messages), webpw-e2e with a
-                                       # real lord-vault (.lvault and .kdbx), webpw-who, webpw-model-test, webpw-prompt-scene, and
+                                       # real lord-vault (.lvault and .kdbx), webpw-who, webpw-model-test, webpw-prompt-scene, wpext-test, passwords-browserext-scene, and
 cd server
 node tests/pwext_match_test.mjs        # the rules, with hostile addresses
 node tests/pwext_detect_test.mjs       # detection over the fixture pages; permissions, forbidden calls, texts
 node tests/pwext_background_test.mjs   # who gets what: frames, forged senders, look-alikes, saving, locked, nonsense answers
+node tests/pwext_own_test.mjs          # one setting of `privacy` and no other, given back
+node tests/passwords_ext_test.mjs      # the package: signed once, checked at each build; one id; what removing LordOS removes (in a made-up root)
 node tests/pwext_approval_test.mjs     # an approval covers only what was on the screen, over random events (PWEXT_RUNS, PWEXT_SEED)
 # on a test VM only, never a person's computer. The extension in real browsers against hostile pages, with a stand-in for LordOS
 # (chromium, firefox-esr, openssl, Xvfb, a window manager, xdotool, ImageMagick):
@@ -871,6 +911,14 @@ Chromium and Chrome were seen in Spanish, Firefox's own texts in English. The se
 one of the Store, and was used without an account; it no longer takes `--load-extension`, so the folder was loaded from
 `chrome://extensions`.
 
+**Installed from Passwords,** 2026-12-29, on the same kind of machine (Debian 13.8, LordOS's package built from this branch with an
+extension signed by a key made for the test, sessions started by `lord-sessiond`, mouse and keyboard as a person's): with *Install*
+pressed in Passwords for the three, each browser took it at its next start, was linked with the six digits and filled the made-up site,
+which got exactly that login: Chromium 156, Google Chrome 159, Firefox ESR 153.9. The same for a new version in the package (the link
+is kept; a page that was open needs one reload), an account that isn't an administrator (refused for Chrome and Firefox, and told), a
+link that LordOS didn't make (told, and left alone), a page without https (nothing is offered), and a vault that locks while the menu is
+open. The real key signed nothing.
+
 **Programs of the same account** (`hostile.py`, inside the session and out of it): the socket itself, the connector's program
 started by hand, a copy of it, a program with a browser's name, a namespace of its own, nonsense, 400 connections: all refused,
 `lord-vault`'s memory the same afterwards. A stand-in in the socket's place while Chromium wanted to save: one connection, no
@@ -882,7 +930,7 @@ save, link or lock, at the levels approve and full, 64 checks. Before that test,
 something just before.
 
 **Hostile pages in real browsers,** with a stand-in for LordOS (`pwext/browser.mjs`: covers, frames, look-alikes, forms that send
-elsewhere, clicks and keys without a pause): Chromium 64 of 64, Firefox ESR 54 of 54 (fewer because in Firefox a click in the page
+elsewhere, clicks and keys without a pause): Chromium 64 of 64, Firefox ESR 54 of 54 on 2026-12-28 (fewer because in Firefox a click in the page
 fills nothing, so what covers the menu has nothing to win). Not run in Chrome, which doesn't let a test load an extension.
 
 **Several vaults** (`webpw-vaults-e2e`, with real `lord-vault`s and made-up `.kdbx` files): what is asked of which, each yes and each lock for
@@ -892,10 +940,10 @@ comes late, one after it was locked or taken off the list, one too long, nine hu
 says everything was allowed or that it is ticked, and a login's connection used twice, late or for something else. With any of four of the checks taken
 out (whose answer it is, the person's yes, whether it is still open, the first vault's tick) the suite fails: tried.
 
-**Without a machine:** what a browser may write, the limits and who is calling, 14,792 checks with random messages and answers (ASan, UBSan);
-the matching, 508,032 pairs compared with the extension's own rules in JavaScript; the whole path with a real `lord-vault`, 179
-checks with an `.lvault` and 182 with a `.kdbx`; ten impostors at the socket; the extension's own, 3,016 on detection and texts,
-152 on who may ask for what, 110 addresses and 70,605 random events on what a yes covers; LordOS's questions, 48. The vault's own
+**Without a machine:** what a browser may write, the limits and who is calling, 14,750 checks with random messages (ASan, UBSan);
+the matching, 508,032 pairs compared with the extension's own rules in JavaScript; the whole path with a real `lord-vault`, 164
+checks with an `.lvault` and 167 with a `.kdbx`; ten impostors at the socket; the extension's own, 3,238 on detection and texts,
+161 on who may ask for what, 110 addresses and 70,573 random events on what a yes covers; LordOS's questions, 32. The vault's own
 suites pass as before.
 
 **Not tried, or known not to work:**
@@ -903,7 +951,8 @@ suites pass as before.
 - Real sites: only made-up ones. Six separate boxes for a code, and fields inside a closed shadow root, aren't filled.
 - Edge, Brave, Mozilla's own Firefox and Flatpak browsers: LordOS refuses them, since only what was tried is in the list.
 - **The browser's own manager gets in the way.** Chrome's offer to save opens on top of ours, and its list of addresses typed before
-  covers part of our menu; after a fill, Chromium and Chrome offer to keep that same login. The switch for the first is A13.
+  covers part of our menu; after a fill, Chromium and Chrome offer to keep that same login. The extension's options page can turn off
+  the offers (A13).
 - For three seconds after an AI agent's click, a person's own is taken as the agent's and is refused.
 - What a person types on a site not allowed yet brings the browser's card "Save this account?" even if it is already kept: before a yes
   the browser can't be told. LordOS's own question does say "You already have this account", and the browser gets the same answer
@@ -912,14 +961,9 @@ suites pass as before.
 
 ## Left for the maintainer
 
-1. **http pages of this home's network** (a router, a printer). Today nothing is filled there. Proposed for later: with a warning
-   of its own, asked every time.
-2. **Debian's `publicsuffix` as a dependency (A10).** Without it an account is offered only at its exact address.
-3. **The id for Chromium and Chrome (A11):** the extension's own key, kept with the release keys. Until then only Firefox ESR can
-   be linked.
-4. **Installing it (A6, A8, A9) and publishing it (A12).** Nothing is installed anywhere.
-5. **The `privacy` permission (A13),** so that the browser's own manager doesn't offer to save the same login.
-6. **The limits:** three refusals, ten questions in ten minutes, two minutes for the digits. They are numbers of ours, not measured
+1. **Signing the package** for Chromium and Chrome, once its content is final (`tools/release/sign-extension.sh`). Until then a build has no
+   package for them, and Passwords doesn't offer to install it there.
+2. **Publishing it in the stores (A12),** for the browsers that need one.
+3. **The limits:** three refusals, ten questions in ten minutes, two minutes for the digits. They are numbers of ours, not measured
    with people.
-7. **Several vaults:** another vault's `lord-vault` answers `lord-server` for the first time, which is more than V2 says. The text is in the
-   hand-over, and nothing of it goes in before his yes.
+4. **Several vaults:** the messages are ready; the choice of which a browser may use comes with them.

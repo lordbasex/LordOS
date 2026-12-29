@@ -30,8 +30,8 @@ eq('no secret in a list', /demo-|123456/.test(JSON.stringify(await menu())), fal
 eq('nothing for a look-alike', ids(await menu(page('https://www.examp1e.com'))), []);
 let asked = b.asked.length;
 m = await menu(page('http://www.example.com'));
-eq('without https LordOS isn\'t even asked', [m.plain, m.logins, m.sheet, b.asked.length - asked], [true, undefined, undefined, 0]);
-eq('but this computer\'s own', (await menu(page('http://localhost:3000'))).logins, []);
+eq('without https nobody is asked anything', [m, b.asked.length - asked], [{ error: 'denied' }, 0]);
+eq('nor for this computer\'s own, or a router\'s', [await menu(page('http://localhost:3000')), await menu(page('http://127.0.0.1')), await menu(page('http://192.168.1.1')), b.asked.length - asked], [{ error: 'denied' }, { error: 'denied' }, { error: 'denied' }, 0]);
 eq('a port is part of the name shown', (await menu(page('https://www.example.com:8443'))).host, 'www.example.com:8443');
 
 // filling from the page
@@ -44,20 +44,20 @@ eq('or picks one of another address of the site', await pick(null), { user: 'ana
 eq('for that one time', ids(await menu()), ['e1:exact', 'e2:exact']);
 reset();
 m = await menu();
-eq('a button that wasn\'t there', await call({ t: 'fill', sheet: m.sheet, button: 'l9', what: 'login', actions: [] }, page()), { error: 'moved' });
+eq('a button that wasn\'t there', await call({ t: 'fill', sheet: m.sheet, button: 'l9', what: 'login', actions: [] }, page()), { error: 'gone' });
 for (const button of ['l0', 'pick']) {
   asked = lord().asked.length;
   m = await menu();
-  eq(`${button}: a page's sheet in another frame`, await call({ t: 'fill', sheet: m.sheet, button, actions: [] }, page(WWW, { frameId: 3 })), { error: 'moved' });
+  eq(`${button}: a page's sheet in another frame`, await call({ t: 'fill', sheet: m.sheet, button, actions: [] }, page(WWW, { frameId: 3 })), { error: 'gone' });
   m = await menu();
   eq(`${button}: or at another address`, await call({ t: 'fill', sheet: m.sheet, button, actions: [] }, page('https://evil.test')), { error: 'moved' });
   m = await menu();
   await call({ t: 'fill', sheet: m.sheet, button, actions: [] }, page());
-  eq(`${button}: one press for each`, await call({ t: 'fill', sheet: m.sheet, button, actions: [] }, page()), { error: 'moved' });
-  eq(`${button}: no sheet, nothing`, await call({ t: 'fill', button, actions: [] }, page()), { error: 'moved' });
+  eq(`${button}: one press for each`, await call({ t: 'fill', sheet: m.sheet, button, actions: [] }, page()), { error: 'gone' });
+  eq(`${button}: no sheet, nothing`, await call({ t: 'fill', button, actions: [] }, page()), { error: 'gone' });
   eq(`${button}: and LordOS asked no more than once`, lord().asked.length - asked, button === 'pick' ? 1 : 0);
 }
-eq('the language\'s own names are no buttons', await call({ t: 'fill', sheet: (await menu()).sheet, button: 'constructor', what: 'login', actions: [] }, page()), { error: 'moved' });
+eq('the language\'s own names are no buttons', await call({ t: 'fill', sheet: (await menu()).sheet, button: 'constructor', what: 'login', actions: [] }, page()), { error: 'gone' });
 
 const BAD = { 'to another site': ['https://collector.test/'], 'a harmless address in front': ['https://accounts.example.com/', 'javascript:void(0)', 'https://collector.test/'],
   'without encryption': ['http://www.example.com/'], 'more addresses than can be read': Array(70).fill('https://www.example.com/'), 'one too long': [`https://www.example.com/${'a'.repeat(9000)}`],
@@ -140,7 +140,7 @@ lord().person.pick = idOf('e3');
 eq('another account', [await popup.press(s.list[0].rows.at(-1).button), got[0].user], [{ done: true }, 'ana']);
 b.frames = [b.frame(0, page('http://www.example.com'))];
 s = await popup.open();
-eq('a page without https: said, and nothing to press', [s.list[0].note, s.list[0].rows], [['plainPage'], []]);
+eq('a page without https: nothing of it is known, and nothing to press', [s.list.length, s.list[0].empty, s.list[0].rows], [1, ['noPage'], []]);
 popup.close();
 b.frames = [b.frame(0, page())];
 s = await popup.open();
@@ -204,7 +204,7 @@ lord().person.save = null;
 o = await offer();
 eq('said no there: not asked again', [await call({ t: 'keep', id: o.id }, page()), await offer(), lord().logins[0].password], [{ error: 'cancelled' }, undefined, 'demo-Changed-1']);
 await type('pw-plain', 'pw-plain-1', page('http://www.example.com'));
-eq('nothing from a page without https', await offer(page('http://www.example.com')), undefined);
+eq('nothing from a page without https', await offer(page()), undefined);
 reset();
 
 await type('x', 'y', page(WWW, { tab: { id: 1, incognito: true } }));
@@ -260,6 +260,18 @@ s = await popup.press(s.list[0].rows[0].button);
 eq('a login that isn\'t the one on the list any more', s.say, ['errMoved']);
 popup.close();
 reset();
+// it locks by itself, or the browser is taken off the list, with the sheet already on screen: what to do about it, and not "LordOS doesn't answer"
+for (const [what, press] of [['a login', (x) => x.list[0].rows[0].button], ['any other', (x) => x.list[0].rows.at(-1).button], ['copying', (x) => x.list[0].rows[0].tools.find((t) => t.text === 'copyPassword').button]]) {
+  for (const [state, say, button] of [['locked', 'locked', 'unlock'], ['pair', 'pairFirst', 'pairButton'], ['off', 'errOff', 'openPasswords']]) {
+    s = await popup.open();
+    const b0 = press(s);
+    lord().state = state;
+    s = await popup.press(b0);
+    eq(`${what}, and since the sheet: ${state}`, [s.say, s.buttons?.map((x) => x.text)], [[say], [button]]);
+    popup.close();
+    reset();
+  }
+}
 
 // a program that answers nonsense
 for (const [what, f] of [['nothing', () => null], ['a number', () => 7], ['a list that isn\'t', () => ({ logins: 'x' })], ['a login without a kind', () => ({ state: 'allowed', logins: [{ id: 'a'.repeat(32), title: 't', user: 'u', host: 'h', code: false }] })],

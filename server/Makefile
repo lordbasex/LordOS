@@ -115,7 +115,7 @@ SRC += src/install/winprobe.c
 # GRUB's firmware package on installed systems (0.8.10: src/pkg/grubmeta.c; the installer and the engine's upgrade)
 SRC += src/pkg/grubmeta.c
 # the browser connector of Passwords (mk/webpw.mk, docs/PASSWORDS-BROWSER.md)
-SRC += src/webpw/webpw.c src/webpw/wpwire.c src/webpw/wpgate.c src/webpw/wpmany.c src/webpw/wppeer.c src/ui/js_webpw.c
+SRC += src/webpw/webpw.c src/webpw/wpwire.c src/webpw/wpgate.c src/webpw/wpmany.c src/webpw/wppeer.c src/webpw/wpext.c src/webpw/wpext_admin.c src/sec/brokerext.c src/ui/js_webpw.c
 # LordOS's marked copy of GRUB on a shared EFI partition's removable path (src/pkg/efifallback.h, 2026-12-21)
 SRC += src/pkg/efifallback.c
 # Shell extras (src/wl/wlshell.h): xdg-toplevel-drag, xdg-toplevel-tag, xdg-system-bell, xdg-session-management,
@@ -1697,14 +1697,14 @@ build/lord-server: $(OBJ) build/obj/ui/stb.o $(QJS_OBJ) $(WL_OBJ)
 	chmod g-w $@
 
 # The conformance tool's server (tools/wl-conformance.mjs, tools/wl-proof.mjs; docs/WAYLAND.md "Conformance"): the same
-# objects as lord-server, but main.c, ui/js.c, wl/wl.c, wl/drmlease.c, llm/engine.c and webpw/wppeer.c built again with -DLORD_TEST_HOOKS, plus testhooks.c
+# objects as lord-server, but main.c, ui/js.c, wl/wl.c, wl/drmlease.c, llm/engine.c webpw/wppeer.c and ui/js_webpw.c built again with -DLORD_TEST_HOOKS, plus testhooks.c
 # (src/testhooks.h: --test-hooks, a socket for a synthetic pointer, a fake tablet, a fake VR headset and an Xwayland-like
 # connection). A test tool only: never installed (tools/iso/mkdeb.sh packs build/lord-server, and refuses one that
 # holds the hooks). The installed lord-server has no --test-hooks flag, no socket and none of that code.
-# (llm/engine.c: the made-up model of tests/hands_e2e.py 19, LORD_TEST_AGENT_MODEL; webpw/wppeer.c: a test in a browser's place,
+# (llm/engine.c: the made-up model of tests/hands_e2e.py 19, LORD_TEST_AGENT_MODEL; webpw/wppeer.c, ui/js_webpw.c: a test in a browser's place,
 # tests/webpw_hands_e2e.py: only in this binary.)
-TESTHOOK_SWAP := build/obj/main.o build/obj/ui/js.o build/obj/wl/wl.o build/obj/wl/drmlease.o build/obj/llm/engine.o build/obj/webpw/wppeer.o
-TESTHOOK_OBJ := build/obj-testhooks/main.o build/obj-testhooks/ui/js.o build/obj-testhooks/wl/wl.o build/obj-testhooks/wl/drmlease.o build/obj-testhooks/llm/engine.o build/obj-testhooks/webpw/wppeer.o build/obj-testhooks/testhooks.o
+TESTHOOK_SWAP := build/obj/main.o build/obj/ui/js.o build/obj/wl/wl.o build/obj/wl/drmlease.o build/obj/llm/engine.o build/obj/webpw/wppeer.o build/obj/ui/js_webpw.o
+TESTHOOK_OBJ := build/obj-testhooks/main.o build/obj-testhooks/ui/js.o build/obj-testhooks/wl/wl.o build/obj-testhooks/wl/drmlease.o build/obj-testhooks/llm/engine.o build/obj-testhooks/webpw/wppeer.o build/obj-testhooks/ui/js_webpw.o build/obj-testhooks/testhooks.o
 build/obj-testhooks/%.o: src/%.c $(HDR)
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) -DLORD_TEST_HOOKS $(CFLAGS) $(WARN) -std=c11 -c -o $@ $<

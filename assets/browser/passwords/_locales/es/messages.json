@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Abrí la bóveda en la ventana de Contraseñas de LordOS. Esta página nunca ve tu contraseña ni tu llave de seguridad."
   },
-  "insecure": {
-    "message": "Guardada solo para https"
-  },
-  "plainPage": {
-    "message": "Esta página no está cifrada: cualquiera en la red puede leer lo que mandás. LordOS no la completa."
-  },
   "foreign": {
     "message": "Este formulario es de $1, dentro de la página de otro sitio. Para completarlo, usá el botón de LordOS en la barra del navegador."
   },
@@ -75,7 +69,7 @@
     "message": "Ahora no"
   },
   "noPage": {
-    "message": "Esta página no se puede completar."
+    "message": "LordOS solo completa páginas https, y esta no lo es, o es una página del navegador."
   },
   "noForm": {
     "message": "No hay un formulario de ingreso a la vista en esta página."
@@ -87,7 +81,7 @@
     "message": "Todavía no tenés una bóveda. Abrí Contraseñas para crearla."
   },
   "errOff": {
-    "message": "LordOS apagó este navegador porque dijiste que no tres veces seguidas. Podés encenderlo de nuevo en Contraseñas."
+    "message": "Este navegador está apagado en Contraseñas de LordOS: lo quitaste ahí, o dijiste que no tres veces seguidas. Podés encenderlo en Navegadores y sitios."
   },
   "errDenied": {
     "message": "LordOS no lo permitió para esta página."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Se hace una sola vez en cada perfil del navegador."
+  },
+  "ownTitle": {
+    "message": "El ofrecimiento del navegador"
+  },
+  "ownBody": {
+    "message": "Tu navegador también ofrece guardar cada contraseña: una segunda copia, afuera de tu bóveda. Podés apagarlo. El navegador te va a preguntar si permitís cambiar su configuración de privacidad: LordOS cambia solo esto."
+  },
+  "ownStop": {
+    "message": "Que el navegador no lo ofrezca"
+  },
+  "ownDone": {
+    "message": "El navegador ya no ofrece guardar contraseñas. Las que ya tenía quedan como están, y si quitás esta extensión vuelve a ofrecerlo."
+  },
+  "ownBack": {
+    "message": "Que vuelva a ofrecerlo"
+  },
+  "ownOther": {
+    "message": "Esto ya lo decide tu navegador, otra extensión o una regla de esta computadora."
   }
 }

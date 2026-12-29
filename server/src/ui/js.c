@@ -28,6 +28,7 @@
 #include "js_secfield.h"
 #include "js_brokersecret.h"
 #include "js_brokersafe.h"
+#include "../sec/brokerext.h"
 #include "js_safe.h"
 #include "../safe/safe.h"
 #include "../secret/secfield.h"
@@ -2068,6 +2069,7 @@ void js_hw_event(const char *kind, const char *json) {
 void js_admin_event(int id, const char *kind, const char *text) {
     if (js_vm_admin_reply(id, kind, text)) return;
     if (js_hands_admin_reply(id, kind, text)) return;   /* user-verify's answer: Hands' grant (js_hands.c), never JS's */      /* Machines' vm-usb-allow: its descriptor is lord-vm's, not JS's */
+    if (brokerext_admin_reply(id, kind, text)) return;  /* browser-ext: Passwords' page of the browsers (sec/brokerext.c) */
     if (safe_admin_reply(id, kind, text)) return;       /* safe-open and safe-close: the safe's own request (safe/safe.c) */
     if (js_androidstore_admin_reply(id, kind, text)) return;   /* android-app-install/-remove: the Store's job finishes in C */
     if (!ctx) return;

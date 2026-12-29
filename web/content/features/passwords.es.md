@@ -80,7 +80,7 @@ Todavía no se probó una llave de seguridad real en dos bóvedas.
 
 ## En tu navegador (en desarrollo)
 
-Una extensión propia de LordOS completa, guarda y actualiza tus cuentas en Chromium, Google Chrome y Firefox. No está publicada, y todavía no se instala nada en tus navegadores. La idea es que el navegador nunca tenga tu bóveda:
+Una extensión propia de LordOS completa, guarda y actualiza tus cuentas en Chromium, Google Chrome y Firefox. Todavía no está publicada. La vas a instalar desde Contraseñas → Navegadores y sitios, con un botón para cada navegador; sin ese clic no se instala nada. Funciona en páginas https. La idea es que el navegador nunca tenga tu bóveda:
 
 - vinculás cada navegador una vez, con seis dígitos que muestra LordOS;
 - la primera vez por cada cuenta en cada sitio, y de nuevo cuando la bóveda se bloquea, LordOS te pregunta en una ventana propia que ninguna página puede tapar;

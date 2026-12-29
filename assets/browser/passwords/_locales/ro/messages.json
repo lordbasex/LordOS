@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Deschideți seiful în fereastra Parole din LordOS. Această pagină nu vă vede niciodată parola sau cheia de securitate."
   },
-  "insecure": {
-    "message": "Salvat doar pentru https"
-  },
-  "plainPage": {
-    "message": "Această pagină nu este criptată: oricine din rețea poate citi ce trimiteți. LordOS nu o completează."
-  },
   "foreign": {
     "message": "Acest formular este de la $1, în interiorul paginii altui site. Pentru a-l completa, folosiți butonul LordOS din bara de instrumente a browserului."
   },
@@ -75,7 +69,7 @@
     "message": "Nu acum"
   },
   "noPage": {
-    "message": "Această pagină nu poate fi completată."
+    "message": "LordOS completează doar pagini https, iar aceasta nu este una, sau este o pagină a browserului."
   },
   "noForm": {
     "message": "Nu se vede niciun formular de autentificare pe această pagină."
@@ -87,7 +81,7 @@
     "message": "Nu aveți încă un seif. Deschideți Parole pentru a-l crea."
   },
   "errOff": {
-    "message": "LordOS a dezactivat acest browser după ce ați refuzat de trei ori la rând. Îl puteți activa din nou în Parole."
+    "message": "Acest browser este dezactivat în Parole din LordOS: a fost eliminat acolo sau ați refuzat de trei ori la rând. Îl puteți activa în „Browsere și site-uri”."
   },
   "errDenied": {
     "message": "LordOS nu a permis acest lucru pentru această pagină."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Se face o singură dată în fiecare profil al browserului."
+  },
+  "ownTitle": {
+    "message": "Oferta browserului"
+  },
+  "ownBody": {
+    "message": "Și browserul oferă să salveze fiecare parolă: o a doua copie, în afara seifului dvs. Puteți dezactiva acest lucru. Browserul va întreba dacă permiteți modificarea setărilor lui de confidențialitate: LordOS o modifică doar pe aceasta."
+  },
+  "ownStop": {
+    "message": "Browserul să nu mai ofere"
+  },
+  "ownDone": {
+    "message": "Browserul nu mai oferă să salveze parole. Cele pe care le are deja rămân așa cum sunt, iar dacă eliminați această extensie va oferi din nou."
+  },
+  "ownBack": {
+    "message": "Să ofere din nou"
+  },
+  "ownOther": {
+    "message": "Acest lucru este deja hotărât de browser, de altă extensie sau de o regulă a acestui computer."
   }
 }

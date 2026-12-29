@@ -10,7 +10,8 @@ import { useEffect, useState } from 'react';
 import { app, req, vaultOf, several, toast, errorText } from './api.js';
 import { titleOf, State } from './Vaults.jsx';
 import { Group, Hint } from './ui.jsx';
-import { Glyph, Tile } from './glyphs.jsx';
+import { VaultGlyph as Glyph, VaultTile as Tile } from '@lordos/sdk';
+import { BrowserExt, RemoveExt } from './BrowserExt.jsx';
 
 const DONE = { fill: 'passwords.web.done.fill', code: 'passwords.web.done.code', copy: 'passwords.web.done.copy', save: 'passwords.web.done.save' };
 const day = (s) => formatDate(new Date(s * 1000));
@@ -86,6 +87,7 @@ export function BrowsersView() {
   const rev = useStore(app, (s) => s.browsersRev || 0);
   const phase = useStore(app, (s) => s.phase);
   const [d, setD] = useState(null);
+  const [out, setOut] = useState(null);           // the extension being taken away: { x, yes }
   const [gone, setGone] = useState(null);         // the browser being removed
   const [links, setLinks] = useState([]);        // every browser that is linked, whichever vault it uses: lord-server's
   const cur = useStore(app, (s) => s.cur);
@@ -106,6 +108,7 @@ export function BrowsersView() {
           <Text style={{ fontSize: 17, fontWeight: 600, color: th.text, textAlign: 'start' }}>{t('passwords.side.browsers')}</Text>
           <Hint>{t('passwords.web.about')}</Hint>
         </View>
+        <BrowserExt ask={setOut} linked={links.map((b) => b.name)} onRemoved={(name) => links.filter((b) => b.name === name).forEach((b) => act('web-unlink', { id: b.id }))} />
         {links.length && !d.suffixes ? <Hint>{t('passwords.web.noList')}</Hint> : null}
         {links.length ? links.map((b) => <Browser key={b.id} b={b} own={b.vault === cur ? d.browsers.find((x) => x.id === b.id) : null} act={act} onRemove={setGone} onRename={() => {}} />)
           : <EmptyState icon={<Glyph kind="globe" size={30} color={th.textDim} />} title={t('passwords.web.none')} hint={t('passwords.web.noneHint')} />}
@@ -116,6 +119,7 @@ export function BrowsersView() {
             end={<Text style={{ fontSize: 12, color: th.textDim }}>{hour(x.at)}</Text>} />)}</Group></> : null}
       </View>
       </ScrollView>
+      {out ? <RemoveExt x={out.x} onNo={() => setOut(null)} onYes={() => { setOut(null); out.yes(); }} /> : null}
       {gone ? <ConfirmDialog destructive title={t('passwords.web.removeAsk', { browser: gone.name })} detail={t('passwords.web.removeBody', { vault: titleOf(vaultOf(gone.vault)) })} okLabel={t('passwords.web.unlink')} cancelLabel={t('passwords.cancel')}
         onOk={() => { act('web-unlink', { id: gone.id }); setGone(null); }} onCancel={() => setGone(null)} /> : null}
     </View>

@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Öffne den Tresor im Fenster von Passwörter in LordOS. Diese Seite sieht nie dein Passwort oder deinen Sicherheitsschlüssel."
   },
-  "insecure": {
-    "message": "Nur für https gespeichert"
-  },
-  "plainPage": {
-    "message": "Diese Seite ist nicht verschlüsselt: Jeder im Netzwerk kann lesen, was du sendest. LordOS füllt sie nicht aus."
-  },
   "foreign": {
     "message": "Dieses Formular stammt von $1 und liegt in der Seite einer anderen Website. Um es auszufüllen, verwende die LordOS-Schaltfläche in der Symbolleiste des Browsers."
   },
@@ -75,7 +69,7 @@
     "message": "Nicht jetzt"
   },
   "noPage": {
-    "message": "Diese Seite kann nicht ausgefüllt werden."
+    "message": "LordOS füllt nur https-Seiten aus. Diese ist keine, oder sie gehört zum Browser."
   },
   "noForm": {
     "message": "Auf dieser Seite ist kein Anmeldeformular zu sehen."
@@ -87,7 +81,7 @@
     "message": "Du hast noch keinen Tresor. Öffne Passwörter, um ihn zu erstellen."
   },
   "errOff": {
-    "message": "LordOS hat diesen Browser ausgeschaltet, nachdem du dreimal hintereinander abgelehnt hast. Du kannst ihn in Passwörter wieder einschalten."
+    "message": "Dieser Browser ist in Passwörter von LordOS ausgeschaltet: Er wurde dort entfernt, oder du hast dreimal hintereinander abgelehnt. Du kannst ihn unter „Browser und Websites“ einschalten."
   },
   "errDenied": {
     "message": "LordOS hat es für diese Seite nicht erlaubt."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Das machst du einmal in jedem Profil des Browsers."
+  },
+  "ownTitle": {
+    "message": "Das Angebot des Browsers"
+  },
+  "ownBody": {
+    "message": "Auch dein Browser bietet an, jedes Passwort zu sichern: eine zweite Kopie außerhalb deines Tresors. Du kannst das ausschalten. Der Browser fragt, ob seine Datenschutzeinstellungen geändert werden dürfen: LordOS ändert nur diese eine."
+  },
+  "ownStop": {
+    "message": "Browser soll es nicht anbieten"
+  },
+  "ownDone": {
+    "message": "Der Browser bietet nicht mehr an, Passwörter zu sichern. Die vorhandenen bleiben, wie sie sind, und wenn du diese Erweiterung entfernst, bietet er es wieder an."
+  },
+  "ownBack": {
+    "message": "Wieder anbieten lassen"
+  },
+  "ownOther": {
+    "message": "Darüber entscheidet bereits dein Browser, eine andere Erweiterung oder eine Regel dieses Computers."
   }
 }

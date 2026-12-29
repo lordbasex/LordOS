@@ -20,8 +20,9 @@
  *   web-copy    key origin id user host        password, seconds: for the session's clipboard, never for the browser
  *   web-lock    key                            locks the vault; the same answer when it was locked
  *   web-check   key origin user password       status: same, changed, never or ask (nothing allowed there with that user)
- *   web-look    key origin user password       for LordOS's prompt: status new, same or changed; the logins it could change
- *   web-save    key origin user password [id rev]     a new login, or that one's new password
+ *   web-look    key origin user password       for LordOS's prompt: status new, same or changed; the logins it could change, each with its
+ *                                              category (cat); cats: the person's own ones {id, name, icon, color, parent}
+ *   web-save    key origin user password [id rev | cat]   that one's new password, or a new login in that category ("internet" if it has none like it)
  *   web-never   key origin on                  don't offer to save there
  *   web-refused key                            the person said no: three in a row turn the browser off
  *   web-make    key                            password: a new one
@@ -46,6 +47,7 @@
 #define WF_ALLOWED 256
 #define WF_LOG 20                       /* the last things done, for that page */
 #define WF_REFUSED 3                    /* refusals in a row that turn a browser off */
+#define WF_CATS 200                     /* the person's own categories in one question */
 #define WF_PER_MIN 30                   /* fills, codes and copies for one browser */
 
 int  webfill_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, int own);    /* 1 if it handled op */

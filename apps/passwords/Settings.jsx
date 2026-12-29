@@ -6,12 +6,12 @@ import { useState } from 'react';
 import { app, req, reqSecret, PLAIN, refreshStatus, reload, errorText, toast, isKdbx, placesOk, setMeta, setCats, setTags, attachKey, curVault, shown } from './api.js';
 import { allCategories, BUILTIN, ICONS, COLORS, FIELD_TYPES, catName, builtinById } from './templates.js';
 import { Sheet, Label, Hint, Warning, FilePicker, Choice, CatIcon, StrengthBar, Group, Check, RED, GREEN, fileReq, fileName } from './ui.jsx';
-import { Glyph, iconKind } from './glyphs.jsx';
+import { VaultGlyph as Glyph, vaultGlyphOf as iconKind } from '@lordos/sdk';
 import { RecoveryView } from './Lock.jsx';
 import { FileTab, OldVersion } from './VaultFile.jsx';
 import { titleOf } from './Vaults.jsx';
 
-// The glyph of each way to unlock (drawn: glyphs.jsx).
+// The glyph of each way to unlock (drawn: sdk/vaultglyphs.jsx).
 const slotIcon = { password: 'lock', keyfile: 'drive', passkey: 'drive', fido: 'key', recovery: 'note', session: 'person' };
 
 // ---- settings ----

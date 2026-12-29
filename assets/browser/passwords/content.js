@@ -1,4 +1,4 @@
-// content.js — in every http and https document: watches for sign-in fields, opens the menu when the person asks and
+// content.js — in every https document: watches for sign-in fields, opens the menu when the person asks and
 // types what LordOS answered. The page is hostile until proven otherwise and never proven: nothing it says is believed,
 // nothing is filled without a click or key of the person's in our own layer, and nothing it can't already see is put in it.
 (() => {
@@ -67,6 +67,8 @@
     unavailable: 'errUnavailable', none: 'errNone', off: 'errOff', denied: 'errDenied', refused: 'errDenied', mismatch: 'errDenied', busy: 'errBusy', 'too-many': 'errMany', moved: 'errMoved', cancelled: 'errCancelled',
   };
   const oops = (e) => msg(why[e] || 'errUnavailable');
+  // it changed in LordOS while the menu was open (the vault locks by itself), or nobody remembers this one any more: the menu is read again, and it says so with what can be done
+  const SINCE = ['locked', 'pair', 'off', 'gone'];
   const openRow = { row: { icon: 'key', title: msg('openPasswords'), run: () => { send('open'); closeMenu(); } } };
 
   function closeMenu() { const m = menu; menu = null; m?.layer.close(); }
@@ -84,7 +86,6 @@
       const head = { head: r.host || location.host };
       const v = r.verdict;
       if (v && v.place === 'foreign') { show([head, { note: msg('foreign', r.host) }]); return; }
-      if (r.plain) { show([head, { note: msg('plainPage') }]); return; }
       if (v && !v.send) { show([head, { note: v.why === 'away' ? msg('sendsTo', v.to.join(', ')) : msg('sendsUnknown') }]); return; }
       if (r.error === 'pair') { show([head, { text: msg('pairFirst') }, { acts: [{ label: msg('pairButton'), main: true, run: () => { send('pair'); closeMenu(); } }] }]); return; }
       if (r.error === 'off') { show([head, { text: msg('errOff') }, { acts: [{ label: msg('openPasswords'), main: true, run: () => { send('open'); closeMenu(); } }] }]); return; }
@@ -107,7 +108,7 @@
       const r = await send('fill', { sheet: r0.sheet, button, actions });
       if (r.outside) { chosen = g; if (r.opened) closeMenu(); else show([{ head: location.host }, { text: msg('confirmOutside') }]); return; }
       const bad = r.error || put(g, r, actions);
-      if (bad) show([{ head: location.host }, { text: oops(bad) }]); else closeMenu();
+      if (SINCE.includes(bad)) load(); else if (bad) show([{ head: location.host }, { text: oops(bad) }]); else closeMenu();
     };
 
     const rows = (r, head) => {
@@ -116,6 +117,7 @@
       if (g.fresh.length) {
         out.push({ row: { icon: 'dice', title: msg('suggest'), sub: msg('suggestSub'), run: async () => {
           const s = await send('generate');
+          if (SINCE.includes(s.error)) { load(); return; }
           if (s.error) { show([head, { text: oops(s.error) }]); return; }
           show([head, { text: msg('suggested') }, { text: s.password, mono: true }, { acts: [
             { label: msg('back'), run: () => show(rows(r, head)) },

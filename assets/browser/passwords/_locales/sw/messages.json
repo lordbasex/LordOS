@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Fungua kasha katika dirisha la Manenosiri la LordOS. Ukurasa huu hauoni kamwe nenosiri lako wala ufunguo wako wa usalama."
   },
-  "insecure": {
-    "message": "Imehifadhiwa kwa https pekee"
-  },
-  "plainPage": {
-    "message": "Ukurasa huu haujasimbwa kwa njia fiche: mtu yeyote kwenye mtandao anaweza kusoma unachotuma. LordOS haiujazi."
-  },
   "foreign": {
     "message": "Fomu hii inatoka $1, ndani ya ukurasa wa tovuti nyingine. Ili kuijaza, tumia kitufe cha LordOS kwenye upau wa zana wa kivinjari."
   },
@@ -75,7 +69,7 @@
     "message": "Si Sasa"
   },
   "noPage": {
-    "message": "Ukurasa huu hauwezi kujazwa."
+    "message": "LordOS hujaza kurasa za https tu, na huu si mmoja wao, au ni ukurasa wa kivinjari chenyewe."
   },
   "noForm": {
     "message": "Hakuna fomu ya kuingia inayoonekana kwenye ukurasa huu."
@@ -87,7 +81,7 @@
     "message": "Bado huna kasha. Fungua Manenosiri ili uliunde."
   },
   "errOff": {
-    "message": "LordOS ilizima kivinjari hiki baada ya wewe kusema hapana mara tatu mfululizo. Unaweza kukiwasha tena kwenye Manenosiri."
+    "message": "Kivinjari hiki kimezimwa kwenye Manenosiri ya LordOS: kiliondolewa huko, au ulisema hapana mara tatu mfululizo. Unaweza kukiwasha kwenye “Vivinjari na tovuti”."
   },
   "errDenied": {
     "message": "LordOS haikuruhusu hili kwa ukurasa huu."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Hufanywa mara moja katika kila wasifu wa kivinjari."
+  },
+  "ownTitle": {
+    "message": "Pendekezo la kivinjari chenyewe"
+  },
+  "ownBody": {
+    "message": "Kivinjari chako pia hupendekeza kuhifadhi kila nenosiri: nakala ya pili, nje ya kuba yako. Unaweza kuzima hilo. Kivinjari kitauliza kama unaruhusu mipangilio yake ya faragha ibadilishwe: LordOS hubadilisha huu tu."
+  },
+  "ownStop": {
+    "message": "Kivinjari kisipendekeze"
+  },
+  "ownDone": {
+    "message": "Kivinjari hakipendekezi tena kuhifadhi manenosiri. Yale ambayo tayari kinayo yanabaki yalivyo, na ukiondoa kiendelezi hiki kitapendekeza tena."
+  },
+  "ownBack": {
+    "message": "Kipendekeze tena"
+  },
+  "ownOther": {
+    "message": "Hili tayari linaamuliwa na kivinjari chako, kiendelezi kingine au kanuni ya kompyuta hii."
   }
 }

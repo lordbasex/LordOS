@@ -5,6 +5,7 @@ import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
+import { buildInto } from './passwords-extension.mjs';
 import { writeManifest } from './code-manifest.mjs';
 import { reactStopPlugin } from './react-stop-patch.mjs';
 
@@ -176,6 +177,9 @@ for (const name of (names.length ? names : all).filter((n) => n !== 'app-host' &
 if (!names.length || names.includes('app-host')) await buildAppHost();
 if (!names.length || names.includes('theme-host')) await buildThemeHost();
 if (!names.length || names.includes('sysapps')) await buildSysApps();
+// LordOS's browser extension, packed with the signature made for its content (tools/passwords-extension.mjs)
+const noExt = buildInto();
+if (noExt) console.log(`the extension of Passwords for Chromium and Google Chrome: no package, ${noExt}`);
 // the verified-code manifest of what was just built (unsigned: a development build until
 // tools/release/sign-code.sh signs it on the maintainer's machine)
 const cm = writeManifest(root);

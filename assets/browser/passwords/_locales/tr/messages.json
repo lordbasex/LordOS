@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Kasayı LordOS’un Parolalar penceresinde açın. Bu sayfa parolanızı veya güvenlik anahtarınızı asla görmez."
   },
-  "insecure": {
-    "message": "Yalnızca https için kaydedildi"
-  },
-  "plainPage": {
-    "message": "Bu sayfa şifreli değil: ağdaki herkes gönderdiklerinizi okuyabilir. LordOS onu doldurmaz."
-  },
   "foreign": {
     "message": "Bu form $1 sitesinden, başka bir sitenin sayfasının içinde. Doldurmak için tarayıcının araç çubuğundaki LordOS düğmesini kullanın."
   },
@@ -75,7 +69,7 @@
     "message": "Şimdi Değil"
   },
   "noPage": {
-    "message": "Bu sayfa doldurulamaz."
+    "message": "LordOS yalnızca https sayfalarını doldurur; bu öyle değil ya da tarayıcının kendi sayfası."
   },
   "noForm": {
     "message": "Bu sayfada görünürde bir oturum açma formu yok."
@@ -87,7 +81,7 @@
     "message": "Henüz bir kasanız yok. Oluşturmak için Parolalar’ı açın."
   },
   "errOff": {
-    "message": "Art arda üç kez hayır dediğiniz için LordOS bu tarayıcıyı kapattı. Parolalar’da yeniden açabilirsiniz."
+    "message": "Bu tarayıcı LordOS Parolalar’da kapalı: orada kaldırıldı ya da art arda üç kez hayır dediniz. “Tarayıcılar ve siteler” bölümünden açabilirsiniz."
   },
   "errDenied": {
     "message": "LordOS bu sayfa için izin vermedi."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Tarayıcının her profilinde bir kez yapılır."
+  },
+  "ownTitle": {
+    "message": "Tarayıcının kendi önerisi"
+  },
+  "ownBody": {
+    "message": "Tarayıcınız da her parolayı kaydetmeyi önerir: kasanızın dışında ikinci bir kopya. Bunu kapatabilirsiniz. Tarayıcı, gizlilik ayarlarının değiştirilmesine izin verip vermediğinizi soracak: LordOS yalnızca bunu değiştirir."
+  },
+  "ownStop": {
+    "message": "Tarayıcı önermesin"
+  },
+  "ownDone": {
+    "message": "Tarayıcı artık parola kaydetmeyi önermiyor. Zaten sahip oldukları olduğu gibi kalır ve bu uzantıyı kaldırırsanız yeniden önerir."
+  },
+  "ownBack": {
+    "message": "Yeniden önersin"
+  },
+  "ownOther": {
+    "message": "Buna zaten tarayıcınız, başka bir uzantı veya bu bilgisayarın bir kuralı karar veriyor."
   }
 }

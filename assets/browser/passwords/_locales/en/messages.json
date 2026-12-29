@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Open the vault in LordOS's Passwords window. This page never sees your password or your security key."
   },
-  "insecure": {
-    "message": "Saved for https only"
-  },
-  "plainPage": {
-    "message": "This page isn't encrypted: anyone on the network can read what you send. LordOS doesn't fill it."
-  },
   "foreign": {
     "message": "This form is from $1, inside another site's page. To fill it, use the LordOS button in the browser's toolbar."
   },
@@ -75,7 +69,7 @@
     "message": "Not Now"
   },
   "noPage": {
-    "message": "This page can't be filled."
+    "message": "LordOS only fills pages on https, and this one isn’t, or it is a page of the browser."
   },
   "noForm": {
     "message": "There is no sign-in form in sight on this page."
@@ -87,7 +81,7 @@
     "message": "You don't have a vault yet. Open Passwords to create it."
   },
   "errOff": {
-    "message": "LordOS turned this browser off after you said no three times in a row. You can turn it on again in Passwords."
+    "message": "This browser is off in LordOS’s Passwords: it was removed there, or you said no three times in a row. You can turn it on in Browsers and sites."
   },
   "errDenied": {
     "message": "LordOS didn't allow it for this page."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "It is done once in each profile of the browser."
+  },
+  "ownTitle": {
+    "message": "The browser’s own offer"
+  },
+  "ownBody": {
+    "message": "Your browser also offers to save each password: a second copy, outside your vault. You can turn that off. The browser will ask whether to allow changes to its privacy settings: LordOS changes only this one."
+  },
+  "ownStop": {
+    "message": "Stop the browser from offering"
+  },
+  "ownDone": {
+    "message": "The browser no longer offers to save passwords. The ones that it already has stay as they are, and if you remove this extension it offers again."
+  },
+  "ownBack": {
+    "message": "Let it offer again"
+  },
+  "ownOther": {
+    "message": "Your browser, another extension or a rule of this computer already decides this."
   }
 }

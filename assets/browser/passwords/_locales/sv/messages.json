@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Öppna valvet i fönstret Lösenord i LordOS. Den här sidan ser aldrig ditt lösenord eller din säkerhetsnyckel."
   },
-  "insecure": {
-    "message": "Sparat endast för https"
-  },
-  "plainPage": {
-    "message": "Den här sidan är inte krypterad: vem som helst på nätverket kan läsa det du skickar. LordOS fyller inte i den."
-  },
   "foreign": {
     "message": "Det här formuläret är från $1, inuti en annan webbplats sida. Använd LordOS-knappen i webbläsarens verktygsfält för att fylla i det."
   },
@@ -75,7 +69,7 @@
     "message": "Inte nu"
   },
   "noPage": {
-    "message": "Den här sidan kan inte fyllas i."
+    "message": "LordOS fyller bara i https-sidor, och det här är ingen sådan, eller så är det webbläsarens egen sida."
   },
   "noForm": {
     "message": "Det finns inget synligt inloggningsformulär på den här sidan."
@@ -87,7 +81,7 @@
     "message": "Du har inget valv ännu. Öppna Lösenord för att skapa det."
   },
   "errOff": {
-    "message": "LordOS stängde av den här webbläsaren efter att du sagt nej tre gånger i rad. Du kan slå på den igen i Lösenord."
+    "message": "Den här webbläsaren är avstängd i Lösenord i LordOS: den togs bort där, eller så sa du nej tre gånger i rad. Du kan slå på den i ”Webbläsare och webbplatser”."
   },
   "errDenied": {
     "message": "LordOS tillät det inte för den här sidan."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Det görs en gång i varje profil i webbläsaren."
+  },
+  "ownTitle": {
+    "message": "Webbläsarens eget erbjudande"
+  },
+  "ownBody": {
+    "message": "Webbläsaren erbjuder också att spara varje lösenord: en andra kopia, utanför ditt valv. Du kan stänga av det. Webbläsaren frågar om dess sekretessinställningar får ändras: LordOS ändrar bara den här."
+  },
+  "ownStop": {
+    "message": "Låt inte webbläsaren erbjuda"
+  },
+  "ownDone": {
+    "message": "Webbläsaren erbjuder inte längre att spara lösenord. De den redan har finns kvar som de är, och om du tar bort tillägget erbjuder den det igen."
+  },
+  "ownBack": {
+    "message": "Låt den erbjuda igen"
+  },
+  "ownOther": {
+    "message": "Detta bestäms redan av webbläsaren, ett annat tillägg eller en regel på den här datorn."
   }
 }

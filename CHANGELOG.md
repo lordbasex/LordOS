@@ -138,8 +138,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Opening a file only asks. A program, an AI agent or someone who sees the screen from another computer can't answer, and
     Passwords never gets the file's path.
 - **Passwords in the browsers: the connector** (docs/PASSWORDS-BROWSER.md, stage 1; approved by the maintainer on 2026-12-28).
-  **Nothing is installed in any browser yet,** and Chromium and Chrome are refused until our extension has an id of its own: this is
   LordOS's side, and the extension in `assets/browser/passwords/`, tried with Chromium, Google Chrome and Firefox ESR on a test VM.
+  - **Installed from Passwords → Browsers and sites** (approved by the maintainer on 2026-12-29), with Install and Remove for each of those
+    three browsers. Nothing is installed without that click. It is one symbolic link to a file of LordOS's package, so the extension
+    is updated with LordOS: Chromium's in the person's own folder; Google Chrome's and Firefox ESR's in their system folders, for every
+    account of the computer, through the closed root action `browser-ext`, for administrators. Only that exact link is ever removed.
+    Removed inside Chromium or Chrome it stays removed, and the page says so beforehand. Removing LordOS's package removes the two system links.
+  - **The package for Chromium and Chrome** is signed once for each content (`tools/release/sign-extension.sh`) and checked at every build with
+    the public half; without that signature a release stops. No system already installed changes, so there is no migration.
+  - **A new account's category** is chosen in LordOS's own question: "Internet", or another one of yours. The browser isn't told.
+  - **"Don't let the browser offer it",** in the extension's options page: turns off the browser's own offer to save passwords, one setting, with a
+    permission the browser asks for only then, and gives it back.
   - **Each browser is linked once,** with six digits that LordOS shows and the person writes in the extension's page. Until then
     it gets nothing, and it is never told whether an account exists.
   - **LordOS asks the first time for each account on each site,** and again after the vault locks, in a window of its own that no
@@ -157,14 +166,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **It fills, saves and updates passwords, suggests new ones, and writes 2FA codes.** "Copy Password" goes to LordOS's secret
     clipboard and the browser never has it. "Lock" locks. With the vault locked, Passwords comes to the front to be opened as
     always, security key and PIN included, and the browser comes back.
-  - **Only https pages** and this computer's own. Without Debian's `publicsuffix` package (not a dependency yet) an account is
-    offered only at its exact address.
+  - **Only https pages.** On any other the extension isn't there. `publicsuffix`, Debian's list of public suffixes, is a new dependency.
   - **Passwords → Browsers and sites:** what each browser may do, "Ask on every fill", the sites allowed since the vault was
     opened, and Remove.
   - **`lord-pwproxy`,** new: the small program a browser starts, static, with no privileges, which keeps nothing. It speaks only
     to the session's own `lord-server`, and `lord-server` only to it when a real browser started it. What this can't stop is
     written in the document ("Who is calling").
-  - Tests: `build/webpw-test`, `build/webmatch-test`, `build/webpw-e2e`, `webpw-who`, `webpw-model-test`, `webpw-prompt-scene`, `webpw-hands-e2e` (an AI agent),
+  - Tests: `build/webpw-test`, `build/webmatch-test`, `build/webpw-e2e`, `webpw-who`, `webpw-model-test`, `webpw-prompt-scene`, `webpw-hands-e2e` (an AI agent), `wpext-test`,
+    `passwords-browserext-scene`, `passwords-extension-test` (the package and what removing LordOS removes),
     the extension's `pwext_*`, `tests/pwext/browser.mjs` in real browsers and `tools/vm/e2e/passwords-browser/hostile.py` (a
     hostile program of the same account).
 - **Each app's microphone and camera, chosen in its Settings window.** Voice Recorder had one; Camera, Screenshots and LordOS Studio

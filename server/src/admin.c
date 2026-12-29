@@ -51,6 +51,7 @@
 #include "monitor/proc_admin.h"
 #include "droid/droid_admin.h"
 #include "share/fileshare_admin.h"
+#include "webpw/wpext_admin.h"
 #include "localename.h"
 
 #include <ctype.h>
@@ -445,6 +446,7 @@ static const struct { const char *name; ActionFn fn; int flags; } actions[] = {
     SGRANT_ADMIN_ACTIONS
     ANDROID_ADMIN_ACTIONS
     FILESHARE_ADMIN_ACTIONS
+    WPEXT_ADMIN_ACTIONS
 #endif /* LORD_NETD: other modules' actions go above this line */
 };
 #define N_ACTIONS (sizeof actions / sizeof actions[0])

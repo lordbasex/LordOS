@@ -19,6 +19,7 @@
  * recuperan en el próximo arranque; las dos primeras formas los cierran.
  */
 #include "safe/safe.h"
+#include "sec/brokerext.h"
 #include "sec/brokersafe.h"
 #include "ui/js_safe.h"
 #include "media/mstudio.h"
@@ -5059,6 +5060,7 @@ int main(int argc, char **argv) {
         if (sabase >= 0 && pfd[sabase].revents) safe_dispatch();
         safe_tick(now_ms());
         brokersafe_tick();
+        brokerext_tick();
         if (abase >= 0 && pfd[abase].revents) { admin_dispatch(js_admin_event); js_admin_events_done(); }
         if (wbase >= 0 && pfd[wbase].revents) wl_dispatch();
         if (nbase >= 0 && pfd[nbase].revents) net_dispatch(js_net_event);

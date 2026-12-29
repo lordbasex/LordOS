@@ -41,7 +41,9 @@ for (const f of files) {
 }
 const man = JSON.parse(fs.readFileSync(new URL('manifest.json', EXT), 'utf8'));
 eq('permissions', man.permissions, ['nativeMessaging', 'publicSuffix']);
-eq('nothing a page can load, no other program or page to talk to, no broad powers', ['web_accessible_resources', 'externally_connectable', 'host_permissions', 'optional_permissions', 'optional_host_permissions'].filter((k) => k in man), []);
+eq('the one thing it may ask for later, for the browser\'s own offer to save (own.js)', man.optional_permissions, ['privacy']);
+eq('nothing a page can load, no other program or page to talk to, no broad powers', ['web_accessible_resources', 'externally_connectable', 'host_permissions', 'optional_host_permissions'].filter((k) => k in man), []);
+eq('in https pages only, and no other way to a page', [man.content_scripts.map((c) => c.matches), [...man.permissions, ...man.optional_permissions].sort(), man.host_permissions, man.optional_host_permissions, man.web_accessible_resources], [[['https://*/*']], ['nativeMessaging', 'privacy', 'publicSuffix'], undefined, undefined, undefined]);
 eq('content security policy', /^default-src 'none'; script-src 'self';/.test(man.content_security_policy.extension_pages) && !/connect-src|https?:/.test(man.content_security_policy.extension_pages), true);
 
 const LANGS = fs.readdirSync(new URL('_locales/', EXT));
@@ -53,7 +55,7 @@ for (const l of LANGS) {
 }
 const code = files.map((f) => fs.readFileSync(new URL(f, EXT), 'utf8')).join('\n');
 const used = new Set([...code.matchAll(/msg\(('([a-zA-Z]+)'|[^)]*?\?[^)]*)/g)].flatMap((m) => [...m[0].matchAll(/'([a-zA-Z]+)'/g)].map((x) => x[1])).concat([...code.matchAll(/'(err[A-Z][a-zA-Z]+)'/g)].map((m) => m[1])));
-const modes = new Set(['changed', 'locked', 'code', 'yes', 'lock', 'pick']);
+const modes = new Set(['changed', 'locked', 'code', 'yes', 'lock', 'pick', 'off']);
 for (const k of used) if (!modes.has(k)) eq(`text ${k} exists`, k in texts.en, true);
 for (const k of Object.keys(texts.en)) if (!['name', 'description'].includes(k)) eq(`text ${k} is used`, code.includes(`'${k}'`), true);
 // every language of LordOS, by the browsers' names for them; Spanish (Spain) is made from Spanish by its tool

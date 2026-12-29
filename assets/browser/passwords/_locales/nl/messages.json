@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Open de kluis in het venster van Wachtwoorden van LordOS. Deze pagina ziet je wachtwoord of je beveiligingssleutel nooit."
   },
-  "insecure": {
-    "message": "Alleen voor https bewaard"
-  },
-  "plainPage": {
-    "message": "Deze pagina is niet versleuteld: iedereen op het netwerk kan lezen wat je verstuurt. LordOS vult hem niet in."
-  },
   "foreign": {
     "message": "Dit formulier is van $1, binnen de pagina van een andere site. Gebruik de LordOS-knop in de werkbalk van de browser om het in te vullen."
   },
@@ -75,7 +69,7 @@
     "message": "Niet nu"
   },
   "noPage": {
-    "message": "Deze pagina kan niet worden ingevuld."
+    "message": "LordOS vult alleen https-pagina’s in, en dit is er geen, of het is een pagina van de browser zelf."
   },
   "noForm": {
     "message": "Er is geen inlogformulier te zien op deze pagina."
@@ -87,7 +81,7 @@
     "message": "Je hebt nog geen kluis. Open Wachtwoorden om er een te maken."
   },
   "errOff": {
-    "message": "LordOS heeft deze browser uitgezet nadat je drie keer achter elkaar nee hebt gezegd. Je kunt hem weer aanzetten in Wachtwoorden."
+    "message": "Deze browser staat uit in Wachtwoorden van LordOS: hij is daar verwijderd, of je hebt drie keer achter elkaar nee gezegd. Je kunt hem aanzetten bij ‘Browsers en sites’."
   },
   "errDenied": {
     "message": "LordOS heeft het voor deze pagina niet toegestaan."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Dit doe je één keer in elk profiel van de browser."
+  },
+  "ownTitle": {
+    "message": "Het aanbod van de browser zelf"
+  },
+  "ownBody": {
+    "message": "Je browser biedt ook aan om elk wachtwoord te bewaren: een tweede kopie, buiten je kluis. Je kunt dat uitzetten. De browser vraagt of zijn privacyinstellingen gewijzigd mogen worden: LordOS wijzigt alleen deze ene."
+  },
+  "ownStop": {
+    "message": "Browser niet laten aanbieden"
+  },
+  "ownDone": {
+    "message": "De browser biedt niet meer aan om wachtwoorden te bewaren. Wat hij al heeft blijft zoals het is, en als je deze extensie verwijdert biedt hij het weer aan."
+  },
+  "ownBack": {
+    "message": "Weer laten aanbieden"
+  },
+  "ownOther": {
+    "message": "Dit wordt al bepaald door je browser, een andere extensie of een regel van deze computer."
   }
 }

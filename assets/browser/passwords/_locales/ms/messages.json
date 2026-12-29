@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Buka bilik kebal dalam tetingkap Kata Laluan LordOS. Halaman ini tidak sekali-kali melihat kata laluan atau kunci keselamatan anda."
   },
-  "insecure": {
-    "message": "Disimpan untuk https sahaja"
-  },
-  "plainPage": {
-    "message": "Halaman ini tidak disulitkan: sesiapa sahaja dalam rangkaian boleh membaca apa yang anda hantar. LordOS tidak mengisinya."
-  },
   "foreign": {
     "message": "Borang ini daripada $1, di dalam halaman laman lain. Untuk mengisinya, gunakan butang LordOS dalam bar alat pelayar."
   },
@@ -75,7 +69,7 @@
     "message": "Bukan Sekarang"
   },
   "noPage": {
-    "message": "Halaman ini tidak boleh diisi."
+    "message": "LordOS hanya mengisi halaman https, dan yang ini bukan, atau ia halaman pelayar itu sendiri."
   },
   "noForm": {
     "message": "Tiada borang log masuk yang kelihatan pada halaman ini."
@@ -87,7 +81,7 @@
     "message": "Anda belum mempunyai bilik kebal. Buka Kata Laluan untuk menciptanya."
   },
   "errOff": {
-    "message": "LordOS mematikan pelayar ini selepas anda menolak tiga kali berturut-turut. Anda boleh menghidupkannya semula dalam Kata Laluan."
+    "message": "Pelayar ini dimatikan dalam Kata Laluan LordOS: ia dialih keluar di sana, atau anda menolak tiga kali berturut-turut. Anda boleh menghidupkannya dalam “Pelayar dan laman”."
   },
   "errDenied": {
     "message": "LordOS tidak membenarkannya untuk halaman ini."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Ia dilakukan sekali sahaja dalam setiap profil pelayar."
+  },
+  "ownTitle": {
+    "message": "Tawaran pelayar sendiri"
+  },
+  "ownBody": {
+    "message": "Pelayar anda juga menawarkan untuk menyimpan setiap kata laluan: salinan kedua, di luar peti besi anda. Anda boleh mematikannya. Pelayar akan bertanya sama ada tetapan privasinya boleh diubah: LordOS hanya mengubah yang ini."
+  },
+  "ownStop": {
+    "message": "Jangan biar pelayar menawarkan"
+  },
+  "ownDone": {
+    "message": "Pelayar tidak lagi menawarkan untuk menyimpan kata laluan. Yang sedia ada kekal seperti biasa, dan jika anda mengalih keluar sambungan ini, ia akan menawarkan semula."
+  },
+  "ownBack": {
+    "message": "Biar ia menawarkan semula"
+  },
+  "ownOther": {
+    "message": "Ini sudah ditentukan oleh pelayar anda, sambungan lain atau peraturan komputer ini."
   }
 }

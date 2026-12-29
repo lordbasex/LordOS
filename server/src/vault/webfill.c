@@ -1,6 +1,7 @@
 /* webfill.c — see webfill.h. */
 #include "webfill.h"
 #include "vkdbx.h"
+#include "kdbxmap.h"
 #include "webmatch.h"
 #include "smem.h"
 #include "vcrypto.h"
@@ -273,7 +274,8 @@ static void rev_of(const VEntry *e, char out[33]) {
     hex(h, 16, out);
 }
 
-static void login_json(VjB *b, const VEntry *e, int kind, const char *host, int rev) {
+/* own: for LordOS's own question about saving, never for the browser: what tells if it has changed, and its category */
+static void login_json(VjB *b, const VEntry *e, int kind, const char *host, int own) {
     vb_open(b, '{');
     vb_ks(b, "id", e->id);
     vb_ks(b, "title", e->title);
@@ -281,8 +283,76 @@ static void login_json(VjB *b, const VEntry *e, int kind, const char *host, int 
     vb_ks(b, "host", host);
     vb_ks(b, "kind", web_kind(kind));
     vb_kb(b, "code", code_of(e, NULL, NULL));
-    if (rev) { char r[33]; rev_of(e, r); vb_ks(b, "rev", r); }
+    if (own) { char r[33]; rev_of(e, r); vb_ks(b, "rev", r); vb_ks(b, "cat", e->cat && kmap_cat(e->cat) ? e->cat : ""); }
     vb_close(b, '}');
+}
+
+/* ---- categories: only for LordOS's own question about saving ---- */
+
+/* a name on one line and not long: no control character, line break, or mark that hides or turns the text round it */
+static void vb_name(VjB *b, const char *k, const char *s) {
+    char o[200];
+    size_t n = 0;
+    for (const unsigned char *p = (const unsigned char *)s; *p;) {
+        size_t l = *p < 0x80 ? 1 : *p < 0xe0 ? 2 : *p < 0xf0 ? 3 : 4;
+        for (size_t i = 1; i < l; i++) if ((p[i] & 0xc0) != 0x80) l = 1;
+        unsigned c = l == 2 ? (p[0] & 0x1fu) << 6 | (p[1] & 0x3fu) : l == 3 ? (p[0] & 0xfu) << 12 | (p[1] & 0x3fu) << 6 | (p[2] & 0x3fu) : l == 4 ? 0x10000 : *p;
+        int odd = c < 0x20 || (c >= 0x7f && c < 0xa0) || c == 0x61c || (c >= 0x200b && c <= 0x200f) || (c >= 0x2028 && c <= 0x202e) || (c >= 0x2060 && c <= 0x2069) || c == 0xfeff || (l == 1 && *p >= 0x80);
+        if (n + l >= sizeof o) break;
+        if (odd) o[n++] = ' '; else { memcpy(o + n, p, l); n += l; }
+        p += l;
+    }
+    o[n] = 0;
+    vb_ks(b, k, o);
+}
+
+/* the next of the person's own categories in the vault's list: its id, which is one; 0 at the end. at, i: where it goes on */
+static int next_cat(const Vj *j, int *i, int *at, char id[72]) {
+    if (vj_type(j, 0) != VJ_ARR) return 0;
+    for (; *i < j->t[0].count; ) {
+        int k = *i ? j->t[*at].next : 1;
+        *at = k;
+        ++*i;
+        if (vj_type(j, k) == VJ_OBJ && vj_getsbuf(j, k, "id", id, 72) && kmap_cat(id) == 1) return k;
+    }
+    return 0;
+}
+static int cats_of(Vj *j) { return V->m.cats && !vj_parse(j, V->m.cats, strlen(V->m.cats)); }
+
+static void cats_json(VjB *b) {
+    Vj j;
+    char id[72], s[72];
+    vb_key(b, "cats");
+    vb_open(b, '[');
+    if (cats_of(&j)) {
+        for (int i = 0, at = 0, n = 0, k; n < WF_CATS && (k = next_cat(&j, &i, &at, id)); n++) {
+            char *name = vj_gets(&j, k, "name");
+            vb_sep(b);
+            vb_open(b, '{');
+            vb_ks(b, "id", id);
+            vb_name(b, "name", name ? name : "");
+            sm_free(name);
+            vj_getsbuf(&j, k, "icon", s, sizeof s); vb_name(b, "icon", s);
+            vj_getsbuf(&j, k, "color", s, sizeof s); vb_name(b, "color", s);
+            vj_getsbuf(&j, k, "parent", s, sizeof s); if (kmap_cat(s)) vb_ks(b, "parent", s);
+            vb_close(b, '}');
+        }
+        vj_free(&j);
+    }
+    vb_close(b, ']');
+}
+
+/* the category a new login goes to: the one the question said, if it is still one of them */
+static const char *cat_for(const Vj *req, char id[72]) {
+    char want[72] = "";
+    int k = kmap_cat(vj_getsbuf(req, 0, "cat", want, sizeof want) ? want : ""), ok = k == 2;
+    Vj j;
+    if (k == 1 && cats_of(&j)) {
+        for (int i = 0, at = 0; !ok && next_cat(&j, &i, &at, id); ) ok = !strcmp(id, want);
+        vj_free(&j);
+    }
+    snprintf(id, 72, "%s", ok ? want : "internet");
+    return id;
 }
 
 /* the place of a yes, given or already used up: only granted() says if it is worth something */
@@ -397,14 +467,14 @@ static VEntry *change(const VEntry *e, const char *password, const char *url, ch
     return vm_find(&V->m, id);          /* saving may bring in what another program changed: read again */
 }
 
-static VEntry *make(const char *title, const char *user, const char *password, const char *origin, char *err, size_t errn) {
+static VEntry *make(const char *title, const char *cat, const char *user, const char *password, const char *origin, char *err, size_t errn) {
     const char *f[3][3] = { { "username", "text", user }, { "password", "hidden", password }, { "url", "url", origin } };
     VjB b;
     VEntry *e = NULL;
     Vj j;
     vb_init(&b);
     vb_open(&b, '{');
-    vb_ks(&b, "cat", "internet");
+    vb_ks(&b, "cat", cat);
     vb_ks(&b, "title", title);
     vb_key(&b, "f");
     vb_open(&b, '[');
@@ -596,7 +666,7 @@ static void op_look(Chan *c, uint32_t id, const Vj *j, Browser *b, const WebAddr
     /* it says if a password is the right one: as few times a minute as the password itself is given */
     if (!all && too_many(b)) { sm_free(user); sm_free(pw); reply_err(c, id, "too-many"); return; }
     begin(&o);
-    if (all) { vb_ks(&o, "browser", b->name); vb_kb(&o, "never", is_never(origin) > 0); vb_key(&o, "matches"); vb_open(&o, '['); }
+    if (all) { vb_ks(&o, "browser", b->name); vb_kb(&o, "never", is_never(origin) > 0); cats_json(&o); vb_key(&o, "matches"); vb_open(&o, '['); }
     for (int k = WM_EXACT; k >= WM_SITE; k--)
         for (int i = 0; i < V->m.n && n < 20; i++) {
             const VEntry *e = V->m.e[i];
@@ -618,7 +688,7 @@ static void op_look(Chan *c, uint32_t id, const Vj *j, Browser *b, const WebAddr
 }
 
 static void op_save(Chan *c, uint32_t id, const Vj *j, Browser *b, const WebAddr *page, const char *origin) {
-    char eid[40] = "", rev[40] = "", now[33], err[64] = "", host[WEB_ORIGIN];
+    char eid[40] = "", rev[40] = "", now[33], err[64] = "", host[WEB_ORIGIN], cat[72];
     char *user = vj_gets(j, 0, "user"), *pw = vj_gets(j, 0, "password");
     vj_getsbuf(j, 0, "id", eid, sizeof eid);
     vj_getsbuf(j, 0, "rev", rev, sizeof rev);
@@ -631,7 +701,7 @@ static void op_save(Chan *c, uint32_t id, const Vj *j, Browser *b, const WebAddr
         if (e) rev_of(e, now);
         if (!e || strcmp(rev, now) || (user[0] && strcmp(user, text(vm_field(e, "username"))))) { e = NULL; snprintf(err, sizeof err, "mismatch"); }
         else e = change(e, pw, NULL, err, sizeof err);
-    } else e = make(page->host, user, pw, origin, err, sizeof err);
+    } else e = make(page->host, cat_for(j, cat), user, pw, origin, err, sizeof err);
     sm_free(user);
     sm_free(pw);
     if (!e) { reply_err(c, id, err); return; }

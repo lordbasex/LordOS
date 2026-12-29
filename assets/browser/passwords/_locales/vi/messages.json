@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Mở kho trong cửa sổ Mật khẩu của LordOS. Trang này không bao giờ thấy mật khẩu hay khóa bảo mật của bạn."
   },
-  "insecure": {
-    "message": "Chỉ được lưu cho https"
-  },
-  "plainPage": {
-    "message": "Trang này không được mã hóa: bất kỳ ai trên mạng cũng có thể đọc những gì bạn gửi. LordOS không điền trang này."
-  },
   "foreign": {
     "message": "Biểu mẫu này là của $1, nằm trong trang của một trang web khác. Để điền, hãy dùng nút LordOS trên thanh công cụ của trình duyệt."
   },
@@ -75,7 +69,7 @@
     "message": "Để sau"
   },
   "noPage": {
-    "message": "Không thể điền trang này."
+    "message": "LordOS chỉ điền trang https; trang này không phải, hoặc là trang của chính trình duyệt."
   },
   "noForm": {
     "message": "Không thấy biểu mẫu đăng nhập nào trên trang này."
@@ -87,7 +81,7 @@
     "message": "Bạn chưa có kho. Mở Mật khẩu để tạo kho."
   },
   "errOff": {
-    "message": "LordOS đã tắt trình duyệt này sau khi bạn từ chối ba lần liên tiếp. Bạn có thể bật lại trong Mật khẩu."
+    "message": "Trình duyệt này đang tắt trong Mật khẩu của LordOS: đã bị xóa ở đó, hoặc bạn đã từ chối ba lần liên tiếp. Bạn có thể bật trong “Trình duyệt và trang web”."
   },
   "errDenied": {
     "message": "LordOS không cho phép việc này đối với trang này."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Chỉ cần làm một lần trong mỗi hồ sơ của trình duyệt."
+  },
+  "ownTitle": {
+    "message": "Lời đề nghị của trình duyệt"
+  },
+  "ownBody": {
+    "message": "Trình duyệt của bạn cũng đề nghị lưu từng mật khẩu: một bản sao thứ hai, ngoài két của bạn. Bạn có thể tắt điều đó. Trình duyệt sẽ hỏi bạn có cho phép thay đổi cài đặt quyền riêng tư không: LordOS chỉ đổi mục này."
+  },
+  "ownStop": {
+    "message": "Không để trình duyệt đề nghị"
+  },
+  "ownDone": {
+    "message": "Trình duyệt không còn đề nghị lưu mật khẩu. Những mật khẩu đã có vẫn giữ nguyên, và nếu bạn xóa tiện ích này, trình duyệt sẽ đề nghị trở lại."
+  },
+  "ownBack": {
+    "message": "Cho phép đề nghị lại"
+  },
+  "ownOther": {
+    "message": "Việc này đã do trình duyệt, một tiện ích khác hoặc một quy tắc của máy tính này quyết định."
   }
 }

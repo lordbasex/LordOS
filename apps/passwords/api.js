@@ -67,6 +67,13 @@ export function askPlace(kind, a, b) {
   if (r && r.error) throw Object.assign(new Error(r.error), { code: `place-${r.error}` });
   return r;
 }
+// LordOS's extension in each browser of this computer (BrowserExt.jsx), which lord-server puts and takes away: only in the app's own
+// process
+export function extRows() {
+  const d = appMode && typeof lord.vault.browserExt === 'function' ? lord.vault.browserExt() : null;
+  return Array.isArray(d?.rows) ? d.rows : [];
+}
+export const extSet = (id, on) => lord.vault.browserExt(id, !!on)?.error || '';        // '', or why not
 // a security key for lord-vault: the permission, and the device
 export async function attachKey(no = app.get().cur) {
   if (!(await requestPermission(APP_ID, 'usb'))) throw Object.assign(new Error(''), { code: 'fido-denied' });

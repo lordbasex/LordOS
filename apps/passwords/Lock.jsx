@@ -12,7 +12,7 @@ import { app, req, reqSecret, reqOf, reqSecretOf, PLAIN, refreshStatus, errorTex
 import { vaultNames } from './templates.js';
 import { PlaceChoice, useSuggested } from './VaultFile.jsx';
 import { StrengthBar, Hint, Warning, FilePicker, Label, Check, RED, fileReq, fileName } from './ui.jsx';
-import { Glyph } from './glyphs.jsx';
+import { VaultGlyph as Glyph } from '@lordos/sdk';
 import { BackToAll, Badge, titleOf } from './Vaults.jsx';
 
 // The padlock of the lock screens, in the app icon's colors; the shackle is a neutral gray that

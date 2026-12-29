@@ -42,6 +42,7 @@ static int cat_id_ok(const char *id) {
     for (; *id; id++) if (!((*id >= 'a' && *id <= 'z') || (*id >= 'A' && *id <= 'Z') || (*id >= '0' && *id <= '9') || *id == '-' || *id == '_')) return 0;
     return 1;
 }
+int kmap_cat(const char *id) { return !cat_id_ok(id) ? 0 : system_cat(id) || !strcmp(id, "safe") ? 3 : builtin(id) ? 2 : 1; }
 static int hidden_type(const char *t) { return t && (!strcmp(t, "hidden") || !strcmp(t, "totp") || !strcmp(t, "pin")); }
 static int is_true(const char *s) { return !strcmp(s, "True") || !strcmp(s, "true") || !strcmp(s, "1"); }
 

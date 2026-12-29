@@ -129,20 +129,8 @@ static void grab(const char *j, const char *key, char *out, size_t cap) {
     if (p) { p += strlen(k); snprintf(out, cap, "%.*s", (int)strcspn(p, "\""), p); }
 }
 static int wait_sheet(void) { for (double t = now(); now() - t < 20 && !webpw_sheet()[0];) turn(); return webpw_sheet()[0] != 0; }
-static int answer(const char *what, const char *id, const char *rev, int always) { run(0.55); return webpw_answer(sheet_n(), what, id, rev, always, 0); }
-/* the number the browser and the question have for the row with that user, in j */
-static const char *tok(const char *j, const char *user) {
-    static char t[4][40];
-    static int i;
-    char k[200];
-    i = (i + 1) % 4;
-    t[i][0] = 0;
-    snprintf(k, sizeof k, "\"user\":\"%s\"", user);
-    const char *u = strstr(j, k), *p = u;
-    while (p && p > j && strncmp(p, "{\"id\":\"", 7)) p--;
-    if (p && p > j) snprintf(t[i], sizeof t[i], "%.32s", p + 7);
-    return t[i];
-}
+static const char *Cat = "";                 /* the category the next answer says */
+static int answer(const char *what, const char *id, const char *rev, int always) { run(0.55); return webpw_answer(sheet_n(), what, id, rev, always, Cat); }
 
 /* ---- the person, in Passwords ---- */
 static int app = -1;
@@ -150,7 +138,7 @@ static char L[1 << 20];
 static const char *own(const char *f, ...) {
     static uint32_t id;
     static const VwAlloc al = { malloc, realloc, free };
-    char b[8192];
+    static char b[1 << 17];
     VMsg m;
     va_list v;
     va_start(v, f);
@@ -202,7 +190,125 @@ static int pair(char key[70]) {
 #define KO "\"v\":2,\"key\":\"%s\",\"origin\":\"" SITE "\""
 #define SECRET "canario-uno"
 
-#ifndef WEBPW_LIB                           /* (tests/webpw_vaults_e2e.c has a main of its own) */
+/* ---- the category of a new account (docs/PASSWORDS-BROWSER.md "The category") ---- */
+
+/* saved from the page with that category: where it is, as Passwords lists it. All the browser hears is that it was saved */
+static const char *saved_in(const char *key, const char *user, const char *cat, const char *meanwhile) {
+    static char got[80];
+    skew += 700;                                                    /* (the questions of ten minutes) */
+    int s = ask("{" KO ",\"op\":\"save\",\"user\":\"%s\",\"password\":\"canario-cat\"}", key, user);
+    if (!wait_sheet()) return "no question";
+    if (meanwhile) own("%s", meanwhile);
+    Cat = cat;
+    int r = answer("save", "", "", 0);
+    Cat = "";
+    if (r) return "not taken";
+    hear(s, 30);
+    if (strcmp(A, "{\"saved\":true}")) return "another answer";
+    own("{\"op\":\"list\"}");
+    char u[80];
+    snprintf(u, sizeof u, "\"sub\":\"%s\"", user);
+    char *at = strstr(L, u), *c = NULL;
+    if (!at) return "not there";
+    *at = 0;
+    for (char *q = L; (q = strstr(q, "\"cat\":\"")); q++) c = q;
+    snprintf(got, sizeof got, "%.*s", c ? (int)strcspn(c + 7, "\"") : 0, c ? c + 7 : "");
+    return got;
+}
+
+#define CATS(more) "{\"op\":\"set-cats\",\"cats\":[" more "]}"
+#define TIENDAS "{\"id\":\"utiendas\",\"name\":\"Tiendas\",\"icon\":\"card\",\"color\":\"#ff375f\",\"parent\":\"internet\",\"template\":\"internet\"}"
+#define CASA "{\"id\":\"ucasa\",\"name\":\"Casa\",\"icon\":\"folder\",\"color\":\"#30d158\"}"
+
+static void categories(const char *key) {
+    char ref[4200], line[4200];
+    own(CATS(TIENDAS "," CASA));
+    skew += 700;
+    int s = ask("{" KO ",\"op\":\"save\",\"user\":\"cat0@example.com\",\"password\":\"canario-cat\"}", key);
+    OK("LordOS's question has the person's own categories, and how each one looks", wait_sheet() && sheet_is("\"cats\":[{\"id\":\"utiendas\",\"name\":\"Tiendas\",\"icon\":\"card\",\"color\":\"#ff375f\",\"parent\":\"internet\"}")
+        && sheet_is("{\"id\":\"ucasa\",\"name\":\"Casa\""));
+    OK("(no)", !answer("cancel", "", "", 0) && !strcmp(hear(s, 20), "{\"error\":\"cancelled\"}"));
+    OK("without choosing: internet", !strcmp(saved_in(key, "cat1@example.com", "", NULL), "internet"));
+    OK("a built-in one", !strcmp(saved_in(key, "cat2@example.com", "finance", NULL), "finance"));
+    OK("one of the person's", !strcmp(saved_in(key, "cat3@example.com", "utiendas", NULL), "utiendas"));
+    OK("one the vault doesn't have: internet", !strcmp(saved_in(key, "cat4@example.com", "uotra", NULL), "internet"));
+    OK("deleted while the question was there: internet", !strcmp(saved_in(key, "cat5@example.com", "ucasa", CATS(TIENDAS)), "internet"));
+    /* what the browser sees of each: the same, wherever they went */
+    ref[0] = 0;
+    int ok = 1;
+    for (int i = 1; i <= 5; i++) {
+        char id[40], want[80];
+        SAY("{" KO ",\"op\":\"logins\"}", key);
+        if (is("cat\"") || is("utiendas") || is("finance") || is("Tiendas")) ok = 0;
+        snprintf(want, sizeof want, "\"user\":\"cat%d@example.com\"", i);
+        char *u = strstr(A, want), *from = u;
+        if (!u) { ok = 0; continue; }
+        while (from > A && *from != '{') from--;
+        grab(from, "id", id, sizeof id);
+        snprintf(line, sizeof line, "%.*s", (int)strcspn(from, "}"), from);
+        char *q = strstr(line, id);
+        if (q) memset(q, '-', strlen(id));
+        if ((q = strstr(line, "cat")) && q[3]) q[3] = 'N';
+        if (!ref[0]) snprintf(ref, sizeof ref, "%s", line);
+        if (strcmp(ref, line)) { ok = 0; printf("  %s\n  %s\n", ref, line); }
+        if (strcmp(SAY("{" KO ",\"op\":\"check\",\"user\":\"cat%d@example.com\",\"password\":\"canario-cat\"}", key, i), "{\"status\":\"same\"}")) { ok = 0; printf("  %s\n", A); }
+    }
+    OK("the browser hears the same of all of them, and never of a category", ok);
+    skew += 700;
+    s = ask("{" KO ",\"op\":\"save\",\"user\":\"cat3@example.com\",\"password\":\"canario-otra\",\"cat\":\"finance\"}", key);
+    int asked = 0;
+    for (double t = now(); now() - t < 3 && !asked; ) { turn(); asked = webpw_sheet()[0] != 0; }
+    if (asked) answer("cancel", "", "", 0);
+    hear(s, 5);
+    OK("a browser that names one: not a question of the list", !asked && is("bad-request"));
+    char rev[40], id[40];
+    s = ask("{" KO ",\"op\":\"save\",\"user\":\"cat3@example.com\",\"password\":\"canario-otra\"}", key);
+    OK("one that is there: its category is in LordOS's question", wait_sheet() && sheet_is("\"cat\":\"utiendas\"") && sheet_is("\"status\":\"changed\""));
+    grab(webpw_sheet(), "rev", rev, sizeof rev);
+    const char *m = strstr(webpw_sheet(), "\"matches\"");
+    grab(m ? m : "", "id", id, sizeof id);
+    Cat = "finance";
+    OK("updated", !answer("save", id, rev, 0) && !strcmp(hear(s, 30), "{\"saved\":true}"));
+    Cat = "";
+    own("{\"op\":\"get\",\"id\":\"%s\"}", id);
+    OK("and it stays where it was, whatever the answer says", strstr(L, "\"cat\":\"utiendas\"") != NULL);
+    /* a vault from somebody else: too many, and names made to look like something else */
+    static char many[1 << 16];
+    size_t n = (size_t)snprintf(many, sizeof many, "{\"op\":\"set-cats\",\"cats\":[{\"id\":\"a b\",\"name\":\"canario-id\"},7,{\"name\":\"canario-sin\"},{\"id\":\"mailkeys\",\"name\":\"canario-sys\"},{\"id\":\"internet\",\"name\":\"canario-int\"}"
+        ",{\"id\":\"uraro\",\"name\":\"Uno\\nDos\\u202e\\u200bTres\\u0085\\\"},{\",\"icon\":\"card\",\"color\":\"#111111\"},{\"id\":\"ularga\",\"name\":\"");
+    for (int i = 0; i < 3000; i++) many[n++] = 'x';
+    n += (size_t)snprintf(many + n, sizeof many - n, "\"}");
+    for (int i = 0; i < 300; i++) n += (size_t)snprintf(many + n, sizeof many - n, ",{\"id\":\"um%d\",\"name\":\"M%d\"}", i, i);
+    snprintf(many + n, sizeof many - n, "]}");
+    int set = fine(own("%s", many));
+    skew += 700;
+    s = ask("{" KO ",\"op\":\"save\",\"user\":\"cat6@example.com\",\"password\":\"canario-cat\"}", key);
+    int k = 0;
+    if (wait_sheet()) for (const char *q = strstr(webpw_sheet(), "\"cats\""); q && (q = strstr(q, "{\"id\"")); q++) k++;
+    OK("too many: 200, and the question comes all the same", set && k == 200);
+    OK("only what is an id of the person's own", !sheet_is("canario-id") && !sheet_is("canario-sin") && !sheet_is("canario-sys") && !sheet_is("canario-int"));
+    OK("a name on one line, that turns nothing round and isn't long", !sheet_is("\\n") && !sheet_is("\xe2\x80\xae") && !sheet_is("\xe2\x80\x8b") && !sheet_is("\xc2\x85") && !sheet_is("\\u") && sheet_is("Uno Dos") && sheet_is("Tres")
+        && sheet_is("xxxxxxxxxx") && strlen(strstr(webpw_sheet(), "xxxxxxxxxx")) && strcspn(strstr(webpw_sheet(), "xxxxxxxxxx"), "\"") < 200);
+    OK("(no)", !answer("cancel", "", "", 0) && !strcmp(hear(s, 20), "{\"error\":\"cancelled\"}"));
+    OK("one past the ones that were shown is one of the vault's too", !strcmp(saved_in(key, "cat7@example.com", "um299", NULL), "um299"));
+    own(CATS(TIENDAS));
+    static const char *const odd[] = { "mailkeys", "safe", "UTIENDAS", "../ucasa", "ucasa\",\"id\":\"0", "utiendas ",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
+    ok = 1;
+    for (int i = 0; i < (int)(sizeof odd / sizeof *odd); i++) {
+        char u[40];
+        snprintf(u, sizeof u, "odd%d@example.com", i);
+        const char *in = saved_in(key, u, odd[i], NULL);
+        if (strcmp(in, "internet")) { ok = 0; printf("  %s: %s\n", odd[i], in); }
+    }
+    OK("the system's, or what isn't an id at all: internet", ok);
+    own(CATS(""));
+    char bid[24];
+    own("{\"op\":\"web-list\"}");
+    grab(L, "id", bid, sizeof bid);
+    own("{\"op\":\"web-set\",\"id\":\"%s\",\"off\":false}", bid);
+}
+
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     int kdbx = argc > 1 && !strcmp(argv[1], "kdbx");
@@ -281,11 +387,11 @@ int main(int argc, char **argv) {
     snprintf(id1, sizeof id1, "%s", tok(webpw_sheet(), "ana@example.com"));
     snprintf(id2, sizeof id2, "%s", tok(webpw_sheet(), "ana.trabajo@example.com"));
     OK("not another site's login, nor a password", !sheet_is("Banco") && !sheet_is("canario"));
-    OK("a press this soon doesn't count", webpw_answer(sheet_n(), "pick", id1, "", 0, 0) == -1);
+    OK("a press this soon doesn't count", webpw_answer(sheet_n(), "pick", id1, "", 0, "") == -1);
     is_agent = 1;
     OK("nor an agent's", answer("pick", id1, "", 0) == -1 && answer("cancel", "", "", 0) == -1);
     is_agent = 0;
-    OK("nor one for another question", webpw_answer(sheet_n() + 1, "pick", id1, "", 0, 0) == -1 && webpw_answer(sheet_n(), "pick", "x", "", 0, 0) == -1 && webpw_answer(sheet_n(), "save", "", "", 0, 0) == -1);
+    OK("nor one for another question", webpw_answer(sheet_n() + 1, "pick", id1, "", 0, "") == -1 && webpw_answer(sheet_n(), "pick", "x", "", 0, "") == -1 && webpw_answer(sheet_n(), "save", "", "", 0, "") == -1);
     SAY("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2);
     OK("one question at a time", is("\"error\":\"busy\""));
     OK("yes", !answer("pick", id1, "", 0) && !webpw_sheet()[0]);
@@ -394,6 +500,7 @@ int main(int argc, char **argv) {
     OK("kept", is("\"never\":true"));
     SAY(CRED("check", "ana@example.com", "canario-seis")); OK("and not offered", is("\"never\""));
     OK("and taken back in Passwords", fine(own("{\"op\":\"web-forget\",\"origin\":\"" SITE "\"}")) && (SAY("{" KO ",\"op\":\"site\"}", key), is("\"never\":false") && is("\"ask\"")));
+    categories(key);
     SAY("{\"v\":2,\"op\":\"generate\",\"key\":\"%s\"}", key);
     grab(A, "password", got, sizeof got);
     OK("a new password", strlen(got) == 20);

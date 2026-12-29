@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Ouvrez le coffre dans la fenêtre Mots de passe de LordOS. Cette page ne voit jamais votre mot de passe ni votre clé de sécurité."
   },
-  "insecure": {
-    "message": "Enregistré uniquement pour https"
-  },
-  "plainPage": {
-    "message": "Cette page n’est pas chiffrée : n’importe qui sur le réseau peut lire ce que vous envoyez. LordOS ne la remplit pas."
-  },
   "foreign": {
     "message": "Ce formulaire vient de $1, dans la page d’un autre site. Pour le remplir, utilisez le bouton LordOS dans la barre d’outils du navigateur."
   },
@@ -75,7 +69,7 @@
     "message": "Pas maintenant"
   },
   "noPage": {
-    "message": "Cette page ne peut pas être remplie."
+    "message": "LordOS ne remplit que les pages https. Celle-ci n’en est pas une, ou c’est une page du navigateur."
   },
   "noForm": {
     "message": "Aucun formulaire de connexion n’est visible sur cette page."
@@ -87,7 +81,7 @@
     "message": "Vous n’avez pas encore de coffre. Ouvrez Mots de passe pour le créer."
   },
   "errOff": {
-    "message": "LordOS a désactivé ce navigateur parce que vous avez refusé trois fois de suite. Vous pouvez le réactiver dans Mots de passe."
+    "message": "Ce navigateur est désactivé dans Mots de passe de LordOS : il y a été retiré, ou vous avez refusé trois fois de suite. Vous pouvez l’activer dans « Navigateurs et sites »."
   },
   "errDenied": {
     "message": "LordOS ne l’a pas autorisé pour cette page."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Cela se fait une seule fois dans chaque profil du navigateur."
+  },
+  "ownTitle": {
+    "message": "La proposition du navigateur"
+  },
+  "ownBody": {
+    "message": "Votre navigateur propose aussi d’enregistrer chaque mot de passe : une seconde copie, hors de votre coffre. Vous pouvez désactiver cela. Le navigateur demandera si vous autorisez la modification de ses réglages de confidentialité : LordOS ne change que celui-ci."
+  },
+  "ownStop": {
+    "message": "Que le navigateur ne le propose plus"
+  },
+  "ownDone": {
+    "message": "Le navigateur ne propose plus d’enregistrer les mots de passe. Ceux qu’il a déjà restent tels quels, et si vous retirez cette extension, il le proposera de nouveau."
+  },
+  "ownBack": {
+    "message": "Qu’il le propose de nouveau"
+  },
+  "ownOther": {
+    "message": "Ceci est déjà décidé par votre navigateur, une autre extension ou une règle de cet ordinateur."
   }
 }

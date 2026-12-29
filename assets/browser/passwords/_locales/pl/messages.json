@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Otwórz sejf w oknie Haseł systemu LordOS. Ta strona nigdy nie widzi Twojego hasła ani klucza bezpieczeństwa."
   },
-  "insecure": {
-    "message": "Zapisano tylko dla https"
-  },
-  "plainPage": {
-    "message": "Ta strona nie jest szyfrowana: każdy w sieci może odczytać to, co wysyłasz. LordOS jej nie wypełnia."
-  },
   "foreign": {
     "message": "Ten formularz pochodzi z $1 i znajduje się wewnątrz strony innej witryny. Aby go wypełnić, użyj przycisku LordOS na pasku narzędzi przeglądarki."
   },
@@ -75,7 +69,7 @@
     "message": "Nie teraz"
   },
   "noPage": {
-    "message": "Tej strony nie można wypełnić."
+    "message": "LordOS wypełnia tylko strony https, a ta nią nie jest albo jest stroną samej przeglądarki."
   },
   "noForm": {
     "message": "Na tej stronie nie widać formularza logowania."
@@ -87,7 +81,7 @@
     "message": "Nie masz jeszcze sejfu. Otwórz Hasła, aby go utworzyć."
   },
   "errOff": {
-    "message": "LordOS wyłączył tę przeglądarkę po trzech odmowach z rzędu. Możesz ją ponownie włączyć w Hasłach."
+    "message": "Ta przeglądarka jest wyłączona w Hasłach LordOS: została tam usunięta albo trzy razy z rzędu padła odmowa. Możesz ją włączyć w „Przeglądarki i witryny”."
   },
   "errDenied": {
     "message": "LordOS nie zezwolił na to dla tej strony."
@@ -202,5 +196,23 @@
   },
   "pairOnce": {
     "message": "Robi się to raz w każdym profilu przeglądarki."
+  },
+  "ownTitle": {
+    "message": "Propozycja samej przeglądarki"
+  },
+  "ownBody": {
+    "message": "Przeglądarka też proponuje zapisanie każdego hasła: to druga kopia, poza Twoim sejfem. Możesz to wyłączyć. Przeglądarka zapyta, czy zezwalasz na zmianę jej ustawień prywatności: LordOS zmienia tylko to jedno."
+  },
+  "ownStop": {
+    "message": "Niech przeglądarka nie proponuje"
+  },
+  "ownDone": {
+    "message": "Przeglądarka nie proponuje już zapisywania haseł. Te, które już ma, zostają bez zmian, a po usunięciu tego rozszerzenia znów będzie proponować."
+  },
+  "ownBack": {
+    "message": "Niech znów proponuje"
+  },
+  "ownOther": {
+    "message": "Decyduje już o tym przeglądarka, inne rozszerzenie lub reguła tego komputera."
   }
 }
