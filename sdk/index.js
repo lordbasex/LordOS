@@ -356,7 +356,7 @@ export { oldKernels, kernelPlanOk } from './oldkernels.js';
 export { lordosUpdate, availableUpgrades, restartNeeded, updatePrefs, setUpdatePrefs, UPDATE_DEFAULTS } from './updates.js';   // updating LordOS in place (docs/UPDATES.md)
 // Store → Discover, "Suggested for your computer": packages for the detected hardware (docs/PACKAGES.md)
 export { suggestions, refreshSuggestions, reevaluate as reevaluateSuggestions, dismissSuggestion, markSuggestionsSeen, unseenSuggestions } from './suggestions.js';
-export { vaultAvailable, vaultRequest, vaultRequestSecret, onVaultEvent, keyring, autofill, autofillReveal, KeyringPrompt, AutofillButton, askKeyringUnlock, passwordsState, saveLogin, SaveLoginOffer, openVaults, VaultTag, VaultPick, FillNotes, useOpenAgain } from './vault.js';   // Passwords and keyring (docs/PASSWORDS.md)
+export { vaultAvailable, vaultRequest, vaultRequestSecret, onVaultEvent, keyring, autofill, autofillReveal, KeyringPrompt, AutofillButton, askKeyringUnlock, passwordsState, saveLogin, SaveLoginOffer, openVaults, VaultTag, VaultPick, FillNotes, useOpenAgain, noticeColor } from './vault.js';   // Passwords and keyring (docs/PASSWORDS.md)
 export { loginHosts, shareHosts, typedSecret, loginEntry } from './loginmodel.js';   // sign-in forms and Passwords: exact hosts, typed or filled
 import { KeyringPrompt } from './vault.js';
 // Mail, Calendar, Contacts and Reminders through the sandboxed helper lord-maild (docs/MAIL.md)

@@ -294,7 +294,10 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
     yes('lord.secret is a closed list of natives and nothing returns what was typed',
       (js.match(/JS_CFUNC_DEF\("[a-zA-Z]+"/g) || []).map((x) => x.slice(14, -1)).join() === 'open,close,chars,add,focus,same,check,fill,keep,keepDrop,store,keepSave,keepSaved,paste,caps,usable' && !/JS_NewStringLen|JS_NewAtom|JS_NewArrayBuffer/.test(js)
       // (stage 3) the only texts made here are closed words: a literal, a choice of literals, or the wifi rule's word
-      && (js.match(/JS_NewString\(c, [^;]*;/g) || []).every((x) => (/"[a-z]+"/.test(x) || /seccheck_wifi_word\(/.test(x)) && !/\b(text|buf|bytes|pw|out|json|str|entry)\b/.test(x.replace(/"[a-z]+"/g, ''))));
+      && (js.match(/JS_NewString\(c, [^;]*;/g) || []).every((x) => (/"[a-z]+"/.test(x) || /seccheck_wifi_word\(/.test(x) || /^JS_NewString\(c, word_of\(r?(s\.r)?\)\);$/.test(x)) && !/\b(text|buf|bytes|pw|out|json|str|entry)\b/.test(x.replace(/"[a-z]+"/g, ''))));
+    // (several vaults) the later answers are the same closed words, and only them: never what lord-vault gave
+    yes('lord.secret\'s later answers are words of a closed list too', /static const char \*word_of\(int r\) \{ return (?:r == SECVAULT_[A-Z]+ \? "[a-z]+" : )+"[a-z]+"; \}\n/.test(js)
+      && (js.match(/js_secret_async_event\([^;]*;/g) || []).length === 2 && (js.match(/js_secret_async_event\([^;]*;/g) || []).every((x) => x === 'js_secret_async_event(l->id, word_of(r), 0);'));
     yes('(stage 3) reading lord-vault into a field, keeping, storing and saving are the person\'s only', /"secret\.open", "secret\.paste", "secret\.fill", "secret\.keep", "secret\.store", "secret\.keepSave",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8'))
       && ['f_fill', 'f_store', 'f_keep_save'].every((f) => /if \(refused\(\)\)/.test(js.split(`static JSValue ${f}(`)[1].split('\n}')[0])) && /if \(refused\(\)\) \{ if \(h > 0\) secfield_close\(h\);/.test(js.split('static JSValue f_keep(')[1])
       && /"net\.wifiConnect", "net\.vpnSave", "net\.vpnCredentials", "lan\.mount",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')));
@@ -359,6 +362,14 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
 // the person-only controls outside the denied pages and apps (security scan F1, F5)
 const has = (f, re) => re.test(readFileSync(`${root}${f}`, 'utf8'));
 yes('the Terminal\'s Passwords bar is handsDeny never', has('apps/terminal/SecretBar.jsx', /<DenyView handsDeny="never" style/));
+{
+  // the names of the person's vaults (docs/PASSWORDS-VAULTS.md 6): under handsDeny wherever they are shown, and their list the person's only
+  const v = readFileSync(`${root}sdk/vault.js`, 'utf8'), part = (name) => v.split(`export function ${name}(`)[1].split('\n}\n')[0];
+  yes('the key button\'s list and the save offer are handsDeny never with several vaults', /h\(vaults \? DenyView : View, \{ \.\.\.\(vaults \? \{ handsDeny: 'never' \}/.test(part('AutofillButton'))
+    && /h\(vaults \? DenyView : View, \{ \.\.\.\(vaults \? \{ handsDeny: 'never' \}/.test(part('SaveLoginOffer')) && /h\(DenyView, \{ handsDeny: 'never'/.test(part('VaultPick')));
+  yes('lord.vault.fillList is refused to an agent, and isn\'t one of the broker\'s calls', /"vault\.fillList"/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8'))
+    && ['sec/broker.h', 'sec/brokersrv.c', 'ui/js_broker.c'].every((f) => !/fillList/.test(readFileSync(`${root}server/src/${f}`, 'utf8'))));
+}
 yes('the Terminal\'s save-to-Passwords bar is handsDeny never', has('apps/terminal/SaveBar.jsx', /<DenyView handsDeny="never" style/));
 yes('Monitor\'s per-app firewall switch is handsDeny never', has('apps/monitor/Network.jsx', /<DenyView handsDeny="never" onClick=\{\(e\) => \{ e\.stopPropagation\(\); flip\(\); \}\}/));
 yes('the firewall rule sheet is handsDeny never', (readFileSync(`${root}apps/monitor/RuleSheet.jsx`, 'utf8').match(/<DenyView handsDeny="never"/g) || []).length === 2 &&

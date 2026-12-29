@@ -5,7 +5,7 @@
 // user; the value is wiped by lord-server after a minute either way.
 // With several vaults open the bar asks in which one, the last one used first (docs/PASSWORDS-VAULTS.md 6). If that one locks
 // before it is saved, the bar says so and lord-server still has the password, inside the same minute.
-import { View, Text, useTheme, launchApp, vaultRequest, openVaults, severalVaults, vaultCalled, saveVault, NONE_OPEN, useOpenAgain, VaultPick, t as T, DenyView } from '@lordos/sdk';
+import { View, Text, useTheme, launchApp, vaultRequest, openVaults, severalVaults, vaultCalled, saveVault, NONE_OPEN, useOpenAgain, noticeColor, VaultPick, t as T, DenyView } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { meta, patchMeta, toast } from './state.js';
 import { alreadySaved, offerTitle } from './secret.js';
@@ -103,7 +103,7 @@ export function SaveBar({ sid, wid, offer, said }) {
         {btn(T('terminal.save.save'), save, true, !!busy || (choose && to === null))}
         {btn(T('terminal.save.notNow'), notNow)}
       </View>
-      {note ? <Text style={{ fontSize: 12, color: '#ff9f0a', textAlign: 'start' }}>{note}</Text> : null}
+      {note ? <Text style={{ fontSize: 12, color: noticeColor(th), textAlign: 'start' }}>{note}</Text> : null}
       {choose ? <VaultPick vaults={vaults} value={to} onChange={(no) => { if (!busy) setTo(no); }} focusable={false} /> : null}
       {locked && <Text style={{ fontSize: 12, color: th.textDim, textAlign: vaults ? 'start' : undefined }}>{T('terminal.save.locked')}</Text>}
     </DenyView>

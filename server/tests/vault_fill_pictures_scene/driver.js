@@ -2,6 +2,7 @@
 // password is filled or saved with one vault and with several, over made-up ones:
 //   1 one vault, as always        2 two, with items for that server in both      3 the one picked was locked     4 one that doesn't answer
 //   5 saving, one vault           6 saving, two: where                            7 it was locked: not saved      8 none open
+//   13 long names: the title and the user name are cut, the vault's isn't
 //   9 a sign-in's list, two      10 one of them was locked                        11 saving a sign-in: where      12 it was locked: not saved
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk'), rt = globalThis.__lordos.require('@lordos/runtime');
@@ -22,6 +23,11 @@
   const F = globalThis.__fill;
   const one = () => { F.single = true; F.vaults = [{ no: 0, name: 'Personal', open: true }]; };
   const two = (save = 0) => { F.single = false; F.save = save; F.late = []; F.vaults = [{ no: 0, name: 'Personal', open: true }, { no: 1, name: 'Trabajo', open: true }, { no: 2, name: 'Familia', open: false }]; };
+  const lang = sdk.settings.get().language || 'en';
+  const LONG = { de: ['Gemeinsame Familienpasswörter', 'Verwaltungsoberfläche der Buchhaltungsserver im Rechenzentrum Frankfurt am Main, Gebäude 4 (10.0.0.20)'],
+    ar: ['كلمات مرور العائلة المشتركة', 'لوحة إدارة خوادم المحاسبة في مركز البيانات الرئيسي في المبنى الرابع من المقر القديم للشركة (10.0.0.20)'],
+    es: ['Contraseñas compartidas en casa', 'Panel de administración de los servidores de contabilidad del centro de datos, edificio 4 (10.0.0.20)'] }[lang]
+    || ['Passwords shared by the family', 'Management panel of the accounting servers in the main data centre, building four (10.0.0.20)'];
   const called = (k) => F.calls.filter((c) => c[0] === k).pop();
   let sid = 0;
   const cancel = async () => { lord.term.write(sid, '\x03'); await sleep(500); lord.term.write(sid, 'clear\r'); await sleep(400); };
@@ -60,6 +66,19 @@
     await press(t('terminal.secret.retry'));
     await press('web-01 (10.0.0.20)', 1);
     await wait('filled in', () => !has(t('terminal.secret.usePasswords')));
+    await cancel();
+    two();
+    F.vaults[1].name = LONG[0];
+    const kept = F.items;
+    F.items = [{ ...kept[0], vault: 1, title: LONG[1], sub: 'verwaltung.buchhaltung.rechenzentrum@intern.example.test' }, { ...kept[4], sub: '' }, kept[0]];
+    await asks('ana@10.0.0.20');
+    await press(t('terminal.secret.usePasswords'));
+    await wait('long names', () => ids(LONG[0]).length === 2 && has(LONG[1]));
+    const [a, b] = ids(LONG[0]).map(box), title = box(ids(LONG[1])[0]);
+    step('the vault\'s name is whole', Math.abs(a[2] - b[2]) < 1 && a[0] >= 200 && a[0] + a[2] <= 1080 && a[2] < 246, `${a} ${b}`);
+    step('and the title is still there, cut', title[2] > 200 && title[2] < 620, `${title}`);
+    await shot(13, 'long names');
+    F.items = kept;
     await cancel();
     // ---- saving ----
     one();

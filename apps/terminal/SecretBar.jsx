@@ -81,7 +81,7 @@ export function SecretBar({ sid, wid, prompt, said }) {
         <View key={vaultItemKey(e)} onClick={() => pick(e)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 6,
           backgroundColor: e.match ? th.control : 'transparent' }}>
           <Text style={{ flex: 1, minWidth: 0, fontSize: 12, color: th.text, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.title}</Text>
-          {e.sub ? <Text style={{ fontSize: 11, color: th.textDim, whiteSpace: 'nowrap' }}>{e.sub}</Text> : null}
+          {e.sub ? <Text style={{ fontSize: 11, color: th.textDim, whiteSpace: 'nowrap', ...(severalVaults(vaults) ? { maxWidth: '35%', overflow: 'hidden', textOverflow: 'ellipsis' } : null) }}>{e.sub}</Text> : null}
           {severalVaults(vaults) ? <VaultTag name={vaultNameOf(vaults, e.vault)} /> : null}
         </View>
       ))}

@@ -360,17 +360,20 @@ export function saveLogin(login) {
   return vaultRequest('save', { v: 'main', entry });
 }
 
-// Which vault an item is in, beside it; shown only with several open
+// a notice's colour on the theme's window: the same dark amber as Cleaner's on a light one (5.7:1 on white)
+export const noticeColor = (th) => (th?.mode === 'light' ? '#9a5b00' : '#ff9f0a');
+
+// Which vault an item is in, beside it; shown only with several open. It isn't squeezed: what is beside it is cut first
 export function VaultTag({ name }) {
   const th = useTheme();
-  return h(View, { style: { flexDirection: 'row', alignSelf: 'flex-start', flexShrink: 0, maxWidth: 180, paddingHorizontal: 6, borderRadius: 5, border: `1px solid ${th.separator}` } },
+  return h(View, { style: { flexDirection: 'row', alignSelf: 'flex-start', flexShrink: 0, maxWidth: 246, paddingHorizontal: 6, borderRadius: 5, border: `1px solid ${th.separator}` } },
     h(Text, { style: { minWidth: 0, flexShrink: 1, fontSize: 11, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' } }, name));
 }
 // what has to be said about the open vaults under a list: the one that locked, the ones that didn't answer
 export function FillNotes({ vaults, said, size = 12 }) {
   const th = useTheme();
   return [said, ...lateNames(vaults).map((name) => t('passwords.fill.late', { name }))].filter(Boolean)
-    .map((text, i) => h(Text, { key: i, style: { fontSize: size, color: i === 0 && said ? '#ff9f0a' : th.textDim, padding: 6, textAlign: 'start' } }, text));
+    .map((text, i) => h(Text, { key: i, style: { fontSize: size, color: i === 0 && said ? noticeColor(th) : th.textDim, padding: 6, textAlign: 'start' } }, text));
 }
 // Where to save, with several vaults open: the last one used first. value: a vault's number, or null (none chosen)
 export function VaultPick({ vaults, value, onChange, focusable = true }) {
@@ -380,7 +383,7 @@ export function VaultPick({ vaults, value, onChange, focusable = true }) {
     saveOrder(vaults).map((v) => {
       const on = v.no === value;
       return h(View, { key: v.no, onClick: () => onChange(v.no), focusable, accessibilityRole: 'radio', accessibilityState: { checked: on }, accessibilityLabel: v.name,
-        style: { maxWidth: 220, height: 24, paddingHorizontal: 10, borderRadius: 12, justifyContent: 'center', backgroundColor: on ? th.accent : th.control, border: `1px solid ${on ? th.accent : th.separator}` } },
+        style: { maxWidth: 270, height: 24, paddingHorizontal: 10, borderRadius: 12, justifyContent: 'center', backgroundColor: on ? th.accent : th.control, border: `1px solid ${on ? th.accent : th.separator}` } },
       h(Text, { style: { fontSize: 12, fontWeight: on ? 600 : 500, color: on ? '#fff' : th.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, v.name));
     }));
 }
@@ -462,7 +465,7 @@ export function SaveLoginOffer({ login, hosts, onDone, style }) {
       h(Text, { style: { flex: 1, minWidth: 0, fontSize: 13, color: th.text, textAlign: 'start' } }, t('passwords.saveOffer.ask', { title: entry ? entry.title : '' }))),
     st === 'locked' || st === 'failed' ? h(Text, { style: { fontSize: 12, color: st === 'failed' ? '#ff453a' : th.textDim, textAlign: 'start' } },
       t(st === 'failed' ? 'passwords.saveOffer.failed' : 'passwords.saveOffer.locked')) : null,
-    lost ? h(Text, { style: { fontSize: 12, color: '#ff9f0a', textAlign: 'start' } }, t('passwords.fill.notSaved', { name: lost.name })) : null,
+    lost ? h(Text, { style: { fontSize: 12, color: noticeColor(th), textAlign: 'start' } }, t('passwords.fill.notSaved', { name: lost.name })) : null,
     vaults && vaults.vaults.length && (lost || several(vaults)) ? h(VaultPick, { vaults, value: to, onChange: (no) => { if (st !== 'busy') { setTo(no); setSt('ask'); } } }) : null,
     h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 } },
       st === 'locked' || lost ? h(Button, { label: t('passwords.saveOffer.open'), onClick: () => launchApp('passwords') }) : null,

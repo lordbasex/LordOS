@@ -4,6 +4,9 @@
   const setProp = lord.setProp; lord.setProp = (id, k, v) => (k === 'protected' ? undefined : setProp(id, k, v));
   if (lord.disks) lord.disks.list = () => [];
   lord.fs.mounts = lord.fs.volumes = () => [];
+  // no name nor size of this computer in the pictures
+  const info = lord.system.info; lord.system.info = () => ({ ...info(), hostname: 'laptop' });
+  lord.fs.free = () => ({ total: 512e9, free: 214e9 });
   const F = globalThis.__fill = { vaults: [], list: [], out: [], calls: [], single: true, word: 'ok', saves: 'ok', late: [], save: 0 };
   const E = (vault, i, title, sub, host, cat = 'ssh') => ({ vault, id: String(i).padStart(32, '0'), title, sub, host, cat, url: '' });
   F.items = [E(0, 1, 'web-01 (10.0.0.20)', 'ana', '10.0.0.20'), E(0, 2, 'GitHub', 'ana@example.test', 'github.com', 'internet'), E(0, 3, 'NAS de casa', 'ana', 'nas.casa.test', 'network'),
