@@ -175,7 +175,7 @@ export function UnlockForm({ prep, methods, without, button, onDone, onCancel, o
       </View>
     );
   }
-  if (proves && !ALL_WAYS.some(has)) return <Text style={{ fontSize: 12, color: RED, lineHeight: 17 }}>{t('passwords.both.noneProves')}</Text>;
+  if (proves && !ALL_WAYS.some(has)) return <Text style={{ fontSize: 12, color: RED, lineHeight: 17 }}>{without && slots.some((s) => s.fresh && s.id !== without) ? t('passwords.both.noneProves') : errorText('need-both')}</Text>;
   return (
     <View style={{ gap: 14 }}>
       {needPw && (

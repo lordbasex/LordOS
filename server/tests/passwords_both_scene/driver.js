@@ -410,6 +410,11 @@
     await press(P('set.remove'));
     await wait('the other one was added in this session: nothing is asked for, and how to do it is said', () => has(P('both.noneProves')) && !has(P('unlock.password')) && !has(Z('cfg.pin.field')));
     await shot(55, 'none that can confirm it');
+    V.slots = { ...old, both: old.both.map((s) => (s.type === 'both' ? { ...s, fresh: true } : s)) };
+    await again(both);
+    await settings();
+    await press(P('set.addFido'));
+    await wait('nor to add one, when they are all new: what it needs is said, and nothing of taking one off', () => has(P('file.err.need-both')) && !has(P('both.noneProves')) && !has(P('unlock.password')));
     V.slots = { ...old, one: old.one.map((s) => (s.id === 'aa' ? { ...s, fresh: true } : s)) };
     await again({ exists: true, open: true, key: K, main: { last: 'fido' } });
     await settings();
