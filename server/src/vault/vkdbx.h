@@ -25,7 +25,8 @@ int  vp_kdbx(const Vault *v);                              /* it is open, and is
 
 /* What the next create / unlock / slot-add is for, said beforehand by an ordinary request ("prepare"): those requests carry
  * a password, are built by lord-server from a secret field, and take no more members (secret/secuse_app.c). */
-enum { VA_NONE = 0, VA_CREATE, VA_CONVERT, VA_OPEN, VA_COPY, VA_BACK, VA_CHANGE, VA_REKEY, VA_PROVE };
+enum { VA_NONE = 0, VA_CREATE, VA_CONVERT, VA_OPEN, VA_COPY, VA_BACK, VA_CHANGE, VA_REKEY, VA_PROVE, VA_CLOUD };
+void kd_cloud(int use);                                   /* something came from the vault's account (vcloud.c): joined, and lord-server is told what was done */
 int  va_armed(void);
 int  kd_for_both(const Vault *v);                          /* 1: it needs a password and a key, or a change of that is prepared */
 void kd_forget(Vault *v);                                  /* what was proved, and a change that was prepared: not any more */

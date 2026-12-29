@@ -24,6 +24,7 @@
 #define M_VAULT "LordOS_Vault"
 #define M_WAYS "LordOS_Ways"
 #define M_BASE "LordOS_Base"
+#define M_WAYSAT "LordOS_WaysAt"                           /* the mark of the save in which its block of ways became another one (ways_whose) */
 #define PROOF_MS 180000
 
 int vault_place_fd = -1;
@@ -216,6 +217,7 @@ typedef struct {
     char slot[17];                                       /* VA_CHANGE: the way being taken off, or "" */
     int both;                                            /* VA_CHANGE: 1, it is to need the password and a key; 0, it isn't any more; -1, as it was */
     char sure[65];                                       /* VA_REKEY: it was them who changed how it opens, elsewhere: the file they were told of (file_mark) */
+    uint8_t ccomp[32]; int cmain; char csum[65];         /* VA_CLOUD: what opened the file of the account, and which file it was */
     uint8_t hs[KWAYS_MAX][32]; int nhs, made;            /* both == 1: what the keys that were touched answered; how many were made for this */
     KWKeep g[KWAYS_MAX]; uint8_t gid[KWAYS_MAX][8]; char gl[KWAYS_MAX][64]; int ng;     /* the ways that were proved, to keep */
 } Armed;
@@ -401,7 +403,12 @@ static int opens_read(Kd *k, const KdbxDoc *d, const uint8_t comp[32], int main,
 static int ways_into(const Kd *k, KdbxDoc *d, const Opens *o) {
     XNode *m = kdbxw_meta(d);
     uint8_t block[KWAYS_BYTES];
-    size_t n;
+    size_t n = 0;
+    KWays was;
+    char rev[17];
+    const uint8_t *w = kdbxw_public(d, KWAYS_ITEM, &n);
+    int had = w && !kways_parse(&was, w, n);
+    if ((o->has_ring ? !had || memcmp(was.id, o->w.id, 16) : had) && kmap_rev(d, rev) && kdbxw_custom_set(m, M_WAYSAT, rev)) return -1;
     if (o->has_ring) { if (kdbxw_public_set(d, KWAYS_ITEM, block, kways_write(&o->w, block))) return -1; }
     else if (kdbxw_public(d, KWAYS_ITEM, &n) && kdbxw_public_set(d, KWAYS_ITEM, NULL, 0)) return -1;
     if (!o->has_ring && !k->nmf) return kdbxw_custom(m, M_WAYS) ? kdbxw_custom_set(m, M_WAYS, NULL) : 0;
@@ -1840,10 +1847,12 @@ static int answer_room(VjB *b);
 /* ================= opening ================= */
 
 /* another version of the vault nd is, whose key may be the one of before */
-static int open_kin(Kd *k, const KdbxDoc *nd, const uint8_t comp[32], KdbxDoc *p, const uint8_t *b, size_t n, char *err, size_t errn) {
+/* before: 1, it opened with the one of before */
+static int open_kin_as(Kd *k, const KdbxDoc *nd, const uint8_t comp[32], KdbxDoc *p, const uint8_t *b, size_t n, int *before, char *err, size_t errn) {
     Opens *o = NULL;
     uint8_t c[32];
     int r = doc_open(p, b, n, comp, err, errn);
+    *before = r != 0;
     if (r && !strcmp(err, "bad-password") && opens_read(k, nd, comp, 0, &o) >= 0) {     /* the password was changed since: the ring key knows the one before */
         KWays w;
         size_t bn = 0;
@@ -1854,6 +1863,8 @@ static int open_kin(Kd *k, const KdbxDoc *nd, const uint8_t comp[32], KdbxDoc *p
     }
     return r;
 }
+
+static int open_kin(Kd *k, const KdbxDoc *nd, const uint8_t comp[32], KdbxDoc *p, const uint8_t *b, size_t n, char *err, size_t errn) { int was; return open_kin_as(k, nd, comp, p, b, n, &was, err, errn); }
 
 /* It was locked, and the file isn't the last version that was seen here: what that one had and the file has never seen goes into
  * nd. Of the versions kept here, the newest is ours, and the newest the file has seen is the one both come from. more: the ways to
@@ -3019,17 +3030,69 @@ static void op_move(Chan *c, uint32_t id, Vault *v, unsigned to, int leave) {
     vault_event("place", V_MAIN);
 }
 
+/* What p has, another copy of this vault, goes into its file; p is taken. 0, and whether there was something (some: it is saved) and to ask; -1 */
+static int join_file(Vault *v, KdbxDoc *p, int *some, int *ask, char *err, size_t errn) {
+    Kd *k = v->k;
+    char rep[512];
+    int fd = -1, main = k->o->main, r;
+    size_t n = 0;
+    KdbxDoc nd;
+    Base b;
+    KMerge g;
+    uint8_t comp[32], *f;
+    memcpy(comp, k->o->comp, 32);
+    /* into the file as it is on the disk; an external write since our save (or a credential rotation) is caught here, not lost.
+     * behind until that version is taken in: any failure then forces refresh()/absorb() before the next save, as absorb does. */
+    k->behind = 1;
+    r = rpc("{\"op\":\"read\"}", &fd, rep, sizeof rep, err, errn);
+    f = r ? NULL : read_all(fd, &n);
+    if (!r) close(fd);
+    snprintf(err, errn, "%s", r ? "io" : "changed-now");
+    r = !f || doc_open(&nd, f, n, comp, rep, sizeof rep) ? -1 : 0;
+    free(f);
+    if (!r && !same_vault(k, &nd)) { kdbxw_free(&nd); snprintf(err, errn, "join-other"); r = -1; }   /* another vault in our place */
+    if (!r && adopt_id(k, &nd)) { kdbxw_free(&nd); snprintf(err, errn, "io"); r = -1; }      /* the same vault under another id (we only minted ours): take the file's */
+    if (!r && base_of_doc(&b, &nd)) { kdbxw_free(&nd); r = -1; }
+    /* the fast join below only adds what the copy has, trusting the file to hold everything in our document. When our document
+     * is a clean save (its mark not past, !base.ext), the file holding that mark (kmap_seen) is enough: it descends from the
+     * save, whatever a program changed on top, which the join keeps. When our document is already past its mark (base.ext: a
+     * foreign version taken in but not re-saved), the mark doesn't prove the file still has all of it -- a sibling from the same
+     * save could be missing some -- so the file must be exactly our document (same snapshot; a file LordOS never saved has no mark at
+     * all, and this is the only way for it). Otherwise fold it in first through
+     * the usual change path (a three-way merge that loses nothing), and let the copy go in on the next press. */
+    if (!r && !(k->base.v && (snap_same(&b, &k->base) || (!k->base.ext && k->base.rev[0] && kmap_seen(&nd, k->base.rev))))) { kdbxw_free(&nd); base_free(&b); snprintf(err, errn, "changed-now"); r = -1; }
+    KSnap seen[RING + 1];
+    int ns = 0;
+    if (!r) seen[ns++] = b;
+    if (!r && k->base.v) seen[ns++] = k->base;
+    for (int i = 0; !r && i < k->nring && ns < RING + 1; i++) seen[ns++] = k->ring[i];
+    if (!r && (FAILS("join") || kmap_join(&nd, p, seen, ns, now_s(), &g))) { kdbxw_free(&nd); base_free(&b); snprintf(err, errn, "memory"); r = -1; }
+    *some = *ask = 0;
+    if (!r) mail_missing(k, p);                         /* the keys of Mail's files it has, too */
+    kdbxw_free(p);
+    if (!r) {
+        *ask = g.n;
+        r = take_doc(v, &nd, comp, main, &b, &g);
+        if (r) snprintf(err, errn, "memory");
+        else { k->behind = 0; if ((*some = k->dirty)) { r = kd_save(v) == VF_OK ? 0 : -1; if (r) snprintf(err, errn, "not-saved"); } }
+    }
+    sm_wipe(comp, sizeof comp);
+    /* fold in what the file now holds, exactly as a change noticed while open does (older set apart first, saved, copies
+     * written, ways renewed). If it can't be read as ours (other key, damaged, another vault), that is surfaced there and
+     * behind stays until the next save takes it in. Then the copy can be joined with another press. */
+    if (r && k->behind) kd_place_event("place-changed", "");
+    return r;
+}
+
 /* later: the version set apart here, that was the last one when an earlier one was put back.
  * Or another copy of this vault, that the person chose (a sync service leaves one when two computers save at once): what it has and
  * the file doesn't goes in the file. The copy is only read, and stays where it is. */
 static void op_join(Chan *c, uint32_t id, Vault *v, unsigned to, int later) {
     Kd *k = v->k;
     char rep[512], err[64] = "io";
-    int fd = -1, main = k->o->main;
+    int fd = -1;
     size_t n = 0;
-    KdbxDoc nd, p;
-    Base b;
-    KMerge g;
+    KdbxDoc p;
     uint8_t comp[32];
     if (k->ro || k->waiting || (k->stale && !later)) { reply_err(c, id, k->ro ? "read-only" : k->waiting ? "waiting" : "ways-renew"); return; }
     if (k->dirty || v->m.dirty || k->behind) { int r = kd_save(v); if (r != VF_OK || k->waiting) { reply_err(c, id, r != VF_OK ? vf_strerror(r) : "waiting"); return; } }
@@ -3041,50 +3104,9 @@ static void op_join(Chan *c, uint32_t id, Vault *v, unsigned to, int later) {
     free(f);
     if (r) { sm_wipe(comp, sizeof comp); reply_err(c, id, !f ? "io" : !strcmp(err, "bad-password") ? "join-key" : code(err)); return; }
     if (!doc_is(&p, k->id)) { kdbxw_free(&p); sm_wipe(comp, sizeof comp); reply_err(c, id, "join-other"); return; }
-    /* into the file as it is on the disk; an external write since our save (or a credential rotation) is caught here, not lost.
-     * behind until that version is taken in: any failure then forces refresh()/absorb() before the next save, as absorb does. */
-    k->behind = 1;
-    r = rpc("{\"op\":\"read\"}", &fd, rep, sizeof rep, err, sizeof err);
-    f = r ? NULL : read_all(fd, &n);
-    if (!r) close(fd);
-    snprintf(err, sizeof err, "%s", r ? "io" : "changed-now");
-    r = !f || doc_open(&nd, f, n, comp, rep, sizeof rep) ? -1 : 0;
-    free(f);
-    if (!r && !same_vault(k, &nd)) { kdbxw_free(&nd); snprintf(err, sizeof err, "join-other"); r = -1; }   /* another vault in our place */
-    if (!r && adopt_id(k, &nd)) { kdbxw_free(&nd); snprintf(err, sizeof err, "io"); r = -1; }      /* the same vault under another id (we only minted ours): take the file's */
-    if (!r && base_of_doc(&b, &nd)) { kdbxw_free(&nd); r = -1; }
-    /* the fast join below only adds what the copy has, trusting the file to hold everything in our document. When our document
-     * is a clean save (its mark not past, !base.ext), the file holding that mark (kmap_seen) is enough: it descends from the
-     * save, whatever a program changed on top, which the join keeps. When our document is already past its mark (base.ext: a
-     * foreign version taken in but not re-saved), the mark doesn't prove the file still has all of it -- a sibling from the same
-     * save could be missing some -- so the file must be exactly our document (same snapshot; a file LordOS never saved has no mark at
-     * all, and this is the only way for it). Otherwise fold it in first through
-     * the usual change path (a three-way merge that loses nothing), and let the copy go in on the next press. */
-    if (!r && !(k->base.v && (snap_same(&b, &k->base) || (!k->base.ext && k->base.rev[0] && kmap_seen(&nd, k->base.rev))))) { kdbxw_free(&nd); base_free(&b); snprintf(err, sizeof err, "changed-now"); r = -1; }
-    KSnap seen[RING + 1];
-    int ns = 0;
-    if (!r) seen[ns++] = b;
-    if (!r && k->base.v) seen[ns++] = k->base;
-    for (int i = 0; !r && i < k->nring && ns < RING + 1; i++) seen[ns++] = k->ring[i];
-    if (!r && (FAILS("join") || kmap_join(&nd, &p, seen, ns, now_s(), &g))) { kdbxw_free(&nd); base_free(&b); snprintf(err, sizeof err, "memory"); r = -1; }
     int some = 0, ask = 0;
-    if (!r) mail_missing(k, &p);                         /* the keys of Mail's files it has, too */
-    kdbxw_free(&p);
-    if (!r) {
-        ask = g.n;
-        r = take_doc(v, &nd, comp, main, &b, &g);
-        if (r) snprintf(err, sizeof err, "memory");
-        else { k->behind = 0; if ((some = k->dirty)) { r = kd_save(v) == VF_OK ? 0 : -1; if (r) snprintf(err, sizeof err, "not-saved"); } }
-    }
     sm_wipe(comp, sizeof comp);
-    if (r) {
-        /* fold in what the file now holds, exactly as a change noticed while open does (older set apart first, saved, copies
-         * written, ways renewed). If it can't be read as ours (other key, damaged, another vault), that is surfaced there and
-         * behind stays until the next save takes it in. Then the copy can be joined with another press. */
-        if (k->behind) kd_place_event("place-changed", "");
-        reply_err(c, id, err);
-        return;
-    }
+    if (join_file(v, &p, &some, &ask, err, sizeof err)) { reply_err(c, id, err); return; }
     if (later) k->older = k->unseen = 0;
     VjB o;
     vb_init(&o);
@@ -3173,13 +3195,243 @@ static void op_join_kin(Chan *c, uint32_t id, Vault *v, const char *from) {
     vault_event("changed", V_MAIN);
 }
 
+/* ================= in step with a file in an account (docs/PASSWORDS-VAULTS.md 8; lord-server's side is vcloud.c) =================
+ * What came from the account is another version of this vault, and is joined as any other program's change (absorb), with two
+ * differences: it isn't the file here, and nothing made elsewhere leaves this vault easier to open. Its version, the work for each
+ * guess and its block of keys stay, unless the ones there came after them. */
+
+/* 1: a guess at a takes less than one at b, or it is an older format */
+static int easier(const KdbxDoc *a, const KdbxDoc *b) {
+    const KdbxKdf *x = &a->kdf, *y = &b->kdf;
+    if (a->major < b->major) return 1;
+    if ((x->alg == KDBX_KDF_AES) != (y->alg == KDBX_KDF_AES)) return x->alg == KDBX_KDF_AES;
+    if (x->alg == KDBX_KDF_AES) return x->iter < y->iter;
+    return (double)x->mem_kib * (double)x->iter < (double)y->mem_kib * (double)y->iter || x->mem_kib < y->mem_kib / 2;
+}
+/* Whose block of ways goes on: a key that was taken off on one computer mustn't come back because the other one saved too. The one
+ * who knew the other's and has another one is the later one. WB_ASK: each was changed without knowing of the other */
+enum { WB_SAME, WB_THEIRS, WB_OURS, WB_ASK };
+static int ways_whose(const Kd *k, const KdbxDoc *p) {
+    KWays w;
+    size_t n = 0;
+    char rev[17];
+    const uint8_t *b = kdbxw_public(p, KWAYS_ITEM, &n);
+    const char *there = kdbxw_custom(kdbxw_meta(p), M_WAYSAT), *here = kdbxw_custom(kdbxw_meta(&k->d), M_WAYSAT);
+    if (!b || kways_parse(&w, b, n)) return k->o->has_ring ? WB_OURS : WB_SAME;      /* a program dropped it */
+    if (k->o->has_ring && !memcmp(w.id, k->o->w.id, 16)) return WB_SAME;
+    int they = here && here[0] && kmap_seen(p, here), we = there && there[0] && kmap_seen(&k->d, there);
+    if (they != we) return they ? WB_THEIRS : WB_OURS;
+    if (!here != !there) return there ? WB_THEIRS : WB_OURS;      /* only one was changed since there are marks */
+    if (!here && k->base.rev[0] && kmap_seen(p, k->base.rev)) return WB_THEIRS;
+    if (!here && kmap_rev(p, rev) && kmap_seen(&k->d, rev)) return WB_OURS;
+    return WB_ASK;
+}
+/* the same items, groups and settings, whatever the marks */
+static int same_items(const KSnap *a, const KSnap *b) {
+    KSnap x = *a, y = *b;
+    x.rev[0] = y.rev[0] = 0;
+    x.ext = y.ext = 0;
+    return snap_same(&x, &y);
+}
+
+typedef struct {
+    KdbxDoc p; int have;                                  /* what came, open */
+    uint8_t *b; size_t n; char sum[65];                   /* its bytes */
+    KSnap s;                                              /* what it had */
+    int before;                                           /* it opened with the password of before */
+} CloudIn;
+static void cloud_free(CloudIn *in) {
+    if (in->have) kdbxw_free(&in->p);
+    ksnap_free(&in->s);
+    free(in->b);
+    memset(in, 0, sizeof *in);
+}
+static int cloud_read(CloudIn *in) {
+    char rep[256], err[64];
+    uint8_t h[32];
+    int fd = -1;
+    memset(in, 0, sizeof *in);
+    if (rpc("{\"op\":\"read\",\"cloud\":true}", &fd, rep, sizeof rep, err, sizeof err)) return -1;
+    in->b = read_all(fd, &in->n);
+    close(fd);
+    if (!in->b) return -1;
+    sha256(in->b, in->n, h);
+    hexs(h, 32, in->sum);
+    return 0;
+}
+static int cloud_done(const char *result, const char *sum) {
+    char j[160], rep[128], err[64];
+    snprintf(j, sizeof j, "{\"op\":\"cloud-done\",\"result\":\"%s\",\"sum\":\"%s\"}", result, sum);
+    return rpc(j, NULL, rep, sizeof rep, err, sizeof err);
+}
+
+/* All of ours goes in what came, and that is the vault from now on, saved here. whose: the block of ways that stays, with comp. in->p is taken.
+ * 0: it is in the file; -1: nothing changed, or it is only here and waits as any change that can't be saved */
+static int cloud_take(Vault *v, CloudIn *in, int whose, const uint8_t comp[32], int main, KMerge *g) {
+    Kd *k = v->k;
+    const char *at = kdbxw_custom(kdbxw_meta(&k->d), M_WAYSAT);
+    int bad = 0;
+    if (whose != WB_THEIRS) {
+        bad = ways_into(k, &in->p, k->o) || (kdbxw_custom(kdbxw_meta(&in->p), M_WAYSAT) || at ? kdbxw_custom_set(kdbxw_meta(&in->p), M_WAYSAT, at) : 0);
+    }
+    if (!bad && easier(&in->p, &k->d)) {
+        uint8_t *x = k->d.kdfx && k->d.kdfxlen ? sm_alloc(k->d.kdfxlen) : NULL;
+        bad = k->d.kdfx && k->d.kdfxlen && !x;
+        if (!bad) {
+            if (x) memcpy(x, k->d.kdfx, k->d.kdfxlen);
+            sm_free(in->p.kdfx);
+            in->p.kdfx = x;
+            in->p.kdfxlen = x ? k->d.kdfxlen : 0;
+            in->p.kdf = k->d.kdf;
+            if (in->p.major < k->d.major) kdbxw_to4(&in->p);
+        }
+    }
+    in->have = 0;                                            /* take_doc's */
+    if (bad) { kdbxw_free(&in->p); kmerge_free(g); return -1; }
+    if (take_doc(v, &in->p, comp, main, &in->s, g)) { memset(&in->s, 0, sizeof in->s); return -1; }
+    memset(&in->s, 0, sizeof in->s);
+    k->dirty = 1;
+    return kd_save(v) == VF_OK && !k->waiting ? 0 : -1;
+}
+
+/* {"op":"place-cloud"}: something came. What was done with it, for lord-server. use: it was told that it is an earlier version, or of a later format, and the
+ * person said that it is that one */
+static const char *cloud_in(Vault *v, int use, char sum[65]) {
+    Kd *k = v->k;
+    CloudIn in;
+    KMerge g;
+    KSnap mine;
+    Opens *to = NULL;
+    char err[64];
+    const char *r = "io";
+    sum[0] = 0;
+    if (!v->unlocked || !k || k->ro) return "locked";
+    if ((k->dirty || v->m.dirty || k->behind) && kd_save(v) != VF_OK) return "io";
+    if (k->waiting || k->older || k->behind) return "io";      /* later: what is here has something to be settled first */
+    if (cloud_read(&in)) { cloud_free(&in); return "io"; }
+    memcpy(sum, in.sum, 65);
+    memset(&mine, 0, sizeof mine);
+    KdbxKdf kdf;
+    int same_kdf = !kdbxw_kdf_of(in.b, in.n, &kdf) && kdf.alg == k->d.kdf.alg && kdf.mem_kib <= k->d.kdf.mem_kib && kdf.iter <= k->d.kdf.iter;
+    if (!kdbx_is(in.b, in.n)) { r = "damaged"; goto out; }
+    if (asks_a_lot(in.b, in.n) && !same_kdf) { r = "big"; goto out; }      /* it would be opened by itself each time: nobody asked for minutes of that */
+    if (open_kin_as(k, &k->d, k->o->comp, &in.p, in.b, in.n, &in.before, err, sizeof err)) { const char *e = code(err); r = !strcmp(e, "bad-key") ? "key" : !strcmp(e, "memory") ? "io" : "damaged"; goto out; }
+    in.have = 1;
+    if (!same_vault(k, &in.p)) { r = "other"; goto out; }
+    if (ksnap_take(&in.s, &in.p) || ksnap_take(&mine, &k->d)) goto out;
+    int old = !k->base.ext && earlier(&in.s, &in.p, &k->d, k->base.rev);
+    if (old && !use) { r = "older"; goto out; }
+    if (k->d.major == 3 && in.p.major > 3) {                 /* it would become one that older programs don't open: asked. Said that no: joined, and this one goes there as it is */
+        int some = 0, ask = 0;
+        r = "format";
+        if (use) { in.have = 0; r = join_file(v, &in.p, &some, &ask, err, sizeof err) ? "io" : "joined"; if (some) vault_event("outside", V_MAIN); }
+        goto out;
+    }
+    int whose = ways_whose(k, &in.p), less = easier(&in.p, &k->d), said = !kdbxw_custom(kdbxw_meta(&in.p), M_VAULT);
+    if (whose == WB_ASK || (whose == WB_THEIRS && in.before)) { r = "key"; goto out; }
+    if (opens_read(k, &in.p, k->o->comp, k->o->main, &to) < 0) goto out;
+    int news = !same_items(&in.s, &mine), more = 0;
+    if (whose == WB_SAME && !old) { news |= ways_join(k->o, to); more = ways_join(to, k->o); }      /* a key added on either side is in both */
+    if (!old && (FAILS("merge") || (said ? kmap_join_said(&in.p, &k->d, now_s(), &g) : take_in(k, &in.p, &k->base, &k->d, &g)))) goto out;
+    int adds = !old && (g.touched || g.n || more || mail_missing(k, &in.p));
+    if (old || (!adds && !less && !said && !in.before && whose != WB_OURS)) {
+        /* it has all of ours: those very bytes are the file here, so nothing has to go back */
+        int fd = -1, h = hand("save", 0, 0, in.b, in.n, &fd, err, sizeof err);
+        if (!old) kmerge_free(&g);
+        if (fd >= 0) close(fd);
+        k->behind = 1;
+        kd_place_event("place-changed", "");                 /* read as any change made elsewhere; an earlier one is set apart, with its button */
+        r = h ? "io" : "joined";
+        goto out;
+    }
+    if (!adds && !news) { kmerge_free(&g); r = "weaker"; goto out; }      /* nothing new, and not as well closed: ours stays, and goes there once */
+    r = cloud_take(v, &in, whose, k->o->comp, k->o->main, &g) ? "io" : "joined";
+    vault_event("outside", V_MAIN);
+out:
+    if (to) opens_free(to);
+    ksnap_free(&mine);
+    cloud_free(&in);
+    return r;
+}
+void kd_cloud(int use) {
+    char sum[65] = "";
+    const char *r = cloud_in(&vaults[V_MAIN], use, sum);
+    cloud_done(r, sum);
+}
+
+/* VA_CLOUD: the password of the file in the account, typed once. It opens it, and nothing is done yet: they are asked which of the two stays (cloud_stay) */
+static void cloud_open(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
+    Kd *k = v->k;
+    CloudIn in;
+    Tries t;
+    KWays w;
+    int old, main = -1;
+    char err[64] = "changed-now", mark[65];
+    uint8_t comp[32];
+    if (cloud_read(&in)) { cloud_free(&in); reply_err(c, id, err); return; }
+    snprintf(err, sizeof err, "corrupt");
+    int r = kdbx_is(in.b, in.n) ? 0 : -1;
+    if (!r) { ways_of_file(k->id, in.b, in.n, &w, &old); tries_of(&t, &w, type, f); r = open_with(&in.p, in.b, in.n, &t, comp, &main, err, sizeof err); tries_end(&t); in.have = !r; }
+    if (r) { cloud_free(&in); reply_err(c, id, err); return; }
+    file_mark("ways", in.b, in.n, mark);
+    ask_mark[0] = 0;
+    if (!same_vault(k, &in.p)) { snprintf(err, sizeof err, "join-other"); r = -1; }
+    else if (k->d.major == 3 && in.p.major > 3) { snprintf(err, sizeof err, "old-format"); r = -1; }
+    else if (strcmp(arm->sure, mark) && ways_new(k->id, comp, &w)) { memcpy(ask_mark, mark, 65); snprintf(err, sizeof err, "ways-ask"); r = -1; }
+    if (r) { sm_wipe(comp, sizeof comp); cloud_free(&in); va_disarm(); reply_err(c, id, err); return; }
+    int64_t there = kdbxw_time(kdbxw_meta(&in.p), "MasterKeyChanged"), here = kdbxw_time(kdbxw_meta(&k->d), "MasterKeyChanged");
+    memcpy(arm->ccomp, comp, 32);
+    arm->cmain = main;
+    memcpy(arm->csum, in.sum, 65);
+    arm->at = mono();
+    sm_wipe(comp, sizeof comp);
+    cloud_free(&in);
+    VjB b;
+    vb_init(&b);
+    vb_open(&b, '{');
+    vb_kb(&b, "ok", 1);
+    vb_kb(&b, "choose", 1);
+    vb_ks(&b, "later", there > here ? "there" : here > there ? "here" : "");
+    vb_close(&b, '}');
+    reply(c, id, &b);
+}
+/* {"op":"cloud-stay","stay":"here"|"there"}: both are joined, and that is how it opens from now on, here and there */
+static void cloud_stay(Chan *c, uint32_t id, Vault *v, const char *stay) {
+    Kd *k = v->k;
+    CloudIn in;
+    KMerge g;
+    char err[64];
+    uint8_t comp[32];
+    int there = !strcmp(stay, "there"), main;
+    if (!arm || arm->what != VA_CLOUD || !arm->csum[0] || (!there && strcmp(stay, "here"))) { reply_err(c, id, "bad-request"); return; }
+    if (k->ro) { reply_err(c, id, "read-only"); return; }
+    if ((k->dirty || v->m.dirty || k->behind) && kd_save(v) != VF_OK) { reply_err(c, id, "not-saved"); return; }
+    if (k->waiting || k->older || k->behind) { reply_err(c, id, "waiting"); return; }
+    if (cloud_read(&in) || strcmp(in.sum, arm->csum)) { cloud_free(&in); va_disarm(); reply_err(c, id, "changed-now"); return; }      /* another one came since they typed it */
+    memcpy(comp, there ? arm->ccomp : k->o->comp, 32);
+    main = there ? (arm->cmain >= 0 ? arm->cmain : kways_is_both(&k->o->w) ? KM_PASSWORD : k->o->main) : k->o->main;
+    int r = doc_open(&in.p, in.b, in.n, arm->ccomp, err, sizeof err);
+    in.have = !r;
+    va_disarm();
+    r = r || ksnap_take(&in.s, &in.p) || take_in(k, &in.p, &k->base, &k->d, &g) || cloud_take(v, &in, there ? WB_THEIRS : WB_OURS, comp, main, &g) ? -1 : 0;
+    sm_wipe(comp, sizeof comp);
+    if (!r && there) { known_write(k, NULL); renew(v); }
+    char sum[65];
+    memcpy(sum, in.sum, 65);
+    cloud_free(&in);
+    if (r) { reply_err(c, id, k->waiting ? "waiting" : "memory"); vault_event("outside", V_MAIN); return; }
+    cloud_done("joined", sum);
+    reply_ok(c, id);
+    vault_event("outside", V_MAIN);
+}
+
 /* {"op":"prepare","what":…,"to":n,…}: nothing is done; it answers what a conversion would find */
 static void op_prepare(Chan *c, uint32_t id, const Vj *j, Vault *v) {
-    static const char *const w[] = { "", "create", "convert", "open", "copy", "back", "change", "rekey", "prove" };
+    static const char *const w[] = { "", "create", "convert", "open", "copy", "back", "change", "rekey", "prove", "cloud" };
     char what[16] = "";
     int k = 0;
     vj_getsbuf(j, 0, "what", what, sizeof what);
-    for (int i = 1; i < 9; i++) if (!strcmp(what, w[i])) k = i;
+    for (int i = 1; i < 10; i++) if (!strcmp(what, w[i])) k = i;
     va_disarm();
     if (!k) { reply_ok(c, id); return; }                 /* "": the person cancelled */
     if (c->role != ROLE_APP) { reply_err(c, id, "denied"); return; }
@@ -3195,7 +3447,7 @@ static void op_prepare(Chan *c, uint32_t id, const Vj *j, Vault *v) {
     arm->to = to >= 1 && to < 4e9 ? (unsigned)to : 0;
     arm->leave = vj_getb(j, 0, "leave", 0);
     arm->later = vj_getb(j, 0, "later", 0);
-    if (k == VA_REKEY) vj_getsbuf(j, 0, "sure", arm->sure, sizeof arm->sure);
+    if (k == VA_REKEY || k == VA_CLOUD) vj_getsbuf(j, 0, "sure", arm->sure, sizeof arm->sure);
     arm->names = vj_gets(j, 0, "names");
     arm->title = vj_gets(j, 0, "title");
     vj_getsbuf(j, 0, "color", arm->look.color, sizeof arm->look.color);
@@ -3302,6 +3554,7 @@ int kd_unlock_armed(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f)
     int a = va_armed();
     if (a == VA_BACK) { kd_back_with(c, id, v, type, f); return 1; }
     if (a == VA_REKEY && v->k) { rekey(c, id, v, type, f); return 1; }
+    if (a == VA_CLOUD && v->k) { cloud_open(c, id, v, type, f); return 1; }
     if (a == VA_PROVE && v->k) { prove(c, id, v, type, f); return 1; }
     if (a == VA_OPEN) { vault_release(v); vault_event("locked", V_MAIN); }      /* another vault: the one open here is closed first */
     return 0;
@@ -3314,7 +3567,7 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
     Kd *k = v->k;
     if (v != &vaults[V_MAIN]) return 0;
     if (!strcmp(op, "prepare")) { op_prepare(c, id, j, v); return 1; }
-    static const char *const mine[] = { "place-move", "place-join", "place-back", "old-delete", "merge-list", "merge-choose", "place-again", "vault-kdf", "vault-to4", "vault-look", "place-accept", "recovery-seen", "ways-mine", NULL };
+    static const char *const mine[] = { "place-move", "place-join", "place-back", "old-delete", "merge-list", "merge-choose", "place-again", "vault-kdf", "vault-to4", "vault-look", "place-accept", "recovery-seen", "ways-mine", "cloud-stay", NULL };
     int m = 0;
     for (int i = 0; mine[i]; i++) m |= !strcmp(op, mine[i]);
     if (!m) return 0;
@@ -3326,6 +3579,7 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
         if (rpc("{\"op\":\"old-delete\"}", NULL, rep, sizeof rep, err, sizeof err)) reply_err(c, id, err); else reply_ok(c, id);
     } else if (!k) reply_err(c, id, "no-place");
     else if (!strcmp(op, "place-back")) op_back(c, id, v);
+    else if (!strcmp(op, "cloud-stay")) { char st[8] = ""; vj_getsbuf(j, 0, "stay", st, sizeof st); cloud_stay(c, id, v, st); }
     else if (!strcmp(op, "ways-mine")) {                 /* it was them, on another computer: known from now on, and it is opened again, this time to stay */
         char wid[33], p[80];
         if (!k->ro || strcmp(k->why_ro, "ways")) { reply_err(c, id, "bad-request"); return 1; }

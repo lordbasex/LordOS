@@ -475,6 +475,7 @@ typedef struct {
 
 static FidoJob fj;
 static int place_due;                  /* the vault's file changed while a key was being touched */
+static int cloud_due;                  /* and something came from its account: 2, to use it as it is */
 static int fpipe[2] = { -1, -1 };
 static volatile int fido_touch_note, fido_again;      /* again: it is asked once more, without its PIN */
 
@@ -2101,6 +2102,10 @@ static void handle_ctl(Chan *c, VMsg *m) {
         elsewhere = !vj_getb(&j, 0, "yes", 0);
         if (elsewhere) kd_forget(&vaults[V_MAIN]);
         reply_ok(c, m->id);
+    } else if (!strcmp(op, "place-cloud")) {
+        reply_ok(c, m->id);
+        if (fj.busy) cloud_due = 1 + vj_getb(&j, 0, "use", 0);      /* a key is being touched: afterwards */
+        else kd_cloud(vj_getb(&j, 0, "use", 0));
     } else if (!strcmp(op, "place-changed") || !strcmp(op, "place-state")) {
         char st[16] = "";
         vj_getsbuf(&j, 0, "state", st, sizeof st);
@@ -2276,7 +2281,7 @@ int main(void) {
             for (ssize_t i = 0; i < got; i++) {
                 if (buf[i] == 't') broadcast_event("{\"ev\":\"touch\"}");
                 else if (buf[i] == 'a') broadcast_event("{\"ev\":\"touch\",\"again\":true}");
-                else if (buf[i] == 'd') { fido_done(); if (place_due) { place_due = 0; kd_place_event("place-changed", ""); } }
+                else if (buf[i] == 'd') { fido_done(); if (place_due) { place_due = 0; kd_place_event("place-changed", ""); } if (cloud_due) { int use = cloud_due - 1; cloud_due = 0; kd_cloud(use); } }
             }
         }
         k++;
