@@ -73,4 +73,22 @@ for k in same changed; do
     if [ $k = same ]; then grep -qx "in not asked" "$W/b"; say $? "what waited is in it"
     else grep -qx "out asked" "$W/b" && grep -qx "then in" "$W/b"; say $? "it is asked, and only then it goes in"; fi
 done
+# a vault used with one version and with the other stays whole
+echo "in turns:"
+says() { echo "$3" >"$W/want"; "$W/new/up" says "$1" $2 >"$W/b" 2>/dev/null && cmp -s "$W/b" "$W/want"; r=$?; say $r "$4"; [ $r = 0 ] || { echo "     want $(cat "$W/want")"; echo "     have $(cat "$W/b")"; }; }
+start() { H="$W/lv-$1"; mkdir -p "$H/Work"; LV="$H/.local/share/lordos/vault/contrasenas.lvault"; K="$H/Work/T.kdbx"; "$W/old/up" make "$H" lvault >/dev/null 2>&1; lv=$(sha256sum <"$LV"); }
+safe() { [ "$lv" = "$(sha256sum <"$LV")" ]; say $? "not a byte of the .lvault changed"; }
+for list in "" list; do
+    start "conv$list"
+    [ -z "$list" ] || { "$W/new/up" more "$H" >/dev/null 2>&1; say $? "with a second vault in the list"; }
+    "$W/old/up" convert "$H" "$K" >/dev/null 2>&1; say $? "converted there"
+    "$W/new/up" says "$H" MAINPW 2>/dev/null | grep -q " own "; say $? "it opens here, with what it had"
+    [ -s "$K" ]; say $? "and the new file is there"
+    safe
+done
+start new
+"$W/new/up" convert "$H" "$K" >/dev/null 2>&1; say $? "converted here"
+says "$H" "MAINPW" "1 kdbx own old:made" "it is known what it was made from"
+"$W/old/up" open "$H" >/dev/null 2>&1; says "$H" "MAINPW" "1 kdbx own old:made" "opening it there doesn't change that"
+safe
 [ $fails = 0 ] && echo "vault-upgrade: passed" || { echo "vault-upgrade: $fails failed"; exit 1; }

@@ -28,6 +28,7 @@ static int out = -1;
 #define A "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 #define B "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 #define C "cccccccccccccccccccccccccccccccc"
+#define D "dddddddddddddddddddddddddddddddd"
 #define ROOT(x) x x x x x x x x x x x x x x x x
 
 static __attribute__((noinline)) const char *P(const char *rel) { static char b[12][PATH_MAX + 200]; static int i; i = (i + 1) % 12; snprintf(b[i], sizeof b[i], "%s/%s", home, rel); return b[i]; }
@@ -61,6 +62,9 @@ static void one(void) {
     put(VD "/v-" A "/name", "P.kdbx", 6);
     again();
 }
+/* one whose identity is in its file */
+static const char *use_in(unsigned to, const char *id) { char j[300]; snprintf(j, sizeof j, "{\"op\":\"check\",\"to\":%u}", to); if (!good(ask(j))) return rep; snprintf(j, sizeof j, "{\"op\":\"use\",\"to\":%u,\"kind\":\"kdbx\",\"vault\":\"%s\",\"before\":\"leave\",\"in\":true}", to, id); return ask(j); }
+static int err_(const char *r) { return !strncmp(r, "{\"error\"", 8); }
 static int add(const char *rel, const char *id) {
     int n = vplace_new("Trabajo", "#0a84ff", "briefcase");
     if (n < 0) return n;
@@ -510,11 +514,24 @@ static void test_no_identity(void) {
         ok(k ? err(use(t, C), "other") : good(use(t, B)) && !strcmp(get(in_(n, B, "pending.kdbx")), "passwords of today"), k ? "refused" : "and it has what waits");
         vplace_test_as(0);
     }
+    /* the first copy of a file was told of the changes and they were left for another: that one, when it is added, finds them there. What the first has of its own isn't touched */
+    one();
+    int n = vplace_new("Trabajo", "#0a84ff", "briefcase");
+    ok(good(asks_(n, "Work/T.kdbx", C, 0, &t)) && good(use(t, C)), "the first copy is in the list");
+    snprintf(d, sizeof d, VD "/others/%d", n);
+    before_(d, C, "its own", "0000000000003-T.kdbx"); ways_(d, C, 1, 0);        /* LordOS has saved it: it says who it is now */
+    before_(d, B, "passwords of today", "0000000000003-T.kdbx"); ways_(d, B, 0, 0);
+    int m = vplace_new("Otra", "#0a84ff", "briefcase");
+    ok(good(asks_(m, "Work/U.kdbx", D, 1, &t)) && !strcmp(get(in_(m, B, "pending.kdbx")), "passwords of today") && there(in_(m, B, "kept/0000000000003-T.kdbx")) && waits_("passwords of today") == 1, "the second one is told of them");
+    ok(!strcmp(get(in_(n, C, "pending.kdbx")), "its own") && !there(in_(m, C, "")) && good(use(t, D)), "and the first keeps its own");
+    vplace_test_as((unsigned)n);
+    ok(good(who(C, 1, ROOT_T)) && there(in_(m, B, "pending.kdbx")) && !there(in_(n, B, "")), "opening the first again doesn't take them back");
+    vplace_test_as(0);
     /* several identities given to one file: the first that is it, and the others apart */
     one();
     before_(VD, B, "one", "0000000000003-T.kdbx"); vault(VD "/v-" B "/kept/0000000000003-T.kdbx", "work"); ways_(VD, B, 0, 0);
     before_(VD "/others/4", ROOT("1d"), "two", "0000000000003-T.kdbx"); vault(VD "/others/4/v-" ROOT("1d") "/kept/0000000000003-T.kdbx", "work"); ways_(VD "/others/4", ROOT("1d"), 0, 0);
-    int n = vplace_new("Trabajo", "#0a84ff", "briefcase");
+    n = vplace_new("Trabajo", "#0a84ff", "briefcase");
     ok(strstr(asks_(n, "Work/T.kdbx", C, 0, &t), "\"as\":\"" B "\"") && !strcmp(get(in_(n, B, "pending.kdbx")), "one") && !strcmp(get(in_(n, ROOT("1d"), "pending.kdbx")), "two"), "both are here, each with its own");
     vplace_test_as(0);
 }
@@ -572,23 +589,75 @@ static void test_in_its_place(void) {
         vplace_test_as(0);
     }
 }
-/* one of the list had its file moved, and the version of before converted the .lvault to a new one with that name */
-static void test_converted(void) {
+/* one of the list had its file moved, and the .lvault was converted to a new one with that name */
+static void as_place(const char *rel, const char *id, const char *more) {      /* the .lvault is the one from before */
+    char b[2 * PATH_MAX + 400];
+    int l = snprintf(b, sizeof b, "lordos-vault-place 1\nkind kdbx\npath %s\nvault %s\nold-kind lvault\nold-path %s\nold-date 1766000000\n%s", P(rel), id, P(VD "/contrasenas.lvault"), more);
+    put(VD "/place", b, (size_t)l);
+}
+static void with_lvault(void) {
     one();
     unlink(P(VD "/place")); vault(VD "/contrasenas.lvault", "of always");
     again();
+}
+static int gone_is(const char *n) { char q[200]; snprintf(q, sizeof q, "\"gone\":\"%s\"", n); return strstr(listing(), n[0] ? q : "\"gone\"") != NULL; }
+static void test_converted(void) {
+    const char *lv = VD "/contrasenas.lvault";
+    /* a conversion that says so */
+    with_lvault();
     ok(add("Work/T.kdbx", B) == 1, "the .lvault, and a second one");
-    before_(VD "/others/1", B, "passwords of today", "0000000000003-T.kdbx");
-    rename(P("Work/T.kdbx"), P("Docs/T.kdbx"));
-    vault("Work/T.kdbx", "converted");
-    char b[2 * PATH_MAX + 300];
-    int l = snprintf(b, sizeof b, "lordos-vault-place 1\nkind kdbx\npath %s\nvault " C "\nold-kind lvault\nold-path %s\nold-date 1766000000\n", P("Work/T.kdbx"), P(VD "/contrasenas.lvault"));
-    put(VD "/place", b, (size_t)l);
+    as_place("Docs/P.kdbx", C, "old-made " C "\n");
     again();
-    ok(vplace_count() == 1 && strstr(ask("{\"op\":\"where\"}"), "\"vault\":\"" C "\"") != NULL, "the converted one is the principal, not the .lvault of before");
-    ok(!strcmp(get(VD "/v-" B "/pending.kdbx"), "passwords of today"), "and what waits of the other one is told");
-    int n = add("Docs/T.kdbx", B);
-    ok(n > 0 && !strcmp(get(in_(n, B, "pending.kdbx")), "passwords of today") && there(in_(n, B, "kept/0000000000003-T.kdbx")), "found where it is now, it has all of it");
+    ok(vplace_count() == 2 && strstr(ask("{\"op\":\"where\"}"), "\"vault\":\"" C "\"") && strstr(rep, "\"made\":true") && !gone_is(""), "converted: it is the principal, and the second one is there");
+    /* in the place of the .lvault and without the mark of a conversion: both are in the list */
+    with_lvault();
+    add("Work/T.kdbx", B);
+    as_place("Work/U.kdbx", C, "");
+    again();
+    ok(vplace_count() == 3 && strstr(ask("{\"op\":\"where\"}"), "\"state\":\"none\"") && !strstr(rep, "\"old\"") && strstr(listing(), "\"title\":\"U\""), "nobody says it: the .lvault is the principal, and the other one is in the list");
+    ok(err_(ask("{\"op\":\"old-delete\"}")) && !strcmp(get(lv), body("of always")) && !strstr(get(VD "/place"), "old-"), "and nothing offers to delete it");
+    again();
+    ok(vplace_count() == 3 && !strcmp(get(lv), body("of always")) && !gone_is(""), "nor the next time");
+    /* on one of the list whose file never said who it is: it is that one, under the identity the list has */
+    with_lvault();
+    int n = vplace_new("Trabajo", "#0a84ff", "briefcase");
+    vplace_test_as((unsigned)n);
+    ok(good(who(B, 0, "00112233445566778899aabbccddeeff")) && good(use(cand("Work/T.kdbx"), B)), "one that doesn't say who it is");
+    vplace_test_as(0);
+    as_place("Work/T.kdbx", C, "");
+    again();
+    ok(vplace_count() == 2 && strstr(ask("{\"op\":\"where\"}"), "\"state\":\"none\"") && !strstr(rep, "\"old\"") && strstr(listing(), "\"title\":\"Trabajo\"") && !gone_is("") && strstr(get(VD "/vaults"), "id " B), "it is that one, with its name, and the .lvault is the principal");
+    ok(err_(ask("{\"op\":\"old-delete\"}")) && !strcmp(get(lv), body("of always")), "which nothing offers to delete");
+    /* with the file of one of the list, whose own was moved: that one leaves the list, and it is told until it is seen */
+    for (int made = 0; made < 2; made++) {
+        with_lvault();
+        n = vplace_new("Trabajo", "#0a84ff", "briefcase");
+        vplace_test_as((unsigned)n);
+        ok(good(who(B, 1, "00112233445566778899aabbccddeeff")) && good(use_in(cand("Work/T.kdbx"), B)), "one whose file says who it is");
+        vplace_test_as(0);
+        add("Work/U.kdbx", D);
+        before_(VD "/others/1", B, "passwords of today", "0000000000003-T.kdbx");
+        rename(P("Work/T.kdbx"), P("Docs/T.kdbx"));
+        vault("Work/T.kdbx", "converted");
+        as_place("Work/T.kdbx", C, made ? "old-made " C "\n" : "");
+        again();
+        ok(gone_is("Trabajo") && !strstr(listing(), "\"no\":1,") && !strcmp(get(lv), body("of always")), "the one whose file isn't there leaves the list, and its name is told");
+        if (made) ok(vplace_count() == 2 && strstr(ask("{\"op\":\"where\"}"), "\"vault\":\"" C "\""), "the converted one is the principal");
+        else ok(vplace_count() == 3 && strstr(ask("{\"op\":\"where\"}"), "\"state\":\"none\"") && !strstr(rep, "\"old\"") && strstr(listing(), "/Work\"") && strstr(get(VD "/vaults"), "id " C), "the .lvault is the principal and the new one is in the list");
+        ok(!strcmp(get(VD "/v-" B "/pending.kdbx"), "passwords of today"), "what waits of the one that left is told");
+        again();
+        ok(gone_is("Trabajo"), "it is said until it is seen");
+        vplace_told();
+        ok(!gone_is(""), "seen");
+        again();
+        ok(!gone_is(""), "and not said again");
+        n = add("Docs/T.kdbx", B);
+        ok(n > 0 && !strcmp(get(in_(n, B, "pending.kdbx")), "passwords of today") && there(in_(n, B, "kept/0000000000003-T.kdbx")), "found where it is now, it has all of it");
+    }
+    /* with several, the principal isn't changed for another vault; for the one it is converted to, it is */
+    with_lvault();
+    add("Work/T.kdbx", B);
+    ok(err_(use(cand("Work/U.kdbx"), C)) && strstr(ask("{\"op\":\"where\"}"), "\"state\":\"none\""), "with several, another one is added, never put in the place of the .lvault");
 }
 
 static void test_bad(void) {
@@ -610,11 +679,21 @@ static void test_bad(void) {
 static int left;
 static void step(const char *w) { (void)w; if (!--left) _exit(9); }
 static void test_kills(void) {
-    static const char *const names[] = { "add", "add, with what was left of it", "remove", "come back from an earlier version", "the same, into a folder with things", "add, with what was left of it in three places" };
-    for (int kind = 0; kind < 6; kind++) {
+    static const char *const names[] = { "add", "add, with what was left of it", "remove", "come back from an earlier version", "the same, into a folder with things", "add, with what was left of it in three places",
+        "another one in the place of the .lvault", "the same, with the file of one of the list" };
+    for (int kind = 0; kind < 8; kind++) {
         int steps = 0, bad = 0;
         for (int k = 1; k < 200; k++) {
             one();
+            if (kind > 5) {
+                with_lvault();
+                int t = vplace_new("Trabajo", "#0a84ff", "briefcase");
+                vplace_test_as((unsigned)t);
+                who(B, 1, "00112233445566778899aabbccddeeff"); use_in(cand("Work/T.kdbx"), B);
+                vplace_test_as(0);
+                as_place(kind == 6 ? "Work/U.kdbx" : "Work/T.kdbx", C, "");
+                mkdir(P(VD "/v-" C), 0700); put(VD "/v-" C "/pending.kdbx", "waits", 5);
+            }
             if (kind == 1) { mkdir(P(VD "/v-" B), 0700); put(VD "/v-" B "/pending.kdbx", "waits", 5); }
             if (kind >= 2 && kind < 5) add("Work/T.kdbx", B);
             if (kind == 5) { before_(VD "/others/3", B, "waits", "0000000000003-T.kdbx"); before_(VD "/others/6", B, "waits too", "0000000000004-T.kdbx"); before_(VD, B, "and this", "0000000000003-T.kdbx"); }
@@ -637,6 +716,13 @@ static void test_kills(void) {
             if (killed) steps++;
             again();
             int c = vplace_count();
+            if (kind > 5) {                                   /* the .lvault is the principal and nothing offers to delete it, and the other one is in the list with what waited */
+                int fine = c == (kind == 6 ? 3 : 2) && strstr(ask("{\"op\":\"where\"}"), "\"state\":\"none\"") && !strstr(rep, "\"old\"") && !strcmp(get(VD "/contrasenas.lvault"), body("of always")) &&
+                           strstr(get(VD "/vaults"), "id " C) && gone_is(kind == 6 ? "" : "Trabajo") != (kind == 6) && !strcmp(get(VD "/others/2/v-" C "/pending.kdbx"), "waits");
+                if (!fine) { bad++; printf("  %s: killed at step %d: %d vaults, %s\n%s\n", names[kind], k, c, get(VD "/place"), get(VD "/vaults")); }
+                if (!killed) break;
+                continue;
+            }
             int fine = strstr(get(VD "/place"), "/Docs/P.kdbx") && !strcmp(get("Docs/P.kdbx"), body("personal")) && !strcmp(get("Work/T.kdbx"), body("work")) && (c == 2 || (c == 1 && (kind < 3 || kind == 5)));
             if (fine && c == 1) fine = add("Work/T.kdbx", B) > 0;         /* it can be added, still */
             if (kind == 1 || kind >= 3) {

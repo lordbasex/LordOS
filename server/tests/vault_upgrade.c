@@ -47,18 +47,21 @@ static void field(const char *s, const char *key, char *out, size_t n) {
 /* every item, whole */
 static void read_all(int fd) {
     static char l[1 << 20];
+    int secrets = 0;
     must(fd, "{\"op\":\"list\"}", -1);
     snprintf(l, sizeof l, "%s", last);
     printf("LIST %s\n", l);
     for (char *p = strstr(l, "\"entries\""); p && (p = strstr(p, "\"id\":\"")); p += 6) {
         char id[40], j[120];
         field(p, "id", id, sizeof id);
-        snprintf(j, sizeof j, "{\"op\":\"get\",\"id\":\"%s\"}", id);
+        snprintf(j, sizeof j, "{\"op\":\"get\",\"id\":\"%s\",\"reveal\":true,\"hist\":true}", id);
         must(fd, j, -1);
         printf("ITEM %s\n", last);
-        snprintf(j, sizeof j, "{\"op\":\"field\",\"id\":\"%s\",\"k\":\"password\"}", id);
-        if (strstr(ask(fd, j, -1), "\"ok\":true")) printf("SECRET %s\n", last);
+        snprintf(j, sizeof j, "{\"op\":\"reveal\",\"id\":\"%s\",\"k\":\"password\"}", id);
+        if (strstr(ask(fd, j, -1), "\"ok\":true")) { printf("SECRET %s\n", last); secrets++; }
+        else if (!strstr(last, "not-found")) { printf("SECRET? %s\n", last); exit(1); }      /* one without a password says that, and nothing else */
     }
+    if (!secrets) { printf("no password was read\n"); exit(1); }
 }
 #define PW "una clave larga"
 
@@ -106,6 +109,15 @@ int main(int argc, char **argv) {
         snprintf(j, sizeof j, "{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"%s\",\"f\":[]}}", argv[3]);
         must(fd, j, -1);
         must(fd, "{\"op\":\"lock\"}", -1);
+    } else if (!strcmp(argv[1], "convert")) {             /* HOME FILE.kdbx: the .lvault, as the app converts it */
+        const char *why = "";
+        must(fd, "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"" PW "\"}", -1);
+        unsigned to = vplace_candidate(argv[3], 0, &why, t, sizeof t);
+        if (!to) { printf("FAIL candidate: %s\n", why); return 1; }
+        snprintf(j, sizeof j, "{\"op\":\"prepare\",\"what\":\"convert\",\"to\":%u,\"title\":\"Passwords\"}", to);
+        must(fd, j, -1);
+        must(fd, "{\"op\":\"create\",\"method\":\"password\",\"password\":\"" PW "\"}", -1);
+        must(fd, "{\"op\":\"lock\"}", -1);
     } else if (!strcmp(argv[1], "another")) {
         const char *why = "";
         snprintf(j, sizeof j, "%s/Passwords/Work.kdbx", home);
@@ -143,6 +155,24 @@ int main(int argc, char **argv) {
         must(fd, "{\"op\":\"lock\"}", -1);
     }
 #ifdef NEW
+    else if (!strcmp(argv[1], "says") && argc > 3) {     /* HOME PASSWORD: how many there are, what the principal is, what is said of the one from before, and whether it can be deleted */
+        char *l = vc_vaults_json();
+        int n = 0;
+        for (const char *p = l; p && (p = strstr(p, "\"no\":")); p++) n++;
+        must(fd, "{\"op\":\"status\"}", -1);
+        printf("%d %s", n, strstr(last, "\"format\":\"kdbx\"") ? "kdbx" : "lvault");
+        snprintf(j, sizeof j, "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"%s\"}", strcmp(argv[3], "MAINPW") ? argv[3] : PW);
+        must(fd, j, -1);
+        must(fd, "{\"op\":\"list\"}", -1);
+        int own = strstr(last, "Netflix") != NULL;
+        must(fd, "{\"op\":\"status\"}", -1);
+        printf(" %s old:%s", own ? "own" : "other", !strstr(last, "\"old\":{") ? "none" : strstr(last, "\"made\":true") ? "made" : "unknown");
+        if (argc > 4) printf(" %s", strstr(ask(fd, !strcmp(argv[4], "back") ? "{\"op\":\"place-back\"}" : "{\"op\":\"old-delete\"}", -1), "\"ok\":true") ? "done" : "refused");
+        ask(fd, "{\"op\":\"lock\"}", -1);
+        const char *g = l ? strstr(l, "\"gone\":") : NULL;
+        printf(g ? " %.*s\n" : "\n", g ? (int)strcspn(g + 7, ",}") : 0, g ? g + 7 : "");
+        free(l);
+    }
     else if (!strcmp(argv[1], "found") && argc > 4) {
         const char *why = "";
         unsigned tg, to;

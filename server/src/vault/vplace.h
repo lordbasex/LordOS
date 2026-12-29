@@ -46,7 +46,8 @@ void vplace_handle(const char *json, size_t len, char *rep, size_t rcap, int *ou
 #define VPLACE_NONE (~0u)
 #define VPLACE_FULL (-2)
 int   vplace_count(void);                                    /* vaults in the list: 1, the principal alone */
-/* {"max":16,"save":no,"vaults":[{"no","title","color","icon","typed","used","kind","state","disk","removable","file","folder"…}]}
+void  vplace_told(void);                                     /* the person has seen "gone" */
+/* {"max":16,"save":no,["gone":the name of one that left the list by itself at the start (vlist_settle), until vplace_told,]"vaults":[{"no","title","color","icon","typed","used","kind","state","disk","removable","file","folder"…}]}
  * (malloc). more: what else goes with each (",\"open\":true") */
 char *vplace_list_json(void (*more)(unsigned no, char *out, size_t n));
 void  vplace_set_notify(void (*fn)(unsigned no, const char *json));      /* as notify, for another vault's lord-vault */

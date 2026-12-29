@@ -339,7 +339,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Adding a file changes nothing in it.** One loose in the home folder can be moved, as it is, to the vaults' folder. The same file
     twice opens the one listed. *Remove from the List…* never deletes the file. The earlier versions that LordOS keeps can be removed too, but only with the
     file within reach: without it they may be the last copies. A vault that is added again finds the changes and versions that were kept of it. If its
-    file never said which vault it is and has changed since, Passwords asks before joining those changes: it may be a copy.
+    file never said which vault it is and has changed since, Passwords asks before joining those changes: it may be a copy. Joining them deletes nothing: what
+    differs, or was deleted in one of the two, is asked.
+  - ***Vault from before*, in Settings,** can be deleted when LordOS knows which file was made from it. If it doesn't, it stays, with *Go Back…*, and Settings
+    says why. If one leaves the list because another vault is where its file was, the start says which and how to have it back.
   - **Inside**, each open vault is a `lord-vault` process of its own that can't reach another's folder, the session keyring or the bus.
     Hands, Alma and other apps get nothing, not even a name.
   - **Each vault's settings.** *Settings of the Vaults…*, in the pop-up over the search, has the name, colour and icon of each, and a button for its own settings

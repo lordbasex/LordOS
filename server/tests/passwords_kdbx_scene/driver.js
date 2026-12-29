@@ -107,6 +107,7 @@
     await press(F('join'));
     await sleep(400);
     step('yes: which, and nothing else is asked for', asked('place-join')?.kin === from && !asked('place-join').to && !asked('place-join').later);
+    step('and what became of it is true of this one', has(F('kinJoined')) && !has(F('joined')));
     await say({ ...kdbx(), unlocked: false });
     await say(kdbx());
     await settings(t('passwords.set.tabUnlock'));
@@ -188,10 +189,18 @@
     await shot('converted');
     V.offer = false;
     await say({ ...kdbx(), unlocked: false });
-    await say(kdbx({}, { old: { kind: 'lvault', date: now, state: 'ok', own: true, name: 'contrasenas.lvault', folder: '~' } }));
+    await say(kdbx({}, { old: { kind: 'lvault', date: now, state: 'ok', own: true, made: true, name: 'contrasenas.lvault', folder: '~' } }));
     await settings(F('tab'));
     await press(F('goBack'));
     await wait('the vault from before', () => has(F('sure.back')) && has(F('backAsWas')) && has(F('backWith')));
     await shot('from before');
+    step('it was made from it: it can be deleted', has(F('beforeHint')) && has(F('delete')));
+    await press(t('passwords.cancel'));
+    // without the mark of the conversion
+    await say(kdbx({}, { old: { kind: 'lvault', date: now, state: 'ok', own: true, made: false, name: 'contrasenas.lvault', folder: '~' } }));
+    await wait('nobody knows that it was made from it: it is said, and it can not be deleted', () => has(F('beforeUnsure')) && has(F('goBack')) && !has(F('delete')) && !has(F('beforeHint')));
+    await press(F('goBack'));
+    await wait('there is a way back, and nothing of this one is written in it', () => has(F('sure.backOther')) && has(F('backAsWas')) && !has(F('backWith')));
+    await shot('from before, not known');
   })().catch((e) => log(`error missing (${e && e.message})`)).then(() => log('done'));
 })();

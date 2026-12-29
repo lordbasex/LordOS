@@ -414,7 +414,7 @@ static JSValue fa_place(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 
 /* lord.vault.vaults('list') → { max, vaults: […] } | ('open', no) → { ok } (its requests are lord.vault.request's with { vault: no },
  * and what comes from it says vault: no) | ('left', no) | ('new', name, color, icon) → { no } | ('set', no, name, color, icon,
- * typed) | ('remove', no, versions) | ('pipe', from, to) → { no }: the number of the pipe an item goes by (vault/vmove.h) | ('lock') → { ok }; ('same', to) | ('copy-of', no) → { no }; ('bring', folder) → a place; or
+ * typed) | ('remove', no, versions) | ('pipe', from, to) → { no }: the number of the pipe an item goes by (vault/vmove.h) | ('lock') | ('told') → { ok }; ('same', to) | ('copy-of', no) → { no }; ('bring', folder) → a place; or
  * { error }. The person's vaults, by lord-server (BOP_VAULTS, sec/brokervaults.c) */
 static JSValue fa_vaults(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
