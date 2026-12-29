@@ -9,6 +9,7 @@
 #include <string.h>
 #include <sys/random.h>
 #include <unistd.h>
+#include "bkgate.h"
 
 #define KDF_BLOCKS 65536u               /* 64 MiB */
 #define KDF_PASSES 3u

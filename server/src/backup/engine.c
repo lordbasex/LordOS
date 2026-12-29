@@ -41,6 +41,7 @@
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <unistd.h>
+#include "bkgate.h"
 
 #define CHUNK (8u << 20)
 #define MAX_DEPTH 128
@@ -427,9 +428,10 @@ static int same_file(const struct stat *a, const struct stat *b, const uint8_t *
            (a->st_mode & 07777) == (b->st_mode & 07777);
 }
 
+static int cancelled(volatile int *c) { return c && __atomic_load_n(c, __ATOMIC_RELAXED); }        /* another thread says it */
 static int check(Walk *w) {
     if (w->stop) return 1;
-    if ((w->r->cancel && *w->r->cancel) || (w->r->checkpoint && w->r->checkpoint(w->r))) w->stop = 1;
+    if ((cancelled(w->r->cancel)) || (w->r->checkpoint && w->r->checkpoint(w->r)) || bk_shut("check")) w->stop = 1;
     return w->stop;
 }
 
@@ -534,7 +536,7 @@ static int sparse_copy(int in, int out, Tick tick, void *ud, int *holes) {
  * sparse_copy. Every block is compared, so a previous copy that went bad is put right */
 static int share_copy(int in, int prev, int out, Tick tick, void *ud) {
     struct stat st;
-    if (fstat(in, &st) || ioctl(out, FICLONE, prev)) return 2;
+    if (fstat(in, &st) || bk_clone(out, prev)) return 2;
     char *a = malloc(2 * BIG), *b = a ? a + BIG : NULL;
     off_t at = 0, end = st.st_size, to;
     int r = !a ? -1 : ftruncate(out, end) ? (no_room(errno) ? -2 : -1) : 0;
@@ -1551,7 +1553,7 @@ static void links_done(struct BkLinks *l, BkRestore *o) {
     l->f = NULL;
 }
 
-static int rcancel(Rest *x) { return x->o->cancel && *x->o->cancel; }
+static int rcancel(Rest *x) { return cancelled(x->o->cancel); }
 
 /* May dst be written? Its (resolved) folder must be inside the lord.fs roots and the final name
  * must not fall inside a protected folder. */
@@ -2113,7 +2115,7 @@ int bk_restore_list(const char *machine, const char *id, const char *const *rels
     int stopped = 0;
     for (int i = 0; i < n; i++) {
         if (items[i].r == BK_ITEM_COVERED) continue;
-        if (out->cancel && *out->cancel) { stopped = 1; break; }
+        if (cancelled(out->cancel)) { stopped = 1; break; }
         if (step) step(ud, i);
         BkRestore one = { .cancel = out->cancel, .key = out->key, .view = out->view, .list = &list };
         int r = bk_restore(machine, id, rels[i], base, replace, suffix, &one);

@@ -15,6 +15,7 @@
 #include <string.h>
 #include <sys/statvfs.h>
 #include <unistd.h>
+#include "bkgate.h"
 
 #ifndef HOLE
 #define HOLE     (16u << 20)            /* a hole from here on isn't sealed as zeros */

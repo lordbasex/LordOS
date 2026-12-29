@@ -2440,6 +2440,12 @@ case $? in
     0) ok "backup-keys-test" ;;
     *) bad "backup-keys-test"; grep -v '^backup: ' "$T/out" | tail -20 ;;
 esac
+# a destination that becomes one that only restores, or is removed, in the middle of a job: nothing of its folder changes from there on
+timeout -k 5 600 build/backup-gate-test >"$T/out" 2>&1
+case $? in
+    0) ok "backup-gate-test" ;;
+    *) bad "backup-gate-test"; grep -v '^backup: ' "$T/out" | tail -20 ;;
+esac
 # a safe's requests against the real lord-vault, with the software security key (the pretend root and kernel: build/safe-admin-test
 # and build/safe-srv-test, in their own rules; the real ones: tests/safe_e2e.sh, in a virtual machine)
 timeout -k 5 300 build/safe-vault-e2e >"$T/out" 2>&1

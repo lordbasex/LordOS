@@ -91,8 +91,7 @@ static Set *set_new(const char *hex) {
 static void keys_let(Keys *k) { if (k && !--k->refs) unlocked(k); }
 static void set_close(Set *s) {
     if (!s->keys) return;
-    s->keys->stop = 1;                                              /* first: whoever reads with them stops */
-    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    __atomic_store_n(&s->keys->stop, 1, __ATOMIC_SEQ_CST);          /* first: whoever reads with them stops */
     explicit_bzero(s->keys->k, sizeof s->keys->k);
     s->keys->n = 0;
     keys_let(s->keys);

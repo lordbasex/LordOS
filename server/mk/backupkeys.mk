@@ -40,3 +40,24 @@ build/backup-keys-test: $(BKKEYS_SRC) ../tests/fido-soft/softfido.c src/backup/b
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=gnu11 -Wl,--wrap=fsops_allowed -o $@ $(BKKEYS_SRC) build/obj/vault/monocypher.o -lpthread -lm
 test: build/backup-keys-test
+# a destination that only restores, or is removed, from the middle of a job: its folder doesn't change any more; and everything at once
+# (tests/backup_gate_test.c; tests/run_suites.sh runs it)
+BKGATE_DEPS = $(BKKEYS_SRC) tests/backup_gate_test.c ../tests/fido-soft/softfido.c src/backup/backup.c $(wildcard src/backup/*.h) build/obj/vault/monocypher.o build/lord-vault
+BKGATE_CC = $(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=gnu11 -DBK_GATE_TEST -Wl,--wrap=fsops_allowed
+BKGATE_IN = tests/backup_gate_test.c $(filter-out tests/backup_keys_test.c,$(BKKEYS_SRC)) build/obj/vault/monocypher.o -lpthread -lm
+build/backup-gate-test: $(BKGATE_DEPS)
+	@mkdir -p build
+	$(BKGATE_CC) -o $@ $(BKGATE_IN)
+test: build/backup-gate-test
+# the same under ThreadSanitizer, and under the address and undefined behaviour ones (minutes, so not in `test`)
+.PHONY: backup-gate-san
+backup-gate-san: build/backup-gate-tsan build/backup-gate-asan
+	./build/backup-gate-tsan race 60
+	./build/backup-gate-asan race 60
+	./build/backup-gate-asan
+build/backup-gate-tsan: $(BKGATE_DEPS)
+	@mkdir -p build
+	$(BKGATE_CC) -fsanitize=thread -o $@ $(BKGATE_IN)
+build/backup-gate-asan: $(BKGATE_DEPS)
+	@mkdir -p build
+	$(BKGATE_CC) -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ $(BKGATE_IN)

@@ -104,6 +104,7 @@ int   backup_keys_look(const char *const *paths, int n, char *err, size_t en);  
 int   backup_keys_noted(int id);
 void  backup_keys_cancel(int id);
 char *backup_keys_op(void);                               /* it may have a new recovery key: whoever frees it wipes it, and it goes nowhere else */
+void  backup_keys_told(void);                             /* they were opened from a terminal (bkclisrv.c): the person is told on the screen ("fromTerminal" goes up) */
 void  backup_away(void);                                  /* the screen locks, the user is switched or the computer sleeps: what opens them is wiped */
 
 int   backup_snapshot_path_at(const BkAt *at, const char *id, char *out, size_t n, char *err, size_t en);    /* -1 with err empty: no such backup */

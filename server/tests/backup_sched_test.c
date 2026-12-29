@@ -763,7 +763,7 @@ static void c_removed(void) {
     CHECK(!strstr(now_text(), a0) && !strstr(status(), a0) && strstr(jtext, "\"now\":[]"), "it is gone at once, though its disk says nothing");
     CHECK(IN(slots()) == 3 && IN(working != NULL), "what the thread uses is there until it ends");
     set_mode(0, FINE);
-    CHECK(WAIT(!busy() && !strcmp(ran + 1, "0 A1 "), 10), "the next one goes: %s", ran_now());
+    CHECK(WAIT(!busy() && !strcmp(ran, "A1 "), 10), "it goes no further, and the next one goes: %s", ran_now());
     CHECK(WAIT(slots() == 2 && ndests == 2, 5), "and what was used is given back: %d", IN(slots()));
     CHECK(!is_there(0, ENDED) && is_there(1, ENDED), "its backup wasn't ended");
     CHECK(!strstr(status(), a0) && !strstr(saved(), a0), "and nothing of it comes back");
