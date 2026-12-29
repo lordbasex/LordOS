@@ -16,7 +16,7 @@
   const mac = { match: true, model: 'MacBookPro8,2', chip: 'BCM4331', installed: false, built: false, active: false, store: true };
   const OLD = '6.12.122+deb13-amd64', NOW = '7.3.8+deb13-amd64';
   const dkms = { running: NOW, built: [], why: {} };
-  const sent = [];
+  const sent = [], asked = [];         // asked: what the real lord.admin said of each press, "" when it let it through
   const plan = { answer: null };
   lord.hwinfo = { ...lord.hwinfo, macWifi: () => JSON.parse(JSON.stringify(mac)), driverKernels: () => ({ running: dkms.running, kernels: [OLD, NOW], drivers: mac.installed ? [{ id: 'broadcom-sta', built: [...dkms.built], why: { ...dkms.why } }] : [] }) };
   const info = lord.pkg.info;
@@ -31,6 +31,7 @@
       const id = next++;
       if (action === 'mac-wifi-driver' || action === 'pkg-remove') {
         sent.push([action, String(arg)]);
+        try { real.request(action, String(arg)); asked.push(''); } catch (e) { asked.push(String(e.code || e.message || e)); }
         const say = (kind, text) => globalThis.__lordAdmin(id, kind, text);
         setTimeout(() => say('LOG', 'progress unpack 20 40'), 50);
         plan.answer = (kind, text) => say(kind, text);
@@ -38,5 +39,5 @@
       return id;
     },
   };
-  globalThis.__appScene = { texts, parent, deny, mac, dkms, OLD, NOW, gone: false, real, sent, plan };
+  globalThis.__appScene = { texts, parent, deny, mac, dkms, OLD, NOW, gone: false, real, sent, asked, plan };
 })();

@@ -642,7 +642,8 @@ its code is closed and unmaintained since 2015, CVE-2019-9501 and CVE-2019-9502 
 there is one, and how to remove it. "Not Now" is the default and is remembered (`macWifi.asked`). Store → For this computer keeps
 the card. Only the person can answer, with this computer's own keyboard or mouse: the question is `handsDeny="never"`, which no
 AI agent's level opens, and `lord.admin.request` refuses the action (`macwifi.notHere`) unless a real key or click of this
-computer is being dispatched, so a remote viewer's input, an agent's, a timer's or a promise's can't send it.
+computer is being dispatched, so a remote viewer's input, an agent's, a timer's or a promise's can't send it. `tests/mac_wifi_scene`
+presses the button both ways.
 
 It says "you don't need the Internet" only when the packages on the disk serve for the kernel in use: its headers are among
 them, or installed. When they aren't and Debian's index doesn't have them any more (Debian keeps those of its newest kernels

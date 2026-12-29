@@ -2311,7 +2311,9 @@ EOF
     esac
     # Broadcom's Wi-Fi driver on a made-up Mac: the question ("no" by default, closed to an AI agent), the card by kernel, the ends
     for c in "default en dark" "classic ar light"; do
-        SCENE_TIMEOUT=90 sh tests/app_scene_headless.sh mac_wifi_scene "$T/scene" $c >"$T/out" 2>&1
+        # with the hooks: the button pressed by a remote viewer (refused) and at this computer
+        hk=; [ -x build/lord-server-test ] && hk=./build/lord-server-test
+        SCENE_SERVER=${hk:-./build/lord-server} SCENE_ARGS=${hk:+--test-hooks} SCENE_TIMEOUT=110 sh tests/app_scene_headless.sh mac_wifi_scene "$T/scene" $c >"$T/out" 2>&1
         case $? in
             0) ok "mac-wifi-scene $c (tests/mac_wifi_scene, headless lord-server)" ;;
             77) skip "mac-wifi-scene $c" "build/lord-server and themes/${c%% *}/theme.bundle.js (make, npm run build)" ;;

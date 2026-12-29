@@ -3,7 +3,8 @@
 // is remembered; the Store has the card; a yes shows the work and its end; a failure says so; Remove asks and purges; the
 // card says what is so for the kernel in use. No text on screen is a key of the catalogs, every step is closed to an AI
 // agent, and the real lord.admin refuses the action when no key or click of this computer's is being dispatched.
-// Lines start with "APP-SCENE". Run it in ar and de too, and with every official theme.
+// With build/lord-server-test's hooks (SCENE_SERVER, SCENE_ARGS=--test-hooks) the last step presses the real button: a remote
+// viewer's press is refused by the real lord.admin and this computer's own goes on. Lines start with "APP-SCENE". Run it in ar and de too, and with every official theme.
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk');
   const P = globalThis.__appScene;
@@ -115,6 +116,24 @@
     click(t('shell.macwifi.yes'));
     await sleep(500);
     step('and nothing is asked until the restart', !shows(t('shell.macwifi.title')));
+    // the same button, pressed with a mouse: a remote viewer's, and this computer's own (client.sh, only with the test hooks)
+    let hooks = false;
+    try { lord.fs.read(`${lord.fs.home()}/pressing`, 'text'); hooks = true; } catch (e) { log('presses skipped: needs build/lord-server-test --test-hooks'); }
+    P.gone = false;
+    for (const [i, who] of (hooks ? ['remote', 'own'] : []).entries()) {
+      await state(`before a ${who} press`, { built: [], why: {} }, { installed: false, store: true }, 'shell.macwifi.what', false);
+      click(t('shell.macwifi.yes'));
+      await sleep(600);
+      const had = P.asked.length, b = ids(t('shell.macwifi.yes')).map(box).sort((p, q) => q[1] - p[1])[0];
+      lord.fs.write(`${lord.fs.home()}/press-${i + 1}`, `${who} ${Math.round(b[0] + b[2] / 2)} ${Math.round(b[1] + b[3] / 2)}\n`);
+      for (let k = 0; k < 40 && P.asked.length === had; k++) await sleep(100);
+      const said = P.asked[had];
+      step(who === 'own' ? 'pressed at this computer, it goes on' : 'pressed by a remote viewer, it is refused', who === 'own' ? said === '' : /macwifi\.notHere/.test(said), String(said));
+      if (P.asked.length > had) P.plan.answer('ERR', 'macwifi.noInternet');
+      await sleep(500);
+      click(t('network.close'));
+      await sleep(300);
+    }
     log('done');
   })().catch((e) => { log(`error ${e} missing`); log('done'); });
 })();

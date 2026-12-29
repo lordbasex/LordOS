@@ -2184,6 +2184,12 @@ static void remote_wheel(int steps);
 static void test_pointer(int x, int y) { remote_pointer(x, y); }
 /* a modifier key only (testhooks.c checks the code), as the remote desktop types it: the window drag modifier's test */
 static void test_key(int code, int value) { remote_key(code, value); }
+/* "own T C V" (testhooks.h): this computer's own keyboard and mouse, one evdev event through on_input as a real one's */
+static void test_own(unsigned type, unsigned code, int value) {
+    static const InputDevice d = { .fd = -1, .name = "LordOS test keyboard and mouse" };
+    struct input_event ev = { .type = (unsigned short)type, .code = (unsigned short)code, .value = value };
+    on_input(remote_server, &d, &ev);
+}
 /* "displays N" (testhooks.h): the headless frame split into N displays side by side, as N monitors would be for the
  * Wayland apps (one wl_output each) and the theme (lord.screen.displays); one frame is still painted, so each display's
  * key is 0 (out[0] presents them all). Several monitors without a monitor: the full-screen keyboard test. */
@@ -4452,7 +4458,7 @@ int main(int argc, char **argv) {
     if (ok && !s.greeter && share_start(&share_host)) fprintf(stderr, "lord-server: no screen-sharing API (socket)\n");
 #ifdef LORD_TEST_HOOKS
     static const TestHooks test_host = { test_pointer, remote_button, remote_wheel, test_tablet, test_tablet_event, wl_test_xwl, drmlease_fake_card, test_key,
-                                         test_frame, test_painted, test_where, test_displays, test_theme, wl_test_droid };
+                                         test_frame, test_painted, test_where, test_displays, test_theme, wl_test_droid, test_own };
     if (ok && test_hooks && testhooks_start(&test_host)) fprintf(stderr, "lord-server: no test hooks socket\n");
 #endif
     char current[sizeof ui.theme_request];
