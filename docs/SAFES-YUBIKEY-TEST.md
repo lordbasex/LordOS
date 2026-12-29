@@ -63,7 +63,7 @@ show at least one: that is the key.
 | 3. Wrong PIN | ⏏, open with a wrong PIN, **once**, then the right one | say "The security key's PIN is wrong"; then open. Never more than two wrong in a row: at three the key wants to be plugged in again, at eight it locks for good |
 | 4. No touch | ⏏, open, don't touch it for 30 seconds | say "The security key wasn't touched in time"; opening again works at once |
 | 5. Unplugged half way | ⏏, open, and pull it out while it blinks. Plug it in and try again | say that no security key is plugged in, not hang; then open. No safe left half open (`ls /media/alex`) |
-| 6. A second key | Ways to Open… → Add a Security Key…, with the other one plugged in too; confirm with the first. ⏏, take the first one out, open with the second | ask for each at its turn; open with either |
+| 6. A second key | Safe Settings… → Keys and password → Add Another Key…, with the other one plugged in too; confirm with the first. ⏏, take the first one out, open with the second | ask for each at its turn; open with either |
 
 Without a second YubiKey, for 6 add a password instead and open with it: that doesn't count as this try.
 

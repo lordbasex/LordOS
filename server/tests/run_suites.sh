@@ -407,6 +407,8 @@ EOF
     if have node; then run "safe-clipboard-test (sdk/clipboard.js: nothing copied since a safe was open is saved)" node tests/safe_clipboard_test.mjs; fi
     if have node; then run "print-forget-test (sdk/printforget.js: what is printed from a safe leaves the printing system)" node tests/print_forget_test.mjs; fi
     if have node; then run "safe-model-test (sdk/safemodel.js, safes: names, places, states, the sidebar, closing, ways, errors)" node tests/safe_model_test.mjs; fi
+    if have node; then run "securitykey-model-test (sdk/securitykeymodel.js, what a sheet asks for about the security key that is plugged in)" node tests/securitykey_model_test.mjs; fi
+    if have node; then run "safe-settings-model-test (sdk/safesettingsmodel.js, a safe's settings: what it needs to be opened, every change step by step, never left with nothing that opens it)" node tests/safe_settings_model_test.mjs; fi
     if have node; then run "files-split-model-test (apps/files/splitmodel.js, the split view: two panes, swap, F3/Tab/F5/F6, copy/move to the other pane)" node tests/files_split_model_test.mjs; fi
     if have node; then run "trash-menu-model-test (sdk/trashmenumodel.js, the Trash's quick menu, #303)" node tests/trash_menu_model_test.mjs; fi
     if have node; then run "calculator-model-test (apps/calculator/model.js, % and ±, #271)" node tests/calculator_model_test.mjs; fi
@@ -1917,7 +1919,7 @@ EOF
     # safes (docs/ENCRYPTED-DISKS.md): nothing of them without lord.safe; over the stand-in, the natives' contract, the
     # sheets with secret fields only, Passwords' list, and an AI agent's input refused
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
-        run "safes-files-scene (sdk/safe.js, safesheets.jsx, apps/files, apps/passwords/Safes.jsx)" node tests/menubar_test.mjs safes_files_scene.mjs
+        run "safes-files-scene (sdk/safe.js, safesheets.jsx, apps/files, apps/safe-settings, apps/passwords/Safes.jsx)" node tests/menubar_test.mjs safes_files_scene.mjs
     else skip "safes-files-scene" "node and the repository's node_modules (npm install)"; fi
     # (#407 point 2) Files: each tab finds its list where it was left; another folder opens at the top
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then

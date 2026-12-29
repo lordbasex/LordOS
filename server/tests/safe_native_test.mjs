@@ -17,7 +17,10 @@ const same = (a, b) => JSON.stringify([...(a || [])].sort()) === JSON.stringify(
 const list = (s) => [...s.replace('PROOFS', '"proofPassword", "proofRecovery", "proofPin"').matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 
 const natives = [...c.matchAll(/JS_CFUNC(?:_MAGIC)?_DEF\("(\w+)", (\d), (\w+)(?:, (SAFE_\w+))?\)/g)].map((m) => ({ name: m[1], n: +m[2], what: m[4] }));
-check(same(natives.map((x) => x.name), Object.keys(CALLS)), `the calls: ${natives.map((x) => x.name)} / ${Object.keys(CALLS)}`);
+// the optional ones (safeCan), and what they bring to two of the others, may still be missing in js_safe.c: all of them or none
+const soon = !natives.some((x) => x.name === 'begin'), LATER = { create: ['both'], setClosing: ['key'] };
+if (soon) console.log('safe-native-test: the optional calls are not in js_safe.c yet');
+check(same(natives.map((x) => x.name), Object.keys(CALLS).filter((k) => !soon || !CALLS[k].optional)), `the calls: ${natives.map((x) => x.name)} / ${Object.keys(CALLS)}`);
 check(/JS_SetPropertyStr\(c, o, "grows", JS_NewBool\(c, SAFE_GROWS\)\)/.test(c), 'lord.safe.grows is safe.h SAFE_GROWS');
 for (const [name, k] of Object.entries(CALLS)) {
   const nat = natives.find((x) => x.name === name);
@@ -26,7 +29,7 @@ for (const [name, k] of Object.entries(CALLS)) {
     const row = c.match(new RegExp(`\\[${nat.what}\\] = \\{ ${nat.what}, \\{([^}]*)\\}, \\{([^}]*)\\}, (\\d) \\}`));
     check(!!row, `${name} has a row`);
     if (!row) continue;
-    check(same(list(row[1]), k.json), `${name}: members ${list(row[1])} / ${k.json}`);
+    check(same(list(row[1]), (k.json || []).filter((m) => !soon || !LATER[name]?.includes(m))), `${name}: members ${list(row[1])} / ${k.json}`);
     check(same(list(row[2]), k.fields), `${name}: fields ${list(row[2])} / ${k.fields}`);
     check(+row[3] === 1 + (k.json ? 1 : 0) + (k.fields ? 1 : 0), `${name}: ${row[3]} arguments`);
   }

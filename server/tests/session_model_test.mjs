@@ -44,6 +44,7 @@ eq('injected desktop id', cleanEntry({ id: 'desktop:../../bin/sh', f: F }), null
 eq('never: forcequit', cleanEntry({ id: 'app:forcequit', f: F }), null);
 eq('never: appabout', cleanEntry({ id: 'app:appabout', f: F }), null);
 eq('never: installer', cleanEntry({ id: 'app:installer', f: F }), null);
+eq('never: a safe\'s settings', cleanEntry({ id: 'app:safe-settings', f: F }), null);
 eq('never: sysprobe', cleanEntry({ id: 'app:sysprobe', f: F }), null);
 eq('extra fields dropped', cleanEntry({ id: 'desktop:foo', f: F, exec: 'rm -rf ~', argv: ['x'], env: {}, pid: 3, title: 'secret', path: '/x', max: 1, snap: 'left' }, ZONES),
   { id: 'desktop:foo', f: F, max: 1, snap: 'left' });

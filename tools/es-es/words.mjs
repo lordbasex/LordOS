@@ -12,6 +12,8 @@ export const VOSEO = {
   'reiniciá': 'reinicia', 'querés': 'quieres', 'tenés': 'tienes', 'apagá': 'apaga', 'buscá': 'busca', 'activá': 'activa',
   'tocá': 'toca', 'conectá': 'conecta', 'pegá': 'pega', 'esperá': 'espera', 'desactivá': 'desactiva', 'ingresá': 'introduce',
   'presioná': 'pulsa', 'iniciás': 'inicias', 'confiá': 'confía', 'volvés': 'vuelves', 'pedís': 'pides', 'leé': 'lee',
+  'desenchufá': 'desenchufa', 'destruila': 'destrúyela', 'configurás': 'configuras', 'deshacelo': 'deshazlo', 'conservala': 'consérvala', 'demostrá': 'demuestra', 'sacala': 'sácala',
+  'equivocás': 'equivocas', 'quedás': 'quedas', 'sacás': 'sacas', 'anotá': 'anota',
   'activás': 'activas', 'desactivás': 'desactivas', 'apretá': 'pulsa', 'enchufá': 'enchufa', 'cerrá': 'cierra', 'dejá': 'deja', 'cambiá': 'cambia',
   'borrá': 'borra', 'seleccioná': 'selecciona', 'tocás': 'tocas', 'mantené': 'mantén', 'perdés': 'pierdes', 'copiás': 'copias',
   'sabés': 'sabes', 'conectás': 'conectas', 'pedí': 'pide', 'quitá': 'quita', 'seguí': 'sigue', 'mirá': 'mira',

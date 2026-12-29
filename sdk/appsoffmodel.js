@@ -15,7 +15,7 @@ export const DEACTIVATABLE = Object.freeze([
 // terminal, the system tools, the keyring) or they are part of another app's window. Never deactivated.
 export const CORE_APPS = Object.freeze([
   'files', 'settings', 'store', 'terminal', 'monitor', 'logs', 'disks', 'sysinfo', 'forcequit', 'screenshots', 'help',
-  'passwords', 'editor', 'about', 'appabout', 'installer', 'sysprobe', 'androidstart',
+  'passwords', 'editor', 'about', 'appabout', 'installer', 'sysprobe', 'androidstart', 'safe-settings',
 ]);
 
 export const canDeactivate = (id) => DEACTIVATABLE.includes(id);

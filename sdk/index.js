@@ -301,6 +301,10 @@ export {
 } from './controls.jsx';
 // an app's settings in a window of their own: Machines', the Voice Recorder's
 export { SettingsWindow, SettingsHead, SettingsCard, SettingsRow, PillButton, useWindowPalette } from './settingswindow.jsx';
+export { useSecurityKey, useKeyEntry, SecurityKey } from './securitykey.jsx';
+export * as securityKeyModel from './securitykeymodel.js';
+export { SettingsChoice, RecoveryReason, RecoveryDates, RecoveryKeyView } from './recoverykey.jsx';
+export { settingsKit, glyphHex } from './settingskit.jsx';      // a machine's settings' look: glyphs, side rows, pills, sheets
 // the language lists' search (0.8.10): the login screen, the installer, Settings → Add language…
 export { LanguagePicker, LANG_SEARCH_H, LANG_PAD } from './langpicker.jsx';
 export { matchRank, filterLanguages, secondName } from './langpickermodel.js';
@@ -314,7 +318,9 @@ export { upscaleModels, upscaleSize, enhanceImage, UPSCALE_MODELS, UPSCALE_PACKA
 export { disks, useDisks, needsDiskFormats, openDiskFormats } from './disks.js';
 export { unmountedDisks, diskRelease, partMountable, partUnmountable } from './diskplaces.js';
 // safes (docs/ENCRYPTED-DISKS.md): in no release yet; without lord.safe, safesAvailable() is false and nothing shows
-export { safes, safesAvailable, safeRefusesAgent, useSafes, useKnownSafes, forgetSafe, forgetSafes, safeMoved, safesListed, useSafeRows, useSafeSpace, askSafe } from './safe.js';
+export { safes, safesAvailable, safeRefusesAgent, watchKeys, useSafes, useKnownSafes, forgetSafe, forgetSafes, safeMoved, safesListed, useSafeRows, useSafeSpace, askSafe, openSafeSettings, settingsShows, safeMoves, safeChangeable, safesGrow, safeCan, oweRecovery } from './safe.js';
+export * as safeParts from './safeparts.jsx';                  // the fields and requests a safe's sheets and its settings share
+export * as safeSettingsModel from './safesettingsmodel.js';
 export { SafeMeter, SafeSideMeter, spaceText, spaceWarning, fileSizeText } from './safespace.jsx';
 export { SafeSheets, SafePrompt, safeMenu } from './safesheets.jsx';
 export { SafeGlyph, SafeIcon, LockGlyph } from './fileglyphs.jsx';

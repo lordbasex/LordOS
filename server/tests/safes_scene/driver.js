@@ -1,6 +1,6 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh safes_scene: the screens of safes
 // (docs/ENCRYPTED-DISKS.md 4 and 5) over the stand-in: Files' sidebar and icons, New safe, its recovery key, opening with
-// a password and with a security key, something using it, the ways to open, when it closes, and Passwords → Safes with
+// a password and with a security key, something using it, its settings, a smaller copy, and Passwords → Safes with
 // the desktop's own prompt over it. Run it in es, ar and every official
 // theme, dark and light; SCENE_SIZE=1920x1080 SCENE_TIMEOUT=240. Lines start with "APP-SCENE" in the shell log.
 (function () {
@@ -131,20 +131,10 @@
     step('it says who is using it', shown(T('safes.busy.title', { name: 'Papers' })) && shown(T('safes.busy.has', { app: 'LibreOffice Writer', file: 'Contract.odt' })));
     await shot('10-in-use');
     await click(last(T('safes.busy.leave')));
-    // the row's menu, with the ways and the closing
-    if (await rowMenu('Papers', 'ways')) { await shot('11-sidebar-menu'); await click(last(T('safes.menu.ways')), 0, 1200); }
-    step('its ways are listed', shown('YubiKey 5C NFC') && shown(T('safes.ways.addKey')));
-    await shot('12-ways');
-    await click(last(T('safes.ways.addPassword')), 0, 700);
-    await typeInto(T('passwords.method.password'), 14);
-    await shot('13-ways-add-password');
-    // (a theme's own toolbar may say Back too: the sheet's is the lowest)
-    await click(ids(T('files.menu.back')).sort((a, b) => box(a)[1] - box(b)[1]).pop(), 0, 700);
-    await click(last(T('files.close')), 0, 700);
-    await rowMenu('Papers', 'closing', 'safes.menu.closing');
-    step('when it closes', shown(T('safes.closing.sleep')));
-    await shot('14-when-it-closes');
-    await click(last(T('files.close')), 0, 600);
+    // the row's menu, and its settings (safe_settings_scene goes through them)
+    if (await rowMenu('Papers', 'ways')) { await shot('11-sidebar-menu'); await click(last(T('safes.menu.settings')), 0, 1200); }
+    step('its settings are a window of their own', sdk.windows.get().some((w) => w.app === 'safe-settings') && shown(T('safes.cfg.opens')));
+    await shot('12-settings');
 
     // made smaller: from the menu of the file of a closed one
     if (!OWN_SIDE) {
@@ -152,9 +142,9 @@
       await sdk.safes.close(`${H}/Documents/Papers.safe`).catch(() => {});
       await sleep(600);
       S.set({ shrinkMs: 500 });
-      await click(row('Papers'), 2);
-      step('the menu of a closed one has it', shown(T('safes.menu.smaller')));
-      await shot('14b-menu-smaller');
+      await click(last(T('safes.cfg.file')), 0, 700);
+      step('a closed one can be made smaller', shown(T('safes.menu.smaller')));
+      await shot('14b-settings-file');
       await click(last(T('safes.menu.smaller')), 0, 1200);
       step('Make It Smaller says what it does', said(T('safes.smaller.how', { name: 'Papers' })));
       P.type(12);
@@ -167,6 +157,7 @@
       step('it is ready, and the old one stays', said(T('safes.smaller.keep', { name: 'Papers' })));
       await shot('14e-smaller-done');
       await click(last(T('files.close')), 0, 600);
+      for (const w of sdk.windows.get().filter((x) => x.app === 'safe-settings')) sdk.wm.close(w.id, true);
       // open again, for what follows
       await go('Papers');
       P.type(12);

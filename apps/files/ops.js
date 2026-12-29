@@ -1,7 +1,7 @@
 // ops.js — what the Files windows share: the file clipboard and copy jobs in progress (the SDK's, sdk/fileops.js, shared
 // with the desktop's icons), color tags and opening files with the right app.
 import { bundleFor, createStore, fs, wm, launchApp, archive, defaultOpenerId, nativeOf, openVaultFile, isVaultFile, appsOff, openersAvailable, offerActivate,
-  openProvidersFor, suggestedProviderFor, defaultProviderFor, openHintsFor, openWithFlatpak, namesSafe, safeGate, onFileMoved,
+  openProvidersFor, suggestedProviderFor, defaultProviderFor, openHintsFor, openWithFlatpak, namesSafe, safeGate, onFileMoved, safeMoves,
   fsVersion, bumpFiles as bump, fileClipboard, copyFiles, cutFiles, canPasteFiles as canPaste, freeName, fileJobState as jobState,
   fileJobsWaiting as jobsWaiting, fileJobErrors as jobErrors, fileJobBar as jobBarOf, cancelFileJob as cancelJob, transferFiles as transfer,
   transferFilesAsking as transferAsking, pastePlan, pasteFiles as paste } from '@lordos/sdk';
@@ -57,6 +57,9 @@ export function moveTags(from, to) {
   tagStore.set(() => next);
   try { fs.write(TAGS_FILE, JSON.stringify(tagsGate(next), null, 1)); } catch (e) { /* no disk */ }
 }
+
+// a safe renamed or moved from its settings keeps them too (from Files they went already, and there is nothing left to move)
+safeMoves.subscribe(() => { const m = safeMoves.get(); if (m) moveTags(m.from, m.to); });
 
 // ---- open ----
 

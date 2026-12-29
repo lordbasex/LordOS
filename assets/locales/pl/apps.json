@@ -37,5 +37,6 @@
   "terminal": "Terminal",
   "databases": "Bazy danych",
   "studio": "LordOS Studio",
-  "androidstart": "Aplikacje Android"
+  "androidstart": "Aplikacje Android",
+  "safe-settings": "Ustawienia sejfu"
 }

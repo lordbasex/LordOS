@@ -37,5 +37,6 @@
   "terminal": "終端機",
   "databases": "資料庫",
   "studio": "LordOS Studio",
-  "androidstart": "Android 應用程式"
+  "androidstart": "Android 應用程式",
+  "safe-settings": "保險箱設定"
 }

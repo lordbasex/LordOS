@@ -37,5 +37,6 @@
   "terminal": "Терминал",
   "databases": "Базы данных",
   "studio": "LordOS Studio",
-  "androidstart": "Приложения Android"
+  "androidstart": "Приложения Android",
+  "safe-settings": "Настройки сейфа"
 }

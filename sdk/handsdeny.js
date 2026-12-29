@@ -18,7 +18,7 @@ export const PERSON_ONLY_SETTINGS = Object.freeze(['network', 'sharing', 'cloud'
 // and Force Quit (QA Round 11, HF-1: it ends any of the person's apps without asking, and what was not saved is lost;
 // person-only, so an agent's input neither opens it from the crown or Start menu or its ❖⌥Esc, nor uses a window of it
 // the person opened, below `full`; the app's own button is final as well).
-export const PERSON_ONLY_APPS = Object.freeze(['store', 'passwords', 'backup', 'disks', 'imager', 'installer', 'remote-desk', 'camera', 'studio', 'recorder', 'forcequit']);
+export const PERSON_ONLY_APPS = Object.freeze(['store', 'passwords', 'backup', 'disks', 'imager', 'installer', 'remote-desk', 'camera', 'studio', 'recorder', 'forcequit', 'safe-settings']);
 
 export const settingsPageDenied = (id) => PERSON_ONLY_SETTINGS.includes(id);
 export const appDenied = (id) => PERSON_ONLY_APPS.includes(String(id || '').split('#')[0]);
@@ -56,7 +56,7 @@ export const settingsPageDeny = (id) => (settingsPageDenied(id) ? (settingsPageN
 // camera or a microphone or take a capture are refused to an agent's input as well (hands.c hands_native_guard), for
 // every other path to them (Studio's popover in the bar, a window the person left open, an app of tomorrow).
 export const CAPTURE_APPS = Object.freeze(['camera', 'studio', 'recorder']);
-export const NEVER_APPS = Object.freeze(['passwords', ...CAPTURE_APPS]);
+export const NEVER_APPS = Object.freeze(['passwords', 'safe-settings', ...CAPTURE_APPS]);
 export const appNever = (id) => NEVER_APPS.includes(String(id || '').split('#')[0]);
 // (QA round 8, A-3) the reason an agent's press of a launcher's row or tile of such an app is refused with: what open_app
 // says (the launch gate's word in sdk/hands.jsx), not the final step's own

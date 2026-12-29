@@ -84,6 +84,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [PASSWORDS-COMPAT.md](PASSWORDS-COMPAT.md) | That file with other programs: what works, with what limits and what doesn't yet; design for keys that KeePassXC sets up |
 | [PASSWORDS-VAULTS.md](PASSWORDS-VAULTS.md) | Several vaults in Passwords, each with its own keys, and a copy of one in a cloud account (in development; section 14 says what is built) |
 | [PASSWORDS-YUBIKEY-TEST.md](PASSWORDS-YUBIKEY-TEST.md) | Trying a real security key with that vault, by hand |
+| [SAFE-SETTINGS.md](SAFE-SETTINGS.md) | A safe's settings: one window for its keys and password, when it closes, its file and its copies. In development |
 | [ENCRYPTED-DISKS.md](ENCRYPTED-DISKS.md) | Safes (an encrypted file that opens as a disk): how they are built, since 0.8.10.5; and the design, not built, of encrypted drives in Disks and of encrypting the computer from the installer |
 | [SAFES-YUBIKEY-TEST.md](SAFES-YUBIKEY-TEST.md) | The procedure to try a real YubiKey on a safe, in a local virtual machine (not run yet) |
 | [PASSWORDS-BROWSER.md](PASSWORDS-BROWSER.md) | Design, not approved: Passwords in the browsers, through KeePassXC's published protocol and an extension of our own |

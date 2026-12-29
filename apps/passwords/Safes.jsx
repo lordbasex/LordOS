@@ -30,8 +30,7 @@ function SafeRow({ r, kept, onOpenItem }) {
       </View>
       {r.space ? <View style={{ paddingInlineStart: 50 }}><SafeMeter space={r.space} /></View> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingInlineStart: 40 }}>
-        <Button small plain label={t('safes.menu.ways')} onClick={() => askSafe('ways', r.path)} />
-        <Button small plain label={t('safes.menu.closing')} onClick={() => askSafe('closing', r.path)} />
+        <Button small plain label={t('safes.menu.settings')} onClick={() => askSafe('ways', r.path)} />
         {kept ? <Button small plain label={t('safes.list.kept')} onClick={() => onOpenItem(kept.id)} /> : null}
       </View>
     </View>
