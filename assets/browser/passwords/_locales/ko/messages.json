@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "LordOS 암호"
+  },
+  "description": {
+    "message": "LordOS의 암호 관리자인 암호 앱으로 웹 암호를 채우고 저장합니다. LordOS가 필요합니다."
+  },
+  "openMenu": {
+    "message": "암호 앱에서 채우기"
+  },
+  "openPasswords": {
+    "message": "암호 앱 열기"
+  },
+  "loading": {
+    "message": "암호 앱에서 찾는 중…"
+  },
+  "locked": {
+    "message": "암호 앱이 잠겨 있습니다."
+  },
+  "unlock": {
+    "message": "잠금 해제…"
+  },
+  "unlocking": {
+    "message": "LordOS의 암호 앱 창에서 보관함을 여십시오. 이 페이지는 암호나 보안 키를 절대 볼 수 없습니다."
+  },
+  "insecure": {
+    "message": "https 전용으로 저장됨"
+  },
+  "plainPage": {
+    "message": "이 페이지는 암호화되지 않았습니다. 네트워크에 있는 누구나 보내는 내용을 읽을 수 있습니다. LordOS는 이 페이지를 채우지 않습니다."
+  },
+  "foreign": {
+    "message": "이 양식은 다른 사이트의 페이지 안에 있는 $1의 양식입니다. 채우려면 브라우저 도구 막대의 LordOS 버튼을 사용하십시오."
+  },
+  "insidePage": {
+    "message": "이 페이지 안: $1"
+  },
+  "insideOther": {
+    "message": "이 양식은 $1의 것이며 다른 사이트의 페이지 안에 있습니다. 거기에 있을 것으로 예상한 경우에만 채우십시오."
+  },
+  "cancel": {
+    "message": "취소"
+  },
+  "back": {
+    "message": "뒤로"
+  },
+  "close": {
+    "message": "닫기"
+  },
+  "suggest": {
+    "message": "강한 암호 제안"
+  },
+  "suggestSub": {
+    "message": "암호 앱이 만들고 저장할지 묻습니다"
+  },
+  "suggested": {
+    "message": "이 사이트의 새 암호:"
+  },
+  "usePassword": {
+    "message": "이 암호 사용"
+  },
+  "askSave": {
+    "message": "이 계정을 저장하거나 업데이트하시겠습니까?"
+  },
+  "noUser": {
+    "message": "사용자 이름 없음"
+  },
+  "save": {
+    "message": "저장"
+  },
+  "never": {
+    "message": "여기서는 저장 안 함"
+  },
+  "notNow": {
+    "message": "나중에"
+  },
+  "noPage": {
+    "message": "이 페이지는 채울 수 없습니다."
+  },
+  "noForm": {
+    "message": "이 페이지에 보이는 로그인 양식이 없습니다."
+  },
+  "errUnavailable": {
+    "message": "LordOS가 응답하지 않습니다. 이 확장 프로그램은 LordOS 세션에서만 작동합니다."
+  },
+  "errNone": {
+    "message": "아직 보관함이 없습니다. 암호 앱을 열어 만드십시오."
+  },
+  "errOff": {
+    "message": "세 번 연속으로 거절하여 LordOS가 이 브라우저를 껐습니다. 암호 앱에서 다시 켤 수 있습니다."
+  },
+  "errDenied": {
+    "message": "LordOS가 이 페이지에서는 허용하지 않았습니다."
+  },
+  "errBusy": {
+    "message": "암호 앱이 사용 중입니다. 다시 시도하십시오."
+  },
+  "errMoved": {
+    "message": "채우는 동안 양식이 바뀌어 아무것도 입력하지 않았습니다."
+  },
+  "errCancelled": {
+    "message": "LordOS에서 취소되었습니다."
+  },
+  "errNoForm": {
+    "message": "이 페이지에는 채울 항목이 없습니다."
+  },
+  "confirmFill": {
+    "message": "$1에서 이 로그인 정보를 채우시겠습니까?"
+  },
+  "fill": {
+    "message": "채우기"
+  },
+  "confirmOutside": {
+    "message": "완료하려면 브라우저 도구 막대의 LordOS 버튼을 누르십시오."
+  },
+  "sendsTo": {
+    "message": "이 양식은 암호를 다음 주소로 보내게 됩니다: $1. LordOS는 이 양식을 채우지 않습니다."
+  },
+  "sendsUnknown": {
+    "message": "이 양식이 암호를 어디로 보내는지 알 수 없습니다. LordOS는 이 양식을 채우지 않습니다."
+  },
+  "saveMore": {
+    "message": "저장…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "다른 계정…"
+  },
+  "lookIn": {
+    "message": "암호 앱에서 찾기…"
+  },
+  "lordosAsks": {
+    "message": "LordOS 창에서 선택합니다."
+  },
+  "notTold": {
+    "message": "직접 허락하기 전에는 여기에 계정이 있는지 이 브라우저에 알리지 않습니다."
+  },
+  "fillCode": {
+    "message": "2FA 코드 채우기"
+  },
+  "lock": {
+    "message": "잠그기"
+  },
+  "answerThere": {
+    "message": "LordOS 창에서 응답하십시오."
+  },
+  "chooseThere": {
+    "message": "어떻게 할지 LordOS가 묻습니다."
+  },
+  "pairFirst": {
+    "message": "이 브라우저는 아직 연결되지 않았습니다. LordOS가 표시하는 코드로 한 번만 연결하면 됩니다."
+  },
+  "pairButton": {
+    "message": "이 브라우저 연결…"
+  },
+  "goOn": {
+    "message": "계속…"
+  },
+  "copyUser": {
+    "message": "사용자 이름 복사"
+  },
+  "copyPassword": {
+    "message": "암호 복사"
+  },
+  "seeCode": {
+    "message": "코드 보기"
+  },
+  "copied": {
+    "message": "복사되었습니다."
+  },
+  "copy": {
+    "message": "복사"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "짧은 시간에 요청이 너무 많았습니다. 몇 분 후에 다시 시도하십시오."
+  },
+  "pairTitle": {
+    "message": "이 브라우저를 LordOS에 연결"
+  },
+  "pairBody": {
+    "message": "LordOS가 자체 창에 여섯 자리 숫자 코드를 표시합니다. 그 코드를 여기에 입력하십시오."
+  },
+  "pairType": {
+    "message": "LordOS 창에 표시된 여섯 자리 숫자 코드를 입력하십시오."
+  },
+  "pairCode": {
+    "message": "여섯 자리 숫자 코드"
+  },
+  "pairWrong": {
+    "message": "코드가 맞지 않습니다. LordOS 창에서 다시 확인하십시오."
+  },
+  "pairOver": {
+    "message": "그 코드는 더 이상 유효하지 않습니다. 새 코드를 요청하십시오."
+  },
+  "pairDone": {
+    "message": "완료되었습니다. LordOS가 사이트마다 처음 한 번 묻습니다. 이 탭은 닫아도 됩니다."
+  },
+  "pairOnce": {
+    "message": "브라우저 프로필마다 한 번만 하면 됩니다."
+  }
+}

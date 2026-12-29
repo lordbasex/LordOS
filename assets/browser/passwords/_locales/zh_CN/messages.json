@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "LordOS 密码"
+  },
+  "description": {
+    "message": "使用 LordOS 的密码管理器“密码”填充并保存你的网页密码。需要 LordOS。"
+  },
+  "openMenu": {
+    "message": "从“密码”填充"
+  },
+  "openPasswords": {
+    "message": "打开“密码”"
+  },
+  "loading": {
+    "message": "正在“密码”中查找…"
+  },
+  "locked": {
+    "message": "“密码”已锁定。"
+  },
+  "unlock": {
+    "message": "解锁…"
+  },
+  "unlocking": {
+    "message": "请在 LordOS 的“密码”窗口中打开保险库。此页面绝不会看到你的密码或安全密钥。"
+  },
+  "insecure": {
+    "message": "仅为 https 保存"
+  },
+  "plainPage": {
+    "message": "此页面未加密：网络上的任何人都能读取你发送的内容。LordOS 不会填充它。"
+  },
+  "foreign": {
+    "message": "此表单来自 $1，嵌在另一个网站的页面中。要填充它，请使用浏览器工具栏中的 LordOS 按钮。"
+  },
+  "insidePage": {
+    "message": "此页面内：$1"
+  },
+  "insideOther": {
+    "message": "此表单属于 $1，嵌在另一个网站的页面中。只有在你预期它会出现在那里时才填充。"
+  },
+  "cancel": {
+    "message": "取消"
+  },
+  "back": {
+    "message": "返回"
+  },
+  "close": {
+    "message": "关闭"
+  },
+  "suggest": {
+    "message": "建议一个强密码"
+  },
+  "suggestSub": {
+    "message": "由“密码”生成，并询问是否保存"
+  },
+  "suggested": {
+    "message": "此网站的新密码："
+  },
+  "usePassword": {
+    "message": "使用此密码"
+  },
+  "askSave": {
+    "message": "保存或更新此账户？"
+  },
+  "noUser": {
+    "message": "无用户名"
+  },
+  "save": {
+    "message": "保存"
+  },
+  "never": {
+    "message": "在此永不保存"
+  },
+  "notNow": {
+    "message": "以后再说"
+  },
+  "noPage": {
+    "message": "无法填充此页面。"
+  },
+  "noForm": {
+    "message": "此页面上没有可见的登录表单。"
+  },
+  "errUnavailable": {
+    "message": "LordOS 没有响应。此扩展只能在 LordOS 会话中使用。"
+  },
+  "errNone": {
+    "message": "你还没有保险库。请打开“密码”来创建。"
+  },
+  "errOff": {
+    "message": "你连续三次拒绝后，LordOS 已关闭此浏览器。你可以在“密码”中重新开启。"
+  },
+  "errDenied": {
+    "message": "LordOS 不允许在此页面上执行此操作。"
+  },
+  "errBusy": {
+    "message": "“密码”正忙。请重试。"
+  },
+  "errMoved": {
+    "message": "表单在填充过程中发生了变化，因此没有输入任何内容。"
+  },
+  "errCancelled": {
+    "message": "已在 LordOS 中取消。"
+  },
+  "errNoForm": {
+    "message": "此页面上没有可填充的内容。"
+  },
+  "confirmFill": {
+    "message": "在 $1 上填充此登录信息？"
+  },
+  "fill": {
+    "message": "填充"
+  },
+  "confirmOutside": {
+    "message": "要完成操作，请按浏览器工具栏中的 LordOS 按钮。"
+  },
+  "sendsTo": {
+    "message": "此表单会将你的密码发送到：$1。LordOS 不会填充它。"
+  },
+  "sendsUnknown": {
+    "message": "无法确定此表单会将你的密码发送到哪里。LordOS 不会填充它。"
+  },
+  "saveMore": {
+    "message": "保存…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "其他账户…"
+  },
+  "lookIn": {
+    "message": "在“密码”中查找…"
+  },
+  "lordosAsks": {
+    "message": "请在 LordOS 窗口中选择。"
+  },
+  "notTold": {
+    "message": "在你表明之前，此浏览器不会得知你在这里是否有账户。"
+  },
+  "fillCode": {
+    "message": "填充两步验证码"
+  },
+  "lock": {
+    "message": "锁定"
+  },
+  "answerThere": {
+    "message": "请在 LordOS 窗口中回答。"
+  },
+  "chooseThere": {
+    "message": "LordOS 会询问如何处理它。"
+  },
+  "pairFirst": {
+    "message": "此浏览器尚未配对。只需使用 LordOS 显示的代码配对一次。"
+  },
+  "pairButton": {
+    "message": "配对此浏览器…"
+  },
+  "goOn": {
+    "message": "继续…"
+  },
+  "copyUser": {
+    "message": "复制用户名"
+  },
+  "copyPassword": {
+    "message": "复制密码"
+  },
+  "seeCode": {
+    "message": "查看验证码"
+  },
+  "copied": {
+    "message": "已复制。"
+  },
+  "copy": {
+    "message": "复制"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "短时间内请求过多。请过几分钟再试。"
+  },
+  "pairTitle": {
+    "message": "将此浏览器与 LordOS 配对"
+  },
+  "pairBody": {
+    "message": "LordOS 会在自己的窗口中显示一个六位数字代码。请在此输入。"
+  },
+  "pairType": {
+    "message": "输入 LordOS 窗口中显示的六位数字代码。"
+  },
+  "pairCode": {
+    "message": "六位数字代码"
+  },
+  "pairWrong": {
+    "message": "代码不正确。请在 LordOS 窗口中再看一遍。"
+  },
+  "pairOver": {
+    "message": "该代码已失效。请重新获取一个。"
+  },
+  "pairDone": {
+    "message": "完成。LordOS 会在每个网站首次使用时询问你。你可以关闭此标签页。"
+  },
+  "pairOnce": {
+    "message": "浏览器的每个配置文件只需配对一次。"
+  }
+}

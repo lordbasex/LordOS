@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "Kata Sandi LordOS"
+  },
+  "description": {
+    "message": "Mengisi dan menyimpan kata sandi web Anda dengan Kata Sandi, pengelola kata sandi LordOS. Memerlukan LordOS."
+  },
+  "openMenu": {
+    "message": "Isi dari Kata Sandi"
+  },
+  "openPasswords": {
+    "message": "Buka Kata Sandi"
+  },
+  "loading": {
+    "message": "Mencari di Kata Sandi…"
+  },
+  "locked": {
+    "message": "Kata Sandi terkunci."
+  },
+  "unlock": {
+    "message": "Buka Kunci…"
+  },
+  "unlocking": {
+    "message": "Buka brankas di jendela Kata Sandi LordOS. Halaman ini tidak pernah melihat kata sandi atau kunci keamanan Anda."
+  },
+  "insecure": {
+    "message": "Disimpan hanya untuk https"
+  },
+  "plainPage": {
+    "message": "Halaman ini tidak dienkripsi: siapa pun di jaringan dapat membaca yang Anda kirim. LordOS tidak mengisinya."
+  },
+  "foreign": {
+    "message": "Formulir ini berasal dari $1, di dalam halaman situs lain. Untuk mengisinya, gunakan tombol LordOS di bilah alat peramban."
+  },
+  "insidePage": {
+    "message": "Di dalam halaman ini: $1"
+  },
+  "insideOther": {
+    "message": "Formulir ini milik $1, di dalam halaman situs lain. Isi hanya jika Anda memang mengharapkannya ada di sana."
+  },
+  "cancel": {
+    "message": "Batal"
+  },
+  "back": {
+    "message": "Kembali"
+  },
+  "close": {
+    "message": "Tutup"
+  },
+  "suggest": {
+    "message": "Sarankan kata sandi yang kuat"
+  },
+  "suggestSub": {
+    "message": "Kata Sandi membuatnya dan menawarkan untuk menyimpannya"
+  },
+  "suggested": {
+    "message": "Kata sandi baru untuk situs ini:"
+  },
+  "usePassword": {
+    "message": "Pakai Kata Sandi Ini"
+  },
+  "askSave": {
+    "message": "Simpan atau perbarui akun ini?"
+  },
+  "noUser": {
+    "message": "Tanpa nama pengguna"
+  },
+  "save": {
+    "message": "Simpan"
+  },
+  "never": {
+    "message": "Jangan Pernah di Sini"
+  },
+  "notNow": {
+    "message": "Jangan Sekarang"
+  },
+  "noPage": {
+    "message": "Halaman ini tidak dapat diisi."
+  },
+  "noForm": {
+    "message": "Tidak ada formulir masuk yang terlihat di halaman ini."
+  },
+  "errUnavailable": {
+    "message": "LordOS tidak merespons. Ekstensi ini hanya berfungsi dalam sesi LordOS."
+  },
+  "errNone": {
+    "message": "Anda belum punya brankas. Buka Kata Sandi untuk membuatnya."
+  },
+  "errOff": {
+    "message": "LordOS mematikan peramban ini setelah Anda menolak tiga kali berturut-turut. Anda dapat menyalakannya lagi di Kata Sandi."
+  },
+  "errDenied": {
+    "message": "LordOS tidak mengizinkannya untuk halaman ini."
+  },
+  "errBusy": {
+    "message": "Kata Sandi sedang sibuk. Coba lagi."
+  },
+  "errMoved": {
+    "message": "Formulir berubah saat sedang diisi, jadi tidak ada yang diketik."
+  },
+  "errCancelled": {
+    "message": "Dibatalkan di LordOS."
+  },
+  "errNoForm": {
+    "message": "Tidak ada yang dapat diisi di halaman ini."
+  },
+  "confirmFill": {
+    "message": "Isi info masuk ini di $1?"
+  },
+  "fill": {
+    "message": "Isi"
+  },
+  "confirmOutside": {
+    "message": "Untuk menyelesaikan, tekan tombol LordOS di bilah alat peramban."
+  },
+  "sendsTo": {
+    "message": "Formulir ini akan mengirim kata sandi Anda ke: $1. LordOS tidak mengisinya."
+  },
+  "sendsUnknown": {
+    "message": "Tidak dapat diketahui ke mana formulir ini mengirim kata sandi Anda. LordOS tidak mengisinya."
+  },
+  "saveMore": {
+    "message": "Simpan…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "Akun lain…"
+  },
+  "lookIn": {
+    "message": "Cari di Kata Sandi…"
+  },
+  "lordosAsks": {
+    "message": "Anda memilihnya di jendela LordOS."
+  },
+  "notTold": {
+    "message": "Peramban ini tidak diberi tahu apakah Anda punya akun di sini sampai Anda mengizinkannya."
+  },
+  "fillCode": {
+    "message": "Isi kode 2FA"
+  },
+  "lock": {
+    "message": "Kunci"
+  },
+  "answerThere": {
+    "message": "Jawab di jendela LordOS."
+  },
+  "chooseThere": {
+    "message": "LordOS menanyakan apa yang harus dilakukan dengannya."
+  },
+  "pairFirst": {
+    "message": "Peramban ini belum ditautkan. Ini dilakukan sekali saja, dengan kode yang ditampilkan LordOS."
+  },
+  "pairButton": {
+    "message": "Tautkan Peramban Ini…"
+  },
+  "goOn": {
+    "message": "Lanjutkan…"
+  },
+  "copyUser": {
+    "message": "Salin Nama Pengguna"
+  },
+  "copyPassword": {
+    "message": "Salin Kata Sandi"
+  },
+  "seeCode": {
+    "message": "Lihat Kode"
+  },
+  "copied": {
+    "message": "Disalin."
+  },
+  "copy": {
+    "message": "Salin"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "Terlalu banyak permintaan dalam waktu singkat. Coba lagi dalam beberapa menit."
+  },
+  "pairTitle": {
+    "message": "Tautkan peramban ini dengan LordOS"
+  },
+  "pairBody": {
+    "message": "LordOS akan menampilkan kode enam angka di jendelanya sendiri. Tulis kode itu di sini."
+  },
+  "pairType": {
+    "message": "Tulis kode enam angka yang ditampilkan di jendela LordOS."
+  },
+  "pairCode": {
+    "message": "Kode enam angka"
+  },
+  "pairWrong": {
+    "message": "Kodenya bukan itu. Lihat lagi di jendela LordOS."
+  },
+  "pairOver": {
+    "message": "Kode itu sudah tidak berlaku. Minta kode lain."
+  },
+  "pairDone": {
+    "message": "Selesai. LordOS akan bertanya saat pertama kali di setiap situs. Anda dapat menutup tab ini."
+  },
+  "pairOnce": {
+    "message": "Ini dilakukan sekali di setiap profil peramban."
+  }
+}

@@ -79,6 +79,10 @@ the vault key and never parses the vault. The UI gets just what it shows:
 - TOTP secrets never leave `lord-vault`: the UI receives the 6–8 digit code and the seconds left;
 - the Wi-Fi QR is built from the item inside `lord-vault`; the UI receives a bitmap.
 
+**Browsers** (in development; `PASSWORDS-BROWSER.md`): a browser linked by the person asks through `lord-pwproxy` and a socket of `lord-server`,
+which draws the questions; `lord-vault` (`webfill.c`, `webmatch.c`) matches the address and gives that one login. It has no way to list the
+vault.
+
 ### The UI runs in its own sandboxed process (app mode)
 
 The Passwords window is not drawn by the session's JavaScript context: it is its own process,

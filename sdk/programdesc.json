@@ -267,6 +267,7 @@
     "lord-media": "LordOS's media helper, in a sandbox: decodes music, video and pictures for the apps.",
     "lord-doc": "LordOS's document helper, in a sandbox: reads PDFs, archives and office documents for the apps.",
     "lord-vault": "LordOS's Passwords helper: keeps the password vault encrypted.",
+    "lord-pwproxy": "LordOS's link between a browser and Passwords: the browser starts it to ask for the login of a page, and it ends with the answer. It keeps nothing.",
     "lord-maild": "LordOS's Mail helper, in a sandbox: talks to the mail servers.",
     "lord-oauthcb": "LordOS's Mail sign-in helper, in a sandbox: takes the browser's answer to a Microsoft sign-in, on this computer only, for at most 5 minutes.",
     "lord-mailimport": "LordOS's Mail importer, in a sandbox: reads the mbox, .eml and Outlook .pst files you import into Mail, with no network.",

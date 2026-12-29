@@ -61,6 +61,18 @@ Los archivos nuevos son KDBX 4.1 con AES-256 y Argon2id. En nuestras pruebas la 
 
 Las claves privadas de Correo quedan en una bóveda chica propia de LordOS, así que no están en el `.kdbx`: si te llevás solo ese archivo a otra computadora, exportá esas claves aparte.
 
+## En tu navegador (en desarrollo)
+
+Una extensión propia de LordOS completa, guarda y actualiza tus cuentas en Chromium y Firefox. No está publicada, y todavía no se instala nada en tus navegadores. La idea es que el navegador nunca tenga tu bóveda:
+
+- vinculás cada navegador una vez, con seis dígitos que muestra LordOS;
+- la primera vez por cada cuenta en cada sitio, y de nuevo cuando la bóveda se bloquea, LordOS te pregunta en una ventana propia que ninguna página puede tapar;
+- el navegador recibe esa única cuenta. Ni la lista, ni la bóveda, y antes de tu sí, ni siquiera si tenés una cuenta ahí;
+- un sitio hecho para parecerse al tuyo no recibe nada, y solo se completan páginas https;
+- la bóveda se abre donde siempre, con tu contraseña o tu llave de seguridad. El navegador no ve ninguna de las dos.
+
+Un programa que corre con tu usuario y lee los archivos de tu navegador todavía puede pedir como si fuera ese navegador. "Preguntar en cada uso" te muestra una pregunta cada vez.
+
 ## El llavero del sistema
 
 - **Se abre al ingresar.** `lord-sessiond` verifica tu contraseña de ingreso, se la pasa una sola vez a `lord-vault` para abrir el llavero de la sesión y borra su copia.

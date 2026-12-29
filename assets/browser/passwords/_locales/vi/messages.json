@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "Mật khẩu LordOS"
+  },
+  "description": {
+    "message": "Điền và lưu mật khẩu web của bạn bằng Mật khẩu, trình quản lý mật khẩu của LordOS. Cần có LordOS."
+  },
+  "openMenu": {
+    "message": "Điền từ Mật khẩu"
+  },
+  "openPasswords": {
+    "message": "Mở Mật khẩu"
+  },
+  "loading": {
+    "message": "Đang tìm trong Mật khẩu…"
+  },
+  "locked": {
+    "message": "Mật khẩu đang bị khóa."
+  },
+  "unlock": {
+    "message": "Mở khóa…"
+  },
+  "unlocking": {
+    "message": "Mở kho trong cửa sổ Mật khẩu của LordOS. Trang này không bao giờ thấy mật khẩu hay khóa bảo mật của bạn."
+  },
+  "insecure": {
+    "message": "Chỉ được lưu cho https"
+  },
+  "plainPage": {
+    "message": "Trang này không được mã hóa: bất kỳ ai trên mạng cũng có thể đọc những gì bạn gửi. LordOS không điền trang này."
+  },
+  "foreign": {
+    "message": "Biểu mẫu này là của $1, nằm trong trang của một trang web khác. Để điền, hãy dùng nút LordOS trên thanh công cụ của trình duyệt."
+  },
+  "insidePage": {
+    "message": "Bên trong trang này: $1"
+  },
+  "insideOther": {
+    "message": "Biểu mẫu thuộc về $1, nằm trong trang của một trang web khác. Chỉ điền nếu bạn biết trước nó sẽ có ở đó."
+  },
+  "cancel": {
+    "message": "Hủy"
+  },
+  "back": {
+    "message": "Quay lại"
+  },
+  "close": {
+    "message": "Đóng"
+  },
+  "suggest": {
+    "message": "Đề xuất mật khẩu mạnh"
+  },
+  "suggestSub": {
+    "message": "Mật khẩu tạo ra và đề nghị lưu lại"
+  },
+  "suggested": {
+    "message": "Mật khẩu mới cho trang web này:"
+  },
+  "usePassword": {
+    "message": "Dùng mật khẩu này"
+  },
+  "askSave": {
+    "message": "Lưu hoặc cập nhật tài khoản này?"
+  },
+  "noUser": {
+    "message": "Không có tên người dùng"
+  },
+  "save": {
+    "message": "Lưu"
+  },
+  "never": {
+    "message": "Không bao giờ ở đây"
+  },
+  "notNow": {
+    "message": "Để sau"
+  },
+  "noPage": {
+    "message": "Không thể điền trang này."
+  },
+  "noForm": {
+    "message": "Không thấy biểu mẫu đăng nhập nào trên trang này."
+  },
+  "errUnavailable": {
+    "message": "LordOS không phản hồi. Tiện ích này chỉ hoạt động trong phiên LordOS."
+  },
+  "errNone": {
+    "message": "Bạn chưa có kho. Mở Mật khẩu để tạo kho."
+  },
+  "errOff": {
+    "message": "LordOS đã tắt trình duyệt này sau khi bạn từ chối ba lần liên tiếp. Bạn có thể bật lại trong Mật khẩu."
+  },
+  "errDenied": {
+    "message": "LordOS không cho phép việc này đối với trang này."
+  },
+  "errBusy": {
+    "message": "Mật khẩu đang bận. Hãy thử lại."
+  },
+  "errMoved": {
+    "message": "Biểu mẫu đã thay đổi trong lúc đang điền, nên không có gì được nhập."
+  },
+  "errCancelled": {
+    "message": "Đã hủy trong LordOS."
+  },
+  "errNoForm": {
+    "message": "Không có gì để điền trên trang này."
+  },
+  "confirmFill": {
+    "message": "Điền thông tin đăng nhập này trên $1?"
+  },
+  "fill": {
+    "message": "Điền"
+  },
+  "confirmOutside": {
+    "message": "Để hoàn tất, hãy nhấn nút LordOS trên thanh công cụ của trình duyệt."
+  },
+  "sendsTo": {
+    "message": "Biểu mẫu này sẽ gửi mật khẩu của bạn đến: $1. LordOS không điền biểu mẫu này."
+  },
+  "sendsUnknown": {
+    "message": "Không thể biết biểu mẫu này gửi mật khẩu của bạn đi đâu. LordOS không điền biểu mẫu này."
+  },
+  "saveMore": {
+    "message": "Lưu…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "Tài khoản khác…"
+  },
+  "lookIn": {
+    "message": "Tìm trong Mật khẩu…"
+  },
+  "lordosAsks": {
+    "message": "Bạn chọn tài khoản trong cửa sổ của LordOS."
+  },
+  "notTold": {
+    "message": "Trình duyệt này không được cho biết bạn có tài khoản ở đây hay không cho đến khi chính bạn cho biết."
+  },
+  "fillCode": {
+    "message": "Điền mã 2FA"
+  },
+  "lock": {
+    "message": "Khóa"
+  },
+  "answerThere": {
+    "message": "Trả lời trong cửa sổ của LordOS."
+  },
+  "chooseThere": {
+    "message": "LordOS sẽ hỏi cần làm gì với nó."
+  },
+  "pairFirst": {
+    "message": "Trình duyệt này chưa được liên kết. Chỉ cần làm một lần, bằng mã do LordOS hiển thị."
+  },
+  "pairButton": {
+    "message": "Liên kết trình duyệt này…"
+  },
+  "goOn": {
+    "message": "Tiếp tục…"
+  },
+  "copyUser": {
+    "message": "Sao chép tên người dùng"
+  },
+  "copyPassword": {
+    "message": "Sao chép mật khẩu"
+  },
+  "seeCode": {
+    "message": "Xem mã"
+  },
+  "copied": {
+    "message": "Đã sao chép."
+  },
+  "copy": {
+    "message": "Sao chép"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "Quá nhiều yêu cầu trong thời gian ngắn. Hãy thử lại sau vài phút."
+  },
+  "pairTitle": {
+    "message": "Liên kết trình duyệt này với LordOS"
+  },
+  "pairBody": {
+    "message": "LordOS sẽ hiển thị mã gồm sáu chữ số trong cửa sổ riêng của nó. Hãy nhập mã vào đây."
+  },
+  "pairType": {
+    "message": "Nhập mã gồm sáu chữ số mà cửa sổ của LordOS hiển thị."
+  },
+  "pairCode": {
+    "message": "Mã gồm sáu chữ số"
+  },
+  "pairWrong": {
+    "message": "Mã đó không đúng. Hãy xem lại trong cửa sổ của LordOS."
+  },
+  "pairOver": {
+    "message": "Mã đó không còn hiệu lực. Hãy yêu cầu mã khác."
+  },
+  "pairDone": {
+    "message": "Xong. LordOS sẽ hỏi bạn vào lần đầu trên mỗi trang web. Bạn có thể đóng tab này."
+  },
+  "pairOnce": {
+    "message": "Chỉ cần làm một lần trong mỗi hồ sơ của trình duyệt."
+  }
+}

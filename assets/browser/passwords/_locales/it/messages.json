@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "Password di LordOS"
+  },
+  "description": {
+    "message": "Compila e salva le tue password del web con Password, il gestore di password di LordOS. Richiede LordOS."
+  },
+  "openMenu": {
+    "message": "Compila da Password"
+  },
+  "openPasswords": {
+    "message": "Apri Password"
+  },
+  "loading": {
+    "message": "Ricerca in Password…"
+  },
+  "locked": {
+    "message": "L’app Password è bloccata."
+  },
+  "unlock": {
+    "message": "Sblocca…"
+  },
+  "unlocking": {
+    "message": "Apri la cassaforte nella finestra di Password di LordOS. Questa pagina non vede mai la tua password né la tua chiave di sicurezza."
+  },
+  "insecure": {
+    "message": "Salvato solo per https"
+  },
+  "plainPage": {
+    "message": "Questa pagina non è cifrata: chiunque sulla rete può leggere ciò che invii. LordOS non la compila."
+  },
+  "foreign": {
+    "message": "Questo modulo proviene da $1, all’interno della pagina di un altro sito. Per compilarlo, usa il pulsante LordOS nella barra degli strumenti del browser."
+  },
+  "insidePage": {
+    "message": "All’interno di questa pagina: $1"
+  },
+  "insideOther": {
+    "message": "Il modulo appartiene a $1, all’interno della pagina di un altro sito. Compilalo solo se ti aspettavi di trovarlo lì."
+  },
+  "cancel": {
+    "message": "Annulla"
+  },
+  "back": {
+    "message": "Indietro"
+  },
+  "close": {
+    "message": "Chiudi"
+  },
+  "suggest": {
+    "message": "Suggerisci una password sicura"
+  },
+  "suggestSub": {
+    "message": "L’app Password la crea e propone di conservarla"
+  },
+  "suggested": {
+    "message": "Una nuova password per questo sito:"
+  },
+  "usePassword": {
+    "message": "Usa questa password"
+  },
+  "askSave": {
+    "message": "Salvare o aggiornare questo account?"
+  },
+  "noUser": {
+    "message": "Nessun nome utente"
+  },
+  "save": {
+    "message": "Salva"
+  },
+  "never": {
+    "message": "Mai qui"
+  },
+  "notNow": {
+    "message": "Non ora"
+  },
+  "noPage": {
+    "message": "Questa pagina non può essere compilata."
+  },
+  "noForm": {
+    "message": "In questa pagina non c’è alcun modulo di accesso visibile."
+  },
+  "errUnavailable": {
+    "message": "LordOS non risponde. Questa estensione funziona solo in una sessione di LordOS."
+  },
+  "errNone": {
+    "message": "Non hai ancora una cassaforte. Apri Password per crearla."
+  },
+  "errOff": {
+    "message": "LordOS ha disattivato questo browser perché hai detto di no tre volte di seguito. Puoi riattivarlo in Password."
+  },
+  "errDenied": {
+    "message": "LordOS non l’ha consentito per questa pagina."
+  },
+  "errBusy": {
+    "message": "L’app Password è occupata. Riprova."
+  },
+  "errMoved": {
+    "message": "Il modulo è cambiato durante la compilazione, quindi non è stato scritto nulla."
+  },
+  "errCancelled": {
+    "message": "Annullato in LordOS."
+  },
+  "errNoForm": {
+    "message": "Non c’è nulla da compilare in questa pagina."
+  },
+  "confirmFill": {
+    "message": "Compilare queste credenziali su $1?"
+  },
+  "fill": {
+    "message": "Compila"
+  },
+  "confirmOutside": {
+    "message": "Per finire, premi il pulsante LordOS nella barra degli strumenti del browser."
+  },
+  "sendsTo": {
+    "message": "Questo modulo invierebbe la tua password a: $1. LordOS non lo compila."
+  },
+  "sendsUnknown": {
+    "message": "Non è possibile sapere dove questo modulo invia la tua password. LordOS non lo compila."
+  },
+  "saveMore": {
+    "message": "Salva…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "Altro account…"
+  },
+  "lookIn": {
+    "message": "Cerca in Password…"
+  },
+  "lordosAsks": {
+    "message": "Lo scegli nella finestra di LordOS."
+  },
+  "notTold": {
+    "message": "Questo browser non sa se hai un account qui finché non sei tu a dirglielo."
+  },
+  "fillCode": {
+    "message": "Compila il codice 2FA"
+  },
+  "lock": {
+    "message": "Blocca"
+  },
+  "answerThere": {
+    "message": "Rispondi nella finestra di LordOS."
+  },
+  "chooseThere": {
+    "message": "LordOS ti chiede che cosa farne."
+  },
+  "pairFirst": {
+    "message": "Questo browser non è ancora collegato. Si fa una volta sola, con un codice mostrato da LordOS."
+  },
+  "pairButton": {
+    "message": "Collega questo browser…"
+  },
+  "goOn": {
+    "message": "Continua…"
+  },
+  "copyUser": {
+    "message": "Copia nome utente"
+  },
+  "copyPassword": {
+    "message": "Copia password"
+  },
+  "seeCode": {
+    "message": "Vedi codice"
+  },
+  "copied": {
+    "message": "Copiato."
+  },
+  "copy": {
+    "message": "Copia"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "Troppe richieste in poco tempo. Riprova tra qualche minuto."
+  },
+  "pairTitle": {
+    "message": "Collega questo browser a LordOS"
+  },
+  "pairBody": {
+    "message": "LordOS mostrerà un codice di sei cifre nella propria finestra. Scrivilo qui."
+  },
+  "pairType": {
+    "message": "Scrivi il codice di sei cifre mostrato nella finestra di LordOS."
+  },
+  "pairCode": {
+    "message": "Codice di sei cifre"
+  },
+  "pairWrong": {
+    "message": "Il codice non è quello. Guardalo di nuovo nella finestra di LordOS."
+  },
+  "pairOver": {
+    "message": "Quel codice non è più valido. Chiedine un altro."
+  },
+  "pairDone": {
+    "message": "Fatto. LordOS te lo chiederà la prima volta su ogni sito. Puoi chiudere questa scheda."
+  },
+  "pairOnce": {
+    "message": "Si fa una volta sola in ogni profilo del browser."
+  }
+}

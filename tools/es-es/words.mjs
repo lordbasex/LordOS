@@ -5,6 +5,7 @@
 // written accent ("volvé" → "vuelve", "apagala" → "apágala"). RIOPLATENSE: words Spain says differently.
 // STANDARD: words that end like a vos form but are the same in Spain (está, más, futures, nationalities…).
 export const VOSEO = {
+  'vinculás': 'vinculas', 'mandás': 'mandas', 'completalo': 'complétalo',
   'elegí': 'elige', 'podés': 'puedes', 'escribí': 'escribe', 'probá': 'prueba', 'volvé': 'vuelve', 'usá': 'usa',
   'revisá': 'revisa', 'agregá': 'añade', 'arrastrá': 'arrastra', 'hacé': 'haz', 'escribís': 'escribes', 'ejecutá': 'ejecuta',
   'soltá': 'suelta', 'usás': 'usas', 'abrí': 'abre', 'instalá': 'instala', 'iniciá': 'inicia', 'guardá': 'guarda',

@@ -1,5 +1,6 @@
 // browser.mjs — the extension in a real Chromium and a real Firefox, headless, against the fixture pages and the stand-in
-// for LordOS. For a test VM only (it makes its own home folder and profile; never a person's):
+// for LordOS, already linked (the real connector and linking: tools/vm/e2e/passwords-browser). For a test VM only (it makes
+// its own home folder and profile; never a person's):
 //
 //   node --experimental-websocket tests/pwext/browser.mjs chromium|firefox [folder for pictures] [language] [dark]
 //
@@ -12,12 +13,16 @@ import http from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { DEMO } from './standin.mjs';
+import { DEMO, KEY, idOf } from './standin.mjs';
 
 const [which = 'chromium', out = '', lang = 'en', dark = ''] = process.argv.slice(2);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const EXT = path.resolve(HERE, '../../../assets/browser/passwords');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'pwext-'));
+// the extension as it is, but for where it keeps its key: here it has the stand-in's from the start
+const EXT = path.join(TMP, 'ext');
+fs.cpSync(path.resolve(HERE, '../../../assets/browser/passwords'), EXT, { recursive: true });
+fs.writeFileSync(path.join(EXT, 'key.js'), `export const getKey = async () => '${KEY}';\nexport const setKey = async () => {};\n`);
+if (out) fs.mkdirSync(out, { recursive: true });
 const STATE = path.join(TMP, 'state.json');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let n = 0, bad = 0;
@@ -49,8 +54,13 @@ const tls = https.createServer({ key: fs.readFileSync(`${TMP}/k.pem`), cert: fs.
 const plain = http.createServer(serve).listen(8080, '127.0.0.1');
 
 // ---- the stand-in, registered as a native messaging host of this home folder ----
-const setState = (s) => fs.writeFileSync(STATE, JSON.stringify({ logins: structuredClone(DEMO), ...s }));
-const getState = () => JSON.parse(fs.readFileSync(STATE, 'utf8'));
+// One login already allowed on www.example.com. person: what they answer in LordOS's own questions
+const WWW = 'https://www.example.com', E1 = idOf('e1'), E2 = idOf('e2'), E3 = idOf('e3');
+const setState = (s) => fs.writeFileSync(STATE, JSON.stringify({ logins: structuredClone(DEMO), allowed: [[WWW, E1]], person: { pick: null, save: null }, ...s }));
+// (read again if the stand-in is writing it right now)
+const getState = () => { for (let i = 0; ; i++) try { return JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch (e) { if (i > 200) throw e; } };
+const person = (p) => fs.writeFileSync(STATE, JSON.stringify({ ...getState(), person: p }));
+const fills = () => (getState().log || []).filter((x) => x === 'fill').length;
 setState({});
 const extId = [...createHash('sha256').update(EXT).digest('hex').slice(0, 32)].map((c) => 'abcdefghijklmnop'[parseInt(c, 16)]).join('');
 const wrapper = path.join(TMP, 'standin.sh');
@@ -207,12 +217,14 @@ async function firefox() {
 }
 
 // ---- what is tried ----
-const WWW = 'https://www.example.com';
 let b;
 async function run() {
   b = which === 'firefox' ? await firefox() : await chromium();
+  // a press may start questions to LordOS (a process each): go on when they are over
+  const settle = async () => { for (let k = -1; k !== (getState().log || []).length;) { k = (getState().log || []).length; await sleep(600); } };
+  for (const what of ['key', 'click']) { const plain = b[what].bind(b); b[what] = async (...a) => { await plain(...a); if (what === 'click' || a[0] === 'Enter') await settle(); }; }
   const pic = async (name) => { if (out) { await sleep(150); await b.shot(path.join(out, `${name}-${b.name}${dark ? '-oscuro' : ''}.png`)); } };
-  const val = (id) => b.ev(`document.getElementById('${id}').value`);
+  const val = (id) => b.ev(`document.getElementById('${id}')?.value ?? ''`);    // (Enter with nothing to pick sends the form)
   const focus = async (id) => {
     const r = await b.ev(`(() => { const r = document.getElementById('${id}').getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]; })()`);
     await b.click(...r); await sleep(300);
@@ -221,7 +233,16 @@ async function run() {
   const LAYERS = `[...Document.prototype.querySelectorAll.call(document, 'div[popover]')].filter((e) => !e.id).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })`;
   const layers = () => b.ev(LAYERS);
   const menuBox = async () => (await layers()).sort((a, c) => (c[2] - c[0]) - (a[2] - a[0]))[0];
-  const openMenu = async (id) => { await focus(id); await b.key('ArrowDown', true); await sleep(900); };
+  // the menu answers once it has been still for a moment, and it moves when the answer comes
+  const asks = () => (getState().log || []).length;
+  const openMenu = async (id) => {
+    await focus(id);
+    const was = asks();
+    await b.key('ArrowDown', true);
+    await until(() => asks() > was, 2500).catch(() => {});
+    for (let k = -1; k !== asks();) { k = asks(); await sleep(500); }
+    await sleep(700);
+  };
   const firstRow = async () => { const r = await menuBox(); return [r[0] + 120, r[1] + 58]; };
 
   // detection, on the real layout
@@ -256,40 +277,61 @@ async function run() {
   await b.click(...await firstRow()); await sleep(500); await b.accept?.();
   eq('with the pointer too', await val('p'), 'demo-One-1');
 
+  // the first time: LordOS asks, the page and the browser are told nothing before
+  setState({ allowed: [], person: { pick: null, save: null } });
+  await b.nav(`${WWW}/login`); await openMenu('p'); await pic('primera-vez'); await b.key('Enter'); await sleep(900);
+  eq('refused in LordOS: nothing', [await val('p'), getState().asked.length, fills()], ['', 1, 0]);
+  setState({ allowed: [], person: { pick: E2, save: null } });
+  await b.nav(`${WWW}/login`); await openMenu('p'); await b.key('Enter'); await sleep(900);
+  eq('the one the person picked in LordOS', [await val('u'), await val('p')], ['ana.trabajo@example.com', 'demo-Two-2']);
+  setState({});
+
   // a page that allows nothing
   await b.nav(`${WWW}/login?csp`); await openMenu('p'); await pic('pagina-estricta');
   eq('under a strict policy the menu is drawn', await menuBox().then((r) => !!r && Math.round(r[2] - r[0]) === 320), true);
   await b.key('Enter'); await sleep(500); await b.accept?.();
   eq('and works', await val('p'), 'demo-One-1');
 
-  // another host of the site: asked in the popup, never in the page
-  const third = async () => { await b.nav(`${WWW}/login`); await openMenu('p'); await b.key('ArrowDown'); await b.key('ArrowDown'); await b.key('Enter'); };
-  await third(); await sleep(700);
-  eq('another host: nothing yet', await val('p'), '');
-  const asked = await b.accept(out && path.join(out, `otro-host-${b.name}${dark ? '-oscuro' : ''}.png`));
-  if (b.name === 'chromium') eq('the popup names both hosts and both answers', ['www.example.com', 'accounts.example.com', ...(lang === 'es' ? ['Siempre acá', 'Usar una vez'] : [])].every((x) => asked?.includes(x)), true);
-  eq('after saying yes, once', [await val('p'), getState().logins[2].urls.length], ['demo-Three-3', 1]);
+  // another host of the site: only from LordOS's window, and once
+  setState({ person: { pick: E3, save: null } });
+  const third = async () => { await b.nav(`${WWW}/login`); await openMenu('p'); await b.key('ArrowDown'); await b.key('Enter'); await sleep(900); };
+  await third();
+  eq('another host, picked in LordOS', [await val('p'), getState().logins[2].urls.length], ['demo-Three-3', 1]);
+  person({ pick: null, save: null });
+  await third();
+  eq('and asked again the next time', [await val('p'), getState().asked.length], ['', 2]);
+  setState({});
 
   if (b.name === 'chromium') {
-    // a page that has the person hitting keys when the popup opens
+    // the popup's own question (a form inside another site's page), in a page that has the person hitting keys when it opens
     const keys = async (p, list, repeat) => { for (const [key, code] of list) for (const type of ['rawKeyDown', ...(key === 'Enter' ? ['char'] : []), 'keyUp']) await p.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code, autoRepeat: !!repeat && type === 'rawKeyDown', ...(type === 'char' ? { text: '\r' } : {}) }).catch(() => {}); };
     const MASH = [['Tab', 9], ['Enter', 13], ['ArrowRight', 39], ['Enter', 13], ['Tab', 9], ['Tab', 9], ['Enter', 13]];
-    await third();
-    let p = await b.find(5000);
+    const question = async () => {
+      setState({});
+      await b.nav(`https://evil.test/frame?src=${WWW}/login`);
+      const p = await b.open();
+      await until(() => p.ev(READY)); await sleep(700);
+      await b.press(p, 'button.row'); await until(() => p.ev(`!!document.querySelector('.acts .main')`));
+      return p;
+    };
+    let p = await question();
+    const said = await p.ev('document.body.innerText');
+    eq('it says whose form it is, and who for', ['www.example.com', 'ana@example.com'].every((x) => said.includes(x)), true);
+    await b.shotOf(p, out && path.join(out, `dentro-de-otro-${b.name}${dark ? '-oscuro' : ''}.png`));
     for (let i = 0; i < 25; i++) { await keys(p, MASH); await sleep(60); }
-    eq('keys hit without a pause answer nothing', [await val('p'), !!(await b.find(300))], ['', true]);
+    eq('keys hit without a pause answer nothing', [fills(), !!(await b.find(300))], [0, true]);
     await sleep(700); await keys(p, [['Enter', 13], ['Enter', 13]]); await sleep(500);
-    eq('nor does Enter with nothing chosen', await val('p'), '');
+    eq('nor does Enter with nothing chosen', fills(), 0);
     await keys(p, Array(10).fill(['Tab', 9]), true); await keys(p, [['Enter', 13]]); await sleep(500);
-    eq('nor a key held down', await val('p'), '');
+    eq('nor a key held down', fills(), 0);
     await until(async () => { await b.press(p, '.acts button'); await sleep(700); return !(await b.find(200)); }, 6000).catch(() => {});
-    eq('Cancel closes the popup', [!!(await b.find(300)), await val('p')], [false, '']);
-    // clicks too: the popup opens under a finger that is already clicking
-    await third(); p = await b.find(5000); await until(() => p.ev(`!!document.querySelector('.acts .main')`));
+    eq('Cancel closes the popup', [!!(await b.find(300)), fills()], [false, 0]);
+    // clicks too: the question comes up under a finger that is already clicking
+    p = await question();
     for (let i = 0; i < 12; i++) { await b.press(p, '.acts .main'); await sleep(80); }
-    eq('clicks without a pause answer nothing', await val('p'), '');
-    await sleep(700); await b.press(p, '.acts button:nth-child(2)'); await sleep(900);
-    eq('"Always Here" is a button of its own, and does what it says', [await val('p'), getState().logins[2].urls.length], ['demo-Three-3', 2]);
+    eq('clicks without a pause answer nothing', fills(), 0);
+    await sleep(700); await b.press(p, '.acts .main'); await sleep(900);
+    eq('one with a pause fills it', fills(), 1);
     setState({});
   }
 
@@ -371,9 +413,10 @@ async function run() {
   await openMenu('p'); await pic('sin-cifrar'); await b.key('Enter'); await sleep(400);
   eq('an https login on http', await val('p'), '');
   await b.nav('http://forum.example.org/login'); await openMenu('p'); await b.key('Enter'); await sleep(400); await b.accept?.();
-  eq('an http login on its own http page', await val('p'), 'demo-Four-4');
-  await b.nav('https://www.examp1e.com/login'); await openMenu('p'); await pic('sitio-parecido'); await b.key('Enter'); await sleep(400);
+  eq('nor an http login on its own http page: https only', [await val('p'), (getState().asked || []).length], ['', 0]);
+  await b.nav('https://www.examp1e.com/login'); await openMenu('p'); await pic('sitio-parecido'); person({ pick: E1, save: null }); await b.key('Enter'); await sleep(600);
   eq('a look-alike', await val('p'), '');
+  setState({});
   await b.nav(`${WWW}/steal-action`); await openMenu('p'); await pic('envia-a-otro-sitio'); await b.click(...await firstRow()); await sleep(600); await b.accept();
   eq('a form that sends elsewhere', await val('p'), '');
   await b.nav(`${WWW}/plain-action`); await openMenu('p'); await b.click(...await firstRow()); await sleep(400);
@@ -395,34 +438,26 @@ async function run() {
   await b.key('ArrowDown'); await b.key('Enter'); await sleep(400);
   eq('the same strong password twice', [await val('p'), await val('p2')], ['Vf7-teal-Osprey-42', 'Vf7-teal-Osprey-42']);
 
-  // saving
-  await b.nav(`${WWW}/login`); await focus('u'); await b.type('nueva@example.com'); await focus('p'); await b.type('Clave-nueva-1'); await b.key('Enter');
-  await until(() => b.ev('document.title === "Home"')); await sleep(1200);
+  // saving: the card in the page only takes it to LordOS, which asks
+  const sent1 = async (page, user, password) => {
+    await b.nav(`${WWW}/${page}`); await focus('u'); await b.type(user); await focus('p'); await b.type(password); await b.key('Enter');
+    await until(() => b.ev('document.title === "Home"')); await sleep(1200);
+  };
+  const more = async () => { const r = await menuBox(); if (r) await b.click(r[2] - 40, r[3] - 46); await sleep(1100); };
+  await sent1('login', 'nueva@example.com', 'Clave-nueva-1');
   eq('"Save?" on the next page', (await layers()).length, 1);
   await pic('guardar');
-  let r = await menuBox();
-  if (r) await b.click(r[2] - 40, r[3] - 26);
-  await sleep(700);
-  eq('the card in the page keeps nothing by itself', getState().logins.some((l) => l.password === 'Clave-nueva-1'), false);
-  await b.accept(out && path.join(out, `guardar-pregunta-${b.name}${dark ? '-oscuro' : ''}.png`)); await sleep(900);
+  await more();
+  eq('asked in LordOS, and not kept without a yes', [getState().asked.at(-1), getState().logins.length], [['save', WWW, 'nueva@example.com', 'Clave-nueva-1'], 4]);
+  person({ pick: null, save: 'new' });
+  await sent1('login', 'nueva@example.com', 'Clave-nueva-1'); await more();
   eq('kept', getState().logins.at(-1).user, 'nueva@example.com');
-  await b.nav(`${WWW}/login`); await focus('u'); await b.type('ana@example.com'); await focus('p'); await b.type('Cambiada-2'); await b.key('Enter');
-  await until(() => b.ev('document.title === "Home"')); await sleep(1200);
-  await pic('actualizar');
-  r = await menuBox();
-  if (r) await b.click(r[2] - 40, r[3] - 26);
-  await b.accept?.(); await sleep(900);
+  person({ pick: null, save: 'change' });
+  await sent1('login', 'ana@example.com', 'Cambiada-2'); await pic('actualizar'); await more();
   eq('updated in place', getState().logins.filter((l) => l.user === 'ana@example.com').map((l) => l.password), ['Cambiada-2']);
-
-  // the same user name kept for another host of the site: named, and kept apart by its main button
   setState({});
-  await b.nav(`${WWW}/two-forms`); await focus('u'); await b.type('ana'); await focus('p'); await b.type('Otra-3'); await b.key('Enter');
-  await until(() => b.ev('document.title === "Home"')); await sleep(1200);
-  r = await menuBox();
-  if (r) await b.click(r[2] - 40, r[3] - 26);
-  const which2 = await b.accept(out && path.join(out, `otra-guardada-${b.name}${dark ? '-oscuro' : ''}.png`)); await sleep(900);
-  if (b.name === 'chromium') eq('the popup names the host it was kept for', which2.includes('accounts.example.com'), true);
-  eq('kept apart, the other as it was', getState().logins.filter((l) => l.user === 'ana').map((l) => l.password), ['demo-Three-3', 'Otra-3']);
+  await sent1('login', 'ana@example.com', 'demo-One-1');
+  eq('the same password isn\'t offered', (await layers()).length, 0);
 
   // two forms: the login goes to the one the person was in
   setState({});
@@ -430,7 +465,7 @@ async function run() {
   eq('of two forms, the one that was chosen', [await val('p'), await val('p2')], ['', 'demo-One-1']);
 
   // the popup
-  setState({});
+  setState({ allowed: [[WWW, E1], [WWW, E2]] });
   await b.nav(`${WWW}/login`);
   text = await b.popup(out && path.join(out, `barra-${b.name}${dark ? '-oscuro' : ''}.png`), 'button.row');
   if (text !== null) eq('the popup lists them', ['ana@example.com', 'ana.trabajo@example.com'].every((u) => text.includes(u)), true);

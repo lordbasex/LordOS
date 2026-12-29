@@ -1,10 +1,11 @@
 # Passwords in the browser
 
-Design, 2026-12-23; connector (stage 1) approved by the maintainer on 2026-12-28 and in development. **Not shipped, and
-nothing is installed in any browser.** Approved: the small program, its socket, `lord-vault`'s verbs, LordOS's prompts and the
-page in Passwords (A1, A2, A3, A5), with three rules: each browser is allowed once by the person; the first time on each site
-LordOS asks, and again after the vault locks; the browser gets the login of that site and never the vault. The rest of
-[Approvals](#approvals) is still to be asked. Our own extension is the route chosen (b); route (a) stays as studied.
+Design, 2026-12-23; the connector (stage 1) was approved by the maintainer on 2026-12-28 and is **built and tried with Chromium and
+Firefox ESR on a test VM. Not released, and nothing is installed in any browser.** Approved: the small program, its socket, `lord-vault`'s
+verbs, LordOS's questions and the page in Passwords (A1, A2, A3, A5), with three rules: each browser is allowed once by the person;
+the first time on each site LordOS asks, and again after the vault locks; the browser gets the login of that site and never the vault.
+The same day, two more requests: **copy** that login's password (LordOS's own secret clipboard; the browser never has it) and
+**lock**. The rest of [Approvals](#approvals) is still to be asked. Our own extension is the route chosen (b); route (a) stays as studied.
 
 The goal: the logins kept in Passwords can be used, saved and updated in the browsers, installed from Passwords in one
 click. It works as KeePassXC does: the browser starts a small program (native messaging), that program talks to a socket
@@ -53,8 +54,7 @@ Not read: 1Password's security white paper (its page didn't come up as text) and
 **What we take.** The six digits (Apple). A closed list of browsers whose file is root's (1Password on Linux). One lock for both.
 Consent outside the program that asks (Apple). A plain way out to the security key (all).
 
-**What is better here.** The extension never has a key or the list, so stealing its storage gives one site at a time and only with
-LordOS asking. The question is drawn by the desktop, over every window: a page can't cover it and an AI agent can't
+**What is better here.** The extension never has a key or the list, so stealing its storage gives one site at a time and only with LordOS asking (without asking, only a login already allowed since the vault was opened). The question is drawn by the desktop, over every window: a page can't cover it and an AI agent can't
 answer it. **What we can't match.** Linux has no code signatures for programs, so "it is really Chromium" means "that is
 root's file". The vault isn't in the browser: without LordOS there is no login. And 1Password says of itself what is true here
 too: it is "unable to detect if a browser is being controlled by malware" [doc 1].
@@ -72,6 +72,9 @@ too: it is "unable to detect if a browser is being controlled by malware" [doc 1
 | Its permissions | Every site, `cookies`, `webRequest`, `clipboardWrite`, `privacy`, `offscreen`, `activeTab`, `https://api.github.com/` ([README](https://github.com/keepassxreboot/keepassxc-browser)) [doc] | Every site, `nativeMessaging`, `publicSuffix`. No network |
 | Can its behaviour change without us | Yes: the protocol document says it is "still under development" | No |
 
+**Chosen by the maintainer, 2026-12-28: (b), our own, "the same idea as the big ones, but our own".** What follows was the proposal before
+that, kept for the day (a) is wanted.
+
 **Recommendation: both, on one program and one socket, (a) first.**
 
 1. **(a) first.** It needs no account, no review and no signature, works in Chrome, Chromium, Edge, Brave and Firefox, and
@@ -83,8 +86,8 @@ too: it is "unable to detect if a browser is being controlled by malware" [doc 1
 Our extension can speak the same protocol. It would use the same envelope (key exchange, association, sealed messages)
 under **its own host name**, `org.lordos.passwords`, with two more actions of ours (a list without passwords, and one login
 by its id), because the published `get-logins` can't be asked for less. So there is one program, one socket and one place
-that decides, and two manifests that name them. Today `host.js` sends plain JSON to the stand-in; it is the only file that
-would change. It would need the box cryptography in JavaScript (browsers have X25519 but not XSalsa20): written by us
+that decides, and two manifests that name them. As built, `host.js` sends plain JSON (version 2 of [our list](#what-it-may-ask)). For
+route (a) it would need the box cryptography in JavaScript (browsers have X25519 but not XSalsa20): written by us
 from the public specification, about 150 lines with its test vectors.
 
 ### What route (a) needs, checked
@@ -154,7 +157,7 @@ table, with an error and nothing done.
  page ── content script ── extension's background ── native messaging (stdin/stdout)
                                                             │
                                lord-pwproxy (root's file, static, no arguments of ours, keeps nothing)
-                                                            │ $XDG_RUNTIME_DIR/lordos/passwords-browser
+                                                            │ $XDG_RUNTIME_DIR/lordos-passwords.sock
                                                        lord-server ── who is calling? the prompt, the limits
                                                             │ private channel (vc_request_wait, VW_SREQ)
                                                        lord-vault ── the keys, the matching, the logins
@@ -162,7 +165,9 @@ table, with an error and nothing done.
 
 **The small program, `lord-pwproxy`** (working name). C, libc only. The browser starts it as the person. It copies messages
 between its standard input and the socket, checks sizes and ends with the browser. It has no key, parses nothing it
-doesn't need to and holds no login. `/usr/lib/lordos/bin/lord-pwproxy`, root's, not writable by others.
+doesn't need to and holds no login. Before it lets a question go it looks at who made the socket: a process of this account in the control group
+`lord-sessiond` makes for the session's own programs (`/system.slice/lordos.service/lordos-session-<uid>/server`), where only root
+can put one. Anybody else gets a connection and not one word, so a socket put in LordOS's place learns no password. `/usr/lib/lordos/bin/lord-pwproxy`, root's, not writable by others.
 
 **One message, one program, one connection.** The extension uses `sendNativeMessage`: the browser starts `lord-pwproxy`, gives it
 one question, takes one answer and it ends. So no connection means anything by itself. "This browser" is the key it got when it
@@ -199,7 +204,7 @@ protects the logins is behind them:
 3. **The first time for each login on each site, LordOS asks,** and shows what it found. Before the yes the browser is told
    nothing: not the user names, not the titles, **not even whether there is something**.
 4. **Limits:** one question at a time; ten new sites in ten minutes; three refusals in a row turn the browser off until the person
-   turns it on in Passwords; thirty fills a minute.
+   turns it on in Passwords; thirty fills, codes and copies a minute; five pairings, six unlocks, five locks and ten copies in ten minutes.
 5. **Everything is forgotten when the vault locks.**
 6. **An AI agent can neither answer nor cause.** The prompts are out of its reach at every level, and a pairing, a pick, a fill or a
    save is refused while the last click or key was an agent's: it can press the extension's menu, and gets nothing.
@@ -213,22 +218,32 @@ was opened; list what there is; learn that a site is there; guess passwords (`ch
   that browser. For a site already allowed since the vault was opened it gets that login, with no question. For any other,
   a prompt appears that the person didn't ask for. This is the real limit of the design.
 - **Take what the browser has:** its cookies, the pages, what is typed in it, what was filled. True today without this.
-- **Stand in for LordOS's socket,** and receive what the extension sends: the passwords of forms the person asked to save, and the
-  six digits. The extension sends a typed password only after a press on "Save…", or for a site already allowed.
+- **Take LordOS's socket out of its place,** so nothing is filled until the next session, or keep it busy. It can't read what the
+  extension sends: `lord-pwproxy` refuses a socket that isn't the session's (tried on the VM: a stand-in got one connection and no message
+  while the browser wanted to save).
+- **Put back an old copy of the file with the linked browsers.** It is sealed with a key of the vault's, so it can't be read or
+  written, but a browser removed since that copy would be linked again.
 - **Show a window that looks like ours** and ask for the six digits or the master password. The card says where to type the digits.
 - **Watch the keys of an X11 program:** a browser running under Xwayland can be read by other X11 programs. Chromium and Firefox
   use Wayland here by default.
 
+**"Ask on every fill",** a switch for each browser in Passwords, off by default. Each yes is then good for one fill.
+
+| | |
+|---|---|
+| It stops | The silent use of a yes already given: a program with the extension's key can no longer take the login of a site allowed earlier today without a question on the screen |
+| It doesn't stop | A question that comes up when the person was expecting one, and gets a yes. Reading the browser: what is filled, typed, or on the page. A window made to look like ours |
+
 ### What it may ask
 
 The closed list, version 2. One message, one answer; an unknown word, a missing part or one too many is an error. Every message may
-carry `vault` (the vault it is for; today only `main`), and all but `hello`, `unlock`, `pair` and `code` need the browser's `key`.
+carry `vault` (the vault it is for; today only `main`), and all but `hello`, `unlock`, `pair`, `code` and `open` need the browser's `key`.
 Every vault has its own browsers, its own allowed sites and its own lock.
 
 | Ask | Carries | Gets back |
 |---|---|---|
 | `hello` | | `ready`, `locked`, `none` (no vault), `off` (turned off in Passwords), or `pair` (this browser isn't allowed yet) |
-| `unlock` | | `ready` when the person has opened it in Passwords' window, or `cancelled` |
+| `unlock` | the address, to say it in the card | `ready` when the person has opened it in Passwords' window, or `cancelled` |
 | `pair` | | a number for this pairing. LordOS shows the six digits |
 | `code` | that number, six digits | the browser's `key`, once |
 | `site` | the page's address | `ask` or `allowed`, and whether it is a "never here" |
@@ -237,6 +252,9 @@ Every vault has its own browsers, its own allowed sites and its own lock.
 | `fill` | id, address, `login` or `code`, what was shown of it | that user name and password, or that code. Refused if the login isn't what was shown any more |
 | `check` | address, user, password | for a site already allowed: `new`, `same` or `changed`. Before: `ask` |
 | `save` | address, user, password | LordOS's prompt decides: new, change that one, keep apart, never here |
+| `never` | address, yes or no | done: not offered to save there, or offered again |
+| `copy` | id, address, what was shown of it | nothing. LordOS puts that password in the session's secret clipboard, out of its history, and takes it out after a while. Only for a login already allowed there |
+| `lock` | | nothing: the vault is locked, or was. It never says which |
 | `generate` | | a new password |
 | `open` | | opens Passwords |
 
@@ -245,11 +263,27 @@ questions only from `lord-server`'s own code: not from JavaScript, not from an a
 
 **https only.** A login is given to an `https` page, or to this computer's own (`localhost`, `127.0.0.1`, `[::1]`). The first design also
 filled plain `http` pages the login was saved for (a router); the maintainer's text for this stage says https only, so the connector
-gives nothing there and the menu says why. [To decide](#left-for-the-maintainer).
+gives nothing there and the menu says why. **Later, if he wants it:** http for this network's own addresses, with a warning of its own in
+LordOS's question each time and never "until it locks" ([to decide](#left-for-the-maintainer)).
+
+**A yes for one time.** "Use Once" for another address of the site, and every yes with "Ask on every fill", are good for one fill or one
+copy. Used up, they say nothing any more, not even if a password is the same. Changing a password from there doesn't make them last.
+A yes until the vault locks ends sooner if that address is taken off the entry in Passwords, or with **Remove** in its page.
+
+**The vault's own timer.** What a browser asks by itself doesn't keep the vault open: only a person's answer in LordOS's question, a fill
+or a copy counts as using it.
 
 An entry may have several addresses and fields of its own, as KeePass files have. How they are stored is
 `docs/PASSWORDS-KDBX.md`'s matter, not this one's: here an entry is a user name, a password, perhaps a 2FA code, and a
 list of addresses, and "Always Here" adds one to it.
+
+### Which vault
+
+Several vaults were approved on 2026-12-28 (`PASSWORDS-VAULTS.md`, being built apart). What is here works with the principal one, and is
+made for the rest: `vault` is in the messages, and linked browsers, allowed sites and the lock are of a vault, each for itself. As decided
+there, **the person ticks which vaults a browser may use, only the principal at first**; a browser gets what fits only from the ones
+that are open; saving asks in which. Their names are written by LordOS in its own question. The browser is never told which there are:
+that is why it shows no list of vaults.
 
 ## Matching
 
@@ -271,9 +305,12 @@ address is always the browser's word (`sender.origin`), never text from the page
   knows the list since Chrome 153 and Firefox 153: [`publicSuffix`](https://developer.chrome.com/docs/extensions/reference/api/publicSuffix),
   a permission without a warning ([list](https://developer.chrome.com/docs/extensions/reference/permissions-list)) [doc].
   That is why the extension asks for version 153. LordOS's side uses Debian's `publicsuffix` package, not the browser's word.
+  **Without that package** (it isn't a dependency yet, A10) LordOS can't tell `accounts.example.com` from a stranger's `eve.github.io`, so
+  it doesn't guess: a login is offered at its exact host only, the page in Passwords says so, and the rest goes through "Another
+  account…", where the person looks for it in Passwords.
 - **Look-alikes** need no list of their own: a site that isn't the saved one gets nothing, and the menu shows its real name
   (`xn--…` as such). An empty menu where there should be a login is the warning.
-- **http.** A login saved for a plain page (a router) is filled there, with a warning. One saved for https never is.
+- **http.** Nothing is filled there in this stage ([above](#what-it-may-ask)).
 - **Forms that send elsewhere** aren't filled: to another site, from https to http, or to where can't be told. The menu says so and
   names every place. **No button overrides it.** Some sites do sign in through another company's address; there the person
   copies the password from Passwords. We prefer that to a question most people would answer yes to.
@@ -322,7 +359,8 @@ for it. So nothing in it has the focus, no button answers until half a second af
 that starts the half second again, and held keys don't count. Names and addresses are never cut short. Each question
 ends with the popup closed or another question, never with something done that the next question would have asked.
 
-When LordOS's own prompt exists and asks about that login, it takes this popup's place, so there is never one after the other.
+LordOS's own question takes this popup's place whenever it is asked, so there is never one after the other. The popup is left for a login
+already allowed on that site, where LordOS doesn't ask again.
 
 ```
  ┌──────────────────────────────────────────┐   ┌──────────────────────────────────────────┐
@@ -359,8 +397,8 @@ passwords typed, the vault locked, unlocked and edited from elsewhere, time pass
 ones and gone ones too. After each event it checks that a password reached a page, or the vault changed, only by a press
 and exactly as that button's screen said.
 
-The program and `lord-vault` must keep the same rule: LordOS's own prompts are drawn from such a sheet, and the answer carries its
-number.
+`lord-server` and `lord-vault` keep the same rule: LordOS's questions are drawn from such a sheet, the answer carries its number and the
+entry's mark, and an answer in its first half second doesn't count.
 
 ### What the page can change under us
 
@@ -415,22 +453,24 @@ Our own extension. In the field, the key; then the menu:
 **The keyboard:** Alt+Down in the field opens the menu; Alt+Shift+L opens the toolbar's popup (it can be changed in the
 browser). **Several accounts** are rows of the same menu.
 
-**LordOS's own prompts** (drawn by the session, over everything, black in screenshots):
+**LordOS's own questions** are drawn by the session, over everything, with a band that says "Shown by LordOS, not Chromium". They are
+black in every capture and out of an agent's reach. Escape is a no; no key is a yes.
 
-```
- ┌────────────────────────────────────────────┐   ┌────────────────────────────────────────────┐
- │ ¿Dejar que Chromium use Contraseñas?       │   │ Chromium pide un inicio de sesión          │
- │ Vas a poder completar y guardar            │   │ para www.example.com                       │
- │ contraseñas desde este navegador.          │   │  [x] ana@example.com                       │
- │ Extensión: Contraseñas de LordOS           │   │  [ ] ana.trabajo@example.com               │
- │              (No dejar)  [Dejar]           │   │  [x] No preguntar por este sitio hasta     │
- └────────────────────────────────────────────┘   │      que se bloquee                        │
-   once for each browser                          │              (No dejar)  [Dejar]           │
-                                                  └────────────────────────────────────────────┘
-```
+| Question | When | Answers |
+|---|---|---|
+| The six digits | A browser wants to be linked | Cancel. The digits are typed in the browser |
+| Let *browser* fill your account at *site*? | The first time there since the vault was opened | One account is chosen; **Fill** or **Don't Allow** |
+| This account is for another address of the same site | It was chosen from the list below the others, "For another address of the same site". Never chosen beforehand | **Always Here**, **Use Once**, Back |
+| This isn't your account's site | The address was made to look like one of the person's | Only closing it |
+| Save this account? · Update the password? | "Save…" in the browser | **Save**, **Update**, Save as New, Not Now, Never on This Site |
 
-**Locked.** The menu says "Contraseñas está bloqueada" and **Desbloquear…**. The master password is typed in LordOS's prompt.
-The browser has no field for it and never will.
+The person picks **one** account for each yes; another one of theirs there is "Another account…" and another yes. These cards are dark in a
+light desktop too, as every question of the system is today.
+
+**Locked.** The menu says "Contraseñas está bloqueada" and **Desbloquear…**. Passwords' own window comes to the front, with a card
+of LordOS's beside it that says which browser asks and for which site ("the site is what Chromium says"), and the browser comes
+back afterwards. The vault opens there as always: password, key file, recovery key or **security key**, with its PIN if it has one and a
+touch. The browser has no field for any of them, isn't told which was used, and gets only `ready`.
 
 **Save and update.** When a form is sent with a password that isn't kept, and the sign-in field is gone on the next page (a
 wrong password leaves it there), a card at the top corner:
@@ -446,16 +486,17 @@ wrong password leaves it there), a card at the top corner:
                                    └─────────────────────────────────────────────┘
 ```
 
-**Guardar…** takes the question to the toolbar's popup, where it is answered. A changed password says "¿Actualizar la contraseña
-guardada…?" and changes that entry. The value waits at most a minute in
+**Guardar…** takes the question to LordOS's window, where it is answered: the browser doesn't know whether it is new, changed or already
+there, unless that login is allowed on that site. What the extension filled itself isn't offered. The value waits at most a minute in
 the extension's memory (longer only while the popup is showing it), never on disk. If it was typed inside another site's page, only the popup offers it. A browser
 that shuts the extension's background down in that minute loses the offer, not the password the person typed.
 
 **A new password.** In a new account's or a change's field the menu starts with "Sugerir una contraseña segura", shows it and
 writes it in both fields.
 
-**2FA codes.** In a code's field the menu lists the logins that have one, and writes the six digits. The secret never leaves
-`lord-vault`.
+**2FA codes.** In a code's field, the six digits of the login allowed there (or LordOS asks which). The secret never leaves `lord-vault`.
+
+**Copy and lock.** The toolbar's popup has "Copy Password" for a login already allowed on that page, and **Lock**, always.
 
 **Private windows.** Browsers keep extensions out of them until the person allows it. There, filling works and saving is never
 offered.
@@ -466,7 +507,7 @@ A site that asks for a YubiKey (WebAuthn) talks to it through the browser. Our e
 `navigator.credentials`, asks for no such permission, and its menu never appears over the browser's own window. The key's file
 (`/dev/hidrawN`) is opened by the browser, so the person needs access to it: LordOS's package has
 `packaging/udev/71-lordos-fido.rules`, which gives FIDO keys to the group `plugdev`, because our sessions have no seat for
-systemd's `uaccess` to use. Without it the browser says that there is no key. Results: [Tests of the connector](#tests-of-the-connector).
+systemd's `uaccess` to use. LordOS adds each person it creates to that group. Without either, the browser says that there is no key. Results: [Tests of the connector](#tests-of-the-connector).
 
 ### Passkeys
 
@@ -611,15 +652,15 @@ computer. We declare `authenticationInfo` and `browsingActivity` rather than arg
 
 ## Approvals
 
-None of this is written. Each is a new exception for `AGENTS.md`.
+**A1, A2, A3 and A5 are approved and written; the rest is neither.** Each is an exception for `AGENTS.md`.
 
 | # | What | Why |
 |---|---|---|
-| A1 | **`lord-pwproxy`**: a new program, C, libc only, static, started by the browser. It copies messages to one socket | A browser can only talk to a program it starts itself |
-| A2 | **A socket in `lord-server`** and its closed list ([above](#what-it-may-ask)), with the checks of the caller | `lord-server` is the only one that may talk to `lord-vault` and draw the prompts |
-| A3 | **New verbs in `lord-vault`**, on the private channel only: match an address, one login for it, check, save, "never here", approved browsers, the record. The matching in C | The address is checked where the logins are. The existing `list` and `reveal` give too much |
-| A4 | **Box cryptography in `lord-vault`**: HSalsa20 and XSalsa20-Poly1305, written by us, NaCl's test vectors | The published protocol needs it; the passwords stay sealed past `lord-server` |
-| A5 | **Two prompts of LordOS's**: allow a browser, and allow a site's logins. To decide: ask the first time for each site until it locks (recommended), always, or never | They are what protects the vault from another program of the same person |
+| A1 ✓ | **`lord-pwproxy`**: a new program, C, libc only, static, started by the browser. It copies messages to one socket | A browser can only talk to a program it starts itself |
+| A2 ✓ | **A socket in `lord-server`** and its closed list ([above](#what-it-may-ask)), with the checks of the caller | `lord-server` is the only one that may talk to `lord-vault` and draw the prompts |
+| A3 ✓ | **New verbs in `lord-vault`**, on the private channel only: match an address, one login for it, check, save, "never here", approved browsers, the record. The matching in C | The address is checked where the logins are. The existing `list` and `reveal` give too much |
+| A4 | **Box cryptography in `lord-vault`**: HSalsa20 and XSalsa20-Poly1305, written by us, NaCl's test vectors | The published protocol needs it. Our own route doesn't: not needed, not built |
+| A5 ✓ | **Two prompts of LordOS's**: allow a browser, and allow a site's logins. The first time for each site until it locks; always, if the person turns that on | They are what protects the vault from another program of the same person |
 | A6 | **Manifests in the package**, in the system folders of Chromium, Chrome (Brave reads Chrome's), Edge and Mozilla, naming `lord-pwproxy`. While a browser is off in Passwords it answers `off` | Without the file the browser doesn't find the program. In the package there is no root action for it |
 | A7 | **Answering under KeePassXC's host name** (`org.keepassxc.keepassxc_browser`), after the maintainer writes to that project | Route (a). It is another project's name |
 | A8 | **A root action** `browser-ext firefox-esr\|google-chrome on\|off`: puts or removes one fixed thing for each (our folder in Mozilla's system folder; Chrome's external-extension file). No path, address or text from the caller | Those two folders are root's. They serve every account of the computer: for a person who hasn't turned the browser on, `lord-pwproxy` answers `off` |
@@ -627,22 +668,43 @@ None of this is written. Each is a new exception for `AGENTS.md`.
 | A10 | **Our extension in the package**, in the list of `tools/code-manifest.mjs`, and Debian's `publicsuffix` as a dependency | To install it without a store, checked like the rest of our code |
 | A11 | **The extension's key**, kept with the release keys | Its id depends on it; whoever has it can publish as us |
 | A12 | **Accounts and publishing** in each store, by the maintainer | Cost, identity and terms are his |
-| A13 | Later: the `privacy` permission, and `xdg-native-messaging-proxy` for Flatpak | Each when its time comes |
+| A13 | **The `privacy` permission in the extension** (Chromium and Firefox). *Reason:* after a fill, Chromium offers to save that login in its own manager too, so there are two offers and a second copy of the password outside the vault. *Scope:* optional, asked by the browser itself only when the person presses a button "Turn off the browser's own"; one setting, `privacy.services.passwordSavingEnabled`, set to false, and given back when they press it again or remove the extension. No other setting of that permission is touched and a test would say so. *What it costs:* the browser words it "Change your privacy-related settings", and it could reach other settings of that family | Not added. Until then the page in Passwords can only say how to turn it off by hand |
+| A14 | `xdg-native-messaging-proxy` for Flatpak browsers | When Firefox turns it on |
+| ✓ | **`copy` and `lock`** in the closed list | Approved 2026-12-28, after the mock-ups |
 
 ## Stages
 
 | Stage | What | Gate to the next |
 |---|---|---|
 | 0 | This design, our extension against the stand-in | The maintainer chooses the routes and the approvals |
-| 1 | A1–A6: program, socket, verbs, prompts, page in Passwords. Nothing installed in any browser | Fuzzing of every message; a hostile client test (another program, a traced one, a made-up browser); Claude Security with no open finding; Hands can't answer a prompt |
-| 2 | Route (a): A7, the person gets the extension from their store | The project's answer, or the maintainer's decision without it; fill, save, 2FA and lock on a VM with Chromium, Chrome and Firefox; KeePassXC installed at the same time keeps working |
-| 3 | Route (b) in Debian's Chromium and Firefox ESR: A8–A11 | The browser suite with the real path in place of the stand-in; installing, removing and staying removed, on a VM; texts in every language of LordOS |
+| 1, **here** | A1, A2, A3, A5: program, socket, verbs, prompts, page in Passwords. Nothing installed in any browser | Fuzzing of every message; a hostile client test (another program, a traced one, a made-up browser); Claude Security with no open finding; Hands can't answer a prompt |
+| 2 | Route (a): A6, A7, the person gets the extension from their store | The project's answer, or the maintainer's decision without it; fill, save, 2FA and lock on a VM with Chromium, Chrome and Firefox; KeePassXC installed at the same time keeps working |
+| 3 | Route (b) in Debian's Chromium and Firefox ESR: A6, A8–A11 | The browser suite with the real path in place of the stand-in; installing, removing and staying removed, on a VM; texts in every language of LordOS |
 | 4 | Stores (A12), then Chrome, Edge, Brave and Mozilla's Firefox | Approved by each store; the same suite with the store's copy |
 | 5 | Flatpak, the browser's own manager, passkeys | Each with its own design |
 
 ## The code that exists
 
-`assets/browser/passwords/`: Manifest V3, one manifest for both browsers, no library, no build step, about 1,400 lines of JavaScript.
+**LordOS's side** (C, no library beyond what each program already had):
+
+| Where | What |
+|---|---|
+| `server/src/webpw/pwproxy.c` | `lord-pwproxy`: one question from the browser, one answer back. Static, libc only |
+| `server/src/webpw/wppeer.c` | Who is at the other end of the socket |
+| `server/src/webpw/wpwire.c` | The closed list: reads a question, refuses anything else |
+| `server/src/webpw/wpgate.c` | The limits and the six digits |
+| `server/src/webpw/webpw.c` | The socket, the questions on the screen and their answers |
+| `server/src/vault/webmatch.c` | [Matching](#matching), and the public suffix list when it is installed |
+| `server/src/vault/webfill.c` | `lord-vault`'s verbs: linked browsers, what was allowed since it was opened, one login |
+| `sdk/webpwprompt.jsx`, `sdk/webpwmodel.js` | LordOS's questions |
+| `apps/passwords/Browsers.jsx` | "Browsers and sites" in Passwords |
+
+The linked browsers are in one sealed file beside the vault, not in it: a copy of a `.kdbx` taken elsewhere says nothing about them.
+Chromium is refused in the normal build, because our extension has no fixed id until its key exists (A11). The tests on the VM used a
+build of their own with the id of the folder there.
+
+**The extension,** `assets/browser/passwords/`: Manifest V3, one manifest for both browsers, no library, no build step, about 1,600
+lines of JavaScript.
 
 | File | What |
 |---|---|
@@ -652,46 +714,44 @@ None of this is written. Each is a new exception for `AGENTS.md`.
 | `ui.js`, `content.js` | The key, the menu and the card; filling and noticing a sign-in |
 | `desk.js` | The sheets: what was shown, and the only way to act on it; pure |
 | `background.js`, `host.js` | Who may ask for what; the closed list and its answers |
-| `popup.*` | The toolbar's popup, where every question is answered |
-| `_locales/` | en, es, pt |
+| `key.js`, `pair.*` | The browser's own key, and the page where the six digits are written |
+| `popup.*` | The toolbar's popup |
+| `_locales/` | Every language of LordOS |
 
-It asks for `nativeMessaging` and `publicSuffix`, and runs on http and https pages. It stores nothing. The pages of the
-extension have a policy that allows no connection at all, and a test fails if any file contains a way to make one, to run
-text as code or to write HTML.
+It asks for `nativeMessaging` and `publicSuffix`, and runs on http and https pages. It keeps one thing, its key. Of what it filled it
+remembers a salted digest while the tab lives, so as not to offer to save it. The pages of the extension have a policy that allows no
+connection at all, and a test fails if any file contains a way to make one, to run text as code or to write HTML.
 
 ### Tests
 
 ```sh
+make -C server test                    # among them: webpw-test, webmatch-test (ASan, UBSan, random messages), webpw-e2e with a
+                                       # real lord-vault (.lvault and .kdbx), webpw-who, webpw-model-test, webpw-prompt-scene, and
 cd server
 node tests/pwext_match_test.mjs        # the rules, with hostile addresses
 node tests/pwext_detect_test.mjs       # detection over the fixture pages; permissions, forbidden calls, texts
 node tests/pwext_background_test.mjs   # who gets what: frames, forged senders, look-alikes, saving, locked, nonsense answers
 node tests/pwext_approval_test.mjs     # an approval covers only what was on the screen, over random events (PWEXT_RUNS, PWEXT_SEED)
-# on a test VM with chromium, firefox-esr, openssl, Xvfb, a window manager and xdotool (never a person's computer):
+# on a test VM only, never a person's computer. The extension in real browsers against hostile pages, with a stand-in for LordOS
+# (chromium, firefox-esr, openssl, Xvfb, a window manager, xdotool, ImageMagick):
 node --experimental-websocket tests/pwext/browser.mjs chromium /tmp/pictures es
 DISPLAY=:7 node --experimental-websocket tests/pwext/browser.mjs firefox /tmp/pictures es dark
+# and a hostile program of the same account against the real connector:
+python3 ../tools/vm/e2e/passwords-browser/hostile.py
 ```
 
-The first four run in `make -C server test`. `tests/pwext/standin.mjs` is the stand-in for LordOS: invented logins, no part of it
-in any package.
+### Tests of the connector
 
-**Results, 2026-12-23** (Debian 13.7 VM, 4 vCPUs, Chromium 156.0.8078.159 headless, Firefox ESR 153.9.0 under Xvfb): matching
-110 checks, detection 485, background 123, and the approval rule over 10,000 random sequences of 40 events with each of three seeds;
-in the browsers, 63 in Chromium and 52 in Firefox, all passing, in light and dark.
-The browser runs found what the node tests couldn't: the key and the menu raising each other forever, a form whose field
-is named `elements` hiding where it sends, the offer to save lost when the next page loaded before LordOS answered, and
-our own menu counting as a cover over the second password field. A first review found four ways around the checks (a harmless
-address in front of a bad one, an image as the button, renamed parents, covers whose events are hidden), and looking for more
-of the family gave three others (a form changed after the menu opened, a field clipped away, a field under a neighbour).
-A second one found
-the question itself weak (one bad address shown out of several, a "yes" that covered what couldn't be read, keys steered into
-it, "remember" not said), which led to [one verdict and one place to answer](#one-verdict-one-place-to-answer), and we found that
-a frame deep enough lost the outermost, hostile, page around it. A third found three ways an answer could cover more than its question, which
-led to [the sheets](#an-approval-covers-what-was-on-the-screen); reviewing the rest with that rule we found that in a page with
-two forms the popup filled the likeliest one, not the one the person was in, and that long names were cut. Each has a check that fails on the code before it.
+@@RESULTS@@
 
-**Known gaps.** In Firefox the menu inside another site's frame wasn't seen in the test (the driver's clicks didn't reach the frame); that
-nothing is filled there is checked in the background's test. In the test's Xvfb the keyboard didn't reach Firefox's popup, so choosing there without the pointer is
-untried; arrows, Tab and Enter are its keys, and in Chromium they work. Sign-in forms in closed shadow roots aren't seen. Six-box codes are written whole in the first box, and pages
-that don't spread it need typing. Nothing was tried on real sites, only on fixtures. Chrome, Edge, Brave and Mozilla's own
-Firefox weren't tried: only Debian's builds.
+## Left for the maintainer
+
+1. **http pages of this home's network** (a router, a printer). Today nothing is filled there. Proposed for later: with a warning of its
+   own, asked every time.
+2. **Debian's `publicsuffix` as a dependency (A10).** Without it an account is offered only at its exact address.
+3. **Chromium's id (A11):** the extension's own key, kept with the release keys. Until then only Firefox ESR can be linked.
+4. **Installing it (A6, A8, A9) and publishing it (A12).** Nothing is installed anywhere.
+5. **The `privacy` permission (A13),** so that the browser's own manager doesn't offer to save the same login.
+6. **The limits:** three refusals, ten questions in ten minutes, two minutes for the digits. They are numbers of ours, not measured
+   with people.
+7. **Several vaults:** the messages are ready; the choice of which a browser may use comes with them.

@@ -1,6 +1,7 @@
 // pwext_detect_test.mjs — which fields of a page are a sign-in, a new account, a change or a code
 // (assets/browser/passwords/detect.js) over the fixture pages of tests/pwext/pages; the real browsers read the same pages
 // in tests/pwext/browser.mjs. Also what the extension's own files must never contain, and that its texts are complete.
+import { convert } from '../../tools/es-es/convert.mjs';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe } from './pwext/html.mjs';
@@ -55,6 +56,10 @@ const used = new Set([...code.matchAll(/msg\(('([a-zA-Z]+)'|[^)]*?\?[^)]*)/g)].f
 const modes = new Set(['changed', 'locked', 'code', 'yes', 'lock', 'pick']);
 for (const k of used) if (!modes.has(k)) eq(`text ${k} exists`, k in texts.en, true);
 for (const k of Object.keys(texts.en)) if (!['name', 'description'].includes(k)) eq(`text ${k} is used`, code.includes(`'${k}'`), true);
+// every language of LordOS, by the browsers' names for them; Spanish (Spain) is made from Spanish by its tool
+const names = { 'es-ES': 'es_ES', 'zh-Hans': 'zh_CN', 'zh-Hant': 'zh_TW' };
+eq('every language of LordOS', [...LANGS].sort(), fs.readdirSync(new URL('../../assets/locales/', import.meta.url)).map((l) => names[l] || l).sort());
+for (const k of Object.keys(texts.es)) eq(`es_ES.${k}: as es, converted`, texts.es_ES?.[k].message, convert(texts.es[k].message, `pwext.${k}`));
 eq('the store takes a description of up to 132 characters', Object.values(texts).filter((t) => t.description.message.length > 132).length, 0);
 
 console.log(`${bad ? '✗' : '✓'} pwext-detect: ${n - bad}/${n}`);

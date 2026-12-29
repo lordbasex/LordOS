@@ -12,6 +12,23 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### In development
 
+- **Passwords in the browsers: the connector** (docs/PASSWORDS-BROWSER.md, stage 1; approved by the maintainer on 2026-12-28).
+  **Nothing is installed in any browser yet,** and Chromium is refused until our extension has an id of its own: this is LordOS's side, and the extension
+  in `assets/browser/passwords/`, tried with Chromium and Firefox ESR on a test VM.
+  - **Each browser is linked once,** with six digits that LordOS shows and the person writes in the extension's page. Until then it gets nothing, and it is
+    never told whether an account exists.
+  - **LordOS asks the first time for each account on each site,** and again after the vault locks, in a window of its own that no page can
+    cover, black in every capture, and that no AI agent can answer or cause. The browser gets that one login, never the list or the vault. An
+    account of another address of the same site is apart and asks again; a site made to look like one of yours gets a warning.
+  - **It fills, saves and updates passwords, suggests new ones, and writes 2FA codes.** "Copy Password" goes to LordOS's secret clipboard and the
+    browser never has it. "Lock" locks. With the vault locked, Passwords comes to the front to be opened as always, security key and PIN
+    included, and the browser comes back.
+  - **Only https pages** and this computer's own. Without Debian's `publicsuffix` package (not a dependency yet) an account is offered only at its exact address.
+  - **Passwords → Browsers and sites:** what each browser may do, "Ask on every fill", the sites allowed since the vault was opened, and Remove.
+  - **`lord-pwproxy`,** new: the small program a browser starts, static, with no privileges, which keeps nothing. It speaks only to the session's own
+    `lord-server`, and `lord-server` only to it when a real browser started it. What this can't stop is written in the document ("Who is calling").
+  - Tests: `build/webpw-test`, `build/webmatch-test`, `build/webpw-e2e`, `webpw-who`, `webpw-model-test`, `webpw-prompt-scene`, the extension's
+    `pwext_*`, `tests/pwext/browser.mjs` in real browsers and `tools/vm/e2e/passwords-browser/hostile.py` (a hostile program of the same account).
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
   Android has a "Network" row with the same advice.
@@ -612,14 +629,6 @@ at 0.8.10.1-beta. Android's new things aren't in this version. The paper's editi
   docs/GPU.md).
 - **Two old sentences of the site are corrected:** unsaved work has come back after a change of style since 0.8.10.2, and Flathub's apps have
   been supported since 0.8.9.4.
-- **Passwords in the browsers: the design, and an extension of our own against a stand-in (`docs/PASSWORDS-BROWSER.md`,
-  `assets/browser/passwords/`). In development: not approved, not in the package, connected to nothing.** The design compares
-  answering the published protocol of an existing open-source extension with an extension of LordOS's, and proposes one program for both; it
-  lists how each browser can get the extension on Linux, what the stores ask for and the approvals it needs. The
-  extension (Manifest V3, one source for Chromium and Firefox, no library, no network, en/es/pt) finds sign-in fields,
-  shows the menu, fills one login after a click (in Firefox confirmed in the toolbar's popup), offers to save and update, suggests passwords and writes 2FA codes, talking
-  only to a stand-in with invented logins. Tests: `pwext_match_test`, `pwext_detect_test`, `pwext_background_test` and `pwext_approval_test` in
-  `make test`, and `tests/pwext/browser.mjs` in a real Chromium and Firefox on a test VM.
 - **Designs and a study for Android, nothing of them in the package:** running apps built only for ARM on a PC, LordOS Bridge's roadmap, and
   game controllers for Android games (`docs/README.md` lists them).
 - `docs/VIDEO.md`: Debian's Firefox ESR does take an unsigned extension from its system folder; what refused ours was the

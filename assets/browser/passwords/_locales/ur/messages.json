@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "LordOS Passwords"
+  },
+  "description": {
+    "message": "LordOS کے پاس ورڈ منیجر Passwords سے آپ کے ویب پاس ورڈز بھرتی اور محفوظ کرتی ہے۔ LordOS درکار ہے۔"
+  },
+  "openMenu": {
+    "message": "Passwords سے بھریں"
+  },
+  "openPasswords": {
+    "message": "Passwords کھولیں"
+  },
+  "loading": {
+    "message": "Passwords میں تلاش ہو رہی ہے…"
+  },
+  "locked": {
+    "message": "Passwords مقفل ہے۔"
+  },
+  "unlock": {
+    "message": "کھولیں…"
+  },
+  "unlocking": {
+    "message": "LordOS کی Passwords ونڈو میں والٹ کھولیں۔ یہ صفحہ آپ کا پاس ورڈ یا آپ کی سیکیورٹی کلید کبھی نہیں دیکھتا۔"
+  },
+  "insecure": {
+    "message": "صرف https کے لیے محفوظ کیا گیا"
+  },
+  "plainPage": {
+    "message": "یہ صفحہ خفیہ کردہ نہیں ہے: نیٹ ورک پر کوئی بھی وہ پڑھ سکتا ہے جو آپ بھیجتے ہیں۔ LordOS اسے نہیں بھرتا۔"
+  },
+  "foreign": {
+    "message": "یہ فارم $1 کا ہے، ایک اور سائٹ کے صفحے کے اندر۔ اسے بھرنے کے لیے براؤزر کے ٹول بار میں LordOS کا بٹن استعمال کریں۔"
+  },
+  "insidePage": {
+    "message": "اس صفحے کے اندر: $1"
+  },
+  "insideOther": {
+    "message": "یہ فارم $1 کا ہے، ایک اور سائٹ کے صفحے کے اندر۔ اسے صرف تب بھریں جب آپ کو وہاں اس کی توقع تھی۔"
+  },
+  "cancel": {
+    "message": "منسوخ کریں"
+  },
+  "back": {
+    "message": "واپس"
+  },
+  "close": {
+    "message": "بند کریں"
+  },
+  "suggest": {
+    "message": "مضبوط پاس ورڈ تجویز کریں"
+  },
+  "suggestSub": {
+    "message": "Passwords اسے بناتا ہے اور محفوظ رکھنے کی پیشکش کرتا ہے"
+  },
+  "suggested": {
+    "message": "اس سائٹ کے لیے نیا پاس ورڈ:"
+  },
+  "usePassword": {
+    "message": "یہ پاس ورڈ استعمال کریں"
+  },
+  "askSave": {
+    "message": "یہ اکاؤنٹ محفوظ یا اپ ڈیٹ کریں؟"
+  },
+  "noUser": {
+    "message": "کوئی صارف نام نہیں"
+  },
+  "save": {
+    "message": "محفوظ کریں"
+  },
+  "never": {
+    "message": "یہاں کبھی نہیں"
+  },
+  "notNow": {
+    "message": "ابھی نہیں"
+  },
+  "noPage": {
+    "message": "یہ صفحہ بھرا نہیں جا سکتا۔"
+  },
+  "noForm": {
+    "message": "اس صفحے پر کوئی سائن اِن فارم نظر نہیں آ رہا۔"
+  },
+  "errUnavailable": {
+    "message": "LordOS جواب نہیں دے رہا۔ یہ ایکسٹینشن صرف LordOS کے سیشن میں کام کرتی ہے۔"
+  },
+  "errNone": {
+    "message": "آپ کا ابھی کوئی والٹ نہیں ہے۔ اسے بنانے کے لیے Passwords کھولیں۔"
+  },
+  "errOff": {
+    "message": "آپ کے لگاتار تین بار نہیں کہنے کے بعد LordOS نے اس براؤزر کو بند کر دیا۔ آپ اسے Passwords میں دوبارہ آن کر سکتے ہیں۔"
+  },
+  "errDenied": {
+    "message": "LordOS نے اس صفحے کے لیے اس کی اجازت نہیں دی۔"
+  },
+  "errBusy": {
+    "message": "Passwords مصروف ہے۔ دوبارہ کوشش کریں۔"
+  },
+  "errMoved": {
+    "message": "بھرتے وقت فارم بدل گیا، اس لیے کچھ نہیں لکھا گیا۔"
+  },
+  "errCancelled": {
+    "message": "LordOS میں منسوخ کر دیا گیا۔"
+  },
+  "errNoForm": {
+    "message": "اس صفحے پر بھرنے کو کچھ نہیں۔"
+  },
+  "confirmFill": {
+    "message": "$1 پر یہ لاگ اِن بھریں؟"
+  },
+  "fill": {
+    "message": "بھریں"
+  },
+  "confirmOutside": {
+    "message": "مکمل کرنے کے لیے براؤزر کے ٹول بار میں LordOS کا بٹن دبائیں۔"
+  },
+  "sendsTo": {
+    "message": "یہ فارم آپ کا پاس ورڈ یہاں بھیج دیتا: $1۔ LordOS اسے نہیں بھرتا۔"
+  },
+  "sendsUnknown": {
+    "message": "یہ معلوم کرنا ممکن نہیں کہ یہ فارم آپ کا پاس ورڈ کہاں بھیجتا ہے۔ LordOS اسے نہیں بھرتا۔"
+  },
+  "saveMore": {
+    "message": "محفوظ کریں…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "کوئی اور اکاؤنٹ…"
+  },
+  "lookIn": {
+    "message": "Passwords میں تلاش کریں…"
+  },
+  "lordosAsks": {
+    "message": "آپ اسے LordOS کی ونڈو میں منتخب کرتے ہیں۔"
+  },
+  "notTold": {
+    "message": "جب تک آپ خود نہ کہیں، اس براؤزر کو نہیں بتایا جاتا کہ یہاں آپ کا اکاؤنٹ ہے یا نہیں۔"
+  },
+  "fillCode": {
+    "message": "2FA کوڈ بھریں"
+  },
+  "lock": {
+    "message": "مقفل کریں"
+  },
+  "answerThere": {
+    "message": "LordOS کی ونڈو میں جواب دیں۔"
+  },
+  "chooseThere": {
+    "message": "LordOS پوچھتا ہے کہ اس کا کیا کرنا ہے۔"
+  },
+  "pairFirst": {
+    "message": "یہ براؤزر ابھی منسلک نہیں ہے۔ یہ صرف ایک بار کرنا ہوتا ہے، اس کوڈ کے ساتھ جو LordOS دکھاتا ہے۔"
+  },
+  "pairButton": {
+    "message": "یہ براؤزر منسلک کریں…"
+  },
+  "goOn": {
+    "message": "جاری رکھیں…"
+  },
+  "copyUser": {
+    "message": "صارف نام کاپی کریں"
+  },
+  "copyPassword": {
+    "message": "پاس ورڈ کاپی کریں"
+  },
+  "seeCode": {
+    "message": "کوڈ دیکھیں"
+  },
+  "copied": {
+    "message": "کاپی ہو گیا۔"
+  },
+  "copy": {
+    "message": "کاپی کریں"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "تھوڑے وقت میں بہت زیادہ درخواستیں۔ چند منٹ بعد دوبارہ کوشش کریں۔"
+  },
+  "pairTitle": {
+    "message": "اس براؤزر کو LordOS کے ساتھ منسلک کریں"
+  },
+  "pairBody": {
+    "message": "LordOS اپنی ونڈو میں چھ ہندسوں کا ایک کوڈ دکھائے گا۔ اسے یہاں لکھیں۔"
+  },
+  "pairType": {
+    "message": "چھ ہندسوں کا وہ کوڈ لکھیں جو LordOS کی ونڈو دکھا رہی ہے۔"
+  },
+  "pairCode": {
+    "message": "چھ ہندسوں کا کوڈ"
+  },
+  "pairWrong": {
+    "message": "یہ وہ کوڈ نہیں ہے۔ اسے LordOS کی ونڈو میں دوبارہ دیکھیں۔"
+  },
+  "pairOver": {
+    "message": "وہ کوڈ اب کارآمد نہیں رہا۔ ایک اور مانگیں۔"
+  },
+  "pairDone": {
+    "message": "ہو گیا۔ LordOS ہر سائٹ پر پہلی بار آپ سے پوچھے گا۔ آپ یہ ٹیب بند کر سکتے ہیں۔"
+  },
+  "pairOnce": {
+    "message": "یہ براؤزر کے ہر پروفائل میں ایک بار کرنا ہوتا ہے۔"
+  }
+}

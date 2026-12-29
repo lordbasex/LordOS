@@ -1,0 +1,206 @@
+{
+  "name": {
+    "message": "LordOS Slaptažodžiai"
+  },
+  "description": {
+    "message": "Pildo ir įrašo žiniatinklio slaptažodžius su Slaptažodžiais, LordOS slaptažodžių tvarkykle. Reikia LordOS."
+  },
+  "openMenu": {
+    "message": "Užpildyti iš Slaptažodžių"
+  },
+  "openPasswords": {
+    "message": "Atidaryti Slaptažodžius"
+  },
+  "loading": {
+    "message": "Ieškoma Slaptažodžiuose…"
+  },
+  "locked": {
+    "message": "Slaptažodžiai užrakinti."
+  },
+  "unlock": {
+    "message": "Atrakinti…"
+  },
+  "unlocking": {
+    "message": "Atidarykite saugyklą LordOS Slaptažodžių lange. Šis puslapis niekada nemato jūsų slaptažodžio ar saugos rakto."
+  },
+  "insecure": {
+    "message": "Įrašyta tik https adresui"
+  },
+  "plainPage": {
+    "message": "Šis puslapis nešifruojamas: bet kas tinkle gali perskaityti tai, ką siunčiate. LordOS jo nepildo."
+  },
+  "foreign": {
+    "message": "Ši forma yra iš $1, kitos svetainės puslapio viduje. Norėdami ją užpildyti, naudokite LordOS mygtuką naršyklės įrankių juostoje."
+  },
+  "insidePage": {
+    "message": "Šio puslapio viduje: $1"
+  },
+  "insideOther": {
+    "message": "Forma priklauso $1 ir yra kitos svetainės puslapio viduje. Pildykite ją tik tuo atveju, jei tikėjotės ją ten rasti."
+  },
+  "cancel": {
+    "message": "Atšaukti"
+  },
+  "back": {
+    "message": "Atgal"
+  },
+  "close": {
+    "message": "Uždaryti"
+  },
+  "suggest": {
+    "message": "Pasiūlyti stiprų slaptažodį"
+  },
+  "suggestSub": {
+    "message": "Slaptažodžiai jį sukuria ir pasiūlo išsaugoti"
+  },
+  "suggested": {
+    "message": "Naujas slaptažodis šiai svetainei:"
+  },
+  "usePassword": {
+    "message": "Naudoti šį slaptažodį"
+  },
+  "askSave": {
+    "message": "Įrašyti arba atnaujinti šią paskyrą?"
+  },
+  "noUser": {
+    "message": "Be naudotojo vardo"
+  },
+  "save": {
+    "message": "Įrašyti"
+  },
+  "never": {
+    "message": "Niekada čia"
+  },
+  "notNow": {
+    "message": "Ne dabar"
+  },
+  "noPage": {
+    "message": "Šio puslapio užpildyti negalima."
+  },
+  "noForm": {
+    "message": "Šiame puslapyje nematyti prisijungimo formos."
+  },
+  "errUnavailable": {
+    "message": "LordOS neatsako. Šis plėtinys veikia tik LordOS seanse."
+  },
+  "errNone": {
+    "message": "Dar neturite saugyklos. Atidarykite Slaptažodžius, kad ją sukurtumėte."
+  },
+  "errOff": {
+    "message": "LordOS išjungė šią naršyklę, nes tris kartus iš eilės atsakėte „ne“. Ją vėl galite įjungti Slaptažodžiuose."
+  },
+  "errDenied": {
+    "message": "LordOS to neleido šiam puslapiui."
+  },
+  "errBusy": {
+    "message": "Slaptažodžiai užimti. Bandykite dar kartą."
+  },
+  "errMoved": {
+    "message": "Pildoma forma pasikeitė, todėl nieko neįvesta."
+  },
+  "errCancelled": {
+    "message": "Atšaukta LordOS lange."
+  },
+  "errNoForm": {
+    "message": "Šiame puslapyje nėra ko pildyti."
+  },
+  "confirmFill": {
+    "message": "Užpildyti šiuos prisijungimo duomenis svetainėje $1?"
+  },
+  "fill": {
+    "message": "Užpildyti"
+  },
+  "confirmOutside": {
+    "message": "Norėdami baigti, paspauskite LordOS mygtuką naršyklės įrankių juostoje."
+  },
+  "sendsTo": {
+    "message": "Ši forma išsiųstų jūsų slaptažodį į: $1. LordOS jos nepildo."
+  },
+  "sendsUnknown": {
+    "message": "Neįmanoma nustatyti, kur ši forma siunčia jūsų slaptažodį. LordOS jos nepildo."
+  },
+  "saveMore": {
+    "message": "Įrašyti…"
+  },
+  "thisPage": {
+    "message": "$1"
+  },
+  "otherAccount": {
+    "message": "Kita paskyra…"
+  },
+  "lookIn": {
+    "message": "Ieškoti Slaptažodžiuose…"
+  },
+  "lordosAsks": {
+    "message": "Ją pasirinksite LordOS lange."
+  },
+  "notTold": {
+    "message": "Šiai naršyklei nepranešama, ar turite čia paskyrą, kol patys to neleisite."
+  },
+  "fillCode": {
+    "message": "Užpildyti 2FA kodą"
+  },
+  "lock": {
+    "message": "Užrakinti"
+  },
+  "answerThere": {
+    "message": "Atsakykite LordOS lange."
+  },
+  "chooseThere": {
+    "message": "LordOS paklaus, ką su ja daryti."
+  },
+  "pairFirst": {
+    "message": "Ši naršyklė dar nesusieta. Tai daroma vieną kartą, naudojant kodą, kurį parodo LordOS."
+  },
+  "pairButton": {
+    "message": "Susieti šią naršyklę…"
+  },
+  "goOn": {
+    "message": "Tęsti…"
+  },
+  "copyUser": {
+    "message": "Kopijuoti naudotojo vardą"
+  },
+  "copyPassword": {
+    "message": "Kopijuoti slaptažodį"
+  },
+  "seeCode": {
+    "message": "Rodyti kodą"
+  },
+  "copied": {
+    "message": "Nukopijuota."
+  },
+  "copy": {
+    "message": "Kopijuoti"
+  },
+  "seconds": {
+    "message": "$1 s"
+  },
+  "errMany": {
+    "message": "Per daug užklausų per trumpą laiką. Bandykite dar kartą po kelių minučių."
+  },
+  "pairTitle": {
+    "message": "Susiekite šią naršyklę su LordOS"
+  },
+  "pairBody": {
+    "message": "LordOS savo lange parodys šešių skaitmenų kodą. Įveskite jį čia."
+  },
+  "pairType": {
+    "message": "Įveskite šešių skaitmenų kodą, kurį rodo LordOS langas."
+  },
+  "pairCode": {
+    "message": "Šešių skaitmenų kodas"
+  },
+  "pairWrong": {
+    "message": "Kodas neteisingas. Dar kartą pažiūrėkite į jį LordOS lange."
+  },
+  "pairOver": {
+    "message": "Tas kodas nebegalioja. Paprašykite kito."
+  },
+  "pairDone": {
+    "message": "Atlikta. LordOS jūsų paklaus pirmą kartą kiekvienoje svetainėje. Šią kortelę galite uždaryti."
+  },
+  "pairOnce": {
+    "message": "Tai daroma vieną kartą kiekviename naršyklės profilyje."
+  }
+}

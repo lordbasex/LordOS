@@ -418,6 +418,18 @@ int main(int argc, char **argv) {
     own("{\"op\":\"web-set\",\"id\":\"%s\",\"off\":false}", b1);
     skew += 700;
 
+    /* Remove, by a site in Passwords' page: that browser's there, and nobody else's */
+    own("{\"op\":\"web-set\",\"id\":\"%s\",\"off\":false}", b2);
+    s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key); wait_sheet(); answer("pick", id2, "", 0); hear(s, 20);
+    s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2); wait_sheet(); answer("pick", id2, "", 0); hear(s, 20);
+    FILL(key, id2, "ana.trabajo@example.com", "www.example.com", "login"); OK("one browser has it", is("canario-dos"));
+    OK("an unknown browser has nothing to remove", !fine(own("{\"op\":\"web-forget\",\"id\":\"0000000000000000\",\"origin\":\"" SITE "\"}")));
+    OK("removed", fine(own("{\"op\":\"web-forget\",\"id\":\"%s\",\"origin\":\"" SITE "\"}", b1)));
+    FILL(key, id2, "ana.trabajo@example.com", "www.example.com", "login"); OK("it asks again", is("\"error\":\"ask\"") && !is("canario"));
+    FILL(k2, id2, "ana.trabajo@example.com", "www.example.com", "login"); OK("the other browser's stays", is("canario-dos"));
+    s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key); wait_sheet(); answer("pick", id2, "", 0); hear(s, 20);
+    skew += 700;
+
     /* a browser can't put the lock off */
     own("{\"op\":\"set-meta\",\"meta\":{\"autolock\":12,\"clip\":30}}");
     s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key);

@@ -61,6 +61,18 @@ New files are KDBX 4.1 with AES-256 and Argon2id. In our tests another password 
 
 Mail's private keys stay in a small vault of LordOS's own, so they aren't in the `.kdbx`: if you take only that file to another computer, export those keys apart.
 
+## In your browser (in development)
+
+An extension of LordOS's own fills, saves and updates your logins in Chromium and Firefox. It isn't released, and nothing is installed in your browsers yet. The idea is that the browser never has your vault:
+
+- you link each browser once, with six digits LordOS shows;
+- the first time for each account on each site, and again after the vault locks, LordOS asks you in its own window, which no page can cover;
+- the browser gets that one login. Not the list, not the vault, and before your yes not even whether you have an account there;
+- a site made to look like yours gets nothing, and only https pages are filled;
+- the vault opens where it always did, with your password or your security key. The browser sees neither.
+
+A program running as you that reads your browser's own files can still ask as that browser. "Ask on every fill" shows you a question each time.
+
 ## The system keyring
 
 - **Opened at login.** `lord-sessiond` checks your login password, then hands it once to `lord-vault` to open the session keyring, and wipes its copy.
