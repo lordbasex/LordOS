@@ -113,6 +113,8 @@ is **read and compared**, and it is copied only when it is another one. The next
 - **A safe that is open, and a running machine's disks,** go on with their last copy. The safe is read and compared too when its dates are in doubt: if it is the same there is nothing to say. When a copy goes on and what
   is at home may be another one with the same date, the copy's date is moved by one billionth of a second. Without that the next backup, which begins later, would believe it. A safe that was open, or a machine that ran, is
   then read once when it is closed or stopped, and in a plain backup it is copied again.
+- **Not covered yet:** what was already wrong. LordOS up to 0.8.10.5 looked only at the size, the date and the mode. A file that changed then and kept them has its earlier content in the backups there are, and its `ctime` is from
+  before the last of them began, so it is still believed, until its date changes.
 - **Not covered:** the clock put back between the two, and a disk for the plain ones that doesn't say when a folder was made. There it is as before.
 
 ### 3.5 What this computer remembers
