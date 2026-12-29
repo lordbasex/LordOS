@@ -295,6 +295,9 @@ memory that already belongs to another program. In this version:
 - Nor the camera: `fakecam/` is a PCI device for QEMU, written from the driver's code, that sends grey pictures and can answer
   wrongly in 26 ways (`fault=N`). `fakecam/build.sh` builds a QEMU with it (Debian's source, ten minutes); `camtest.c` is the program that
   uses it. It shows what the driver does with an answer, never what a real camera answers.
+- On a kernel with `DMA_API_DEBUG`, taking the camera's driver off while a program has it open says "device driver has pending DMA
+  allocations". They are the pictures that the program still has mapped: videobuf2, the kernel's part, lets go of them when it ends. The
+  camera has already lost its access to them. Without such a program there is no warning.
 - **The camera's driver, a newer original:** the patches are one per fault, in the order they apply, and `SOURCES` pins every file. Bring
   the new files to `upstream/`, drop the patches it has corrected, run `camera.sh`. The patches apply with no fuzz or the package isn't
   built.

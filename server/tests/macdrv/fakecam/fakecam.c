@@ -280,7 +280,7 @@ static void isp_write(void *o, hwaddr a, uint64_t v, unsigned n) {
     case 0x41004: s->enable = v; break;
     case 0x40004:                           /* the chip's processor: runs, or is halted */
         if (v & 1) { timer_mod(s->wake, qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL) + 5); }
-        else { s->running = s->streaming = false; timer_del(s->storm); }
+        else { s->running = s->streaming = false; s->status = s->frame = 0; timer_del(s->storm); }
         break;
     case 0x41020: if (s->running) doorbell(s, v); else if (v & 0x10 && !s->queue && s->isp[0xc301c / 4]) { table(s); if (s->early) storm(s); } break;
     case 0xc300c: if (v == 0x8042006) { s->isp[a / 4] = 0; s->running = true; SAY("running\n"); } break;

@@ -113,10 +113,10 @@ sleep-fails)
     ;;
 fault-* | early-*)
     n=${PH#*-}; i=0
-    while [ $i -lt 60 ] && ! [ -e /dev/video0 ] && ! said "facetimehd_mac failed with error"; do sleep 1; i=$((i + 1)); done
+    while [ $i -lt 60 ] && ! [ -e /dev/video0 ] && ! said "facetimehd_mac failed with error\|asks for no heap"; do sleep 1; i=$((i + 1)); done
     case "$PH" in
     fault-1 | fault-2 | fault-3 | fault-4 | fault-14 | fault-15 | fault-18 | fault-20 | early-18)
-        is "the start is refused" said "facetimehd_mac failed with error"
+        is "the start is refused" said "facetimehd_mac failed with error\|asks for no heap"
         not "there is no camera" test -e /dev/video0 ;;
     *)
         is "there is a camera" test -c /dev/video0
