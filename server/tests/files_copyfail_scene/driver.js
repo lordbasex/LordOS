@@ -2,7 +2,7 @@
 // slow disk, on a throwaway VM: one of under 1 GB with FAT32 mounted on /media/$USER/STICK, holding keep.txt and lordos-test-disk (a loop image, or
 // the kernel's scsi_debug with removable=1 delay=30 max_queue=1). A copy that has no room is refused at once and the reason
 // stays; a drag onto the disk shows a + and copies; the bar says how much is written; its ✕ is heard at once, and in the end
-// the folder shows what the disk holds. Lines start with "APP-SCENE" in the shell log. Files there named as ours are removed.
+// the folder shows what the disk holds. Run it with SCENE_DISKS=STICK: a scene sees no other disk (scene_nodisks.js). Lines start with "APP-SCENE" in the shell log. Files there named as ours are removed.
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk');
   const P = globalThis.__appScene;

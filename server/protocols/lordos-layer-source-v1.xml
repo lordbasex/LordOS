@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="lordos_layer_source_v1">
+  <copyright>
+    Copyright (c) 2026 LordOS contributors
+
+    Permission to use, copy, modify, distribute, and sell this software and its
+    documentation for any purpose is hereby granted without fee, provided that
+    the above copyright notice appear in all copies and that both that copyright
+    notice and this permission notice appear in supporting documentation. The
+    software is provided "as is", without warranty of any kind.
+  </copyright>
+  <description summary="which Android app drew each layer of a window">
+    Private to LordOS and its Android image. Android's composer shows an app's
+    task as one window with one subsurface per Android layer, and the window
+    keeps the name of the task's app even when another package's screen (a
+    permission question, the package installer) is drawn in it. With this
+    protocol the composer says, together with each layer's buffer, which app
+    owns the layer. LordOS uses it to keep AI agents off every screen that is
+    not the app the person allowed. What is not said is refused.
+
+    Only clients of Android's own socket (security context engine
+    "lordos.android") are listened to; anyone else gets inert objects.
+  </description>
+
+  <interface name="lordos_layer_source_manager_v1" version="1">
+    <request name="destroy" type="destructor">
+      <description summary="the objects made with it stay"/>
+    </request>
+    <request name="get_layer_source">
+      <description summary="the source of one surface">
+        One per wl_surface; a second one is the error "exists".
+      </description>
+      <arg name="id" type="new_id" interface="lordos_layer_source_v1"/>
+      <arg name="surface" type="object" interface="wl_surface"/>
+    </request>
+    <enum name="error">
+      <entry name="exists" value="0" summary="the surface already has a source"/>
+    </enum>
+    <request name="ready">
+      <description summary="Android checks whose window an agent's input reaches">
+        Android's input dispatcher said that it delivers a guarded input only to
+        a window that the guarded package's uid owns, and drops it otherwise.
+        Until this is said, the compositor sends no agent's input and offers
+        nobody the setting. The composer doesn't say it with an Android that
+        can't, or doesn't answer.
+      </description>
+    </request>
+    <event name="guard">
+      <description summary="whose the input is from now on">
+        From here on the pointer, key, touch and wheel events of this connection
+        come from an AI agent the person let use this package, until the next
+        guard event. An empty package: they are a person's, as at the start; "-":
+        an agent's that no app may get, which the composer drops. The
+        composer hands an agent's input to Android with the package's uid, for
+        the dispatcher to check, and never through the way a person's goes.
+        A press ends the way it started: when another guard event comes in the
+        middle, the composer ends it for the app and drops its late release.
+      </description>
+      <arg name="package" type="string"/>
+    </event>
+  </interface>
+
+  <interface name="lordos_layer_source_v1" version="1">
+    <request name="destroy" type="destructor">
+      <description summary="nothing is known about the surface from now on"/>
+    </request>
+    <request name="set_owner">
+      <description summary="who owns the layer, from the next commit">
+        Double-buffered: applied by the surface's next wl_surface.commit, the
+        one that shows the layer's buffer. uid is the Linux uid SurfaceFlinger
+        recorded for the layer's owner, never a name the app gave; package is
+        the one Android's package list has for it ("" when it has none).
+      </description>
+      <arg name="uid" type="uint"/>
+      <arg name="package" type="string"/>
+    </request>
+    <enum name="frame">
+      <entry name="unknown" value="0" summary="not everything over the window is shown or named"/>
+      <entry name="complete" value="1" summary="every layer Android has over the window is one of its subsurfaces, named"/>
+    </enum>
+    <request name="set_frame">
+      <description summary="on a window's root surface: whether its layers are all told">
+        Double-buffered like set_owner. "unknown" while Android animates layers
+        the composer does not show, for a snapshot, and when a layer without a
+        window of its own (another app's overlay) covers the window.
+      </description>
+      <arg name="state" type="uint" enum="frame"/>
+    </request>
+  </interface>
+</protocol>

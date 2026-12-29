@@ -181,6 +181,16 @@ int droida_prog_locale(const char *path) {
     return droida_prog_cap(path, DROIDA_LOCALE_WORD) || droida_prog_knows(path, DROIDA_LOCALE_CAP);
 }
 
+int droida_prog_camera(const char *path) {
+    /* its caps line, or (0.0.6 and before, which have the command without the word) what the command says */
+    return droida_prog_cap(path, "camera") || droida_prog_knows(path, "lord-droid: lend camera failed");
+}
+
+int droida_camera_arg(const char *arg, size_t len) {
+    if (!arg) return -1;
+    return word_is(arg, len, "lend") ? 1 : word_is(arg, len, "return") ? 0 : -1;
+}
+
 int droida_onoff(const char *arg, size_t len) {
     if (!arg) return -1;
     return word_is(arg, len, "on") ? 1 : word_is(arg, len, "off") ? 0 : -1;
@@ -546,6 +556,12 @@ static int systemctl(const char *verb, uid_t uid) {
     return admin_run(argv);
 }
 
+static const char *uid_text(uid_t uid) {
+    static char u[16];
+    snprintf(u, sizeof u, "%u", (unsigned)uid);
+    return u;
+}
+
 static int lord_droid(const char *verb, uid_t uid, const DroidaStart *st, int microg) {
     char u[16];
     snprintf(u, sizeof u, "%u", (unsigned)uid);
@@ -882,6 +898,26 @@ void droid_act_adb(const AdminReq *r, const char *arg, size_t len) {
         syslog(LOG_AUTHPRIV | LOG_NOTICE, "lord-admin: android-adb %s by %s: %s", on ? "on" : "off", r->user, rc ? "failed" : "done");
 #endif
     }
+    close(lk);
+}
+
+/* ---- X19: the camera ---- */
+
+/* The person's loopback lent to their running Android, or returned. lord-droid finds the device by its driver and
+ * label, checks that nobody else has it and keeps the lease; root opens no camera here. Under the person's lock, so a
+ * start, a stop or a removal of the same Android never runs in the middle. */
+void droid_act_camera(const AdminReq *r, const char *arg, size_t len) {
+    int lend = droida_camera_arg(arg, len);
+    if (lend < 0) { admin_err("admin.invalidArgument", NULL); return; }
+    if (!person_ok(r)) return;
+    int lk = uid_lock(r->uid);
+    if (lk < 0) { admin_err("android.cameraFailed", NULL); return; }
+    int frozen = 0;
+    if (!droida_running(r->uid, &frozen)) admin_err("android.notRunning", NULL);       /* its /dev went with it */
+    else if (lend && frozen) admin_err("android.cameraFailed", NULL);                  /* nobody there to hear of it */
+    else if (!prog_ok() || admin_run((const char *const[]){ DROIDA_PROG, "camera", uid_text(r->uid), lend ? "lend" : "return", NULL }))
+        admin_err("android.cameraFailed", NULL);
+    else admin_ok(lend ? "android.cameraLent" : "android.cameraReturned", NULL);
     close(lk);
 }
 
@@ -1314,11 +1350,13 @@ const char *droida_app_answer(int status, int install, int *ok) {
 #endif
 #ifdef DROIDA_TEST
 int droida_test_app_secs;                                   /* the tests' shorter timeout (0: the real one) */
+const char *droida_test_app_ready;                          /* it is for the program that makes this file, from then on */
 #endif
 static int app_run(const char *const argv[], int in_fd, const AdminReq *r, int drop, int secs, char *out, size_t cap, size_t *outn) {
     int pfd[2] = { -1, -1 };
 #ifdef DROIDA_TEST
-    if (droida_test_app_secs > 0) secs = droida_test_app_secs;
+    int test_wait = droida_test_app_secs > 0 && droida_test_app_ready;
+    if (droida_test_app_secs > 0 && !test_wait) secs = droida_test_app_secs;
 #endif
     if (out && pipe2(pfd, O_CLOEXEC)) return -1;
     pid_t pid = fork();
@@ -1353,7 +1391,10 @@ static int app_run(const char *const argv[], int in_fd, const AdminReq *r, int d
     for (;;) {
         struct timespec now;
         clock_gettime(CLOCK_MONOTONIC, &now);
-        if (now.tv_sec - t0.tv_sec >= secs) { timed = 1; break; }
+#ifdef DROIDA_TEST
+        if (test_wait && !access(droida_test_app_ready, F_OK)) { test_wait = 0; t0 = now; secs = droida_test_app_secs; }
+#endif
+        if ((now.tv_sec - t0.tv_sec) * 1000LL + (now.tv_nsec - t0.tv_nsec) / 1000000 >= secs * 1000LL) { timed = 1; break; }
         if (out && pfd[0] >= 0) {
             struct pollfd p = { pfd[0], POLLIN, 0 };
             if (poll(&p, 1, 100) > 0) {

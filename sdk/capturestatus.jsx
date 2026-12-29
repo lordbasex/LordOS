@@ -317,7 +317,7 @@ export function PrivacyIndicators({ height = 22 }) {
         <Overlay panel anchor={btn} onClose={() => openAt.set(() => null)}>
           <View style={{ ...statusPanelAt(btn), borderRadius: th.menuRadius || 10, backgroundColor: popupBg(th), border: `1px solid ${th.separator}`,
             boxShadow: '0 10px 30px rgba(0,0,0,0.35)' }}>
-            {studio === 'video' ? <StudioPanel th={th} room={statusPanelRoom(btn)} onBack={() => setStudio(null)} onOpenApp={() => { close(); openStudioApp(); }} />
+            {studio === 'video' ? <StudioPanel th={th} room={statusPanelRoom(btn)} onBack={() => setStudio(null)} onClose={close} onOpenApp={() => { close(); openStudioApp(); }} />
               : studio === 'mic' ? <MicModePanel th={th} room={statusPanelRoom(btn)} onBack={() => setStudio(null)} onOpenApp={() => { close(); openStudioApp(); }} />
                 : <Panel rows={rows} th={th} room={statusPanelRoom(btn)} onClose={close} onStudio={() => setStudio('video')} onMic={() => setStudio('mic')} />}
           </View>

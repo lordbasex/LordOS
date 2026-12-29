@@ -8,6 +8,7 @@
  * gets events: the others never learn where the pen is. */
 #include "wl_tablet.h"
 #include "wl_input.h"
+#include "../droid/droidagent.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -504,6 +505,14 @@ int wl_tablet_tool(TabDev *dev, const TabFrame *f, float x, float y) {
         /* the tip came down elsewhere (LordOS's UI took it): no app gets a stroke that began outside it */
         if (target && was_down && f->down && !(f->flags & TF_DOWN) && target != t->surface) target = NULL;
     }
+    int press = f->flags & TF_DOWN || (f->down && target != t->surface), what;
+    for (int i = 0; i < f->nbtn; i++) press |= f->btn[i].down;
+    what = press ? DROIDAGENT_PRESS : f->flags & TF_WHEEL ? DROIDAGENT_WHEEL : DROIDAGENT_PASS;
+    if (target && !wl__input(wl_resource_get_client(target), what)) {
+        tool_unfocus(t, 1);
+        keep_state(t, f);
+        return 1;
+    }
     if (target != t->surface) {
         tool_unfocus(t, 1);                     /* with what the old surface was told */
         keep_state(t, f);
@@ -646,6 +655,9 @@ void wl_tablet_pad(TabDev *dev, const TabPadFrame *p) {
     WtDev *d = tablet_user(dev);
     if (!dpy || !d || !pad_enter(d)) return;
     struct wl_client *c = wl_resource_get_client(d->entered);
+    int press = 0;
+    for (int i = 0; i < p->nbtn; i++) press |= p->btn[i].down;
+    if (!wl__input(c, press ? DROIDAGENT_PRESS : p->nbtn ? DROIDAGENT_PASS : DROIDAGENT_WHEEL)) return;
     uint32_t time = now_ms();
     struct wl_resource *r;
     wl_resource_for_each(r, &d->res) {

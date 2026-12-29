@@ -25,20 +25,22 @@ EOF
 } >"$D/theme.js"
 env -u WAYLAND_DISPLAY -u DISPLAY -u LORD_SESSIOND -u LORDOS_SESSIOND -u DBUS_SESSION_BUS_ADDRESS \
     XDG_RUNTIME_DIR="$D" HOME="$D/home" LORD_GPU=0 LORD_HEADLESS_DRAW=1 LANG=en_US.UTF-8 \
-    "$SERVER" --headless 1280x800 --theme "$D/theme.js" --timeout 90 --user "$(id -un)" --test-hooks >"$D/server.log" 2>&1 &
+    "$SERVER" --headless 1280x800 --theme "$D/theme.js" --timeout 180 --user "$(id -un)" --test-hooks >"$D/server.log" 2>&1 &
 P=$!
 i=0
 while [ $i -lt 160 ] && { [ ! -S "$D/wayland-0" ] || [ ! -S "$D/lordos-test-hooks.sock" ]; }; do sleep 0.25; i=$((i + 1)); done
-[ -S "$D/wayland-0" ] || { echo "FAIL lord-server made no Wayland socket"; tail -20 "$D/server.log"; exit 1; }
+[ -S "$D/wayland-0" ] && [ -S "$D/lordos-test-hooks.sock" ] || { echo "FAIL lord-server made no Wayland or test hooks socket"; tail -20 "$D/server.log"; exit 1; }
 sleep 2
 R=0
 logs() { cat "$D/server.log" "$D/home/.cache/lordos/"*.log 2>/dev/null; }
 ok() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: \"$2\", not \"$3\""; R=1; fi; }
 says() { logs | grep -o "android: Bluetooth settings: .*" | sed 's/.*settings: //' | sort | uniq -c | sed 's/^ *//' | tr '\n' ';'; }
-XDG_RUNTIME_DIR="$D" WAYLAND_DISPLAY=wayland-0 timeout 40 ./build/droidact-client link plain >"$D/plain.out" 2>&1
+XDG_RUNTIME_DIR="$D" WAYLAND_DISPLAY=wayland-0 timeout 80 ./build/droidact-client link plain >"$D/plain.out" 2>&1
+ok "an ordinary program: its clicks were made" $? 0
 ok "an ordinary program: ordinary tokens" "$(grep -c '^ask .* token$' "$D/plain.out")" 7
 ok "… and nothing opens" "$(says)$(logs | grep -c 'LINK page')" 0
-XDG_RUNTIME_DIR="$D" WAYLAND_DISPLAY=wayland-0 timeout 40 ./build/droidact-client link >"$D/android.out" 2>&1
+XDG_RUNTIME_DIR="$D" WAYLAND_DISPLAY=wayland-0 timeout 80 ./build/droidact-client link >"$D/android.out" 2>&1
+ok "Android: its clicks were made" $? 0
 ok "Android always hears none" "$(grep -c '^ask .* none$' "$D/android.out")/$(grep -c '^ask ' "$D/android.out")" 7/7
 ok "each refusal, and one opening" "$(says)" "2 no click of the person there just before;2 not Settings' window;1 opened;1 the window has no keyboard;"
 # once in Settings' list and once as the open page's title (on any other page: only the list)

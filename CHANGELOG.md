@@ -10,8 +10,34 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Added
+
+- **Safes grow with what they hold, and can be made smaller or rescued** (docs/ENCRYPTED-DISKS.md). In 0.8.10.5-beta a safe's file has its whole maximum length from the start,
+  and on FAT32 and exFAT, as most USB sticks come, it also takes all of that space.
+  - **Growing and Make It Smaller are built and turned off.** Until the forty power cuts by hand of docs/ENCRYPTED-DISKS.md 18.10 are done, a new safe is made as in 0.8.10.5-beta, with its whole length from the start, and
+    Make It Smaller is neither shown nor accepted (`SAFE_GROWS` in `server/src/safe/safe.h`, the only switch). A safe that grows and was made by a test build still opens, grows and closes. What is on for every safe: closing when its stick
+    is pulled out, leaving a damaged one alone, and copying its files out. What follows says how each works when it is on.
+  - **The file is as small as what it holds, and grows.** Until now a safe of up to 100 GB was a file 100 GB long with holes, and any program that doesn't know about them
+    copied, or uploaded, all of it. A new one is a few hundred MB long and gets longer while it is filled, up to the maximum chosen, on any disk, also on exFAT and FAT32. Nothing asks for the password
+    again, and it is still LUKS2 with ext4, which any Linux opens. A program that writes faster than it grows waits a moment and gets no error; Files asks for the room before it copies (on a stick, for a first piece of it). What it had
+    ahead when it closes stays in it, a few hundred MB, and never more than an eighth of what it holds once that is more. The safes there are go on opening as they are.
+    When closing leaves a large free end (a gigabyte, and a fifth of its file) that is said once for that safe, with how much it is and a button for Make It Smaller. When programs wait because its file is being
+    made longer, which on a slow stick takes seconds, the desktop goes on and says so ("Making room in …"). On exFAT, FAT32 and NTFS every byte is written twice as it grows, so filling it takes about twice as long as filling the stick.
+    If the disk it is on has errors, or a stick is pulled out while it grows, that is said as errors of the disk and not as a lack of space, and a copy or Make It Smaller that was waiting for room ends
+    at once. A kernel too old to hold back who writes (before 6.2) may stop a large copy into a safe on a stick with "no space": that is said once, when the safe opens there.
+    For the power cuts by hand (`tests/powercut/`), a virtual stick that loses what it wasn't told to flush, and a script that starts again after a stop that was cut short.
+  - **A stick pulled out with a safe open on it:** the safe closes by itself, so its key doesn't stay in memory, and a program that was writing in it isn't held back by the limit on what waits. A notice says which safe it was. With a file open it stays open and that is said once.
+  - **A damaged safe is left alone:** what a check can't repair without losing something isn't repaired, and later openings don't change a byte of it.
+  - **Its files can be copied out** when a check can't repair it: after that answer, "Rescue Its Files…" asks where to and copies them to a new folder, without opening or mounting the safe, and without changing it. They aren't encrypted there, and
+    the screen says so, with how many came out, how many things couldn't be read, and that some may be damaged without a sign. Cancel deletes what it had copied; whatever else ends it, what was saved stays and is told, at the next sign-in too, with
+    a button to delete it. Never into a safe or a folder shared on the network; into a Cloud folder only after a yes. A program with none of root's powers does the reading (docs/ENCRYPTED-DISKS.md 6.3).
+  - **Make It Smaller,** in the menu of a closed safe: a new one beside it with the same password and keys, as long as what it holds, and every file compared. The old one is only read, and
+    only the person deletes it. Cancel, a sleep or a sign-out stops it at any moment, and nothing half made is left.
+
 ### Fixed
 
+- **半角/全角 on a Japanese keyboard switches the input source (#675)**, as ⌃⌥Space does, over LordOS's apps and Linux ones, with two
+  or more input sources. Not tried on a real Japanese keyboard yet.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
   open files 0.3 s after any program opens or closes one, and every 3 s while it is in use, a video call for example. It did so on the thread that
   draws: 26 ms each time on a fast desktop with some 800 processes. It has a thread of its own now; what the indicator shows is the
@@ -29,6 +55,36 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - If QEMU never begins the snapshot, the machine goes on as it was.
   - The Snapshots window and `machines snapshot` say which of these happened, in every language.
   - A running machine's first snapshot taken from the terminal now keeps the machine's settings with it.
+
+- **Passwords: changing one thing in an item leaves the rest of it as another program left it.** In 0.8.10.5, with the vault in a
+  `.kdbx` made or used by another program, any change to an item wrote all of its fields again: a two-factor code kept in the other
+  program's own form (or a Steam code) went to a form it doesn't show, fields with nothing in them disappeared, and
+  the extra websites were renumbered. Now only what you change is written, and a new code is written in the form the old one had.
+  - **What 0.8.10.5 moved goes back by itself,** the next time the vault is saved. A code that you changed since isn't touched.
+  - *Only 0.8.10.5 did this, and only with a vault in a `.kdbx`.* Tests: `build/kdbxmap-test`.
+- **Passwords: two attachments with the same name in one item.** With the vault in a `.kdbx`, adding a file with the name of one that
+  was there put it in its place. Now it goes beside it, as "scan (2).png". What 0.8.10.5 replaced is still in the file, in the
+  item's history, as long as that version is kept. Tests: `build/vkdbx-test same-name`.
+- **Passwords: a two-factor code left empty stays empty.** With the vault in a `.kdbx` it became the address of a code with no
+  secret. Tests: `build/kdbxmap-test`.
+- **Passwords: a `.kdbx` where an item has the same field name twice,** which the format doesn't foresee, shows each with its own value,
+  and changes or deletes the one you chose. Tests: `build/kdbxmap-test`, `build/kdbxmap-fuzz`.
+- **Passwords: a file in the 3.1 format stays in it.** 0.8.10.5 saved it as 4.1 without saying so, and programs that only know 3.1 stopped
+  opening it. A security key, a recovery key or another password need 4: Settings → Vault file offers to convert it, and asks first. A
+  4.0 file stays 4.0. Tests: `build/kdbxw-test`, `build/vkdbx-test v3`.
+- **Passwords: a `.kdbx` with a key file and an empty password opens,** which isn't the same as one with only the key file. In the vault
+  since 0.8.10.5, and when importing since 0.8.0. Tests: `build/vkdbx-test blank`, `build/import-test`.
+- **Passwords: a `.kdbx` keeps attachments that no item uses,** and says when its key last changed: 0.8.10.5 wrote that date only when it
+  made the file, so a program set to ask for a new password every so often counted from then. Tests: `build/kdbxw-test`, `build/kdbxmerge-test`,
+  `build/vkdbx-test`.
+
+### Added
+
+- **Passwords opens files encrypted with Twofish,** as the vault or to import, and keeps them so. LordOS doesn't make new ones. The code is
+  ours, from the published specification, and looks nothing up in memory by a secret (`server/src/vault/twofish.c`; `build/twofish-test`, against the authors'
+  vectors).
+- **What works with each program, and what doesn't:** `docs/PASSWORDS-COMPAT.md`, from trying them. It has the design, not built, for security keys that
+  another password manager sets up.
 
 ### In development
 
@@ -54,6 +110,104 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Tests: `build/webpw-test`, `build/webmatch-test`, `build/webpw-e2e`, `webpw-who`, `webpw-model-test`, `webpw-prompt-scene`,
     the extension's `pwext_*`, `tests/pwext/browser.mjs` in real browsers and `tools/vm/e2e/passwords-browser/hostile.py` (a
     hostile program of the same account).
+- **Each app's microphone and camera, chosen in its Settings window.** Voice Recorder had one; Camera, Screenshots and LordOS Studio
+  have one too now, all with the same piece (`sdk/sourcepicker.jsx`, its rules in `sdk/sourcemodel.js`), and Personal Voice shows it in
+  its sheet. The first entry is the automatic one and says what it is now: "The system's (now: …)", "Automatic (now: …)".
+  - **A live level** under the microphone, to see that it hears you. It listens only while that window is on screen and only when the
+    app has the microphone permission; nothing is recorded. It is shared with Settings → Sound: one window shows it at a time.
+  - **Camera:** its videos are recorded with the microphone you choose; until now they always used the system's. The camera is chosen
+    there as well, with its picture; the window keeps its name and a gear.
+  - **Screenshots:** a new Settings window with the microphone and the Print Screen key. The toolbar's Options menu is shorter: it keeps
+    "Record with the microphone" on or off, and the lists moved to Settings….
+  - **LordOS Studio:** the camera and "Every app" moved to its Settings window; the effects stay where they were.
+  - **An unplugged one stays chosen:** the list says "(not connected)", the window says what is used meanwhile, and it comes back by
+    itself.
+  - **An AI agent changes none of it**, at any level of Hands: not which microphone or camera, nor turning on "Record with the
+    microphone" or the camera for every app. The controls are out of its reach and the change is refused where it is saved
+    (`capturePatch`, `sdk/handsdeny.js`). Turning one off is let through.
+  - **Fixed:** with the chosen microphone unplugged, choosing "The system's" in Voice Recorder wasn't saved, and the old one came back
+    (0.8.10.5). Screenshots had no way back to the system's microphone. Camera remembered `/dev/videoN`, which can be another camera
+    after a restart: it keeps the camera itself now, and the old choice is carried over (settings migration 14).
+  - **Fixed, underneath:** turning the level off and on again very quickly could leave a second listening stream open with nothing on
+    screen saying so. `lord.media.audioRecord` and `screenRecord` passed the microphone's name on unchecked; the three recordings now
+    take only a microphone that is connected, never what the computer plays (`snd_mic_source`). Forbidding LordOS's apps
+    the microphone in the firewall ends a level that is showing, as it already ended a recording.
+  - For developers: `lord.media.cameraRecord` takes `source`, `lord.sound.meter` takes the app it is for, and the SDK's `sound.meter` is
+    replaced by `useMicLevel`. Tests: `build/mic-source-test`, `tests/mic_source_headless.sh` (a pretend sound server),
+    `tests/source_model_test.mjs`, `tests/source_settings_scene.mjs`, `tests/hands_deny_test.mjs`. Not tried yet with real microphones
+    and cameras.
+- **The installer warns before it turns off the Touch Bar and the camera of four laptops.** On MacBookPro13,2, 13,3, 14,2 and 14,3 the Touch
+  Bar (with Escape and F1 to F12), the camera and the light sensor start from files on the disk's EFI partition. "Erase the disk" deleted it
+  without a word, and they stopped working until the system the computer came with was installed again and started once.
+  - **In the installer:** a warning says what stops, how to get it back and how to avoid it, with a button to "Beside what is there" when the disk
+    has room, and how to make room when it doesn't. Going on needs a tick of its own. In Advanced it shows only when that partition would be deleted
+    or formatted. In every language.
+  - **On another disk** (a USB one, or one with no EFI partition) it asks too, but says that those files are on the computer's own disk and that this
+    one isn't expected to hold them.
+  - **The root side checks it too** (`install.appleEfiNotAcknowledged`): without that acknowledgement nothing is written.
+  - **Unattended installs** on those laptops need `erase_apple_efi = yes` (docs/UNATTENDED.md); without it they stop and say why.
+  - Installing beside another system asks for nothing new, and any other computer installs exactly as before.
+  - Not tested on a real one of these laptops yet: tests with a made-up computer name, also in a virtual machine (docs/ISO.md).
+- **Backups: several jobs, each with several disks (#200; stage 1 of docs/BACKUP-JOBS.md).** In development for 0.8.10.6.
+  - A **job** says what is copied: your whole home folder, or the folders and files of it you choose. *Personal* is the one you had: same disk,
+    same schedule, same folder, and nothing is copied again. Up to 16.
+  - Each job has one or more **destinations**, up to 8: a disk or a folder of one. Each keeps everything of the job or only what you
+    tick, and has its own schedule, with a time for the daily and weekly ones, its own passphrase and its own state.
+  - **Backups that are already on a disk are found.** Removing a job, a damaged list of jobs, or a new computer left them on the disk with no way to
+    open them from LordOS. A destination now says that there are others, whose they are, when the last one was made and whether they have a
+    passphrase, and can go on with them or restore from them. The last backup there was is never thinned out.
+  - Changing what a job copies keeps the old folders until the new ones are accepted, in memory and in the file, also if the power goes. Replacing
+    all of them with one that was refused removed the job.
+  - A folder to copy that became a link, or is on another disk now, is told by name and the backup doesn't count as good. It was
+    told as done, with nothing of it copied, and the older backups that had it were thinned out.
+  - Asking for a passphrase stops the backup that is running, which went on without one. Where there are backups without a passphrase already, it says so
+    and can be left without one; it was a dead end.
+  - Once a destination was encrypted, backups without a passphrase that somebody puts on its disk are never restored as if they were yours.
+  - A `LordOS-Backups` folder that is a link isn't followed. It could send the backups anywhere, the home folder itself included.
+    A folder with an impossible date on the disk no longer holds Backups. An error of the disk at the very end makes the
+    backup fail. Two sessions don't write in the same folder at once. These four are in 0.8.10.4 too.
+  - After a damaged list of jobs with Backups turned off, the schedule comes back; it stayed by hand. No damaged file that was kept is written over.
+  - A disk that isn't connected, is full, is locked or fails doesn't hold the others. They are copied one at a time, so one that stops
+    answering in the middle of a copy does hold them, and Backups says which.
+  - The window is new: Jobs, Restore and Settings. It says when a job has a single destination, or one on the same disk as
+    your files. Removing a job or a destination never deletes a backup.
+  - The menu bar item shows each job's disks and what is wrong, and a notification says when a disk hasn't been connected for 7 days.
+  - A restore makes a backup that is running step aside; it was refused before.
+  - Going back to an older LordOS, it goes on with the first job. What you change there comes back with you, except turning a
+    destination's encryption off, which is only done here.
+  - `lordos-backup` still works on the first job's first destination only.
+  - In all languages. In Spanish and Portuguese a passphrase is now "contraseña" and "senha" everywhere in Backups, and Help's page is about the new
+    window.
+  - *Not yet:* clouds, security keys and folders outside the home folder. *Not verified:* days of use on real disks, and the security
+    review.
+
+- **Cloud: Google Drive is a verified provider (#693).** A person's Check This Account report on 0.8.10.4 (x86-64, rclone v1.75.2) passed its
+  10 steps, links included, so Add Account lists it with the verified ones (`assets/cloud/providers.json`, docs/CLOUD.md 19.1). As
+  with every verified provider, Add Account no longer asks which app signs in; your own app stays in the account's Advanced.
+- **Mail: Inbox Care by account, a sender's mail to the Trash, the servers and the disk space** (#449, docs/MAIL.md).
+  - **Settings → Inbox Care** has a box for each account. A newsletter two accounts got was one row, with the messages of both added up and
+    the name of neither; now it is a row in each account, with its own count.
+  - **Delete Mail…**, next to Unsubscribe, moves that sender's messages from that account's Inbox to its Trash. It counts them first and
+    says how many are read, flagged or pinned; the button that moves them is the person's alone for Hands. Nothing is deleted for
+    good, Undo puts them back while the page is open, and mail in other folders and accounts isn't touched. An account
+    with no Trash folder doesn't offer it.
+  - **Settings → Accounts** shows each account's servers, to read only: address, port, security and user name.
+  - **Settings → Disk Space**, new: what each account and each of its folders takes on this computer.
+  - In all 36 languages. Not in this change: a local archive, and choosing what to sync on the accounts that don't offer it yet.
+    There is no "unsubscribe from everything": each press contacts one server.
+
+- **Drivers that Debian doesn't have for some Intel laptops and all-in-ones of 2016 to 2019** (docs/MAC-DRIVERS.md has the models).
+  Nobody has tested them on one of those computers yet.
+  - `lordos-mac-audio`: sound on 11 models (CS8409 chip), from the snd_hda_macbookpro project. It is built only for kernels whose
+    private sound structures are known to be the ones it was written for.
+  - `lordos-mac-bluetooth`: Bluetooth on 4 models where it is missing after many starts. It starts the chip in another order, and
+    tries again when it doesn't answer.
+  - `lordos-mac-touchbar`: the keys of the touch strip above the keyboard on 4 models: Escape, F1-F12, brightness, keyboard light,
+    player and volume. No fingerprint reader. It needs the EFI partition the computer came with.
+  - `lordos-mac` installs them all. DKMS builds them from what is in the packages; nothing is downloaded.
+  - Each driver is loaded only on the models in its list. On any other computer it isn't even tried, and none of Debian's drivers is
+    replaced. If one can't be built for a new kernel, the kernel is installed all the same.
+
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
   Android has a "Network" row with the same advice.
@@ -141,6 +295,38 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     with a terminal included, and Hands doesn't ask, stop or log that. The switch says so.
   - **Turning it off** ends the connections and every program adb left running in Android, then checks. If something couldn't be ended, it
     says so. What was installed or changed stays.
+- **Hands: Android apps, one by one, at "Ask me" and at "Full control".** Settings → Artificial intelligence → Hands has a new switch for Claude Code and
+  another for other programs, "Use Android apps", off at first and changed with the password. With it on, the first time an agent
+  acts in an Android app LordOS asks: "Let Claude Code use WhatsApp?", with a picture of the window and a ring where the click lands: Not now, While it's open, or Always for this app.
+  - At "Ask me", each click, key and text then asks for itself, unless the person unticks that. Apps that run commands or install apps always ask.
+  - At "Full control" the agent asks once for each app, with the same three answers. After the yes it asks for nothing in that app.
+  - A yes is for what the person saw: if the window changed before the click (a chat list that sorted itself again), nothing is pressed and the agent has to ask again.
+  - **Stricter than before:** at "Ask me", clicks, scrolls and hovers in an Android window used to go without a question; now they need the
+    switch and the person's yes. At the level below they are refused. "Full control" went without the switch and without a question: now it needs the switch, and a yes for each app.
+  - At every level, also full control, an agent can no longer act in a window of Android's own Settings, permission, install or system screens, or
+    drag into or out of an Android window.
+  - LordOS can't see inside an Android app: password fields and secure screens are not told apart (docs/HANDS.md "Android apps").
+  With today's Android image this stays off and hidden: an agent acts in an Android app only while the image says that every
+  layer in its window is that app's (`lordos-layer-source-v1`), so a permission question or the package installer drawn in it
+  is never an agent's to press. Android itself then keeps the agent's input to that app. No image does this yet; until one does, no agent clicks or types in any Android app, at any
+  level, "Full control" included (before, "Full control" could).
+- **Android apps can use the computer's camera, when the person turns it on** (docs/ANDROID-CAMERA.md). Until now Android had no
+  camera at all. *Checked on a virtual machine with a virtual camera; no real camera has been tried yet.*
+  - **The switch:** Settings → Android → Privacy → Camera, off at first. With two or more cameras it also
+    says which one, and changing it works during a call. "Remove Android Completely" turns it off again.
+  - **The camera is open only while an Android app is using it,** and closes one or two seconds after. The green indicator by the
+    clock is on exactly while it is open, and "Turn off" there turns the switch off.
+  - **When it can't be used** (another app has it, it was unplugged, no camera, a restriction) the app shows a card that says so instead of a black
+    picture, one notification says why, and it comes back by itself.
+  - **AI agents:** the switch is closed to them, and a camera or a recording that an Android app starts because of an agent's click
+    stays closed, or muted, with a notification. This also applies to Android's microphone, which didn't have it. While either is on,
+    agents can't press, type, paste or scroll anything in an Android app, so they can't take a photo with a camera the person opened;
+    what LordOS sends a moment later for an agent counts as the agent's. The mute goes away by itself on the person's next recording, and
+    a mute or unmute of the person's own is never changed.
+  - **How:** Android never gets the real camera. Root's new action `android-camera` lends it a v4l2loopback device that belongs to that
+    person, and `lord-media`, in its sandbox, writes the picture there. `lordos-studio-camera` now sets up four of those devices besides LordOS
+    Studio's and OBS's, which keep their numbers; if the module is in use they appear after a restart. The kernel module is Debian's, unchanged.
+  - It needs an Android image and a `lordos-bridge-android` with camera support, in no release yet.
 
 ## [0.8.10.5-beta] - 2026-12-28
 

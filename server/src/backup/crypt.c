@@ -265,7 +265,7 @@ int bkc_checked_read(const char *machine, char *through, size_t n, const uint8_t
 int bkc_info_read(const char *machine, uint8_t salt[BKC_SALT], uint8_t check[16]) {
     char p[4200], buf[512];
     if ((size_t)snprintf(p, sizeof p, "%s/" BKC_FILE, machine) >= sizeof p) return -1;
-    int fd = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    int fd = open(p, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) return errno == ENOENT ? 1 : -1;
     ssize_t n = read(fd, buf, sizeof buf - 1);
     close(fd);

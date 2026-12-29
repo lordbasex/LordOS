@@ -205,6 +205,8 @@
   "android.thawed": "Android se reanudó",
   "android.micOn": "Android puede usar el micrófono",
   "android.micOff": "Android no puede usar el micrófono",
+  "android.cameraLent": "Android ve la cámara",
+  "android.cameraReturned": "Android ya no ve la cámara",
   "android.adbOn": "La depuración (adb) está activada",
   "android.adbOff": "La depuración (adb) está desactivada",
   "android.volumeOn": "Las apps de Android guardan en ~/Android a partir del próximo inicio de Android",

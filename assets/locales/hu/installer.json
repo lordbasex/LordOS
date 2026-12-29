@@ -244,5 +244,16 @@
   "adv.noResize": "Meglévő partíció méretének módosításához nyisd meg a(z) {app} alkalmazást, ott kicsinyítsd vagy nagyítsd, majd gyere vissza, és nyomd meg a(z) {refresh} gombot.",
   "disk.makeRoom": "Hely felszabadításához kicsinyíts egy partíciót a(z) {app} alkalmazásban, majd gyere vissza, és nyomd meg a(z) {refresh} gombot.",
   "adv.openDisks": "{app} megnyitása",
-  "adv.refresh": "Frissítés"
+  "adv.refresh": "Frissítés",
+  "t1.title": "Ennek a {mac} gépnek a Touch Bar sávja és kamerája nem működne többé",
+  "t1.why": "Ezen a {mac} gépen a Touch Bar (az Escape billentyűvel és az F1–F12 billentyűkkel), a kamera és a fényérzékelő csak olyan fájlokkal indul el, amelyek a lemez egy kis részén, az EFI-partíción vannak. A választásod törli ezt a partíciót.",
+  "t1.back": "A visszaállításukhoz újra kellene telepíteni a {macos} rendszert, és egyszer el kellene indítani, ez pedig törölheti a LordOS-t.",
+  "t1.keepFree": "Hogy továbbra is működjenek, válaszd ezt: „{option}”. Ez a szabad helyet használja, és nem nyúl ahhoz a partícióhoz.",
+  "t1.noFree": "Hogy továbbra is működjenek, előbb szabadíts fel helyet a fent leírt módon, majd válaszd ezt: „{option}”.",
+  "t1.room": "A LordOS még nem fér el a {macos} mellett: legalább 8 GB partíció nélküli hely kell, de jobb, ha körülbelül {size} van. Helyet úgy szabadíthatsz fel, hogy elindítod a {macos} rendszert, lekicsinyíted a partícióját, majd újra megnyitod ezt a telepítőt.",
+  "t1.otherTitle": "Ennek a {mac} gépnek a Touch Bar sávja és kamerája a saját lemezétől függ",
+  "t1.otherWhy": "Ezen a {mac} gépen a Touch Bar (az Escape billentyűvel és az F1–F12 billentyűkkel), a kamera és a fényérzékelő csak olyan fájlokkal indul el, amelyek a {mac} saját lemezén vannak. A választott lemezen várhatóan nincsenek ott, ezért az ide telepítés várhatóan nem érinti őket.",
+  "t1.otherToggle": "Tudomásul veszem, hogy ezek a fájlok a {mac} saját lemezén vannak, és ezen a lemezen várhatóan nincsenek ott.",
+  "t1.keepManual": "Hogy továbbra is működjenek, ne töröld és ne formázd ezt: {part}.",
+  "t1.toggle": "Tudomásul veszem, hogy a Touch Bar, a kamera és a fényérzékelő nem fog működni, amíg a {macos} újra nincs telepítve."
 }

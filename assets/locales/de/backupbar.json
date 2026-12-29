@@ -1,0 +1,80 @@
+{
+  "personal": "Persönlich",
+  "job": "Auftrag {n}",
+  "disk": "Datenträger",
+  "line": "{disk}: {what}",
+  "upToDate": "aktuell, {when}",
+  "lastWas": "letztes Backup: {when}",
+  "never": "noch keine Backups",
+  "copying": "sichert",
+  "copyingPct": "sichert, {pct} %",
+  "restoring": "stellt Dateien wieder her",
+  "deleting": "löscht ein Backup",
+  "unlocking": "Passphrase wird geprüft",
+  "paused": "pausiert",
+  "pausedBattery": "wartet, bis du den Computer an den Strom anschließt",
+  "waiting": "in der Warteschlange",
+  "waitingFor": "wartet, weil {disk} nicht antwortet",
+  "silent": "antwortet nicht",
+  "silentHolds": "antwortet nicht, und andere Backups warten darauf",
+  "locked": "braucht die Passphrase, um weiterzumachen",
+  "away": "nicht angeschlossen",
+  "awayDays": {
+    "one": "seit {count} Tag nicht angeschlossen",
+    "other": "seit {count} Tagen nicht angeschlossen"
+  },
+  "failed": "fehlgeschlagen. {error}",
+  "failedPlain": "das letzte Backup ist fehlgeschlagen",
+  "refused": "nicht verwendbar. {error}",
+  "overdue": "überfällig, letztes Backup: {when}",
+  "overdueNever": "überfällig, noch keine Backups",
+  "checking": "Datenträger wird geprüft",
+  "unprotected": "einige verschlüsselte Backups sind nicht geschützt",
+  "someFiles": {
+    "one": "letztes Backup: {when}, aber {count} Datei war nicht lesbar",
+    "other": "letztes Backup: {when}, aber {count} Dateien waren nicht lesbar"
+  },
+  "missingOne": "letztes Backup: {when}, aber „{name}“ war nicht da",
+  "missingMany": "letztes Backup: {when}, aber {count} Ordner oder Dateien waren nicht da",
+  "noDest": "wähle, wo es aufbewahrt wird",
+  "more": {
+    "one": "und {count} weiteres",
+    "other": "und {count} weitere"
+  },
+  "next": "Nächstes: {job}, {when}",
+  "today": "heute um {time}",
+  "yesterday": "gestern um {time}",
+  "tomorrow": "morgen um {time}",
+  "off": "Automatische Backups sind ausgeschaltet",
+  "damaged": "Die Einstellungen deiner Backups konnten nicht gelesen werden. Nur der erste Auftrag ist geblieben: Öffne Backups und prüfe ihn.",
+  "newer": "Diese Backups wurden in einem neueren LordOS eingerichtet. Hier funktioniert nur der erste Auftrag.",
+  "copyAll": "Jetzt alles sichern",
+  "pauseAll": "Alles pausieren",
+  "resume": "Fortsetzen",
+  "stop": "Stoppen",
+  "notice.failed": "{job} konnte nicht auf {disk} gesichert werden",
+  "notice.open": "Öffne Backups, um zu sehen, was passiert ist.",
+  "notice.away": {
+    "one": "{disk} ist seit {count} Tag nicht angeschlossen",
+    "other": "{disk} ist seit {count} Tagen nicht angeschlossen"
+  },
+  "notice.awayPlain": "{disk} ist nicht angeschlossen",
+  "notice.awayBody": "{job} wird dort nicht gesichert. Schließe den Datenträger an, dann wird das Backup von selbst gemacht.",
+  "notice.late": "{job} ist auf {disk} überfällig",
+  "notice.lateBody": "Das letzte Backup: {when}. Öffne Backups, um zu sehen, warum.",
+  "notice.lateNever": "Es gibt noch keins. Öffne Backups, um zu sehen, warum.",
+  "notice.lockedTitle": "{disk} braucht die Passphrase",
+  "notice.lockedBody": "Gib sie ein, damit {job} dort weiter gesichert wird.",
+  "notice.unprotected": "Einige verschlüsselte Backups auf {disk} sind nicht geschützt",
+  "notice.done": {
+    "one": "Backup abgeschlossen",
+    "other": "{count} Backups abgeschlossen"
+  },
+  "notice.some": {
+    "one": "{count} von {total} Backups abgeschlossen",
+    "other": "{count} von {total} Backups abgeschlossen"
+  },
+  "notice.none": "Es konnte nichts gesichert werden",
+  "notice.goodLine": "{job}, auf {disk}",
+  "notice.badLine": "{job}, auf {disk}: {what}"
+}

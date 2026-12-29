@@ -83,6 +83,9 @@
 #include "../droid/droidshare.h"
 #include "../droid/droid_admin.h"
 #include "../droid/droidlink.h"
+#include "../droid/droidagent.h"
+#include "pastewait.h"
+#include "droidlayers.h"
 #include "tiutf8.h"
 #include "xdg-foreign-unstable-v2-protocol.h"
 #include "xdg-dialog-v1-protocol.h"
@@ -853,7 +856,7 @@ static void x_limits_note(Surf *s) {
 static void send_toplevel_configure(Surf *s) {
     if (s->conf_w != s->ref_w || s->conf_h != s->ref_h) s->ref_n = 0;       /* another size is asked for: a new count */
     if (s->xw) { x_configure(s); return; }
-    if (!s->top || !s->xdg) return;
+    if (!s->top || !s->xdg || !wl__input(s->client, DROIDAGENT_STATE)) return;
     struct wl_array states;
     wl_array_init(&states);
     uint32_t *p;
@@ -3185,6 +3188,7 @@ static void send_keymap(struct wl_resource *kb) {
 }
 
 static void send_enter_keyboard(struct wl_resource *kb, Surf *s) {
+    if (!wl__input(s->client, DROIDAGENT_STATE)) return;
     struct wl_array keys;
     wl_array_init(&keys);
     wl_keyboard_send_enter(kb, input_serial(s->client, 0), s->res, &keys);
@@ -3784,6 +3788,7 @@ static int dnd_relays_files(struct wl_client *c);
  * drag, DOffer.nofiles), so such a copy pastes there as text only. */
 static void offer_selection(struct wl_resource *dev) {
     struct wl_client *c = wl_resource_get_client(dev);
+    if (!wl__input(c, DROIDAGENT_PASS)) return;
     /* (X30) a selection marked secret is not offered to an Android client at all */
     if (clip_sensitive_now() && droid_client(c)) { wl_data_device_send_selection(dev, NULL); return; }
     /* the focused client gets every new selection, its own included (the protocol says so; its receive is
@@ -4099,6 +4104,7 @@ static void poffer_gone(struct wl_resource *r) { free(wl_resource_get_user_data(
 
 static void prim_offer_to(struct wl_resource *dev) {
     struct wl_client *c = wl_resource_get_client(dev);
+    if (!wl__input(c, DROIDAGENT_PASS)) return;
     if (!prim_text || !prim_len || !prim_paste) { zwp_primary_selection_device_v1_send_selection(dev, NULL); return; }
     struct wl_resource *o = wl_resource_create(c, &zwp_primary_selection_offer_v1_interface, wl_resource_get_version(dev), 0);
     if (!o) return;
@@ -6148,7 +6154,7 @@ static void pointer_enter(Surf *s, float lx, float ly) {
         }
     }
     pointer_focus = s;
-    if (s) {
+    if (s && wl__input(s->client, DROIDAGENT_MOVE)) {
         if (xw_scaled(s->client)) { lx = (float)xws_to_xf(lx, xw_pct); ly = (float)xws_to_xf(ly, xw_pct); }
         enter_serial = wl_display_next_serial(dpy);     /* one for all of the client's pointers */
         FOR_CLIENT(&pointers, s->client, p) {
@@ -6538,7 +6544,7 @@ static void dnd_focus(Surf *t, float lx, float ly) {
     if (t != drag.focus && t && !dnd_takes(t) && !dnd_x_target(t)) t = NULL;
     if (t == drag.focus) {
         if (t && drag.xtarget) xwm_dnd_motion((int)lroundf(last_x), (int)lroundf(last_y), dnd_x_want());
-        else if (t && drag.dev) wl_data_device_send_motion(drag.dev, now_ms(), wl_fixed_from_double(lx), wl_fixed_from_double(ly));
+        else if (t && drag.dev && wl__input(t->client, DROIDAGENT_PASS)) wl_data_device_send_motion(drag.dev, now_ms(), wl_fixed_from_double(lx), wl_fixed_from_double(ly));
         if (!t) dnd_over_lord();
         return;
     }
@@ -6546,7 +6552,7 @@ static void dnd_focus(Surf *t, float lx, float ly) {
     if (!t) { dnd_over_lord(); return; }
     drag.focus = t;
     if (dnd_x_target(t)) { dnd_x_enter(t); return; }
-    if (!(drag.dev = dnd_device(t->client))) return;
+    if (!(drag.dev = dnd_device(t->client)) || !wl__input(t->client, DROIDAGENT_PASS)) return;
     struct wl_resource *ores = NULL;
     if (drag.src || drag.lord || drag.xsrc) {
         DOffer *o = calloc(1, sizeof *o);
@@ -6796,6 +6802,15 @@ static double droid_mono_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOT
  * 10 s while keys worked) An Android window's first press, said once in compositor.log: sent to Android's composer (what
  * happens to it then is Android's) or held back by a modal dialog, with the time since the window first showed. No line
  * after a click on the window: the press never reached it (outside the input region the composer set, say). */
+/* a press, a wheel step or a key goes to Android's windows: whose it is (droid/droidagent.h). A paste LordOS types and a
+ * touch count too; the pointer's motion doesn't */
+int wl__input(struct wl_client *c, int what) {
+    if (!c || !droid_client(c)) return 1;
+    if (!droidagent_gate(what)) return 0;
+    /* Android's dispatcher gives an agent's only to a window of the app it is for, at the moment it is delivered */
+    if (what != DROIDAGENT_STATE && what != DROIDAGENT_PASS) droidlayers_guard(c, hands_injecting(), hands_droid_passed() ? hands_droid_passed_pkg() : NULL);
+    return 1;
+}
 static void droid_note_press(Surf *t, const char *how) {
     while (t && t->role == R_SUB) t = t->parent;
     if (!t || t->role != R_TOPLEVEL || t->droid_pressed || !t->droid_map_ms) return;
@@ -6883,6 +6898,7 @@ static void droid_share(const char *pkg, const char *paths, int n, int why) {
     char json[DSH_PKG_MAX + 96];
     int req = -1;
     if (!why && (n <= 0 || !paths)) why = DSH_E_NONE;
+    if (!why) droidagent_input(droidagent_asks());
     if (!why) req = droidshare_start(pkg, paths, n, &why);
     if (req > 0) snprintf(json, sizeof json, "{\"req\":%d,\"pkg\":\"%s\"}", req, pkg);
     else snprintf(json, sizeof json, "{\"why\":\"%s\",\"pkg\":\"%s\"}", dsh_why_word(why), dsh_pkg_ok(pkg) ? pkg : "");
@@ -7006,7 +7022,7 @@ static void dnd_drop(void) {
         return;
     }
     DOffer *o = drag.offer;
-    int ok = drag.focus && drag.dev && (o ? o->accepted && (wl_resource_get_version(o->res) < 3 || o->action) : !drag.src && !drag.lord);
+    int ok = drag.focus && drag.dev && (o ? o->accepted && (wl_resource_get_version(o->res) < 3 || o->action) : !drag.src && !drag.lord) && wl__input(drag.focus->client, DROIDAGENT_PRESS);
     if (!ok && drag.over_lord && drag.src) {   /* files on LordOS itself */
         dnd_take_files();
         drag.over_lord = 0;
@@ -7206,7 +7222,11 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
     Surf *owner = target;
     while (owner && owner->role == R_SUB) owner = owner->parent;
     int held = owner && owner->role == R_TOPLEVEL && modal_over(owner);
-    if (held) wheel = 0;
+    int press = 0;                              /* (droid/droidagent.h) to Android, an agent's press or wheel may not go */
+    for (int i = 0; i < nbuttons; i++) press |= down[i];
+    wl__input(target->client, DROIDAGENT_MOVE);     /* whose this move or release is, also with nothing pressed */
+    if (press && !held) held = !wl__input(target->client, DROIDAGENT_PRESS);
+    if (held || (wheel && !wl__input(target->client, DROIDAGENT_WHEEL))) wheel = 0;
     for (int i = 0; i < nbuttons; i++)          /* a new press: the one a start_drag may name */
         if (down[i] && !held) { npress = 0; press_surf = target; }
     for (int i = 0; i < nbuttons; i++)          /* a click on the fullscreen window gives it the keys back (fsfocus.h) */
@@ -7346,6 +7366,65 @@ int wl_hands_app_window(float x, float y, struct Node *hit, int keys) {
     Surf *t = hit ? surface_under(x, y, hit, &lx, &ly) : NULL;
     return t ? hands_app_top(t) : 0;
 }
+/* Hands (2026-12-25, hands/handsdroid.h): the Android window an agent's press lands on, or that has the keyboard (keys).
+ * Android's only by the security context its client came in through (droid_client: lord-droid's own socket), never by an
+ * app id: 0 not Android's. A menu or subsurface of it is its window's; anything of Android's that is no app's toplevel
+ * (its whole UI, the keyboard's layer, a system dialog on its own) answers is -1. */
+/* every layer with a picture in an Android window: whose it is (droidlayers.h) */
+static void droid_layers_of(Surf *s, DroidLayers *j) {
+    for (int i = 0; i < s->nkids; i++) {
+        Surf *k = s->kids[i];
+        uint32_t uid = 0;
+        const char *owner = NULL;
+        int told = k->content && droidlayers_owner(k->id, &uid, &owner);      /* first: it fills uid and owner */
+        if (k->content) droidlayers_add(j, told, uid, owner);
+        droid_layers_of(k, j);
+    }
+    /* kids[] holds 16: one over that is drawn by nobody here, but Android has it over the window */
+    int subs = 0;
+    for (int i = 0; i < MAX_SURF; i++) subs += surfs[i] && surfs[i]->role == R_SUB && surfs[i]->parent == s;
+    if (subs != s->nkids) droidlayers_add(j, 0, 0, NULL);
+}
+static int hands_droid_fill(Surf *t, HandsDroid *o) {
+    Surf *top = t ? toplevel_of(t) : NULL;
+    memset(o, 0, sizeof *o);
+    if (!t || !droid_client(t->client)) return 0;
+    o->is = -1;
+    float ox = 0, oy = 0;
+    if (!top || top->role != R_TOPLEVEL || !top->mapped || droid_pkg(top, o->pkg, sizeof o->pkg) || !origin(top, &ox, &oy)) { o->pkg[0] = 0; return 1; }
+    o->is = 1;
+    o->win = top->id;
+    o->front = key_focus && toplevel_of(key_focus) == top;
+    DroidLayers j;
+    droidlayers_begin(&j, o->pkg, droidlayers_frame(top->id));
+    droid_layers_of(top, &j);
+    o->own = droidlayers_end(&j);
+    if (o->own == DROIDLAYERS_OWN && !droidlayers_ready()) o->own = DROIDLAYERS_UNKNOWN;
+    const Node *n = top->node > 0 ? node_get(top->node) : NULL;
+    if (n) { o->node = n->id; o->x = ox; o->y = oy; o->w = n->w; o->h = n->h; }
+    return 1;
+}
+int wl_hands_droid(float x, float y, struct Node *hit, int keys, HandsDroid *out) {
+    if (!dpy) return 0;
+    if (keys) return hands_droid_fill(key_focus, out);
+    float lx = 0, ly = 0;
+    return hands_droid_fill(hit ? surface_under(x, y, hit, &lx, &ly) : NULL, out);
+}
+int wl_hands_droid_win(int win, HandsDroid *out) {
+    for (int i = 0; dpy && i < MAX_SURF; i++) {
+        Surf *s = surfs[i];
+        if (s && s->id == win && s->role == R_TOPLEVEL && s->mapped) return hands_droid_fill(s, out) && out->is == 1;
+    }
+    return 0;
+}
+#ifdef LORD_TEST_HOOKS
+int wl_test_droid(char *pkg, int n) {
+    HandsDroid o;
+    for (int i = 0; dpy && i < MAX_SURF; i++)
+        if (surfs[i] && surfs[i]->role == R_TOPLEVEL && surfs[i]->mapped && wl_hands_droid_win(surfs[i]->id, &o)) { snprintf(pkg, (size_t)n, "%s", o.pkg); return o.own; }
+    return -9;
+}
+#endif
 int wl_hands_isolated_point(float x, float y, struct Node *hit) {
     if (!dpy) return 0;
     float lx = 0, ly = 0, ox, oy;
@@ -7442,6 +7521,7 @@ static void note_paste(int code, uint32_t mods) {
  * while one is, the client already has Ctrl down and no other synthetic press or release is sent. */
 static int synth_ctrl;
 static void paste_keys(void) {
+    if (!wl__input(key_focus->client, DROIDAGENT_PRESS)) return;
     unsigned t = now_ms();
     uint32_t d, l, lk, g;
     kb_mods(&d, &l, &lk, &g);
@@ -7470,17 +7550,22 @@ static void paste_keys(void) {
  * fetches eagerly. Only to the window that had the keyboard when the paste was asked for, and only while it still has
  * it. */
 #define PASTE_WAIT_MS 1000
-static struct { struct wl_client *c; unsigned gen; struct wl_event_source *timer; } pp;
+static struct { struct wl_client *c; unsigned gen; struct wl_event_source *timer; int win, agent; } pp;  /* win: its Surf id (every Android app's window is of one client); agent: an AI agent asked for it (droidagent.h) */
 static void clip_sync(void);
 static void paste_clear(void) {
     if (pp.timer) wl_event_source_remove(pp.timer);
     pp.timer = NULL;
     pp.c = NULL;
+    pp.agent = 0;
 }
 static void paste_fire(void) {
     struct wl_client *c = pp.c;
+    PasteWait w = { c, pp.win, pp.gen, pp.agent };
+    int was = droidagent_late(pp.agent);    /* whose it is was decided when it was asked for; whether it may go, now */
     paste_clear();
-    if (c && key_focus && key_focus->client == c) paste_keys();     /* sent at this turn's wl_flush */
+    if (key_focus && paste_goes(&w, key_focus->client, key_focus->id, clip_offer_gen, w.agent && (!hands_active() || hands_keys_refused())))
+        paste_keys();                       /* sent at this turn's wl_flush */
+    droidagent_back(was);
 }
 /* it never asked for the new offer: it does not keep a copy after all (its fetch was for a paste of its own menu, say),
  * and the next paste is not held for it */
@@ -7498,6 +7583,7 @@ static void paste_client_gone(struct wl_client *c) { if (pp.c == c) paste_clear(
 
 int wl_send_paste(void) {
     if (!dpy || !key_focus) return 0;
+    if (!wl__input(key_focus->client, DROIDAGENT_PRESS)) return 0;
     clip_sync();                            /* the new selection reaches the window before the keys */
     ClientInfo *ci = cinfo(key_focus->client);
     paste_clear();
@@ -7505,7 +7591,9 @@ int wl_send_paste(void) {
      * keys looks like one the paste asked for, and every pick would paste the one before */
     if (ci && (ci->eager || droid_client(key_focus->client)) && ci->fetched != clip_offer_gen) {
         pp.c = key_focus->client;
+        pp.win = key_focus->id;
         pp.gen = clip_offer_gen;
+        pp.agent = droidagent_asks();
         pp.timer = wl_event_loop_add_timer(loop, paste_timeout, NULL);
         if (pp.timer) { wl_event_source_timer_update(pp.timer, PASTE_WAIT_MS); return 1; }
         pp.c = NULL;
@@ -7567,6 +7655,7 @@ static int keylag_traceable(void) {
 }
 
 static void send_key_to_focus(int code, int value) {
+    if (!wl__input(key_focus->client, value ? DROIDAGENT_PRESS : DROIDAGENT_MOVE)) return;
     unsigned t = now_ms();
     if (keylag_enabled) keylag_sent_wl(keylag_traceable());
     uint32_t d, l, lk, g;
@@ -7635,6 +7724,7 @@ static int remap_ctrl_up(int code) {         /* the remapped key code is release
     return synth_ctrl > 0 && --synth_ctrl == 0;
 }
 static void send_remapped(int code, int press) {
+    if (!wl__input(key_focus->client, press ? DROIDAGENT_PRESS : DROIDAGENT_MOVE)) return;
     unsigned t = now_ms();
     uint32_t d, l, lk, g;
     kb_mods(&d, &l, &lk, &g);
@@ -8613,7 +8703,7 @@ static void bind_relm(struct wl_client *c, void *data, uint32_t ver, uint32_t id
 
 /* Relative motion (no acceleration or edges): main.c sends it with every motion. */
 void wl_pointer_relative(double dx, double dy) {
-    if (!dpy || !pointer_focus || (dx == 0 && dy == 0)) return;
+    if (!dpy || !pointer_focus || (dx == 0 && dy == 0) || !wl__input(pointer_focus->client, DROIDAGENT_MOVE)) return;
     if (xw_scaled(pointer_focus->client)) { dx = xws_to_xf(dx, xw_pct); dy = xws_to_xf(dy, xw_pct); }   /* X pixels, like its motion */
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -8895,7 +8985,7 @@ void wl_close(int id) {
     /* an Android app's window LordOS closes (the person's close, a key, Hands): its app may be stopped once its last
      * window is gone (droid_window_gone) */
     if (s && s->top && !droid_pkg(s, pkg, sizeof pkg)) s->droid_close_ms = droid_mono_ms();
-    if (s && s->top) xdg_toplevel_send_close(s->top);
+    if (s && s->top && wl__input(s->client, DROIDAGENT_STATE)) xdg_toplevel_send_close(s->top);
     else if (s && s->xw) xwm_close(s->xw);
     if (dpy) wl_display_flush_clients(dpy);
 }
@@ -8911,8 +9001,8 @@ void wl_close_all(int ms) {
     for (int i = 0; i < MAX_SURF; i++) {
         Surf *s = surfs[i];
         if (!s || !(s->xw || (s->top && s->mapped))) continue;
-        if (s->top) xdg_toplevel_send_close(s->top);
-        else xwm_close(s->xw);
+        if (s->top && wl__input(s->client, DROIDAGENT_STATE)) xdg_toplevel_send_close(s->top);
+        else if (s->xw) xwm_close(s->xw);
         if (s->client != xwl_client) {
             int seen = 0;
             for (int k = 0; k < napps && !seen; k++) seen = apps[k] == s->client;
@@ -9228,6 +9318,8 @@ int wl_start(void) {
     sysbell_globals(dpy);               /* the bell, */
     xsession_globals(dpy);              /* windows back where they were, */
     bgeffect_globals(dpy);              /* and blur behind a window where it can be drawn */
+    droidlayers_globals(dpy, droid_client);     /* which app drew each layer of an Android window (droidlayers.c) */
+    secctx_set_gate(droidlayers_gate);          /* and nobody but Android sees it */
     xwshell_globals(dpy);               /* xwayland-shell-v1: Xwayland's windows matched to their surfaces (xwshell.c) */
     secctx_init(dpy, may_secctx);       /* a sandbox's own socket per app (secctx.c) */
     /* the clean-up of the files shared with Android apps (droid/droidshare.h, S2) */
@@ -9713,7 +9805,7 @@ int wlx_xdrag_drop(void) {
     if (!dpy) return 0;
     if (!drag.on || !drag.xsrc) return in_drop.x ? 2 : 0;
     DOffer *o = drag.offer;
-    int ok = drag.focus && drag.dev && o && o->accepted && (wl_resource_get_version(o->res) < 3 || o->action);
+    int ok = drag.focus && drag.dev && o && o->accepted && (wl_resource_get_version(o->res) < 3 || o->action) && wl__input(drag.focus->client, DROIDAGENT_PRESS);
     if (ok) {
         wl_data_device_send_drop(drag.dev);
         o->dropped = 1;

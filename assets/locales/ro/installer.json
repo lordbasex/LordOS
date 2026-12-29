@@ -245,5 +245,16 @@
   "adv.noResize": "Pentru a schimba dimensiunea unei partiții existente, deschide {app}, micșoreaz-o sau mărește-o acolo, apoi revino și apasă {refresh}.",
   "disk.makeRoom": "Pentru a face loc, micșorează o partiție în {app}, apoi revino și apasă {refresh}.",
   "adv.openDisks": "Deschide {app}",
-  "adv.refresh": "Reîmprospătează"
+  "adv.refresh": "Reîmprospătează",
+  "t1.title": "Touch Bar și camera acestui {mac} nu ar mai funcționa",
+  "t1.why": "Pe acest {mac}, Touch Bar (cu tasta Escape și tastele de la F1 la F12), camera și senzorul de lumină pornesc doar cu fișiere păstrate pe o mică parte a discului, partiția EFI. Ce ai ales o șterge.",
+  "t1.back": "Pentru a le recupera ar trebui să instalezi din nou {macos} și să-l pornești o dată, iar asta poate șterge LordOS.",
+  "t1.keepFree": "Ca să funcționeze în continuare, alege „{option}”: folosește spațiul liber și nu atinge acea partiție.",
+  "t1.noFree": "Ca să funcționeze în continuare, fă mai întâi loc, cum se explică mai sus, apoi alege „{option}”.",
+  "t1.room": "LordOS nu încape încă lângă {macos}: are nevoie de cel puțin 8 GB fără partiții, iar aproximativ {size} e mai bine. Ca să faci loc, pornește {macos}, micșorează-i partiția și deschide din nou acest program de instalare.",
+  "t1.otherTitle": "Touch Bar și camera acestui {mac} depind de propriul lui disc",
+  "t1.otherWhy": "Pe acest {mac}, Touch Bar (cu tasta Escape și tastele de la F1 la F12), camera și senzorul de lumină pornesc doar cu fișiere păstrate pe discul propriu al acestui {mac}. Nu ne așteptăm ca discul ales să le conțină, deci instalarea aici nu ar trebui să le afecteze.",
+  "t1.otherToggle": "Înțeleg că acele fișiere sunt pe discul propriu al acestui {mac} și că nu e de așteptat ca acest disc să le conțină.",
+  "t1.keepManual": "Ca să funcționeze în continuare, nu șterge și nu formata {part}.",
+  "t1.toggle": "Înțeleg că Touch Bar, camera și senzorul de lumină nu vor mai funcționa până când {macos} este instalat din nou."
 }

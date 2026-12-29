@@ -35,7 +35,7 @@ printf '{"os":"debian","osName":"Debian 13","template":true}\n' >"$D/home/Machin
 printf '{"os":"fedora","osName":"Fedora 43"}\n' >"$D/home/Machines/Fedora.lordvm/app.json"
 python3 -I tests/machines_app2_scene/mkiso.py "$D/home/ubuntu-24.04.1-live-server-arm64.iso" "Ubuntu-Server 24.04.1 LTS arm64" BOOTAA64.EFI || exit 1
 { printf 'globalThis.APP_M = '; cat "$ROOT/assets/locales/$LANGID/machines.json"; printf ';\nglobalThis.APP_S = '; cat "$ROOT/assets/locales/$LANGID/shell.json"; printf ';\n'
-  cat tests/machines_app2_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/machines_app2_scene/driver.js; } >"$T/theme.bundle.js"
+  cat tests/scene_nodisks.js tests/machines_app2_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/machines_app2_scene/driver.js; } >"$T/theme.bundle.js"
 node tests/perf/manifest.mjs "$ROOT" "themes/zmapp2/$THEME/theme.bundle.js" || exit 1
 chmod 700 "$D"
 printf '{"schema": 9, "desktopChosen": true, "language": "%s", "mode": "%s"}\n' "$LANGID" "$MODE" >"$D/home/.config/lordos/settings.json"

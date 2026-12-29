@@ -205,6 +205,8 @@
   "android.thawed": "Android is hervat",
   "android.micOn": "Android mag de microfoon gebruiken",
   "android.micOff": "Android mag de microfoon niet gebruiken",
+  "android.cameraLent": "Android ziet de camera",
+  "android.cameraReturned": "Android ziet de camera niet meer",
   "android.adbOn": "Foutopsporing (adb) staat aan",
   "android.adbOff": "Foutopsporing (adb) staat uit",
   "android.volumeOn": "Android-apps bewaren in ~/Android vanaf de volgende start van Android",

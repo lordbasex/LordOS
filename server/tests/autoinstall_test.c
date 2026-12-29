@@ -2,7 +2,14 @@
  * checks that decide whether a disk gets erased. Nothing here touches a disk. */
 #define AUTOINSTALL_TEST
 #define INSTALL_PLAN_CONTRACT 1      /* the plan contract's paths (install.h defines it once install-run takes plans) */
+#define mpp_probe test_mpp_probe      /* a made-up look at the disk: what the T1 stop says depends on it */
 #include "install/autoinstall.c"
+#undef mpp_probe
+#include "fake_dmi.h"
+
+static MppProbe test_mp;
+static char test_mp_disk[32];
+void test_mpp_probe(const char *disk, MppProbe *p) { snprintf(test_mp_disk, sizeof test_mp_disk, "%s", disk); *p = test_mp; }
 
 static int fails, checks;
 #define T(c) do { checks++; if (!(c)) { fails++; printf("FAILED line %d: %s\n", __LINE__, #c); } } while (0)
@@ -130,6 +137,74 @@ int main(void) {
     T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nmode = manual\nboot = bios\nplan = {\"boot\":\"uefi\"}\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "but the plan says"));
     T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nmode = erase\nerase = yes\ndry_run = maybe\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "dry_run"));
     T(parse("disk = nosuchdisk0\ndisk_bytes = 1\nmode = manual\nplan = {}\n", &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, "no disk /dev/nosuchdisk0"));
+
+    /* a MacBook Pro with a T1 chip: an erase needs erase_apple_efi = yes, and the disk is only read for what the stop says */
+    #define STOPS(text, what) (parse(text, &c) == NULL && check(&c, NULL, &pf, &fs, &fe) == 1 && strstr(last_stop, what) != NULL)
+    #define ERASE "disk = nosuchdisk0\ndisk_bytes = 1\nerase = yes\n"
+    #define MANUAL "disk = nosuchdisk0\ndisk_bytes = 1\nmode = manual\nplan = {}\n"
+    #define FREE "disk = nosuchdisk0\ndisk_bytes = 1\nmode = free\n"
+    dmi_root = fake_dmi("Apple Inc.\n", "MacBookPro14,3\n");
+    test_mp.why = "install.gpt.unreadable";
+    T(STOPS(ERASE, "erase_apple_efi = yes"));
+    T(strstr(last_stop, "Touch Bar") && strstr(last_stop, "until macOS is installed again") && strstr(last_stop, "docs/UNATTENDED.md)"));
+    T(STOPS(ERASE "erase_apple_efi = no\n", "erase_apple_efi = yes"));
+    T(STOPS(ERASE "erase_apple_efi = true\n", "is yes or no"));
+    T(STOPS(ERASE "erase_apple_efi = yes\n", "no disk /dev/nosuchdisk0"));        /* past it */
+    T(STOPS(FREE, "no disk /dev/nosuchdisk0"));
+    T(STOPS(FREE "erase_apple_efi = yes\n", "never erases the EFI partition"));
+    T(STOPS(MANUAL, "no disk /dev/nosuchdisk0"));                                   /* install-run's dry run decides */
+    T(STOPS(MANUAL "erase_apple_efi = yes\n", "no disk /dev/nosuchdisk0"));
+    T(parse("erase_apple_efi = yes\nerase_apple_efi = yes\n", &c) != NULL);
+    T(plan_parse("{\"eraseAppleEfi\":true}", 1, &f) != NULL && plan_parse("{\"eraseAppleEfi\":true}", 0, &f) != NULL);   /* never from the plan */
+    /* it stops whichever the disk, but says that this one loses those files only when it may hold them */
+    { static const struct { const char *why, *tag; int esps, fat, usb, elsewhere; } d[] = {
+          { NULL, "tag", 1, 0, 0, 0 }, { NULL, "tag", 2, 0, 0, 0 },       /* an EFI partition on a disk inside */
+          { NULL, "tag", 0, 0, 0, 1 }, { NULL, "blank-512-1-0", 0, 0, 0, 1 },
+          { NULL, "tag", 0, 1, 0, 0 },                                    /* a FAT partition that may be it */
+          { "install.gpt.unreadable", "", 0, 0, 0, 0 }, { "install.manual.mbr", "", 0, 0, 0, 0 }, { "install.manual.busy", "tag", 0, 0, 0, 0 },
+          { NULL, "tag", 1, 0, 1, 2 }, { "install.manual.mbr", "", 0, 0, 1, 2 },
+      };
+      char blk[128], dir[128], usb[128], ata[128];
+      snprintf(blk, sizeof blk, "%s/sys/block", dmi_root); snprintf(dir, sizeof dir, "%s/sys/block/nosuchdisk0", dmi_root);
+      snprintf(usb, sizeof usb, "%s/sys/usb1", dmi_root); snprintf(ata, sizeof ata, "%s/sys/ata1", dmi_root);
+      T(!mkdir(blk, 0700) && !mkdir(usb, 0700) && !mkdir(ata, 0700));
+      for (size_t i = 0; i < sizeof d / sizeof *d; i++) {
+          memset(&test_mp, 0, sizeof test_mp);
+          test_mp.why = d[i].why; test_mp.fp.esps = d[i].esps; test_mp.fp.facts.fat_not_esp = d[i].fat;
+          snprintf(test_mp.tag, sizeof test_mp.tag, "%s", d[i].tag);
+          T(!symlink(d[i].usb ? "../usb1" : "../ata1", dir));
+          test_mp_disk[0] = 0;
+          T(STOPS(ERASE, "erase_apple_efi = yes") && strstr(last_stop, "docs/UNATTENDED.md)"));
+          T(d[i].usb || !strcmp(test_mp_disk, "nosuchdisk0"));
+          T((strstr(last_stop, "this install erases it: they stop working") != NULL) == !d[i].elsewhere);
+          T((strstr(last_stop, "isn't expected to hold them") != NULL) == !!d[i].elsewhere);
+          T((strstr(last_stop, "/dev/nosuchdisk0 has no EFI partition") != NULL) == (d[i].elsewhere == 1));
+          T((strstr(last_stop, "/dev/nosuchdisk0 is a USB disk") != NULL) == (d[i].elsewhere == 2));
+          unlink(dir);
+      }
+      rmdir(blk); rmdir(usb); rmdir(ata); }
+    /* any other computer: as before, and the key says it's the wrong computer */
+    for (int i = 0; i < 3; i++) {
+        dmi_root = i == 0 ? fake_dmi("Apple Inc.\n", "MacBookPro14,1\n") : i == 1 ? fake_dmi("QEMU\n", "MacBookPro14,3\n") : "/nonexistent";
+        T(STOPS(ERASE, "no disk /dev/nosuchdisk0"));
+        T(STOPS(ERASE "erase_apple_efi = no\n", "no disk /dev/nosuchdisk0"));
+        T(STOPS(ERASE "erase_apple_efi = yes\n", "this computer isn't one"));
+        T(STOPS(MANUAL "erase_apple_efi = yes\n", "this computer isn't one"));
+        T(STOPS(FREE, "no disk /dev/nosuchdisk0") && STOPS(MANUAL, "no disk /dev/nosuchdisk0"));
+    }
+    fake_dmi(NULL, NULL);
+    dmi_root = NULL;
+    /* it reaches install-run only when the file says yes */
+    { size_t l;
+      T(parse("disk = sda\nerase_apple_efi = yes\n", &c) == NULL);
+      memset(&pf, 0, sizeof pf);
+      char *j = plan_json(&c, &pf, 0, 0, 0, &l);
+      T(j && strstr(j, "\"acks\":[],\"eraseAppleEfi\":true}"));
+      free(j);
+      T(parse("disk = sda\nerase_apple_efi = no\n", &c) == NULL);
+      j = plan_json(&c, &pf, 0, 0, 0, &l);
+      T(j && !strstr(j, "eraseAppleEfi"));
+      free(j); }
 
     /* install-run's JSON: this program's fields, then the plan's members; boot only once */
     T(parse("disk = sda\nmode = manual\nuser = alex\nhostname = pc\npassword_hash = $6$abc\nboot = bios\n"

@@ -70,6 +70,7 @@ int  mstudio_is_hub(int src_id);
 void mstudio_tick(void);
 /* Never start the loopback's lord-studio in this session (a test's: main.c). */
 void mstudio_hub_off(void);
+int  mstudio_hub_is_off(void);                  /* the camera for Android apps follows it (mdroidcam.c) */
 /* ms until the next tick, -1 with nothing to do */
 double mstudio_timeout(void);
 /* the capture indicator's event for the readers of the loopback (hw.c: hw_emit, kind "studio-use") */

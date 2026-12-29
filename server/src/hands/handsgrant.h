@@ -27,6 +27,7 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include "hands.h"
 
 #define HANDSGRANT_WAIT_MS   (5 * 60 * 1000)
 #define HANDSGRANT_TOKEN_HEX 64
@@ -36,6 +37,12 @@ typedef struct {
     int on;                     /* the person's switch */
     int level[3];               /* HANDS_L_* by HANDS_K_* (other, claude, alma) */
     int alma;                   /* "Let Alma use this computer" (hands.h "Alma"): off unless the person turned it on */
+    /* (2026-12-25) "Use Android apps" by kind (other, claude; Alma has none), off unless the person turned it on, and the
+     * apps they answered "Always for this app" for. The list is this file's own: a change asked for (handsgrant_ask) or a
+     * lowering never carries one, it only loses the apps of a kind that was turned off */
+    int android[2];
+    int napps;
+    HandsDroidAlways app[HDR_ALWAYS];
 } HandsGrant;
 
 typedef struct {
@@ -69,6 +76,12 @@ unsigned handsgrant_gen(void);
 /* an account with no password (nothing to confirm with): the stored grant turned off or lowered at once, never turned
  * on or raised. 1 applied, 0 nothing to do, -1 not a lowering, -2 not written */
 int  handsgrant_lower(const HandsGrant *want);
+/* "Always for this app" (the person's answer to LordOS's prompt): only while the grant is on and that kind's Android
+ * switch is. ask: before each click. Kept at once, without the password (the switch had it). 0, -1 not kept (off, not a
+ * package's name, the list is full, not written) */
+int  handsgrant_app_add(int kind, const char *pkg, int ask);
+/* the person takes one back (Settings): 0, -1 not there or not written */
+int  handsgrant_app_drop(int kind, const char *pkg);
 /* the token a connection presented: 1 when Hands is on, a change can be confirmed in this session (lockable) and it
  * is the one issued; constant time over the digest */
 int  handsgrant_token_ok(const char *hex);

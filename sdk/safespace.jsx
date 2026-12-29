@@ -6,7 +6,7 @@ import { formatBytes } from './system.js';
 import { ProgressBar, Tooltip, typeScale } from './controls.jsx';
 import { useTheme } from './theme.js';
 import { shownSize } from './safemodel.js';
-import { useSafeSpace } from './safe.js';
+import { useSafeSpace, safeSpaces, safeMaxOf } from './safe.js';
 
 // "7.1 GB of up to 100 GB" for a closed one: what its file takes. "6.9 GB used of 98 GB": what is inside an open one
 export function spaceText(s) {
@@ -15,7 +15,10 @@ export function spaceText(s) {
   return tr(s.open ? 'safes.space.open' : 'safes.space.closed', { used: formatBytes(s.used), max: formatBytes(s.max) });
 }
 // a file's size as Files says it: for a safe, what it takes and up to how much
-export const fileSizeText = (e) => { const n = shownSize(e); return n === e?.size ? formatBytes(e.size) : tr('safes.space.closed', { used: formatBytes(n), max: formatBytes(e.size) }); };
+export const fileSizeText = (e) => {
+  const n = shownSize(e), s = e?.path ? safeSpaces.get()[e.path] : null, max = s && !s.open ? s.max : safeMaxOf(e);
+  return max > n ? tr('safes.space.closed', { used: formatBytes(n), max: formatBytes(max) }) : formatBytes(n);
+};
 // what there is to know, or '': nearly full, and a disk with less room than the safe may still take. Said in words: the bar's colour is not the only sign
 export const spaceWarning = (s) => (!s ? '' : s.below ? tr('safes.space.below', { free: formatBytes(s.free) }) : s.nearly ? tr('safes.space.nearly', { free: formatBytes(s.free) }) : '');
 const percent = (s) => tr('safes.space.percent', { count: s.used > 0 ? Math.max(1, Math.floor(s.part * 100)) : 0 });

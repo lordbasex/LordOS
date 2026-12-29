@@ -205,6 +205,8 @@
   "android.thawed": "Android davam edir",
   "android.micOn": "Android mikrofondan istifadə edə bilər",
   "android.micOff": "Android mikrofondan istifadə edə bilməz",
+  "android.cameraLent": "Android kameranı görür",
+  "android.cameraReturned": "Android daha kameranı görmür",
   "android.adbOn": "Sazlama (adb) yandırılıb",
   "android.adbOff": "Sazlama (adb) söndürülüb",
   "android.volumeOn": "Android tətbiqləri Android-in növbəti başlanğıcından etibarən ~/Android qovluğunda saxlayacaq",

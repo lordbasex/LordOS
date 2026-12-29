@@ -6,6 +6,7 @@
 #include "../disk/safedm.h"
 
 #include <limits.h>
+#include <sys/statvfs.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <sys/types.h>
@@ -13,14 +14,21 @@
 typedef struct {
     SafeId id;
     unsigned maj, min;                  /* the mapping's: what stat gives for every file inside */
+    int grows, readonly;                /* its file is only as long as it needs (disk/safe_grow.c); opened only to be read: a rescue, or to be compared */
+    uint64_t off, max;                  /* one that grows: where its data starts in the file, and how large it may get, in bytes */
     char file[PATH_MAX];                /* the safe's file, "" when the kernel doesn't say */
     char mount[PATH_MAX];               /* "" : unmounted, and something still holds it */
 } SafeOpen;
 
 int  safelist(SafeOpen *o, int max);              /* this user's, at most SAFE_OPEN_MAX matter: how many */
 int  safelist_find(const SafeId *id, SafeOpen *o);     /* 1 found */
+int  safelist_gone(const SafeId *id);          /* 1 the disk its file is on isn't there any more (disk/safedm.h) */
 /* how much was read from and written to it since it opened, in sectors: whether it is being used */
 int  safelist_io(const SafeOpen *o, uint64_t *n);
+/* what is free where an open safe is mounted; 0. Any program of the person's can put something of its own over that folder, and then it is that program that answers, or
+ * never does: with one there -1, and it isn't asked. The folder is held by its name alone (O_PATH), which asks nobody, and it is that one that is looked at and then asked:
+ * what is put over it in between isn't */
+int  safelist_room(const char *mount, struct statvfs *v);
 
 /* What is inside a safe isn't written down outside it (section 7, sdk/insafe.js). There is no list of names: once a safe has been
  * open in the session, a path is written only if it is known to be outside.

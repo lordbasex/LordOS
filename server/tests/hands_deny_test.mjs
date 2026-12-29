@@ -3,7 +3,7 @@
 // the lists really use them (no local copy that could drift).
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { PERSON_ONLY_SETTINGS, PERSON_ONLY_APPS, settingsPageDenied, appDenied, LENDABLE_SETTINGS, LENDABLE_APPS, settingsPageDeny, appDeny, NEVER_APPS, appNever } from '../../sdk/handsdeny.js';
+import { PERSON_ONLY_SETTINGS, PERSON_ONLY_APPS, settingsPageDenied, appDenied, LENDABLE_SETTINGS, LENDABLE_APPS, settingsPageDeny, appDeny, NEVER_APPS, appNever, capturePatch } from '../../sdk/handsdeny.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 let pass = 0, fail = 0;
@@ -275,7 +275,7 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
       /js_androidstore_person_now\(\)/.test(readFileSync(`${root}server/src/ui/js_webpw.c`, 'utf8')));
   }
   yes('the runtime passes never to the engine', /v === 'person' \|\| v === 'never' \? v : !!v/.test(readFileSync(`${root}runtime/index.js`, 'utf8')));
-  yes('the levels and the approval\'s answer are the person\'s natives', /"hands\.approve", "hands\.log"/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
+  yes('the levels and the approval\'s answer are the person\'s natives', /"hands\.approve", "hands\.approveApp", "hands\.androidForget", "hands\.log"/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
     // (step 3) the levels are the grant's: no native sets them, a change is asked for by the person only (by name and in
     // the native) and applied by their password on the login screen
     /"hands\.confirm",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) && !/JS_CFUNC_DEF\("levels"/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')) &&
@@ -358,7 +358,7 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
       /static JSValue f_install[^]*?if \(!js_androidstore_person_now\(\)\)/.test(as) && /static JSValue f_remove[^]*?if \(!js_androidstore_person_now\(\)\)/.test(as));
   }
   yes('JavaScript can\'t ask the root helper whether a password is right', /admin_known\(a\) && !admin_js_refused\(a\) \? admin_send/.test(readFileSync(`${root}server/src/ui/js_sys.c`, 'utf8')) &&
-    /static const char \*const no\[\] = \{ "user-verify", "android-app-install", "android-app-remove", "android-adb", "safe-open", "safe-close", "safe-freeze", "safe-thaw", NULL \};/.test(readFileSync(`${root}server/src/adminjs.h`, 'utf8')) &&
+    /static const char \*const no\[\] = \{ "user-verify", "android-app-install", "android-app-remove", "android-adb", NULL \};\s+if \(action\[0\] == 's' && action\[1\] == 'a' && action\[2\] == 'f' && action\[3\] == 'e' && action\[4\] == '-'\) return 1;/.test(readFileSync(`${root}server/src/adminjs.h`, 'utf8')) &&
     !/user-verify/.test(readFileSync(`${root}sdk/hands.jsx`, 'utf8')) && !/user-verify/.test(readFileSync(`${root}apps/settings/AI.jsx`, 'utf8')));
   yes('the action log is out of lord.fs', /"\/\.local\/state\/lordos\/hands",/.test(readFileSync(`${root}server/src/fsprotect.h`, 'utf8')));
 }
@@ -678,6 +678,13 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('the natives refuse it too', (c.match(/if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\)/g) || []).length === 2 && /"android\.adbOn", "android\.adbOff",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')));
   yes('the bar\'s "turn off" row is never an agent\'s', /label: t\('android\.adb\.turnOff'\), final: true, handsDeny: 'never'/.test(readFileSync(`${root}sdk/androidstatus.jsx`, 'utf8')));
 }
+// (X23) so is the camera for Android apps, and lord-server refuses the permission itself (js_sec.c f_perm_set)
+{
+  const page = readFileSync(`${root}apps/settings/Android.jsx`, 'utf8'), cam = readFileSync(`${root}sdk/androidcam.js`, 'utf8'), sec = readFileSync(`${root}server/src/ui/js_sec.c`, 'utf8');
+  yes('Settings → Android: the camera switch is never an agent\'s', /<Toggle small handsDeny="never" on=\{on\} onChange=\{\(v\) => set\(setAndroidCamera\(v\)\)\}/.test(page));
+  yes('setAndroidCamera refuses an agent\'s input before the permission changes', /export function setAndroidCamera\(on\) \{\n  if \(on && agentInput\(\)\) return Promise\.reject\(codeError\(refuseAgentInput\('person-only'\)\)\);/.test(cam));
+  yes('lord.perms.set of Android\'s camera is refused natively for an agent\'s input', /int droidcam = named && p == PERM_CAMERA && !strcmp\(app, DROIDCAM_APP\);\s+if \(droidcam && hands_capture_on_refused\(perm_get\(app, PERM_CAMERA\) == PERM_ALLOW, ns == PERM_ALLOW, js_run_origin\(\)\)\)/.test(sec));
+}
 {
   // safes (docs/ENCRYPTED-DISKS.md): every sheet, the closed rows, ⏏ and the menu's rows are the person's at every level
   const src = (f) => readFileSync(`${root}${f}`, 'utf8');
@@ -691,6 +698,33 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('and it isn\'t offered as a PDF in a folder', /\.\.\.\(secret \? \[\] : \[\{ id: PDF_DEST/.test(pd) && /if \(dest === PDF_DEST && !secret\)/.test(pd));
   yes('every recovery key is printed as one', ['sdk/safesheets.jsx', 'apps/passwords/Lock.jsx'].every((f) => { const l = src(f).split('\n').filter((x) => /print\.open\(/.test(x)); return l.length === 1 && /secret: true/.test(l[0]); }));
   yes('safes: a closed row and ⏏ too', /<DenyView key=\{r\.path\} handsDeny=\{r\.open \? undefined : 'never'\}>/.test(files) && /onClick: \(\) => closeSafe\(r\.path\), handsDeny: 'never'/.test(files));
+}
+{
+  // (2026-12-28) which microphone or camera an app uses, and recording with one, is never an agent's change
+  // (the windows themselves: tests/source_settings_scene.mjs)
+  const KEYS = ['mic', 'micSource', 'camera'];
+  const saved = { mic: false, micSource: 'desk', timer: 0 };
+  const was = globalThis.lord;
+  const words = [];
+  const by = (injecting) => { words.length = 0; globalThis.lord = { hands: { injecting, refuseInput: (w) => words.push(w) } }; };
+  const same = (name, a, b) => yes(`capturePatch: ${name}`, JSON.stringify(a) === JSON.stringify(b));
+  const all = { mic: true, micSource: 'usb', camera: 'cam', timer: 5 };
+  by(() => false);
+  same('the person\'s change is whole', [capturePatch(saved, all, KEYS), words], [all, []]);
+  by(() => true);
+  same('an agent\'s keeps only the rest, and is refused', [capturePatch(saved, all, KEYS), words], [{ timer: 5 }, ['person-only']]);
+  same('an agent may turn one off', [capturePatch({ mic: true }, { mic: false }, KEYS)], [{ mic: false }]);
+  same('back to the automatic one is a change too', [capturePatch(saved, { micSource: '' }, KEYS)], [{}]);
+  words.length = 0;
+  same('nothing changed: nothing refused', [capturePatch(saved, { micSource: 'desk', timer: 9 }, KEYS), capturePatch(null, { micSource: '' }, KEYS), words], [{ micSource: 'desk', timer: 9 }, { micSource: '' }, []]);
+  by(() => { throw new Error('no answer'); });
+  same('no answer about who it is: refused', capturePatch(saved, all, KEYS), { timer: 5 });
+  globalThis.lord = was;
+  const src = (f) => readFileSync(`${root}${f}`, 'utf8');
+  const cards = src('sdk/sourcepicker.jsx');
+  yes('the microphone and camera cards are never an agent\'s, in any window', (cards.match(/<DenyView handsDeny="never"/g) || []).length === 3);
+  for (const f of ['apps/screenshots/state.js', 'apps/recorder/Settings.jsx', 'apps/camera/source.js', 'apps/settings/PersonalVoice.jsx', 'sdk/studio.jsx'])
+    yes(`${f}: its write goes through capturePatch`, /capturePatch\(/.test(src(f)));
 }
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

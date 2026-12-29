@@ -149,6 +149,8 @@ but booting it there is untested (see "Models").
 
   `fstab` and `cmdline.txt` use PARTUUIDs, so the same image works for SD (`mmcblk0`) and NVMe
   (`nvme0n1`).
+  `fsck.repair=yes` in `cmdline.txt` is Raspberry Pi OS's own choice, kept: a computer that may have no screen repairs its system's disk by itself when it starts, answering
+  yes to everything. It is for that disk only. Nothing of the person's is ever repaired that way (docs/ENCRYPTED-DISKS.md 18.9).
 
 ### Kernel: why Raspberry Pi's and not Debian's
 

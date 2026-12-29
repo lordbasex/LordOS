@@ -31,7 +31,7 @@ cp -r "$ROOT/themes/$THEME" "$T"
 # the labels the driver clicks, in the scene's language
 LABELS=$(node -e "const m=require('$ROOT/assets/locales/$LANGID/machines.json');process.stdout.write(JSON.stringify({fresh:m['group.menu.fresh'],alsoGateway:m['group.fresh.gateway'],cancel:m['cancel'],configure:m['group.menu.configure'],newMachine:m['newMachine'],card:m['whonix.card'].replace('{name}','Whonix'),continue:m['as.continue'],rename:m['group.menu.rename'],delete:m['group.menu.delete'],repair:m['group.menu.repair']}))")
 { printf 'globalThis.GROUP_L = %s;\n' "$LABELS"
-  cat tests/machines_group_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/machines_group_scene/driver.js; } >"$T/theme.bundle.js"
+  cat tests/scene_nodisks.js tests/machines_group_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/machines_group_scene/driver.js; } >"$T/theme.bundle.js"
 node tests/perf/manifest.mjs "$ROOT" "themes/zgroup/$THEME/theme.bundle.js" || exit 1
 chmod 700 "$D"
 printf '{"schema": 9, "desktopChosen": true, "language": "%s", "mode": "%s"}\n' "$LANGID" "$MODE" >"$D/home/.config/lordos/settings.json"

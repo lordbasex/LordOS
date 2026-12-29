@@ -75,6 +75,9 @@ for (const [what, wallpaper] of [['no picture chosen', null], ['a picture', 'aur
   sdk.guestAppsMode.set(false);
   await settle();
   const after = drawn();
-  check(`${theme}, ${what}: all of it back when it goes off`, sorted(after) === sorted(before), `${before.length} before, ${after.length} after`);
+  // the clock may have gone on to the next minute (or day) in between: its digits don't count
+  const still = (l) => sorted(l.map((x) => x.replace(/\d+/g, '0')));
+  const gone = before.filter((x) => !after.includes(x)), extra = after.filter((x) => !before.includes(x));
+  check(`${theme}, ${what}: all of it back when it goes off`, still(after) === still(before), `${before.length} before, ${after.length} after; gone: ${gone.join(' | ')}; new: ${extra.join(' | ')}`);
 }
 process.exit(0);

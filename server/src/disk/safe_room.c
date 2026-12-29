@@ -27,7 +27,6 @@
 #include "safe_end.h"
 #include "saferoom.h"
 
-#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -50,19 +49,13 @@ static void no(const char *word) { admin_say("ERR", "safe.%s", word); }   /* i18
 /* the safe's file, by the path the kernel has for the loop device, only to ask how full its disk is: it has to be that very file.
  * A name (O_PATH), not an open file */
 static int k_below(unsigned mi, const SafeId *id) {
-    char p[400], path[PATH_MAX];
-    int fd = -ENOENT;
-    snprintf(p, sizeof p, "/sys/block/dm-%u/slaves", mi);
-    DIR *d = opendir(p);
-    struct dirent *x;
-    while (d && fd < 0 && (x = readdir(d))) {
-        if (strncmp(x->d_name, "loop", 4)) continue;
-        snprintf(p, sizeof p, "/sys/block/%.32s/loop/backing_file", x->d_name);
-        struct stat st;
-        if (safe_sysline(p, path, sizeof path) || (fd = open(path, O_PATH | O_NOFOLLOW | O_CLOEXEC)) < 0) { fd = -ENOENT; continue; }
-        if (fstat(fd, &st) || major(st.st_dev) != id->maj || minor(st.st_dev) != id->min || st.st_ino != id->ino) { close(fd); fd = -ESTALE; }
-    }
-    if (d) closedir(d);
+    char p[400], path[PATH_MAX], loop[40];
+    struct stat st;
+    int fd = safe_loop_of(mi, loop, sizeof loop, NULL);
+    if (fd) return fd;
+    snprintf(p, sizeof p, "/sys/block/%.32s/loop/backing_file", loop);
+    if (safe_sysline(p, path, sizeof path) || (fd = open(path, O_PATH | O_NOFOLLOW | O_CLOEXEC)) < 0) return -ENOENT;
+    if (fstat(fd, &st) || major(st.st_dev) != id->maj || minor(st.st_dev) != id->min || st.st_ino != id->ino) { close(fd); return -ESTALE; }
     return fd;
 }
 static int k_room(int below, uint64_t *free_, uint64_t *limit) {

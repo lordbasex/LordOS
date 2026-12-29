@@ -34,6 +34,7 @@
 #include "js.h"
 #include "../hw/pkagent.h"
 #include "../keyboard.h"
+#include "../droid/droidagent.h"
 #include "../osk.h"
 #include "../tp/tp.h"
 #include "../cursor.h"
@@ -200,6 +201,7 @@ static JSValue f_key_labels(JSContext *c, JSValueConst this, int argc, JSValueCo
     return o;
 }
 
+static int taps_agent;                  /* a tap that waits was an AI agent's: Android gets all of them as its own */
 static JSValue f_tap(JSContext *c, JSValueConst this, int argc, JSValueConst *argv) {
     (void)this;
     int32_t code = 0, level = 0;
@@ -207,12 +209,16 @@ static JSValue f_tap(JSContext *c, JSValueConst this, int argc, JSValueConst *ar
     if (argc > 1 && JS_ToInt32(c, &level, argv[1])) return JS_FALSE;
     /* without a third level Right Alt is plain Alt: that would be a shortcut */
     if ((level & OSK_LEVEL_ALTGR) && !kb_has_altgr()) return JS_FALSE;
-    return JS_NewBool(c, osk_push(code, level));
+    if (!osk_push(code, level)) return JS_FALSE;
+    if (droidagent_asks()) taps_agent = 1;
+    return JS_TRUE;
 }
 
 void js_input_flush(void) {
     OskTap t;
-    if (cube_core_is_open()) { osk_clear(); return; }  /* the cube holds the keyboard: queued taps never reach an app */
+    if (cube_core_is_open()) { js_input_drop(); return; }  /* the cube holds the keyboard: queued taps never reach an app */
+    int was = droidagent_late(taps_agent);
+    taps_agent = 0;
     while (osk_pop(&t)) {
         if (pkagent_blocks_injected(1)) continue;   /* the authentication prompt takes only physical keys */
         if (t.level & OSK_LEVEL_ALTGR) js_key(KEY_RIGHTALT, 1);
@@ -222,9 +228,10 @@ void js_input_flush(void) {
         if (t.level & OSK_LEVEL_SHIFT) js_key(KEY_LEFTSHIFT, 0);
         if (t.level & OSK_LEVEL_ALTGR) js_key(KEY_RIGHTALT, 0);
     }
+    droidagent_back(was);
 }
 
-void js_input_drop(void) { osk_clear(); }
+void js_input_drop(void) { osk_clear(); taps_agent = 0; }
 
 /* ---- pointer lock (pointerlock.h) for JavaScript: the motion goes out once a frame, the end after the call that ended it ---- */
 static int js_lock_node;

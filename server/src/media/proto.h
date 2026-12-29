@@ -43,7 +43,12 @@ enum {
     /* lord-stream only (0.8.8.10, src/media/stream, streamurl.h): MK_PLAY with no file (params url=…; fds = audio ring,
        render node), and the channels of an M3U list: */
     MK_M3U,             /* params url=http(s)://… → MM_RESULT JSON chunks [{name,group,logo,url}], v[1] = 1 while more follow */
+    MK_DROIDCAM,        /* lord-media: the camera for Android apps (lm_droidcam.c, docs/ANDROID-CAMERA.md): fds = the person's
+                           "LordOS Android" loopback; params uid. The real camera comes by MM_STUDIO_CAM, readers go back by
+                           MM_STUDIO_READERS */
 };
+/* MK_DROIDCAM's MM_STUDIO_READERS v[3]: why the camera it was given isn't open */
+enum { DCW_NONE = 0, DCW_BUSY, DCW_GONE, DCW_FORMAT, DCW_COUNT };
 
 /* Jobs of the MK_WORKER helper (MM_JOB with v[0] = MW_*). */
 enum {
@@ -84,7 +89,8 @@ enum {
     MM_STUDIO_BG,       /* fd = the background picture (a file lord-server opened and checked); no fd: none */
     MM_STUDIO_CAM,      /* lord-studio with loopback=1: v[0] = what goes to the loopback (0 the idle card, 1 the camera, 2 the
                            off card); fd = the real camera when v[0] = 1 and it changes (none: keep the open one); v[1] = 1
-                           the preview's frames are wanted in the ring too */
+                           the preview's frames are wanted in the ring too. MK_DROIDCAM: the same, v[1] unused, v[2] = 1
+                           nothing is written at all (Android is frozen) */
     MM_FORMAT,          /* player: v[0] = the frame format wanted from the next frame on (MF_BGRA, MF_NV12); lord-server asks
                            NV12 only while the GPU composes (docs/MEDIA.md, "Video frames"). Anything else: BGRA */
     MM_FPSCAP,          /* player: v[0] = at most this many frames a second are sent (0: the video's own rate); the others are

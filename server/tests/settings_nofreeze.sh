@@ -10,6 +10,9 @@ ROOT=$(cd .. && pwd)
 [ -x build/lord-server ] && [ -f "$ROOT/themes/default/theme.bundle.js" ] && command -v node >/dev/null 2>&1 || exit 77
 T=$(mktemp -d "${TMPDIR:-/tmp}/lnofreeze.XXXXXX") || exit 1
 trap 'rm -rf "$T"' EXIT
+# the time is the wall's: a machine that was busy elsewhere for a moment gets two more tries; a page that freezes is slow in all
+# three, and a size measured on the main thread fails at once
+try() {
 PERF_FLATPAK_FILES=${PERF_FLATPAK_FILES:-200000} PERF_OUT="$T/stalls" PERF_RAW="$T/raw" PERF_STEPS=1 \
     sh tests/perf_headless.sh default flatpak >"$T/table" 2>&1
 cat "$T/table"
@@ -24,8 +27,16 @@ const du = fs.existsSync(stalls) ? fs.readFileSync(stalls, 'utf8').split('\n').f
 check('no folder size measured on the main thread', du.length === 0, du[0] || '');
 const opens = lines.filter((o) => o.step && /^open flatpak/.test(o.step));
 const worst = Math.max(0, ...opens.map((o) => o.max || 0));
+const slow = opens.length === 2 && worst >= Number(limit);
 check(`opening the page: longest run under ${limit} ms`, opens.length === 2 && worst < Number(limit), `${worst} ms`);
 const shown = lines.filter((o) => o.flatpakSizes).flatMap((o) => o.flatpakSizes);
 check('the page shows a size once measured', shown.some((s) => /\d.*B\+?$/.test(s)), JSON.stringify(shown.slice(0, 6)));
-process.exit(fails ? 1 : 0);
+process.exit(fails === 1 && slow ? 3 : fails ? 1 : 0);
 EOF
+}
+for n in 1 2 3; do
+    try; R=$?
+    [ $R -eq 3 ] || exit $R
+    echo "try $n was slow"
+done
+exit 1

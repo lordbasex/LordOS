@@ -205,6 +205,8 @@
   "android.thawed": "Android imeendelea",
   "android.micOn": "Android inaweza kutumia maikrofoni",
   "android.micOff": "Android haiwezi kutumia maikrofoni",
+  "android.cameraLent": "Android inaona kamera",
+  "android.cameraReturned": "Android haioni kamera tena",
   "android.adbOn": "Utatuzi (adb) umewashwa",
   "android.adbOff": "Utatuzi (adb) umezimwa",
   "android.volumeOn": "Programu za Android zitahifadhi katika ~/Android kuanzia Android itakapoanza tena",

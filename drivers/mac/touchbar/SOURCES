@@ -1,0 +1,14 @@
+# Where every file of lordos-mac-touchbar that is not LordOS's comes from. tools/iso/mkdeb-mac-touchbar.sh checks the
+# SHA-256 of each one before it builds the package (drivers/mac/mkdeb-common.sh, mac_sources).
+#
+# Debian linux 7.3.8-1~bpo13+1 (linux-source-7.3, trixie-backports; the .deb's SHA-256 is
+# d86f5a6e20a9a19b0c6d35f32c0fba4eb3f4bacf58e316675b0381ffcf2116c7), drivers/hid/, GPL-2.0, unmodified: the driver for
+# Macs with a T2 chip that hid-touchbar-mac.c started from. Kept to compare with; it is not in the package.
+31c6700c065377c74cc4d6d1034008b431ad13d74a0dfe518a0d235df8bc304f  upstream/hid-appletb-kbd.c
+#
+# The GNU GPL, version 2
+091f12b2fa3623ded73330f65776bad538b50e87c617677b6aa3b6472bee368c  COPYING
+#
+# The vendor form of the mode request and the ACPI method that wakes the T1 are from apple-ib-drv, GPL-2.0,
+# https://github.com/t2linux/apple-ib-drv commit 4afd30950a7364b06b8cef8a34d6cc6653ca3120 (apple-ibridge.c, apple-ib-tb.c);
+# no file of it is here. Other projects were read for facts about the hardware only; no code of theirs is here.

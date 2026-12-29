@@ -1,0 +1,80 @@
+{
+  "personal": "Kişisel",
+  "job": "Görev {n}",
+  "disk": "Disk",
+  "line": "{disk}: {what}",
+  "upToDate": "güncel, {when}",
+  "lastWas": "son yedek, {when}",
+  "never": "henüz yedek yok",
+  "copying": "yedekleniyor",
+  "copyingPct": "yedekleniyor, %{pct}",
+  "restoring": "dosyalar geri yükleniyor",
+  "deleting": "bir yedek siliniyor",
+  "unlocking": "parola ifadesi denetleniyor",
+  "paused": "duraklatıldı",
+  "pausedBattery": "bilgisayarı prize takmanızı bekliyor",
+  "waiting": "sırasını bekliyor",
+  "waitingFor": "yanıt vermeyen {disk} bekleniyor",
+  "silent": "yanıt vermiyor",
+  "silentHolds": "yanıt vermiyor ve diğer yedeklemeler onu bekliyor",
+  "locked": "sürdürmek için parola ifadesi gerekli",
+  "away": "bağlı değil",
+  "awayDays": {
+    "one": "{count} gündür bağlı değil",
+    "other": "{count} gündür bağlı değil"
+  },
+  "failed": "başarısız oldu. {error}",
+  "failedPlain": "son yedekleme başarısız oldu",
+  "refused": "kullanılamıyor. {error}",
+  "overdue": "gecikti, son yedek: {when}",
+  "overdueNever": "gecikti, henüz yedek yok",
+  "checking": "disk denetleniyor",
+  "unprotected": "bazı şifreli yedekler korunmuyor",
+  "someFiles": {
+    "one": "yedeklendi ({when}), ancak {count} dosya okunamadı",
+    "other": "yedeklendi ({when}), ancak {count} dosya okunamadı"
+  },
+  "missingOne": "yedeklendi ({when}), ancak “{name}” yerinde değildi",
+  "missingMany": "yedeklendi ({when}), ancak {count} klasör ya da dosya yerinde değildi",
+  "noDest": "nerede saklanacağını seçin",
+  "more": {
+    "one": "ve {count} tane daha",
+    "other": "ve {count} tane daha"
+  },
+  "next": "Sonraki: {job}, {when}",
+  "today": "bugün {time}",
+  "yesterday": "dün {time}",
+  "tomorrow": "yarın {time}",
+  "off": "Otomatik yedekleme kapalı",
+  "damaged": "Yedekleme ayarlarınız okunamadı. Yalnızca ilk görev kaldı: Yedekler uygulamasını açıp onu gözden geçirin.",
+  "newer": "Bu yedeklemeler daha yeni bir LordOS’ta ayarlandı. Burada yalnızca ilk görev çalışır.",
+  "copyAll": "Her Şeyi Şimdi Yedekle",
+  "pauseAll": "Tümünü Duraklat",
+  "resume": "Sürdür",
+  "stop": "Durdur",
+  "notice.failed": "{job}, {disk} hedefine yedeklenemedi",
+  "notice.open": "Ne olduğunu görmek için Yedekler’i açın.",
+  "notice.away": {
+    "one": "{disk}, {count} gündür bağlı değil",
+    "other": "{disk}, {count} gündür bağlı değil"
+  },
+  "notice.awayPlain": "{disk} bağlı değil",
+  "notice.awayBody": "{job} oraya yedeklenmiyor. Diski bağlayın, yedekleme kendiliğinden yapılır.",
+  "notice.late": "{job}, {disk} hedefinde gecikti",
+  "notice.lateBody": "Son yedek: {when}. Nedenini görmek için Yedekler’i açın.",
+  "notice.lateNever": "Henüz hiç yedek yok. Nedenini görmek için Yedekler’i açın.",
+  "notice.lockedTitle": "{disk} için parola ifadesi gerekli",
+  "notice.lockedBody": "{job} oraya yedeklenmeyi sürdürsün diye parola ifadesini girin.",
+  "notice.unprotected": "{disk} hedefindeki bazı şifreli yedekler korunmuyor",
+  "notice.done": {
+    "one": "Yedekleme tamamlandı",
+    "other": "{count} yedekleme tamamlandı"
+  },
+  "notice.some": {
+    "one": "{count}/{total} yedekleme tamamlandı",
+    "other": "{count}/{total} yedekleme tamamlandı"
+  },
+  "notice.none": "Hiçbir şey yedeklenemedi",
+  "notice.goodLine": "{job} ({disk})",
+  "notice.badLine": "{job} ({disk}): {what}"
+}

@@ -805,7 +805,7 @@ Most apps' regions take one of two shapes from `sdk/appskinmodel.js`, so one ski
 | Fonts | `sidebar` (list pane with the search: the collections and the families) | the samples, installing and removing | `fonts_skin_scene.mjs` (9 checks) |
 | Logs | `sidebar` (list pane: the journal sources and the log files by group), `toolbar` (command bar: Live, Export) | the reading, the filters and the export's file dialog | `logs_skin_scene.mjs` (12 checks) |
 | System Information | `toolbar` (command bar: the six tabs and Refresh) | every tab's content, the checks, the benchmark and the report | `sysinfo_skin_scene.mjs` (9 checks) |
-| Backups | `toolbar` (command bar: the Snapshots and Settings tabs) | the backups, restoring and every setting | `backup_skin_scene.mjs` (9 checks) |
+| Backups | `toolbar` (command bar: the Jobs, Restore and Settings tabs) | the backups, restoring and every setting | `backup_skin_scene.mjs` (9 checks) |
 | PDF Viewer | `toolbar` (command bar: the sidebar, zoom, rotate, the four tools, invert, print; disabled with no document; the page in the title) | the pages, the annotations, the search, the password and printing | `pdf_skin_scene.mjs` (10 checks) |
 | Force Quit | `list` (list pane of the running apps, plus `commands` with Force Quit, disabled until one is chosen, and `error`) | quitting (forceQuit, only an app on the list) | `forcequit_skin_scene.mjs` (9 checks) |
 | About App | `banner` (About's banner shape for one app: `name`, `version`, `code` (its kind), `codeNote`, `tagline`, `AppIcon`; no action) | the rest of the window | `appabout_skin_scene.mjs` (6 checks) |

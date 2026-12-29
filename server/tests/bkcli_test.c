@@ -281,7 +281,9 @@ static void test_answer(void) {
 /* the rules agree with the engine's (what the command lets through, lord-server's engine would take) */
 static void test_rules(void) {
     static const char *const ids[] = { "2026-11-29-101500", "0000-00-00-000000", "2026-11-29-10150", "2026-11-29-1015000", "2026-11-29 101500",
-                                       "2026-11-29-10150x", "", "latest", "../2026-11-29-1", NULL };
+                                       "2026-11-29-10150x", "9999-12-31-235959", "2026-02-29-101500", "2028-02-29-101500", "2100-02-29-000000", "2000-02-29-000000",
+                                       "1970-01-01-000000", "1969-12-31-235959", "3000-12-31-235959", "3001-01-01-000000", "2026-11-31-101500", "2026-00-10-101500", "2026-10-00-101500",
+                                       "2026-11-29-240000", "2026-11-29-236000", "2026-11-29-235960", "", "latest", "../2026-11-29-1", NULL };
     for (int i = 0; ids[i]; i++) CHECK(!!bkcli_id_valid(ids[i]) == !!bk_id_valid(ids[i]), "id rule agrees: %s", ids[i]);
     static const char *const rels[] = { "", "a", "a/b", "a/b/c.txt", ".config", "..a", "a..", "/a", "a/", "a//b", "./a", "a/.", "..", "a/../b", "a\tb",
                                         "a\nb", "a\x7f", "ñandú/ü", " spaced ", NULL };
@@ -305,6 +307,8 @@ static void test_rules(void) {
         s[n] = 0;
         CHECK(!!bkcli_rel_valid(s) == !!bk_rel_valid(s), "random rel agrees");
         CHECK(!!bkcli_id_valid(s) == !!bk_id_valid(s), "random id agrees");
+        snprintf(s, sizeof s, "%04d-%02d-%02d-%02d%02d%02d", 1960 + rand() % 1060, rand() % 14, rand() % 34, rand() % 25, rand() % 62, rand() % 62);
+        CHECK(!!bkcli_id_valid(s) == !!bk_id_valid(s), "random date agrees: %s", s);
         if (fails > 20) return;
     }
     CHECK(bkcli_abs_valid("/") && bkcli_abs_valid("/media/me/Disk 2") && !bkcli_abs_valid("media") && !bkcli_abs_valid("") &&

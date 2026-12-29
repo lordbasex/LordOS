@@ -1,6 +1,6 @@
 // Settings → Sound: outputs, inputs (with meter), per-app volume (PipeWire, sdk/sound.js).
 import {
-  View, Text, useTheme, useLocale, Slider, Toggle, Button, Segmented, Dropdown, useSound, useSoundPeak, sound, defaultSink,
+  View, Text, useTheme, useLocale, Slider, Toggle, Button, Segmented, Dropdown, useSound, LevelMeter, sound, defaultSink,
   microphones, defaultSource, headsetMics, spacing, typeScale, setCardMode, modeChoices, hasModes, stuckProfile, isBluetoothCard,
 } from '@lordos/sdk';
 import { useEffect } from 'react';
@@ -83,23 +83,6 @@ function cardRows(cards, tr) {
   });
 }
 
-function Meter({ source }) {
-  const t = useTheme();
-  const peak = useSoundPeak();
-  useEffect(() => { if (source) sound.meter(source.index); return () => sound.meter(-1); }, [source?.index]);
-  const v = peak.source === source?.index ? Math.min(1, peak.level) : 0;
-  const n = 16;
-  // segmented level meter
-  return (
-    <View style={{ flexDirection: 'row', gap: 3, direction: 'ltr' }}>
-      {Array.from({ length: n }, (_, i) => (
-        <View key={i} style={{ width: 8, height: 8, borderRadius: 4,
-          backgroundColor: i < Math.round(v * n) ? (i >= n - 3 ? tint.error : tint.ok) : t.control }} />
-      ))}
-    </View>
-  );
-}
-
 export function SoundSettings() {
   const t = useTheme();
   const { t: tr } = useLocale();
@@ -135,7 +118,7 @@ export function SoundSettings() {
       {mic && (
         <Section>
           <SettingRow label={tr('settings.sound.volume')}><Volume kind="source" item={mic} /></SettingRow>
-          <SettingRow label={tr('settings.sound.level')}><Meter source={mic} /></SettingRow>
+          <SettingRow label={tr('settings.sound.level')}><LevelMeter small name={mic.name} /></SettingRow>
         </Section>
       )}
       <Section title={tr('settings.sound.apps')}>

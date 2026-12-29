@@ -15,6 +15,8 @@ import { configureWindows, listApps } from '../../sdk/windows.js';
 import * as StudioApp from '../../apps/studio/index.jsx';
 import studioManifest from '../../apps/studio/manifest.json';
 import studioEn from '../../assets/locales/en/studio.json';
+import sourcesEn from '../../assets/locales/en/sources.json';
+import { AppWindowContext } from '../../sdk/components.jsx';
 import appsEn from '../../assets/locales/en/apps.json';
 
 const { texts, parents, removed, styles } = globalThis.__lordTest;
@@ -24,7 +26,7 @@ const check = (name, ok, detail = '') => console.log(ok ? `ok ${name}` : `FAIL $
 const calls = globalThis.__studioCalls;
 
 const shellCatalog = lord.locale.catalog;
-const CAT = { studio: studioEn, apps: appsEn };
+const CAT = { studio: studioEn, sources: sourcesEn, apps: appsEn };
 lord.locale.catalog = (lang, ns) => (lang === 'en' && CAT[ns] ? JSON.stringify(CAT[ns]) : shellCatalog(lang, ns));
 
 const inTree = (id) => { for (let n = id; n; n = parents.get(n)) if (removed.has(n)) return false; return true; };
@@ -90,10 +92,19 @@ await flush();
 check('the app opens: its effects', shows(studioEn.effects) && shows(studioEn.portrait) && shows(studioEn.faceLight) && shows(studioEn.filters), shown());
 check('the app: Mic Mode', shows(studioEn.mic) && shows(studioEn.micVoice), shown());
 check('the app: the camera it uses', shows('Test camera'), shown());
-check('the app: the Store link for LordOS Studio Camera', shows(studioEn.getCamera), shown());
+check('the app: Every app is in its settings', !shows(studioEn.getCamera), shown());
 check('the app: its preview, opened again after the popover closed it', calls.preview === 2, `preview asked ${calls.preview} times`);
 await click(textId(studioEn.portrait));
 check('the app: a row opens its page in place', shows(studioEn.blurAmount) && shows(studioEn.portraitHint), shown());
+rt.render(h(rt.View, null));
+await flush();
+
+// its settings window
+rt.render(h(AppWindowContext.Provider, { value: { id: 'studio#settings', args: { settings: 'cam' }, focused: true } }, h(StudioApp.default)));
+await flush();
+check('its settings: the camera', shows('Test camera') && shows(sourcesEn.previewNote), shown());
+await click(textId(sourcesEn.studioAppsHint));
+check('its settings: the Store link for LordOS Studio Camera', shows(studioEn.getCamera), shown());
 rt.render(h(rt.View, null));
 await flush();
 

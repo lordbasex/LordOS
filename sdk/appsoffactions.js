@@ -12,8 +12,9 @@
 //   - Mail: lord-maild stops syncing the mail accounts (mail config "mailPaused"); with Calendar,
 //     Contacts and Reminders all off too, the calendar-and-contacts accounts ("davPaused");
 //   - Calendar, Reminders: their alarms don't ring (calendar.js); Clock: its alarms and timer (alarms.js);
-//   - Backups: no scheduled backups (its schedule becomes "manual", put back on Activate; a backup
-//     running now is cancelled, a restore or deletion must finish first);
+//   - Backups: no scheduled backups (`off` in its settings, docs/BACKUP-JOBS.md 16.2: each destination keeps its
+//     schedule; with a lord-server from before the jobs, its one schedule becomes "manual", put back on Activate);
+//     a backup running now is cancelled, a restore or deletion must finish first;
 //   - Cleaner: its item by the clock goes;
 //   - Machines: refused while a machine runs (a running VM is never stopped by this);
 //   - the others (Voice Recorder, Camera, Remote Desktop, Scanner…) only work in their window.
@@ -27,6 +28,7 @@ import { appsOff, isAppOff } from './appsoff.js';
 import { canDeactivate, withOff, vmActive, mailPause } from './appsoffmodel.js';
 import { mailConfig } from './mail.js';
 import { backup, backupStatus } from './backup.js';
+import { hasJobs, turnedOff } from './backupjobsmodel.js';
 import { arm as armClock, timerReset } from './alarms.js';
 import { vmAnyActive } from './vmlibrary.js';
 import { appInstalled, offerInstall } from './optionalapps.js';
@@ -63,12 +65,48 @@ function applyMail(list) {
   try { mailConfig.save(next); } catch (e) { console.warn(`apps off: mail config: ${e.message || e}`); }
 }
 
-// Backups: the schedule becomes "manual" while off (kept in appsOffKept.backupInterval). If the
+// Backups off or on (docs/BACKUP-JOBS.md 16.2). appsOff is what the person chose, and Backups' own `off` follows it: tried
+// again at each status until it is saved, because its settings may not be read yet, or have changed meanwhile, and a
+// Backups that is on here and off there would never copy anything again. While `off` can't be saved, Backups is paused.
+let owed = null;                 // { off, tried: the settings it couldn't be saved over }
+function settleBackup() {
+  const st = backupStatus.get();
+  if (!owed || !hasJobs(st) || !backup.available()) return;
+  const at = `${st.rev} ${st.settings}`;
+  if (owed.tried === at) return;
+  let cfg = null;
+  try { cfg = backup.config({ jobs: true }); } catch (e) { cfg = null; }
+  if (!cfg) return;              // not known yet
+  try {
+    const next = turnedOff(cfg, owed.off, kept().backupInterval);
+    if (next) backup.configure(next);
+  } catch (e) {
+    owed.tried = at;
+    if (owed.off && !pausedBackup) { try { backup.pause(true); pausedBackup = true; } catch (e2) { /* no engine */ } }
+    if (!owed.off) resumeBackup();
+    return;
+  }
+  owed = null;
+  if (kept().backupInterval != null) setKept({ backupInterval: null });
+  resumeBackup();
+}
+function resumeBackup() {
+  if (pausedBackup) { try { backup.pause(false); } catch (e) { /* no engine */ } pausedBackup = false; }
+}
+
+// With a lord-server from before the jobs: the schedule becomes "manual" while off (kept in appsOffKept.backupInterval). If the
 // destination can't be validated now (a disk that isn't plugged in), the engine is paused for this
 // session instead, and startAppsOff tries again at the next login.
 let pausedBackup = false;
 function applyBackup(off) {
+  owed = { off, tried: null };
   if (!backup.available()) return;
+  const st = backupStatus.get();
+  if (hasJobs(st)) {
+    if (off && (st.now.some((n) => n.kind === 'backup') || st.jobs.some((j) => j.dests.some((d) => d.state === 'waiting')))) { try { backup.cancel(); } catch (e) { /* it ended */ } }
+    settleBackup();
+    return;
+  }
   let cfg = null;
   try { cfg = backup.config(); } catch (e) { cfg = null; }
   if (off) {
@@ -85,8 +123,10 @@ function applyBackup(off) {
   const iv = kept().backupInterval;
   if (iv && cfg && cfg.dest && cfg.interval === 'manual') { try { backup.configure({ ...cfg, interval: iv }); } catch (e) { /* the app can set it */ } }
   setKept({ backupInterval: null });
-  if (pausedBackup) { try { backup.pause(false); } catch (e) { /* no engine */ } pausedBackup = false; }
+  resumeBackup();
 }
+const backupBusy = (st) => !!st && (['restoring', 'deleting', 'unlocking'].includes(st.state)
+  || (hasJobs(st) && st.jobs.some((j) => j.dests.some((d) => ['restoring', 'deleting', 'unlocking'].includes(d.state)))));
 
 function apply(id, off) {
   const list = appsOff();
@@ -101,7 +141,7 @@ export function deactivateApp(id) {
   if (!canDeactivate(id)) return { ok: false, reason: 'core' };
   if (isAppOff(id)) return { ok: true };
   if (id === 'machines' && vmActive(machines())) return { ok: false, reason: 'vm' };
-  if (id === 'backup' && ['restoring', 'deleting', 'unlocking'].includes(backupStatus.get()?.state)) return { ok: false, reason: 'backup' };
+  if (id === 'backup' && backupBusy(backupStatus.get())) return { ok: false, reason: 'backup' };
   // its windows close first; one that keeps itself open (unsaved changes) stops it. An isolated app's
   // window is asked to close by its own process (it always answers "not yet" here) and goes by itself.
   for (const w of windowsOf(id)) {
@@ -155,7 +195,10 @@ export function startAppsOff() {
   // what an earlier session left (a mail config written by another version, a backup paused only
   // for that session): applied again, idempotent
   const list = appsOff();
+  owed = { off: list.includes('backup'), tried: null };
+  backupStatus.subscribe(settleBackup);
+  settleBackup();
   if (!list.length) return;
   applyMail(list);
-  if (list.includes('backup')) applyBackup(true);
+  if (list.includes('backup') && !hasJobs(backupStatus.get())) applyBackup(true);
 }

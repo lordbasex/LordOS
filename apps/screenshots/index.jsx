@@ -14,7 +14,7 @@
 import {
   View, Text, Image, MediaView, FilePicker, clipboard,
   useAppWindow, useStore, useWindows, wm, windows, getApp,
-  t as tr, media, userDirs, fs, addListener, addShortcuts, createStore, windowTitle, settings, notify, microphones, soundState, toast, errorText, dndActive, appNotifyPrefs, direction,
+  t as tr, media, userDirs, fs, addListener, addShortcuts, createStore, windowTitle, settings, notify, micToUse, soundState, toast, errorText, dndActive, appNotifyPrefs, direction,
   workAreaOf, screenDisplays, SkinRegion, useSkinned, commandBar, pickCommand, useSettings,
   onTextField, textFieldActive, shellHasKeyboard,
 } from '@lordos/sdk';
@@ -28,6 +28,7 @@ import { Editor } from './editor.jsx';
 import { APP, recording, recent, bar, options, setOptions, addRecent } from './state.js';
 import { isRecordMode } from './toolbarmodel.js';
 import { saveDirFor, barStops, stepStop, keepRect, restoreRect, hitHandle, adjustRect, handlePoints, printKeyLabel, refusal, barKeysAfter } from './toolbarmodel.js';
+import { ShotSettings } from './Settings.jsx';
 import { Toolbar, barFrame, menuRows, selectable } from './toolbar.jsx';
 
 export function Icon({ size: s }) {
@@ -307,7 +308,7 @@ export const capture = {
       const path = freeName(saveDir(o, true), tr('screenshots.recName', { date: stamp() }), 'mp4');
       if (startingRec) return;
       const mine = startingRec = {};
-      const id = await allowed(() => media.screenRecord(APP, path, { started: mine, mic: o.mic, ...(o.mic && o.micSource ? { source: o.micSource } : null),
+      const id = await allowed(() => media.screenRecord(APP, path, { started: mine, mic: o.mic, source: o.mic ? micToUse(soundState.get(), o.micSource).source : '',
         appName: tr('apps.screenshots'), cursor: o.pointer ? 1 : 0, ...(region ? { region: { x: region.x, y: region.y, w: region.w, h: region.h } } : null) }).catch((e) => { if (mine.off) return null; throw e; }), () => mine.off).finally(() => { startingRec = null; });
       if (!id) return;
       recording.set({ id, path, start: Date.now() });
@@ -406,7 +407,7 @@ const barActions = {
 // the keys while the toolbar shows: the Options menu's rows when it is open, else the bar's items
 const rowsNow = () => {
   const ws = windows.get();
-  return menuRows(opts(), bar.get().page, { mics: microphones(soundState.get()), recents: recent.get(), front: front(), protectedCount: ws.filter((w) => w.protected).length, actions: barActions });
+  return menuRows(opts(), bar.get().page, { recents: recent.get(), front: front(), protectedCount: ws.filter((w) => w.protected).length, actions: barActions });
 };
 function pressStop(id) {
   if (id === 'close') closeToolbar();
@@ -696,6 +697,7 @@ export default function Screenshots() {
   if (inst === 'count') return <Countdown secs={a.secs} start={a.start} />;
   if (inst === 'rec') return <RecBadge />;
   if (inst === 'folder') return <FolderWindow />;
+  if (inst === 'settings') return <ShotSettings />;
   if (inst.startsWith('edit') && (a.handle || a.path)) return <MarkupWindow handle={a.handle} path={a.path} />;
   return <SkinnedBar />;
 }

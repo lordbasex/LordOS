@@ -79,3 +79,19 @@ export function refuseAgentInput(word = 'hidden-from-agent') {
   try { if (typeof lord !== 'undefined' && typeof lord.hands?.refuseInput === 'function') lord.hands.refuseInput(word); } catch (e) { /* refused anyway */ }
   return 'hands.refused';
 }
+
+// (maintainer, 2026-12-28) Which microphone or camera an app uses, and whether it records with one, is the person's at
+// every level, as turning one on is: an agent that saved "record with the microphone" would have the person's own next
+// recording listen. The controls are in a DenyView 'never' (sdk/sourcepicker.jsx, sdk/studio.jsx); this is the second
+// layer, at every write of such a setting, for whatever reaches it (a toolbar's menu, a key, a control of tomorrow).
+// patch without the changes to keys that an agent's input makes now, and that input refused; the rest of the patch
+// stays, and so does turning one off (false). cur: what is saved.
+export function capturePatch(cur, patch, keys) {
+  const changed = keys.filter((k) => k in patch && patch[k] !== false && (patch[k] ?? '') !== (cur?.[k] ?? ''));
+  if (!changed.length) return patch;
+  let agent = false;
+  try { agent = typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && !!lord.hands.injecting(); } catch (e) { agent = true; }
+  if (!agent) return patch;
+  refuseAgentInput('person-only');
+  return Object.fromEntries(Object.entries(patch).filter(([k]) => !changed.includes(k)));
+}

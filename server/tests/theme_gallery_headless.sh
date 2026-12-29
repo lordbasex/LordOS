@@ -55,7 +55,7 @@ if [ -d "$THEME" ]; then
     # the theme host with pre.js before it and the driver after it
     cp -rs "$ROOT/assets" "$D/assets" || exit 1
     find "$ROOT/assets" -name '*.js' -type f | while read -r f; do cp --remove-destination "$f" "$D/assets/${f#"$ROOT/assets/"}"; done
-    cat "$SC/pre.js" "$ROOT/assets/theme-host.bundle.js" "$SC/driver.js" >"$D/assets/theme-host.bundle.js.new" && mv "$D/assets/theme-host.bundle.js.new" "$D/assets/theme-host.bundle.js"
+    cat tests/scene_nodisks.js "$SC/pre.js" "$ROOT/assets/theme-host.bundle.js" "$SC/driver.js" >"$D/assets/theme-host.bundle.js.new" && mv "$D/assets/theme-host.bundle.js.new" "$D/assets/theme-host.bundle.js"
     BUNDLE="$ROOT/themes/default/theme.bundle.js"
     FONTS="$D/assets/fonts"
     THEMESET=$ID
@@ -66,7 +66,7 @@ else
     cp -r "$ROOT/themes/$ID" "$D/themes/$ID"
     # its pictures (Luna's Paper hills) stay the checkout's: lord-server reads images from LordOS's own folders
     [ -d "$ROOT/themes/$ID/assets" ] && { rm -rf "$D/themes/$ID/assets"; ln -s "$ROOT/themes/$ID/assets" "$D/themes/$ID/assets"; }
-    cat "$SC/pre.js" "$ROOT/themes/$ID/theme.bundle.js" "$SC/driver.js" >"$D/themes/$ID/theme.bundle.js"
+    cat tests/scene_nodisks.js "$SC/pre.js" "$ROOT/themes/$ID/theme.bundle.js" "$SC/driver.js" >"$D/themes/$ID/theme.bundle.js"
     BUNDLE="$D/themes/$ID/theme.bundle.js"
     THEMESET=
 fi

@@ -6,10 +6,11 @@
 //   const out = defaultSink(s);    // the default output (or null)
 //   sound.setVolume('sink', out.index, 0.5); sound.setMute('sink', out.index, true)
 import { createStore, useStore } from './store.js';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { planDefault, planMic, pendingTarget, arrivals, micChoices } from './btaudiomodel.js';
 import { resolve as resolveWave } from './soundwavemodel.js';
 import { withoutVoiceInternals } from './studiomodel.js';
+import { meterDesk } from './sourcemodel.js';
 
 const has = () => typeof lord.sound !== 'undefined';
 const EMPTY = { connected: false, sinks: [], sources: [], inputs: [], outputs: [] };
@@ -74,7 +75,6 @@ export const sound = {
   useHeadsetMic: (card) => apply(planMic(soundState.get(), card)),
   setPort: (kind, index, port) => call('setPort', kind, index, port),
   move: (kind, app, to) => call('move', kind, app, to),
-  meter: (source) => call('meter', source),
   play: (name) => call('play', name),
 };
 
@@ -114,4 +114,31 @@ export function useSpectrumSource(src, on = true) {
       applyWave();
     };
   }, [k, on]);
+}
+
+// A microphone's level (sdk/sourcemodel.js meterDesk): lord.sound.meter listens to one at a time, so every window that shows
+// a level asks here, never lord.sound itself, and none leaves another without its turn or the microphone open after it.
+//   const level = useMicLevel(name, { app, on, front });
+//   name: a source's name ('' nothing); app: the app it is for, whose microphone permission lord-server checks (none:
+//   Settings → Sound, about the computer's own); on: false listens to nothing; front: the window has the focus
+//   → { state: 'on' | 'off' | 'waiting' | 'refused', level: 0..1, retry() }
+const meterRev = createStore(0);
+const desk = meterDesk((index, app) => (app ? call('meter', index, app) : call('meter', index)) === true, () => meterRev.set((n) => n + 1));
+desk.state(soundRaw());
+soundState.subscribe(() => desk.state(soundRaw()));
+export function useMicLevel(name, { app, on = true, front = true } = {}) {
+  const want = useRef(null);
+  const peak = useStore(soundPeak);
+  useStore(meterRev);
+  const go = on && !!name;
+  useEffect(() => {
+    if (!go) return undefined;
+    const w = want.current = desk.add(name, app);
+    return () => { want.current = null; desk.remove(w); };
+  }, [go, app]);
+  useEffect(() => { if (want.current) desk.point(want.current, name); }, [name]);
+  useEffect(() => { if (front && want.current) desk.raise(want.current); }, [front]);
+  const w = want.current;
+  return { state: w ? w.state : 'off', level: w?.state === 'on' && peak.source === desk.listening() ? Math.max(0, Math.min(1, peak.level)) : 0,
+    retry: () => { if (want.current) desk.retry(want.current); } };
 }

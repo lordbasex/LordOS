@@ -523,7 +523,8 @@ fuzzed (truncation at every offset and random byte flips under ASan/UBSan).
 | Chrome/Chromium, Firefox, CSV from other password managers (Title, URL, Username, Password, Notes, OTPAuth) | yes |
 | Passwords CSV / copy (`.lvault`) | export and import; a `.lvault` copy opens with its own unlock methods and is merged |
 
-Twofish KDBX files and Argon2 version 0x10 are not supported. Export to CSV shows a red warning
+Twofish files are read since 0.8.10.6 (in development). Argon2 version 0x10 is not supported, nor are KeePass 1 files (`.kdb`).
+What was tried with each program: [PASSWORDS-COMPAT.md](PASSWORDS-COMPAT.md). Export to CSV shows a red warning
 and needs an explicit confirmation; export to `.lvault` writes an encrypted copy with the same
 slots.
 

@@ -214,6 +214,8 @@
   "android.thawed": "Android și-a reluat activitatea",
   "android.micOn": "Android poate folosi microfonul",
   "android.micOff": "Android nu poate folosi microfonul",
+  "android.cameraLent": "Android vede camera",
+  "android.cameraReturned": "Android nu mai vede camera",
   "android.adbOn": "Depanarea (adb) este activată",
   "android.adbOff": "Depanarea (adb) este dezactivată",
   "android.volumeOn": "Aplicațiile Android salvează în ~/Android de la următoarea pornire a Android",

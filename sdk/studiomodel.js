@@ -1,13 +1,14 @@
 // studiomodel.js — LordOS Studio's plain logic (sdk/studio.jsx; server/tests/studio_model_test.mjs; docs/CAMERA-STUDIO-PLAN.md 9.3).
 //
-// settings.studio = { on, camera, mode, blur, mirror, background, video, green, greenKey, similarity, smoothness, spill,
+// settings.studio = { on, camera, cameraName, mode, blur, mirror, background, video, green, greenKey, similarity, smoothness, spill,
 //                     match, stage, stageAmount, light, lightAmount, filter, filterStrength, retouch, retouchAmount,
 //                     mic, micSource, bgFiles }
 //   on          LordOS Studio's camera for every app (phase 2): the "LordOS Studio" V4L2 device that Linux apps (browsers,
 //               OBS) see when the lordos-studio-camera package is installed; off, apps reading it get the "camera off"
 //               card and the real camera stays closed
 //   camera      the real camera LordOS Studio uses, by its USB bus id (stable across reboots, unlike /dev/videoN); '' = the
-//               first camera there is
+//               first camera there is; cameraName: what it is called, so it is found again in another port
+//               and another camera in its port is not taken for it (sdk/sourcemodel.js)
 //   mode        'none' | 'blur' (Portrait) | 'picture' | 'video' (Background: a picture, or a short loop)
 //   blur        0..100, the Portrait's strength
 //   mirror      the video itself mirrored left to right (the preview is always shown mirrored, like a mirror)
@@ -26,13 +27,15 @@
 //   bgFiles     the catalog's backgrounds downloaded: { [id]: variant name }
 // These are new keys with defaults, so no migration (sdk/settings.js MIGRATIONS) is needed.
 
+import { matchCamera, VOICE_SOURCE } from './sourcemodel.js';
+
 export const STUDIO_MODES = Object.freeze(['none', 'blur', 'picture', 'video']);
 export const STUDIO_FILTERS = Object.freeze(['none', 'warm', 'cool', 'vivid', 'mono', 'noir', 'film', 'fade', 'sepia']);
 export const STUDIO_KEYS = Object.freeze(['green', 'blue']);
 export const MIC_MODES = Object.freeze(['standard', 'voice', 'wide']);
 export const MATCH_MAX = 60;
 export const STUDIO_DEFAULTS = Object.freeze({
-  on: true, camera: '', mode: 'blur', blur: 50, mirror: false, background: null, video: null,
+  on: true, camera: '', cameraName: '', mode: 'blur', blur: 50, mirror: false, background: null, video: null,
   green: false, greenKey: 'green', similarity: 40, smoothness: 20, spill: 50, match: 30,
   stage: false, stageAmount: 50, light: false, lightAmount: 50, filter: 'none', filterStrength: 100,
   retouch: false, retouchAmount: 50, mic: 'standard', micSource: '', bgFiles: {},
@@ -63,7 +66,8 @@ export function normalizeStudio(s) {
   }
   return {
     on: o.on !== false,
-    camera: typeof o.camera === 'string' && o.camera.length < 128 ? o.camera : '',
+    camera: typeof o.camera === 'string' && o.camera.length < 256 ? o.camera : '',
+    cameraName: typeof o.cameraName === 'string' && o.cameraName.length < 128 ? o.cameraName : '',
     mode,
     blur: pct(o.blur, D.blur),
     mirror: o.mirror === true,
@@ -93,19 +97,19 @@ export function normalizeStudio(s) {
 export const realCameras = (list) => (Array.isArray(list) ? list.filter((c) => c && c.device !== STUDIO_DEVICE && !c.studio) : []);
 export const hasStudioCamera = (list) => Array.isArray(list) && list.some((c) => c && c.device === STUDIO_DEVICE);
 
-// The chosen camera's device now ('' when it is gone: lord-server then takes the first one)
-export function deviceFor(camera, list) {
+// The chosen camera's device now ('' when it is gone: lord-server then takes the first one). camera: its key and name:
+// where it is plugged in and what it is called (sdk/sourcemodel.js matchCamera); an older one is the port or the device alone
+export function deviceFor(camera, list, name = '') {
   const cams = realCameras(list);
   if (!camera) return '';
-  const c = cams.find((x) => x.bus === camera) || cams.find((x) => x.device === camera);
+  const c = matchCamera(cams, camera, name) || (name ? null : cams.find((x) => x.device === camera));
   return c ? c.device : '';
 }
 // The camera to show as chosen in the picker: the saved one, else the first
-export function chosenCamera(camera, list) {
-  const cams = realCameras(list);
-  return cams.find((x) => x.bus === camera) || cams.find((x) => x.device === camera) || cams[0] || null;
+export function chosenCamera(camera, list, name = '') {
+  const cams = realCameras(list), dev = deviceFor(camera, list, name);
+  return (dev && cams.find((x) => x.device === dev)) || cams[0] || null;
 }
-export const cameraKey = (c) => (c ? c.bus || c.device : '');
 
 // The file behind the background now (what lord.studio.setBackground gets): the picture or the video, by the mode
 export function activeBackground(cfg) {
@@ -119,7 +123,7 @@ export function serverConfig(cfg, list) {
   const c = normalizeStudio(cfg);
   const on = (b, v) => (b ? Math.max(1, v) : 0);
   return {
-    on: c.on, camera: deviceFor(c.camera, list), mode: c.mode, blur: c.blur, mirror: c.mirror,
+    on: c.on, camera: deviceFor(c.camera, list, c.cameraName), mode: c.mode, blur: c.blur, mirror: c.mirror,
     key: c.green && pictured(c) ? c.greenKey : 'none', similarity: c.similarity, smoothness: c.smoothness, spill: c.spill,
     match: pictured(c) ? c.match : 0, framing: on(c.stage, c.stageAmount), light: on(c.light, c.lightAmount),
     filter: c.filter, filterStrength: c.filterStrength, retouch: on(c.retouch, c.retouchAmount),
@@ -232,7 +236,7 @@ export function bgItemOf(catalog, path) {
 // "LordOS Noise Reduction" is one more microphone that PipeWire's echo-cancel module makes; choosing a mode only sets the
 // default microphone and points the filter at the real one, through lord.sound (the PulseAudio client). Standard and
 // Full Range both use the microphone as it is (no processing at all); Noise Reduction is the filtered one.
-export const VOICE_SOURCE = 'lordos_voice_isolation';
+export { VOICE_SOURCE };
 export const VOICE_CAPTURE = 'lordos_voice_capture';
 export const VOICE_INTERNAL_SINKS = Object.freeze(['lordos_voice_reference']);
 export const VOICE_INTERNAL_STREAMS = Object.freeze(['lordos_voice_capture', 'lordos_voice_playback']);

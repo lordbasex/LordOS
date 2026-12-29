@@ -205,6 +205,8 @@
   "android.thawed": "Android ادامه یافت",
   "android.micOn": "Android می‌تواند از میکروفون استفاده کند",
   "android.micOff": "Android نمی‌تواند از میکروفون استفاده کند",
+  "android.cameraLent": "Android دوربین را می‌بیند",
+  "android.cameraReturned": "Android دیگر دوربین را نمی‌بیند",
   "android.adbOn": "اشکال‌زدایی (adb) روشن است",
   "android.adbOff": "اشکال‌زدایی (adb) خاموش است",
   "android.volumeOn": "برنامه‌های Android از شروع بعدی Android در ~/Android ذخیره می‌کنند",

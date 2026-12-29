@@ -32,6 +32,7 @@
 #include "../safe/safe.h"
 #include "../secret/secfield.h"
 #include "../secret/seckeep.h"
+#include "../droid/droidagent.h"
 #include "../hands/hands.h"
 #include "../term/term.h"
 #include "js_err.h"
@@ -72,6 +73,7 @@
 #include "js_android.h"
 #include "js_androidstore.h"
 #include "js_droidsys.h"
+#include "js_droidcam.h"
 #include "js_help.h"
 #include "js_voice.h"
 #include "js_spell.h"
@@ -102,6 +104,10 @@ static void set_screen_displays(JSValue screen);
 #include "js_cube.h"
 #include "../cube/input.h"
 #include "../cube/trigger.h"
+#ifdef LORD_TEST_HOOKS
+#include "../media/media_int.h"
+#include <sys/socket.h>
+#endif
 #include "js_prelude.h"         /* the polyfills: console, timers, animation frames */
 
 static double now_ms(void) {
@@ -383,7 +389,9 @@ static JSValue prof_call(JSContext *c, JSValueConst this_val, int argc, JSValueC
         }
     }
     double t0 = now_ms();
+    int was = droidagent_late(js_run_origin() >= HANDS_ORIGIN_AGENT);   /* what it sends to Android is as this run is */
     JSValue r = JS_Call(c, data[0], this_val, argc, argv);
+    droidagent_back(was);
     double ms = now_ms() - t0;
     if (ms > SLOW_CALL_MS) {
         stall.slow_calls++;
@@ -912,6 +920,21 @@ static JSValue f_origin_set(JSContext *c, JSValueConst this_val, int argc, JSVal
     return JS_UNDEFINED;
 }
 
+#ifdef LORD_TEST_HOOKS
+/* lord.__testCamera(app): an open camera source with nobody behind it (a socket whose other end only keeps what it is
+ * sent), so lord.media.cameraRecord runs whole without a camera (tests/mic_source_scene; build/lord-server-test only) */
+static JSValue f_test_camera(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    const char *app = argc > 0 ? JS_ToCString(c, argv[0]) : NULL;
+    MediaSrc *s = app ? media_src_new(SK_CAMERA, app) : NULL;
+    static int far_[2];
+    if (app) JS_FreeCString(c, app);
+    if (!s || socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, far_)) return JS_NULL;
+    s->sock = far_[0];
+    return JS_NewInt32(c, s->id);
+}
+#endif
+
 static const JSCFunctionListEntry lord_funcs[] = {
     JS_CFUNC_DEF("createNode", 1, f_create_node),
     JS_CFUNC_DEF("setText", 2, f_set_text),
@@ -931,6 +954,7 @@ static const JSCFunctionListEntry lord_funcs[] = {
 #ifdef LORD_TEST_HOOKS
     JS_CFUNC_DEF("__testOrigin", 0, f_origin),              /* tests/fs_export_scene: only in build/lord-server-test */
     JS_CFUNC_DEF("__testOriginSet", 1, f_origin_set),
+    JS_CFUNC_DEF("__testCamera", 1, f_test_camera),
 #endif
 };
 
@@ -1172,6 +1196,7 @@ static void session_context(void) {
     js_android_register(ctx, lord);    /* lord.android: Files' "Share with an Android app" (droid/droidshare.h, S4/S6) */
     js_androidstore_register(ctx, lord);   /* lord.android.store.*: the Store's Android section (js_androidstore.c) */
     js_droidsys_register(ctx, lord);   /* lord.android.state(): the person's Android (droid/droid_admin.h, AGENTS.md "Android") */
+    js_droidcam_register(ctx, lord);     /* lord.android.camera: the camera for Android apps (media/mdroidcam.c) */
     js_help_register(ctx, lord);       /* lord.help (Help) and lord.time.zoneOffset (Clock, tzif.c) */
     js_hw_register(ctx, lord);         /* lord.display/power/bt/mime/timedate (Settings, src/hw) */
     js_voice_register(ctx, lord);      /* lord.voice: reading text aloud through lord-say (tts/speak.c, docs/VOICE.md) */

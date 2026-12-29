@@ -1,0 +1,80 @@
+{
+  "personal": "Personal",
+  "job": "Gawain {n}",
+  "disk": "Disk",
+  "line": "{disk}: {what}",
+  "upToDate": "napapanahon, {when}",
+  "lastWas": "huling backup, {when}",
+  "never": "wala pang backup",
+  "copying": "kinokopya",
+  "copyingPct": "kinokopya, {pct} %",
+  "restoring": "nire-restore ang mga file",
+  "deleting": "binubura ang isang backup",
+  "unlocking": "sinusuri ang passphrase",
+  "paused": "naka-pause",
+  "pausedBattery": "naghihintay na isaksak mo ang computer",
+  "waiting": "naghihintay ng turno",
+  "waitingFor": "hinihintay ang {disk}, na hindi tumutugon",
+  "silent": "hindi tumutugon",
+  "silentHolds": "hindi tumutugon, at hinihintay ito ng ibang mga backup",
+  "locked": "kailangan ang passphrase para magpatuloy",
+  "away": "hindi nakakonekta",
+  "awayDays": {
+    "one": "{count} araw nang hindi nakakonekta",
+    "other": "{count} na araw nang hindi nakakonekta"
+  },
+  "failed": "nabigo. {error}",
+  "failedPlain": "nabigo ang huling backup",
+  "refused": "hindi magagamit. {error}",
+  "overdue": "atrasado, ang huling backup ay {when}",
+  "overdueNever": "atrasado, wala pang backup",
+  "checking": "sinusuri ang disk",
+  "unprotected": "may mga naka-encrypt na backup na hindi protektado",
+  "someFiles": {
+    "one": "nakopya {when}, pero {count} file ang hindi nabasa",
+    "other": "nakopya {when}, pero {count} na file ang hindi nabasa"
+  },
+  "missingOne": "nakopya {when}, pero wala roon ang “{name}”",
+  "missingMany": "nakopya {when}, pero may wala roon na mga folder o file: {count}",
+  "noDest": "piliin kung saan ito itatago",
+  "more": {
+    "one": "at {count} pa",
+    "other": "at {count} pa"
+  },
+  "next": "Susunod: {job}, {when}",
+  "today": "ngayong araw {time}",
+  "yesterday": "kahapon {time}",
+  "tomorrow": "bukas {time}",
+  "off": "Naka-off ang mga awtomatikong backup",
+  "damaged": "Hindi mabasa ang mga setting ng mga backup mo. Ang unang gawain lang ang natira: buksan ang Mga Backup at suriin ito.",
+  "newer": "Na-set up ang mga backup na ito sa mas bagong LordOS. Dito, ang unang gawain lang ang gumagana.",
+  "copyAll": "Kopyahin Lahat Ngayon",
+  "pauseAll": "I-pause Lahat",
+  "resume": "Ituloy",
+  "stop": "Ihinto",
+  "notice.failed": "Hindi nakopya ang {job} sa {disk}",
+  "notice.open": "Buksan ang Mga Backup para makita ang nangyari.",
+  "notice.away": {
+    "one": "{count} araw nang hindi nakakonekta ang {disk}",
+    "other": "{count} na araw nang hindi nakakonekta ang {disk}"
+  },
+  "notice.awayPlain": "Hindi nakakonekta ang {disk}",
+  "notice.awayBody": "Hindi kinokopya roon ang {job}. Ikonekta ang disk at kusang gagawin ang backup.",
+  "notice.late": "Atrasado ang {job} sa {disk}",
+  "notice.lateBody": "Ang huli ay {when}. Buksan ang Mga Backup para makita kung bakit.",
+  "notice.lateNever": "Wala pa ni isa. Buksan ang Mga Backup para makita kung bakit.",
+  "notice.lockedTitle": "Kailangan ng {disk} ang passphrase nito",
+  "notice.lockedBody": "Ilagay ito para patuloy na makopya roon ang {job}.",
+  "notice.unprotected": "May mga naka-encrypt na backup sa {disk} na hindi protektado",
+  "notice.done": {
+    "one": "{count} backup ang tapos na",
+    "other": "{count} na backup ang tapos na"
+  },
+  "notice.some": {
+    "one": "{count} sa {total} backup ang tapos na",
+    "other": "{count} sa {total} backup ang tapos na"
+  },
+  "notice.none": "Walang nakopya",
+  "notice.goodLine": "{job}, sa {disk}",
+  "notice.badLine": "{job}, sa {disk}: {what}"
+}

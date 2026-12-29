@@ -205,6 +205,8 @@
   "android.thawed": "Android আবার চালু হয়েছে",
   "android.micOn": "Android মাইক্রোফোন ব্যবহার করতে পারে",
   "android.micOff": "Android মাইক্রোফোন ব্যবহার করতে পারে না",
+  "android.cameraLent": "Android ক্যামেরা দেখতে পাচ্ছে",
+  "android.cameraReturned": "Android আর ক্যামেরা দেখতে পাচ্ছে না",
   "android.adbOn": "ডিবাগিং (adb) চালু আছে",
   "android.adbOff": "ডিবাগিং (adb) বন্ধ আছে",
   "android.volumeOn": "Android-এর পরের চালু হওয়া থেকে অ্যাপগুলো ~/Android-এ সংরক্ষণ করবে",

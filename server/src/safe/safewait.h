@@ -21,8 +21,7 @@ int    safewait_busy(void);                     /* how many haven't been let go 
  * make room). Any thread */
 int    safewait_is(const char *real);
 
-#ifdef SAFE_TEST
+/* the disk that file is on: how much is left, and under how much a safe on it waits. Any thread */
 extern int (*safewait_room)(const char *file, uint64_t *left, uint64_t *limit);
-#endif
 
 #endif

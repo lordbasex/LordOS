@@ -393,11 +393,20 @@ static void leftovers(void) {
     sym("media/BK", "/l1/way"); sym("media", "/l1/way2");
     CHECK(!chmod(at("/l1/media/BK"), 0));
     dest_is(at("/l1/media/BK"));
+    put("/l1/.config/lordos/backup-jobs.json", "{\"version\":1,\"jobs\":[]}");
     forge_mode = 0700;
     CHECK(ask("/l1", "/Photos") == SHF_PROTECTED);              /* somebody's folder that can't be read: it can't be told */
     forge = 1;
     CHECK(ask("/l1", "/Photos") == SHF_OK && ask("/l1", "/Photos/in") == SHF_OK && ask("/l1", "/Docs") == SHF_OK);
     CHECK(ask("/l1", "/media") == SHF_PROTECTED);               /* the leftover folder is in it */
+    /* the same for a job's disk, and two of them: each one by itself */
+    dest_is("");
+    snprintf(m, sizeof m, "{\"version\":1,\"jobs\":[{\"dests\":[{\"path\":\"%s\"},{\"path\":\"~/Docs\"}]}]}", at("/l1/media/BK"));
+    put("/l1/.config/lordos/backup-jobs.json", m);
+    CHECK(ask("/l1", "/Photos") == SHF_OK && ask("/l1", "/media") == SHF_PROTECTED && ask("/l1", "/Docs") == SHF_PROTECTED);
+    forge = 0; CHECK(ask("/l1", "/Photos") == SHF_PROTECTED); forge = 1;
+    put("/l1/.config/lordos/backup-jobs.json", "{\"version\":1,\"jobs\":[]}");
+    dest_is(at("/l1/media/BK"));
     /* each thing that must be so, one at a time */
     forge_uid = (int)getuid(); CHECK(ask("/l1", "/Photos") == SHF_PROTECTED); forge_uid = 0;
     forge_mount = 1; CHECK(ask("/l1", "/Photos") == SHF_PROTECTED); forge_mount = 0;
@@ -489,6 +498,35 @@ static void folders(void) {
     sym("../../Photos/bk", "/h8/Docs/LordOS-Backups/pc-ana");
     put("/h8/.config/lordos/backup.json", "{\"dest\":\"~/Docs\"}");
     CHECK(ask("/h8", "/Photos") == SHF_PROTECTED && ask("/h8", "/Photos/bk") == SHF_PROTECTED && ask("/h8", "/Photos/bk/deep") == SHF_PROTECTED && ask("/h8", "/Photos/in") == SHF_OK);
+    /* every job's (backup-jobs.json), also with a backup.json that names none, and whatever the job's folder in it is called */
+    home_at("/h9");
+    dir("/h9/.config"); dir("/h9/.config/lordos"); dir("/h9/One"); dir("/h9/Two"); dir("/h9/Two/deep"); dir("/h9/Two/deep/LordOS-Backups"); dir("/h9/Two/deep/LordOS-Backups/pc-ana~9b1d22f7"); dir("/h9/Two/Beside"); dir("/h9/Three"); dir("/h9/Three/LordOS-Backups");
+    dir("/h9/Far"); dir("/h9/Far/x");
+    sym("../../Far", "/h9/Three/LordOS-Backups/pc-ana~9b1d22f7");
+    chmod(at("/h9/.config/lordos/backup-jobs.json"), 0600);     /* a run that was killed */
+    put("/h9/.config/lordos/backup.json", "{\"interval\":\"hourly\",\"jobs\":3}");
+#define JOBS(v, jobs) put("/h9/.config/lordos/backup-jobs.json", "{\"version\":" v ",\"rev\":3,\"jobs\":" jobs "}")
+#define TO(p) "{\"id\":\"3f0a91c2\",\"path\":\"" p "\",\"include\":[]}"
+    JOBS("1", "[]");
+    CHECK(ask("/h9", "/One") == SHF_OK && ask("/h9", "/Two") == SHF_OK && ask("/h9", "/Three") == SHF_OK && ask("/h9", "/Far") == SHF_OK);
+    JOBS("1", "[{\"dests\":[" TO("~/One") "]},{\"dests\":[]},{\"dests\":[" TO("/media/none") "," TO("~/Two/deep") "]}]");
+    dir("/h9/One/LordOS-Backups");
+    CHECK(ask("/h9", "/One") == SHF_PROTECTED && ask("/h9", "/Two") == SHF_PROTECTED && ask("/h9", "/Two/deep") == SHF_PROTECTED && ask("/h9", "/Two/deep/LordOS-Backups/pc-ana~9b1d22f7") == SHF_PROTECTED);
+    CHECK(ask("/h9", "/Two/Beside") == SHF_OK && ask("/h9", "/Three") == SHF_OK && ask("/h9", "/Far") == SHF_OK && ask("/h9", "/Photos") == SHF_OK);
+    JOBS("1", "[{\"dests\":[" TO("~/Three") "]}]");
+    CHECK(ask("/h9", "/Far") == SHF_PROTECTED && ask("/h9", "/Far/x") == SHF_PROTECTED && ask("/h9", "/Three") == SHF_PROTECTED && ask("/h9", "/Two") == SHF_OK);      /* where a link in it leads */
+    /* a newer LordOS's: the ones that are as here; its others have no path */
+    JOBS("2", "[{\"dests\":[{\"account\":\"x\"}," TO("~/Two/deep") "]}]");
+    CHECK(ask("/h9", "/Two") == SHF_PROTECTED && ask("/h9", "/Three") == SHF_OK);
+    /* one that can't be understood isn't "no jobs" */
+    static const char *const odd[] = { "", "{", "[]", "{}", "{\"version\":1,\"jobs\":7}", "{\"version\":1,\"jobs\":[7]}", "{\"version\":1,\"jobs\":[{}]}", "{\"version\":1,\"jobs\":[{\"dests\":[{}]}]}", "{\"version\":1,\"jobs\":[{\"dests\":[{\"path\":7}]}]}",
+                                       "{\"version\":2,\"jobs\":{}}", NULL };
+    for (int i = 0; odd[i]; i++) { put("/h9/.config/lordos/backup-jobs.json", odd[i]); CHECK(ask("/h9", "/Photos") == SHF_PROTECTED); }
+    CHECK(!chmod(at("/h9/.config/lordos/backup-jobs.json"), 0));
+    CHECK(!getuid() || ask("/h9", "/Photos") == SHF_PROTECTED);
+    CHECK(!chmod(at("/h9/.config/lordos/backup-jobs.json"), 0600));
+    JOBS("1", "[]");
+    CHECK(ask("/h9", "/Photos") == SHF_OK && ask("/h9", "/Two") == SHF_OK);
     /* a certificate authority of a favorite of Databases: absolute, from the home, and behind a link that is in the folder */
     home_at("/h7");
     dir("/h7/.config"); dir("/h7/.config/lordos"); dir("/h7/.config/lordos/databases"); dir("/h7/Docs/links"); dir("/h7/Certs"); dir("/h7/Certs2");

@@ -21,7 +21,7 @@
  *     engine (plain: as an ordinary program). A window waydroid.com.android.settings, a click in it (the test hooks), and
  *     the request in its variants. Prints "ask <what> none|token" for each answer. tests/droidlink_headless.sh.
  *
- * Exit 2 when there is no Wayland display or a global it needs, 77 without the hooks (click). */
+ * Exit 2 when there is no Wayland display or a global it needs, 77 without the hooks' socket (click, link). */
 #include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -272,6 +272,16 @@ static int th(const char *cmd) {
     buf[n] = 0;
     return strncmp(buf, "ok", 2) ? -1 : 0;
 }
+/* The first command: 0, 77 when there are no hooks (no socket), -1 when they never answer. Their socket is there before the
+ * theme is, and nothing answers while it loads: seconds on a busy computer. */
+static int th_first(const char *cmd) {
+    const char *rt = getenv("XDG_RUNTIME_DIR");
+    char path[128];
+    if (!rt || (size_t)snprintf(path, sizeof path, "%s/lordos-test-hooks.sock", rt) >= sizeof path || access(path, F_OK)) return 77;
+    for (double end = now_ms() + 30000; now_ms() < end; usleep(100000))
+        if (!th(cmd)) return 0;
+    return -1;
+}
 
 /* ---- link mode ---- */
 static void link_done(void *d, struct xdg_activation_token_v1 *t, const char *token) {
@@ -339,7 +349,9 @@ int main(int argc, char **argv) {
     int click = !strcmp(argv[1], "click"), link = !strcmp(argv[1], "link");
     if (!click && !link && (strcmp(argv[1], "stack") || argc < 4)) { fprintf(stderr, "usage: droidact-client stack N SECONDS | click\n"); return 1; }
     want_pointer = click || link;
-    if (want_pointer && th("ptr 640 400")) { printf("skipped: needs lord-server-test --test-hooks\n"); return 77; }
+    int hooks = want_pointer ? th_first("ptr 640 400") : 0;
+    if (hooks == 77) { printf("skipped: needs lord-server-test --test-hooks\n"); return 77; }
+    if (hooks) { fprintf(stderr, "droidact-client: the test hooks don't answer\n"); return 1; }
     dpy = wl_display_connect(NULL);
     if (!dpy) { fprintf(stderr, "droidact-client: no Wayland display\n"); return 2; }
     struct wl_registry *reg = wl_display_get_registry(dpy);

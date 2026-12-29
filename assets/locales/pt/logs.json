@@ -90,6 +90,7 @@
   "hands.res.error": "Erro",
   "hands.ap.asked": "Precisou de aprovação",
   "hands.ap.yes": "Aprovado por você",
+  "hands.ap.app": "App permitido por você",
   "hands.ap.no": "Não aprovado",
   "hands.ap.timeout": "Sem resposta a tempo",
   "hands.ap.stopped": "Parado enquanto esperava",

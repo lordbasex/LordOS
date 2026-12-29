@@ -11,7 +11,8 @@
  *      carries the person's plan in `plan` (install-run's own JSON fields: the partitions, `tableTag`, which
  *      must still be the disk's, `typed` for every partition it erases). A disk that holds Windows (winprobe:
  *      warnings W1-W4) stops every mode unless `accept_warnings` lists exactly its warnings, which go to
- *      install-run as the plan's acks;
+ *      install-run as the plan's acks. On a MacBook Pro with a T1 chip (t1mac.h) a plan that erases an EFI
+ *      partition also needs `erase_apple_efi = yes`;
  *   4. calls install-run's own code (install.c) with the plan, plus the password as a hash, an SSH key
  *      and automatic login, which only this program may pass;
  *   5. reboots, powers off or stops, as `after` says.
@@ -31,6 +32,7 @@
 #include "install.h"
 #include "freepart.h"
 #include "manualpart.h"
+#include "t1mac.h"
 #include "winprobe.h"
 
 #include <ctype.h>
@@ -161,7 +163,7 @@ int admin_run_capture(const char *const argv[], char *out, size_t cap) { return 
 typedef struct {
     char disk[32], mode[16], erase[8], user[33], fullname[128], password_hash[256], ssh_key[1024], hostname[64],
          lang[16], locale[64], timezone[64], keyboard[24], keyboard_variant[40], autologin[8], after[16],
-         boot[8], dry_run[8], test_fail[16], accept_warnings[32], plan[PLAN_MAX];
+         boot[8], dry_run[8], test_fail[16], accept_warnings[32], erase_apple_efi[8], plan[PLAN_MAX];
     unsigned long long disk_bytes;
     long swap;
     int has_disk_bytes;
@@ -220,6 +222,7 @@ static const char *parse_conf(char *text, Conf *c, int *ln) {
             { "after", c->after, sizeof c->after }, { "boot", c->boot, sizeof c->boot }, { "dry_run", c->dry_run, sizeof c->dry_run },
             { "test_fail", c->test_fail, sizeof c->test_fail }, { "plan", c->plan, sizeof c->plan },
             { "accept_warnings", c->accept_warnings, sizeof c->accept_warnings },
+            { "erase_apple_efi", c->erase_apple_efi, sizeof c->erase_apple_efi },
         };
         int known = 0;
         for (size_t i = 0; i < sizeof f / sizeof *f; i++)
@@ -439,6 +442,28 @@ static void json_str(FILE *f, const char *s) {
     fputc('"', f);
 }
 
+static const char *dmi_root;        /* NULL: this computer (the tests point t1mac() at a made-up one) */
+/* What erasing the EFI partition of a MacBook Pro with a T1 chip does, and the line that accepts it */
+#define T1_WHY "this computer's Touch Bar (with Escape and F1-F12), camera and light sensor start from files on the disk's EFI partition, " \
+               "and this install erases it: they stop working until macOS is installed again and started once. To go on, write " \
+               "erase_apple_efi = yes; mode = free leaves that partition alone (docs/UNATTENDED.md)"
+#define T1_ELSEWHERE "this computer's Touch Bar (with Escape and F1-F12), camera and light sensor start from files on the EFI partition of its " \
+               "own disk. /dev/%s %s, so it isn't expected to hold them, but on this computer an install that erases a disk or an EFI " \
+               "partition always has to say so. If it's the right disk, write erase_apple_efi = yes (docs/UNATTENDED.md)"
+
+/* Stops a T1 Mac's install that erases without saying so. The disk is only read, and only for what the text may say (as
+ * apps/installer/warningsmodel.js efiElsewhere): those files aren't expected on a USB disk, nor where the table could be
+ * read and has no EFI partition, nor a FAT one that could be it with another type. When it can't be told, T1_WHY. */
+static int t1_stop(const char *disk) {
+    char p[PATH_MAX], real[PATH_MAX];
+    snprintf(p, sizeof p, "%s/sys/block/%s", dmi_root ? dmi_root : "", disk);
+    if (realpath(p, real) && strstr(real, "/usb")) return fail(T1_ELSEWHERE, disk, "is a USB disk");
+    static MppProbe mp;
+    mpp_probe(disk, &mp);
+    if (!mp.why && mp.tag[0] && !mp.fp.esps && !mp.fp.facts.fat_not_esp) return fail(T1_ELSEWHERE, disk, "has no EFI partition");
+    return fail(T1_WHY);
+}
+
 /* Everything that can be checked before touching anything; fills the free-space region in mode free. */
 static int check(Conf *c, const char *conf_dev, PlanFrag *pf, unsigned long long *free_start, unsigned long long *free_end) {
     if (!c->disk[0]) return fail("lordos-auto.conf names no disk");
@@ -452,6 +477,13 @@ static int check(Conf *c, const char *conf_dev, PlanFrag *pf, unsigned long long
     if (c->erase[0] && !manual && strcmp(c->mode, "erase")) return fail("erase = is only for mode erase");
     if (manual && c->erase[0]) return fail("mode manual erases only what its plan names (typed): leave erase = out");
     if (manual && !c->plan[0]) return fail("mode manual needs plan = {...}: the partitions, tableTag and typed");
+    if (c->erase_apple_efi[0]) {
+        if (!yes_no(c->erase_apple_efi)) return fail("erase_apple_efi is yes or no");
+        if (yes(c->erase_apple_efi) && !strcmp(c->mode, "free")) return fail("mode free never erases the EFI partition: leave erase_apple_efi = out");
+        if (yes(c->erase_apple_efi) && !t1mac(dmi_root)) return fail("erase_apple_efi = yes is only for a MacBook Pro with a T1 chip, and this computer isn't one");
+    }
+    /* mode manual's plan is looked at by install-run's dry run, which knows the partitions */
+    if (!strcmp(c->mode, "erase") && !yes(c->erase_apple_efi) && t1mac(dmi_root)) return t1_stop(c->disk);
     if (c->boot[0] && strcmp(c->boot, "uefi") && strcmp(c->boot, "bios")) return fail("boot is uefi or bios");
     if (!yes_no(c->dry_run)) return fail("dry_run is yes or no");
     if (c->test_fail[0]) {
@@ -543,6 +575,7 @@ static char *plan_json(const Conf *c, const PlanFrag *pf, unsigned long long fs,
         fprintf(j, ",\"dryRun\":%s,\"acks\":[", dry ? "true" : "false");
         for (int w = 0, k = 0; w < 4; w++) if (pf->accept & 1u << w) fprintf(j, "%s\"W%d\"", k++ ? "," : "", w + 1);
         fprintf(j, "]");
+        if (yes(c->erase_apple_efi)) fprintf(j, ",\"eraseAppleEfi\":true");
         if (pf->inner[0]) fprintf(j, ",%s", pf->inner);
     }
     fprintf(j, "}");
@@ -660,6 +693,7 @@ int main(int argc, char **argv) {
         free(json);
         if (strcmp(last_kind, "OK")) {
             explicit_bzero(&c.password_hash, sizeof c.password_hash);
+            if (strstr(last_line, "install.appleEfiNotAcknowledged")) return t1_stop(c.disk);
             return fail("install-run refused the plan: %s", last_line);
         }
         if (check_only || dry) {

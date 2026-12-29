@@ -2,10 +2,10 @@
   "id": "backup",
   "version": "0.8.9",
   "name": "Backups",
-  "description": "Scheduled backups of the home folder to an external disk or a folder, with restore by date",
+  "description": "Scheduled backups of what you choose of the home folder to one or more disks, with restore by date",
   "size": [
-    980,
-    640
+    1120,
+    720
   ],
   "minSize": [
     480,

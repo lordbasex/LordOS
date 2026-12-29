@@ -205,6 +205,8 @@
   "android.thawed": "Android s'ha reprès",
   "android.micOn": "Android pot fer servir el micròfon",
   "android.micOff": "Android no pot fer servir el micròfon",
+  "android.cameraLent": "Android veu la càmera",
+  "android.cameraReturned": "Android ja no veu la càmera",
   "android.adbOn": "La depuració (adb) està activada",
   "android.adbOff": "La depuració (adb) està desactivada",
   "android.volumeOn": "Les aplicacions d'Android desaran a ~/Android a partir del pròxim inici d'Android",

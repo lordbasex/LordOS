@@ -136,6 +136,15 @@ static char *slurp(const char *p, size_t *n) {
 
 extern void (*droida_test_after_copy)(void);
 extern int droida_test_app_secs;
+extern const char *droida_test_app_ready;
+/* seconds since the program made its "ready" file: the limit starts there, so how long the machine took to start it isn't
+ * measured */
+static double since_ready(const char *f) {
+    struct stat st;
+    struct timespec t;
+    clock_gettime(CLOCK_REALTIME, &t);
+    return stat(f, &st) ? 1e9 : (double)(t.tv_sec - st.st_mtim.tv_sec) + (double)(t.tv_nsec - st.st_mtim.tv_nsec) / 1e9;
+}
 static const char *tamper_path;
 static void tamper(void) {
     int fd = open(tamper_path, O_WRONLY);
@@ -874,6 +883,47 @@ int main(void) {
     CHECK(said_is("OK android.volumeOn") && droida_volume_wanted(1000) && !exists(D "/var/android/.1000.volume-off"), "on: the record goes: %s", said);
     put(DROIDA_PROG, "#!/bin/sh\n", 10, 0755);
 
+    /* ---- X19: the camera (android-camera lend|return): only the running Android's own launcher, only two words ---- */
+    CHECK(droida_camera_arg("lend", 4) == 1 && droida_camera_arg("return", 6) == 0, "camera words");
+    static const char *const no_cam[] = { "", "on", "off", "Lend", "lend ", " lend", "lend\n", "lend 1000", "lend /dev/video0", "return /dev/video0",
+        "1000 lend", "--uid 0 lend", "/dev/video0", "lendreturn", "return\tx", NULL };
+    for (int i = 0; no_cam[i]; i++) {
+        clear();
+        droid_act_camera(&me, no_cam[i], strlen(no_cam[i]));
+        CHECK(droida_camera_arg(no_cam[i], strlen(no_cam[i])) < 0 && said_is("ERR admin.invalidArgument") && !ran[0], "camera '%s' runs nothing", no_cam[i]);
+    }
+    CHECK(droida_camera_arg("lend\0x", 6) < 0 && droida_camera_arg(NULL, 0) < 0, "camera: a NUL inside, no argument: refused");
+    clear();
+    droid_act_camera(&me, "lend", 4);
+    CHECK(said_is("ERR android.notRunning") && !ran[0], "camera lend while stopped: %s", said);
+    droid_act_start(&me, "", 0);
+    clear();
+    droid_act_camera(&me, "lend", 4);
+    CHECK(said_is("OK android.cameraLent") && !strcmp(ran, DROIDA_PROG " camera 1000 lend\n"), "lend: this person's Android, and nothing else on the command line: %s", ran);
+    clear();
+    droid_act_camera(&me, "return", 6);
+    CHECK(said_is("OK android.cameraReturned") && !strcmp(ran, DROIDA_PROG " camera 1000 return\n"), "return: %s", ran);
+    clear();
+    droid_act_camera(&nobody, "lend", 4);
+    CHECK(said_is("ERR android.badPerson") && !ran[0], "camera uid range");
+    chmod(DROIDA_PROG, 0775);
+    clear();
+    droid_act_camera(&me, "lend", 4);
+    CHECK(said_is("ERR android.cameraFailed") && !ran[0], "a launcher that isn't root's alone is never run: %s", said);
+    chmod(DROIDA_PROG, 0755);
+    droid_act_freeze(&me, "on", 2);
+    clear();
+    droid_act_camera(&me, "lend", 4);
+    CHECK(said_is("ERR android.cameraFailed") && !ran[0], "nothing is lent to a paused Android: %s", said);
+    clear();
+    droid_act_camera(&me, "return", 6);
+    CHECK(said_is("OK android.cameraReturned"), "but it is taken back from one: %s", said);
+    droid_act_freeze(&me, "off", 3);
+    droid_act_stop(&me, "", 0);
+    sh("mkdir -p " D "/cap && printf 'usage\nlord-droid-caps: microg camera app-stop\n' > " D "/cap/cam && printf 'lord-droid: lend camera failed\n' > " D "/cap/cam6 && "
+       "printf 'lord-droid-caps: microg cameras xcamera\n' > " D "/cap/camno");
+    CHECK(droida_prog_camera(D "/cap/cam") && droida_prog_camera(D "/cap/cam6") && !droida_prog_camera(D "/cap/camno") && !droida_prog_camera(D "/cap/nothere"), "which lord-droid has the command");
+
     /* ---- M7: microG, the choice saved root-side and read by android-start itself ---- */
     char mgn[32];
     CHECK(droida_microg_name(1000, mgn, sizeof mgn) == 0 && !strcmp(mgn, ".1000.microg"), "microg name");
@@ -1496,28 +1546,26 @@ int main(void) {
          * answer is "not confirmed" (Android may have it) */
         {
             char sc[1200];
-            snprintf(sc, sizeof sc, "#!/bin/sh\ntrap 'echo term > %s/" D "/droid.term; exit 4' TERM\ncat > /dev/null\nsleep 30 &\nwait $!\n", cwd);
+            snprintf(sc, sizeof sc, "#!/bin/sh\ntrap 'echo term > %s/" D "/droid.term; exit 4' TERM\ncat > /dev/null\n: > %s/" D "/droid.ready\nsleep 30 &\nwait $!\n", cwd, cwd);
             put(DROIDA_PROG, sc, strlen(sc), 0755);
             unlink(D "/droid.term");
             put(ap, APK, sizeof APK - 1, 0600);
             droida_test_app_secs = 1;
-            struct timespec t0, t1;
-            clock_gettime(CLOCK_MONOTONIC, &t0);
+            droida_test_app_ready = D "/droid.ready";
+            unlink(D "/droid.ready");
             RUN_INSTALL(arg);
-            clock_gettime(CLOCK_MONOTONIC, &t1);
-            droida_test_app_secs = 0;
+            double took = since_ready(D "/droid.ready");
             CHECK(said_is("ERR android.installUnconfirmed"), "out of time: unconfirmed: %s", said);
             CHECK(exists(D "/droid.term"), "out of time: lord-droid got SIGTERM (its handler ran)");
-            CHECK(t1.tv_sec - t0.tv_sec < 4, "out of time: no wait for the SIGKILL once it ended (%ld s)", (long)(t1.tv_sec - t0.tv_sec));
-            snprintf(sc, sizeof sc, "#!/bin/sh\ntrap '' TERM\ncat > /dev/null\nsleep 30\n");
+            CHECK(took >= 0.99 && took < 5.5, "out of time: the whole limit, and no wait for the SIGKILL once it ended (%.2f s)", took);
+            snprintf(sc, sizeof sc, "#!/bin/sh\ntrap '' TERM\ncat > /dev/null\n: > %s/" D "/droid.ready\nsleep 30\n", cwd);
             put(DROIDA_PROG, sc, strlen(sc), 0755);
-            droida_test_app_secs = 1;
-            clock_gettime(CLOCK_MONOTONIC, &t0);
+            unlink(D "/droid.ready");
             RUN_INSTALL(arg);
-            clock_gettime(CLOCK_MONOTONIC, &t1);
+            took = since_ready(D "/droid.ready");
             droida_test_app_secs = 0;
-            CHECK(said_is("ERR android.installUnconfirmed") && t1.tv_sec - t0.tv_sec < 12, "out of time, SIGTERM ignored: SIGKILL after the wait: %s (%ld s)",
-                  said, (long)(t1.tv_sec - t0.tv_sec));
+            droida_test_app_ready = NULL;
+            CHECK(said_is("ERR android.installUnconfirmed") && took >= 5.9 && took < 25, "out of time, SIGTERM ignored: SIGKILL after the wait: %s (%.2f s)", said, took);
             app_setup(cwd);
             fdroid_says(pl, "0\n");
         }

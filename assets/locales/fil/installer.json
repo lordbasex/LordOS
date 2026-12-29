@@ -241,5 +241,16 @@
   "adv.noResize": "Para baguhin ang laki ng isang umiiral na partition, buksan ang {app}, paliitin o palakihin ito roon, saka bumalik at pindutin ang {refresh}.",
   "disk.makeRoom": "Para magkaroon ng espasyo, paliitin ang isang partition sa {app}, saka bumalik at pindutin ang {refresh}.",
   "adv.openDisks": "Buksan ang {app}",
-  "adv.refresh": "I-refresh"
+  "adv.refresh": "I-refresh",
+  "t1.title": "Hihinto sa paggana ang Touch Bar at ang camera ng {mac} na ito",
+  "t1.why": "Sa {mac} na ito, ang Touch Bar (kasama ang Escape key at F1 hanggang F12), ang camera at ang light sensor ay nagsisimula lang gamit ang mga file na nasa maliit na bahagi ng disk, ang EFI partition. Buburahin ito ng pinili mo.",
+  "t1.back": "Para maibalik ang mga ito, kailangan mong i-install muli ang {macos} at simulan ito nang isang beses, at maaaring mabura nito ang LordOS.",
+  "t1.keepFree": "Para patuloy na gumana ang mga ito, piliin ang “{option}”: ginagamit nito ang libreng espasyo at hindi ginagalaw ang partition na iyon.",
+  "t1.noFree": "Para patuloy na gumana ang mga ito, maglaan muna ng espasyo gaya ng ipinaliwanag sa itaas, at saka piliin ang “{option}”.",
+  "t1.room": "Hindi pa kasya ang LordOS sa tabi ng {macos}: kailangan nito ng hindi bababa sa 8 GB na walang partition, at mas mainam ang humigit-kumulang {size}. Para maglaan ng espasyo, simulan ang {macos}, paliitin ang partition nito at buksan muli ang installer na ito.",
+  "t1.otherTitle": "Nakadepende sa sariling disk nito ang Touch Bar at ang camera ng {mac} na ito",
+  "t1.otherWhy": "Sa {mac} na ito, ang Touch Bar (kasama ang Escape key at F1 hanggang F12), ang camera at ang light sensor ay nagsisimula lang gamit ang mga file na nasa sariling disk ng {mac}. Hindi inaasahang nasa disk na pinili mo ang mga ito, kaya hindi dapat maapektuhan ang mga ito ng pag-install dito.",
+  "t1.otherToggle": "Naiintindihan ko na nasa sariling disk ng {mac} ang mga file na iyon, at hindi inaasahang nasa disk na ito ang mga ito.",
+  "t1.keepManual": "Para patuloy na gumana ang mga ito, huwag burahin o i-format ang {part}.",
+  "t1.toggle": "Naiintindihan ko na hihinto sa paggana ang Touch Bar, ang camera at ang light sensor hanggang ma-install muli ang {macos}."
 }

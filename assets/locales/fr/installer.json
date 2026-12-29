@@ -244,5 +244,16 @@
   "adv.noResize": "Pour modifier la taille d’une partition existante, ouvrez {app}, réduisez-la ou agrandissez-la, puis revenez et appuyez sur {refresh}.",
   "disk.makeRoom": "Pour faire de la place, réduisez une partition dans {app}, puis revenez et appuyez sur {refresh}.",
   "adv.openDisks": "Ouvrir {app}",
-  "adv.refresh": "Actualiser"
+  "adv.refresh": "Actualiser",
+  "t1.title": "La Touch Bar et la caméra de ce {mac} cesseraient de fonctionner",
+  "t1.why": "Sur ce {mac}, la Touch Bar (avec la touche Échap et les touches F1 à F12), la caméra et le capteur de lumière ne démarrent qu’avec des fichiers conservés sur une petite partie du disque, la partition EFI. Votre choix l’efface.",
+  "t1.back": "Pour les retrouver, il faudrait réinstaller {macos} et le démarrer une fois, ce qui peut effacer LordOS.",
+  "t1.keepFree": "Pour qu’ils continuent de fonctionner, choisissez « {option} » : l’espace libre est utilisé et cette partition n’est pas touchée.",
+  "t1.noFree": "Pour qu’ils continuent de fonctionner, faites d’abord de la place comme expliqué ci-dessus, puis choisissez « {option} ».",
+  "t1.room": "LordOS ne peut pas encore s’installer à côté de {macos} : il lui faut au moins 8 Go sans partition, et environ {size} de préférence. Pour faire de la place, démarrez {macos}, réduisez sa partition et rouvrez ce programme d’installation.",
+  "t1.otherTitle": "La Touch Bar et la caméra de ce {mac} dépendent de son propre disque",
+  "t1.otherWhy": "Sur ce {mac}, la Touch Bar (avec la touche Échap et les touches F1 à F12), la caméra et le capteur de lumière ne démarrent qu’avec des fichiers conservés sur le disque du {mac} lui-même. Le disque choisi n’est pas censé les contenir : installer ici ne devrait donc pas les affecter.",
+  "t1.otherToggle": "Je comprends que ces fichiers sont sur le disque du {mac} lui-même et que ce disque-ci n’est pas censé les contenir.",
+  "t1.keepManual": "Pour qu’ils continuent de fonctionner, ne supprimez pas et ne formatez pas {part}.",
+  "t1.toggle": "Je comprends que la Touch Bar, la caméra et le capteur de lumière cesseront de fonctionner jusqu’à ce que {macos} soit réinstallé."
 }

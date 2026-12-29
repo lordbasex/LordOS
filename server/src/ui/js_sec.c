@@ -5,7 +5,9 @@
 #include "js_sec.h"
 #include "js_sys.h"
 #include "js_err.h"
+#include "js.h"
 #include "../sec/perms.h"
+#include "../media/mdroidcam.h"
 #include "../sec/sign.h"
 #include "../sec/pkgstate.h"
 #include "../lpk.h"
@@ -53,7 +55,17 @@ static JSValue f_perm_set(JSContext *c, JSValueConst t, int argc, JSValueConst *
     PermState ns = state_from(st);
     /* a Linux app's "shortcuts" goes by the identity lord-server checked (wl/kbinhibit.h); everything else by an .lpk id */
     int named = app && (lpk_valid_id(app) || ((p == PERM_SHORTCUTS || p == PERM_IDLE || p == PERM_VR) && kbi_key_valid(app)));
+    /* Android's camera is a capture control (X23): the "on" is refused to anything an AI agent set off, a timer of its
+     * input too (hands.h hands_capture_on_refused), as LordOS Studio's camera for every app is */
+    int droidcam = named && p == PERM_CAMERA && !strcmp(app, DROIDCAM_APP);
+    if (droidcam && hands_capture_on_refused(perm_get(app, PERM_CAMERA) == PERM_ALLOW, ns == PERM_ALLOW, js_run_origin())) {
+        JS_FreeCString(c, app);
+        JS_FreeCString(c, pn);
+        if (st) JS_FreeCString(c, st);
+        return js_throw_code(c, "hands.refused", NULL);
+    }
     int ok = named && p >= 0 && perm_set(app, (Perm)p, ns) == 0;
+    if (ok && droidcam) mdroidcam_changed();                    /* off: the camera is closed now */
     if (ok && ns != PERM_ALLOW) brokersrv_revoke(app, pn);      /* the isolated app releases the device instantly */
     if (ok && p == PERM_SHORTCUTS) wl_shortcuts_changed();      /* a window that holds them is told now */
     if (ok && p == PERM_IDLE) wl_idle_changed();                /* its notifications follow at once */

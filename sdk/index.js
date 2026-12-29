@@ -28,7 +28,7 @@ export { SPELL_PACKAGES, spellPackageOk, packageInstalled, toggleLang, spellLang
 export { useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt, editorMenuRows } from './editorextras.jsx';
 // Hands: an AI agent using the desktop through lordos-mcp (docs/HANDS.md)
 export { handsStatus, handsStopped, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, answerHands, refreshHands,
-  HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, handsConfirmResult, resumeHandsGrant, handsLog, HandsPausedBox,
+  HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, forgetHandsAndroid, androidLabel, cancelHandsConfirm, handsConfirmResult, resumeHandsGrant, handsLog, HandsPausedBox,
   handsAuditInfo, handsAuditPage, setHandsAudit, clearHandsAudit, handsAuditExported, handsAuditSentence } from './hands.jsx';
 export { parseLogLine, filterLogRows } from './handslogmodel.js';
 // Hands' audit trail as rows, filters and exports (Logs → "Alma - Hands"; docs/HANDS.md "The audit trail")
@@ -124,7 +124,7 @@ export { perms, permsRev, requestPermission, markDeviceUse, useIndicators, Permi
 export { PrivacyIndicators, CaptureGlyph, useCaptureRows, setBarInView, useBarInView, useCapturePanelOpen } from './capturestatus.jsx';
 export { useEdgeReveal, holdBars, useBarHold, useBarsHeld } from './barreveal.js';   // a bar or Dock that hides and comes back at its edge
 export { FullscreenEdge } from './fullscreenedge.jsx';   // (0.8.10) a bar that gives way to a full-screen desktop
-export { StudioPanel, StudioWindow, MicModePanel, studioAvailable, openStudioApp } from './studio.jsx';
+export { StudioPanel, StudioWindow, StudioSettings, MicModePanel, studioAvailable, openStudioApp, openStudioSettings } from './studio.jsx';
 export { captureRows, captureGlyph, captureSummary, rowStops } from './capturemodel.js';
 import { PermissionPrompt } from './privacy.js';
 import { Powerbox } from './powerbox.jsx';
@@ -156,6 +156,7 @@ import { startCleanerStatus } from './cleanerstatus.jsx';
 import { startClipboardStatus } from './clipstatus.jsx';
 import { startBackupStatus } from './backupstatus.jsx';
 import { startAndroidSys, holdAndroidSettings } from './androidsys.js';
+import { startAndroidCam } from './androidcam.js';
 import { startAndroidWatch } from './androidwatch.js';
 import { startAndroidStore } from './androidstore.js';
 import { registerAndroidStatus } from './androidstatus.jsx';
@@ -185,7 +186,7 @@ export { trashMenuItems, trashInfoLine } from './trashmenumodel.js';     // the 
 // Chromium-family browsers' profiles (sdk/browserprofilemodel.js): read from their Local State as untrusted data
 export { browserProfiles, refreshBrowserProfiles, windowProfile, noteLaunchedProfile, forgetLaunchedProfile, launchedProfiles } from './browserprofiles.js';
 export { BROWSERS as PROFILE_BROWSERS, isProfileBrowser, profileChoice, cleanProfileChoices, cleanDisplayProfiles } from './browserprofilemodel.js';
-export { sound, useSound, useSoundPeak, soundState, defaultSink, defaultSource, microphones, headsetMics } from './sound.js';
+export { sound, useSound, useSoundPeak, useMicLevel, soundState, defaultSink, defaultSource, microphones, headsetMics } from './sound.js';
 export { nearbyDevices, lowEnergySide, btErrorKey } from './btlistmodel.js';   // Settings → Bluetooth's nearby list (issue #78)
 export { NO_SELECTION, clickSelect, keepShown } from './listmodel.js';   // a list's pointer selection (Shift range, Ctrl toggle), e.g. Backups' restore browser (#231)
 export { setCardMode } from './soundcards.js';         // (#332) a sound card's output mode, and a card found on "pro-audio" or "off"
@@ -225,7 +226,7 @@ export { restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers } from
 export { spotlight, spotlightOpen, calc as spotlightCalc, convert as spotlightConvert } from './spotlight.js';
 export { registerSpotlightSource, searchEverything, clearSearchHistory, setSearchHistory } from './spotlight.js';
 // (Hands) an app only the person opens (sdk/handsdeny.js): official themes mark its launcher tile final
-export { appDenied as appPersonOnly, appPersonOnlyWhy, agentInputBelowFull, refuseAgentInput } from './handsdeny.js';
+export { appDenied as appPersonOnly, appPersonOnlyWhy, agentInputBelowFull, refuseAgentInput, capturePatch } from './handsdeny.js';
 // session notifications, menu bar status items, Clock (alarms) and Help (docs/SYSTEM.md)
 export { notify, dismissNotification, updateNotification, openNotification, useNotifications, notifications, notifyHistory, clearNotifyHistory, NotificationBanner, setBannerPlacement } from './notify.js';
 export { registerStatusItem, StatusItems, statusItems, shownStatusIds, setStatusPanelPlacer, statusPanelAt, statusPanelRoom } from './statusitems.js';
@@ -300,6 +301,9 @@ export {
   Dropdown, Checkbox, RadioGroup, Tabs, Popover, Tooltip, ProgressBar, Disclosure, DisclosureGlyph, SearchGlyph,
 } from './controls.jsx';
 // an app's settings in a window of their own: Machines', the Voice Recorder's
+// the microphone or camera an app uses (0.8.10.6), chosen the same way in each app's settings
+export { MicCard, MicLine, CameraCard, LevelMeter } from './sourcepicker.jsx';
+export { micChoice, micToUse, micInUse, micLabel, cameraChoice, legacyCamera, camerasOf } from './sourcemodel.js';
 export { SettingsWindow, SettingsHead, SettingsCard, SettingsRow, PillButton, useWindowPalette } from './settingswindow.jsx';
 // the language lists' search (0.8.10): the login screen, the installer, Settings → Add language…
 export { LanguagePicker, LANG_SEARCH_H, LANG_PAD } from './langpicker.jsx';
@@ -335,6 +339,8 @@ export { CloudGlyph, StatusGlyph, StatusBadge, UsageRing, AccountBadge, SpaceBar
 export { cleaner } from './cleaner.js';   // Cleaner (docs/CLEANER-ARCHITECTURE.md)
 export { statusWord } from './cleanerstatus.jsx';
 export { androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, androidTurnOnSize, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, setAndroidGamepads, setAndroidGamepadSwap, androidGamepadsPresent, setAndroidVolume, androidAdbReady, setAndroidAdb, holdAndroidAwake, androidPrefs, setAndroidPrefs, ANDROID_PACKAGE, restartAndroid, androidNetRow, androidGpuPlan, setAndroidGpu, retryAndroidGpu } from './androidsys.js';
+export { androidCamera, refreshAndroidCamera, setAndroidCamera, chooseAndroidCamera } from './androidcam.js';
+export { cameraNote as androidCameraNote, cameraChoices as androidCameraChoices } from './androidcammodel.js';
 export { gpuInUse, gpuNote, gpuRestartNeeded } from './androidgpumodel.js';
 export { microgAvailable, setMicrog, microgLeftoversNow } from './microg.js';
 export { IDLE_CHOICES as ANDROID_IDLE_CHOICES, androidVersionLabel, volumeNote as androidVolumeNote, volumeRestartNeeded as androidVolumeRestart } from './androidsysmodel.js';
@@ -706,6 +712,7 @@ export function startShell(element) {
   startBackupStatus();                  // (0.8.10) Backups' item, off until turned on (backupstatus.jsx)
   startAndroidWatch();                  // the launcher's list follows Android's entries while it runs (androidwatch.js)
   startAndroidSys(registerAndroidStatus); // Android's lifecycle and its item while it runs (androidsys.js, androidstatus.jsx)
+  startAndroidCam();                    // the computer's camera for Android apps, off until turned on (androidcam.js)
   startAndroidStore();                  // the Store's Android apps over lord.android.store, when it is there (androidstore.js)
   startCloud();                         // Cloud's item by the clock (with an account) and its notifications (cloudstatus.jsx)
   startNetStatus();                     // (0.8.5) the menu bar's network item and the blocklists' daily update

@@ -101,7 +101,8 @@ ENV = {"PATH": "/usr/bin:/bin", "HOME": HOME, "XDG_RUNTIME_DIR": RUN, "LANG": "C
 
 # the namespace's holder: root of a user namespace only to mount, then this account again in a nested one; the paths
 # are sh's positional parameters, never part of the script's text
-inner = ('mount --bind "$1" "$2" && mount -t tmpfs -o mode=755 tmpfs /run && mkdir -p "$3" /run/lordos-fileshare/s/1 && '
+# (nor its cameras: a lord-server that finds the loopback of LordOS Studio opens it)
+inner = ('for v in /dev/video*; do [ ! -e "$v" ] || mount --bind /dev/null "$v" || exit 1; done; mount --bind "$1" "$2" && mount -t tmpfs -o mode=755 tmpfs /run && mkdir -p "$3" /run/lordos-fileshare/s/1 && '
          'mount -t tmpfs -o mode=700,size=256m tmpfs "$4" && mount -t tmpfs -o mode=700,size=256m tmpfs "$5" && '
          'mount -t tmpfs -o mode=700,size=256m tmpfs "$6" && mkdir "$6/Pub" && mount --bind "$6/Pub" /run/lordos-fileshare/s/1 && shift 6 && exec unshare --user --map-user=%d --map-group=%d "$@"') % (UID, GID)
 holder = subprocess.Popen(["unshare", "-Urm", "sh", "-c", inner, "ns", FAKE, REALHOME, "/run/user/%d" % UID, DISK, DISK2, DISK3, "sleep", "100000"],
@@ -404,25 +405,49 @@ try:
     print("\n-- the folder of the backups is opened to other computers afterwards")
     # as if sharing had started with the destination already there: the same backups, on the shared disk
     subprocess.run(NS + ["cp", "-a", os.path.join(DISK, "LordOS-Backups"), os.path.join(DISK3, "Pub")], check=True)
+    # A LordOS from before the jobs saves backup.json without `jobs`, and what it changed is taken at the next start
+    # (docs/BACKUP-JOBS.md 16.2)
     cfgp = os.path.join(HOME, ".config/lordos/backup.json")
     with open(cfgp) as fh:
         cfg = json.load(fh)
     print("    " + json.dumps(cfg))
-    # the first is the control: the same steps with a disk nobody else has open
-    for where, what in ((DISK, "a disk of one's own"), (os.path.join(DISK3, "Pub"), "a shared folder"), (DISK3, "a link to a shared one"),
-                        (os.path.join(DISK3, "In"), "what holds a shared one")):
-        if where == DISK3:          # LordOS-Backups beside Pub, and only this computer's folder in it is the shared one
-            subprocess.run(NS + ["sh", "-c", 'mkdir -p "$1/LordOS-Backups" && cd "$1/LordOS-Backups" && for i in "$1"/Pub/LordOS-Backups/*; do ln -s "$i" .; done', "sh", DISK3], check=True)
-        if where.endswith("/In"):   # the folder of the backups is a link to the disk, which has them and the shared folder
-            subprocess.run(NS + ["sh", "-c", 'mkdir "$1/In" && ln -s .. "$1/In/LordOS-Backups" && cp -a "$1"/Pub/LordOS-Backups/* "$1/"', "sh", DISK3], check=True)
-        cfg["dest"] = where
+    check(isinstance(cfg.pop("jobs", None), int), "backup.json says which jobs it was written from")
+
+    def older_session(dest):
+        cfg["dest"] = dest
         cfg["encrypt"] = False
         for s in ("lordos-backup.sock", "wayland-0"):
             if os.path.lexists(os.path.join(RUN, s)):
                 os.unlink(os.path.join(RUN, s))
         with open(cfgp, "w") as fh:
             json.dump(cfg, fh)
-        check(start_server(), "the session with that destination")
+        return start_server()
+
+    # The settings have DISK as one to encrypt (it came after DISK2 in the same place), and nobody has given it a passphrase. That
+    # LordOS says no: it isn't heard, and nothing goes there in the clear
+    before = in_ns(["find", DISK, "-type", "f"])
+    check(cfg["dest"] == DISK and cfg["encrypt"] is True, "the first disk is one to encrypt")
+    check(older_session(DISK), "the session after an older LordOS turned its encryption off")
+    rc, s = cj("status")
+    check(rc == 0 and s["dest"] == DISK and s["encrypted"] is True and s["locked"] is True, "it is still one to encrypt, and locked")
+    r = cli("now", "--wait")
+    check(r.returncode == 4 and in_ns(["find", DISK, "-type", "f"]) == before, "a backup there: exit 4, and nothing was written")
+    stop_server()
+    with open(cfgp) as fh:
+        now = json.load(fh)
+    with open(os.path.join(HOME, ".config/lordos/backup-jobs.json")) as fh:
+        jobs = json.load(fh)
+    check(now["encrypt"] is True and isinstance(now.get("jobs"), int) and jobs["jobs"][0]["dests"][0]["encrypt"] is True, "both files say so")
+
+    # DISK again after another place is one that LordOS chose anew, without encryption. It is the control: the same steps as the
+    # shared ones, with a disk nobody else has open
+    for where, what in ((os.path.join(DISK3, "Pub"), "a shared folder"), (DISK, "a disk of one's own"), (DISK3, "a link to a shared one"),
+                        (os.path.join(DISK3, "In"), "what holds a shared one")):
+        if where == DISK3:          # LordOS-Backups beside Pub, and only this computer's folder in it is the shared one
+            subprocess.run(NS + ["sh", "-c", 'mkdir -p "$1/LordOS-Backups" && cd "$1/LordOS-Backups" && for i in "$1"/Pub/LordOS-Backups/*; do ln -s "$i" .; done', "sh", DISK3], check=True)
+        if where.endswith("/In"):   # the folder of the backups is a link to the disk, which has them and the shared folder
+            subprocess.run(NS + ["sh", "-c", 'mkdir "$1/In" && ln -s .. "$1/In/LordOS-Backups" && cp -a "$1"/Pub/LordOS-Backups/* "$1/"', "sh", DISK3], check=True)
+        check(older_session(where), "the session with that destination")
         put("notes.txt", b"mine\n")
         r = cli("restore", "latest", "notes.txt", "--replace", "--wait")
         if where == DISK:

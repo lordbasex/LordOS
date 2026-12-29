@@ -196,6 +196,8 @@
   "android.thawed": "Android を再開しました",
   "android.micOn": "Android はマイクを使えます",
   "android.micOff": "Android はマイクを使えません",
+  "android.cameraLent": "Android からカメラが見えます",
+  "android.cameraReturned": "Android からカメラが見えなくなりました",
   "android.adbOn": "デバッグ（adb）はオンです",
   "android.adbOff": "デバッグ（adb）はオフです",
   "android.volumeOn": "Android の次回起動時から、アプリは ~/Android に保存します",
