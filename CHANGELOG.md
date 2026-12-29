@@ -84,6 +84,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     replaced by `useMicLevel`. Tests: `build/mic-source-test`, `tests/mic_source_headless.sh` (a pretend sound server),
     `tests/source_model_test.mjs`, `tests/source_settings_scene.mjs`, `tests/hands_deny_test.mjs`. Not tried yet with real microphones
     and cameras.
+- **The ISO starts on 64-bit computers with a 32-bit EFI** (docs/ISO.md, "64-bit computers with a 32-bit EFI"): iMac5,1, 5,2 and 6,1,
+  MacBook2,1, MacBookPro2,1 and 2,2, MacPro1,1 and 2,1, Macmini2,1, MacBookAir1,1, Xserve1,1, and some PCs and tablets. Tested in virtual
+  machines, **not on a real one of these computers**: the document has a guide for their owners, with what to send us.
+  - **It is not 32-bit support.** The processor has to be 64-bit, and the system is the same 64-bit one. LordOS has no version for 32-bit
+    processors and no 32-bit programs of its own. What is new is one file on the ISO, GRUB's 32-bit loader from Debian, which those
+    computers' firmware needs to start the 64-bit kernel.
+  - **The installer** puts that loader on the disk (`EFI/BOOT/BOOTIA32.EFI`) and installs its package, `grub-efi-ia32`, so GRUB's updates reach
+    it. Its root side decides, from what the kernel says of the firmware; the wizard has nothing new. The package engine never takes that
+    package out because another one conflicts with it.
+  - **Nothing changes on any other computer:** the installer's list of writes is the same, byte for byte, in the 216 cases compared.
+  - **The ISO grows by about 4.8 MB** (0.3 %). To build it, `grub-efi-ia32-bin` is needed.
+  - `lordos-issue` says "firmware: UEFI, 32-bit" on them.
 - **The installer warns before it turns off the Touch Bar and the camera of four laptops.** On MacBookPro13,2, 13,3, 14,2 and 14,3 the Touch
   Bar (with Escape and F1 to F12), the camera and the light sensor start from files on the disk's EFI partition. "Erase the disk" deleted it
   without a word, and they stopped working until the system the computer came with was installed again and started once.

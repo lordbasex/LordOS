@@ -28,6 +28,14 @@ Since 0.8.10.1, a **blank disk** (a new disk, or a new virtual machine's, shown 
 
 Also since 0.8.10.1, disks partitioned with **cfdisk, fdisk or sfdisk** are accepted (GitHub [#361](https://github.com/lordbasex/LordOS/issues/361)): they were refused as "the partition table has problems". The check is as strict as before for everything else, and when a table really isn't sound the installer now says which check failed: the disk can't be read, a header is damaged, the disk was enlarged after partitioning, and so on. A FAT partition whose type was left as "Linux filesystem" (cfdisk's default) is named as the problem: change its type to **EFI System** in your partitioning tool and open the installer again.
 
+## 64-bit computers with a 32-bit EFI (in development)
+
+Some computers have a 64-bit processor and a 32-bit EFI, the firmware that starts them: eleven Intel Macs from 2006 to 2008 (iMac5,1, 5,2 and 6,1, MacBook2,1, MacBookPro2,1 and 2,2, MacPro1,1 and 2,1, Macmini2,1, MacBookAir1,1 and Xserve1,1) and some PCs and tablets. The current ISO doesn't start on them.
+
+In the next version, the ISO also carries GRUB's 32-bit loader, which starts the same 64-bit LordOS, and the installer puts that loader on those computers and keeps it up to date. On every other computer, nothing changes. **This is not a 32-bit version:** LordOS needs a 64-bit processor, and there isn't and won't be one for 32-bit processors or programs of its own for them.
+
+It was tried in virtual machines, not on a real one of these computers yet. If you have one, [the guide for owners](https://github.com/lordbasex/LordOS/blob/main/docs/ISO.md) says how to try it from a USB stick and what to tell us.
+
 ## MacBook Pros with a Touch Bar (in development)
 
 On four models (MacBookPro13,2, 13,3, 14,2 and 14,3, from 2016 and 2017) the Touch Bar, with the Escape key and F1 to F12, the camera and the light sensor start from files kept on a small part of the disk, the EFI partition. If an install erases it, they stop working until macOS is installed again and started once.
@@ -69,3 +77,4 @@ The same choices work without anyone at the keyboard, from a `lordos-auto.conf` 
 - Disks' resizing is a first phase: GPT disks only (MBR is planned), only a partition's end moves, XFS can't shrink and FAT isn't resized.
 - Secure Boot has to be turned off for now.
 - The warning for MacBook Pros with a Touch Bar is in development: it isn't in a release yet, and it hasn't been tried on a real one.
+- The start on 64-bit computers with a 32-bit EFI is in development: it isn't in a release yet, and it hasn't been tried on a real one.

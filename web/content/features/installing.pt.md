@@ -28,6 +28,14 @@ Desde a 0.8.10.1, um **disco em branco** (um disco novo, ou o de uma máquina vi
 
 Também desde a 0.8.10.1 são aceitos os discos particionados com **cfdisk, fdisk ou sfdisk** (GitHub [#361](https://github.com/lordbasex/LordOS/issues/361)): antes eram recusados com "a tabela de partições tem problemas". Em todo o resto a verificação é igualmente rigorosa, e quando uma tabela realmente não está sã o instalador agora diz qual verificação falhou: o disco não pode ser lido, um cabeçalho está danificado, o disco foi aumentado depois de particionado, e assim por diante. Uma partição FAT que ficou com o tipo "Linux filesystem" (o padrão do cfdisk) é apontada como o problema: mude o tipo dela para **EFI System** na sua ferramenta de partições e abra o instalador de novo.
 
+## Computadores de 64 bits com EFI de 32 bits (em desenvolvimento)
+
+Alguns computadores têm um processador de 64 bits e um EFI de 32 bits, o firmware que os inicia: onze Macs com Intel de 2006 a 2008 (iMac5,1, 5,2 e 6,1, MacBook2,1, MacBookPro2,1 e 2,2, MacPro1,1 e 2,1, Macmini2,1, MacBookAir1,1 e Xserve1,1) e alguns PCs e tablets. A ISO atual não inicia neles.
+
+Na próxima versão, a ISO também traz o carregador de 32 bits do GRUB, que inicia o mesmo LordOS de 64 bits, e o instalador coloca esse carregador nesses computadores e o mantém atualizado. Em todos os outros nada muda. **Não é uma versão de 32 bits:** o LordOS precisa de um processador de 64 bits, e não há nem haverá uma para processadores de 32 bits, nem programas próprios de 32 bits.
+
+Foi testado em máquinas virtuais, ainda não num desses computadores de verdade. Se você tem um, [o guia para donos](https://github.com/lordbasex/LordOS/blob/main/docs/ISO.md) (em inglês) diz como testar a partir de um pendrive e o que nos contar.
+
 ## MacBook Pro com Touch Bar (em desenvolvimento)
 
 Em quatro modelos (MacBookPro13,2, 13,3, 14,2 e 14,3, de 2016 e 2017), a Touch Bar, com a tecla Escape e as teclas F1 a F12, a câmera e o sensor de luz iniciam com arquivos guardados numa pequena parte do disco, a partição EFI. Se uma instalação a apagar, eles param de funcionar até que o macOS seja instalado de novo e iniciado uma vez.
@@ -69,3 +77,4 @@ As mesmas opções funcionam sem ninguém no teclado, a partir de um arquivo `lo
 - O redimensionamento do Discos é uma primeira fase: só discos GPT (MBR está planejado), só o fim de uma partição se move, XFS não pode diminuir e FAT não é redimensionado.
 - Por enquanto o Secure Boot precisa estar desligado.
 - O aviso para os MacBook Pro com Touch Bar está em desenvolvimento: ainda não está em nenhuma versão lançada e não foi testado num de verdade.
+- A inicialização em computadores de 64 bits com EFI de 32 bits está em desenvolvimento: ainda não está em nenhuma versão lançada e não foi testada num de verdade.
