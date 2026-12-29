@@ -8,6 +8,8 @@
 #include "fsops.h"
 #include "pkg/crypto.h"
 
+#include <poll.h>
+#include <sys/socket.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <string.h>
@@ -473,6 +475,47 @@ static void test_whose(void) {
     vplace_test_as(0);
 }
 
+/* a lord-vault that has gone, whose thread here ends late: the one that took its place goes on as if nothing (it left a change waiting:
+ * the file being handed over was closed under it) */
+static const char *over(int s, const char *j, int *fd) {
+    static char b[4096];
+    static uint32_t id;
+    VMsg m;
+    snprintf(b, sizeof b, "no answer");
+    if (fd) *fd = -1;
+    struct pollfd p = { s, POLLIN, 0 };
+    if (vw_send(s, VW_REQ, ++id, j, strlen(j), NULL, 0) || poll(&p, 1, 10000) != 1 || vw_recv(s, &m, &vw_malloc)) return b;
+    snprintf(b, sizeof b, "%.*s", (int)m.len, m.json);
+    if (fd && m.nfds > 0) { *fd = m.fds[0]; m.fds[0] = -1; }
+    vw_msg_free(&m, &vw_malloc);
+    return b;
+}
+static void test_late(void) {
+    one();
+    int n = add("Work/T.kdbx", B), a[2], b[2], fd = -1;
+    ok(!socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, a) && !socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, b), "two");
+    ok(!vplace_serve_of((unsigned)n, a[1]), "one");
+    over(a[0], "{\"op\":\"read\"}", NULL);
+    ok(!vplace_serve_of((unsigned)n, b[1]), "and the one that takes its place");
+    over(b[0], "{\"op\":\"read\"}", NULL);
+    ok(good(over(b[0], "{\"op\":\"buf\"}", &fd)) && fd >= 0, "a file to fill");
+    const char *t = body("changed");
+    ok(write(fd, t, strlen(t)) == (ssize_t)strlen(t), "filled");
+    close(fd);
+    close(a[0]);
+    usleep(300000);                                      /* the first one's thread is over */
+    uint8_t h[32];
+    char x[65], j[300];
+    sha256((const uint8_t *)t, strlen(t), h);
+    for (int i = 0; i < 32; i++) snprintf(x + 2 * i, 3, "%02x", h[i]);
+    snprintf(j, sizeof j, "{\"op\":\"save\",\"size\":%zu,\"sha\":\"%s\"}", strlen(t), x);
+    const char *r = over(b[0], j, NULL);
+    ok(good(r) && !strcmp(get("Work/T.kdbx"), t), "saved");
+    if (!good(r)) printf("    %s\n", r);
+    close(b[0]);
+    usleep(300000);
+}
+
 int main(void) {
     const char *t = test_home("vplaces-test");
     if (!t || !realpath(t, home)) return 1;
@@ -485,6 +528,7 @@ int main(void) {
     test_protected();
     test_links();
     test_whose();
+    test_late();
     test_watch();
     wipe();
     rmdir(home);

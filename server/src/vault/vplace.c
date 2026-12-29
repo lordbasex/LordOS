@@ -80,7 +80,7 @@ typedef struct {
     VItem it;                                                    /* fresh: its name, colour and icon */
     /* room for the answers and the lists of kept versions of the thread that serves it. Never _Thread_local: every thread of
      * lord-server pays for that with its own stack */
-    char kept[4][KEPT_LIST][280], nm[2 * PATH_MAX], od[2 * PATH_MAX + 200], dk[PATH_MAX], rep[4 * PATH_MAX + 600];
+    char kept[4][KEPT_LIST][280], nm[2 * PATH_MAX], od[2 * PATH_MAX + 200], dk[PATH_MAX];
 } Vp;
 static Vp vps[VLIST_MAX] = { { .used = 1, .mu = PTHREAD_MUTEX_INITIALIZER, .buf_fd = -1, .wake_fd = -1, .same = -1 } };
 static _Thread_local Vp *V = &vps[0];
@@ -1508,15 +1508,16 @@ static void watch_due(Watch *w) {
     if (changed) tell("{\"op\":\"place-changed\"}");
 }
 
+#define REP_MAX (4 * PATH_MAX + 600)
 typedef struct { int s; Vp *v; } Served;
 static void *serve(void *arg) {
     int s = ((Served *)arg)->s;
     V = ((Served *)arg)->v;
     free(arg);
     Watch w = { .ino = inotify_init1(IN_CLOEXEC | IN_NONBLOCK), .wd = -1 };
-    char *rep = V->rep;
+    char *rep = malloc(REP_MAX);                             /* its own: the thread of the one before may still be answering */
     watch_look(&w, 0);
-    for (;;) {
+    while (rep) {
         struct pollfd p[3] = { { s, POLLIN, 0 }, { w.ino, POLLIN, 0 }, { V->wake_fd, POLLIN, 0 } };
         double now = mono();
         int wait = w.due ? (w.due > now ? (int)(w.due - now) + 1 : 0) : 2000;     /* a disk that comes and goes: looked for every 2 s */
@@ -1525,7 +1526,7 @@ static void *serve(void *arg) {
             VMsg m;
             if (vw_recv(s, &m, &vw_malloc)) break;           /* lord-vault is gone: so is this thread */
             int out = -1;
-            vplace_handle(m.json ? m.json : "", m.json ? m.len : 0, rep, sizeof V->rep, &out);
+            vplace_handle(m.json ? m.json : "", m.json ? m.len : 0, rep, REP_MAX, &out);
             int r = vw_send(s, VW_REP, m.id, rep, strlen(rep), &out, out >= 0 ? 1 : 0);
             if (out >= 0) close(out);
             vw_msg_free(&m, &vw_malloc);
@@ -1548,12 +1549,12 @@ static void *serve(void *arg) {
         if (w.due && mono() >= w.due) watch_due(&w);
         watch_look(&w, 1);
     }
+    free(rep);
     if (w.ino >= 0) close(w.ino);
     close(s);
     pthread_mutex_lock(&V->mu);
-    if (V->buf_fd >= 0) close(V->buf_fd);
-    V->buf_fd = -1;
-    V->serving--;
+    /* the next lord-vault may have its thread already: what is there is that one's */
+    if (!--V->serving) { if (V->buf_fd >= 0) close(V->buf_fd); V->buf_fd = -1; }
     pthread_mutex_unlock(&V->mu);
     return NULL;
 }
@@ -1693,6 +1694,7 @@ int vplace_new(const char *name, const char *color, const char *icon) {
     for (int i = 0; i < VLIST_MAX; i++) { n += vps[i].used; if (!v && i && !vps[i].used && !vps[i].serving) v = &vps[i]; }
     unsigned no = v && n < VLIST_MAX ? free_no() : 0;
     if (!no) { pthread_mutex_unlock(&lmu); return n >= VLIST_MAX ? VPLACE_FULL : -1; }
+    if (v->wake_fd >= 0) close(v->wake_fd);                  /* of the one that was in this place */
     memset(v, 0, sizeof *v);
     pthread_mutex_init(&v->mu, NULL);
     v->no = no;
