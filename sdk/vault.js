@@ -360,13 +360,13 @@ export function saveLogin(login) {
   return vaultRequest('save', { v: 'main', entry });
 }
 
-// a notice's colour on the theme's window: the same dark amber as Cleaner's on a light one (5.7:1 on white)
+// a notice's colour on the theme's window: the same dark amber as Cleaner's on a light one (5.4:1 on white, 4.6:1 on #ececec)
 export const noticeColor = (th) => (th?.mode === 'light' ? '#9a5b00' : '#ff9f0a');
 
 // Which vault an item is in, beside it; shown only with several open. It isn't squeezed: what is beside it is cut first
 export function VaultTag({ name }) {
   const th = useTheme();
-  return h(View, { style: { flexDirection: 'row', alignSelf: 'flex-start', flexShrink: 0, maxWidth: 246, paddingHorizontal: 6, borderRadius: 5, border: `1px solid ${th.separator}` } },
+  return h(View, { style: { flexDirection: 'row', alignSelf: 'flex-start', flexShrink: 0, maxWidth: 236, paddingHorizontal: 6, borderRadius: 5, border: `1px solid ${th.separator}` } },
     h(Text, { style: { minWidth: 0, flexShrink: 1, fontSize: 11, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' } }, name));
 }
 // what has to be said about the open vaults under a list: the one that locked, the ones that didn't answer
@@ -389,14 +389,20 @@ export function VaultPick({ vaults, value, onChange, focusable = true }) {
 }
 
 // While a sign-in waits for the person to choose another vault or to unlock the one that locked: which are open, every two
-// seconds (a look isn't using a vault: it locks by itself all the same). fn(openVaults() or none)
+// seconds (a look isn't using a vault: it locks by itself all the same), for ten minutes: as long as lord-server keeps a sign-in's
+// password (seckeep.h). fn(openVaults() or none)
 export function useOpenAgain(on, fn) {
   const cb = useRef(fn);
   cb.current = fn;
   useEffect(() => {
     if (!on) return undefined;
     let live = true;
-    const id = setInterval(async () => { const now = await openVaults() || NONE_OPEN; if (live) cb.current(now); }, 2000);
+    let left = 300;
+    const id = setInterval(async () => {
+      if (!left--) { clearInterval(id); return; }
+      const now = await openVaults() || NONE_OPEN;
+      if (live) cb.current(now);
+    }, 2000);
     return () => { live = false; clearInterval(id); };
   }, [on]);
 }

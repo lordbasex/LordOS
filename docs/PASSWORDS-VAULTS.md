@@ -686,7 +686,8 @@ agent; the default changed and back), `tests/passwords_vaults_scene` (31 to 35),
   don't do it yet.
 - **Saving.** `lord-server` keeps the value until the vault answers that it was saved. In the Terminal that is inside the 60 s of always, and it is wiped when it is
   saved, on *Not Now*, at the time limit, at the screen's lock and when the tab closes. The one saved in is written down as the one to offer first (`save` in the list). If the
-  chosen one was locked, the bar says it, no other is chosen for the person, and it comes back chosen if it is unlocked.
+  chosen one was locked, the bar says it, no other is chosen for the person, and it comes back chosen if it is unlocked
+  (looked at every two seconds: for the Terminal's minute, or for ten minutes in a sign-in).
 - **A save whose process ends without answering** is told as "couldn't be saved", though the file may have it: trying again could leave it twice.
 
 **Its tests.** `tests/vault_fill_model_test.mjs`; `build/vfill-test` (order, limits, one that doesn't answer, one that locks while it is asked, an answer made to do harm);

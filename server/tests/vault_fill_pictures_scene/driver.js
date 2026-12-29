@@ -2,6 +2,7 @@
 // password is filled or saved with one vault and with several, over made-up ones:
 //   1 one vault, as always        2 two, with items for that server in both      3 the one picked was locked     4 one that doesn't answer
 //   5 saving, one vault           6 saving, two: where                            7 it was locked: not saved      8 none open
+//   14 and 15 a long name in a sign-in's list and in where to save it
 //   13 long names: the title and the user name are cut, the vault's isn't
 //   9 a sign-in's list, two      10 one of them was locked                        11 saving a sign-in: where      12 it was locked: not saved
 (function () {
@@ -74,8 +75,9 @@
     await asks('ana@10.0.0.20');
     await press(t('terminal.secret.usePasswords'));
     await wait('long names', () => ids(LONG[0]).length === 2 && has(LONG[1]));
+    await sleep(300);                                 // the layout of the frame after
     const [a, b] = ids(LONG[0]).map(box), title = box(ids(LONG[1])[0]);
-    step('the vault\'s name is whole', Math.abs(a[2] - b[2]) < 1 && a[0] >= 200 && a[0] + a[2] <= 1080 && a[2] < 246, `${a} ${b}`);
+    step('the vault\'s name is whole', Math.abs(a[2] - b[2]) < 1 && a[0] >= 200 && a[0] + a[2] <= 1080 && a[2] < 236, `${a} ${b}`);
     step('and the title is still there, cut', title[2] > 200 && title[2] < 620, `${title}`);
     await shot(13, 'long names');
     F.items = kept;
@@ -142,6 +144,18 @@
     await press('🔑');
     await wait('the items of both', () => ids('NAS').length === 2 && has('Trabajo') && has('Personal'));
     await shot(9, 'a sign-in, two');
+    await press('🔑');
+    F.vaults[1].name = LONG[0];
+    await press('🔑');
+    await wait('a long name', () => has(LONG[0]));
+    await sleep(300);                                 // the layout of the frame after
+    const tag = box(ids(LONG[0])[0]), own = box(ids('Personal')[0]);
+    step('it is whole, inside the list', tag[2] > own[2] && tag[2] < 236 && (sdk.direction() === 'rtl' ? Math.abs(tag[0] + tag[2] - own[0] - own[2]) < 1 : Math.abs(tag[0] - own[0]) < 1), `${tag} ${own}`);
+    await shot(14, 'a sign-in, a long name');
+    await press('🔑');
+    F.vaults[1].name = 'Trabajo';
+    await press('🔑');
+    await wait('the short one again', () => has('Trabajo'));
     F.lock(1);
     await press('NAS', 1);
     await wait('locked: which one', () => has(t('passwords.fill.locked', { name: 'Trabajo' })) && called('field')[1] === 1);
@@ -163,5 +177,18 @@
     await press('Personal');
     await press(t('passwords.saveOffer.save'));
     await wait('saved in the other', () => called('keepSave')[1] === 0 && !has(t('passwords.saveOffer.save')));
+    two();
+    F.vaults[1].name = LONG[0];
+    F.items.push({ vault: 0, id: String(8).padStart(32, '0'), title: 'NAS', sub: 'ana', host: 'nas.test', cat: 'network', url: '' });
+    await connect();
+    await press('🔑');
+    await press('NAS');
+    F.items = F.items.filter((e) => e.host !== 'nas.test');
+    F.typed(F.field, 9);
+    await sleep(200);
+    await press(t('files.net.connect'), -1);
+    await wait('where, with a long name', () => has(t('passwords.fill.saveIn')) && has(LONG[0]) && box(ids(LONG[0])[0])[2] < 270);
+    await shot(15, 'saving a sign-in, a long name');
+    await press(t('passwords.saveOffer.notNow'));
   })().catch((e) => log(`error missing (${e && e.message} ${e && e.stack})`)).then(() => log('done'));
 })();

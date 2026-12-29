@@ -161,6 +161,14 @@ static void run(int lvault) {
     alone_ = 0;
     check(!strcmp(look(), "one") && !strcmp(fill(A, ID), "locked") && !typed[0] && field(A, ID) == SECVAULT_LOCKED, "with somebody watching: only the principal");
     check(!strcmp(fill(0, ID), "ok"), "which is as with one");
+    {
+        static const char e[] = "{\"cat\":\"network\",\"title\":\"nadie\",\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"\"}]}";
+        unsigned w = typed_one("no-se-guarda");
+        check(w && !strcmp(save_in(A, w), "locked"), "nor is anything saved in another");
+        check(secvault_entry_save_of(A, e, sizeof e - 1, "no-se-guarda", 12, on_done, NULL) == SECVAULT_LOCKED, "nor a sign-in");
+        tcap_drop(1);
+        check(ok(ask(&a, "{\"op\":\"list\"}", -1)) && !strstr(last, "nadie") && !strstr(last, "ssh ana@"), "it has nothing new");
+    }
     alone_ = 1;
 
     /* saving */
