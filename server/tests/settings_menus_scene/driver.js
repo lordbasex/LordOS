@@ -3,8 +3,9 @@
 // Artificial intelligence and Privacy by a click, in a wide window, at 880 × 600 and in a narrow one (where the menu is
 // the first page and "‹" the way back); the links that name a row; the keyboard (one Tab stop, the arrows, Escape), and
 // the same keys from an agent; what no agent reaches. On every page no text is squeezed into a column of letters, cut by
-// the window's edge or drawn over another. SCENE_SIZE=1400x1000; run it in ar too, and in the longest languages.
-// SCENE_ONLY (a global before this file) names the parts to run. Lines "APP-SCENE"; "missing" is a failure.
+// the window's edge or drawn over another. SCENE_SIZE=1400x1000 SCENE_TIMEOUT=560
+// SCENE_WAIT=540 (it takes some minutes); run it in ar too, and in the longest languages.
+// SCENE_ONLY names the parts to run. Lines "APP-SCENE"; "missing" is a failure.
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk'), P = globalThis.__appScene;
   const log = (s) => lord.log(`APP-SCENE ${s}`), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -14,7 +15,10 @@
   const win = () => sdk.windows.get().find((w) => w.id === id);
   const frame = () => sdk.wm.frame(win());
   const inWin = (b) => { const f = frame(); return !!b && b[0] >= f.x - 1 && b[1] >= f.y - 1 && b[0] < f.x + f.w && b[1] < f.y + f.h; };
-  const ids = (label) => { const out = []; for (const [raw, s] of P.texts) if (s === label) { const x = P.parent.get(raw); if (x && inWin(box(x))) out.push(x); } return out; };
+  // the Dock and the bar are drawn over a tall window, so the frame alone isn't enough: a node is the window's when it hangs
+  // from the node that has the window's own box
+  const ofWin = (x) => { const f = frame(); for (let p = x; p; p = P.parent.get(p)) { const b = box(p); if (b && Math.abs(b[0] - f.x) < 2 && Math.abs(b[1] - f.y) < 2 && Math.abs(b[2] - f.w) < 2 && Math.abs(b[3] - f.h) < 2) return true; } return false; };
+  const ids = (label) => { const out = []; for (const [raw, s] of P.texts) if (s === label) { const x = P.parent.get(raw); if (x && inWin(box(x)) && ofWin(x)) out.push(x); } return out; };
   const step = (what, ok, extra) => { if (!ok) fails++; if (!ok || !/^\./.test(what)) log(`${what.replace(/^\./, '')} ${ok ? 'done' : 'missing'}${extra ? ` (${extra})` : ''}`); };
   const ev = (type, x, a, b, c = 0) => globalThis.__lordEvent(type, x, a, b, c);
   const click = async (x) => { const b = x && box(x); if (!b) return false; const cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2; ev('move', x, cx, cy); ev('down', x, cx, cy); ev('up', x, cx, cy); await sleep(260); return true; };
@@ -24,7 +28,7 @@
   // inside the window's frame counts
   // what is typed in a field, or its hint, is cut by the field, not drawn past it
   const drawn = (x) => { const b = box(x); for (let i = 0, p = P.parent.get(x); b && p && i < 3; i++, p = P.parent.get(p)) if (P.fields.has(p)) { const q = box(p), l = Math.max(b[0], q[0]); return [l, b[1], Math.max(1, Math.min(b[0] + b[2], q[0] + q[2]) - l), b[3]]; } return b; };
-  const shown = () => { const f = frame(), out = []; for (const [raw, s] of P.texts) { const x = P.parent.get(raw), b = x && drawn(x); if (b && s.trim() && b[0] >= f.x && b[1] >= f.y + 30 && b[0] < f.x + f.w && b[1] < f.y + f.h) out.push([s, b, x]); } return out; };
+  const shown = () => { const f = frame(), out = []; for (const [raw, s] of P.texts) { const x = P.parent.get(raw), b = x && drawn(x); if (b && s.trim() && b[0] >= f.x && b[1] >= f.y + 30 && b[0] < f.x + f.w && b[1] < f.y + f.h && ofWin(x)) out.push([s, b, x]); } return out; };
   // no text a few letters wide over many lines, none past the window's trailing edge
   const squeezed = () => shown().filter(([s, b]) => s.length > 5 && b[2] < 60 && b[3] > 44).map(([s, b]) => `${s.slice(0, 24)} ${Math.round(b[2])}x${Math.round(b[3])}`);
   const past = () => { const f = frame(); return shown().filter(([, b]) => b[0] + b[2] > f.x + f.w + 1).map(([s]) => s.slice(0, 30)); };

@@ -278,4 +278,6 @@ component (`FolderSharingSection`, `view`), so going from one to the other loses
 `settings_menu_test.mjs` (rows, icons, names in every language, links, search), `focus_model_test.mjs` (one Tab stop, the
 arrows), `hands_deny_test.mjs`, `hands_page_model_test.mjs`, `settings_search_test.mjs`, `privacy_model_test.mjs`, and
 the scenes in the real window: `settings_menus_scene`, `settings_hands_scene`, `settings_ai_scene`,
-`settings_fileshare_scene` and `settings_wifi_held_scene`.
+`settings_fileshare_scene` and `settings_wifi_held_scene`. The first one takes some minutes, so it needs more time than
+the runner gives: `SCENE_SIZE=1400x1000 SCENE_TIMEOUT=560 SCENE_WAIT=540 sh tests/app_scene_headless.sh
+settings_menus_scene OUT default es`; `SCENE_ONLY=wide,small` runs only those parts.
