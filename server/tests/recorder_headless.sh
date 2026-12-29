@@ -25,7 +25,7 @@ rm -rf "$ROOT/themes/zrecorder"
 mkdir -p "$ROOT/themes/zrecorder" "$D/home/.config/lordos"
 cp -r "$ROOT/themes/$THEME" "$T"
 { echo "globalThis.REC_NARROW = ${REC_NARROW:-0};"
-  cat tests/recorder_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/recorder_scene/driver.js; } >"$T/theme.bundle.js"
+  cat tests/scene_nodisks.js tests/recorder_scene/pre.js "$ROOT/themes/$THEME/theme.bundle.js" tests/recorder_scene/driver.js; } >"$T/theme.bundle.js"
 node tests/perf/manifest.mjs "$ROOT" "themes/zrecorder/$THEME/theme.bundle.js" || exit 1
 chmod 700 "$D"
 printf '{"schema": 13, "desktopChosen": true, "language": "%s", "mode": "%s"}\n' "$LANGID" "$MODE" >"$D/home/.config/lordos/settings.json"
