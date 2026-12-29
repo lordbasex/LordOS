@@ -4,6 +4,7 @@
 #include "../src/webpw/wpgate.h"
 #include "../src/webpw/wppeer.h"
 #include "../src/webpw/wplinks.h"
+#include "../src/webpw/wpext.h"
 #include "../src/webpw/wpone.h"
 #include "../src/sec/json.h"
 
@@ -288,9 +289,12 @@ static void one(void) {
 #define MK2 "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 #define H1 K64
 #define H2 "ffffffff89abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-#define TOP "lordos-browsers 1\nmain " MK1 " lvault\n"
-#define L1 "link " H1 " " MK1 " 1700000000 Chrome\n"
-#define L2 "link " H2 " " MK2 " 1700000001 Firefox de casa\n"
+#define TOP "lordos-browsers 2\nmain " MK1 " lvault\n"
+#define L1 "link " H1 " " MK1 " 1700000000 google-chrome Chrome\n"
+#define L2 "link " H2 " " MK2 " 1700000001 firefox-esr Firefox de casa\n"
+/* as it was written before it had the program: read, and never written again */
+#define TOP1 "lordos-browsers 1\nmain " MK1 " lvault\n"
+#define OLD1 "link " H1 " " MK1 " 1700000000 chromium de casa\n"
 static WLinks W;
 static int lp(const char *s) { return wl_parse(&W, s, strlen(s)); }
 static void same_text(const char *s) { char b[WL_TEXT]; int k = lp(s) ? -1 : wl_text(&W, b, sizeof b); OK("read and written the same", k == (int)strlen(s) && !strcmp(b, s)); }
@@ -301,15 +305,26 @@ static void links(void) {
     OK("each with its vault", W.n == 2 && !strcmp(wl_find(&W, H1)->mark, MK1) && !strcmp(wl_find(&W, "ffffffff89abcdef")->name, "Firefox de casa") && wl_find(&W, H2)->at == 1700000001);
     OK("by all of its hash, or by its number alone", !wl_find(&W, "0123456789abcdef0") && !wl_find(&W, "0123") && !wl_find(&W, "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdee"));
     same_text(TOP "end\n");
-    same_text("lordos-browsers 1\nmain - -\nend\n");
-    same_text(TOP "link " H1 " gone 1 A\nlink " H2 " removed 2 B\nend\n");
+    same_text("lordos-browsers 2\nmain - -\nend\n");
+    same_text(TOP "link " H1 " gone 1 chromium A\nlink " H2 " removed 2 - B\nend\n");
     OK("no longer linked, and why", !wl_find(&W, H1) && !strcmp(wl_line(&W, H1)->end, "gone") && !strcmp(wl_line(&W, H2)->end, "removed"));
-    static const char *const no[] = { "", "x", "lordos-browsers 1\n", "lordos-browsers 1\nend\n", "lordos-browsers 2\nmain - -\nend\n", TOP, TOP L1, TOP L1 "end", TOP L1 "end\nx", TOP L1 "end\n\n", "lordos-browsers 1\n" L1 "end\n", TOP TOP "end\n", TOP L1 L1 "end\n",
-        TOP "link " H1 " " MK2 " 1 A\n" L1 "end\n", TOP "link 0123456789abcdef " MK1 " 1 A\nend\n", TOP "link " H1 " MK 1 A\nend\n", TOP "link " H1 "  1 A\nend\n", TOP "link " H1 " " MK1 " -1 A\nend\n", TOP "link " H1 " " MK1 " x A\nend\n", TOP "link " H1 " " MK1 " 99999999999999999999 A\nend\n",
-        TOP "link " H1 " " MK1 " 1 \nend\n", TOP "link " H1 " " MK1 " 1\nend\n", TOP "link " H1 " " MK1 " 1 a\tb\nend\n", TOP "link " H1 " " MK1 " 1 \xe2\x80\xae" "a\nend\n", TOP "link " H1 " ours 1 A\nend\n", TOP "with " H1 "\nend\n", "lordos-browsers 1\nmain " MK1 " -\nend\n", "lordos-browsers 1\nmain - lvault\nend\n", "lordos-browsers 1\nmain " MK1 " /home\nend\n",
+    static const char *const no[] = { "", "x", "lordos-browsers 1\n", "lordos-browsers 1\nend\n", "lordos-browsers 3\nmain - -\nend\n", TOP, TOP L1, TOP L1 "end", TOP L1 "end\nx", TOP L1 "end\n\n", "lordos-browsers 1\n" L1 "end\n", TOP TOP "end\n", TOP L1 L1 "end\n",
+        TOP "link " H1 " " MK2 " 1 chromium A\n" L1 "end\n", TOP "link 0123456789abcdef " MK1 " 1 chromium A\nend\n", TOP "link " H1 " MK 1 chromium A\nend\n", TOP "link " H1 "  1 chromium A\nend\n", TOP "link " H1 " " MK1 " -1 chromium A\nend\n", TOP "link " H1 " " MK1 " x chromium A\nend\n", TOP "link " H1 " " MK1 " 99999999999999999999 chromium A\nend\n",
+        TOP "link " H1 " " MK1 " 1 chromium \nend\n", TOP "link " H1 " " MK1 " 1\nend\n", TOP "link " H1 " " MK1 " 1 chromium a\tb\nend\n", TOP "link " H1 " " MK1 " 1 chromium \xe2\x80\xae" "a\nend\n", TOP "link " H1 " ours 1 chromium A\nend\n", TOP "with " H1 "\nend\n", "lordos-browsers 1\nmain " MK1 " -\nend\n", "lordos-browsers 1\nmain - lvault\nend\n", "lordos-browsers 1\nmain " MK1 " /home\nend\n",
         "{\"browsers\":[{\"id\":\"0123456789abcdef\",\"with\":[\"" MK1 "\"],\"apart\":true}]}" };        /* (the shape there was while this was made) */
     for (size_t i = 0; i < sizeof no / sizeof *no; i++) { W.n = 1; OK(no[i], lp(no[i]) == -1 && !memcmp(&W, &none, sizeof W)); }
     OK("with a zero in it", wl_parse(&W, TOP "end\n\0", sizeof(TOP "end\n")) == -1);
+
+    /* which program each one is: wpext.h's words, and nothing else. One of before says it doesn't know, whatever it is called */
+    for (int i = 0; i < WPX_N; i++) OK("the same words as the extension's", !strcmp(wl_prog(wpext_name(i)), wpext_id(i)));
+    OK("and no other", !wl_prog("Brave")[0] && !wl_prog("")[0]);
+    lp(TOP L1 L2 "end\n");
+    OK("each with its program", !strcmp(wl_line(&W, H1)->prog, "google-chrome") && !strcmp(wl_line(&W, H2)->prog, "firefox-esr"));
+    OK("not another word", lp(TOP "link " H1 " " MK1 " 1 brave A\nend\n") == -1 && lp(TOP "link " H1 " " MK1 " 1 Chrome\nend\n") == -1);
+    char now[WL_TEXT];
+    OK("one from before is read", !lp(TOP1 OLD1 "end\n") && W.n == 1 && !W.l[0].prog[0] && !strcmp(W.l[0].name, "chromium de casa") && wl_find(&W, H1));
+    OK("and written as they are now", wl_text(&W, now, sizeof now) > 0 && !strcmp(now, TOP "link " H1 " " MK1 " 1700000000 - chromium de casa\nend\n") && !lp(now) && !W.l[0].prog[0]);
+    OK("the first line says which of the two it is", !lp(TOP OLD1 "end\n") && !strcmp(W.l[0].prog, "chromium") && !strcmp(W.l[0].name, "de casa"));
 
     /* the names */
     lp(TOP L1 L2 "end\n");
@@ -324,7 +339,7 @@ static void links(void) {
     lp(TOP L1 L2 "end\n");
     OK("another first vault: its mark is new, and those of the one before end", wl_settle(&W, E1, mk, 1) == 1 && strcmp(W.main, MK1) && strlen(W.main) == 32 && !strcmp(W.whose, E1) && !strcmp(wl_line(&W, H1)->end, "other") && wl_find(&W, H2));
     OK("and it isn't changed again", !wl_settle(&W, E1, mk, 1));
-    lp("lordos-browsers 1\nmain - -\n" L1 "end\n");
+    lp("lordos-browsers 2\nmain - -\n" L1 "end\n");
     OK("a line with nobody's mark", wl_settle(&W, "", NULL, 0) == 1 && !wl_find(&W, H1));
     lp(TOP L1 L2 "end\n");
     wl_gone(wl_find(&W, H2)); OK("gone", !wl_find(&W, H2) && wl_find(&W, H1));
@@ -333,7 +348,7 @@ static void links(void) {
     /* full, and any bytes */
     static char b[WL_TEXT + 512], t[WL_TEXT];
     int l = snprintf(b, sizeof b, TOP);
-    for (int i = 0; i < WL_MAX; i++) l += snprintf(b + l, sizeof b - (size_t)l, "link %064x " MK1 " 9223372036854775807 %.63s\n", i * 0x1000, K64);
+    for (int i = 0; i < WL_MAX; i++) l += snprintf(b + l, sizeof b - (size_t)l, "link %064x " MK1 " 9223372036854775807 google-chrome %.63s\n", i * 0x1000, K64);
     int at = l;
     for (int i = 0; i < 2; i++) {
         /* numbers that differ in their first 16 digits */
@@ -343,7 +358,7 @@ static void links(void) {
     }
     OK("full", !lp(b) && W.n == WL_MAX && wl_text(&W, t, sizeof t) > 0 && !strcmp(t, b));
     snprintf(b + at, sizeof b - (size_t)at, L2 "end\n"); OK("and one more isn't", lp(b) == -1);
-    static const char seed[] = TOP L1 L2 "link 00" "23456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef gone 5 \xc3\xb1\nend\n";
+    static const char seed[] = TOP L1 L2 "link 00" "23456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef gone 5 chromium \xc3\xb1\nend\n";
     unsigned s = 777;
     int good = 0;
     for (int k = 0; k < 60000; k++) {

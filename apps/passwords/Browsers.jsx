@@ -132,7 +132,14 @@ export function BrowsersView() {
   // the row goes when lord-server has answered that it is done, and not before
   const unlink = (b) => { try { linked.unlink(b.id); } catch (e) { toast(t('passwords.web.unlinkBad', { browser: b.name }), 'warn'); } load().catch(() => {}); };
   if (!d) return <View style={{ flex: 1 }} />;
-  const list = links || [], of = (name, b) => b.name === name || (b.name.startsWith(`${name} `) && /^\d+$/.test(b.name.slice(name.length + 1)));      // "Chrome", and "Chrome 2" of another profile
+  // its extension was taken away: every link of that program goes, whatever the person called it. What can't be known is said, never guessed
+  const extGone = (x) => {
+    let all = null;
+    try { all = linked.list().filter((b) => !b.end); } catch (e) { /* said below */ }
+    (all || []).filter((b) => b.program === x.id).forEach(unlink);
+    if (!all || all.some((b) => !b.program)) toast(t('passwords.web.ext.unsure', { browser: x.name }), 'warn');
+  };
+  const list = links || [];
   return (
     <View style={{ flex: 1 }}>
       <ScrollView style={{ flex: 1 }}>
@@ -141,7 +148,7 @@ export function BrowsersView() {
           <Text style={{ fontSize: 17, fontWeight: 600, color: th.text, textAlign: 'start' }}>{t('passwords.side.browsers')}</Text>
           <Hint>{t('passwords.web.about')}</Hint>
         </View>
-        <BrowserExt ask={setOut} linked={(name) => list.some((b) => of(name, b))} onRemoved={(name) => list.filter((b) => of(name, b)).forEach(unlink)} />
+        <BrowserExt ask={setOut} linked={(id) => list.some((b) => b.program === id)} onRemoved={extGone} />
         {ended.map((b) => <Warning key={b.id} tone="orange">{[t(END[b.end] || END.gone, { browser: b.name }), t('passwords.web.ended.again')].join(' ')}</Warning>)}
         {list.length && !d.suffixes ? <Hint>{t('passwords.web.noList')}</Hint> : null}
         {!links ? <EmptyState icon={<Glyph kind="globe" size={30} color={th.textDim} />} title={t('passwords.web.err.title')} hint={t('passwords.web.err.hint')} action={<Button label={t('passwords.web.err.again')} onClick={() => load().catch(() => {})} />} />

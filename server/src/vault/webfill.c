@@ -30,7 +30,7 @@ typedef struct {
     double when[WF_PER_MIN];
 } Browser;
 
-typedef struct { char br[17], entry[33], origin[WEB_ORIGIN]; int64_t at; int left; } Allowed;       /* left: fills left, -1 until it locks */
+typedef struct { char br[17], entry[33], origin[WEB_ORIGIN]; int64_t at; int left, looks; double since; } Allowed;       /* left: fills left, -1 until it locks. looks: web-check, since then */
 
 typedef struct { char br[17], entry[33], origin[WEB_ORIGIN]; int64_t at; const char *what; } Done;
 
@@ -349,6 +349,7 @@ static void allow(const Browser *b, const char *origin, const char *eid, int onc
     snprintf(a->origin, sizeof a->origin, "%s", origin);
     a->left = once || b->each ? 1 : -1;
     a->at = (int64_t)time(NULL);
+    a->looks = 0;
 }
 
 /* the item, when this browser may have it on this page now, and the yes it has for that: one that lasts, while the page is one
@@ -376,6 +377,14 @@ static int too_many(Browser *b) {
     b->when[b->at] = now;
     b->at = (b->at + 1) % WF_PER_MIN;
     return 0;
+}
+
+/* web-check says if a password is the right one of a login allowed there: so many times a minute for each login and address, and
+ * where nothing is allowed it compares nothing. A page can bring one about by sending its form: it spends no other's, nor the fills' */
+static int looked(Allowed *a) {
+    double now = mono();
+    if (!a->looks || now - a->since >= 60) { a->since = now; a->looks = 0; }
+    return a->looks < WF_CHECKS ? a->looks++, 0 : 1;
 }
 
 /* the person answered yes in LordOS's own window: the vault's auto-lock counts from now, and the browser isn't one that is only
@@ -630,10 +639,8 @@ static void op_copy(Chan *c, uint32_t id, const Vj *j, Browser *b, const WebAddr
 static void op_look(Chan *c, uint32_t id, const Vj *j, Browser *b, const WebAddr *page, const char *origin, int all) {
     char *user = vj_gets(j, 0, "user"), *pw = vj_gets(j, 0, "password");
     if (!user || !pw || !pw[0]) { sm_free(user); sm_free(pw); reply_err(c, id, "bad-json"); return; }
-    int same = 0, n = 0;
+    int same = 0, n = 0, over = 0;
     VjB o;
-    /* it says if a password is the right one: as few times a minute as the password itself is given */
-    if (!all && too_many(b)) { sm_free(user); sm_free(pw); reply_err(c, id, "too-many"); return; }
     begin(&o);
     if (all) { vb_kb(&o, "never", is_never(origin) > 0); cats_json(&o); vb_key(&o, "matches"); vb_open(&o, '['); }
     for (int k = WM_EXACT; k >= WM_SITE; k--)
@@ -641,10 +648,12 @@ static void op_look(Chan *c, uint32_t id, const Vj *j, Browser *b, const WebAddr
             const VEntry *e = V->m.e[i];
             int kind;
             char host[WEB_ORIGIN];
-            if (!(all ? match(e->id, page, &kind, host) : granted(b, page, origin, e->id, &kind, host, NULL)) || kind != k) continue;
+            Allowed *a = NULL;
+            if (!(all ? match(e->id, page, &kind, host) : granted(b, page, origin, e->id, &kind, host, &a)) || kind != k) continue;
             const char *u = text(vm_field(e, "username"));
             /* no user in the form (the second page of a sign-in): any of the page's */
             if (user[0] && strcmp(u, user)) continue;
+            if (a && looked(a)) { over = 1; continue; }
             n++;
             if (!strcmp(text(vm_field(e, "password")), pw)) same = 1;
             if (all) { vb_sep(&o); login_json(&o, e, kind, host, 1); }
@@ -653,6 +662,7 @@ static void op_look(Chan *c, uint32_t id, const Vj *j, Browser *b, const WebAddr
     vb_ks(&o, "status", !all && is_never(origin) ? "never" : same ? "same" : n ? "changed" : all ? "new" : "ask");
     sm_free(user);
     sm_free(pw);
+    if (over) { vb_free(&o); reply_err(c, id, "too-many"); return; }
     end(c, id, &o);
 }
 

@@ -9,6 +9,7 @@
 #include "../src/vault/vclient.h"
 #include "../src/vault/vplace.h"
 #include "../src/vault/vwire.h"
+#include "../src/vault/webfill.h"
 #include "../src/fsops.h"
 
 #include <errno.h>
@@ -333,7 +334,7 @@ static void links_of(const char *key, int kdbx) {
     snprintf(LF, sizeof LF, "%s/.local/share/lordos/vaults/links", getenv("HOME"));
     snprintf(id, sizeof id, "%s", num(key));
     OK("the file is only for its owner, and has no key", !stat(LF, &st) && (st.st_mode & 0777) == 0600 && sh("grep -q %s '%s'", key, LF) != 0 && !sh("grep -q %s '%s'", id, LF));
-    OK("Passwords' page has it", linked(id) && strstr(LK, "\"name\":\"Firefox") && strstr(LK, "\"vault\":0") && !strstr(LK, "\"end\"") && !strstr(LK, key));
+    OK("Passwords' page has it, and which program it is", linked(id) && strstr(LK, "\"name\":\"Firefox") && strstr(LK, "\"program\":\"firefox-esr\"") && strstr(LK, "\"vault\":0") && !strstr(LK, "\"end\"") && !strstr(LK, key));
 
     /* 1. it can't be read: said as an error, never as "there are none", and no browser gets anything */
     sh("cp '%s' '%s.was'; echo x >> '%s'", LF, LF, LF);
@@ -375,7 +376,12 @@ static void links_of(const char *key, int kdbx) {
     OK("another name", !webpw_rename(id, "  Firefox de casa ") && linked("\"name\":\"Firefox de casa\"") && hello(key, "ready"));
     OK("not an empty one", webpw_rename(id, " ") == -1 && webpw_rename(id, "\xe2\x80\xae") == -1);
     OK("on one line", !webpw_rename(id, "a\nlink b\xe2\x80\xae") && linked("\"name\":\"alink b\"") && hello(key, "ready"));
+    OK("and which program it is doesn't change with it", linked("\"name\":\"alink b\",\"program\":\"firefox-esr\""));
     webpw_rename(id, "Firefox");
+    /* one written before it had the program: read, unknown until that browser asks, and then written */
+    sh("sed -i -e 's/^lordos-browsers 2$/lordos-browsers 1/' -e 's/^\\(link [^ ]* [^ ]* [^ ]*\\) [^ ]*/\\1/' '%s'", LF);
+    OK("a file from before", !sh("grep -q '^lordos-browsers 1$' '%s' && grep -q '^link .* Firefox$' '%s' && ! grep -q firefox-esr '%s'", LF, LF, LF) && linked(id) && linked("\"name\":\"Firefox\",\"program\":\"\""));
+    OK("known when it asks", hello(key, "ready") && linked("\"name\":\"Firefox\",\"program\":\"firefox-esr\"") && !sh("grep -q '^lordos-browsers 2$' '%s'", LF));
 
     /* a hand in the file */
     char k3[70], id3[17];
@@ -589,6 +595,10 @@ int main(int argc, char **argv) {
     for (size_t i = 0; i < sizeof badpage / sizeof *badpage; i++) {
         SAY("{\"v\":2,\"key\":\"%s\",\"op\":\"pick\",\"what\":\"login\",\"origin\":\"%s\"}", key, badpage[i]);
         OK("not a page's address", is("\"error\":\"bad-origin\"") && !webpw_sheet()[0]);
+        /* nor is it shown by the one word that lord-vault doesn't see */
+        int o = nopen;
+        SAY("{\"v\":2,\"key\":\"%s\",\"op\":\"unlock\",\"origin\":\"%s\"}", key, badpage[i]);
+        if (badpage[i][0]) OK("not to unlock either", is("\"error\":\"bad-origin\"") && nopen == o);
     }
 
     /* what the person typed for an account not allowed yet: the browser is told the same whether it is there or not; LordOS tells them */
@@ -857,11 +867,20 @@ int main(int argc, char **argv) {
     int copies = 0;
     s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2);
     wait_sheet(); answer("pick", id2, "", 0); hear(s, 20);
+    /* a page that sends its form over and over: what it asks is counted for that login and address, and takes none of the fills below */
+    int same = 0, nothing = 0;
+    for (int i = 0; i < 40; i++) { SAY("{" KO ",\"op\":\"check\",\"user\":\"ana.trabajo@example.com\",\"password\":\"canario-dos\"}", k2); same += !strcmp(A, "{\"status\":\"same\"}"); }
+    OK("so many times is a password compared", same == WF_CHECKS && is("too-many"));
+    for (int i = 0; i < 40; i++) { SAY("{\"v\":2,\"key\":\"%s\",\"origin\":\"https://otro.example.org\",\"op\":\"check\",\"user\":\"x\",\"password\":\"x%d\"}", k2, i); nothing += !strcmp(A, "{\"status\":\"ask\"}"); }
+    OK("and where nothing is allowed there is nothing to count", nothing == 40);
     for (int i = 0; i < 20; i++) { SAY("{" KO ",\"op\":\"copy\",\"id\":\"%s\",\"user\":\"ana.trabajo@example.com\",\"host\":\"www.example.com\"}", k2, id2); copies += !strcmp(A, "{}"); }
     OK("so many copies", copies == WG_COPIES);
     int fills = 0;
     for (int i = 0; i < 40; i++) { FILL(k2, id2, "ana.trabajo@example.com", "www.example.com", "login"); fills += is("canario-dos"); }
     OK("so many fills and copies in a minute", fills + copies == 30 && is("too-many"));
+    run(61);
+    SAY("{" KO ",\"op\":\"check\",\"user\":\"ana.trabajo@example.com\",\"password\":\"canario-dos\"}", k2);
+    OK("a minute later it is compared again", !strcmp(A, "{\"status\":\"same\"}"));
 
     links_of(k2, kdbx);
     OK("a new one", !pair(k2) && hello(k2, "ready"));

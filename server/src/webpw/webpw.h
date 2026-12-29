@@ -60,7 +60,8 @@ const char *webpw_sheet(void);
  * "vault" (the one chosen). 0; -1: not that question any more, too soon after it appeared (500 ms), or an agent's */
 int  webpw_answer(unsigned n, const char *what, const char *id, const char *rev, int always, const char *cat, int vault);
 
-/* For Passwords' page (sec/brokervaults.c), with any vault locked. {"links":[{id,name,vault,created,end}…]} (malloc): vault -1 and end:
+/* For Passwords' page (sec/brokervaults.c), with any vault locked. {"links":[{id,name,program,vault,created,end}…]} (malloc): program:
+ * which browser it is ("chromium", "google-chrome", "firefox-esr"), whatever it is called, or "" when it isn't known yet; vault -1 and end:
  * it is no longer linked: "gone" (its vault hasn't it), "other" (the first vault is another one now), "removed" (its vault was taken out of
  * the list), until it is unlinked too. NULL: they can't be read */
 char *webpw_links(void);

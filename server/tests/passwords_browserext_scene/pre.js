@@ -36,6 +36,15 @@
     V.ext.rows.find((x) => x.id === id).state = on ? 'on' : 'off';
     return { ok: true };
   };
+  // the browsers linked, as sec/brokervaults.c says them: what they are called, and which program each is
+  V.links = []; V.badLinks = false;
+  vault.vaults = (verb, ...a) => {
+    if (verb === 'list') return { max: 16, save: 0, vaults: [{ no: 0, title: 'Home', color: '#0a84ff', icon: 'person', file: 'Passwords.kdbx', folder: '~/Passwords', open: true }] };
+    if (V.badLinks && ['links', 'unlink'].includes(verb)) return { error: 'unreadable' };
+    if (verb === 'links') return { links: V.links.map((l) => ({ ...l })) };
+    if (verb === 'unlink') { V.links = V.links.filter((l) => l.id !== a[0]); return { ok: true }; }
+    return { error: 'bad-request' };
+  };
   V.vault = vault;
   try { Object.defineProperty(lord, 'vault', { value: vault, configurable: true, writable: true }); } catch (e) { lord.vault = vault; }
 })();

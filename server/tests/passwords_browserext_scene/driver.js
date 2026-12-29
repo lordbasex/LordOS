@@ -21,9 +21,8 @@
   let w = 0;
   const frame = async (width) => { sdk.wm.setFrame(w, { x: Math.round((lord.screen.width - width) / 2), y: 50, w: width, h: 660 }); await sleep(500); };
   const again = async () => { if (w) { sdk.wm.close(w); await sleep(600); } w = sdk.wm.open('passwords'); await sleep(1200); await frame(1080); await press(P('side.browsers')); await sleep(600); };
-  const now = Math.floor(Date.now() / 1000), kept = [];
-  V.answers['web-list'] = () => ({ ok: true, suffixes: true, browsers: kept, never: [], done: [] });
-  V.answers['web-remove'] = (q) => { const i = kept.findIndex((b) => b.id === q.id); if (i >= 0) kept.splice(i, 1); return { ok: true }; };
+  const now = Math.floor(Date.now() / 1000), link = (n, name, program) => V.links.push({ id: String(n).repeat(16), name, program, vault: 0, created: now - 86400 });
+  V.answers['web-list'] = () => ({ ok: true, suffixes: true, browsers: [], never: [], done: [] });
   const C = { id: 'chromium', name: 'Chromium', state: 'off', all: false, keeps: true }, G = { id: 'google-chrome', name: 'Google Chrome', state: 'off', all: true, keeps: true }, F = { id: 'firefox-esr', name: 'Firefox', state: 'off', all: true, keeps: false };
   (async () => {
     await sleep(2500);
@@ -40,8 +39,9 @@
     await press(E('install'));
     await wait('Chromium, and only that one', () => X.asked.join() === 'chromium on' && has(E('on', { browser: 'Chromium' })) && ids(E('install')).length === 2, () => X.asked.join());
     await shot(2, 'one installed');
-    kept.push({ id: '1'.repeat(16), name: 'Chromium', created: now - 86400, used: now, off: false, each: false, sites: [] });
-    X.rows[2].state = 'on'; kept.push({ id: '2'.repeat(16), name: 'Firefox', created: now - 86400, used: now, off: false, each: false, sites: [] });
+    // two of its profiles, one with a name the person gave it; and another browser that the person called "Chromium"
+    link(1, 'Chromium', 'chromium'); link(2, 'La de casa', 'chromium');
+    X.rows[2].state = 'on'; link(3, 'Chromium 9', 'firefox-esr');
     await again();
     await wait('linked ones say so', () => has(E('linked', { browser: 'Chromium' })) && has(E('linked', { browser: 'Firefox' })));
     await press(P('web.take'), 1);
@@ -52,7 +52,20 @@
     await press(P('web.take'), 0);
     step('and none about the others for Chromium\'s', !has([E('removeBody', { browser: 'Chromium' }), E('removeAll')].join(' ')));
     await press(P('web.take'), -1, true);
-    await wait('taken away, and it can\'t ask any more', () => X.asked[1] === 'chromium off' && has(E('gone', { browser: 'Chromium' })) && !kept.some((b) => b.name === 'Chromium'), () => X.asked.join());
+    await wait('taken away, and it can\'t ask any more', () => X.asked[1] === 'chromium off' && has(E('gone', { browser: 'Chromium' })), () => X.asked.join());
+    step('all of its links go, whatever they are called, and only its own', V.links.map((l) => l.name).join() === 'Chromium 9', V.links.map((l) => l.name).join());
+    step('and nothing is left to doubt', !has(E('unsure', { browser: 'Chromium' })));
+    // one from before, whose program isn't known yet, and a list that can't be read: it is said
+    for (const [what, set] of [['one from before', () => link(4, 'Chromium 3', '')], ['a list that can\'t be read', () => { V.badLinks = true; }]]) {
+      X.rows[0].state = 'on'; await again(); set();
+      const was = V.links.map((l) => l.name).join();
+      await press(P('web.take'), 0);
+      await wait(`${what}: a question first`, () => has(E('removeAsk', { browser: 'Chromium' })));
+      await press(P('web.take'), -1, true);
+      await wait(`${what}: it may be linked still, and it is said`, () => has(E('unsure', { browser: 'Chromium' })) && V.links.map((l) => l.name).join() === was, () => V.links.map((l) => l.name).join());
+    }
+    V.badLinks = false; V.links = V.links.filter((l) => l.program);
+    await again();
     X.next = { error: 'denied' };
     await press(E('install'), 1);
     await sleep(700);

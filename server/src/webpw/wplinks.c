@@ -16,6 +16,8 @@
 
 static const char *const ends[] = { "gone", "other", "removed" };
 enum { GONE, OTHER, REMOVED };
+/* wpext.c's own words (tests/webpw_test.c compares them) */
+static const struct { const char *id, *name; } progs[] = { { "chromium", "Chromium" }, { "google-chrome", "Google Chrome" }, { "firefox-esr", "Firefox" } };
 
 static int hexed(const char *s, size_t n) { return strlen(s) == n && strspn(s, "0123456789abcdef") == n; }
 static void digits(const unsigned char *b, size_t n, char *o) { for (size_t i = 0; i < n; i++) snprintf(o + 2 * i, 3, "%02x", b[i]); }
@@ -43,10 +45,12 @@ static char *word(char **p) {
     *p = e + 1;
     return w;
 }
-static int link_line(WLinks *w, char *p) {
-    char *h = word(&p), *m = h ? word(&p) : NULL, *at = m ? word(&p) : NULL, t[WL_NAME] = "", *e;
-    if (!at || w->n == WL_MAX || !hexed(h, 64) || !wv_text(p, t, sizeof t) || !t[0] || wl_line(w, h)) return -1;
-    WLink l = { .end = NULL };
+static int link_line(WLinks *w, char *p, int old) {
+    char *h = word(&p), *m = h ? word(&p) : NULL, *at = m ? word(&p) : NULL, *g = old ? "-" : at ? word(&p) : NULL, t[WL_NAME] = "", *e;
+    if (!at || !g || w->n == WL_MAX || !hexed(h, 64) || !wv_text(p, t, sizeof t) || !t[0] || wl_line(w, h)) return -1;
+    WLink l = { .prog = "" };
+    for (size_t i = 0; i < sizeof progs / sizeof *progs; i++) if (!strcmp(g, progs[i].id)) l.prog = progs[i].id;
+    if (!l.prog[0] && strcmp(g, "-")) return -1;
     memcpy(l.hash, h, 65);
     memcpy(l.name, t, sizeof l.name);
     if (hexed(m, 32)) memcpy(l.mark, m, 33);
@@ -58,10 +62,10 @@ static int link_line(WLinks *w, char *p) {
     return 0;
 }
 static int parse(WLinks *w, char *t) {
-    int k = 0;
+    int k = 0, old = 0;
     for (char *line = t, *e; (e = strchr(line, '\n')); line = e + 1, k++) {
         *e = 0;
-        if (!k) { if (strcmp(line, "lordos-browsers 1")) return -1; }
+        if (!k) { old = !strcmp(line, "lordos-browsers 1"); if (!old && strcmp(line, "lordos-browsers 2")) return -1; }
         else if (!strcmp(line, "end")) return k > 1 && !e[1] ? 0 : -1;
         else if (k == 1) {
             char *p = line, *a = word(&p), *m = a ? word(&p) : NULL;
@@ -69,7 +73,7 @@ static int parse(WLinks *w, char *t) {
             if (!m || strcmp(a, "main") || !hexed(m, 32) || (strcmp(p, "lvault") && !hexed(p, 32))) return -1;
             memcpy(w->main, m, 33);
             snprintf(w->whose, sizeof w->whose, "%s", p);
-        } else if (strncmp(line, "link ", 5) || link_line(w, line + 5)) return -1;
+        } else if (strncmp(line, "link ", 5) || link_line(w, line + 5, old)) return -1;
     }
     return -1;                                              /* it was cut */
 }
@@ -86,11 +90,11 @@ int wl_parse(WLinks *w, const char *text, size_t n) {
 }
 int wl_text(const WLinks *w, char *out, size_t cap) {
     size_t o = 0;
-    int k = snprintf(out, cap, "lordos-browsers 1\nmain %s %s\n", w->main[0] ? w->main : "-", w->main[0] ? w->whose : "-");
+    int k = snprintf(out, cap, "lordos-browsers 2\nmain %s %s\n", w->main[0] ? w->main : "-", w->main[0] ? w->whose : "-");
     for (int i = 0; i <= w->n; i++) {
         if (k < 0 || (o += (size_t)k) >= cap) return -1;
         const WLink *l = &w->l[i];
-        k = i == w->n ? snprintf(out + o, cap - o, "end\n") : snprintf(out + o, cap - o, "link %s %s %lld %s\n", l->hash, l->end ? l->end : l->mark, l->at, l->name);
+        k = i == w->n ? snprintf(out + o, cap - o, "end\n") : snprintf(out + o, cap - o, "link %s %s %lld %s %s\n", l->hash, l->end ? l->end : l->mark, l->at, l->prog && l->prog[0] ? l->prog : "-", l->name);
     }
     return k < 0 || o + (size_t)k >= cap ? -1 : (int)(o + (size_t)k);
 }
@@ -164,6 +168,10 @@ void wl_name(const WLinks *w, const char *browser, char out[WL_NAME]) {
         for (int i = 0; i < w->n; i++) had |= !strcmp(w->l[i].name, out);
         if (!had) return;
     }
+}
+const char *wl_prog(const char *browser) {
+    for (size_t i = 0; i < sizeof progs / sizeof *progs; i++) if (!strcmp(browser, progs[i].name)) return progs[i].id;
+    return "";
 }
 static int over(WLink *l, int why) { l->end = ends[why]; l->mark[0] = 0; return 1; }
 void wl_gone(WLink *l) { over(l, GONE); }

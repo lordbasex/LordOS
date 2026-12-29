@@ -44,7 +44,8 @@
 #define WF_LOG 20                       /* the last things done, for that page */
 #define WF_REFUSED 3                    /* refusals in a row that turn a browser off */
 #define WF_CATS 200                     /* the person's own categories in one question */
-#define WF_PER_MIN 30                   /* fills, codes and copies for one browser */
+#define WF_PER_MIN 30                   /* fills, codes, copies, saves and new passwords for one browser */
+#define WF_CHECKS 10                    /* web-check, for one login where it is allowed: apart from the others, a page can cause them */
 
 int  webfill_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, int own);    /* 1 if it handled op */
 void webfill_forget(void);              /* the main vault closes: everything of this in memory goes */

@@ -9,6 +9,7 @@
 #include "../vault/vclient.h"
 #include "../vault/vlist.h"
 #include "../vault/vplace.h"
+#include "../vault/webmatch.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -365,7 +366,7 @@ static void link_it(Peer *p) {
 /* …and then here. Only with both does it get its key */
 static void linked(Peer *p) {
     char whose[33];
-    WLink l = { .at = (long long)time(NULL) };
+    WLink l = { .at = (long long)time(NULL), .prog = wl_prog(p->browser) };
     int bad = links() == -2;
     vplace_whose(whose);
     for (int i = 0; L.n >= WL_MAX && i < L.n; i++) if (L.l[i].end) wl_drop(&L, &L.l[i]);
@@ -385,8 +386,10 @@ static int found(Peer *p) {
     char h[65];
     if (!p->r->key[0] || links()) return -1;
     wl_hash(p->r->key, h);
-    int no = vault_of(wl_find(&L, h));
+    WLink *l = wl_find(&L, h);
+    int no = vault_of(l);
     if (no < 0) return -1;
+    if (!l->prog[0]) { l->prog = wl_prog(p->browser); if (l->prog[0]) links_write(); }      /* linked before its program was written there */
     memcpy(p->h, h, sizeof h);
     p->no = (unsigned)no;
     p->gen = vc_vault_open(p->no);
@@ -426,6 +429,9 @@ static void on_question(Peer *p) {
         else { p->no = 0; ask(p, A_ANY, "web-hello", "", ""); }
         return;
     }
+    /* a browser's word for a page is an address, or it goes no further: "unlock" is shown to the person and no lord-vault sees it */
+    WebAddr at;
+    if (r->origin[0] && web_origin(r->origin, &at)) { fail(p, "bad-origin"); return; }
     if (r->op == WP_UNLOCK) { if (p->gen) says(p, "state", "open"); else wait_open(p, A_UNLOCK); return; }
     if (r->op == WP_LOCK && !wg_take(&G, WG_LOCK, now)) { fail(p, "too-many"); return; }
     if (!p->gen) { if (r->op == WP_HELLO) says(p, "state", "locked"); else if (r->op == WP_LOCK) say(p, "{}", 2); else fail(p, "locked"); return; }
@@ -586,7 +592,7 @@ char *webpw_links(void) {
     o += (size_t)snprintf(j, cap, "{\"links\":[");
     for (int i = 0; i < L.n; i++) {
         json_quote(q, sizeof q, L.l[i].name);
-        o += (size_t)snprintf(j + o, cap - o, "%s{\"id\":\"%.16s\",\"name\":%s,\"vault\":%d,\"created\":%lld", i ? "," : "", L.l[i].hash, q, vault_of(&L.l[i]), L.l[i].at);
+        o += (size_t)snprintf(j + o, cap - o, "%s{\"id\":\"%.16s\",\"name\":%s,\"program\":\"%s\",\"vault\":%d,\"created\":%lld", i ? "," : "", L.l[i].hash, q, L.l[i].prog, vault_of(&L.l[i]), L.l[i].at);
         o += (size_t)snprintf(j + o, cap - o, L.l[i].end ? ",\"end\":\"%s\"}" : "}", L.l[i].end);
     }
     snprintf(j + o, cap - o, "]}");

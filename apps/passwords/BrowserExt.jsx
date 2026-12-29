@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { extRows, extSet, toast } from './api.js';
 import { Group, Hint } from './ui.jsx';
 
-// what a row says. x: { id, name, state: 'off' | 'on' | 'other', all, path }; linked: a browser of that name is linked
+// what a row says. x: { id, name, state: 'off' | 'on' | 'other', all, path }; linked: that browser is linked
 function words(x, linked) {
   const browser = x.name;
   if (x.state === 'other') return t('passwords.web.ext.other', { path: x.path });
@@ -22,7 +22,7 @@ export function BrowserExt({ linked, onRemoved, ask }) {
   const set = (x, on) => {
     const bad = extSet(x.id, on);
     if (bad) toast(t(bad === 'denied' ? 'passwords.web.ext.err.denied' : 'passwords.web.ext.err.io', { browser: x.name }));
-    else { setLast(on ? '' : x.id); if (!on) onRemoved(x.name); }
+    else { setLast(on ? '' : x.id); if (!on) onRemoved(x); }
     setRows(extRows());
   };
   if (!rows.length) return null;
@@ -40,7 +40,7 @@ export function BrowserExt({ linked, onRemoved, ask }) {
             <LetterIcon size={36} name={x.name} />
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <Text style={{ fontSize: 14, fontWeight: 600, color: th.text, textAlign: 'start' }}>{x.name}</Text>
-              <Text style={text}>{last === x.id && x.state === 'off' ? t('passwords.web.ext.gone', { browser: x.name }) : words(x, linked(x.name))}</Text>
+              <Text style={text}>{last === x.id && x.state === 'off' ? t('passwords.web.ext.gone', { browser: x.name }) : words(x, linked(x.id))}</Text>
               {x.all && x.state !== 'other' ? <Text style={text}>{t('passwords.web.ext.all')}</Text> : null}
             </View>
             {x.state === 'on' ? <Button small label={t('passwords.web.take')} onClick={() => ask({ x, yes: () => set(x, false) })} />

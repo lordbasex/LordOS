@@ -345,7 +345,7 @@ int main(int argc, char **argv) {
     OK("nor a vault that isn't in the list", webpw_answer(sheet_n(), "vault", "", "", 0, "", 77) == -1 && webpw_answer(sheet_n(), "vault", "", "", 0, "", -1) == -1 && webpw_answer(sheet_n(), "vault", "", "", 0, "", -5) == -1);
     OK("no", !webpw_answer(sheet_n(), "cancel", "", "", 0, "", -1) && !strcmp(hear(s, 20), "{\"error\":\"cancelled\"}") && !webpw_sheet()[0]);
     OK("linked with another one", !pair_with(k2, (unsigned)no));
-    snprintf(c, sizeof c, "\"id\":\"%s\",\"name\":\"Firefox 2\",\"vault\":%d", num(k2), no);
+    snprintf(c, sizeof c, "\"id\":\"%s\",\"name\":\"Firefox 2\",\"program\":\"firefox-esr\",\"vault\":%d", num(k2), no);
     OK("Passwords' page says so", linked(c) && strstr(LK, num(key)));
     AT(1); own("{\"op\":\"web-list\"}"); OK("it is in that vault's list, and only it", strstr(L, num(k2)) && !strstr(L, num(key)));
     AT(0); own("{\"op\":\"web-list\"}"); OK("and not in the first one's", !strstr(L, num(k2)) && strstr(L, num(key)));
