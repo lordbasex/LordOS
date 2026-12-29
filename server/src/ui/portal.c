@@ -1579,10 +1579,11 @@ static int insist_wait(const char *who, const char *named, unsigned pid) {
 /* The person pressed something in that process's own window just now, and after the last chooser went: this one they asked
  * for. One press is good for one chooser. Only for a program told apart for sure. */
 #define PRESS_MS 3000
-static uint64_t chooser_over;           /* when the last one went from the screen */
+static double chooser_over;             /* when the last one went from the screen, by the same clock as a press and as finely */
+static double ms_exact(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6; }
 static int press_of(unsigned pid, int sure) {
     double at = sure ? wl_press_ms(pid) : 0;
-    return at > 0 && at > (double)chooser_over && (double)ms_now() - at < PRESS_MS;
+    return at > 0 && at > chooser_over && ms_exact() - at < PRESS_MS;
 }
 /* the program ends its own request, or goes from the bus with it: counted when the person had the chooser in front */
 static void took_away(const CsSess *s) { if (chooser_up(s)) csm_insist_closed(&closes, closes_key(cast_app[cast_idx(s)].pid), ms_now()); }
@@ -1603,7 +1604,7 @@ static int lists_wait(uint64_t *wait) {
 enum { SH_FREE, SH_ASKING, SH_CHOOSING, SH_SAVING };
 static struct { int id, color, st, asked, sure, pidfd1; uint32_t serial; unsigned pid; uint64_t wait, turn; char who[128], sender[256], handle[400]; } shot;
 #define SHOT_LINE 4
-static struct { int id, color; char sender[256], handle[400]; } shot_line[SHOT_LINE];     /* asked for while that one was only in line: the next */
+static struct { int id, color; uint32_t serial; unsigned pid; char sender[256], handle[400]; } shot_line[SHOT_LINE];     /* asked for while that one was only in line: the next */
 static int nshot_line;
 static void shot_line_drop(int i) { memmove(&shot_line[i], &shot_line[i + 1], sizeof shot_line[0] * (size_t)(--nshot_line - i)); }
 static uint64_t turns;                  /* who came first (cast_app.turn, shot.turn: set while in line for the screen) */
@@ -1686,7 +1687,7 @@ static void casts_changed(void) {
 }
 
 static void chooser_gone(int id) {
-    chooser_over = ms_now();
+    chooser_over = ms_exact();
     char j[32];
     snprintf(j, sizeof j, "{\"id\":%d}", id);
     hw_emit("portal-cast-gone", j);
@@ -2008,7 +2009,7 @@ static void sc_prop(DBuf *b, const char *name) {
 void portal_cast_chosen(int id, const CastSource *src, int n) {
     CsSess *s = csm_by_id(&csm, id);
     if (!s || !chooser_up(s)) return;
-    chooser_over = ms_now();
+    chooser_over = ms_exact();
     char req[CSM_PATH_MAX];
     snprintf(req, sizeof req, "%s", s->req);
     uint32_t kinds[CSM_MAX_SOURCES];
@@ -2227,7 +2228,7 @@ static void shot_gone(int tell) {
         snprintf(j, sizeof j, "{\"id\":%d}", shot.id);
         hw_emit("portal-shot-gone", j);
     }
-    if (shot.st == SH_CHOOSING) chooser_over = ms_now();
+    if (shot.st == SH_CHOOSING) chooser_over = ms_exact();
     if (shot.pidfd1 > 0) close(shot.pidfd1 - 1);
     memset(&shot, 0, sizeof shot);
 }
@@ -2241,14 +2242,36 @@ static void shot_request(const DMsg *m, int color) {
     const char *token = opt_token(&r);      /* modal and interactive: always interactive, the person picks */
     if (r.err) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.InvalidArgs", "options"); return; }
     if (shot_busy() || csm_choosing(&csm) || nshot_line == SHOT_LINE) { dbus_error(&conn, m, "org.freedesktop.portal.Error.Failed", "another app is asking"); return; }
+    /* one waiting for each program: the line's few places are for several (another connection of it: shot_line_pid) */
+    int mine = shot.st == SH_ASKING && !strcmp(shot.sender, m->sender);
+    for (int i = 0; i < nshot_line; i++) mine |= !strcmp(shot_line[i].sender, m->sender);
+    if (mine) { dbus_error(&conn, m, "org.freedesktop.portal.Error.Failed", "one of yours is waiting"); return; }
     int k = nshot_line++;
     shot_line[k].id = ++shot_seq;
     shot_line[k].color = color;
+    shot_line[k].pid = 0;
     snprintf(shot_line[k].sender, sizeof shot_line[k].sender, "%s", m->sender);
     request_path(m->sender, token, shot_seq, shot_line[k].handle, sizeof shot_line[k].handle);
     reply_handle(m, shot_line[k].handle);
     if (cast_away) { respond(m->sender, shot_line[k].handle, 2); shot_line_drop(k); return; }      /* as a share (sc_start) */
+    DBuf b;
+    dw_init(&b);
+    dw_str(&b, m->sender);
+    DHdr h = { .type = DBUS_CALL, .path = "/org/freedesktop/DBus", .iface = "org.freedesktop.DBus",
+               .member = "GetConnectionUnixProcessID", .dest = "org.freedesktop.DBus", .sig = "s" };
+    shot_line[k].serial = shot.st == SH_FREE ? 0 : dbus_send(&conn, &h, &b);      /* next already: shot_next asks by itself */
+    dw_free(&b);
     shot_next();
+}
+/* whose one in line is: a process has one waiting, by however many connections it asks */
+static void shot_line_pid(int k, unsigned pid) {
+    shot_line[k].serial = 0;
+    shot_line[k].pid = pid;
+    int mine = shot.st == SH_ASKING && shot.pid == pid;
+    for (int i = 0; i < nshot_line; i++) mine |= i != k && shot_line[i].pid == pid;
+    if (!pid || !mine) return;
+    respond(shot_line[k].sender, shot_line[k].handle, 2);
+    shot_line_drop(k);
 }
 
 /* The first of the line becomes the one request being answered, when there is none. */
@@ -2257,6 +2280,7 @@ static void shot_next(void) {
     memset(&shot, 0, sizeof shot);
     shot.id = shot_line[0].id;
     shot.color = shot_line[0].color;
+    shot.pid = shot_line[0].pid;
     shot.st = SH_ASKING;
     memcpy(shot.sender, shot_line[0].sender, sizeof shot.sender);
     memcpy(shot.handle, shot_line[0].handle, sizeof shot.handle);
@@ -2716,6 +2740,13 @@ static void on_reply(const DMsg *m) {
         shot_ask(pid, pidfd);
         return;
     }
+    for (int i = 0; i < nshot_line; i++) {
+        if (!shot_line[i].serial || shot_line[i].serial != m->reply_serial) continue;
+        uint32_t pid = 0;
+        if (m->type == DBUS_RETURN && m->sig && !strcmp(m->sig, "u")) { DRd r; dr_init(&r, m); pid = dr_u32(&r); if (r.err) pid = 0; }
+        shot_line_pid(i, pid);
+        return;
+    }
     for (int i = 0; i < npicks; i++) {
         if (picks[i].pid || !picks[i].serial || picks[i].serial != m->reply_serial) continue;
         uint32_t pid = 0;
@@ -3026,10 +3057,12 @@ void portal_dispatch(void) {
 }
 
 /* What waited for the packages' lists (lists_wait), once they are there, or for another's chooser to go: first come, first. */
+static int sweeping;                    /* a program with the whole screen went, maybe: looked at once the lists are there */
 static int in_line(int i) { return csm.s[i].st == CS_CHOOSING && cast_app[i].turn; }
 static int shot_waits(void) { return shot.st == SH_ASKING && shot.turn; }
 static int chooser_free(void) { return !shot_busy() && !csm_choosing(&csm); }
 void portal_tick(void) {
+    sweeping = castperm_sweep();
     if (!up) return;
     if (no_wait && (castperm_ready() || ms_now() >= no_wait)) cast_perm(NULL, 1);
     for (uint64_t last = 0;;) {
@@ -3054,6 +3087,7 @@ void portal_tick(void) {
     shot_next();
 }
 double portal_timeout(void) {
+    if (sweeping) return LISTS_LOOK_MS;
     if (!up) return -1;
     int line = nshot_line > 0 || shot_waits();
     if (no_wait || (shot_waits() && shot.wait)) return LISTS_LOOK_MS;

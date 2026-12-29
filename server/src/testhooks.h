@@ -31,6 +31,12 @@
  *                       another's
  *   agent 1|0           the presses and keys from here on are an AI agent's, as wl.c tells them (hands_injecting), until 0
  *                       (both: tests/lastpress_headless.py)
+ *   touch X Y 1|0       a finger down on, or up from, the touchscreen there (wl_input.c); from the first
+ *                       one on, the seat has a touchscreen
+ *   alone               "ok 1" while a program with the whole screen without asking would go on with no chooser
+ *                       (portal_cast_alone), else "ok 0"
+ *   say WHAT N          what portal_cast_alone asks is N, for "alone" only: screens (lit, 0 as it is), mirror,
+ *                       viewers, holder, agent-on (connected), agent-input (tests/alone_headless.py)
  *   where               "ok X Y": where the person's pointer image is drawn (Hands: an agent's input never moves it,
  *                       tests/hands_e2e.py)
  *   displays N          the headless frame split into N (1 to 4) displays side by side, as N monitors: one wl_output
@@ -72,6 +78,9 @@ typedef struct {
     void (*viewer_button)(int button, int down);
     double (*press)(unsigned pid);                               /* wl_press_ms */
     void (*agent)(int on);
+    void (*touch)(int x, int y, int down);
+    int  (*alone)(void);
+    int  (*say)(const char *what, int n);                        /* 0, or -1: no such thing */
 } TestHooks;
 
 int  testhooks_start(const TestHooks *h);   /* after dropping privileges; 0 when the socket listens */

@@ -1754,7 +1754,7 @@ build/obj-testhooks/%.o: src/%.c $(HDR)
 	$(CC) $(CPPFLAGS) -DLORD_TEST_HOOKS $(CFLAGS) $(WARN) -std=c11 -c -o $@ $<
 build/obj-testhooks/main.o: build/gen/lord_version.h
 build/lord-server-test: build/lord-server $(TESTHOOK_OBJ)
-	$(CC) $(LDFLAGS) -Wl,--wrap=hands_injecting -o $@ $(TESTHOOK_OBJ) $(filter-out $(TESTHOOK_SWAP),$(shell cat build/lord-server.objs)) $(LDLIBS)
+	$(CC) $(LDFLAGS) $(foreach f,hands_injecting hands_active hands_agent_owns_input display_current mirror_viewers share_holder tp_count,-Wl,--wrap=$(f)) -o $@ $(TESTHOOK_OBJ) $(filter-out $(TESTHOOK_SWAP),$(shell cat build/lord-server.objs)) $(LDLIBS)
 all: build/lord-server-test
 
 ifeq ($(GPU),1)

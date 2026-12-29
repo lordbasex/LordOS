@@ -1,5 +1,5 @@
 /* lastpress_client.c — one window that says what reaches it (tests/lastpress_headless.py): "pid N", "mapped", and then
- * "in", "out", "press", "release", "focus", "blur" and "key", a line each. Arguments: the window's
+ * "in", "out", "press", "release", "focus", "blur", "key", "touch" and "lift", a line each. Arguments: the window's
  * title, width and height. */
 #include <stdint.h>
 #include <stdio.h>
@@ -60,6 +60,13 @@ static void k_key(void *d, struct wl_keyboard *k, uint32_t n, uint32_t t, uint32
 static void k_mods(void *d, struct wl_keyboard *k, uint32_t n, uint32_t a, uint32_t b, uint32_t c, uint32_t g) { (void)d; (void)k; (void)n; (void)a; (void)b; (void)c; (void)g; }
 static const struct wl_keyboard_listener kbd_l = { .keymap = k_map, .enter = k_enter, .leave = k_leave, .key = k_key, .modifiers = k_mods };
 
+static struct wl_touch *touch;
+static void t_down(void *d, struct wl_touch *t, uint32_t n, uint32_t tm, struct wl_surface *s, int32_t id, wl_fixed_t x, wl_fixed_t y) { (void)d; (void)t; (void)n; (void)tm; (void)s; (void)id; (void)x; (void)y; puts("touch"); }
+static void t_up(void *d, struct wl_touch *t, uint32_t n, uint32_t tm, int32_t id) { (void)d; (void)t; (void)n; (void)tm; (void)id; puts("lift"); }
+static void t_motion(void *d, struct wl_touch *t, uint32_t tm, int32_t id, wl_fixed_t x, wl_fixed_t y) { (void)d; (void)t; (void)tm; (void)id; (void)x; (void)y; }
+static void t_none(void *d, struct wl_touch *t) { (void)d; (void)t; }
+static const struct wl_touch_listener tch_l = { .down = t_down, .up = t_up, .motion = t_motion, .frame = t_none, .cancel = t_none };
+
 static void reg_global(void *d, struct wl_registry *r, uint32_t name, const char *iface, uint32_t ver) {
     (void)d; (void)ver;
     if (!strcmp(iface, wl_compositor_interface.name)) comp = wl_registry_bind(r, name, &wl_compositor_interface, 4);
@@ -83,6 +90,8 @@ int main(int argc, char **argv) {
     xdg_wm_base_add_listener(wmbase, &wm_l, NULL);
     wl_pointer_add_listener(wl_seat_get_pointer(seat), &ptr_l, NULL);
     wl_keyboard_add_listener(wl_seat_get_keyboard(seat), &kbd_l, NULL);
+    touch = wl_seat_get_touch(seat);
+    wl_touch_add_listener(touch, &tch_l, NULL);
     surf = wl_compositor_create_surface(comp);
     struct xdg_surface *xs = xdg_wm_base_get_xdg_surface(wmbase, surf);
     xdg_surface_add_listener(xs, &xs_l, NULL);

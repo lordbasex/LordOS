@@ -21,11 +21,16 @@ int  castperm_get(const char *who);
  * for one castperm_name_ok takes). */
 int  castperm_set(const char *who, int state);
 /* "Allow the whole screen without asking" (docs/LINUX-APP-PERMISSIONS.md 3.3): 1 only for a program already allowed that the
- * person turned it on for. Setting any answer above turns it off. */
+ * person turned it on for. Setting any answer above turns it off. It is for what was installed then, never for the id alone:
+ * the Debian package that brought its entry, or the Flatpak ref, its origin and which installation it is in. Another one
+ * under the same id doesn't have it, and nor does an entry with none of that written. */
 int  castperm_whole(const char *who);
 /* 0, or -1: turned on, it needs an "allow" that was written down and must be written down itself, or it stays off; turned
  * off, it is off at once, and -1 says that it couldn't be written down (it holds until the session ends). */
 int  castperm_whole_set(const char *who, int on);
+/* Turns it off for every program that isn't there any more, or is another one now. To be called often: it looks only at the
+ * session's start and when the installed programs changed (apps_changes). 1: it waits for the packages' lists, call it again. */
+int  castperm_sweep(void);
 /* Which package brought what, that the calls above and launchid_of may need (a start script, a program not told apart while
  * some app is refused: castperm_any_no). Reading it is up to a second of a busy disk, so a thread does it, and only when
  * it changed: 1 it is in hand (or can't be had), 0 it is being read: ask again in a moment (ui/portal.c waits, portal_tick).

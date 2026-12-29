@@ -58,6 +58,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -411,6 +412,9 @@ void apps_warm(const char *home) {
     free(e);
 }
 
+static unsigned changes;
+unsigned apps_changes(void) { return changes; }
+
 int apps_list(const char *lang, const DesktopApp **out) {
     char dirs[2][PATH_MAX];
     app_dirs(dirs);
@@ -425,6 +429,7 @@ int apps_list(const char *lang, const DesktopApp **out) {
     int fresh[2];
     for (int d = 0; d < 2; d++) fresh[d] = mt[d] && t - mt[d] < APPS_SETTLE_NS && mt[d] - t < APPS_SETTLE_NS;
     if (apps && !strcmp(cached_lang, lang) && mt[0] == cached_mtime[0] && mt[1] == cached_mtime[1]) { *out = apps; return napps; }
+    changes++;
 
     DesktopApp *list = calloc(MAX_APPS, sizeof *list);
     char (*ids)[160] = calloc(MAX_APPS * 2, sizeof *ids);
@@ -1042,6 +1047,20 @@ static int flatpak_find(const char *id, char *arch, size_t an, char *branch, siz
     return fpak_installed("/var/lib/flatpak", id, arch, an, branch, bn, md, mn);
 }
 
+int apps_flatpak_ref(const char *id, char *out, size_t n) {
+    const char *h = getenv("HOME");
+    char roots[2][PATH_MAX], arch[32], branch[FPAK_BRANCH_MAX], from[128];
+    if (!h || h[0] != '/' || snprintf(roots[0], sizeof roots[0], "%s/.local/share/flatpak", h) >= (int)sizeof roots[0]) roots[0][0] = 0;
+    snprintf(roots[1], sizeof roots[1], "/var/lib/flatpak");
+    for (int k = 0; k < 2; k++) {           /* the person's first, as it is started (flatpak_find) */
+        if (!roots[k][0] || fpak_installed(roots[k], id, arch, sizeof arch, branch, sizeof branch, NULL, 0)) continue;
+        if (fpak_origin(roots[k], id, arch, branch, from, sizeof from)) return -1;
+        int w = snprintf(out, n, "%s/%s/%s@%s", k ? "system" : "user", arch, branch, from);
+        return w > 0 && (size_t)w < n ? 0 : -1;
+    }
+    return -1;
+}
+
 int apps_flatpak_installed(const char *id) {
     char arch[32], branch[FPAK_BRANCH_MAX];
     return fpak_id_ok(id) && !flatpak_find(id, arch, sizeof arch, branch, sizeof branch, NULL, 0);
@@ -1541,6 +1560,10 @@ int apps_flatpak_list(const char *lang, const DesktopApp **out) {
         closedir(d);
     }
     free(e);
+    static uint64_t was;
+    uint64_t now = 14695981039346656037ull;     /* FNV-1a of the ids: another list */
+    for (int i = 0; i < n; i++) for (const char *p = flatpaks[i].id;; p++) { now = (now ^ (unsigned char)*p) * 1099511628211ull; if (!*p) break; }
+    if (now != was) { was = now; changes++; }
     *out = flatpaks;
     return n;
 }

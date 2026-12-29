@@ -30,7 +30,7 @@ import { View, Text, mainBox, addListener, screen } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { settings, useSettings } from './settings.js';
 import { useTheme } from './theme.js';
-import { t, formatDate, formatTime, weekdayName, appName } from './i18n.js';
+import { t, formatDate, formatTime, formatNumber, weekdayName, appName } from './i18n.js';
 import { monitor } from './monitor.js';
 import { componentLabel } from './netmodel.js';
 import { notify, dismissNotification, updateNotification, notifyHistory } from './notify.js';
@@ -586,18 +586,31 @@ function castRefused(who, why) {
     actions: [{ id: 'settings', label: t('shell.cast.refusedChange'), run: () => wm.open('settings', { args: { section: 'privacy', page: 'screen', nonce: Date.now() } }) }] });
 }
 // A program with "without asking" (Settings > Privacy) began to see the whole screen: said each time, with a way to end it
-// that goes when the share does. A browser begins twice for one share (its own dialog's picture first): the centre keeps one.
-const castWholes = new Map();       // the share's id -> { n: its notice's, who, ended }
-const CAST_AGAIN_MS = 60000;
+// that goes when the share does. No other program's notifications take its place, it is on screen for 5 s however short the
+// share was, and the centre keeps one for each share going on and one for a program's shares that are over, which says how many.
+const castWholes = new Map();       // the share's id -> { n: its notice's, who, at, count, ended }
+const CAST_SEEN_MS = 5000;
 function castWhole(id, who) {
-  for (const [k, w] of castWholes) if (w.ended && w.who === who && Date.now() - w.ended < CAST_AGAIN_MS) { castWholes.delete(k); notifyHistory.set((l) => l.filter((x) => x.id !== w.n)); }
-  castWholes.set(id, { who, ended: 0, n: notify({ label: castAsker({ who }), icon: castIcon(who), title: t('shell.cast.wholeTitle', { app: castAsker({ who }) }), body: t('shell.cast.wholeBody'), timeout: 10000,
+  let count = 1;
+  for (const [k, w] of castWholes) {
+    if (!w.ended || w.who !== who) continue;
+    castWholes.delete(k);
+    if (notifyHistory.get().some((x) => x.id === w.n)) count += w.count;       // the person took it away: counted from here
+    dismissNotification(w.n);
+    notifyHistory.set((l) => l.filter((x) => x.id !== w.n));
+  }
+  const app = castAsker({ who }), title = t('shell.cast.wholeTitle', { app });
+  castWholes.set(id, { who, at: Date.now(), count, ended: false, n: notify({ label: app, icon: castIcon(who), title: count > 1 ? `${title} (${formatNumber(count)})` : title, body: t('shell.cast.wholeBody'), timeout: 10000, hold: true,
     actions: [{ id: 'stop', label: t('shell.capture.stopSharing'), run: () => castStop(id) }] }) });
 }
 castRuns.subscribe(() => {
   for (const [id, w] of castWholes) {
-    if (w.ended) { if (Date.now() - w.ended >= CAST_AGAIN_MS) castWholes.delete(id); }
-    else if (!castRuns.get().some((r) => r.id === id)) { w.ended = Date.now(); dismissNotification(w.n); updateNotification(w.n, { actions: [] }); }
+    if (w.ended || castRuns.get().some((r) => r.id === id)) continue;
+    w.ended = true;
+    const left = CAST_SEEN_MS - (Date.now() - w.at);
+    if (left <= 0) dismissNotification(w.n);
+    updateNotification(w.n, { actions: [] });
+    if (left > 0) setTimeout(() => dismissNotification(w.n, 'expired'), left);
   }
 });
 function castIcon(who) {

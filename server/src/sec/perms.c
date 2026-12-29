@@ -21,7 +21,7 @@ int perm_from_name(const char *s) { for (int i = 0; i < PERM_COUNT; i++) if (!st
 int perm_declarable(const char *s) { int p = perm_from_name(s); return p >= 0 && p != PERM_SHORTCUTS && p != PERM_IDLE && p != PERM_VR && p != PERM_SCREEN_WHOLE; }
 
 #define MAX_ENTRIES 512
-typedef struct { char app[PERM_APP_MAX]; unsigned char state[PERM_COUNT]; long long when[PERM_COUNT]; int used; } Row;
+typedef struct { char app[PERM_APP_MAX]; unsigned char state[PERM_COUNT]; long long when[PERM_COUNT]; int used; char of[PERM_OF_MAX]; /* PERM_SCREEN_WHOLE's */ } Row;
 static Row rows[MAX_ENTRIES];
 static int nrows;
 static char file_path[PATH_MAX];
@@ -59,6 +59,8 @@ static void load(void) {
             const char *st = json_str(p, "state");
             r->state[idx] = st && !strcmp(st, "allow") ? PERM_ALLOW : st && !strcmp(st, "deny") ? PERM_DENY : PERM_ASK;
             r->when[idx] = (long long)json_num(p, "when", 0);
+            const char *of = idx == PERM_SCREEN_WHOLE ? json_str(p, "of") : NULL;
+            if (of && strlen(of) < sizeof r->of) snprintf(r->of, sizeof r->of, "%s", of);
         }
     }
     json_free(&d);
@@ -109,8 +111,11 @@ static int save(void) {
         int firstP = 1;
         for (int p = 0; p < PERM_COUNT; p++) {
             if (r->state[p] == PERM_ASK) continue;
-            fprintf(f, "%s      \"%s\": { \"state\": \"%s\", \"when\": %lld }", firstP ? "" : ",\n",
+            fprintf(f, "%s      \"%s\": { \"state\": \"%s\", \"when\": %lld", firstP ? "" : ",\n",
                     names[p], r->state[p] == PERM_ALLOW ? "allow" : "deny", r->when[p]);
+            char oq[PERM_OF_MAX * 6 + 3];
+            if (p == PERM_SCREEN_WHOLE && r->of[0]) { json_quote(oq, sizeof oq, r->of); fprintf(f, ", \"of\": %s", oq); }
+            fprintf(f, " }");
             firstP = 0;
         }
         fprintf(f, "\n    }");
@@ -122,10 +127,16 @@ static int save(void) {
     return 0;
 }
 
-int perm_set(const char *app_id, Perm p, PermState state) {
-    if (!loaded || !app_id || p < 0 || p >= PERM_COUNT || strlen(app_id) >= PERM_APP_MAX) return -1;
+int perm_set(const char *app_id, Perm p, PermState state) { return perm_set_of(app_id, p, state, ""); }
+const char *perm_of(const char *app_id, Perm p) {
+    Row *r = loaded && app_id && p == PERM_SCREEN_WHOLE ? find(app_id, 0) : NULL;
+    return r ? r->of : "";
+}
+int perm_set_of(const char *app_id, Perm p, PermState state, const char *of) {
+    if (!loaded || !app_id || p < 0 || p >= PERM_COUNT || strlen(app_id) >= PERM_APP_MAX || strlen(of) >= PERM_OF_MAX) return -1;
     Row *r = find(app_id, 1);
     if (!r) return -1;
+    if (p == PERM_SCREEN_WHOLE) snprintf(r->of, sizeof r->of, "%s", of);
     r->state[p] = (unsigned char)state;
     r->when[p] = (long long)time(NULL);
     return save();

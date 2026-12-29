@@ -59,13 +59,25 @@ check('without asking: a notice with Stop sharing', notifications.get().some((n)
 whole().actions[0].run();
 check('without asking: the button ends that share', stopped.join() === '31', stopped.join());
 castEvent('portal-casts', [{ id: 32, who: 'desktop:x' }]);
-check('without asking: over, the banner goes and the centre keeps it without the button', !castRuns.get().some((r) => r.id === 31) && !notifications.get().some((n) => n.id === wid)
+check('without asking: over, the button goes and the centre keeps it', !castRuns.get().some((r) => r.id === 31) && notifications.get().find((n) => n.id === wid)?.actions?.length === 0
   && notifyHistory.get().find((n) => n.id === wid)?.actions?.length === 0);
 castEvent('portal-casts', [{ id: 33, who: 'desktop:x' }]);
 __lordHw('portal-cast-whole', { id: 33, who: 'desktop:x' });
-check('without asking: the same program at once again, one entry', !notifyHistory.get().some((n) => n.id === wid) && whole().actions.length === 1 && whole().id !== wid);
+check('without asking: the same program again, one entry that says two', !notifyHistory.get().some((n) => n.id === wid) && !notifications.get().some((n) => n.id === wid)
+  && whole().actions.length === 1 && whole().id !== wid && whole().title.endsWith('(2)'), whole().title);
 castEvent('portal-casts', [{ id: 33, who: 'desktop:x' }, { id: 34, who: 'desktop:y' }]);
 const first = whole().id;
 __lordHw('portal-cast-whole', { id: 34, who: 'desktop:y' });
 check('without asking: another program has its own', notifyHistory.get().some((n) => n.id === first) && whole().id !== first);
+// others can't push them out, on screen or in the centre, and a share of an instant is on screen for 5 s
+const second = whole().id;
+for (let i = 0; i < 70; i++) notify({ app: 'x', title: `n${i}`, sound: false });
+const on = () => notifications.get().map((n) => n.id);
+check('without asking: seventy notifications later both are on screen, first', on().slice(0, 2).join() === `${second},${first}` && on().length === 4, on().join());
+check('without asking: and in the centre, with their buttons', [first, second].every((k) => notifyHistory.get().find((n) => n.id === k)?.actions.length === 1) && notifyHistory.get().length === 50, notifyHistory.get().length);
+castEvent('portal-casts', [{ id: 33, who: 'desktop:x' }]);
+await wait(4000);
+check('without asking: over in an instant, still said 4 s later', on().includes(second) && on().includes(first));
+await wait(1500);
+check('without asking: and gone after 5, the other goes on', !on().includes(second) && on().includes(first) && notifyHistory.get().some((n) => n.id === second));
 process.exit(0);
