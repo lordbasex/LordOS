@@ -208,7 +208,8 @@ static int test_fetch(FetchItem *it, int n) {
 /* dpkg, made up. <system>/mode says how the driver's build goes, once its package is configured:
  *   ok; refused, cut (dkms-try's two notes); silent (no module and no note); fails; full (dpkg says the disk is full);
  *   other (built, and another package fails); busy (refused, and the lock can't be taken again afterwards); stuck (refused, and
- *   it takes nothing out); needed (refused, and something else needs gcc by now); wanted (the same, the driver itself); power, power2
+ *   it takes nothing out); needed (refused, and something else needs gcc by now); wanted (the same, the driver itself); nohead
+ *   (linux-headers-amd64 can't be installed, the rest is well); power, power2
  *   (a power cut while the driver is unpacked, or before anything is configured: the action and dpkg end at once); hook (the headers' own hook tried it and left its note)
  * <system>/conf: the packages that have a configuration, which --remove leaves */
 static const char fake_dpkg[] =
@@ -228,6 +229,7 @@ static const char fake_dpkg[] =
     "    drop $p; printf 'Package: %s\\nStatus: install ok unpacked\\nVersion: %s\\nArchitecture: amd64\\nDescription: d\\n\\n' $p ${v%_*} >> $S\n"
     "    case $p in linux-headers-[0-9]*) mkdir -p $R/lib/modules/${p#linux-headers-}/build; echo > $R/lib/modules/${p#linux-headers-}/build/Makefile\n"
     "      [ $M != hook ] || echo '6.30.223.271-26 again' > $N/broadcom-sta--6.30.223.271--" K ";; esac\n"
+    "    [ $p$M != linux-headers-amd64nohead ] || { is $p 'install reinstreq half-installed'; rc=1; }\n"
     "    [ $p$M != " MACWIFI_PKG "power ] || { is $p 'install reinstreq half-installed'; kill -9 $PPID; exit 1; };;\n"
     "  --purge|--remove) case $M-$a in stuck-*|needed-gcc|wanted-" MACWIFI_PKG ") is $a \"purge ok installed\"; rc=1; continue;; esac\n"
     "    [ $what = --remove ] && grep -qsx $a $R/conf && { is $a 'deinstall ok config-files'; continue; }; drop $a; unlink $I/$a.list;; esac\ndone\n"
@@ -256,7 +258,7 @@ static void made_up_try(const char *k) {
     snprintf(held, sizeof held, "%d", WEXITSTATUS(st));
     CHECK(fd >= 0 && !strcmp(held, "0"), "dkms-try runs with dpkg's lock held");
     if (fd >= 0) close(fd);
-    if (!strcmp(m, "ok") || !strcmp(m, "nohook")) { snprintf(f, sizeof f, PKG_SYS "/lib/modules/%s/updates/dkms/wl.ko.xz", k); put(f, "ko"); }
+    if (!strcmp(m, "ok") || !strcmp(m, "nohook") || !strcmp(m, "nohead")) { snprintf(f, sizeof f, PKG_SYS "/lib/modules/%s/updates/dkms/wl.ko.xz", k); put(f, "ko"); }
     else { snprintf(f, sizeof f, MACWIFI_NOTES "/broadcom-sta--6.30.223.271--%s", k); put(f, !strcmp(m, "refused") ? "6.30.223.271-26 build\n" : "6.30.223.271-26 again\n1 0.8.10.6\n"); }
     if (!strcmp(m, "loses")) unlink(PKG_SYS "/lib/modules/" OTHER "/updates/dkms/wl.ko.xz");
 }
@@ -573,6 +575,8 @@ int main(void) {
         SAYS("OK macwifi.restart");
         CHECK(listed("linux-headers-amd64") == (i == 0 || i == 3) && !strstr(dpkg_log(), "/" MACWIFI_PKG "_") && NO_PURGE() && access(JOURNAL, F_OK), "(%d) the headers of the kernels to come: %s", i, dpkg_log());
     }
+    CUT_AT("power2"); (void)!system("sed -i '/^Package: linux-headers-amd64$/,/^$/d' " DPKG_STATUS); gone(PKG_SYS "/var/lib/dpkg/info/linux-headers-amd64.list"); mode("nohead");
+    SAYS("OK macwifi.restart"); CHECK(listed(MACWIFI_PKG) && strstr(ran, TRY) && NO_PURGE() && access(JOURNAL, F_OK), "nor when dpkg fails with them: the driver is tried, and nothing is taken out: %s", dpkg_log());
     for (int i = 0; i < 2; i++) {
         CUT_AT(i ? "power2" : "power"); mode("refused");
         act("install"); CHECK(!strcmp(said, i ? "ERR macwifi.buildFailed kernel=6.12.122+deb13-amd64 reason=macwifi.undoneSome%20count%3D5\n" : "ERR macwifi.buildFailed kernel=6.12.122+deb13-amd64 reason=macwifi.undoneSome%20count%3D3\n"), "what is left is counted");

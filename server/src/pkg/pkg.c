@@ -1654,7 +1654,7 @@ static int macwifi_journal(const Plan *plan) {
 
 /* Was the action before this one cut short (a power cut), with the driver new and no kernel that has its module? This one then goes
  * on from what is there, and nothing is taken out before it is known that it can't be built. In any other case the journal is
- * of no use any more. Both locks are held. */
+ * of no use any more. The lock of pkg-* is held. */
 static int macwifi_recover(void) {
     if (macwifi_journal_read() && !macwifi_built(NULL)) return 1;
     macwifi_autos(0);
@@ -1781,7 +1781,8 @@ static int macwifi_install(const char *kernel, const char *hdr) {
     bad = p.n && apply_plan(&x, &st, &p, 0, NULL, NULL);
     plan_starts = NULL;
     plan_quiet = 0;
-    if (bad && ready && plan_fail.why >= PF_NET && plan_fail.why <= PF_ROOM) bad = upgraded = 0;       /* it can be built without what couldn't be downloaded */
+    /* everything that builds it is there: what couldn't be brought, or installed, doesn't stop it. With dpkg in use it can't be built either */
+    if (bad && ready && plan_fail.why != PF_BUSY && plan_fail.why != PF_LOCK) bad = upgraded = 0;
     /* the driver was there: the headers' own hook has just tried it, or it is tried now */
     if (known && !bad && !macwifi_built(kernel) && !macwifi_noted(kernel) && (dl = lock_dpkg()) >= 0) {
         const char *const a[] = { "/usr/lib/lordos/dkms-try", kernel, NULL };

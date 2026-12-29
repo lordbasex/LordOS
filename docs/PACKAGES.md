@@ -711,7 +711,8 @@ whatever happens. The file goes when the driver is built or taken out: the actio
 builds the driver, finds it built or doesn't find its package any more, and any other installation or removal of the driver
 by LordOS. While it is there and no kernel has `wl`, the installation is unfinished. The next run goes on with it: what is
 unpacked is configured, what was cut is installed again, and it is built, without Internet when nothing is missing. When only
-`linux-headers-amd64` is missing, it is brought if it can be and the driver is built all the same if it can't. If the build
+`linux-headers-amd64` is missing, it is brought if it can be and the driver is built all the same if it can't (nothing brings it later: on a
+kernel that comes without its headers, "Prepare Driver" installs them). If the build
 fails, **the driver** is taken out, with what this run itself brought (and with dpkg's `--force-remove-reinstreq`, which one
 that was being unpacked needs): it has never worked and it keeps the free drivers off. What the run that was cut had brought
 stays, as a dependency, and that is said with how many they are: since the cut somebody may have come to need one, with apt
