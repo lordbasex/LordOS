@@ -9,11 +9,11 @@ import { Problem } from './change.jsx';
 const thereIs = (p) => { try { fs.stat(p); return true; } catch (e) { return false; } };
 const whyText = (code) => (code === 'taken' ? tr('safes.err.exists') : code === 'empty' ? tr('safes.new.name-empty') : ['chars', 'long'].includes(code) ? tr(`safes.name.${code}`) : ['network', 'cloud', 'inside', 'readonly'].includes(code) ? tr(`safes.place.${code}`) : safeParts.errText(code));
 
-export function File({ ctx, open, onCloseSafe, closing, onFolder }) {
+export function File({ ctx, open, still, onCloseSafe, closing, onFolder }) {
   const { path, info } = ctx, narrow = useNarrow(640);
   const space = useSafeSpace(path), map = useSafes();
   const [name, setName] = useState(M.safeName(path)), [error, setError] = useState('');
-  const [going, setGoing] = useState(false);
+  const [busy, setGoing] = useState(false), going = busy || still;      // still: its file isn't there, or the window is looking where it went
   const live = useRef(true);
   useEffect(() => () => { live.current = false; }, []);
   useEffect(() => { setName(M.safeName(path)); setError(''); }, [path]);
@@ -58,7 +58,7 @@ export function File({ ctx, open, onCloseSafe, closing, onFolder }) {
       </Item>
     </Card>
     <Problem>{error}</Problem>
-    {going ? <T dim>{tr('safes.cfg.working')}</T> : null}
+    {busy ? <T dim>{tr('safes.cfg.working')}</T> : null}
     {open ? <Note icon="lock" actions={<Btn label={tr('safes.cfg.closeNow')} disabled={closing} onClick={onCloseSafe} />}>{tr('safes.cfg.file.openWhy')}</Note> : null}
   </>;
 }

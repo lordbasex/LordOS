@@ -20,7 +20,8 @@
 //                                       goes there (apps/files/archive.js)
 //   seen(archive, name)           → the folder for that, checked and made; '' it can't be: a link was left with its name, its disk is full
 //   info(path)                    → id; done: { ways: [{ id, kind: 'password' | 'key' | 'recovery', label, added }],
-//                                       size, used, kept (Passwords has its password), closing: { sleep, lock, idle } }
+//                                       uuid (LUKS's own, of this file: a copy of it has the same), size, used, kept (Passwords has its password),
+//                                       closing: { sleep, lock, idle } }
 //   create(path, json, fields)    → id; json { size, password, key, keep }; fields password, repeat, pin
 //                                       done: { recovery, mount }: made, and open
 //   open(path, json, fields)      → id; json { way: 'password' | 'key' | 'recovery' | 'passwords' }; fields password,

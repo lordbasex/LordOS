@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { View, Text, TextInput, usePassword, samePasswords, useNarrow, useWindowPalette, safeModel as M, safeSettingsModel as S, t as tr } from '@lordos/sdk';
 import { Sheet, Note, Pill, T, Link } from './ui.jsx';
-import { useChange, wayName, Secret, NewPassword, useUnlock, Problem } from './change.jsx';
+import { useChange, halfway, wayName, Secret, NewPassword, useUnlock, Problem } from './change.jsx';
 import { Proof, Working, NewRecovery } from './sheets.jsx';
 
 export const stepName = (s) => (s.id === 'add' ? (s.add.key && !s.first ? wayName(s.add.key) : tr(`safes.cfg.step.add.${s.add.kind}`)) : s.id === 'remove' ? tr('safes.cfg.step.remove', { way: wayName(s.way) }) : s.id === 'finish' && !s.goes ? tr('safes.cfg.step.try') : tr(`safes.cfg.step.${s.id}`));
@@ -26,7 +26,7 @@ export function Steps({ steps, at }) {
 
 export function Assistant({ ctx, to, onClose }) {
   const p = useWindowPalette(), narrow = useNarrow(760);
-  const [steps] = useState(() => S.stepsOf(S.planOf(ctx.all, to)));
+  const [start] = useState(ctx.all), [steps] = useState(() => S.stepsOf(S.planOf(start, to)));
   const [at, setAt] = useState(0);
   const [another, setAnother] = useState(false);           // another recovery key is being made
   const [label, setLabel] = useState('');
@@ -35,8 +35,8 @@ export function Assistant({ ctx, to, onClose }) {
   const proofs = S.proofsFor(ctx.all, step, to);
   const c = useChange(ctx, onClose), u = useUnlock(proofs, { hold: c.busy });
   const began = steps.slice(0, at).some((s) => s.id === 'add' || s.id === 'remove');
-  // left in the middle: what was added stays, and what was there too. The list and the choices say it, and so does this
-  const close = () => { c.cancel(); if (began) ctx.note(tr('safes.cfg.halfway')); onClose(); };
+  // left in the middle: what was added stays, and something of before may have gone already. The note says what opens it
+  const close = () => { c.cancel(); if (began) ctx.note(halfway(start)); onClose(); };
   const next = () => { u.clear(); pw.clear(); again.clear(); pin.clear(); if (at + 1 < steps.length) setAt(at + 1); else onClose(); };
   const kind = step.add?.kind;
   const ready = step.id === 'recovery' || (u.ready && (kind !== 'password' || (pw.native && pw.filled)));

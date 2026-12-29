@@ -56,16 +56,21 @@ export function WhatFor({ ctx, kind, modes, onClose, onPick }) {
 }
 
 // ---- another password in the place of the one there is ----
-// The new one is added first. The one of before goes only when the new one, typed again, has opened the safe
+// The new one is added first. The one of before goes only when the new one, typed again, has opened the safe. One that is the same as what was typed to
+// confirm changes nothing: it is said, and nothing is asked
+export const sameAsProof = (u, pw) => (u.way === 'password' || u.way === 'both') && samePasswords(u.pw, pw);
 export function ChangePassword({ ctx, way, onClose }) {
   const [made, setMade] = useState(null);                  // the new one's id: then only the second step is left
+  const [same, setSame] = useState(false);
   const pw = usePassword(), again = usePassword(), once = usePassword();
   const c = useChange(ctx, onClose), u = useUnlock(ctx.all, { hold: c.busy });
   const close = () => { c.cancel(); if (made) ctx.note(tr('safes.cfg.password.both')); onClose(); };
   const add = () => {
     if (c.busy || !u.ready) return;
+    setSame(false);
     if (pw.chars < M.PASSWORD_MIN) { c.fail('short'); return; }
     if (!samePasswords(pw, again)) { c.fail('mismatch'); return; }
+    if (sameAsProof(u, pw)) { c.clear(); setSame(true); return; }
     const before = ctx.all, fields = { ...u.fields(true), password: pw.take(), repeat: again.take() };
     c.add({ kind: 'password', label: way.label, proof: u.way }, fields, (now) => setMade(S.added(before, now)[0]?.id ?? true));
   };
@@ -87,7 +92,7 @@ export function ChangePassword({ ctx, way, onClose }) {
         <NewPassword pw={pw} again={again} placeholder={tr('safes.cfg.password.new')} onSubmit={add} onCancel={close} />
         <Note icon="copies">{tr('safes.cfg.password.copies')}</Note>
       </>}
-      <Problem>{c.problem}</Problem>
+      <Problem>{same ? tr('safes.cfg.password.same') : c.problem}</Problem>
     </Sheet>
   );
 }

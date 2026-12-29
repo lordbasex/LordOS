@@ -248,6 +248,8 @@ const chain = (p, ok, bad) => { const q = p.then(ok, bad); q.cancel = p.cancel; 
 
 const idsOf = (l) => (Array.isArray(l) ? l.filter((x) => typeof x === 'string' || typeof x === 'number') : []);
 const codes = new Map();                              // a change → the recovery key it made
+// a change that is over with no answer to give: its key isn't kept any longer
+const forgets = (change) => (e) => { if (e?.code === 'change-gone') codes.delete(change); throw e; };
 
 export const safes = {
   available: safesAvailable,
@@ -259,7 +261,7 @@ export const safes = {
     for (const p of Object.keys(safesState.get())) if (safesState.get()[p].state === 'open' && !open.has(p)) move(p, { type: 'closed' });
     for (const [p, x] of open) if (!safesState.get()[p]) move(p, { type: 'opened', mount: x.mount });
   },
-  info: (path) => chain(ask('info', path), (r) => ({ size: Number(r.size) || 0, used: Number(r.used) || 0, kept: !!r.kept, opened: r.opened ?? '', recoveryChecked: Number(r.recoveryChecked) || 0, checked: Number(r.checked) || 0, neededBoth: r.neededBoth === true, ways: waysOf(r.ways), closing: closingOf(r.closing) })),
+  info: (path) => chain(ask('info', path), (r) => ({ uuid: typeof r.uuid === 'string' ? r.uuid : '', size: Number(r.size) || 0, used: Number(r.used) || 0, kept: !!r.kept, opened: r.opened ?? '', recoveryChecked: Number(r.recoveryChecked) || 0, checked: Number(r.checked) || 0, neededBoth: r.neededBoth === true, ways: waysOf(r.ways), closing: closingOf(r.closing) })),
   create: (path, args, fields, step) => chain(ask('create', path, { args, fields, step }), (r) => {
     move(path, { type: 'opened', mount: r.mount });
     rememberSafe(path);
@@ -298,21 +300,21 @@ export const safes = {
   removeWay: (path, args, fields, step) => chain(ask('removeWay', path, { args, fields, step }), (r) => ({ ways: waysOf(r.ways), left: leftOf('removeWay', r.left) })),
   newRecovery: (path, args, fields, step) => chain(ask('newRecovery', path, { args, fields, step }), (r) => ({ recovery: String(r.recovery || ''), left: leftOf('newRecovery', r.left) })),
   // ---- one change of how it opens, confirmed once (safesettingsmodel.js guidedSteps) ----
-  begin: (path, args, fields, step) => chain(ask('begin', path, { args, fields, step }), (r) => ({ change: r.change, ways: waysOf(r.ways), goes: idsOf(r.goes), bring: idsOf(r.bring), before: idsOf(r.before), until: Number(r.until) || 0 })),
+  begin: (path, args, fields, step) => chain(ask('begin', path, { args, fields, step }), (r) => { codes.clear(); return { change: r.change, ways: waysOf(r.ways), goes: idsOf(r.goes), bring: idsOf(r.bring), before: idsOf(r.before), until: Number(r.until) || 0 }; }),
   step: (path, args, fields, step) => chain(ask('step', path, { args, fields, step }), (r) => {
     // the answer to a new recovery key without the key: it may be in the file, and nobody saw it
     if (args.kind === 'recovery' && !isRecoveryCode(r.recovery)) throw new SafeError('unsure');
     if (r.recovery) codes.set(args.change, r.recovery);
     return { ways: waysOf(r.ways), made: idsOf(r.made), bring: idsOf(r.bring), recovery: String(r.recovery || ''), noPin: r.noPin === true, left: leftOf('step', r.left) };
-  }),
-  finish: (path, args, fields, step) => chain(ask('finish', path, { args, fields, step }), (r) => { codes.delete(args.change); return { ways: waysOf(r.ways), kept: r.kept, left: leftOf('finish', r.left) }; }),
+  }, forgets(args.change)),
+  finish: (path, args, fields, step) => chain(ask('finish', path, { args, fields, step }), (r) => { codes.delete(args.change); return { ways: waysOf(r.ways), kept: r.kept, left: leftOf('finish', r.left) }; }, forgets(args.change)),
   // → { ways, back }: back, the change had made a new recovery key, which opens nothing now: the one from before is the good one
   undo: (path, change) => chain(ask('undo', path, { args: { change } }), (r) => {
     const code = codes.get(change) || '';
     codes.delete(change);
     if (code) forgetKey(code);
     return { ways: waysOf(r.ways), back: r.recovery === 'before' || (!!code && r.recovery !== 'same'), left: leftOf('undo', r.left) };
-  }),
+  }, forgets(change)),
   rename: (path, id, label) => { if (!mine() || !safeChangeable() || !safeCan('rename')) return false; try { return !!safeApi().rename(path, membersOf('rename', { id, label: fitLabel(label) })); } catch (e) { return false; } },
   tryWay: (path, args, fields, step) => ask('tryWay', path, { args, fields, step }),
   keep: (path, args, fields, step) => ask('keep', path, { args, fields, step }),
@@ -399,7 +401,8 @@ const setKnown = (known) => { if (JSON.stringify(known) !== JSON.stringify(known
 export const rememberSafe = (path) => setKnown(knownWith(knownSafes(), path));
 export const forgetSafe = (path) => setKnown(knownWithout(knownSafes(), path));
 export const forgetSafes = () => setKnown(knownSafes().filter((p) => safesState.get()[p]));
-export const safeMoves = createStore(null);          // { from, to }: the last one, for a window that shows that safe
+// { from, to }: the last one. It stays: who opens later isn't to take it for a move of what is there now, so subscribe and don't read it
+export const safeMoves = createStore(null);
 export const safeMoved = (from, to) => { if (!safesAvailable()) return; setKnown(knownMoved(knownSafes(), from, to)); if (from !== to) safeMoves.set({ from, to }); };
 
 // ---- its settings (docs/SAFE-SETTINGS.md): a window of its own for each safe, apps/safe-settings ----

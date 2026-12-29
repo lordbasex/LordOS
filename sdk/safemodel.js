@@ -190,7 +190,8 @@ export const cleanKnown = (list) => (Array.isArray(list) ? list : []).filter((p,
 export const knownWith = (list, path) => { const l = cleanKnown(list); return l.includes(path) || !isSafeName(path) ? l : cleanKnown([...l, path]); };
 export const knownWithout = (list, path) => cleanKnown(list).filter((p) => p !== path);
 // the file, or a folder it is in, was renamed or moved in Files
-export const knownMoved = (list, from, to) => cleanKnown(cleanKnown(list).map((p) => (p === from ? to : p.startsWith(`${from}/`) ? to + p.slice(from.length) : p)));
+export const movedTo = (p, from, to) => (p === from ? to : p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);
+export const knownMoved = (list, from, to) => cleanKnown(cleanKnown(list).map((p) => movedTo(p, from, to)));
 
 // The rows, in the order the safes were first opened: { path, name, state, mount, open }. safes: path → state (safe.js);
 // exists(path): is the file there now (one on a disk that isn't plugged in has no row, and comes back with it).

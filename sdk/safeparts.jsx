@@ -180,14 +180,25 @@ export function useWork() {
   };
 }
 
-// a safe's header: its ways, its size, its choices. round: another number reads it again
-export function useInfo(path, round = 0) {
+// a safe's header: its ways, its size, its choices. round: another number reads it again. own(info), of a window that stays: is that file still the safe it is
+// about? Then what was read last is kept when it can't be read, or isn't that one any more, and the error says so beside it
+export function useInfo(path, round = 0, own = null) {
   const [st, setSt] = useState({ info: null, error: '' });
+  const is = useRef(own);
+  is.current = own;
   useEffect(() => {
-    let live = true;
-    const p = safes.info(path);
-    p.then((info) => live && setSt({ info, error: '' }), (e) => live && setSt({ info: null, error: e?.code || 'failed' }));
-    return () => { live = false; p.cancel?.(); };
+    let live = true, p = null, again = 0;
+    const bad = (error) => setSt((s) => ({ info: is.current ? s.info : null, error }));
+    const read = () => {
+      p = safes.info(path);
+      p.then((info) => { if (!live) return; if (is.current && !is.current(info)) bad('missing'); else setSt({ info, error: '' }); }, (e) => {
+        if (!live) return;
+        // it was asked while an agent's input was being handled: the window is the person's, and it is read when that is over
+        if (is.current && e?.code === 'refused') again = setTimeout(read, 400); else bad(e?.code || 'failed');
+      });
+    };
+    read();
+    return () => { live = false; clearTimeout(again); p.cancel?.(); };
   }, [path, round]);
   return [st.info, st.error, (info) => setSt((s) => ({ ...s, info: { ...s.info, ...info } }))];
 }

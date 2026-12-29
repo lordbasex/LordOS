@@ -1059,7 +1059,7 @@ static char *done_json(const Op *o) {
         }
         put(&b, "]");
         if (o->what == SAFE_INFO)
-            put(&b, ",\"size\":%llu,\"used\":%.0f,\"kept\":%s,\"closing\":{\"sleep\":%s,\"lock\":%s,\"idle\":%d}", (unsigned long long)(a->max ? a->max : a->len), o->used_bytes,
+            put(&b, ",\"uuid\":\"%s\",\"size\":%llu,\"used\":%.0f,\"kept\":%s,\"closing\":{\"sleep\":%s,\"lock\":%s,\"idle\":%d}", a->uuid, (unsigned long long)(a->max ? a->max : a->len), o->used_bytes,
                 c->kept ? "true" : "false", c->sleep ? "true" : "false", c->lock ? "true" : "false", c->idle);
     }
     if (o->what == SAFE_CREATE || o->what == SAFE_NEWRECOVERY) put(&b, ",\"recovery\":\"%s\"", a->recovery);

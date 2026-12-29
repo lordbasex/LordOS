@@ -3,8 +3,8 @@
 //
 // It is the person's: no AI agent sees or uses it (sdk/handsdeny.js), and what opens the safe or closes it is changed only at this computer, never from
 // a remote desktop (safeChangeable): there the window says so and its buttons rest.
-import { useEffect, useMemo, useState } from 'react';
-import { View, ScrollView, SafeIcon, useAppWindow, useWindowState, useWindowPalette, useSafes, safes, safeParts, SafeSheets, safeMoves, safeChangeable, safeRefusesAgent, settingsShows, safeCan, oweRecovery, settings, useSettings, useStore,
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { View, ScrollView, SafeIcon, useAppWindow, useWindowState, useWindowPalette, useSafes, safes, safeParts, SafeSheets, safeMoves, safeChangeable, settingsShows, safeCan, oweRecovery, settings, useSettings,
   useUnsavedClose, useSidebar, SidebarToggle, SidebarOverlay, EmptyState, FilePicker, safeModel as M, safeSettingsModel as S, t as tr } from '@lordos/sdk';
 import { SideRow, PaneHeader, Pill, Foot, Note, T } from './ui.jsx';
 import { Ways } from './ways.jsx';
@@ -12,6 +12,7 @@ import { Closing, closingLine } from './closing.jsx';
 import { File } from './file.jsx';
 import { Care } from './care.jsx';
 import { AddKey, WhatFor, ChangePassword, KeySheet, AskPin, RemoveWay, NewRecovery } from './sheets.jsx';
+import { halfwayText } from './change.jsx';
 import { Assistant } from './assistant.jsx';
 import { Guided, GuidedPassword, GuidedPin, UndoChange } from './guided.jsx';
 import { CheckRecovery, Keep, CheckSafe, Renew, KeyPin } from './checks.jsx';
@@ -26,13 +27,56 @@ function useHere() {
   return here;
 }
 
+// Whose settings these are: the LUKS uuid in the header, never the path or the name, which another safe may have by now. The first that is read at the path
+// it was opened for is the one. → { own(info): is that file this safe, going: a move is being looked at, again(): read it once more }
+function useSame({ path, setPath, args, reread, onOther }) {
+  const [uuid, setUuid] = useWindowState('uuid', '');
+  const [going, setGoing] = useState(false);
+  const who = useRef(uuid), where = useRef(path), other = useRef(onOther), asked = useRef(args), afresh = useRef(false), again = useRef(reread);
+  where.current = path; other.current = onOther;
+  const own = (i) => {
+    if (i.uuid && i.uuid !== who.current) {
+      if (who.current && !afresh.current) return false;
+      if (who.current) other.current();
+      who.current = i.uuid;
+      setUuid(i.uuid);
+    }
+    afresh.current = false;
+    return true;
+  };
+  // asked for again by the person: the safe that is at that path now, whichever it is
+  useEffect(() => { if (asked.current === args) return; asked.current = args; afresh.current = true; reread(); }, [args]);
+  // Its file, or a folder above it, was renamed or moved: the window goes with it only when what is there is this safe. Only from now on: a move of before the
+  // window opened says nothing of the file that is there today
+  useEffect(() => {
+    let to = '', turn = 0, timer = 0;
+    const look = () => {
+      const n = ++turn, at = to;
+      clearTimeout(timer);
+      setGoing(true);
+      const end = (then) => { if (n !== turn) return; to = ''; setGoing(false); then(); };
+      safes.info(at).then((i) => end(() => { if (who.current && i.uuid === who.current) setPath(at); else reread(); }), (e) => {
+        if (n !== turn) return;
+        if (e?.code === 'refused') timer = setTimeout(look, 400);            // while an agent's input was being handled: the window is the person's
+        else { setGoing(false); reread(); }                                  // it stays to be looked at (again)
+      });
+    };
+    again.current = () => { if (to) look(); else reread(); };
+    const stop = safeMoves.subscribe(() => {
+      const m = safeMoves.get(), from = to || where.current, next = m ? M.movedTo(from, m.from, m.to) : from;
+      if (next !== from) { to = next; look(); }
+    });
+    return () => { turn = -1; clearTimeout(timer); stop(); };
+  }, []);
+  return { own, going, again: () => again.current() };
+}
+
 export default function SafeSettings() {
   const { id, args } = useAppWindow() || {};
   const p = useWindowPalette();
   const [path, setPath] = useWindowState('path', args?.path || '');
   const [page, setPage] = useWindowState('page', S.sectionOf(args?.section));
   const [round, setRound] = useState(0);
-  const [info, failed, patch] = safeParts.useInfo(path, round);
   const [pick, setPick] = useState(null);                  // how it is to open, before it is begun
   const [draft, setDraft] = useState(null);                // when it is to close, before Save
   const [sheet, setSheet] = useState(null);
@@ -41,15 +85,18 @@ export default function SafeSettings() {
   const [folder, setFolder] = useState(null);              // the folder dialog: { title, start, pick(dir) }
   const [shutting, setShutting] = useState(false);
   const prefs = useSettings();
-  const map = useSafes(), moved = useStore(safeMoves), here = useHere();
+  const reread = () => setRound((n) => n + 1), up = useRef(true);
+  useEffect(() => () => { up.current = false; }, []);
+  const same = useSame({ path, setPath, args, reread, onOther: () => { setSheet(null); setAsked(null); setPick(null); setDraft(null); setNote(''); } });
+  const [info, failed, patch] = safeParts.useInfo(path, round, same.own);
+  const map = useSafes(), here = useHere();
   const side = useSidebar(760, 'safe');
   const open = M.isOpenState(map[path]), name = M.safeName(path);
   useEffect(() => { settingsShows(id, path); return () => settingsShows(id, null); }, [id, path]);
   useEffect(() => { if (args?.section) { setPage(S.sectionOf(args.section)); setPick(null); } }, [args]);
-  useEffect(() => { if (moved && moved.from === path) setPath(moved.to); }, [moved]);
   useEffect(() => { setError(''); }, [page]);
   const all = info?.ways || [];
-  const ctx = useMemo(() => ({ path, name, info, all, ways: (ways) => patch({ ways }), reread: () => setRound((n) => n + 1), note: setNote, ask: setAsked, owe: (at, code) => oweRecovery(at, { code }) }), [path, info]);
+  const ctx = useMemo(() => ({ path, name, info, all, ways: (ways) => patch({ ways }), reread, live: () => up.current, note: setNote, ask: setAsked, owe: (at, code) => oweRecovery(at, { code }) }), [path, info]);
   const closing = info?.closing || M.CLOSING_DEFAULT;
   const changed = !!draft && !S.sameClosing(draft, closing);
   const save = () => {
@@ -58,8 +105,9 @@ export default function SafeSettings() {
     return true;
   };
   const guard = useUnsavedClose(() => changed, { name, onSave: save });
-  if (safeRefusesAgent()) return <EmptyState icon={<Icon />} title={tr('safes.cfg.title')} />;
   if (!path || (!info && failed)) return <EmptyState icon={<Icon />} title={name || tr('safes.cfg.title')} hint={safeParts.errText(failed || 'missing')} />;
+  // it can't be read now, or isn't there any more: what was read last stays, and so does what is being said, but nothing is begun
+  const still = !here || !!failed || same.going;
   // one confirmation for a whole change, and the two together: where this lord-server can (sdk/safenative.js begin)
   const guided = safeCan('begin'), modes = S.modesFor({ both: guided }, S.modeOf(all).mode);
   const mode = S.modeOf(all).mode;
@@ -93,7 +141,7 @@ export default function SafeSettings() {
       case 'keyPin': return <KeyPin {...own} />;
       case 'addKey': return <AddKey {...own} />;
       case 'firstKey': case 'firstPassword': return <WhatFor {...own} kind={sheet.kind === 'firstKey' ? 'key' : 'password'} modes={modes} onPick={begin} />;
-      case 'key': return <KeySheet {...own} way={way} locked={!here} onPin={() => setSheet({ kind: 'pin', way })} onRemove={() => setSheet({ kind: 'remove', way })} onKeyPin={() => setSheet({ kind: 'keyPin' })} />;
+      case 'key': return <KeySheet {...own} way={way} locked={still} onPin={() => setSheet({ kind: 'pin', way })} onRemove={() => setSheet({ kind: 'remove', way })} onKeyPin={() => setSheet({ kind: 'keyPin' })} />;
       case 'remove': return <RemoveWay {...own} way={way} />;
       case 'recovery': return <NewRecovery {...own} open={open} onRenew={() => setSheet({ kind: 'renew' })} />;
       case 'check': return <CheckRecovery {...own} />;
@@ -113,15 +161,16 @@ export default function SafeSettings() {
         </View>
         <ScrollView style={{ flex: 1 }} contentStyle={{ gap: 14 }}>
           {!here && (page === 'ways' || page === 'closing') ? <Note warn icon="lock" title={tr('safes.cfg.afar')}>{tr('safes.cfg.afarWhy')}</Note> : null}
-          {note ? <Note warn icon="lock" actions={<Pill label={tr('files.close')} onClick={() => setNote('')} />}>{note}</Note> : null}
-          {!info ? <safeParts.Waiting /> : page === 'closing' ? <Closing value={draft || closing} onChange={setDraft} locked={!here} keys={S.keysOf(all).length > 0} />
-            : page === 'file' ? <File ctx={ctx} open={open} onCloseSafe={shut} closing={shutting} onFolder={setFolder} />
-              : page === 'care' ? <Care ctx={ctx} open={open} locked={!here} onCloseSafe={shut} closing={shutting} onSheet={setSheet} />
-                : <Ways ctx={ctx} pick={pick} onPick={setPick} locked={!here} modes={modes} leave={prefs.safes?.leavePin} onLeave={leaveIt} going={!!sheet} onSheet={(s) => { setNote(''); setSheet(s); }} />}
+          {note ? <Note warn icon="lock" actions={<Pill label={tr('files.close')} onClick={() => setNote('')} />}>{typeof note === 'string' ? note : halfwayText(note, failed ? null : all)}</Note> : null}
+          {failed ? <Note warn title={safeParts.errText(failed)} actions={<Pill label={tr('remotedesk.tryAgain')} disabled={same.going} onClick={same.again} />}>{tr('safes.cfg.lastKnown')}</Note> : null}
+          {!info ? <safeParts.Waiting /> : page === 'closing' ? <Closing value={draft || closing} onChange={setDraft} locked={still} keys={S.keysOf(all).length > 0} />
+            : page === 'file' ? <File ctx={ctx} open={open} still={!!failed || same.going} onCloseSafe={shut} closing={shutting} onFolder={setFolder} />
+              : page === 'care' ? <Care ctx={ctx} open={open} locked={still} onCloseSafe={shut} closing={shutting} onSheet={setSheet} />
+                : <Ways ctx={ctx} pick={pick} onPick={setPick} locked={still} modes={modes} leave={prefs.safes?.leavePin} onLeave={leaveIt} going={!!sheet} onSheet={(s) => { setNote(''); setSheet(s); }} />}
           <safeParts.Problem>{error}</safeParts.Problem>
         </ScrollView>
-        {page === 'ways' && pick ? <Foot><Pill label={tr('files.cancel')} onClick={() => setPick(null)} /><Pill primary label={tr('safes.cfg.continue')} disabled={!here} onClick={() => begin(pick)} /></Foot>
-          : page === 'closing' && changed ? <Foot><Pill label={tr('files.cancel')} onClick={() => setDraft(null)} /><Pill primary label={tr('safes.cfg.save')} disabled={!here} onClick={save} /></Foot> : null}
+        {page === 'ways' && pick ? <Foot><Pill label={tr('files.cancel')} onClick={() => setPick(null)} /><Pill primary label={tr('safes.cfg.continue')} disabled={still} onClick={() => begin(pick)} /></Foot>
+          : page === 'closing' && changed ? <Foot><Pill label={tr('files.cancel')} onClick={() => setDraft(null)} /><Pill primary label={tr('safes.cfg.save')} disabled={still} onClick={save} /></Foot> : null}
       </View>
       {side.narrow && side.shown ? <SidebarOverlay width={260} onClose={side.close}>{sidebar}</SidebarOverlay> : null}
       {drawn()}

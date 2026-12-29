@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { View, TextInput, usePassword, samePasswords, safeCan, useNarrow, useWindowPalette, safeModel as M, safeSettingsModel as S, t as tr } from '@lordos/sdk';
 import { Sheet, Note, Pill, T, Link } from './ui.jsx';
 import { useGuided, wayName, Secret, NewPassword, useUnlock, useSafeKey, useKeyEntry, SafeKey, Problem } from './change.jsx';
-import { Proof, Working } from './sheets.jsx';
+import { Proof, Working, sameAsProof } from './sheets.jsx';
 import { Steps, stepName } from './assistant.jsx';
 
 // the keys that aren't here and stop opening it at the end, each by its name (finish's drop)
@@ -112,6 +112,7 @@ export function GuidedPassword({ ctx, way, onClose }) {
   const [start] = useState(ctx.all);
   const c = useGuided(ctx, onClose);
   const pw = usePassword(), again = usePassword();
+  const [same, setSame] = useState(false);
   const made = !!c.on && c.on.made.length > 0;
   const proofs = made ? S.finishProofs(ctx.all, c.on.goes, c.on.made) : start;
   const u = useUnlock(proofs, { hold: c.busy });
@@ -120,9 +121,11 @@ export function GuidedPassword({ ctx, way, onClose }) {
     if (c.busy) return;
     if (made) { if (u.ready) c.finish({ proof: u.way, ...(ctx.info?.kept ? { keep: true } : null) }, u.fields(true), onClose); return; }
     if (!c.on && !u.ready) return;
+    setSame(false);
     if (pw.chars < M.PASSWORD_MIN) { c.fail('short'); return; }
     if (!samePasswords(pw, again)) { c.fail('mismatch'); return; }
     if (c.on) { add(); return; }
+    if (sameAsProof(u, pw)) { c.clear(); setSame(true); return; }
     c.begin({ goal: 'newpassword', proof: u.way, ...(way ? { id: way.id } : null) }, u.fields(true), add);
   };
   return (
@@ -140,7 +143,7 @@ export function GuidedPassword({ ctx, way, onClose }) {
         {both && S.keysOf(start).length > 1 ? <Note icon="usbkey">{tr('safes.cfg.password.spare')}</Note> : null}
         <Note icon="copies">{tr('safes.cfg.password.copies')}</Note>
       </>}
-      <Problem>{c.problem}</Problem>
+      <Problem>{same ? tr('safes.cfg.password.same') : c.problem}</Problem>
       <Soon c={c} />
     </Sheet>
   );

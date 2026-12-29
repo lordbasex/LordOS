@@ -107,6 +107,13 @@ export function proofsFor(ways, step, to) {
 // the ways there are now and weren't: what a request added, by id
 export const added = (before, now) => (now || []).filter((w) => !(before || []).some((x) => x.id === w.id));
 
+// A change that was left in the middle, from the ways there were when it began: { now: what opens it, gone: what no longer does }. The same number with another
+// date is another way
+export function sinceThen(was, ways) {
+  const now = ways || [];
+  return { now, gone: (was || []).filter((w) => !now.some((x) => x.id === w.id && x.added === w.added)) };
+}
+
 // why a way can't be taken off: '' it can; 'recovery' it is only replaced; 'last' nothing else but the recovery key would be left
 export const whyStays = (ways, id) => { const w = (ways || []).find((x) => x.id === id); return !w ? 'last' : w.kind === 'recovery' ? 'recovery' : canRemove(ways, id) ? '' : 'last'; };
 // one security key, and without it only the recovery key: a second one is worth having
@@ -136,3 +143,45 @@ export function lastCopy(snaps, name, listed, max = 3) {
   }
   return null;
 }
+// What Backups knows of the file rel (from the home folder; '' it isn't in it): { state, why, time, before }
+//   'none' nothing makes backups   'outside' it is in none of them   'copied' the newest one that has it: time   'never' every one that was looked at was read, and it isn't in it
+//   'reading'   'away' its disk isn't here   'unknown' it can't be known: why 'locked' (encrypted, and not open now) or ''
+// jobs: [{ id, sources, exclude, dests: [{ id, include }] }], backup.config({ jobs: true })'s. now(job, dest): that destination's status; sets: status.keySets
+// list(at) and ls(id, dir, at): backup's. changed: ms, when the newest thing that opens the safe was added; before: a copy from before it was found
+export function copiesOf({ rel, jobs, now, sets = [], list, ls, changed = 0 }) {
+  const under = (x, p) => x === p || x === '' || p.startsWith(`${x}/`);
+  const all = (jobs || []).flatMap((j) => (j.dests || []).map((d) => ({ j, d })));
+  if (!all.length) return { state: 'none' };
+  const its = all.filter(({ j, d }) => rel && j.sources.some((x) => under(x, rel)) && !(j.exclude || []).some((x) => under(x, rel)) && (!d.include || d.include.some((x) => under(x, rel))));
+  if (!its.length) return { state: 'outside' };
+  const cut = rel.lastIndexOf('/'), dir = cut < 0 ? '' : rel.slice(0, cut), name = rel.slice(cut + 1);
+  let time = 0, before = false;
+  const found = new Set();
+  for (const { j, d } of its) {
+    const s = now(j, d) || {}, at = { job: j.id, dest: d.id };
+    if (s.checking || s.available === null) { found.add('reading'); continue; }
+    if (s.available === false) { found.add('away'); continue; }
+    // the names are encrypted too, and what opens them isn't there now
+    if (s.keys && !(sets.find((x) => x.id === s.keys)?.open > 0)) { found.add('locked'); continue; }
+    let why = '';
+    const names = (id) => {
+      try { return ls(id, dir, at); } catch (e) {
+        if (e?.code === 'backup.openFirst') why = 'locked'; else if (e?.code !== 'backup.badPath') why = why || 'unknown';      // (badPath: that folder isn't in that one)
+        return [];
+      }
+    };
+    let snaps = [];
+    try { snaps = [...(list(at) || [])].sort((a, b) => b.time - a.time); } catch (e) { why = 'unknown'; }
+    const last = lastCopy(snaps, name, names);
+    if (last === undefined) found.add('reading');
+    else if (last) {
+      time = Math.max(time, last.time);
+      if (changed && lastCopy(snaps.filter((x) => x.time * 1000 < changed), name, names)) before = true;
+    // there may be others that this computer can't list: made by another one, damaged, by a newer LordOS, or with keys it doesn't have
+    } else if (why || s.unreadable || s.later || s.others > 0 || s.newer > 0 || s.unread > 0 || s.damaged?.length || UNREAD.includes(s.why)) found.add(why || 'unknown');
+  }
+  if (time) return { state: 'copied', time, before };
+  for (const x of ['reading', 'locked', 'unknown', 'away']) if (found.has(x)) return x === 'locked' || x === 'unknown' ? { state: 'unknown', why: x === 'locked' ? x : '' } : { state: x };
+  return { state: 'never' };
+}
+const UNREAD = ['backup.keysLost', 'backup.keysLeftOut', 'backup.keysUnread', 'backup.keysOther', 'backup.keysGone', 'backup.readFailed'];

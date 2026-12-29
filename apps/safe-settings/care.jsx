@@ -1,27 +1,28 @@
 // care.jsx — "Copies and care": whether Backups has it, and which copies open with what opened it before (docs/SAFE-SETTINGS.md 10).
 import { useMemo } from 'react';
-import { backup, useBackup, getApp, wm, formatDate, formatTime, fs, useNarrow, safeCan, safeSettingsModel as S, t as tr } from '@lordos/sdk';
+import { backup, useBackup, getApp, wm, formatDate, formatTime, fs, useNarrow, safeCan, safeSettingsModel, t as tr } from '@lordos/sdk';
 import { Card, Item, Note, Btn, T } from './ui.jsx';
 import { day } from './sheets.jsx';
 
-// What Backups knows of it: { state: 'none' (no destination) | 'outside' (not in what is copied) | 'reading' | 'away' (its disk isn't there) | 'never' | 'copied', time, before }
+const { copiesOf } = safeSettingsModel;
+
+// What Backups knows of it: safesettingsmodel.js copiesOf, for every destination of every job
 export function copyOf(path, info, st, api = backup) {
-  const cfg = api.config?.() || {};
-  const home = fs.home();
-  if (!cfg.dest) return { state: 'none' };
-  const rel = path.startsWith(`${home}/`) ? path.slice(home.length + 1) : '';
-  if (!rel || (cfg.exclude || []).some((x) => rel === x || rel.startsWith(`${x}/`))) return { state: 'outside' };
-  if (st?.checking) return { state: 'reading' };
-  if (st?.destAvailable === false) return { state: 'away' };
-  const name = fs.basename(rel), dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
-  const snaps = [...(api.list?.() || [])].sort((a, b) => b.time - a.time);
-  const listed = (id) => { try { return api.ls(id, dir); } catch (e) { return []; } };
-  const last = S.lastCopy(snaps, name, listed);
-  if (last === undefined) return { state: 'reading' };
-  // a copy from before the newest thing that opens it was added: it still opens with what opened it then
-  const newest = Math.max(0, ...(info?.ways || []).map((w) => w.added || 0));
-  const before = newest ? S.lastCopy(snaps.filter((s) => s.time * 1000 < newest), name, listed) : null;
-  return last ? { state: 'copied', time: last.time, before: before ? newest : 0 } : { state: 'never' };
+  const home = fs.home(), rel = path.startsWith(`${home}/`) ? path.slice(home.length + 1) : '';
+  const changed = Math.max(0, ...(info?.ways || []).map((w) => w.added || 0));
+  let jobs = null, now = null;
+  if (Array.isArray(st?.jobs)) {
+    jobs = api.config?.({ jobs: true })?.jobs;
+    if (!jobs) return { state: 'reading' };                 // its settings aren't known yet
+    now = (j, d) => st.jobs.find((x) => x.id === j.id)?.dests.find((x) => x.id === d.id) || { available: null };
+  } else {
+    const cfg = api.config?.() || {};
+    jobs = [{ sources: [''], exclude: cfg.exclude || [], dests: cfg.dest ? [{}] : [] }];
+    now = () => ({ checking: st?.checking, available: st?.destAvailable });
+  }
+  const at = (a) => (a.job === undefined ? [] : [a]);
+  const c = copiesOf({ rel, jobs, now, sets: st?.keySets, list: (a) => api.list(...at(a)), ls: (id, dir, a) => api.ls(id, dir, ...at(a)), changed });
+  return { ...c, before: c.before ? changed : 0 };
 }
 
 export function Care({ ctx, open, locked, onCloseSafe, closing, onSheet }) {
@@ -31,7 +32,7 @@ export function Care({ ctx, open, locked, onCloseSafe, closing, onSheet }) {
   return <>
     <Card title={tr('safes.cfg.copies')}>
       <Item icon="copies" stack={narrow} title={tr(`safes.cfg.copies.${c.state}`)} last
-        sub={when ? tr('safes.cfg.copies.last', { date: formatDate(when, 'numeric'), time: formatTime(when) }) : c.state === 'reading' ? '' : tr('safes.cfg.copies.closed')}>
+        sub={when ? tr('safes.cfg.copies.last', { date: formatDate(when, 'numeric'), time: formatTime(when) }) : c.state === 'reading' ? '' : tr(c.state === 'unknown' ? (c.why === 'locked' ? 'safes.cfg.copies.lockedWhy' : 'safes.cfg.copies.unknownWhy') : 'safes.cfg.copies.closed')}>
         {getApp('backup') ? <Btn label={tr('safes.cfg.copies.open')} onClick={() => wm.open('backup')} /> : null}
       </Item>
     </Card>
