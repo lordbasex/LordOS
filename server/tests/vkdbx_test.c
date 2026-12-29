@@ -885,6 +885,8 @@ static int file_vid(const char *path, char o[33]) {
 static int snap_at, snap_n;
 static void snap_take(void) { int s = snap_at; snap_at = 0; sh("rm -rf '%s/snap' && cp -a '%s' '%s/snap'", root, home, root); snap_at = s; }
 static int snap_step(const char *w) { (void)w; if (snap_at && ++snap_n == snap_at) snap_take(); return 0; }
+static char *vdir(const char *id, const char *f);
+static void machine_save(const char *path, const char *id, const char *title);
 static void test_whose(void) {
     char other[33], b1[33];
     snprintf(ctx, sizeof ctx, "whose");
@@ -951,6 +953,37 @@ static void test_whose(void) {
     other_file(P("Docs/c.kdbx"), NULL, "d", 0);
     ok(good_(unlock_old()) && strcmp(V->k->id, b1) && has_title("d") && !has_title("c waits"), "another one in its place isn't");
     ok(strstr(ask("{\"op\":\"status\"}"), "strays") != NULL, "and what waited of the first is told");
+    ok(!strstr(last, "\"kin\""), "of another one: there is nothing to ask");
+    /* one that never said who it is, opened again after another: it is known by its bytes, and what waited goes in */
+    for (int k = 0; k < 3; k++) {
+        vault_up(); unlock_old(); vault_lock(V);
+        other_file(P("Docs/c.kdbx"), NULL, "c", 0);
+        open_other(P("Docs/c.kdbx"));
+        memcpy(b1, V->k->id, 33);
+        waits("c waits");
+        ok(open_other(P(FILE_)) && has_title("one") && !has_title("c waits"), "the one of always");
+        ok(strstr(ask("{\"op\":\"status\"}"), "strays") && !strstr(last, "\"kin\""), "told, and it isn't this one");
+        vault_lock(V);
+        if (!k) {
+            ok(open_other(P("Docs/c.kdbx")) && !strcmp(V->k->id, b1) && has_title("c waits") && find_text(P("Docs/c.kdbx"), "c waits"), "the same one, with what waited");
+            ok(!strstr(ask("{\"op\":\"status\"}"), "strays"), "and nothing more to say");
+            char in[33];
+            ok(file_vid(P("Docs/c.kdbx"), in) && !strcmp(in, b1), "it says who it is from now on");
+            continue;
+        }
+        /* it isn't what it was: it has been changed since, or it is a copy that was; with an identity from another computer, or without one */
+        machine_save(P("Docs/c.kdbx"), k == 2 ? "0123456789abcdef0123456789abcdef" : NULL, "from elsewhere");
+        ok(open_other(P("Docs/c.kdbx")) && strcmp(V->k->id, b1) && has_title("from elsewhere") && !has_title("c waits") && !find_text(P("Docs/c.kdbx"), "c waits"), "nothing is joined without asking");
+        ok(find_text(vdir(b1, "pending.kdbx"), "c waits") && strstr(ask("{\"op\":\"status\"}"), "\"kin\":\"") && strstr(last, b1), "it is asked");
+        ok(bad_(ask("{\"op\":\"place-join\",\"kin\":\"ffffffffffffffffffffffffffffffff\"}"), "not-found") && bad_(ask("{\"op\":\"place-join\",\"kin\":\"../x\"}"), "not-found") && bad_(ask("{\"op\":\"place-join\",\"kin\":7}"), "not-found"), "only what is kept here");
+        ok(find_text(vdir(b1, "pending.kdbx"), "c waits") && !has_title("c waits"), "and that changes nothing");
+        ok(good_(askf("{\"op\":\"place-join\",\"kin\":\"%s\"}", b1)) && has_title("c waits") && has_title("from elsewhere") && has_title("c"), "yes: all of both");
+        ok(find_text(P("Docs/c.kdbx"), "c waits") && find_text(P("Docs/c.kdbx"), "from elsewhere"), "in the file");
+        ok(!strstr(ask("{\"op\":\"status\"}"), "strays") && access(vdir(b1, "pending.kdbx"), F_OK) && !V->k->unmerged, "and nothing waits any more");
+        ok(kept_n(V->k->id) >= 2 && !kept_n(b1), "the versions came too");
+        vault_lock(V);
+        ok(good_(unlock_old()) && has_title("c waits") && has_title("from elsewhere"), "the same after locking");
+    }
 }
 /* Another program had read the file, something is saved here, and it saves over it: with Passwords open, both are in the
  * file again; a failure at any step, or the disk gone, and it is still here or in a copy */

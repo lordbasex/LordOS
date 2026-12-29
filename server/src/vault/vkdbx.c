@@ -1694,6 +1694,9 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
         hexs(rt, 16, rh);
         snprintf(q, sizeof q, "{\"op\":\"who\",\"vault\":\"%s\",\"in\":%s,\"root\":\"%s\"}", k->id, k->id_in ? "true" : "false", rh);
         r = rpc(q, NULL, rep, sizeof rep, err, errn);
+        /* this very file was opened here before, and never said who it is: with the identity it was given that time, what is kept is its own */
+        const char *as = r || k->id_in ? NULL : strstr(rep, "\"as\":\"");
+        if (as && strspn(as + 6, "0123456789abcdef") == 32 && as[38] == '"') { memcpy(k->id, as + 6, 32); k->id[32] = 0; }
     }
     /* what was left waiting of this vault, one or several: each goes in, or stays where it is and it is said */
     char pn[32][80];
@@ -2516,6 +2519,81 @@ static void op_join(Chan *c, uint32_t id, Vault *v, unsigned to, int later) {
     if (some) vault_event("changed", V_MAIN);
 }
 
+/* 1: what is kept under that identity is of a file that never said who it is, with this one's root group: this vault, or a copy of it. Which, only the
+ * person knows */
+static int is_kin(const Kd *k, const char *id) {
+    KWays none;
+    Copy c;
+    uint8_t root[16];
+    if (!strcmp(id, k->id) || (copy_read(id, &none, &c), !c.have) || c.id_in) return 0;
+    root_of(&k->d, root);
+    return !memcmp(c.root, root, 16);
+}
+/* {"op":"place-join","kin":id}: the person says that the changes kept under that identity are of this vault (is_kin): they go into the file as it is on the
+ * disk, as when it is opened with changes waiting, and once they are in it the rest that was kept under it comes too */
+static void op_join_kin(Chan *c, uint32_t id, Vault *v, const char *from) {
+    Kd *k = v->k;
+    char rep[512], err[64] = "io", pn[32][80];
+    int fd = -1, main = k->o->main, in = 0, r;
+    size_t n = 0;
+    KdbxDoc nd;
+    Base b;
+    KMerge g;
+    uint8_t comp[32];
+    struct stat st;
+    if (k->ro || k->waiting || k->stale) { reply_err(c, id, k->ro ? "read-only" : k->waiting ? "waiting" : "ways-renew"); return; }
+    if (strspn(from, "0123456789abcdef") != 32 || from[32] || !is_kin(k, from)) { reply_err(c, id, "not-found"); return; }
+    if (k->dirty || v->m.dirty || k->behind) { r = kd_save(v); if (r != VF_OK || k->waiting) { reply_err(c, id, r != VF_OK ? vf_strerror(r) : "waiting"); return; } }
+    if ((k->from[0] || k->untold) && good_as(k, 0, NULL, 0)) { reply_err(c, id, "io"); return; }
+    memcpy(comp, k->o->comp, 32);
+    memset(&g, 0, sizeof g);
+    k->behind = 1;                                       /* as in op_join, and for the same */
+    uint8_t *f = rpc("{\"op\":\"read\"}", &fd, rep, sizeof rep, err, sizeof err) ? NULL : read_all(fd, &n);
+    if (fd >= 0) close(fd);
+    snprintf(err, sizeof err, "%s", f ? "changed-now" : "io");
+    r = !f || doc_open(&nd, f, n, comp, rep, sizeof rep) ? -1 : 0;
+    free(f);
+    if (!r && !same_vault(k, &nd)) { kdbxw_free(&nd); snprintf(err, sizeof err, "join-other"); r = -1; }
+    if (!r && base_of_doc(&b, &nd)) { kdbxw_free(&nd); r = -1; }
+    if (!r && !(k->base.v && snap_same(&b, &k->base))) { kdbxw_free(&nd); base_free(&b); snprintf(err, sizeof err, "changed-now"); r = -1; }      /* the next press */
+    int whole = !r, np = r ? 0 : pending_names(from, pn, 32);
+    for (int i = 0; i < np && !r; i++) {
+        KMerge one;
+        memset(&one, 0, sizeof one);
+        int got = pending_in(k, pn[i], &nd, comp, &one);
+        if (got <= 0) pn[i][0] = 0;
+        for (int q = 0; got > 0 && q < one.n; q++) { KConflict *nv = sm_realloc(g.v, sizeof *nv * (size_t)(g.n + 1)); if (nv) { g.v = nv; nv[g.n++] = one.v[q]; } }
+        if (got > 0) in++;
+        kmerge_free(&one);
+        if (got < 0) { snprintf(err, sizeof err, "memory"); r = -1; }
+    }
+    if (!r && !in) { snprintf(err, sizeof err, "join-key"); r = -1; k->behind = 0; }      /* they don't open with this vault's keys */
+    if (r && whole) { kmerge_free(&g); kdbxw_free(&nd); base_free(&b); }
+    int ask = g.n;
+    if (!r && (r = take_doc(v, &nd, comp, main, &b, &g))) snprintf(err, sizeof err, "memory");
+    sm_wipe(comp, sizeof comp);
+    if (!r) {
+        k->behind = 0;
+        k->dirty = 1;
+        if (kd_save(v) != VF_OK) { snprintf(err, sizeof err, "not-saved"); r = -1; }
+        else if (!k->waiting && in_the_file(v)) {
+            for (int i = 0; i < np; i++) if (pn[i][0]) unlinkat(vault_dirfd, pn[i], 0);
+            memcpy(k->from, from, 33);
+            good_as(k, 0, NULL, 0);                      /* if it can't be now, it is with the next one */
+            k->unmerged = pending_left(k->id) - !fstatat(vault_dirfd, k->pend, &st, AT_SYMLINK_NOFOLLOW);
+        }
+    }
+    if (r) { if (k->behind) kd_place_event("place-changed", ""); reply_err(c, id, err); return; }
+    VjB o;
+    vb_init(&o);
+    vb_open(&o, '{');
+    vb_kb(&o, "ok", 1);
+    vb_ki(&o, "ask", ask);
+    vb_close(&o, '}');
+    reply(c, id, &o);
+    vault_event("changed", V_MAIN);
+}
+
 /* {"op":"prepare","what":…,"to":n,…}: nothing is done; it answers what a conversion would find */
 static void op_prepare(Chan *c, uint32_t id, const Vj *j, Vault *v) {
     static const char *const w[] = { "", "create", "convert", "open", "copy", "back", "change", "rekey", "prove" };
@@ -2652,6 +2730,7 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
         if (rpc("{\"op\":\"old-delete\"}", NULL, rep, sizeof rep, err, sizeof err)) reply_err(c, id, err); else reply_ok(c, id);
     } else if (!k) reply_err(c, id, "no-place");
     else if (!strcmp(op, "place-back")) op_back(c, id, v);
+    else if (!strcmp(op, "place-join") && vj_get(j, 0, "kin") >= 0) { char from[40] = ""; vj_getsbuf(j, 0, "kin", from, sizeof from); op_join_kin(c, id, v, from); }
     else if (!strcmp(op, "place-join")) op_join(c, id, v, t, vj_getb(j, 0, "later", 0));
     else if (!strcmp(op, "place-again")) {               /* the file was deleted while it was open: the person says to write it again */
         int r = save_ex(v, 1);
@@ -2774,7 +2853,7 @@ int kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v) {
 
 /* changes of other vaults that were never saved: the person is told, by the name of the file they are of. Nothing is done with
  * them here: opening that vault brings them in */
-static void strays(VjB *b, const char *mine) {
+static void strays(VjB *b, const Kd *k, const char *mine) {
     int fd = openat(vault_dirfd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC), n = 0;
     DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
     if (!d) { if (fd >= 0) close(fd); return; }
@@ -2791,6 +2870,7 @@ static void strays(VjB *b, const char *mine) {
         vb_key(b, "name");
         vb_strn(b, t ? (const char *)t : "", t && l < 256 ? l : 0);
         vb_kn(b, "date", (double)st.st_mtime);
+        if (k && is_kin(k, e->d_name + 2)) vb_ks(b, "kin", e->d_name + 2);
         vb_close(b, '}');
         free(t);
     }
@@ -2805,7 +2885,7 @@ void kd_status(VjB *b, Vault *v) {
     if (where_s[0]) { vb_key(b, "place"); vb_raw(b, where_s); }
     char wv[33];
     where_vault(wv);
-    strays(b, v->k ? v->k->id : wv);
+    strays(b, k, k ? k->id : wv);
     vb_ks(b, "format", w && strstr(w, "\"kind\":\"kdbx\"") ? "kdbx" : "lvault");
     if (!k) return;
     static const char *const mn[] = { "password", "passkey", "keyfile", "recovery" };

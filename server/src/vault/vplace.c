@@ -71,6 +71,9 @@ typedef struct {
     Record r;
     uint8_t seen[32];                                            /* the version lord-vault last read or wrote */
     int have_seen;
+    uint8_t got[32];                                             /* and the file it was last given to open, the vault's or a chosen one */
+    int have_got;
+    int alien;                                                   /* what it opened isn't the vault of the list this is (op_who) */
     uint8_t staged[32];                                          /* see save() */
     int have_staged;
     int buf_fd;                                                  /* the memory file lord-vault is filling */
@@ -1213,8 +1216,112 @@ static int bring(const char *id) {
     return bad ? -1 : 0;
 }
 
+#define KIN_MAX 64
+/* the identities of the v-<identity> in folder no; only the ones with a change that waits, if that is asked for. How many */
+static int own_names(unsigned no, int waiting, char v[KIN_MAX][33]) {
+    int fd = vault_dir(no, 0), n = 0;
+    DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
+    if (!d) { if (fd >= 0) close(fd); return 0; }
+    for (struct dirent *e; n < KIN_MAX && (e = readdir(d));) {
+        if (strncmp(e->d_name, "v-", 2) || !vault_ok(e->d_name + 2)) continue;
+        int hit = !waiting, f = hit ? -1 : down(dup_cloexec(dirfd(d)), e->d_name, 0);
+        DIR *in = f >= 0 ? fdopendir(f) : NULL;
+        if (!in && f >= 0) close(f);
+        for (struct dirent *x; in && !hit && (x = readdir(in));) hit = !strncmp(x->d_name, "pending", 7);
+        if (in) closedir(in);
+        if (hit) snprintf(v[n++], 33, "%.32s", e->d_name + 2);
+    }
+    closedir(d);
+    return n;
+}
+/* With lmu held: the changes that wait in the folder of a number that no vault of the list has, beside the principal's. There its lord-vault says
+ * that they were never saved (vkdbx.c strays), and the vault they are of finds them when it is added (bring) */
+static void waits_told(unsigned no) {
+    char v[KIN_MAX][33];
+    Vp *me = V;
+    V = &vps[0];
+    for (int i = 0, n = own_names(no, 1, v); i < n; i++) bring_from(vault_dir(no, 0), v[i], OF_OLD);
+    V = me;
+}
+static void waits_told_all(void) {
+    unsigned no[64];
+    int n = 0, o = down(base_open(), "others", 0);
+    DIR *d = o >= 0 ? fdopendir(o) : NULL;
+    if (!d) { if (o >= 0) close(o); return; }
+    for (struct dirent *e; n < 64 && (e = readdir(d));) {
+        char *end;
+        unsigned long k = strtoul(e->d_name, &end, 10);
+        if (e->d_name[0] >= '1' && e->d_name[0] <= '9' && !*end && k < 1000000000 && !vlist_find(&list, (unsigned)k)) no[n++] = (unsigned)k;
+    }
+    for (int i = 0; i < n; i++) {
+        char p[16];
+        waits_told(no[i]);
+        snprintf(p, sizeof p, "%u", no[i]);
+        unlinkat(dirfd(d), p, AT_REMOVEDIR);                 /* if there is nothing else in it */
+    }
+    closedir(d);
+}
+
+/* ---- a file that doesn't say who it is ----
+ * LordOS gives it an identity that is only here until its first save, so the next time it is added it would have another, and what was kept
+ * under the first would be nobody's. It is known again by its root group; but a copy of the file has that too. So:
+ *   the newest version kept is this very file, byte for byte: it is that vault. as: the identity it had
+ *   it isn't, and there are changes that wait: they come to this vault's folder under the identity they have, and nothing of them goes in.
+ *     lord-vault says so, and the person says whether it is that vault or a copy (vkdbx.c strays, op_join_kin)
+ *   it isn't, and nothing waits: the versions stay where they are.
+ * With lmu held. 0; -1: something couldn't be brought */
+static int kin(const char *id, int id_in, const uint8_t root[16], char as[33]) {
+    static char v[KIN_MAX][33], w[KIN_MAX][33];
+    unsigned no[65] = { 0 };
+    int n = 1, bad = 0;                                      /* the principal's, and each folder that is nobody's in the list */
+    int o = down(base_open(), "others", 0);
+    DIR *d = o >= 0 ? fdopendir(o) : NULL;
+    if (!d && o >= 0) close(o);
+    for (struct dirent *e; d && n < 65 && (e = readdir(d));) {
+        char *end;
+        unsigned long k = strtoul(e->d_name, &end, 10);
+        if (e->d_name[0] >= '1' && e->d_name[0] <= '9' && !*end && k < 1000000000 && k != V->no && !vlist_find(&list, (unsigned)k) && !vp_of((unsigned)k)) no[n++] = (unsigned)k;
+    }
+    if (d) closedir(d);
+    as[0] = 0;
+    for (int f = 0; f < n; f++) {
+        int c = own_names(no[f], 0, v), waits = own_names(no[f], 1, w);
+        for (int i = 0; i < c; i++) {
+            int in = 0, hit = 0;
+            uint8_t r[16];
+            char p[36];
+            if (!strcmp(v[i], id) || (!no[f] && !strcmp(v[i], list.v[0].vault)) || ways_head(no[f], v[i], &in, r) || in || memcmp(r, root, 16)) continue;
+            if (!as[0] && !id_in && V->have_got && (!V->no || !R.now.vault[0])) {
+                uint8_t h[32];
+                own_name(v[i], p);
+                int at = down(down(vault_dir(no[f], 0), p, 0), "kept", 0), fd = -1;
+                DIR *kd = at >= 0 ? fdopendir(at) : NULL;
+                if (!kd && at >= 0) close(at);
+                int q = kept_list(kd, V->kept[0]);
+                if (q > 0) fd = open_file(dirfd(kd), V->kept[0][q - 1]);
+                if (kd) closedir(kd);
+                hit = fd >= 0 && !sha_fd(fd, h) && !memcmp(h, V->got, 32);
+                if (fd >= 0) close(fd);
+            }
+            if (hit) memcpy(as, v[i], 33);
+            else { for (int j = 0; j < waits && !hit; j++) hit = !strcmp(w[j], v[i]); if (!hit) continue; }
+            bad |= bring(v[i]) != 0;
+        }
+    }
+    return bad ? -1 : 0;
+}
+
+/* what is in that place isn't the vault the list says: another identity, and not the first that this file has; or another root group. Nothing is brought
+ * for it, and nothing of the one that is of the list is given to it ("good") */
+static int alien(const char *id, int in, const uint8_t root[16]) {
+    int is = 0;
+    uint8_t r[16];
+    if (!V->no || !R.now.vault[0] || !strcmp(R.now.vault, id)) return 0;
+    return !whose_ok(&R.now, id, in) || (!ways_head(V->no, R.now.vault, &is, r) && memcmp(r, root, 16));
+}
 /* {"op":"who","vault":…,"in":…,"root":…}: another vault than the principal, or one that is opened in its place, just decrypted: before lord-vault
- * looks for anything kept of it. "copy": it is one of the list already (section 7), and it isn't opened as another */
+ * looks for anything kept of it. "copy": it is one of the list already (section 7), and it isn't opened as another. "as": the identity
+ * it was given here another time (kin) */
 static void op_who(const JDoc *d, char *rep, size_t rn) {
     const char *id = str(d, "vault"), *rh = str(d, "root");
     const JVal *in = json_get(d->root, "in");
@@ -1222,10 +1329,17 @@ static void op_who(const JDoc *d, char *rep, size_t rn) {
     int id_in = in && in->type == J_BOOL && in->num != 0;
     if (!vault_ok(id) || strlen(rh) != 32 || hex_decode(rh, root, 16)) { answer(rep, rn, "bad-request"); return; }
     pthread_mutex_lock(&lmu);
-    int n = V->no || list.n > 1 ? listed(NULL, id, id_in, root, V->no) : -1, bad = n < 0 && bring(id);
+    char as[33] = "", others[33];
+    uint8_t was[16];
+    int in_was = 0;
+    /* the file of one of the list, chosen where it is now, and neither says who it is: the person says it, and its root group */
+    if (V->no && !id_in && vault_ok(R.now.vault) && strcmp(R.now.vault, id) && !R.now.in && !ways_head(V->no, R.now.vault, &in_was, was) && !in_was && !memcmp(was, root, 16)) { memcpy(as, R.now.vault, 33); id = as; }
+    V->alien = alien(id, id_in, root);
+    int n = V->no || list.n > 1 ? listed(NULL, id, id_in, root, V->no) : -1, bad = n < 0 && !V->alien && (bring(id) || kin(id, id_in, root, as[0] ? others : as));
     pthread_mutex_unlock(&lmu);
     V->same = n;
-    answer(rep, rn, n >= 0 ? "copy" : bad ? "io" : NULL);
+    if (n < 0 && !bad && as[0]) snprintf(rep, rn, "{\"ok\":true,\"as\":\"%s\"}", as);
+    else answer(rep, rn, n >= 0 ? "copy" : bad ? "io" : NULL);
 }
 
 /* is something kept under that identity in a folder that isn't this vault's: the principal's, or another's, listed or not */
@@ -1305,7 +1419,7 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         /* "peek": only to look at it. lord-vault doesn't take it in, so it isn't the version it knows, and a save goes on
          * noticing that it changed */
         if (fd >= 0 && w == &R.now && !json_get(d->root, "peek")) {
-            if (sha_fd(fd, V->seen)) why = "io"; else { V->have_seen = 1; older = kept_older(w, V->seen, 0); }
+            if (sha_fd(fd, V->seen)) why = "io"; else { V->have_seen = V->have_got = 1; memcpy(V->got, V->seen, 32); older = kept_older(w, V->seen, 0); }
         }
         if (dfd >= 0) close(dfd);
         if (why) { if (fd >= 0) close(fd); answer(rep, rn, why); return; }
@@ -1318,7 +1432,7 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         /* it opened, and it is this vault: another one may have been put in that place */
         const char *id = str(d, "vault");
         int in = says_in(d), moves = V->no && R.now.vault[0] && vault_ok(id) && strcmp(R.now.vault, id);
-        why = !R.now.path[0] ? NULL : another(id) ? "copy" : !whose_ok(&R.now, id, in) || (moves && kept_elsewhere(id)) ? "other" : moves && kept_follow(R.now.vault, id) ? "io" : NULL;
+        why = !R.now.path[0] ? NULL : another(id) ? "copy" : V->alien || !whose_ok(&R.now, id, in) || (moves && kept_elsewhere(id)) ? "other" : moves && kept_follow(R.now.vault, id) ? "io" : NULL;
         if (why) { if (fd >= 0) close(fd); if (dfd >= 0) close(dfd); answer(rep, rn, why); return; }
         Where was = R.now;
         int fresh = R.now.path[0] ? vault_is(&R.now, id) : -1;
@@ -1403,7 +1517,7 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
     if (!strcmp(op, "check")) {                              /* the chosen file's bytes, from the disk */
         int dfd = c && (c->existing || c->made) ? open_parent(c->path) : -1, fd = dfd >= 0 ? open_file(dfd, base_of(c->path)) : -1;
         if (dfd >= 0) close(dfd);
-        if (fd >= 0) { posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED); if (c->existing && sha_fd(fd, c->sha)) { close(fd); fd = -1; } else if (c->existing) cand_put(tok, c); }
+        if (fd >= 0) { posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED); if (c->existing && sha_fd(fd, c->sha)) { close(fd); fd = -1; } else if (c->existing) { cand_put(tok, c); memcpy(V->got, c->sha, 32); V->have_got = 1; } }
         *outfd = fd;
         answer(rep, rn, fd >= 0 ? NULL : "gone");
         return;
@@ -1638,7 +1752,7 @@ int vplace_serve_of(unsigned no, int sock) {
     a->s = sock;
     a->v = v;
     pthread_mutex_lock(&v->mu);
-    v->have_seen = 0;                                        /* a lord-vault just started knows nothing */
+    v->have_seen = v->have_got = v->alien = 0;               /* a lord-vault just started knows nothing */
     v->have_staged = 0;
     v->running = 1;
     v->serving++;
@@ -1953,6 +2067,7 @@ const char *vplace_remove(unsigned no, int versions) {
     }
     int o = down(base_open(), "others", 0);
     snprintf(p, sizeof p, "%u", no);
+    if (o >= 0 && fresh) waits_told(no);                     /* the person left: what waits is told where it was before it came along */
     if (o >= 0 && fresh) { if (!holds(o, no)) folder_gone(o, p, 2); }      /* made for it when it was begun (vplace_new). What came along with it stays, for when it is opened (bring) */
     else if (o >= 0 && versions) versions_gone(o, no, whose);
     else if (o >= 0) unlinkat(o, p, AT_REMOVEDIR);           /* nothing in it: nothing to keep */
@@ -2020,6 +2135,7 @@ static void settle(void) {
         list.next = 1;
         item_where(&list.v[0], &R.now);
         first_look(&list.v[0]);
+        waits_told_all();                                    /* there was a list, and it was lost */
         return;
     }
     int other = -1, wrote = a != 0, had = list.n;
@@ -2059,6 +2175,7 @@ static void settle(void) {
         V = me;
         nos[i - 1] = v->no;
     }
+    waits_told_all();
     fsops_protect_vaults_only(nos, list.n - 1);              /* once each of these is */
 }
 

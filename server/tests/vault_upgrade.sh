@@ -58,4 +58,19 @@ for kind in kdbx lvault; do
         [ ! -e "$H/.local/share/lordos/vault/vaults.bad" ]; say $? "and the list is a list"
     fi
 done
+# a file of another program's that the old version opened and never saved, with a change waiting: the same file, and one changed since
+echo "a file that doesn't say who it is:"
+PWI=lordos-prueba
+for k in same changed; do
+    H="$W/noid-$k"; mkdir -p "$H/Work"; N="$H/Work/Theirs.kdbx"
+    "$W/old/up" make "$H" kdbx >/dev/null; say $? "made by the old version ($k)"
+    cp tests/import/kx4-aes-argon2d.kdbx "$N"
+    first=$(sha256sum <"$N")
+    "$W/old/up" waits "$H" "$N" "$PWI"; say $? "the old version leaves a change of it waiting"
+    [ "$first" = "$(sha256sum <"$N")" ]; say $? "and its file is as it was"
+    if [ $k = changed ]; then K=$(ls "$H"/.local/share/lordos/vault/v-*/kept/*Theirs.kdbx); printf x >>"$K"; say $? "the version kept of it isn't what the file is now"; fi
+    "$W/new/up" found "$H" "$N" "$PWI" >"$W/b"; say $? "added in this version"
+    if [ $k = same ]; then grep -qx "in not asked" "$W/b"; say $? "what waited is in it"
+    else grep -qx "out asked" "$W/b" && grep -qx "then in" "$W/b"; say $? "it is asked, and only then it goes in"; fi
+done
 [ $fails = 0 ] && echo "vault-upgrade: passed" || { echo "vault-upgrade: $fails failed"; exit 1; }
