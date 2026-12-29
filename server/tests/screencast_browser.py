@@ -301,29 +301,41 @@ class Bench:
 
 DIALOG = {'tab': (661, 294), 'window': (843, 294), 'screen': (1028, 294), 'share': (1089, 815), 'cancel': (922, 815), 'different': (675, 815)}
 IDLE_DENY = (760, 316)          # the idle permission Chrome asks for at its start: Don't allow
+PILL, STOP = (1266, 34), (1510, 150)     # the capture indicator by the clock, and its Stop sharing
 
 
 class Person:
     def __init__(self, b):
         self.b = b
         self.since = time.time()
+        self.wrong = []             # steps where a chooser was missing, or one too many
 
     def dialog(self, what, wait=1.2):
         self.b.click(*DIALOG[what])
         time.sleep(wait)
 
-    def chooser(self, answer, wait=1.5):
-        """Answers the chooser on screen: 'share' (its first source) or 'cancel'. False when none is up."""
+    def chooser(self, answer, wait=1.5, card=0):
+        """The person is asked here: answers 'share' (a source: the first, or card) or 'cancel'."""
         if not self.b.chooser_up():
-            return False
+            self.wrong.append('no chooser where the person should choose')
+            return
+        self.answer(answer, wait, card)
+
+    def shares(self):
+        """Share in the browser's own dialog: what was chosen a moment ago, with no question more."""
+        self.dialog('share', 2)
+        if self.b.chooser_up():
+            self.wrong.append('asked again after Share')
+            self.answer('share')
+
+    def answer(self, answer, wait=1.5, card=0):
         ask = [e for e in self.b.events(self.since) if e[2] == 'chooser'][-1][1]
         y = 387 if '"monitor":false' in ask else 367       # a window's card has a second line
         if answer == 'share':
-            self.b.click(622, 262)
+            self.b.click(622 + 168 * card, 262)
             time.sleep(0.3)
         self.b.click(932 if answer == 'share' else 667, y)
         time.sleep(wait)
-        return True
 
     def ask(self, **video):
         """The page asks to share, as a call's Present button does; video: getDisplayMedia's hints."""
@@ -335,7 +347,8 @@ class Person:
         """Back to an idle page: nothing shared, no dialog, no chooser."""
         self.b.js('stop()')
         self.b.cdp('Page.bringToFront', session=self.b.page)        # sharing a tab brings that tab forward
-        self.chooser('cancel', 0.5)
+        if self.b.chooser_up():
+            self.answer('cancel', 0.5)
         if self.b.js('result') == 'asking':
             self.b.hook('key 1 1')          # Esc closes the browser's dialog
             self.b.hook('key 1 0')
@@ -347,8 +360,7 @@ def case_screen(p):
     p.ask()
     p.dialog('screen')
     p.chooser('share')
-    p.dialog('share', 2)
-    p.chooser('share')
+    p.shares()
     return 'sharing monitor'
 
 
@@ -357,8 +369,7 @@ def case_window(p):
     p.ask()
     p.dialog('window')
     p.chooser('share')
-    p.dialog('share', 2)
-    p.chooser('share')
+    p.shares()
     return 'sharing window'
 
 
@@ -378,8 +389,7 @@ def case_wander(p):
     p.chooser('cancel')
     p.dialog('screen')
     p.chooser('share')
-    p.dialog('share', 2)
-    p.chooser('share')
+    p.shares()
     return 'sharing monitor'
 
 
@@ -389,8 +399,7 @@ def case_hint_window(p):
     p.chooser('cancel')
     p.dialog('screen')
     p.chooser('share')
-    p.dialog('share', 2)
-    p.chooser('share')
+    p.shares()
     return 'sharing monitor'
 
 
@@ -398,8 +407,7 @@ def case_hint_monitor(p):
     """the page prefers the screen (displaySurface)"""
     p.ask(displaySurface='monitor')
     p.chooser('share')
-    p.dialog('share', 2)
-    p.chooser('share')
+    p.shares()
     return 'sharing monitor'
 
 
@@ -410,10 +418,8 @@ def case_back(p):
     p.chooser('share')
     p.dialog('window')
     p.chooser('share')
-    p.dialog('screen')
-    p.chooser('share')
-    p.dialog('share', 2)
-    p.chooser('share')
+    p.dialog('screen')          # its preview is still running: nothing to ask
+    p.shares()
     return 'sharing monitor'
 
 
@@ -424,8 +430,7 @@ def case_different(p):
     p.chooser('share')
     p.dialog('different')
     p.chooser('share')
-    p.dialog('share', 2)
-    p.chooser('share')
+    p.shares()
     return 'sharing monitor'
 
 
@@ -444,26 +449,57 @@ def case_slow(p):
     p.dialog('screen')
     p.chooser('share')
     time.sleep(14)
+    p.shares()
+    return 'sharing monitor'
+
+
+def case_late(p):
+    """Entire Screen, 32 s before Share: the choice is forgotten (CSM_TOKEN_CONN_MS), so the person is asked again"""
+    p.ask()
+    p.dialog('screen')
+    p.chooser('share')
+    time.sleep(30.5)
+    p.dialog('share', 2)
+    p.chooser('share')
+    return 'sharing monitor'
+
+
+def case_stop(p):
+    """Entire Screen, Stop sharing in LordOS's indicator, then Share: asked again"""
+    p.ask()
+    p.dialog('screen')
+    p.chooser('share')
+    p.b.click(*PILL)
+    time.sleep(0.8)
+    p.b.click(*STOP)
+    time.sleep(1)
     p.dialog('share', 2)
     p.chooser('share')
     return 'sharing monitor'
 
 
 def case_again(p):
-    """shares the screen, stops, and shares it again at once"""
-    case_screen(p)
+    """shares the screen, stops, shares it again, stops, and asks a third time: the person is asked for each share"""
+    p.ask()
     since = p.since
-    p.b.js('stop()')
-    time.sleep(0.5)
-    case_screen(p)
+    for n in range(2):
+        p.dialog('screen')
+        p.chooser('share')
+        p.shares()
+        p.b.js('stop()')
+        time.sleep(0.5)
+        p.ask()
+    p.dialog('screen')
+    p.chooser('cancel')
+    p.dialog('cancel')
     p.since = since
-    return 'sharing monitor'
+    return 'error NotAllowedError'
 
 
 # the choosers each case may open: one for each question the person really is asked
 CASES = {'screen': (case_screen, 1), 'window': (case_window, 1), 'tab': (case_tab, 0), 'wander': (case_wander, 2), 'hint-window': (case_hint_window, 2),
          'hint-monitor': (case_hint_monitor, 1), 'back': (case_back, 2), 'different': (case_different, 2), 'cancel': (case_cancel, 1), 'slow': (case_slow, 1),
-         'again': (case_again, 2)}
+         'again': (case_again, 3), 'stop': (case_stop, 2), 'late': (case_late, 2)}
 
 
 def main():
@@ -486,11 +522,11 @@ def main():
             result = fn(p)
             time.sleep(0.5)
             got, page = b.choosers(p.since), b.js('result')
-            ok = got == want and page == result
+            ok = got == want and page == result and not p.wrong
             print(f"\n== {name}: {fn.__doc__}")
             for at, text, _ in b.events(p.since):
                 print(f'  {at - p.since:6.2f} s  {text}')
-            print(f"{'ok' if ok else 'more' if a.measure else 'FAIL'}: {got} chooser{'' if got == 1 else 's'} (should be {want}); the page: {page}", flush=True)
+            print(f"{'ok' if ok else 'more' if a.measure else 'FAIL'}: {got} chooser{'' if got == 1 else 's'} (should be {want}); the page: {page}{'; ' + ', '.join(p.wrong) if p.wrong else ''}", flush=True)
             bad += not ok
             b.picture(name)
             p.end()
