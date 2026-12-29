@@ -56,6 +56,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### In development
 
+- **Notification settings for all the apps at once** (#690). Settings → Notifications has a new section, "All apps at once": allow,
+  alert style or sound, chosen once for every app in the list. Until now it was one app at a time.
+  - **Before it changes anything** it says which apps change and how many, with Cancel and Change. After it, Undo gives every app
+    back what it had, except an app changed again since.
+  - Only the setting chosen changes; the others of each app stay. A web app told to use its own sound keeps it, and the page
+    says so; None silences it too. An app that notifies for the first time later starts with the default settings, as before.
+  - Denying them for all says that LordOS's own warnings, such as a low battery, stop too.
+  - The page now says what "Default" is: LordOS's usual sound, the same in every app. Another one is chosen for all or per app.
+  - "Show on lock screen" is shown but can't be changed, as in each app: the lock screen doesn't show notifications yet.
+  - Tests: `tests/notify_all_test.mjs`, and `tests/settings_notify_all_scene` in every official theme, in Spanish, German and Arabic.
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
   Android has a "Network" row with the same advice.

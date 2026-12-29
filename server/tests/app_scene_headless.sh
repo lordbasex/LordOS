@@ -130,6 +130,8 @@
 # settings_fileshare_scene (GitHub #528: Settings → Sharing → Folder sharing over a made-up root side: what is asked in
 # order when it is turned on, the page with it on, a folder changed, paused on another network, removing it;
 # SCENE_SIZE=1440x2400, run it in es, de and ar too).
+# settings_notify_all_scene (GitHub #690: Settings → Notifications → All apps at once: chosen, said, cancelled, changed, undone;
+# every official theme, dark and light, es and ar; SCENE_SIZE=1280x1000).
 # settings_session_scene (GitHub #500: Settings → Log Out & Session lists what starts at login: the Dock's Open at Login
 # apps with Remove, the machines that start with the session, and how long the session's desktop took to come).
 # safes_scene (docs/ENCRYPTED-DISKS.md part A, in development: New safe, its recovery key, opening with a password and a

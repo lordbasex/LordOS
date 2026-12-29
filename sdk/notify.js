@@ -60,6 +60,11 @@ export function setAppNotifyPrefs(app, patch) {
     return { ...s, notifications: { ...p, apps: { ...p.apps, [app]: { ...(p.apps[app] || {}), ...patch } } } };
   });
 }
+// Settings → Notifications → All apps at once: f(apps) gives the new per-app settings, in one write. Packages' "allow"
+// isn't here: it is their permission (setAppNotifyPrefs).
+export function setNotifyApps(f) {
+  settings.set((s) => { const p = notifyPrefs(s); return { ...s, notifications: { ...p, apps: f(p.apps) } }; });
+}
 export function dndActive(now = new Date(), s = settings.get()) {
   const p = notifyPrefs(s);
   if (p.dnd === true || (typeof p.dnd === 'number' && now.getTime() < p.dnd)) return true;

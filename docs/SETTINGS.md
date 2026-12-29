@@ -481,6 +481,17 @@ it from LordOS would make dpkg ask about it on every package update (or drop the
   Notification sound (Automatic / The app's / LordOS's / None) is the registry's `notifySound`, the same
   choice as in Settings → Web apps, and when LordOS's sound plays the row also picks which one
   (`docs/WEBAPPS.md`).
+- **All apps at once (GitHub #690, in development):** `AllApps` in `Notifications.jsx`, over the pure
+  `apps/settings/notifyallmodel.js`. One setting at a time (allow, style or sound) for every app in the list. A choice is
+  first said (the apps that change, by name and number) and applied only with **Change**; then **Undo** puts each app's own
+  entry back, "no entry" included, unless the app was changed again since. The last change can be undone until the next one
+  or the end of the session.
+  - An app that has the value already isn't touched, and no other setting of any app is. The defaults don't change, so an app
+    that notifies later starts with them.
+  - A package's "allow" is its permission, so Change and Undo are then the person's to press (`final`, `docs/HANDS.md`).
+  - Sound: a web app set to "The app's" keeps it and is said apart; None sets it to None in the registry, and a sound chosen
+    for all sets one that was None back to Automatic.
+  - "Default" is always LordOS's usual sound (`notifytones.js` `DEFAULT_TONE`); there is no setting for which sound that is.
 - **Do Not Disturb:** manual, and every day on a schedule. Notifications are kept in the history
   without a banner or sound.
 - **Grouping:** several banners from the same app collapse into one with "+N".

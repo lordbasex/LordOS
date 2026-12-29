@@ -410,7 +410,7 @@ export { guestAppsMode } from './guestwin.js';
 export { vmState, vmAnyActive, vmLibraryChanged } from './vmlibrary.js';
 export { guestLauncherItems, cleanGuestApps, sameGuestApps, launchAskStep, isGuestAppId, keptGuestItems, shownGuestItems } from './guestappsmodel.js';
 import { startGuestWin } from './guestwin.js';
-export { notifyPrefs, appNotifyPrefs, setAppNotifyPrefs, dndActive, NOTIFY_DEFAULTS } from './notify.js';
+export { notifyPrefs, appNotifyPrefs, setAppNotifyPrefs, setNotifyApps, dndActive, NOTIFY_DEFAULTS } from './notify.js';
 
 // ---- installed themes ----
 
