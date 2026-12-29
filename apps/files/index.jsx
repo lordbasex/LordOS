@@ -287,6 +287,7 @@ export default function Files() {
   // (a local folder's listing is lean: lord.fs.list's fields, the columns ask lord.fs.stat; each entry gets its path
   // once, here, not a copy of every entry each time the window draws)
   const rdirs = useMemo(() => createRemoteDirs({
+    away: fs.awayError,
     list: (dir) => fs.listAsync(dir, { all: true, lean: !fs.isRemote(dir) }).then(async (list) => {
       // and its name's sort key (sdk nameSortKey), 4000 entries at a time with a pause between: a folder of 100 000
       // files is about a second of keys, never in one run that would hold the desktop

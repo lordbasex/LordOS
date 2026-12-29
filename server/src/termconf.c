@@ -34,12 +34,13 @@ const char *termconf_path(void) { return custom[0] ? custom : def; }
 const char *termconf_cache(void) { return def; }
 int termconf_is_custom(void) { return custom[0] != 0; }
 /* asked of a path on another computer with a limit (fsops.h): with no answer it counts as shared, which is refused */
-static int served(const char *path) { return fsfar_ask(path, sh_file_served, 1); }
+static int served(const char *path) { return fsfar_ask(path, sh_file_served, -1); }      /* 1, 0; -1: nobody could tell, which is a no too */
 int termconf_served(void) { return custom[0] && served(custom); }
 /* Asked at every read and write too, not only when the place is chosen: of the path, link by link, and of what was opened */
 static int refused(const char *path, int fd, char *err, size_t n) {
-    if (strcmp(path, custom) || (!served(path) && (fd < 0 || !sh_fd_served(fd)))) return 0;
-    seterr(err, n, "termconf.shared");
+    int s = strcmp(path, custom) ? 0 : served(path);
+    if (!s && (strcmp(path, custom) || fd < 0 || !sh_fd_served(fd))) return 0;
+    seterr(err, n, s < 0 ? "termconf.unavailable" : "termconf.shared");
     return 1;
 }
 
@@ -105,9 +106,11 @@ int termconf_set_custom(const char *path, char *err, size_t n) {
         return -1;
     }
     /* a folder other computers have open: whoever may write there would type commands in the person's Terminal */
-    if (served(path) || served(full)) {
+    int s = served(path);
+    if (!s) s = served(full);
+    if (s) {
         fsops_protect_file(FSOPS_PF_TERMINAL_CUSTOM, was);
-        seterr(err, n, "fileshare.placeShared");
+        seterr(err, n, s < 0 ? "termconf.unavailable" : "fileshare.placeShared");
         return -1;
     }
     snprintf(custom, sizeof custom, "%s", full);

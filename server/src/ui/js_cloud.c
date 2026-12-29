@@ -37,6 +37,7 @@
 #include "../secret/secuse.h"
 #include "js_secsrc.h"
 
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -569,7 +570,9 @@ static JSValue f_kit_read(JSContext *c, JSValueConst t, int argc, JSValueConst *
     if (!buf) { fsfar_close(fd); return err(c, "cloud.failed"); }
     size_t n = 0;
     for (;;) {
-        ssize_t got = read(fd, buf + n, CLOUD_KIT_MAX + 1 - n);
+        ssize_t got = fsfar_pread(fd, buf + n, CLOUD_KIT_MAX + 1 - n, (off_t)n);
+        if (got < 0 && errno == EINTR) continue;
+        if (got < 0) { explicit_bzero(buf, CLOUD_KIT_MAX + 1); free(buf); fsfar_close(fd); return err(c, "cloud.kitBad"); }
         if (got <= 0) break;
         n += (size_t)got;
         if (n > CLOUD_KIT_MAX) break;

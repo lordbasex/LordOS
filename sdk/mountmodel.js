@@ -11,3 +11,9 @@ export function remoteOf(path, table) {
   }
   return remote;
 }
+
+// Did the listing fail because the computer the folder is on doesn't answer? e: the error of an fs call (errors.js).
+// Asleep, off or on another network: lord-server says share.notResponding (server/src/fsops.c), cifs, nfs and rclone their
+// own errno, once they gave up.
+const AWAY = new Set(['EHOSTDOWN', 'EHOSTUNREACH', 'ENETUNREACH', 'ENETDOWN', 'ETIMEDOUT', 'ECONNREFUSED', 'ECONNRESET', 'ECONNABORTED', 'ENOTCONN', 'EREMOTEIO', 'EIO']);
+export const awayError = (e) => !!e && (e.code === 'share.notResponding' || (e.code === 'sys.errno' && AWAY.has(e.params && e.params.errno)));

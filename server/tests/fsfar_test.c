@@ -5,6 +5,7 @@
  * stuckfs answers nothing while CONTROL exists. This is lord-server's own thread (fsfar_ui_thread): whatever it asks of the share
  * has to come back soon, over and over, leaving no thread behind for each time; the workers give up by themselves, this computer's
  * own folders are read meanwhile, and once the share answers everything goes on. */
+#include "stuck_guard.h"
 #include "../src/fsops.h"
 #include "../src/fsasync.h"
 #include "../src/fswatch.h"
@@ -102,6 +103,7 @@ static void ask_all(const char *when) {
 
 int main(int argc, char **argv) {
     if (argc < 2) return 2;
+    stuck_only("My Share");
     control = argv[1];
     alarm(120);
     snprintf(share, sizeof share, "/media/%s/My Share", getenv("USER"));
@@ -132,6 +134,12 @@ int main(int argc, char **argv) {
     int open_one = fsfar_open(in("a.txt"), O_RDONLY | O_CLOEXEC);
     check(open_one >= 0, "awake: a file is opened");
     check(!fsfar_fstat(open_one, &st) && S_ISREG(st.st_mode), "awake: and looked at");
+    {
+        char b[8] = "";
+        int two = fsfar_open(in("kept1.txt"), O_RDONLY | O_CLOEXEC);
+        check(fsfar_pread(two, b, sizeof b, 0) == 7 && !memcmp(b, "keep me", 7) && fsfar_pread(two, b, sizeof b, 7) == 0, "awake: and read, to its end");
+        fsfar_close(two);
+    }
     fsops_protect_file(FSOPS_PF_VAULT, in("v.kdbx"));
     check(fsops_vault(in("v.kdbx")) && !fsops_vault(in("a.txt")), "awake: a vault there, and what isn't it");
     usleep(1200000);                                            /* the kernel's own memory of it (1 s) goes */
@@ -172,6 +180,12 @@ int main(int argc, char **argv) {
     check(says(wait_for(req, 3000), "here.txt"), "the home folder is listed meanwhile");
     check(now() - t < 7000, "and soon");
     ask_all("asleep");
+    {
+        char b[8];
+        double t1 = now();
+        check(fsfar_pread(open_one, b, sizeof b, 0) < 0, "an open file isn't read");
+        soon(t1, "reading an open file");
+    }
     t = now();
     fsfar_close(open_one);
     soon(t, "closing a file of it");

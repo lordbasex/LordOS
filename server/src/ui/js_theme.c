@@ -573,7 +573,7 @@ static int fd_sha(int fd, char out[65]) {
     static uint8_t buf[1 << 16];
     off_t off = 0;
     for (;;) {
-        ssize_t r = pread(fd, buf, sizeof buf, off);
+        ssize_t r = fsfar_pread(fd, buf, sizeof buf, off);
         if (r < 0 && errno == EINTR) continue;
         if (r < 0) return -1;
         if (!r) break;

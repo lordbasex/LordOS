@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { codeError } from './errors.js';
 import { remoteOf } from './mountmodel.js';
+export { awayError } from './mountmodel.js';
 import { createDragPlan } from './dragmodel.js';
 import { compareNames } from './collate.js';
 import { createSaves, onDisk } from './savesmodel.js';

@@ -23,4 +23,12 @@ printf 'not a film' >"$S/share/film.mp4"
 echo hello >"$S/share/notes.txt"
 export USER="${USER:-$(id -un)}" SCENE_DISKS=Images
 env -u DBUS_SESSION_BUS_ADDRESS -u WAYLAND_DISPLAY -u DISPLAY -u PIPEWIRE_REMOTE XDG_RUNTIME_DIR="$S" \
+    SCENE_LOG=1 SCENE_TIMEOUT="${SCENE_TIMEOUT:-120}" SCENE_END=12 \
     build/stuckfs "$S/share" Images "/media/$USER/asleep" -- dbus-run-session -- sh tests/app_scene_headless.sh files_deadshare_scene "$OUT" "$@"
+r=$?
+[ $r = 0 ] || exit $r
+# the scene signs out with that computer asleep: a process that waits for a FUSE server can't even be killed
+log=$(ls -t "$OUT"/files_deadshare_scene-*-server.log | head -1)
+grep -aq "session closed" "$log" || { echo "  the session doesn't end: missing"; exit 1; }
+! grep -a "main loop has not been back" "$log" || { echo "  the watchdog saw the desktop stop: missing"; exit 1; }
+echo "  the session ended with that computer asleep"

@@ -12,6 +12,7 @@
  * Only the edges are stand-ins: the terminal's clipboard, PipeWire (maudio_*), lord-vault's FIDO
  * attach, the keyring, the keyboard and lord-media's spawn. open() is wrapped so /dev/video9 is
  * /dev/null. Temporary HOME. `make build/broker-restrict-test && build/broker-restrict-test`. */
+#include "stuck_guard.h"
 #include "sec/broker_int.h"
 #include "sec/perms.h"
 #include "sec/restrict.h"
@@ -377,6 +378,7 @@ static void hands_settle_tests(void) {
 static int far_save(const char *control) {
     char p[2][PATH_MAX];
     struct stat st;
+    stuck_only("My Share");
     fsfar_ui_thread();
     fsops_init(getenv("HOME"), getenv("USER"));
     snprintf(p[0], PATH_MAX, "/media/%s/My Share/kept2.txt", getenv("USER"));

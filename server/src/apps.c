@@ -673,8 +673,8 @@ static int grant_ok(const char *path) {
                                            ".pam_environment", ".gitconfig", ".ssh", ".gnupg", NULL };
     for (int i = 0; startup[i]; i++) if (!strcmp(base, startup[i])) return 0;
     struct stat st;
-    if (!lstat(path, &st) && S_ISREG(st.st_mode) && st.st_nlink > 1) return 0;   /* maybe another name of one of those */
-    return 1;
+    if (fsfar_lstat(path, &st)) return errno != EHOSTDOWN;          /* no answer isn't a yes */
+    return !(S_ISREG(st.st_mode) && st.st_nlink > 1);                /* maybe another name of one of those */
 }
 
 /* fplend.h. grant_ok compares strings, so only a canonical path (no "/./", "//", "..", or '/' at the end): any other
@@ -1107,7 +1107,7 @@ static void flatpak_writable(FilesPlan *p, const char *id, const char *opened) {
     if (f) fclose(f);
     if (opened) {
         struct stat st;
-        if (stat(opened, &st)) return;
+        if (fsfar_stat(opened, &st)) return;
         if (grant_ok(opened)) plan_add(p, 1, "%s%s", opened, "");
         snprintf(p->opened, sizeof p->opened, "%s", opened);
         p->cfg.opened = p->opened;
@@ -1243,7 +1243,7 @@ static FilesPlan *flatpak_plan(const char *id, uint32_t restricted, const char *
         flatpak_installation(p);
         if (opened) {
             struct stat st;
-            if (stat(opened, &st)) { free(p); return NULL; }
+            if (fsfar_stat(opened, &st)) { free(p); return NULL; }
             plan_add(p, grant_ok(opened), "%s%s", opened, "");
             snprintf(p->opened, sizeof p->opened, "%s", opened);
             p->cfg.opened = p->opened;
@@ -1270,7 +1270,7 @@ void apps_set_lent_hooks(const AppsLentHooks *h) { lent_hooks = h; }
 __attribute__((unused))   /* unused off x86-64: phase 1 launches Flatpak apps only there */
 static int flatpak_needs_lend(const FilesPlan *p, const char *opened) {
     struct stat st;
-    if (!opened || lstat(opened, &st) || !S_ISREG(st.st_mode) || !path_under(opened, p->home) || !apps_grant_ok(opened)) return 0;
+    if (!opened || fsfar_lstat(opened, &st) || !S_ISREG(st.st_mode) || !path_under(opened, p->home) || !apps_grant_ok(opened)) return 0;
     if (plan_hides(p, opened)) return 1;                 /* beside the Passwords vault: the app doesn't see that folder */
     for (int i = 0; i < SANDBOX_FILES_MAX && p->cfg.rw[i]; i++)
         if (strcmp(p->cfg.rw[i], opened) && path_under(opened, p->cfg.rw[i])) return 0;   /* its folder is writable */

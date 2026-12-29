@@ -80,7 +80,7 @@ static JSValue f_submit(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
             fd = fsfar_open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
             struct stat st;
             char magic[5] = "";
-            if (fd >= 0 && (fsfar_fstat(fd, &st) || !S_ISREG(st.st_mode) || pread(fd, magic, 5, 0) != 5 || memcmp(magic, "%PDF-", 5))) { close(fd); fd = -1; }
+            if (fd >= 0 && (fsfar_fstat(fd, &st) || !S_ISREG(st.st_mode) || fsfar_pread(fd, magic, 5, 0) != 5 || memcmp(magic, "%PDF-", 5))) { fsfar_close(fd); fd = -1; }
             else if (fd >= 0) { len = (size_t)st.st_size; fcntl(fd, F_SETFL, 0); }
         }
     }

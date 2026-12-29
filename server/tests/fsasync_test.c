@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/xattr.h>
 #include <time.h>
 #include <unistd.h>
 #include "timescale.h"
@@ -164,6 +165,18 @@ int main(void) {
     CHECK(has(j, "\"protected\":false") || has(j, "\"error\":\"sys.errno"));
     st = submit(FSA_STAT, "fast/a.txt");
     CHECK(has(wait_for(st, 3000), "\"protected\":false"));
+    /* the mark of a file from a Machines guest, as lord.fs.stat's: Files never opens a runnable one by itself */
+    CHECK(!has(answer[st], "\"quarantine\""));
+    {
+        char mk[512];
+        snprintf(mk, sizeof mk, "%s/fast/a.txt", H);
+        if (!setxattr(mk, "user.lordos.quarantine", "1", 1, 0) && !setxattr(mk, "user.lordos.from", "Windows \"11\"", 12, 0)) {
+            st = submit(FSA_STAT, "fast/a.txt");
+            CHECK(has(wait_for(st, 3000), "\"quarantine\":true,\"fromMachine\":\"Windows \\\"11\\\"\""));
+            removexattr(mk, "user.lordos.quarantine");
+            removexattr(mk, "user.lordos.from");
+        } else printf("no user xattrs here: the mark isn't tested\n");
+    }
     {
         char ap[512], ln[512];
         snprintf(ap, sizeof ap, "%s/.config/autostart", H);

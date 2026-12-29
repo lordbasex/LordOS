@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { createRemoteDirs, cappedNotice, LIST_CAP, SEARCH_CAP } = await import(path.join(here, '../../apps/files/remotedirs.js'));
+const { createRemoteDirs, reachOf, cappedNotice, LIST_CAP, SEARCH_CAP } = await import(path.join(here, '../../apps/files/remotedirs.js'));
 
 let n = 0, bad = 0;
 const eq = (name, got, want) => {
@@ -181,6 +181,36 @@ eq('a name that only starts the same', remoteOf('/home/ana/Cloud/iCloud2', table
 eq('a share', remoteOf('/media/ana/NAS/docs', table), true);
 eq('a local disk inside a share: the longest mount decides', remoteOf('/media/ana/NAS/usb/x', table), false);
 eq('no table', remoteOf('/x', []), false);
+
+// ---- the other computer doesn't answer (GitHub #698) ----
+{
+  const { awayError } = await import(path.join(here, '../../sdk/mountmodel.js'));
+  eq('no answer in time', awayError({ code: 'share.notResponding' }), true);
+  for (const errno of ['EHOSTDOWN', 'ETIMEDOUT', 'ENOTCONN', 'EIO']) eq(`${errno}`, awayError({ code: 'sys.errno', params: { errno } }), true);
+  for (const errno of ['ENOENT', 'EACCES', 'ENOTDIR']) eq(`${errno} is an answer`, awayError({ code: 'sys.errno', params: { errno } }), false);
+  eq('no error', awayError(null), false);
+  const wait = [];
+  const D = createRemoteDirs({ list: () => new Promise((ok, no) => wait.push({ ok, no })), away: awayError });
+  const asleep = Object.assign(new Error('asleep'), { code: 'share.notResponding' });
+  D.get('/s'); wait.shift().ok([{ name: 'a' }]); await flush();
+  eq('it answers', [D.get('/s').entries.length, D.get('/s').away, reachOf(D.reach('/s'))], [1, false, null]);
+  D.refresh('/s');
+  eq('a blink says nothing', reachOf(D.reach('/s')), null);
+  eq('longer: trying', reachOf(D.reach('/s'), { late: true }), 'trying');
+  wait.shift().no(asleep); await flush();
+  eq('no answer: gone, the last listing kept', [D.get('/s').away, D.get('/s').entries.length, reachOf(D.reach('/s'))], [true, 1, 'gone']);
+  D.refresh('/s');
+  eq('asked again by itself: still gone, no flicker', reachOf(D.reach('/s'), { late: true }), 'gone');
+  eq('Try Again: trying', reachOf(D.reach('/s'), { again: true }), 'trying');
+  wait.shift().ok([{ name: 'a' }, { name: 'b' }]); await flush();
+  eq('back', [D.get('/s').away, D.get('/s').entries.length, reachOf(D.reach('/s'))], [false, 2, null]);
+  D.get('/n'); wait.shift().no(asleep); await flush();
+  eq('never listed: not an empty folder', [D.get('/n').entries, D.get('/n').away], [null, true]);
+  D.get('/m');
+  eq('Cancel with nowhere to go back to', reachOf(D.reach('/m'), { stopped: true }), 'gone');
+  wait.shift().no(Object.assign(new Error('x'), { code: 'sys.errno', params: { errno: 'EACCES' } })); await flush();
+  eq('any other error is an answer', [D.get('/m').entries, D.get('/m').away, D.get('/m').error], [[], false, 'x']);
+}
 
 console.log(`files-remote-test: ${n - bad}/${n} passed`);
 if (bad) process.exit(1);

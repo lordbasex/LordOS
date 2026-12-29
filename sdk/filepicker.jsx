@@ -140,11 +140,34 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
   const cols = Math.max(1, Math.floor((listW - 2 * GRID_PAD) / m.tileW));
   const [sight, setSight] = useState({ y: 0, h: 0 });
 
+  // a folder on another computer is listed on a thread: that computer may be asleep (GitHub #698). far: { dir, list, away }
+  const remote = fs.isRemote(dir);
+  const [far, setFar] = useState(null);
+  const [tries, setTries] = useState(0);
+  const here = far && far.dir === dir ? far : null;
+  useEffect(() => {
+    if (!remote) return undefined;
+    let live = true;
+    fs.listAsync(dir).then((list) => { if (live) setFar({ dir, list: list.filter((e) => !e.name.startsWith('.')), away: false }); },
+      (e) => { if (live) setFar({ dir, list: [], away: fs.awayError(e) }); });
+    return () => { live = false; };
+  }, [dir, remote, tries]);
+  useEffect(() => {
+    if (!remote || !here || !here.away) return undefined;
+    const id = setTimeout(() => setTries((n) => n + 1), 5000);
+    return () => clearTimeout(id);
+  }, [remote, here]);
   const rows = useMemo(() => {
     let list = [];
-    try { list = fs.list(dir).filter((e) => e.dir || (mode !== 'folder' && (!filter || filter.test(e.name)))); } catch (e) { list = []; }
+    try { list = (remote ? here?.list || [] : fs.list(dir)).filter((e) => e.dir || (mode !== 'folder' && (!filter || filter.test(e.name)))); } catch (e) { list = []; }
     return sortRows(list.map((e) => ({ ...e, path: `${dir === '/' ? '' : dir}/${e.name}` })), sort);
-  }, [dir, sort.by, sort.desc]);
+  }, [dir, sort.by, sort.desc, remote, here]);
+  const farName = remote ? fs.basename(dir) : '';
+  const none = !remote || (here && !here.away) ? <EmptyState title={t('shell.picker.empty')} style={{ minHeight: 180, flex: 1 }} />
+    : !here ? <EmptyState title={t('files.reach.trying', { name: farName })} style={{ minHeight: 180, flex: 1 }} />
+    : <EmptyState title={t('files.reach.gone', { name: farName })} hint={t('files.reach.hint')} style={{ minHeight: 180, flex: 1 }}
+        action={<Button label={t('files.reach.again')} onClick={() => { setFar(null); setTries((n) => n + 1); }} />} />;
+  const [saveErr, setSaveErr] = useState('');
   const row = rows.find((e) => e.path === cursor) || null;
   // lord.fs answers for a name inside a folder it may write to: the home folder and a disk are their own roots
   const canWrite = useMemo(() => dir === home || disks.some((d) => d.path === dir) || !!statOf(dir)?.writable, [dir, rows]);
@@ -160,7 +183,7 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
   };
   const go = (path, how = 'push') => {
     if (path === dir) return;
-    setCursor(null); setReplacing(false); setNaming(null); setFolderErr(''); anchor.current = null;
+    setCursor(null); setReplacing(false); setSaveErr(''); setNaming(null); setFolderErr(''); anchor.current = null;
     setNav((n) => {
       if (how === 'back') return { dir: n.back[n.back.length - 1], back: n.back.slice(0, -1), fwd: [n.dir, ...n.fwd] };
       if (how === 'fwd') return { dir: n.fwd[0], back: [...n.back, n.dir], fwd: n.fwd.slice(1) };
@@ -174,10 +197,15 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
   const save = (fileName = saveName) => {
     if (!writable || !validName(fileName)) return;
     const target = `${dir === '/' ? '' : dir}/${fileName.trim()}`;
-    const st = statOf(target);
-    if (st?.dir) { setSaveName(''); go(target); return; }
-    if (st && !replacing && askReplace) { setReplacing(true); return; }
-    onPick(target);
+    const known = (st) => {
+      if (st?.dir) { setSaveName(''); go(target); return; }
+      if (st && !replacing && askReplace) { setReplacing(true); return; }
+      onPick(target);
+    };
+    setSaveErr('');
+    if (!remote) { known(statOf(target)); return; }
+    // no answer isn't "there is no such file": nothing is replaced without asking
+    fs.statAsync(target).then(known, (e) => (e.code === 'sys.errno' && e.params?.errno === 'ENOENT' ? known(null) : setSaveErr(e.message)));
   };
   // New Folder: made in the folder in view (lord.fs.mkdir, only in the home folder and the user's disks), then opened
   const startFolderName = () => { setFolderErr(''); setNaming(freeFolderName(new Set(rows.map((r) => r.name)), t('files.newFolder'))); };
@@ -185,7 +213,8 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
   const makeFolder = () => {
     if (!validName(naming)) return;
     const target = `${dir === '/' ? '' : dir}/${naming.trim()}`;
-    if (statOf(target)) { setFolderErr(t('shell.picker.folderExists')); return; }
+    if (!remote && statOf(target)) { setFolderErr(t('shell.picker.folderExists')); return; }
+    if (remote && rows.some((r) => r.name === naming.trim())) { setFolderErr(t('shell.picker.folderExists')); return; }
     fs.mkdirAsync(target).then(() => { endFolderName(); go(target); }, (e) => setFolderErr(e.message));
   };
   const act = (a) => {
@@ -348,7 +377,7 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
                       onDown={(ev) => { ev.stopPropagation(); hold(); select(e, ev); }} onOpen={(ev) => { ev.stopPropagation(); openRow(e); }} />
                   ));
                 })()}
-                {!rows.length && <EmptyState title={t('shell.picker.empty')} style={{ minHeight: 180, flex: 1 }} />}
+                {!rows.length && none}
               </View>
             ) : (
             <View style={{ paddingHorizontal: 8, paddingTop: 4, paddingBottom: 12 }}>
@@ -365,7 +394,7 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
                   </View>
                 );
               })}
-              {!rows.length && <EmptyState title={t('shell.picker.empty')} style={{ minHeight: 180 }} />}
+              {!rows.length && none}
             </View>
             )}
           </ScrollView>
@@ -383,9 +412,9 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
           <Button label={t('shell.picker.cancel')} onClick={onClose} />
           <Button primary final={finalPick || undefined} label={label} disabled={!primary} onClick={() => act(primary)} />
         </View>
-        {replacing || (mode === 'save' && !writable) || cloudRefused ? (
+        {saveErr || replacing || (mode === 'save' && !writable) || cloudRefused ? (
           <Text style={{ paddingHorizontal: spacing.m, paddingBottom: spacing.s, fontSize: typeScale.caption, color: th.textDim, textAlign: 'end', backgroundColor: th.mode === 'dark' ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0.025)' }}>
-            {replacing ? t('shell.picker.exists') : cloudRefused ? t('shell.picker.noCloud') : t('shell.picker.readOnly')}
+            {saveErr || (replacing ? t('shell.picker.exists') : cloudRefused ? t('shell.picker.noCloud') : t('shell.picker.readOnly'))}
           </Text>
         ) : null}
       </View>

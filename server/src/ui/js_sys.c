@@ -2832,6 +2832,12 @@ static const char *str_prop_tr(JSContext *c, JSValueConst o, const char *k, char
 
 /* Opens and validates a .lpk from the home folder: returns { manifest (object), files, size, signature, installable } or
  * throws an Error with the reason. With install = 1, it also installs it, and only if it is LordOS's own. */
+/* the package may be on another computer: read on a thread, and two seconds is the most the desktop waits (it is up to 64 MB) */
+#define LPK_FAR_MS 2000
+typedef struct { char path[PATH_MAX], err[160]; Lpk pk; int bad; } FarLpk;
+static void far_lpk(void *arg) { FarLpk *l = arg; l->bad = lpk_open(l->path, &l->pk, l->err, sizeof l->err); }
+static void far_lpk_free(void *arg) { FarLpk *l = arg; if (!l->bad) lpk_free(&l->pk); free(l); }
+
 static JSValue lpk_check(JSContext *c, JSValueConst arg, int install) {
     const char *p = JS_ToCString(c, arg);
     if (!p) return JS_EXCEPTION;
@@ -2841,7 +2847,15 @@ static JSValue lpk_check(JSContext *c, JSValueConst arg, int install) {
     if (bad) return js_throw_code(c, share_down ? "share.notResponding" : "fs.outsideHome", NULL);
     Lpk pk;
     char err[160];
-    if (lpk_open(path, &pk, err, sizeof err)) return js_throw_line(c, err);
+    FarLpk *fl = calloc(1, sizeof *fl);
+    if (!fl) return JS_ThrowOutOfMemory(c);
+    snprintf(fl->path, sizeof fl->path, "%s", path);
+    fl->bad = 1;
+    if (fsfar_call_ms(path, LPK_FAR_MS, far_lpk, fl, far_lpk_free)) return js_throw_code(c, "share.notResponding", NULL);
+    snprintf(err, sizeof err, "%s", fl->err);
+    if (fl->bad) { free(fl); return js_throw_line(c, err); }
+    pk = fl->pk;
+    free(fl);
     const LpkFile *mf = lpk_find(&pk, "manifest.json");
     if (!mf || !lpk_find(&pk, "app.js")) { lpk_free(&pk); return js_throw_code(c, "lpk.notPackage", NULL); }
     char *txt = malloc(mf->size + 1);

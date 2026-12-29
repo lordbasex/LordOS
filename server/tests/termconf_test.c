@@ -2,6 +2,7 @@
  * refused, a missing file and a place that isn't there (nothing created in it), atomic 0600 writes, the backups, the
  * migration out of settings.json and its backup, and the protection from lord.fs (fsops). A temporary home.
  * `make build/termconf-test` */
+#include "stuck_guard.h"
 #include "../src/termconf.h"
 #include "../src/fsops.h"
 #include "../src/share/shserved.h"
@@ -41,7 +42,44 @@ static void serve(const char *dir) {
     sh_mountinfo = f;
 }
 
-int main(void) {
+/* Its folder on another computer that doesn't answer (GitHub #698). By tests/fsfar.sh: build/stuckfs SOURCE "My Share" CONTROL --
+ * build/termconf-test far CONTROL */
+static int far_file(const char *control) {
+    char p[PATH_MAX], err[256];
+    size_t len;
+    double mt;
+    stuck_only("My Share");
+    fsfar_ui_thread();
+    if (!realpath(getenv("HOME"), H)) return 1;
+    fsops_init(H, getenv("USER"));
+    termconf_init(H);
+    snprintf(p, sizeof p, "/media/%s/My Share/terminal.json", getenv("USER"));
+    close(open(control, O_WRONLY | O_CREAT, 0600));
+    err[0] = 0;
+    check(termconf_set_custom(p, err, sizeof err) && has_code(err, "termconf.unavailable") && !termconf_is_custom(), "far: no answer isn't \"not there yet\": refused");
+    if (fails) printf("  it said: %s\n", err);
+    unlink(control);
+    for (int i = 0; i < 160 && termconf_set_custom(p, err, sizeof err); i++) usleep(50000);
+    check(termconf_is_custom(), "far: chosen once it answers");
+    check(!termconf_write(p, "{\"a\":1}", 7, &mt, err, sizeof err), "far: written");
+    char *t = termconf_read(p, &len, &mt, err, sizeof err);
+    check(t && len == 7, "far: and read");
+    free(t);
+    close(open(control, O_WRONLY | O_CREAT, 0600));
+    check(termconf_write(p, "{\"lost\":1}", 10, &mt, err, sizeof err) && has_code(err, "termconf.unavailable"), "far: a save with no answer is a no");
+    unlink(control);
+    for (int i = 0; i < 160 && !(t = termconf_read(p, &len, &mt, err, sizeof err)); i++) usleep(50000);
+    usleep(300000);
+    free(t);
+    t = termconf_read(p, &len, &mt, err, sizeof err);
+    check(t && len == 7 && !strcmp(t, "{\"a\":1}"), "far: and isn't made later");
+    free(t);
+    printf("%d checks, %d failed\n", total, fails);
+    return fails != 0;
+}
+
+int main(int argc, char **argv) {
+    if (argc == 3 && !strcmp(argv[1], "far")) return far_file(argv[2]);
     char tmpl[] = "/tmp/termconf-test-XXXXXX";
     if (!mkdtemp(tmpl) || !realpath(tmpl, H)) return 1;
     fsops_init(H, "nobody");
@@ -115,6 +153,17 @@ int main(void) {
     free(t);
     snprintf(p, sizeof p, "%s/Media-not-mounted/terminal.json", H);
     check(!termconf_set_custom(p, err, sizeof err), "a file in a folder that isn't there yet can be chosen (a disk mounted later)");
+    /* taken by its text, and then the folder appears as a link to a place nobody may choose: asked again before the first byte */
+    snprintf(a, sizeof a, "%s/.config/lordos/mail", H);
+    snprintf(b, sizeof b, "%s/Media-not-mounted", H);
+    mk("/.config/lordos/mail/x");
+    check(!symlink(a, b), "(a link to a protected folder in its place)");
+    { char q[PATH_MAX + 96]; snprintf(q, sizeof q, "%s/terminal.json", a); int f = open(q, O_WRONLY | O_CREAT, 0600); check(f >= 0 && write(f, "{}", 2) == 2, "(with a file)"); close(f); }
+    check(!termconf_read(termconf_path(), &len, &mt, err, sizeof err) && has_code(err, "fs.protected"), "a link there since, to a protected folder: not read");
+    check(termconf_write(termconf_path(), "{\"x\":1}", 7, &mt, err, sizeof err) && has_code(err, "fs.protected"), "nor written");
+    unlink(b);
+    check(!symlink("/etc", b) && termconf_write(termconf_path(), "{}", 2, &mt, err, sizeof err), "nor out of the home folder");
+    unlink(b);
 
     /* a folder other computers have open (Settings → Sharing): a visitor who may write there would type commands here */
     mk("/Sync"); mk("/Sync/in");

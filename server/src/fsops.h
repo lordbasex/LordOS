@@ -50,6 +50,7 @@ int  fsfar_access(const char *path, int how);
 int  fsfar_open(const char *path, int flags, ...);
 int  fsfar_fstat(int fd, struct stat *st);
 int  fsfar_file(const char *path, int flags, char *real, struct stat *st);   /* realpath, open and fstat in one go: the descriptor, or -1. real (PATH_MAX) and st may be NULL */
+ssize_t fsfar_pread(int fd, void *b, size_t n, off_t at);      /* 1 MB at most in one go when it is on another computer */
 void fsfar_close(int fd);               /* of any file; doesn't wait when it is on another computer */
 int  fsops_vault(const char *real);            /* is it the Passwords vault (its family, another name of it, or in the folder of the ones LordOS keeps)? */
 int  fsops_vault_holds(const char *real);      /* a folder that holds it, at any depth */

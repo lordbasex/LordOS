@@ -2988,6 +2988,28 @@ int fsfar_fstat(int fd, struct stat *st) {
     return r;
 }
 
+typedef struct { int fd; ssize_t r; int e; size_t n; off_t at; char b[]; } FarRead;
+static void far_pread(void *arg) { FarRead *f = arg; f->r = pread(f->fd, f->b, f->n, f->at); f->e = errno; close(f->fd); }
+ssize_t fsfar_pread(int fd, void *b, size_t n, off_t at) {
+    FarMount m;
+    char mnt[PATH_MAX];
+    if (far_in || !far_fd(fd, &m, mnt, sizeof mnt)) return pread(fd, b, n, at);
+    if (n > 1 << 20) n = 1 << 20;
+    FarRead *f = malloc(sizeof *f + n);
+    if (!f || (f->fd = fcntl(fd, F_DUPFD_CLOEXEC, 0)) < 0) { free(f); return -1; }
+    f->n = n;
+    f->at = at;
+    f->r = -1;
+    f->e = EIO;
+    if (far_call(&m, mnt, FSFAR_UI_MS, far_pread, f, free)) return -1;
+    ssize_t r = f->r;
+    int e = f->e;
+    if (r > 0) memcpy(b, f->b, (size_t)r);
+    free(f);
+    errno = e;
+    return r;
+}
+
 /* close() waits too: a FUSE mount is told of each one, and what was written goes up first */
 static void *far_close_main(void *arg) { close((int)(intptr_t)arg); return NULL; }
 void fsfar_close(int fd) {

@@ -13,7 +13,7 @@
 //     settle(paths) lists their folders again when that ends: they come back only if they are still there;
 //   - invalidate(pred) marks the kept listings of the folders pred(dir) accepts as old: each is listed again the next
 //     time get() asks for it (local folders after a change made here, without listing every folder kept at once);
-//   - a folder on another computer whose server didn't answer (awayError) is `away`: Files says that it can't be reached
+//   - a folder on another computer whose server didn't answer (away(error): sdk/mountmodel.js awayError) is `away`: Files says that it can't be reached
 //     instead of showing what was in it (reachOf), and lists it again until it answers (GitHub #698). Its last listing is
 //     kept meanwhile;
 //   - get()'s `truncated` is the listing's own: the folder had more entries than were listed (Files says so);
@@ -38,12 +38,6 @@ export function cappedNotice(entries, type, t, formatNumber = String) {
   return t('files.status.listCapped', { count: formatNumber(type === 'trash' ? LIST_CAP : entries.capAt || entries.length) });
 }
 
-// Did the listing fail because the computer the folder is on doesn't answer? e: the error of fs.listAsync (sdk/errors.js).
-// Asleep, off or on another network: lord-server says share.notResponding (server/src/fsops.c), cifs, nfs and rclone their
-// own errno, once they gave up.
-const AWAY = new Set(['EHOSTDOWN', 'EHOSTUNREACH', 'ENETUNREACH', 'ENETDOWN', 'ETIMEDOUT', 'ECONNREFUSED', 'ECONNRESET', 'ECONNABORTED', 'ENOTCONN', 'EREMOTEIO', 'EIO']);
-export const awayError = (e) => !!e && (e.code === 'share.notResponding' || (e.code === 'sys.errno' && AWAY.has(e.params && e.params.errno)));
-
 // What Files shows of a folder on another computer besides its listing, or null:
 //   'trying'  it hasn't answered yet: "Trying to reach…" and Cancel, over the last listing if there is one
 //   'gone'    it can't be reached: "Try Again", and nothing of the last listing
@@ -65,7 +59,7 @@ let tick = 0;
 
 const HOLD_MS = 5000;
 
-export function createRemoteDirs({ list, onChange = () => {}, max = 64, maxEntries = 100000, now = () => Date.now() }) {
+export function createRemoteDirs({ list, onChange = () => {}, max = 64, maxEntries = 100000, now = () => Date.now(), away = () => false }) {
   const dirs = new Map();       // dir → { entries, error, busy, asked, listed, startedAt, used }
   const hidden = new Map();     // path → the `asked` count of its folder after which a new listing may show it again
   everyDirs.add(dirs);
@@ -93,7 +87,7 @@ export function createRemoteDirs({ list, onChange = () => {}, max = 64, maxEntri
     let p;
     try { p = Promise.resolve(list(dir)); } catch (e) { p = Promise.reject(e); }
     p.then((entries) => { s.entries = Array.isArray(entries) ? entries : []; s.truncated = !!(entries && entries.truncated); s.error = null; s.away = false; },
-      (e) => { s.error = (e && e.message) || String(e); s.away = awayError(e); if (!s.entries && !s.away) s.entries = []; })
+      (e) => { s.error = (e && e.message) || String(e); s.away = away(e); if (!s.entries && !s.away) s.entries = []; })
       .then(() => {
         s.busy = false;
         s.listed = s.started;
