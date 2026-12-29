@@ -80,6 +80,7 @@ typedef struct Kd {
     int dirty;                                  /* d has changes the file doesn't, for now or waiting (waiting, why) */
     int waiting; char why[24];
     int behind, otherkey, damaged;              /* the file has a version that isn't in d: read before anything is saved */
+    int other_both;                             /* otherkey: by what that file says, it asks for a password and a key */
     int stale, lost_ways, older;
     int apart;                                  /* the next "good" sets the last version of before apart */
     int unmerged;                               /* changes of this vault kept here that couldn't be opened, or joined yet: how many */
@@ -1547,8 +1548,14 @@ static int absorb(Vault *v, int fd, char *err, size_t errn) {
         mine = !r;
     }
     if (mine && next_take(k->id, f, n)) mine = 0;          /* and what is to be remembered with it is already */
-    free(f);
     k->otherkey = r && !strcmp(err, "bad-password");
+    if (k->otherkey) {
+        KWays w;
+        size_t bn = 0;
+        const uint8_t *x = kdbxw_public_of(f, n, KWAYS_ITEM, &bn);
+        k->other_both = x && !kways_parse(&w, x, bn) && kways_is_both(&w);
+    }
+    free(f);
     k->damaged = r && !k->otherkey;
     if (r) { snprintf(err, errn, "%s", k->otherkey ? "other-key" : "damaged"); sm_wipe(comp, sizeof comp); return -1; }
     if (!same_vault(k, &nd)) { kdbxw_free(&nd); sm_wipe(comp, sizeof comp); snprintf(err, errn, "join-other"); return -1; }   /* another vault in our place: never merged in */
@@ -3580,7 +3587,7 @@ void kd_status(VjB *b, Vault *v) {
     if (k->ro) vb_ks(b, "readOnly", k->why_ro);
     if (k->waiting) vb_ks(b, "waiting", k->why);
     if (k->older) vb_kb(b, "older", 1);
-    if (k->otherkey) vb_kb(b, "otherKey", 1);
+    if (k->otherkey) { vb_kb(b, "otherKey", 1); if (k->other_both) vb_kb(b, "otherBoth", 1); }
     if (k->damaged) vb_kb(b, "damaged", 1);
     if (k->unmerged) vb_kb(b, "unmerged", 1);
     if (k->leftover) vb_ki(b, "leftover", k->leftover);

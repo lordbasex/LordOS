@@ -1013,6 +1013,47 @@ static void test_room(void) {
     ok(good_(both_open("new", 16)) && (vault_lock(V), !good_(both_open("new", 7))), "the new one opens it, and the other doesn't");
     vault_up();
 }
+/* Another computer changes how it opens while it is open here: what the new file asks for is said, and its password and a key, or its recovery key, open it */
+static void test_rekey_both(void) {
+    static char n[PATH_MAX + 64], docs[PATH_MAX + 64], loc[PATH_MAX + 64];
+    char other[48];
+    snprintf(ctx, sizeof ctx, "changed elsewhere, and it needs both");
+    snprintf(n, sizeof n, "%s/elsewhere.kdbx", root); snprintf(docs, sizeof docs, "%s/was-docs", root); snprintf(loc, sizeof loc, "%s/was-local", root);
+    for (int how = 0; how < 4; how++) {                      /* 0, 1: another password; 2: it needs both from now on; 3: it doesn't any more */
+        use_both(how != 2);
+        vault_up(); unlock_old(); vault_lock(V);
+        clear(docs); clear(loc);
+        sh("cp -a '%s' '%s'; cp -a '%s' '%s'", P("Docs"), docs, P(".local"), loc);
+        unlock_old();
+        if (how == 2) p_to_both(); else { who_now(1); if (how == 3) { now_both(0); touch(2); } }
+        ok(good_(ask(PW_NEW "}")) && field(last, "recovery", other, sizeof other), "elsewhere");
+        sh("cp '%s' '%s'", P(FILE_), n);
+        vault_lock(V);
+        clear(P("Docs")); clear(P(".local"));
+        sh("mkdir -p '%s' '%s'; cp -a '%s/.' '%s/'; cp -a '%s/.' '%s/'", P("Docs"), P(".local"), docs, P("Docs"), loc, P(".local"));
+        server_up(); V->exists = 0;
+        ok(good_(unlock_old()) && !strstr(ask("{\"op\":\"status\"}"), "otherKey"), "here, as it was");
+        sh("cp '%s' '%s'", n, P(FILE_));
+        kd_place_event("place-changed", "");
+        ok(strstr(ask("{\"op\":\"status\"}"), "\"otherKey\":true") && !!strstr(last, "\"otherBoth\":true") == (how != 3), "it has another key, and what it asks for is said");
+        if (how != 3) {
+            ask("{\"op\":\"prepare\",\"what\":\"rekey\"}");
+            ok(!good_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}")) && V->k->otherkey, "its password alone doesn't open it");
+        }
+        for (int yes = 0; yes < 2; yes++) {
+            char mark[65] = "";
+            if (yes) field(ask("{\"op\":\"status\"}"), "lessMark", mark, sizeof mark);
+            askf("{\"op\":\"prepare\",\"what\":\"rekey\",\"sure\":\"%s\"}", mark);
+            const char *r = how == 3 ? ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}") : how == 1 ? askf("{\"op\":\"unlock\",\"method\":\"recovery\",\"recovery\":\"%s\"}", other) : both_open("new", 2);
+            ok(yes ? good_(r) : good_(r) || bad_(r, "ways-ask"), yes ? "and it is joined" : "it opens; it is asked whether it was them");
+            if (!yes && good_(r)) break;
+        }
+        ok(!V->k->otherkey && !strstr(ask("{\"op\":\"status\"}"), "otherKey") && kways_is_both(&V->k->o->w) == (how != 3), "it goes on, opening as that file does");
+        ok(kd_proved(V) && !V->k->both && V->k->by_rec == (how == 1), "and that was a proof of who it is");
+        vault_lock(V);
+    }
+    use_both(1); vault_up();
+}
 static void test_stay(void) {
     char k1[17], k2[17], p[80], wid[33];
     uint8_t a[32], b[32];
@@ -4267,7 +4308,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "rules")) test_rules();
     if (!strcmp(argv[1], "key")) test_key();
     if (!strcmp(argv[1], "both")) test_both();
-    if (!strcmp(argv[1], "proof")) { use_both(1); test_proof(); test_untouched(); test_room(); use_both(0); }
+    if (!strcmp(argv[1], "proof")) { use_both(1); test_proof(); test_untouched(); test_room(); test_rekey_both(); use_both(0); }
     if (!strcmp(argv[1], "lastway")) { test_lastway(); use_both(1); lastway_both(); }
     if (!strcmp(argv[1], "ways")) test_ways();
     for (size_t i = 0; i < sizeof changes / sizeof *changes; i++) if ((argv[1][0] >= '0' && argv[1][0] <= '9' && atoi(argv[1]) == (int)i)) test_change(&changes[i]);
