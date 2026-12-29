@@ -6,6 +6,8 @@
  *   both HOME               (this version) the two of them, after the other version was here
  *   edit HOME TITLE         an item more in the vault of always
  *   another HOME            Open Another…: Work.kdbx opened in the place of the one of always
+ *   waits HOME FILE PW      Open Another…: FILE of another program's, never saved here, and a change with its folder away
+ *   found HOME FILE PW      (this version) FILE added to the list: what waited is in it
  * It prints what was read; the script compares that, and the files. */
 #include "vault/vclient.h"
 #include "vault/vplace.h"
@@ -115,7 +117,58 @@ int main(int argc, char **argv) {
         must(fd, "{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"There\",\"f\":[]}}", -1);
         must(fd, "{\"op\":\"lock\"}", -1);
     }
+    else if (!strcmp(argv[1], "waits") && argc > 4) {
+        const char *why = "";
+        char dir[PATH_MAX], away[PATH_MAX + 8];
+        unsigned to = vplace_candidate(argv[3], 1, &why, t, sizeof t);
+        if (!to) { printf("FAIL candidate: %s\n", why); return 1; }
+        snprintf(j, sizeof j, "{\"op\":\"prepare\",\"what\":\"open\",\"to\":%u,\"leave\":true}", to);
+        must(fd, j, -1);
+        snprintf(j, sizeof j, "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"%s\"}", argv[4]);
+        must(fd, j, -1);
+        snprintf(dir, sizeof dir, "%s", argv[3]);
+        *strrchr(dir, '/') = 0;
+        snprintf(away, sizeof away, "%s-away", dir);
+        if (rename(dir, away)) return 1;
+        must(fd, "{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"It waits\",\"f\":[]}}", -1);
+        must(fd, "{\"op\":\"status\"}", -1);
+        int is = strstr(last, "\"waiting\"") != NULL;
+        ask(fd, "{\"op\":\"lock\"}", -1);
+        if (rename(away, dir) || !is) { printf("FAIL it doesn't wait: %.300s\n", last); return 1; }
+        snprintf(j, sizeof j, "%s/Passwords/Passwords.kdbx", home);      /* and the one of always again */
+        to = vplace_candidate(j, 1, &why, t, sizeof t);
+        snprintf(j, sizeof j, "{\"op\":\"prepare\",\"what\":\"open\",\"to\":%u,\"leave\":true}", to);
+        must(fd, j, -1);
+        must(fd, "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"" PW "\"}", -1);
+        must(fd, "{\"op\":\"lock\"}", -1);
+    }
 #ifdef NEW
+    else if (!strcmp(argv[1], "found") && argc > 4) {
+        const char *why = "";
+        unsigned tg, to;
+        int r = vplace_new("Found", "#ff9f0a", "briefcase");
+        if (r < 0) return 1;
+        int c = vc_attach_app_of((unsigned)r, &tg);
+        if (!(to = vplace_candidate(argv[3], 1, &why, t, sizeof t))) { printf("FAIL candidate: %s\n", why); return 1; }
+        snprintf(j, sizeof j, "{\"op\":\"prepare\",\"what\":\"open\",\"to\":%u,\"leave\":true}", to);
+        must(c, j, -1);
+        snprintf(j, sizeof j, "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"%s\"}", argv[4]);
+        must(c, j, -1);
+        must(c, "{\"op\":\"list\"}", -1);
+        int in = strstr(last, "It waits") != NULL;
+        must(c, "{\"op\":\"status\"}", -1);
+        printf("%s %s\n", in ? "in" : "out", strstr(last, "\"kin\"") ? "asked" : "not asked");
+        if (!in && strstr(last, "\"kin\":\"")) {              /* the person says that it is that vault */
+            field(last, "kin", id, sizeof id);
+            snprintf(j, sizeof j, "{\"op\":\"place-join\",\"kin\":\"%s\"}", id);
+            must(c, j, -1);
+            must(c, "{\"op\":\"list\"}", -1);
+            printf("then %s\n", strstr(last, "It waits") ? "in" : "out");
+        }
+        must(c, "{\"op\":\"lock\"}", -1);
+        close(c);
+        vc_app_left((unsigned)r, tg);
+    }
     else {
         unsigned no = 1, tg;
         int more = !strcmp(argv[1], "more");

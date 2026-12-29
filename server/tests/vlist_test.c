@@ -139,6 +139,17 @@ static void settle(void) {
     p = at("kdbx", "/home/p/Passwords/N.kdbx", ID_C);
     VPlaceIs old = at("lvault", DEF, "");
     OK(vlist_settle(l, &p, &old, DEF, 1, &o) == VLS_RIGHT && !strcmp(l->v[0].path, "/home/p/Passwords/N.kdbx") && !strcmp(l->v[0].kind, "kdbx") && l->n == 2);
+    /* the same, and the new file has the name of one of the list, whose file was moved or deleted: that one leaves the list */
+    l = two("", "");
+    l->save = 1;
+    p = at("kdbx", "/home/p/Passwords/Trabajo.kdbx", ID_C);
+    OK(vlist_settle(l, &p, &old, DEF, 1, &o) == VLS_RIGHT && o == -1 && l->n == 1 && !l->save && !strcmp(l->v[0].path, "/home/p/Passwords/Trabajo.kdbx") && !strcmp(l->v[0].vault, ID_C) && again_(l));
+    /* that one itself, opened by the version of before with the .lvault kept as the old one: it isn't a conversion */
+    l = two("", "");
+    p = at("kdbx", "/home/p/Passwords/Trabajo.kdbx", ID_B);
+    OK(vlist_settle(l, &p, &old, DEF, 1, &o) == VLS_BACK && l->n == 2 && !l->v[0].path[0] && !strcmp(l->v[1].vault, ID_B) && again_(l));
+    p = at("kdbx", "/home/p/Moved.kdbx", ID_B);
+    OK(vlist_settle(l, &p, &old, DEF, 1, &o) == VLS_BACK && l->n == 2 && !l->v[0].path[0] && again_(l));
     /* no identity yet: by its file */
     l = two("/home/p/P.kdbx", "");
     p = at("kdbx", "/home/p/P.kdbx", ID_A);
