@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <sys/utsname.h>
 #include <time.h>
 
@@ -416,7 +417,7 @@ int dpkg_brought(const char *info, const char *pkg, const char *path) {
     if (!info || !pkg || !path || path[0] != '/' || !path[1] || !deb_valid_name(pkg, strlen(pkg))) return 0;
     char file[1024];
     if (snprintf(file, sizeof file, "%s/%s.list", info, pkg) >= (int)sizeof file) return 0;
-    if (list_has(file, path)) return 1;
+    if (!access(file, F_OK)) return list_has(file, path);
     /* one that can be installed for several architectures has it in its name */
     DIR *d = opendir(info);
     if (!d) return 0;

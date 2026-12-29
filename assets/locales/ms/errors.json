@@ -1043,6 +1043,7 @@
   "theme.notAllowed": "{call} tidak tersedia untuk tema komuniti",
   "theme.noHost": "Bahagian LordOS gaya desktop tiada",
   "hands.refused": "Hanya anda boleh melakukan ini: tidak sekali-kali input ejen AI",
+  "portal.viewer": "Ini hanya boleh dijawab di komputer itu sendiri, bukan melalui sambungan jauh",
   "install.diskTooManyParts": "Cakera ini mempunyai terlalu banyak partisyen untuk disenaraikan oleh pemasang",
   "install.warningNotAcknowledged": "Amaran cakera telah berubah atau tidak semuanya dibaca: cari cakera semula dan baca setiap satu",
   "cloud.parentDown": "Menunggu akaun tempat folder tersulit ini berada.",

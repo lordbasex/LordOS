@@ -25,6 +25,25 @@ static int start(const char *prog, char *const *argv) {
 static void end(int pid) { kill(pid, SIGKILL); waitpid(pid, NULL, 0); }
 static int who(int pid, char *out) { int f = pidfd(pid), r = launchid_of(pid, f, out, 128); if (f >= 0) close(f); return r; }
 
+/* the packages: "chrome"'s entry came with sleep */
+static int asked_own;
+int launchid_own(const char *app, const char *exe) { asked_own++; return !strcmp(app, "chrome") && !strcmp(exe, "/usr/bin/sleep"); }
+
+static const char *sdir;
+/* a file with that first line: what launchid_script says of it */
+static int script(const char *line) {
+    char f[160];
+    snprintf(f, sizeof f, "%s/s", sdir);
+    FILE *o = fopen(f, "w");
+    if (!o) return -9;
+    fprintf(o, "%s\nexec /usr/bin/sleep 30\n", line);
+    fclose(o);
+    int r = launchid_script(f);
+    unlink(f);
+    return r;
+}
+static int path_is(const char *p) { char e[512]; snprintf(e, sizeof e, "PATH=%s", p); char *env[] = { "HOME=/x", e, NULL }; return launchid_path_ok(env); }
+
 int main(void) {
     char out[128], *none[] = { NULL }, *sl[] = { "sleep", "30", NULL };
     char dir[] = "/tmp/launchid-XXXXXX", p[128], cp[256];
@@ -40,7 +59,10 @@ int main(void) {
     CHECK(!launchid_may(1, "sleep", "/usr/bin/bash", none));                    /* found as a shell */
     static const char *const vars[] = { "LD_PRELOAD=/x.so", "LD_LIBRARY_PATH=/x", "LD_AUDIT=/x", "GTK_MODULES=x", "GTK_PATH=/x", "GIO_EXTRA_MODULES=/x",
                                         "NODE_OPTIONS=--require=/x", "ELECTRON_RUN_AS_NODE=1", "CHROME_USER_DATA_DIR=/x", "CHROMIUM_FLAGS=--x", "PYTHONPATH=/x",
-                                        "PERL5OPT=-Mx", "BASH_ENV=/x", "ENV=/x", "VK_ADD_LAYER_PATH=/x", "GST_PLUGIN_PATH=/x", NULL };
+                                        "GCONV_PATH=/x", "LOCPATH=/x", "NLSPATH=/x", "GETCONF_DIR=/x", "GLIBC_TUNABLES=x", "SHELLOPTS=xtrace", "BASHOPTS=x", "PS4=$(x)",
+                                        "BASH_FUNC_ls%%=() { x; }", "OBS_PLUGINS_PATH=/x", "LADSPA_PATH=/x", "LV2_PATH=/x", "LIBVA_DRIVER_NAME=x", "MESA_LOADER_DRIVER_OVERRIDE=x",
+                                        "VDPAU_DRIVER_PATH=/x", "__GLX_VENDOR_LIBRARY_NAME=x", "__EGL_VENDOR_LIBRARY_DIRS=/x", "GI_TYPELIB_PATH=/x", "FREI0R_PATH=/x", "SPA_PLUGIN_DIR=/x",
+                                        "PIPEWIRE_CONFIG_DIR=/x", "LIBDECOR_PLUGIN_DIR=/x", "KRB5_CONFIG=/x", "PERL5OPT=-Mx", "BASH_ENV=/x", "ENV=/x", "VK_ADD_LAYER_PATH=/x", "GST_PLUGIN_PATH=/x", NULL };
     for (int i = 0; vars[i]; i++) {
         char *e[] = { "HOME=/home/x", (char *)vars[i], "LANG=C", NULL };
         CHECK(!launchid_env_ok(e) && !launchid_may(1, "sleep", "/usr/bin/sleep", e));
@@ -75,6 +97,33 @@ int main(void) {
     snprintf(lk, sizeof lk, "%s/link", dir);
     CHECK(symlink("/usr/bin/sleep", lk) == 0 && !launchid_root_only(lk));       /* root's file through a link of someone else's */
     CHECK(!launchid_may(1, p, p, none));
+
+    /* ---- scripts: only a plain shell's ---- */
+    sdir = dir;
+    static const char *const plain_sh[] = { "#!/bin/sh", "#! /bin/sh", "#!/bin/bash", "#!/usr/bin/bash", "#!/usr/bin/dash", "#!/bin/sh -e", "#!/bin/bash -eu", NULL };
+    for (int i = 0; plain_sh[i]; i++) if (script(plain_sh[i]) != 1) { fails++; printf("FAIL %s\n", plain_sh[i]); } else checks++;
+    static const char *const other[] = { "#!/usr/bin/python3", "#!/usr/bin/python3 -E", "#!/usr/bin/env python3", "#!/usr/bin/env bash", "#!/usr/bin/perl", "#!/bin/bash -l", "#!/bin/bash --login",
+                                         "#!/bin/bash -i", "#!/bin/bash --rcfile /x", "#!/bin/bash --", "#!/bin/sh -", "#!/usr/bin/sleep", "#!/home/x/bash", "#!bash", "#!", "#!/no/such/sh", NULL };
+    for (int i = 0; other[i]; i++) if (script(other[i]) != -1) { fails++; printf("FAIL %s\n", other[i]); } else checks++;
+    CHECK(launchid_script("/usr/bin/sleep") == 0 && launchid_script("/no/such") == 0);
+    char own_sh[160], line[200];
+    snprintf(own_sh, sizeof own_sh, "%s/sh", dir);
+    CHECK(symlink("/bin/sh", own_sh) == 0);
+    snprintf(line, sizeof line, "#!%s", own_sh);
+    CHECK(script(line) == -1);                                                  /* a shell found through a folder of someone else's */
+    unlink(own_sh);
+    char *root_path[] = { "PATH=/usr/bin:/bin", NULL }, hp[200], *home_path[] = { hp, NULL };
+    snprintf(hp, sizeof hp, "PATH=%s/bin:/usr/bin", dir);
+    if (access("/usr/bin/ldd", X_OK) == 0) {                                    /* a real one of root's (libc-bin) */
+        CHECK(launchid_may(1, "ldd", "/usr/bin/ldd", root_path) == LAUNCHID_SCRIPT);
+        CHECK(!launchid_may(1, "ldd", "/usr/bin/ldd", home_path));
+    }
+    if (launchid_root_only("/usr/bin/debconf") && launchid_script("/usr/bin/debconf") == -1) CHECK(!launchid_may(1, "debconf", "/usr/bin/debconf", root_path));    /* a real one of another interpreter */
+    CHECK(launchid_may(1, "sleep", "/usr/bin/sleep", home_path) == 1);          /* no script: it isn't looked for there */
+    CHECK(path_is("/usr/local/bin:/usr/bin:/bin:/usr/games:/usr/lib/lordos/fallback-bin") && path_is("/usr/bin") && path_is("/usr/no/such/folder") && launchid_path_ok(none));
+    CHECK(!path_is(dir) && !path_is("/usr/bin:/tmp") && !path_is("bin:/usr/bin") && !path_is("/usr/bin:") && !path_is("") && !path_is(".") && !path_is("/usr/bin::/bin"));
+    snprintf(line, sizeof line, "/usr/bin:%s/not/yet", dir);
+    CHECK(!path_is(line));
 
     /* ---- the process ---- */
     int a = start("/usr/bin/sleep", sl), b = start("/usr/bin/sleep", sl);
@@ -117,8 +166,22 @@ int main(void) {
     launchid_add(pidfd(g), "chrome", scr);
     CHECK(who(g, out) == -1);                                                   /* still the script */
     usleep(1300000);
+    int n0 = asked_own;
     CHECK(who(g, out) == 0 && !strcmp(out, "desktop:chrome"));
+    CHECK(asked_own == n0 + 1 && who(g, out) == 0 && asked_own == n0 + 1);      /* the packages are asked once for one file */
     end(g);
+    /* the same script of another app: what it became isn't of that app's package */
+    int g2 = start(scr, sa);
+    launchid_add(pidfd(g2), "other", scr);
+    usleep(1300000);
+    CHECK(who(g2, out) == -1 && !out[0]);
+    end(g2);
+    /* a program that became another one of root's: not the one that was started, and not of its package */
+    char *tl[] = { "tail", "-f", "/dev/null", NULL };
+    int k = start("/usr/bin/tail", tl);
+    launchid_add(pidfd(k), "org.example.App", "/usr/bin/sleep");
+    CHECK(who(k, out) == -1 && !out[0]);
+    end(k);
     /* many: the oldest goes, never a wrong one */
     int first = start("/usr/bin/sleep", sl);
     launchid_add(pidfd(first), "first", "/usr/bin/sleep");

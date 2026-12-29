@@ -5,7 +5,7 @@
 //   node tests/workspaces_test.mjs app_search_scene.mjs <default|classic|workspaces>
 // "correo" in Spanish found nothing before (SR-1), nor "maquinas" for Máquinas (Round 15, LS-1). The themes' own launcher
 // filter (Flow's Launchpad, Cube's launcher, in LordOS-themes-official) is checked as it is written there: the entry's
-// texts lower-cased, `keywords` among them. Prints "ok <name>" or "FAIL <name> <detail>".
+// texts lower-cased, `keywords` among them. Also the name a question about a permission gives a program (sdk/hardware.jsx). Prints "ok <name>" or "FAIL <name> <detail>".
 const fs = await import('node:fs');
 const path = await import('node:path');
 const sdk = await import('@lordos/sdk');
@@ -120,3 +120,27 @@ check('short name: Chromium without its description', short('Navegador web Chrom
 check('short name: Chrome, by either of its entries', [short('Google Chrome', 'google-chrome', 'Google-chrome'), short('Google Chrome', 'com.google.Chrome', 'Google-chrome')], ['Google Chrome', 'Google Chrome']);
 check('short name: a reverse-DNS id with no class', short('Firefox Web Browser', 'org.mozilla.firefox'), 'Firefox');
 check('short name: a real translation stays', short('Archivos', 'org.gnome.Nautilus', '', 'Files'), 'Archivos');
+
+// ---- who asks for a permission: the system's entry with exactly that id, and nothing else ----
+// The home folder's entries (user: true) and the window class are what any program writes; the list is sorted by name.
+const { castAppName, castEvent } = await import('../../sdk/screencast.jsx');
+const { linuxAppOf, flatpakAppOf, linuxAppFor } = await import('../../sdk/apps.js');
+const { notifications } = await import('../../sdk/notify.js');
+const entry = (id, name, more = {}) => ({ id, name, wmClass: '', icon: '', comment: '', categories: '', user: false, terminal: false, ...more });
+lord.apps = { ...lord.apps, linux: () => [
+  entry('a-forged', 'Google Chrome', { user: true, wmClass: 'recorder' }), entry('b.forged.recorder', 'Google Chrome'), entry('c-forged', 'Google Chrome', { wmClass: 'recorder' }),
+  entry('google-chrome', 'Google Chrome', { user: true }), entry('recorder', 'Screen Recorder'), entry('com.obsproject.Studio', 'OBS Studio', { wmClass: 'obs' }),
+], flatpak: () => [entry('org.forged.App', 'Firefox', { wmClass: 'org.example.Real' }), entry('org.example.Real', 'Real')] };
+sdk.setLanguage('en');
+sdk.refreshApps?.();
+const named = (who) => castAppName({ who });
+check('asker: the exact entry, not one with its id as a window class or an ending', named('desktop:recorder'), 'Screen Recorder');
+check('asker: its whole name', named('desktop:com.obsproject.Studio'), 'OBS Studio');
+check('asker: no entry of the home folder, though its id is that one: the id', [named('desktop:google-chrome'), linuxAppOf('google-chrome')], ['google-chrome', null]);
+check('asker: nor by the end of an id, by a class or by its capitals', ['Studio', 'obs', 'Recorder'].map((x) => linuxAppOf(x)), [null, null, null]);
+check('asker: a window still finds its app by its class', linuxAppFor('obs')?.desktopId, 'com.obsproject.Studio');
+check('asker: a Flatpak app by its own export', [named('flatpak:org.example.Real'), flatpakAppOf('org.example.Real')?.name, flatpakAppOf('org.example.real')], ['Real \u00b7 org.example.Real', 'Real', null]);
+// two refused programs that take turns: one notice each
+const before = notifications.get().length;
+for (const who of ['desktop:recorder', 'desktop:com.obsproject.Studio', 'desktop:recorder', 'desktop:com.obsproject.Studio']) castEvent('portal-cast-refused', { who });
+check('refused: one notice for each program', notifications.get().length - before, 2);

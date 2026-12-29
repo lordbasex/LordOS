@@ -1044,6 +1044,7 @@
   "theme.notAllowed": "{call} ist für Community-Themes nicht verfügbar",
   "theme.noHost": "Der LordOS-Teil des Schreibtischstils fehlt",
   "hands.refused": "Nur du kannst das tun: nie die Eingabe eines KI-Agenten",
+  "portal.viewer": "Das lässt sich nur am Computer selbst beantworten, nicht über eine Fernverbindung",
   "install.diskTooManyParts": "Dieser Datenträger hat zu viele Partitionen, als dass das Installationsprogramm sie auflisten könnte",
   "install.warningNotAcknowledged": "Die Warnungen des Datenträgers haben sich geändert oder wurden nicht alle gelesen: Suche erneut nach Datenträgern und lies jede einzelne",
   "cloud.parentDown": "Warte auf das Konto, in dem dieser verschlüsselte Ordner liegt.",

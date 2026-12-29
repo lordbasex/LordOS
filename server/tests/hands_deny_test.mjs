@@ -677,6 +677,13 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   const page = readFileSync(`${root}apps/settings/Android.jsx`, 'utf8'), cam = readFileSync(`${root}sdk/androidcam.js`, 'utf8'), sec = readFileSync(`${root}server/src/ui/js_sec.c`, 'utf8');
   yes('Settings → Android: the camera switch is never an agent\'s', /<Toggle small handsDeny="never" on=\{on\} onChange=\{\(v\) => set\(setAndroidCamera\(v\)\)\}/.test(page));
   yes('setAndroidCamera refuses an agent\'s input before the permission changes', /export function setAndroidCamera\(on\) \{\n  if \(on && agentInput\(\)\) return Promise\.reject\(codeError\(refuseAgentInput\('person-only'\)\)\);/.test(cam));
+  // the screen's question and chooser (docs/LINUX-APP-PERMISSIONS.md 4): an agent's click, or a remote viewer's, may only cancel
+  const hw = readFileSync(`${root}server/src/ui/js_hw.c`, 'utf8');
+  yes('the screen\'s answers refuse an agent and a viewer', /#define PERSON_GUARD\(c\) do \{ HANDS_GUARD\(c\); if \(viewer_owns_input\(\)\) return js_throw_code/.test(hw)
+    && /static int cast_barred\(void\) \{ return hands_agent_owns_input\(\) \|\| viewer_owns_input\(\); \}/.test(hw));
+  yes('the first question', /f_portal_cast_allow\([^{]*\{\s+PERSON_GUARD\(c\);/.test(hw));
+  yes('what is shared', /f_portal_cast\([^{]*\{\s[^}]*?if \(argc > 1 && JS_IsArray\(c, argv\[1\]\)\) \{\s+PERSON_GUARD\(c\);/.test(hw));
+  yes('a screenshot and a color', (hw.match(/!JS_IsObject\(argv\[1\]\) \|\| cast_barred\(\)/g) || []).length === 2);
   yes('lord.perms.set of Android\'s camera is refused natively for an agent\'s input', /int droidcam = named && p == PERM_CAMERA && !strcmp\(app, DROIDCAM_APP\);\s+if \(droidcam && hands_capture_on_refused\(perm_get\(app, PERM_CAMERA\) == PERM_ALLOW, ns == PERM_ALLOW, js_run_origin\(\)\)\)/.test(sec));
 }
 {

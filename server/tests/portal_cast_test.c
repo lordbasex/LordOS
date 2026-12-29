@@ -1,7 +1,8 @@
 /* portal_cast_test.c — the ScreenCast restore token, the Screenshot portal (Screenshot and PickColor) and the
  * FileChooser's lending to Flatpak apps (src/ui/portal.c; approved by the maintainer 2026-11-22) over a private session
  * bus: a second connection plays the app, stubs stand in for the shell (hw_emit), lord-screencast (cast_begin), the
- * pictures (portalshot.c) and the lending (fplend.c). On a private bus it starts itself (privbus.h). */
+ * pictures (portalshot.c) and the lending (fplend.c). On a private bus it starts itself (privbus.h).
+ * tests/portal_id_test.c is this file again, with the real identity and permission in place of their stand-ins. */
 #include "../src/ui/portal.h"
 #include "../src/ui/webask.h"
 #include "../src/ui/webalive.h"
@@ -10,10 +11,16 @@
 #include "../src/fplend.h"
 #include "../src/cast/castproto.h"
 #include "../src/sec/castperm.h"
+#include <errno.h>
+#include <fcntl.h>
 #include <poll.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static int fails, passes;
@@ -35,24 +42,35 @@ int wl_foreign_surface(const char *h) { (void)h; return 0; }
 static const char *fake_app = "flatpak:org.chromium.Chromium";
 static int screen_blocked;
 static int restricted_running;             /* an app with "no screen capture" runs in this session */
-int appid_of_pid(unsigned pid, char *out, size_t n) { (void)pid; if (!fake_app) return 1; snprintf(out, n, "%s", fake_app); return 0; }
+static int scopes_read, scope_kills;      /* scope_kills: this process ends while its scope is read */
+int appid_of_pid(unsigned pid, char *out, size_t n) {
+    (void)pid;
+    scopes_read++;
+    if (scope_kills > 0) { kill(scope_kills, SIGKILL); waitpid(scope_kills, NULL, 0); scope_kills = 0; }
+    if (!fake_app) return 1;
+    snprintf(out, n, "%s", fake_app);
+    return 0;
+}
 int appid_running(int (*match)(const char *app, void *u), void *u) { (void)match; (void)u; return restricted_running; }
 /* only to name an unknown caller in the indicator (sec/appid.h): nothing here */
 int appid_of_lineage(unsigned pid, char *out, size_t n) { (void)pid; if (n) out[0] = 0; return -1; }
 int appid_exe_name(unsigned pid, char *out, size_t n) { (void)pid; if (n) out[0] = 0; return -1; }
+#ifndef PORTAL_REAL_ID
 /* a Linux program's own yes or no (sec/castperm.h): told_app is who the launcher started; by_file, a refused app whose
  * program an unknown process runs */
 static const char *told_app, *by_file;
-static int perm_state, perm_sets, told_pidfd = -1;
+static int perm_state, perm_sets, perm_unsaved, told_pidfd = -1;
 int castperm_tell(int pid, int pidfd, const char *scope, char *out, size_t n) {
     (void)pid;
     told_pidfd = pidfd;
-    const char *w = scope && !strncmp(scope, "flatpak:", 8) ? NULL : told_app;      /* the older cases' Flatpak apps: already allowed */
+    const char *w = scope && !strncmp(scope, "flatpak:", 8) ? scope : told_app;     /* the older cases' Flatpak apps: already allowed */
     snprintf(out, n, "%s", w ? w : "");
     return w != NULL;
 }
-int castperm_get(const char *who) { return told_app && who && !strcmp(who, told_app) ? perm_state : 0; }
-int castperm_set(const char *who, int state) { (void)who; perm_sets++; perm_state = state; return 0; }
+int castperm_get(const char *who) { return who && !strncmp(who, "flatpak:", 8) ? CASTPERM_ALLOW : told_app && who && !strcmp(who, told_app) ? perm_state : 0; }
+int castperm_set(const char *who, int state) { (void)who; perm_sets++; if (perm_unsaved) return -1; perm_state = state; return 0; }
+int castperm_any_no(void) { return 0; }
+void castperm_ready(void) {}
 static int denied_pid;
 int castperm_denied(const char *who, int sure, int pid, char *out, size_t n) {
     denied_pid = pid;
@@ -60,6 +78,7 @@ int castperm_denied(const char *who, int sure, int pid, char *out, size_t n) {
     snprintf(out, n, "%s", w ? w : "");
     return w != NULL;
 }
+#endif
 int restrict_blocks(const char *fwid, uint32_t flag) { (void)fwid; (void)flag; return screen_blocked; }
 int cast_available(void) { return 1; }
 static int begun, begun_n, begun_id;
@@ -125,13 +144,25 @@ static int ngot;
 
 static double get_double(DRd *r) { uint64_t u = dr_u64(r); double d; memcpy(&d, &u, 8); return d; }
 
+/* What is on its way arrives: up to 200 ms means "everything that follows from what was sent", told by two calls answered one after the
+ * other (messages keep their order: by the second answer the portal has had the bus's own answers too), more is time. */
+static uint32_t ping(void) {
+    DHdr h = { .type = DBUS_CALL, .path = "/org/freedesktop/portal/desktop", .iface = "org.freedesktop.DBus.Peer", .member = "Ping",
+               .dest = "org.freedesktop.portal.Desktop" };
+    uint32_t s = dbus_send(&app, &h, NULL);
+    dbus_flush(&app);
+    return s;
+}
 static void pump(int ms) {
-    for (int left = ms; left > 0; left -= 10) {
+    int rounds = ms <= 200 ? 2 : 0;
+    uint32_t wait = rounds ? ping() : 0;
+    for (int left = rounds ? 3000 : ms; left > 0; left -= 10) {
         struct pollfd p[2] = { { portal_fd(), POLLIN | (portal_wants_write() ? POLLOUT : 0), 0 }, { app.fd, POLLIN, 0 } };
         poll(p, 2, 10);
         portal_dispatch();
         DMsg m;
         while (dbus_next(&app, &m) == 1) {
+            if (wait && m.reply_serial == wait && (m.type == DBUS_RETURN || m.type == DBUS_ERROR)) wait = --rounds ? ping() : 0;
             if (ngot < 64 && m.type == DBUS_SIGNAL && m.sig && !strcmp(m.sig, "ua{sv}")) {
                 Got *g = &got[ngot++];
                 memset(g, 0, sizeof *g);
@@ -161,6 +192,7 @@ static void pump(int ms) {
             dbus_msg_free(&m);
         }
         dbus_flush(&app);
+        if (ms <= 200 && !rounds) return;
     }
 }
 
@@ -195,6 +227,7 @@ static void call(const char *iface, const char *member, const char *sig, DBuf *b
 }
 
 /* the version property of an interface served at the portal's object (org.freedesktop.DBus.Properties.Get), or -1 */
+#ifndef PORTAL_REAL_ID
 static long prop_version(const char *iface) {
     DBuf b; dw_init(&b);
     dw_str(&b, iface);
@@ -221,6 +254,7 @@ static long prop_version(const char *iface) {
     }
     return v;
 }
+#endif
 
 static void opt_s(DBuf *b, const char *k, const char *v) { dw_struct(b); dw_str(b, k); dw_variant(b, "s"); dw_str(b, v); }
 static void opt_u(DBuf *b, const char *k, uint32_t v) { dw_struct(b); dw_str(b, k); dw_variant(b, "u"); dw_u32(b, v); }
@@ -293,18 +327,177 @@ static int shared(const char *stoken, char *session, char *token) {
     return id;
 }
 
-/* a session with token: 1 when it went to the chooser (then cancelled), 0 when the token started it (then closed) */
+static void shot_call(const char *member) {
+    char req[400], err[128];
+    DBuf b; dw_init(&b);
+    dw_str(&b, "");
+    size_t a = dw_arr_begin(&b, 8);
+    opt_s(&b, "handle_token", "s1");
+    dw_arr_end(&b, a);
+    ngot = 0;
+    call("org.freedesktop.portal.Screenshot", member, "sa{sv}", &b, req, err);
+    dw_free(&b);
+    pump(150);
+}
+
+#ifndef PORTAL_REAL_ID
+/* a session with token: 1 when it went to the chooser (then given up by the app), 0 when the token started it (then closed) */
 static int asks_again(const char *stoken, const char *token) {
     char s[400];
     emits_cast = 0;
     int was = begun;
     cast_start(stoken, token, s);
     int chooser = emits_cast == 1 && begun == was;
-    if (chooser) portal_cast_chosen(json_id(), NULL, 0);
     session_close(s);
     return chooser;
 }
 
+/* a Start while nobody is at the session: refused at once, with nothing on screen now or later */
+static void refused_away(const char *stoken, const char *token) {
+    char s[400];
+    emits_cast = 0;
+    int was = begun;
+    cast_start(stoken, token, s);
+    Got *g = last_response();
+    CHECK(emits_cast == 0 && begun == was && g && g->code == 2);
+    session_close(s);
+}
+
+/* a connection to the bus of a process of its own */
+static int bus_socket(void) {
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    const char *p = getenv("DBUS_SESSION_BUS_ADDRESS");
+    p = p ? strstr(p, "path=") : NULL;
+    if (!p) return -1;
+    snprintf(a.sun_path, sizeof a.sun_path, "%.*s", (int)strcspn(p + 5, ",;"), p + 5);
+    return connect(3, (struct sockaddr *)&a, sizeof a);
+}
+static pid_t helper;                        /* the process the bus says the connection is of */
+static int connect_as_helper(DConn *c) {
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0), ok[2];
+    if (fd < 0 || pipe(ok)) return -1;
+    helper = fork();
+    if (helper == 0) {
+        dup2(fd, 3);
+        char r = bus_socket() ? 'n' : 'y';
+        if (write(ok[1], &r, 1) != 1) _exit(1);
+        for (;;) pause();
+    }
+    char r = 0;
+    close(ok[1]);
+    ssize_t n = read(ok[0], &r, 1);
+    close(ok[0]);
+    return n == 1 && r == 'y' ? dbus_open(c, fd, 2000) : -1;
+}
+
+/* A scope is read by the pid's number: it counts only while the bus's pidfd says that is still the process that asks. */
+static void test_ended(void) {
+    char s[400];
+    DConn first = app;
+    fake_app = "flatpak:org.chromium.Chromium";
+    for (int during = 0; during < 2; during++) {                /* ended before its scope is read, and as it is read */
+        CHECK(connect_as_helper(&app) == 0);
+        add_match();
+        emits_cast = 0;
+        cast_start("e0", NULL, s);
+        CHECK(emits_cast == 1 && strstr(last_json, "\"who\":\"flatpak:org.chromium.Chromium\""));
+        session_close(s);
+        if (during) scope_kills = helper;
+        else { kill(helper, SIGKILL); waitpid(helper, NULL, 0); }
+        scopes_read = emits_cast = 0;
+        cast_start("e1", NULL, s);
+        CHECK(emits_cast == 1 && strstr(last_json, "\"who\":\"\"") && !strstr(last_json, "first") && scopes_read == during);
+        session_close(s);
+        emits_shot = 0;
+        shot_call("Screenshot");
+        CHECK(emits_shot == 1 && strstr(last_json, "\"who\":\"\"") && scopes_read == during);
+        portal_shot_chosen(json_id(), &(CastSource){ .kind = CAST_SRC_MONITOR, .display = 51 }, NULL, "/x.png");
+        int l = lent;
+        portal_shot_saved(json_id(), 1, "/x.png");
+        CHECK(lent == l);                                       /* and nothing is lent by that number */
+        pump(100);
+        dbus_close(&app);
+        pump(100);
+    }
+    app = first;
+}
+
+/* Three choosers cancelled in a minute: a minute of "cancelled" with nothing on screen, said once. */
+static void test_insist(void) {
+    char s[400];
+    fake_app = told_app = NULL;
+    const CastSource mon = { .kind = CAST_SRC_MONITOR, .display = 51 };
+    for (int i = 0; i < 3; i++) {
+        emits_cast = 0;
+        cast_start("i1", NULL, s);
+        CHECK(emits_cast == 1);
+        portal_cast_chosen(json_id(), NULL, 0);
+        session_close(s);
+    }
+    for (int i = 0; i < 2; i++) {
+        emits_cast = 0;
+        last_kind[0] = 0;
+        cast_start("i2", NULL, s);
+        Got *g = last_response();
+        CHECK(emits_cast == 0 && g && g->code == 1 && !strcmp(last_kind, i ? "" : "portal-cast-refused"));
+        if (!i) CHECK(!strcmp(last_json, "{\"who\":\"\",\"many\":true}"));
+        session_close(s);
+    }
+    emits_shot = 0;
+    shot_call("Screenshot");                                    /* a screenshot's chooser is the same one */
+    Got *g = last_response();
+    CHECK(emits_shot == 0 && g && g->code == 1);
+    fake_app = "flatpak:org.example.Other";                     /* an app that can be told apart isn't in that count */
+    emits_cast = 0;
+    cast_start("i3", NULL, s);
+    CHECK(emits_cast == 1);
+    portal_cast_chosen(json_id(), NULL, 0);
+    session_close(s);
+    for (int i = 0; i < 5; i++) {                               /* choosing in between: no limit */
+        emits_cast = 0;
+        cast_start("i4", NULL, s);
+        CHECK(emits_cast == 1);
+        if (i % 2) portal_cast_chosen(json_id(), NULL, 0); else portal_cast_chosen(json_id(), &mon, 1);
+        session_close(s);
+    }
+}
+
+/* Locked, or another user's turn: refused, and what was on screen goes. */
+static void test_away(void) {
+    char s[400];
+    fake_app = "flatpak:org.example.App";
+    told_app = NULL;
+    for (int k = 0; k < 2; k++) {
+        cast_start("l1", NULL, s);                              /* the chooser is up as it locks; then its share is starting */
+        int id = json_id();
+        if (k) portal_cast_chosen(id, &(CastSource){ .kind = CAST_SRC_MONITOR, .display = 51 }, 1);
+        ngot = 0;
+        last_kind[0] = 0;
+        portal_cast_away(1);
+        pump(100);
+        Got *g = last_response();
+        CHECK(g && g->code == 2 && (k || !strcmp(last_kind, "portal-cast-gone")));
+        portal_cast_chosen(id, &(CastSource){ .kind = CAST_SRC_MONITOR, .display = 51 }, 1);     /* a click that was on its way */
+        pump(50);
+        portal_cast_away(0);
+    }
+    shot_call("Screenshot");
+    ngot = 0;
+    portal_cast_away(1);
+    pump(100);
+    Got *g = last_response();
+    CHECK(g && g->code == 2 && !strcmp(last_kind, "portal-shot-gone"));
+    emits_shot = 0;
+    shot_call("PickColor");
+    g = last_response();
+    CHECK(emits_shot == 0 && g && g->code == 2);
+    refused_away("l2", NULL);
+    portal_cast_away(0);
+    CHECK(asks_again("l3", NULL));
+}
+#endif
+
+#ifndef PORTAL_REAL_ID
 /* A program LordOS can't tell (Chrome: its browser process leaves its scope): a token of the bus connection the person
  * answered (approved 2026-12-29). A real browser: tests/screencast_browser.py. */
 static void test_unknown_token(void) {
@@ -375,7 +568,7 @@ static void test_unknown_token(void) {
     shared("v5", s, t);
     session_close(s);
     portal_cast_away(1);
-    CHECK(asks_again("v6", t));
+    refused_away("v6", t);
     portal_cast_away(0);
     CHECK(asks_again("v7", t));
 
@@ -397,6 +590,15 @@ static void test_unknown_token(void) {
     session_close(s);
     fake_app = "desktop:google-chrome";
     CHECK(asks_again("w4", t));
+    /* its scope alone doesn't tell it apart: the chooser calls it unknown (and warns); a web app of LordOS's own is named */
+    cast_start("w4b", NULL, s);
+    CHECK(strstr(last_json, "\"id\"") && strstr(last_json, "\"who\":\"\""));
+    session_close(s);
+    fake_app = "desktop:lordos-web-meeting";
+    cast_start("w4c", NULL, s);
+    CHECK(strstr(last_json, "\"who\":\"desktop:lordos-web-meeting\"") && !strstr(last_json, "first"));
+    session_close(s);
+    fake_app = "desktop:google-chrome";
     shared("w5", s, t2);
     session_close(s);
     fake_app = NULL;
@@ -412,19 +614,6 @@ static void test_unknown_token(void) {
     pump(200);
     CHECK(asks_again("x2", t));
     fake_app = "flatpak:org.chromium.Chromium";
-}
-
-static void shot_call(const char *member) {
-    char req[400], err[128];
-    DBuf b; dw_init(&b);
-    dw_str(&b, "");
-    size_t a = dw_arr_begin(&b, 8);
-    opt_s(&b, "handle_token", "s1");
-    dw_arr_end(&b, a);
-    ngot = 0;
-    call("org.freedesktop.portal.Screenshot", member, "sa{sv}", &b, req, err);
-    dw_free(&b);
-    pump(150);
 }
 
 /* The first question about a program LordOS can tell (docs/LINUX-APP-PERMISSIONS.md): Chrome, out of its scope, is the
@@ -443,7 +632,7 @@ static void test_permission(void) {
     CHECK(emits_cast == 1 && strstr(last_json, "\"who\":\"desktop:google-chrome\"") && strstr(last_json, "\"first\":true"));
     int id = json_id();
     CHECK(portal_cast_thumb(id, &mon) == 0);                    /* no picture before the yes */
-    portal_cast_allow(id + 1, 1);                               /* another request's: nothing */
+    CHECK(portal_cast_allow(id + 1, 1) == 1);                   /* another request's: nothing */
     CHECK(perm_sets == 0);
     portal_cast_allow(id, 1);
     CHECK(perm_sets == 1 && perm_state == CASTPERM_ALLOW && begun == was && !last_response());  /* yes shares nothing by itself */
@@ -549,6 +738,35 @@ static void test_permission(void) {
     pump(100);
     CHECK(perm_state == CASTPERM_DENY && !strcmp(last_kind, "portal-casts") && !strcmp(last_json, "[]"));
     session_close(s2);
+
+    /* a no that couldn't be saved: said, and what is shared ends all the same */
+    by_file = NULL;
+    told_app = NULL;
+    run = shared("pf", s, t);
+    told_app = "desktop:google-chrome";
+    perm_state = CASTPERM_ASK;
+    cast_start("pg", NULL, s2);
+    by_file = "desktop:google-chrome";
+    perm_unsaved = 1;
+    CHECK(run > 0 && portal_cast_allow(json_id(), 0) == 0);
+    perm_unsaved = 0;
+    pump(100);
+    CHECK(!strcmp(last_kind, "portal-casts") && !strcmp(last_json, "[]"));
+    session_close(s2);
+
+    /* a screenshot's chooser that is up closes as a share does: by its program too */
+    by_file = told_app = NULL;
+    shot_call("Screenshot");
+    CHECK(!strcmp(last_kind, "portal-shot"));
+    told_app = "desktop:google-chrome";
+    perm_state = CASTPERM_DENY;
+    portal_cast_perm("desktop:google-chrome");
+    CHECK(!last_response());                                    /* another program's no */
+    by_file = "desktop:google-chrome";
+    portal_cast_perm("desktop:google-chrome");
+    pump(100);
+    g = last_response();
+    CHECK(g && g->code == 2 && !strcmp(last_kind, "portal-shot-gone"));
 
     /* a screenshot is the screen: the same caller, the same no */
     int shots = emits_shot;
@@ -949,7 +1167,7 @@ int main(void) {
     CHECK(strlen(t5) == 32);
     session_close(s4);
     portal_cast_away(1);                                        /* the screen locks */
-    CHECK(asks_again("r6", t5));                                /* refused while locked, and gone */
+    refused_away("r6", t5);                                     /* refused while locked, and the token gone */
     portal_cast_away(0);                                        /* the person is back */
     CHECK(asks_again("r7", t5));                                /* still gone after the unlock */
     shared("r8", s4, t5);
@@ -958,6 +1176,9 @@ int main(void) {
 
     test_unknown_token();
     test_permission();
+    test_ended();
+    test_away();
+    test_insist();
 
     /* 6. Screenshot: the chooser (always interactive), the file lent to a Flatpak app, the indicator */
     fake_app = "flatpak:org.flameshot.Flameshot";
@@ -1134,3 +1355,4 @@ int main(void) {
     printf("portal-cast-test: %s (%d checks)\n", fails ? "FAILED" : "ok", passes + fails);
     return fails != 0;
 }
+#endif

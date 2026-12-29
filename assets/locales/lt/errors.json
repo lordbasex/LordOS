@@ -1045,6 +1045,7 @@
   "theme.notAllowed": "{call} nepasiekiamas bendruomenės temoms",
   "theme.noHost": "Trūksta darbalaukio stiliaus LordOS dalies",
   "hands.refused": "Tai galite padaryti tik jūs: niekada DI agento įvestis",
+  "portal.viewer": "Į tai galima atsakyti tik prie paties kompiuterio, ne per nuotolinį ryšį",
   "install.diskTooManyParts": "Šiame diske per daug skaidinių, kad diegimo programa galėtų juos išvardyti",
   "install.warningNotAcknowledged": "Disko įspėjimai pasikeitė arba ne visi perskaityti: vėl ieškokite diskų ir perskaitykite kiekvieną",
   "cloud.parentDown": "Laukiama paskyros, kurioje yra šis šifruotas aplankas.",

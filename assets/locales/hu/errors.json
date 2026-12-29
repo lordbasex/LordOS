@@ -1044,6 +1044,7 @@
   "theme.notAllowed": "A(z) {call} nem érhető el a közösségi témák számára",
   "theme.noHost": "Hiányzik az asztali stílus LordOS-része",
   "hands.refused": "Ezt csak te teheted meg: egy MI-ügynök bevitele soha",
+  "portal.viewer": "Erre csak magánál a számítógépnél lehet válaszolni, távoli kapcsolaton át nem",
   "install.diskTooManyParts": "Ezen a lemezen túl sok partíció van ahhoz, hogy a telepítő listázni tudja őket",
   "install.warningNotAcknowledged": "A lemez figyelmeztetései megváltoztak, vagy nem mindet olvastad el: keresd meg újra a lemezeket, és olvasd el mindegyiket",
   "cloud.parentDown": "Várakozás arra a fiókra, amelyben ez a titkosított mappa van.",

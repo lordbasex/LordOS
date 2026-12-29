@@ -46,6 +46,8 @@ int cast_thumb(const CastSource *src, int max) { (void)src; (void)max; return 0;
 /* a Linux program's own yes or no (sec/castperm.h), not under test here */
 int castperm_tell(int pid, int pidfd, const char *scope, char *out, size_t n) { (void)pid; (void)pidfd; (void)scope; if (n) out[0] = 0; return 0; }
 int castperm_get(const char *who) { (void)who; return 0; }
+int castperm_any_no(void) { return 0; }
+void castperm_ready(void) {}
 int castperm_set(const char *who, int state) { (void)who; (void)state; return 0; }
 int castperm_denied(const char *who, int sure, int pid, char *out, size_t n) { (void)who; (void)sure; (void)pid; if (n) out[0] = 0; return 0; }
 /* lending to Flatpak apps (fplend.c, its own tests): nobody here is one */

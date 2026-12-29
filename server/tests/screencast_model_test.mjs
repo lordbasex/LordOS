@@ -1,7 +1,7 @@
 // screencast_model_test.mjs — the ScreenCast chooser's choices (sdk/screencastmodel.js): what is offered for what the
 // app asked, picking one or several, and what lord.portal.cast gets.
 import { castOneClick, castScreenLabel, castChoices, castToggle, castSources, castAskerName, castWhoName, castWindowOf, CAST_MAX, shotSource, shotDisplayAt, shotDragRect, shotArea, shotStamp,
-  shotFreeName, shotPills, SHOT_PILL_MS } from '../../sdk/screencastmodel.js';
+  shotFreeName, shotPills, SHOT_PILL_MS, CAST_GUARD_MS, castGuardOk, CAST_SAID_MS, castNoticeDue } from '../../sdk/screencastmodel.js';
 
 let ok = 0, bad = 0;
 const eq = (label, got, want) => {
@@ -106,6 +106,18 @@ eq('side by side', [0, 1].map((i) => castScreenLabel([at(0, 0), at(1920, 200)], 
 eq('side by side, listed the other way round', [0, 1].map((i) => castScreenLabel([at(1920, 0), at(0, 0)], i)), ['right', 'left']);
 eq('one above the other, mirrored, three, none: their own names', [castScreenLabel([at(0, 0), at(0, 1080)], 0), castScreenLabel([at(0, 0), at(0, 0)], 1),
   castScreenLabel([at(0, 0), at(1920, 0), at(3840, 0)], 0), castScreenLabel([], 0), castScreenLabel(null, 0), castScreenLabel([at(0, 0), at(1920, 0)], 5)], ['', '', '', '', '', '']);
+
+// a click answers only after CAST_GUARD_MS in sight with no other click
+const G = CAST_GUARD_MS;
+eq('guard: not drawn yet, too soon, in time', [castGuardOk(Infinity, -Infinity, 9e9), castGuardOk(1000, -Infinity, 1000 + G - 1), castGuardOk(1000, -Infinity, 1000 + G)], [false, false, true]);
+eq('guard: pressed before it was drawn', castGuardOk(1000, -Infinity, 990), false);
+eq('guard: another press just before; long before', [castGuardOk(1000, 5000, 5000 + G - 1), castGuardOk(1000, 5000, 5000 + G)], [false, true]);
+// the notice about a refused program: one in CAST_SAID_MS for each, however they take turns
+const said = new Map();
+eq('notice: each once, taking turns', ['a', 'b', 'a', 'b', 'a'].map((w, i) => castNoticeDue(said, w, 1000 + i)), [true, true, false, false, false]);
+eq('notice: again when its time is over', [castNoticeDue(said, 'a', 1000 + CAST_SAID_MS - 1), castNoticeDue(said, 'a', 1000 + CAST_SAID_MS), castNoticeDue(said, 'b', 1000 + CAST_SAID_MS)], [false, true, false]);
+for (let i = 0; i < 500; i++) castNoticeDue(said, `x${i}`, 50000);
+eq('notice: what is kept has an end', said.size <= 64, true);
 
 console.log(`screencast-model-test: ${ok}/${ok + bad}`);
 process.exit(bad ? 1 : 0);
