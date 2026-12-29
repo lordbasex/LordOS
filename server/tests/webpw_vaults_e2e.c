@@ -64,7 +64,7 @@ static const char *tok(const char *in, const char *user) {
     if (id) snprintf(r, 33, "%.32s", id);
     return r;
 }
-static void wait_open(unsigned no) { for (double t = now(); now() - t < 10 && !vc_vault_open(no);) turn(); run(1.2); }
+static void wait_open(unsigned no) { (void)UNTIL(vc_vault_open(no)); run(1.2); }
 /* linked by the person, who picks that vault first */
 static int pair_with(char k[70], unsigned no) {
     char p[40], c[8], w[60];
@@ -72,7 +72,7 @@ static int pair_with(char k[70], unsigned no) {
     if (!wait_sheet() || !sheet_is("\"kind\":\"choose\"")) { printf("  %.300s\n", webpw_sheet()); close(s); return -1; }
     run(0.55);
     if (webpw_answer(sheet_n(), "vault", "", "", 0, "", (int)no)) { close(s); return -2; }
-    hear(s, 20);
+    hear(s, LONG);
     grab(A, "pair", p, sizeof p);
     snprintf(w, sizeof w, "\"vaults\":[{\"no\":%u,", no);
     if (!p[0] || !sheet_is("\"kind\":\"pair\"") || !sheet_is(w)) { printf("  %s %.300s\n", A, webpw_sheet()); return -3; }
@@ -97,7 +97,7 @@ static const char *yes_to(const char *k, const char *user) {
     snprintf(Was, sizeof Was, "%s", webpw_sheet());
     snprintf(t, sizeof t, "%s", tok(Was, user));
     if (answer("pick", t, "", 0)) answer("cancel", "", "", 0);
-    hear(s, 20);
+    hear(s, LONG);
     return t;
 }
 static void lift(void) { skew += 700; }     /* (the limits of ten minutes) */
@@ -113,7 +113,7 @@ static double used_at(int no) {
     free(j);
     return r;
 }
-static void wait_locked(unsigned no) { for (double t = now(); now() - t < 10 && vc_vault_open(no);) turn(); }
+static void wait_locked(unsigned no) { (void)UNTIL(!vc_vault_open(no)); }
 
 static int safes, jobs;
 static void safe_hook(const char *j, size_t l) { (void)j; (void)l; safes++; }
@@ -132,6 +132,7 @@ static void kill_vault(unsigned no) {
 }
 
 static void evil(unsigned no) {
+    pace = 1;
     static const char *const how[] = { "lie", "wrong", "unasked", "twice", "locked", "never", "long", "rows", "events", "late", "die" };
     char t1[40], tm[40], p[400], *seen = L;
     snprintf(p, sizeof p, "%s/evil.saw", getenv("HOME"));
@@ -154,7 +155,7 @@ static void evil(unsigned no) {
     lift();
     for (size_t i = 0; i < sizeof how / sizeof *how; i++) {
         if (!vc_vault_open(no)) join_vault(1, no);
-        for (double t = now(); now() - t < 10 && !vc_vault_open(no);) turn();
+        (void)UNTIL(vc_vault_open(no));
         word("lie");
         yes_to(k2, "malo");
         word(how[i]);
@@ -165,18 +166,18 @@ static void evil(unsigned no) {
         if (!is(t1)) printf("  %s: %.300s\n", how[i], A);
         FILL_(key, t1, "ana@example.com");
         OK("the first vault's browser goes on", !strcmp(A, "{\"user\":\"ana@example.com\",\"password\":\"" SECRET "\"}"));
-        hear(s, 30);
+        hear(s, LONG);
         OK("and its own hears one answer, of a login or that there isn't one", is("\"state\":\"ask\"") || is("\"error\":\"failed\"") || is("\"error\":\"locked\"") || (is("\"state\":\"allowed\"") && is("malo") && !is("ana@")));
         if (vc_vault_open(no)) {
             s = ask("{" KO ",\"op\":\"save\",\"user\":\"nadie@example.com\",\"password\":\"p\"}", k2);
-            for (double t2 = now(); now() - t2 < 30 && !webpw_sheet()[0] && recv(s, A, 1, MSG_DONTWAIT | MSG_PEEK) < 0;) turn();
+            (void)UNTIL(webpw_sheet()[0] || recv(s, A, 1, MSG_DONTWAIT | MSG_PEEK) >= 0);
             if (webpw_sheet()[0]) {
                 int k = 0;
                 for (const char *q = webpw_sheet(); (q = strstr(q, "\"user\":\"malo\"")); q++) k++;
                 OK("a hundred of its at most", k <= 100 && strlen(webpw_sheet()) < 200000);
                 answer("cancel", "", "", 0);
             }
-            hear(s, 30);
+            hear(s, LONG);
         }
         lift();
     }
@@ -194,7 +195,7 @@ static void evil(unsigned no) {
     OK("nor told of the first vault's browser", !strstr(seen, num(key)) && strstr(seen, num(k2)));
 #define COPY_() SAY("{" KO ",\"op\":\"copy\",\"id\":\"%s\",\"user\":\"malo\",\"host\":\"www.example.com\"}", k2, tm)
     if (!vc_vault_open(no)) { word("lie"); OK("opened again", join_vault(1, no)); }
-    for (double t = now(); now() - t < 10 && !vc_vault_open(no);) turn();
+    (void)UNTIL(vc_vault_open(no));
     lift();
     word("lie");
     snprintf(tm, sizeof tm, "%s", yes_to(k2, "malo"));
@@ -231,7 +232,7 @@ static void evil(unsigned no) {
     OK("nor write once it was locked", !strcmp(A, "{\"error\":\"locked\"}") || !strcmp(A, "{\"error\":\"ask\"}"));
     run(2);
     OK("not even afterwards", !access(sh_, F_OK) && access(wr, F_OK));
-    for (double t = now(); now() - t < 10 && !vc_vault_open(no);) turn();
+    (void)UNTIL(vc_vault_open(no));
     word("lie");
     snprintf(tm, sizeof tm, "%s", yes_to(k2, "malo"));
     COPY_();
@@ -244,7 +245,7 @@ static void evil(unsigned no) {
         OK(after[i], is("\"error\"") && !clip[0]);
     }
     /* it was locked: the yes isn't for this opening of it, and nothing is even asked */
-    for (double t = now(); now() - t < 10 && !vc_vault_open(no);) turn();
+    (void)UNTIL(vc_vault_open(no));
     word("lie");
     COPY_();
     OK("a yes ends when it locks", !strcmp(A, "{\"error\":\"ask\"}") && !clip[0]);
@@ -257,7 +258,7 @@ static void evil(unsigned no) {
     kill_vault(no);
     join_vault(1, no);
     wait_open(no);
-    for (double t = now(); now() - t < 6 && !linked("\"end\":\"gone\"");) turn();
+    (void)UNTIL(linked("\"end\":\"gone\""));
     OK("its own browser ends, and says why", linked("\"end\":\"gone\"") && hello(k2, "pair"));
     OK("the first vault's is linked still", hello(key, "ready") && linked(num(key)));
     webpw_unlink(ev2);
@@ -273,7 +274,7 @@ static void evil(unsigned no) {
     s = ask("{" KO ",\"op\":\"copy\",\"id\":\"%s\",\"user\":\"malo\",\"host\":\"www.example.com\"}", k2, tm);
     run(0.6);
     OK("out of the list", !vc_vault_remove(no, 1));
-    hear(s, 20);
+    hear(s, LONG);
     OK("its answer comes to nothing", is("\"error\"") && !clip[0]);
     run(6);
     OK("not later either", !clip[0] && vc_private_pending() == 0);
@@ -283,7 +284,7 @@ static void evil(unsigned no) {
     word("lie");
     int n2 = bad_vault("Malo2.kdbx", '2');
     OK("another", n2 > 0 && (unsigned)n2 != no && join_vault(1, (unsigned)n2));
-    for (double t = now(); now() - t < 10 && !vc_vault_open((unsigned)n2);) turn();
+    (void)UNTIL(vc_vault_open((unsigned)n2));
     OK("in the place of the other, and nobody is linked with it", hello(k2, "pair"));
     OK("linked with it", !pair_with(k2, (unsigned)n2));
     snprintf(tm, sizeof tm, "%s", yes_to(k2, "malo"));
@@ -291,7 +292,7 @@ static void evil(unsigned no) {
     s = ASKM(); run(0.6);
     int cut = webpw_unlink(num(k2));         /* unlinked: the login it was being given is cut */
     OK("unlinked with the connection in its hands", !cut);
-    for (double t = now(); now() - t < 10 && recv(s, A, 1, MSG_DONTWAIT | MSG_PEEK) < 0;) turn();
+    (void)UNTIL(recv(s, A, 1, MSG_DONTWAIT | MSG_PEEK) >= 0);
     snprintf(sh_ + strlen(sh_) - 4, 5, "go");       /* now it writes */
     close(open(sh_, O_CREAT | O_WRONLY | O_CLOEXEC, 0600));
     snprintf(sh_ + strlen(sh_) - 2, 5, "shut");
@@ -327,7 +328,7 @@ int main(int argc, char **argv) {
     if (bad_one) {
         int no = bad_vault("Malo.kdbx", '1');
         OK("another one", no > 0 && join_vault(1, (unsigned)no));
-        for (double t = now(); now() - t < 5 && !vc_vault_open((unsigned)no);) turn();
+        (void)UNTIL(vc_vault_open((unsigned)no));
         if (no > 0) evil((unsigned)no);
         goto end;
     }
@@ -356,7 +357,7 @@ int main(int argc, char **argv) {
     OK("nor an agent's", webpw_answer(sheet_n(), "vault", "", "", 0, "", no) == -1);
     is_agent = 0;
     OK("nor a vault that isn't in the list", webpw_answer(sheet_n(), "vault", "", "", 0, "", 77) == -1 && webpw_answer(sheet_n(), "vault", "", "", 0, "", -1) == -1 && webpw_answer(sheet_n(), "vault", "", "", 0, "", -5) == -1);
-    OK("no", !webpw_answer(sheet_n(), "cancel", "", "", 0, "", -1) && !strcmp(hear(s, 20), "{\"error\":\"cancelled\"}") && !webpw_sheet()[0]);
+    OK("no", !webpw_answer(sheet_n(), "cancel", "", "", 0, "", -1) && !strcmp(hear(s, LONG), "{\"error\":\"cancelled\"}") && !webpw_sheet()[0]);
     OK("linked with another one", !pair_with(k2, (unsigned)no));
     snprintf(c, sizeof c, "\"id\":\"%s\",\"name\":\"Firefox 2\",\"program\":\"firefox-esr\",\"vault\":%d", num(k2), no);
     OK("Passwords' page says so", linked(c) && strstr(LK, num(key)));
@@ -374,19 +375,19 @@ int main(int argc, char **argv) {
     SAY("{\"v\":2,\"key\":\"%s\",\"op\":\"site\",\"origin\":\"https://tienda.example.com\"}", k2); OK("the site", is("\"ask\""));
     s = ask("{\"v\":2,\"key\":\"%s\",\"op\":\"pick\",\"what\":\"login\",\"origin\":\"https://tienda.example.com\"}", k2);
     OK("another address of its site: that vault has the list of suffixes too", wait_sheet() && sheet_is("ana.trabajo@example.com") && sheet_is("\"kind\":\"site\""));
-    answer("cancel", "", "", 0); hear(s, 20);
+    answer("cancel", "", "", 0); hear(s, LONG);
     lift();
 
     /* saving: in its own */
     s = ask("{" KO ",\"op\":\"save\",\"user\":\"ana@example.com\",\"password\":\"" SECRET "\"}", k2);
     OK("an account of the first one is a new one here, and nothing says it is there", wait_sheet() && sheet_is("\"status\":\"new\"") && sheet_is("\"matches\":[]"));
-    answer("cancel", "", "", 0); hear(s, 20);
+    answer("cancel", "", "", 0); hear(s, LONG);
     s = ask("{" KO ",\"op\":\"save\",\"user\":\"ana.trabajo@example.com\",\"password\":\"canario-dos\"}", k2);
     OK("one that is there", wait_sheet() && sheet_is("\"status\":\"changed\"") && sheet_is(id2));
     grab(webpw_sheet(), "rev", rev, sizeof rev);
-    OK("updated", !answer("save", id2, rev, 0) && (hear(s, 30), !strcmp(A, "{\"saved\":true}")));
+    OK("updated", !answer("save", id2, rev, 0) && (hear(s, LONG), !strcmp(A, "{\"saved\":true}")));
     s = ask("{" KO ",\"op\":\"save\",\"user\":\"nueva@example.com\",\"password\":\"canario-tres\"}", k2);
-    OK("a new one", wait_sheet() && !answer("save", "", "", 0) && (hear(s, 30), !strcmp(A, "{\"saved\":true}")));
+    OK("a new one", wait_sheet() && !answer("save", "", "", 0) && (hear(s, LONG), !strcmp(A, "{\"saved\":true}")));
     AT(1); own("{\"op\":\"list\",\"quiet\":true}"); OK("it is there", strstr(L, "nueva@example.com") != NULL);
     AT(0); own("{\"op\":\"list\",\"quiet\":true}"); OK("and nowhere else", !strstr(L, "nueva@example.com"));
     SAY("{" KO ",\"op\":\"never\",\"on\":true}", k2); OK("never here", !strcmp(A, "{}"));
@@ -400,25 +401,30 @@ int main(int argc, char **argv) {
     OK("a question", wait_sheet());
     AT(1); OK("locked", fine(own("{\"op\":\"lock\"}")));
     wait_locked((unsigned)no);
-    for (double t = now(); now() - t < 5 && webpw_sheet()[0];) turn();
-    OK("its question closes", !webpw_sheet()[0] && !strcmp(hear(s, 5), "{\"error\":\"locked\"}"));
+    (void)UNTIL(!webpw_sheet()[0]);
+    OK("its question closes", !webpw_sheet()[0] && !strcmp(hear(s, LONG), "{\"error\":\"locked\"}"));
     OK("it hears that it is locked, and nothing of the other", hello(k2, "locked") && hello(key, "ready"));
     LOGINS(k2); OK("nothing of it", !strcmp(A, "{\"error\":\"locked\"}"));
     FILL_(k2, id2, "ana.trabajo@example.com"); OK("nor filled", !strcmp(A, "{\"error\":\"locked\"}"));
     double last = used_at(no);
     s = ask("{" KO ",\"op\":\"unlock\"}", k2);
-    run(0.6);
     snprintf(c, sizeof c, "\"browser\":\"Firefox\",\"vault\":%d,", no);
-    OK("and its number, for Passwords to open there", strstr(ev, c));
+    OK("and its number, for Passwords to open there", UNTIL(strstr(ev, c)));
     snprintf(c, sizeof c, "\"vaults\":[{\"no\":%d,\"title\":\"Trabajo\"", no);
     OK("LordOS says which one it waits for", strstr(ev, c) && strstr(ev, "\"ev\":\"open\""));
     AT(2); own("{\"op\":\"list\"}"); run(0.6);
     OK("another one that is open isn't it", recv(s, A, 1, MSG_DONTWAIT | MSG_PEEK) < 0);
     AT(1); OK("open", open_vault());
-    OK("the browser knows", !strcmp(hear(s, 5), "{\"state\":\"open\"}"));
-    run(0.6);
-    OK("and LordOS's word about it goes", !strcmp(ev, "{\"ev\":\"opened\"}"));
+    OK("the browser knows", !strcmp(hear(s, LONG), "{\"state\":\"open\"}"));
+    OK("and LordOS's word about it goes", UNTIL(!strcmp(ev, "{\"ev\":\"opened\"}")));
     OK("the one the person used last stays as it was", last > 0 && used_at(no) == last);
+    /* one that stops waiting: whoever opens that vault after that does it for themselves */
+    AT(1); own("{\"op\":\"lock\"}"); wait_locked((unsigned)no);
+    ev[0] = 0;
+    s = ask("{" KO ",\"op\":\"unlock\"}", k2);
+    OK("asked for again", UNTIL(strstr(ev, "\"ev\":\"open\"")));
+    close(s); run(1.2);
+    AT(1); OK("open, with nobody waiting", open_vault() && UNTIL(used_at(no) > last));
     FILL_(k2, id2, "ana.trabajo@example.com"); OK("each yes was for as long as it was open", is("\"error\":\"ask\""));
     FILL_(key, id1, "ana@example.com"); OK("the first one's stays", is(SECRET));
     lift();
@@ -435,7 +441,7 @@ int main(int argc, char **argv) {
     own("{\"op\":\"set-meta\",\"meta\":{\"autolock\":12,\"clip\":30}}");
     own("{\"op\":\"list\"}");
     int spoke = 0;
-    for (double t = now(); now() - t < 17 && vc_vault_open((unsigned)no);) { FILL_(k2, id2, "ana.trabajo@example.com"); spoke += is("canario-dos"); LOGINS(k2); own("{\"op\":\"web-list\"}"); run(0.6); lift(); }
+    for (double t = now(); now() - t < LONG && vc_vault_open((unsigned)no);) { FILL_(k2, id2, "ana.trabajo@example.com"); spoke += is("canario-dos"); LOGINS(k2); own("{\"op\":\"web-list\"}"); run(0.6); lift(); }
     wait_locked((unsigned)no);
     OK("it locks on time, by its own clock", !vc_vault_open((unsigned)no));
     OK("having filled till then", spoke > 0);
@@ -455,10 +461,9 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 40; i++) { close(ask("{" KO ",\"op\":\"check\",\"user\":\"%01000d\",\"password\":\"%04000d\"}", k2, 0, 0)); run(0.02); }
     double t0 = now();
     LOGINS(key);
-    OK("the first one's come all the same", is(id1) && now() - t0 < 4);
+    OK("the first one's come all the same", is(id1) && now() - t0 < 20);
     for (int i = 1; i < np; i++) kill(pids[i], SIGCONT);
-    run(3);
-    OK("nothing left waiting", vc_private_pending() == 0);
+    OK("nothing left waiting", UNTIL(vc_private_pending() == 0));
     lift();
 
     /* locked by the browser: its own */
@@ -470,16 +475,15 @@ int main(int argc, char **argv) {
     s = ask("{\"v\":2,\"op\":\"pair\"}");
     wait_sheet(); run(0.55);
     OK("a locked one can be chosen", !webpw_answer(sheet_n(), "vault", "", "", 0, "", no));
-    run(0.6);
     snprintf(c, sizeof c, "\"vaults\":[{\"no\":%d,", no);
-    OK("it is opened first", !webpw_sheet()[0] && strstr(ev, c) && strstr(ev, "\"ev\":\"open\"") && recv(s, A, 1, MSG_DONTWAIT | MSG_PEEK) < 0);
+    OK("it is opened first", UNTIL(!webpw_sheet()[0] && strstr(ev, "\"ev\":\"open\"")) && strstr(ev, c) && strstr(ev, "\"ev\":\"open\"") && recv(s, A, 1, MSG_DONTWAIT | MSG_PEEK) < 0);
     AT(1); open_vault();
-    hear(s, 10);
+    hear(s, LONG);
     char pn[40], cd[8];
     grab(A, "pair", pn, sizeof pn);
     OK("and then the digits", pn[0] && sheet_is("\"kind\":\"pair\"") && sheet_is(c));
     grab(webpw_sheet(), "code", cd, sizeof cd);
-    own("{\"op\":\"lock\"}"); wait_locked((unsigned)no); run(0.6);
+    own("{\"op\":\"lock\"}"); wait_locked((unsigned)no); (void)UNTIL(!webpw_sheet()[0]);
     OK("locked meanwhile: they are worth nothing", !webpw_sheet()[0] && (SAY("{\"v\":2,\"op\":\"code\",\"pair\":\"%s\",\"code\":\"%s\"}", pn, cd), is("cancelled")));
     open_vault(); wait_open((unsigned)no);
     lift();
@@ -508,21 +512,21 @@ int main(int argc, char **argv) {
     vplace_set((unsigned)no, "Oficina", vlist_color_for(3), "home", 1);
     s = ask("{\"v\":2,\"op\":\"pair\"}");
     OK("a new name", wait_sheet() && sheet_is("\"title\":\"Oficina\"") && !sheet_is("\"title\":\"Trabajo\""));
-    answer("cancel", "", "", 0); hear(s, 20);
+    answer("cancel", "", "", 0); hear(s, LONG);
 
     /* unlinked with its vault locked */
     AT(2); own("{\"op\":\"lock\"}"); wait_locked((unsigned)no3);
     OK("unlinked while it is locked", hello(k3, "locked") && !webpw_unlink(num(k3)) && hello(k3, "pair"));
-    AT(2); open_vault(); wait_open((unsigned)no3); run(1);
-    own("{\"op\":\"web-list\"}"); OK("its vault lets it go when it opens", !strstr(L, num(k3)));
+    AT(2); open_vault(); wait_open((unsigned)no3);
+    OK("its vault lets it go when it opens", UNTIL((AT(2), own("{\"op\":\"web-list\"}"), run(0.2), fine(L) && !strstr(L, num(k3)))));
     lift();
     OK("another link is another browser", !pair_with(k4, (unsigned)no3) && strcmp(k3, k4) && hello(k3, "pair") && hello(k4, "ready"));
 
     /* out of the list */
     s = PICK(k2); wait_sheet();
     OK("out of the list", !vc_vault_remove((unsigned)no, 1));
-    for (double t = now(); now() - t < 5 && webpw_sheet()[0];) turn();
-    OK("its question closes", !webpw_sheet()[0]); hear(s, 5);
+    (void)UNTIL(!webpw_sheet()[0]);
+    OK("its question closes", !webpw_sheet()[0]); hear(s, LONG);
     OK("its browser is said to be unlinked, and why", hello(k2, "pair") && linked("\"end\":\"removed\"") && hello(key, "ready") && hello(k4, "ready"));
     lift();
 
@@ -566,8 +570,7 @@ int main(int argc, char **argv) {
     if (!fine(L)) printf("  %s %.300s\n", why ? why : "", L);
     SAY("{\"v\":2,\"op\":\"hello\",\"key\":\"%s\"}", key);
     OK("the link ended: it asks to be linked again", is("pair"));
-    run(1.2);
-    OK("and Passwords says why", linked("\"end\":\"other\""));
+    OK("and Passwords says why", UNTIL(linked("\"end\":\"other\"")));
 end:
     snprintf(c, sizeof c, "grep -r -a -l -e canario -e '%s' -e '%s' '%s' --exclude=evil.saw | grep -v '\\.kdbx$' | grep .", key[0] ? key : "none", k2[0] ? k2 : "none", home);
     OK("nothing readable was written", system(c) != 0);

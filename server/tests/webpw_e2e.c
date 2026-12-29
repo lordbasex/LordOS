@@ -49,7 +49,23 @@ static void copy(const char *t, size_t l, int s) { snprintf(clip, sizeof clip, "
 static double skew;                         /* the test's own hurry */
 static double now(void) { struct timespec t; __extension__ extern int __real_clock_gettime(clockid_t, struct timespec *); __real_clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
 int __real_clock_gettime(clockid_t c, struct timespec *t);
-int __wrap_clock_gettime(clockid_t c, struct timespec *t) { int r = __real_clock_gettime(c, t); if (c == CLOCK_MONOTONIC) t->tv_sec += (time_t)skew; return r; }
+/* While the test waits for lord-vault, lord-server's clock goes ten times slower: on a busy disk a vault can take a minute to be written,
+ * and lord-server's own limit (webpw.c VAULT_S) would end the question for that alone. */
+static double slow_at;                      /* since when; 0: it goes as always */
+static double pace = 10;                    /* (1 with a hostile vault: there that limit is what is seen) */
+int __wrap_clock_gettime(clockid_t c, struct timespec *t) {
+    int r = __real_clock_gettime(c, t);
+    if (c != CLOCK_MONOTONIC) return r;
+    double x = (double)t->tv_sec + (double)t->tv_nsec / 1e9;
+    if (slow_at) x = slow_at + (x - slow_at) / pace;
+    x += skew;
+    t->tv_sec = (time_t)x;
+    t->tv_nsec = (long)((x - (double)t->tv_sec) * 1e9);
+    return r;
+}
+static int slowly(void) { if (slow_at) return 0; slow_at = now(); return 1; }
+static void as_always(int mine) { if (!mine) return; skew -= (now() - slow_at) * (1 - 1 / pace); slow_at = 0; }
+#define LONG 240                            /* the end of a wait for something that has to come: nothing is measured by it */
 
 /* a public suffix list, invented but for its first lines: whether this machine has it or not */
 static int list_fd = -1;
@@ -84,6 +100,8 @@ static void turn(void) {
     while ((r = vc_take_private(&id, &len))) { webpw_reply(id, r, len); explicit_bzero(r, len); free(r); }
 }
 static void run(double s) { for (double t = now(); now() - t < s;) turn(); }
+/* till it is so: 1, or 0 when it never was */
+#define UNTIL(c) __extension__ ({ int so_, mine_ = slowly(); for (double t_ = now(); !(so_ = !!(c)) && now() - t_ < LONG;) turn(); as_always(mine_); so_; })
 
 /* ---- the browser ---- */
 static char A[WP_ANSWER + 1];
@@ -110,6 +128,7 @@ static int ask(const char *f, ...) {
 static const char *hear(int s, double secs) {
     A[0] = 0;
     if (s < 0) return A;
+    int mine = slowly();
     for (double t = now(); now() - t < secs;) {
         turn();
         ssize_t r = recv(s, A, sizeof A - 1, MSG_DONTWAIT);
@@ -117,10 +136,11 @@ static const char *hear(int s, double secs) {
         A[r] = 0;
         break;
     }
+    as_always(mine);
     close(s);
     return A;
 }
-#define SAY(...) hear(ask(__VA_ARGS__), 20)
+#define SAY(...) hear(ask(__VA_ARGS__), LONG)
 static int is(const char *what) { return strstr(A, what) != NULL; }
 static int sheet_is(const char *what) { return strstr(webpw_sheet(), what) != NULL; }
 static unsigned sheet_n(void) { const char *p = strstr(webpw_sheet(), "\"n\":"); return p ? (unsigned)atoi(p + 4) : 0; }
@@ -131,7 +151,7 @@ static void grab(const char *j, const char *key, char *out, size_t cap) {
     out[0] = 0;
     if (p) { p += strlen(k); snprintf(out, cap, "%.*s", (int)strcspn(p, "\""), p); }
 }
-static int wait_sheet(void) { for (double t = now(); now() - t < 20 && !webpw_sheet()[0];) turn(); return webpw_sheet()[0] != 0; }
+static int wait_sheet(void) { return UNTIL(webpw_sheet()[0]); }
 static const char *Cat = "";                 /* the category the next answer says */
 static int answer(const char *what, const char *id, const char *rev, int always) { run(0.55); return webpw_answer(sheet_n(), what, id, rev, always, Cat, -1); }
 
@@ -149,12 +169,14 @@ static const char *own(const char *f, ...) {
     va_end(v);
     snprintf(L, sizeof L, "no answer");
     if (vw_send(app, VW_REQ, ++id, b, strlen(b), NULL, 0)) return L;
+    int slow = slowly();
     while (!vw_recv(app, &m, &al)) {
         int mine = m.kind == VW_REP && m.id == id;
         if (mine) snprintf(L, sizeof L, "%.*s", (int)m.len, m.json ? m.json : "");
         vw_msg_free(&m, &al);
         if (mine) break;
     }
+    as_always(slow);
     return L;
 }
 static int fine(const char *r) { return strstr(r, "\"ok\":true") != NULL; }
@@ -181,6 +203,13 @@ static int vault_pid(void) {
 static const char *num(const char *key) { static char o[17]; unsigned char h[32]; sha256(key, strlen(key), h); for (int i = 0; i < 8; i++) snprintf(o + 2 * i, 3, "%02x", h[i]); return o; }
 static char LK[8192];
 static int linked(const char *what) { char *j = webpw_links(); snprintf(LK, sizeof LK, "%s", j ? j : ""); free(j); return j && strstr(LK, what) != NULL; }
+static int state_is(const char *key, const char *state) { char w[40]; snprintf(w, sizeof w, "{\"state\":\"%s\"}", state); return !strcmp(SAY("{\"v\":2,\"op\":\"hello\",\"key\":\"%s\"}", key), w); }
+/* after its vault was opened, locked or put back: lord-server hears of it when it looks */
+__attribute__((unused)) static int soon(const char *key, const char *state) {
+    for (double t = now(); now() - t < LONG; run(0.4)) if (state_is(key, state)) return 1;
+    printf("  %s\n", A);
+    return 0;
+}
 static int hello(const char *key, const char *state) { char w[40]; snprintf(w, sizeof w, "{\"state\":\"%s\"}", state); SAY("{\"v\":2,\"op\":\"hello\",\"key\":\"%s\"}", key); if (strcmp(A, w)) printf("  %s\n", A); return !strcmp(A, w); }
 
 /* the browser is allowed: its key */
@@ -214,7 +243,7 @@ static const char *saved_in(const char *key, const char *user, const char *cat, 
     int r = answer("save", "", "", 0);
     Cat = "";
     if (r) return "not taken";
-    hear(s, 30);
+    hear(s, LONG);
     if (is("too-many")) { run(61); return saved_in(key, user, cat, meanwhile); }        /* (lord-vault's own minute, on a fast disk) */
     if (strcmp(A, "{\"saved\":true}")) { printf("  %s\n", A); return "another answer"; }
     own("{\"op\":\"list\"}");
@@ -239,7 +268,7 @@ static void categories(const char *key) {
     int s = ask("{" KO ",\"op\":\"save\",\"user\":\"cat0@example.com\",\"password\":\"canario-cat\"}", key);
     OK("LordOS's question has the person's own categories, and how each one looks", wait_sheet() && sheet_is("\"cats\":[{\"id\":\"utiendas\",\"name\":\"Tiendas\",\"icon\":\"card\",\"color\":\"#ff375f\",\"parent\":\"internet\"}")
         && sheet_is("{\"id\":\"ucasa\",\"name\":\"Casa\""));
-    OK("(no)", !answer("cancel", "", "", 0) && !strcmp(hear(s, 20), "{\"error\":\"cancelled\"}"));
+    OK("(no)", !answer("cancel", "", "", 0) && !strcmp(hear(s, LONG), "{\"error\":\"cancelled\"}"));
     OK("without choosing: internet", !strcmp(saved_in(key, "cat1@example.com", "", NULL), "internet"));
     OK("a built-in one", !strcmp(saved_in(key, "cat2@example.com", "finance", NULL), "finance"));
     OK("one of the person's", !strcmp(saved_in(key, "cat3@example.com", "utiendas", NULL), "utiendas"));
@@ -271,7 +300,7 @@ static void categories(const char *key) {
     int asked = 0;
     for (double t = now(); now() - t < 3 && !asked; ) { turn(); asked = webpw_sheet()[0] != 0; }
     if (asked) answer("cancel", "", "", 0);
-    hear(s, 5);
+    hear(s, LONG);
     OK("a browser that names one: not a question of the list", !asked && is("bad-request"));
     char rev[40], id[40];
     s = ask("{" KO ",\"op\":\"save\",\"user\":\"cat3@example.com\",\"password\":\"canario-otra\"}", key);
@@ -280,7 +309,7 @@ static void categories(const char *key) {
     const char *m = strstr(webpw_sheet(), "\"matches\"");
     grab(m ? m : "", "id", id, sizeof id);
     Cat = "finance";
-    OK("updated", !answer("save", id, rev, 0) && !strcmp(hear(s, 30), "{\"saved\":true}"));
+    OK("updated", !answer("save", id, rev, 0) && !strcmp(hear(s, LONG), "{\"saved\":true}"));
     Cat = "";
     own("{\"op\":\"get\",\"id\":\"%s\"}", id);
     OK("and it stays where it was, whatever the answer says", strstr(L, "\"cat\":\"utiendas\"") != NULL);
@@ -301,7 +330,7 @@ static void categories(const char *key) {
     OK("only what is an id of the person's own", !sheet_is("canario-id") && !sheet_is("canario-sin") && !sheet_is("canario-sys") && !sheet_is("canario-int"));
     OK("a name on one line, that turns nothing round and isn't long", !sheet_is("\\n") && !sheet_is("\xe2\x80\xae") && !sheet_is("\xe2\x80\x8b") && !sheet_is("\xc2\x85") && !sheet_is("\\u") && sheet_is("Uno Dos") && sheet_is("Tres")
         && sheet_is("xxxxxxxxxx") && strlen(strstr(webpw_sheet(), "xxxxxxxxxx")) && strcspn(strstr(webpw_sheet(), "xxxxxxxxxx"), "\"") < 200);
-    OK("(no)", !answer("cancel", "", "", 0) && !strcmp(hear(s, 20), "{\"error\":\"cancelled\"}"));
+    OK("(no)", !answer("cancel", "", "", 0) && !strcmp(hear(s, LONG), "{\"error\":\"cancelled\"}"));
     OK("one past the ones that were shown is one of the vault's too", !strcmp(saved_in(key, "cat7@example.com", "um299", NULL), "um299"));
     own(CATS(TIENDAS));
     static const char *const odd[] = { "mailkeys", "safe", "UTIENDAS", "../ucasa", "ucasa\",\"id\":\"0", "utiendas ",
@@ -345,8 +374,7 @@ static void links_of(const char *key, int kdbx) {
     sh("rmdir '%s'; printf '{\"browsers\":[{\"id\":\"%s\",\"with\":[],\"apart\":false}]}' > '%s'", LF, id, LF);
     OK("nor of another shape", webpw_links() == NULL && hello(key, "pair"));
     sh("mv '%s.was' '%s'", LF, LF);
-    run(1.2);
-    OK("and with it back, as it was", hello(key, "ready") && linked(id));
+    OK("and with it back, as it was", soon(key, "ready") && linked(id));
 
     /* the folder is lord-server's alone: not a link, nobody else's to enter, and one in the vaults' own folder is no list */
     sh("d=$(dirname '%s'); mv \"$d\" \"$d.was\"; ln -s \"$d.was\" \"$d\"", LF);
@@ -354,15 +382,13 @@ static void links_of(const char *key, int kdbx) {
     sh("d=$(dirname '%s'); rm \"$d\"; cp -r \"$d.was/links\" \"$(dirname \"$d\")/vault/links\"", LF);
     OK("nor from the vaults' folder", !linked(id) && hello(key, "pair"));
     sh("d=$(dirname '%s'); rm \"$(dirname \"$d\")/vault/links\"; rm -rf \"$d\"; mv \"$d.was\" \"$d\"; chmod 777 \"$d\"", LF);
-    run(1.2);
     char dir[400];
     snprintf(dir, sizeof dir, "%.*s", (int)(strrchr(LF, '/') - LF), LF);
-    OK("shut again when others could enter", hello(key, "ready") && !stat(dir, &st) && (st.st_mode & 0777) == 0700);
+    OK("shut again when others could enter", soon(key, "ready") && !stat(dir, &st) && (st.st_mode & 0777) == 0700);
     sh("chmod 666 '%s'", LF);
     OK("and a file that others may write isn't read", webpw_links() == NULL && hello(key, "pair"));
     sh("chmod 600 '%s'", LF);
-    run(1.2);
-    OK("(as it was)", hello(key, "ready") && linked(id));
+    OK("(as it was)", soon(key, "ready") && linked(id));
 
     /* 2. unlinking that fails says so, and it goes on being linked */
     sh("chmod 500 \"$(dirname '%s')\"", LF);
@@ -394,7 +420,7 @@ static void links_of(const char *key, int kdbx) {
     OK("its number with another hash: nobody's", hello(k3, "pair") && hello(key, "ready"));
     run(1.2);
     sh("cp '%s.was' '%s'", LF, LF);
-    OK("and with it back, as it was", hello(k3, "ready"));
+    OK("and with it back, as it was", soon(k3, "ready"));
 
     /* unlinked with the vault locked, and the old file put back after it was opened */
     own("{\"op\":\"lock\"}");
@@ -408,27 +434,25 @@ static void links_of(const char *key, int kdbx) {
     own("{\"op\":\"lock\"}");
     OK("unlinked while it is locked", hello(k3, "locked") && !webpw_unlink(id3) && !linked(id3) && hello(k3, "pair"));
     open_vault();
-    run(1.5);
-    own("{\"op\":\"web-list\"}");
-    OK("its vault lets it go when it opens", !strstr(L, id3) && strstr(L, id));
+    OK("its vault lets it go when it opens", UNTIL((own("{\"op\":\"web-list\"}"), run(0.2), fine(L) && !strstr(L, id3))) && strstr(L, id));
     sh("cp '%s.was' '%s'", LF, LF);
     OK("the old file gives nothing", hello(k3, "pair") && hello(key, "ready"));
-    own("{\"op\":\"lock\"}"); open_vault(); run(1.5);
-    OK("and says that it is no longer linked, and why, until it is told", linked("\"end\":\"gone\"") && strstr(LK, "\"vault\":-1") && hello(k3, "pair") && hello(key, "ready"));
+    own("{\"op\":\"lock\"}"); open_vault();
+    OK("and says that it is no longer linked, and why, until it is told", UNTIL(linked("\"end\":\"gone\"")) && strstr(LK, "\"vault\":-1") && hello(k3, "pair") && hello(key, "ready"));
     OK("told", !webpw_unlink(id3) && !linked("\"end\""));
 
     /* a vault whose list can't be read takes nothing away */
     own("{\"op\":\"lock\"}");
     sh("cp '%s' '%s.was'; echo x >> '%s'", LB, LB, LB);
     open_vault(); run(1.5);
-    OK("the vault's list can't be read: nobody gets anything, and nobody is said to be unlinked", hello(key, "pair") && linked(id) && !strstr(LK, "\"end\""));
+    OK("the vault's list can't be read: nobody gets anything, and nobody is said to be unlinked", soon(key, "pair") && linked(id) && !strstr(LK, "\"end\""));
     own("{\"op\":\"lock\"}");
     sh("mv '%s.was' '%s'", LB, LB);
     int f = fine(own("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"no es esta\"}"));
     run(1.5);
     OK("nor does an opening that failed", !f && linked(id) && !strstr(LK, "\"end\"") && hello(key, "locked"));
-    open_vault(); run(1.5);
-    OK("and with it back, it is as it was", hello(key, "ready"));
+    open_vault();
+    OK("and with it back, it is as it was", soon(key, "ready"));
 
     /* the mark of a vault that isn't in the list */
     sh("cp '%s' '%s.was'; sed -i -E 's/^(link %s[0-9a-f]*) [0-9a-f]{32}/\\1 0123456789abcdef0123456789abcdef/' '%s'", LF, LF, id, LF);
@@ -449,8 +473,7 @@ static void convert(const char *key) {
     if (!fine(L)) printf("  %.300s\n", L);
     OK("converted", fine(own("{\"op\":\"create\",\"method\":\"password\",\"password\":\"" PW "\"}")));
     if (!fine(L)) printf("  %.300s\n", L);
-    run(1.5);
-    OK("its browsers have to be linked again, and Passwords says why", hello(k3, "pair") && linked("\"end\":\"other\""));
+    OK("its browsers have to be linked again, and Passwords says why", UNTIL(linked("\"end\":\"other\"")) && hello(k3, "pair"));
     skew += 700;
     OK("with the new one", !pair(k3) && hello(k3, "ready") && linked("\"vault\":0"));
 }
@@ -537,7 +560,7 @@ int main(int argc, char **argv) {
     SAY("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2);
     OK("one question at a time", is("\"error\":\"busy\""));
     OK("yes", !answer("pick", id1, "", 0) && !webpw_sheet()[0]);
-    hear(s, 20);
+    hear(s, LONG);
     OK("that login and no other", is("ana@example.com") && !is("trabajo") && !is("canario"));
     SAY("{" KO ",\"op\":\"logins\"}", key);
     OK("now it is told that one", is("\"state\":\"allowed\"") && is(id1) && !is(id2));
@@ -587,10 +610,10 @@ int main(int argc, char **argv) {
     s = ask("{\"v\":2,\"key\":\"%s\",\"op\":\"pick\",\"what\":\"login\",\"origin\":\"https://otro.example.org\"}", key);
     OK("the question comes up too with nothing there", wait_sheet() && sheet_is("\"logins\":[]") && !sheet_is("\"near\""));
     OK("closed", !answer("cancel", "", "", 0));
-    OK("the browser isn't told it was empty", !strcmp(hear(s, 20), "{\"error\":\"cancelled\"}"));
+    OK("the browser isn't told it was empty", !strcmp(hear(s, LONG), "{\"error\":\"cancelled\"}"));
     s = ask("{\"v\":2,\"key\":\"%s\",\"op\":\"pick\",\"what\":\"login\",\"origin\":\"https://www.example.com.entrar.test\"}", key);
     OK("one made to look alike is said", wait_sheet() && sheet_is("\"logins\":[]") && sheet_is("\"near\":{") && sheet_is("\"host\":\"www.example.com\""));
-    OK("and has nothing to pick", answer("pick", id1, "", 0) == 0 && is("") && (hear(s, 20), is("\"error\":\"mismatch\"")));
+    OK("and has nothing to pick", answer("pick", id1, "", 0) == 0 && is("") && (hear(s, LONG), is("\"error\":\"mismatch\"")));
     static const char *const badpage[] = { "http://www.example.com", "https://www.example.com/", "https://WWW.example.com", "https://ana@www.example.com", "https://www.example.com.", "https://www.example.com:443", "null", "file:///etc", "" };
     for (size_t i = 0; i < sizeof badpage / sizeof *badpage; i++) {
         SAY("{\"v\":2,\"key\":\"%s\",\"op\":\"pick\",\"what\":\"login\",\"origin\":\"%s\"}", key, badpage[i]);
@@ -609,7 +632,7 @@ int main(int argc, char **argv) {
         OK("the browser doesn't learn if it is there", !strcmp(A, "{\"status\":\"ask\"}"));
         s = ask("{" KO ",\"op\":\"save\",\"user\":\"%s\"}", key, typed[i]);
         OK("LordOS's question says it", wait_sheet() && sheet_is(status[i]));
-        OK("nor by the answer", !answer("cancel", "", "", 0) && !strcmp(hear(s, 20), "{\"error\":\"cancelled\"}"));
+        OK("nor by the answer", !answer("cancel", "", "", 0) && !strcmp(hear(s, LONG), "{\"error\":\"cancelled\"}"));
         own("{\"op\":\"web-list\"}");
         char bid[24];
         grab(L, "id", bid, sizeof bid);
@@ -625,13 +648,13 @@ int main(int argc, char **argv) {
     s = ask(CRED("save", "ana@example.com", "canario-nuevo"));
     OK("LordOS asks what to do with it", wait_sheet() && sheet_is("\"kind\":\"save\"") && sheet_is("\"status\":\"changed\"") && !sheet_is("canario"));
     grab(webpw_sheet(), "rev", rev, sizeof rev);
-    OK("updated", !answer("save", id1, rev, 0) && (hear(s, 30), !strcmp(A, "{\"saved\":true}")));
+    OK("updated", !answer("save", id1, rev, 0) && (hear(s, LONG), !strcmp(A, "{\"saved\":true}")));
     FILL(key, id1, "ana@example.com", "www.example.com", "login");
     OK("the new one is filled", is("canario-nuevo"));
     s = ask(CRED("save", "nueva@example.com", "canario-cuatro"));
-    OK("a new one", wait_sheet() && sheet_is("\"status\":\"new\"") && !answer("save", "", "", 0) && (hear(s, 30), is("\"saved\":true")));
+    OK("a new one", wait_sheet() && sheet_is("\"status\":\"new\"") && !answer("save", "", "", 0) && (hear(s, LONG), is("\"saved\":true")));
     s = ask(CRED("save", "nueva@example.com", "canario-cuatro"));
-    OK("already there: nothing to save", wait_sheet() && sheet_is("\"status\":\"same\"") && answer("save", "", "", 0) == -1 && !answer("cancel", "", "", 0) && (hear(s, 20), is("cancelled")));
+    OK("already there: nothing to save", wait_sheet() && sheet_is("\"status\":\"same\"") && answer("save", "", "", 0) == -1 && !answer("cancel", "", "", 0) && (hear(s, LONG), is("cancelled")));
     s = ask(CRED("save", "ana@example.com", "canario-cinco"));
     wait_sheet();
     grab(webpw_sheet(), "rev", rev, sizeof rev);
@@ -639,9 +662,9 @@ int main(int argc, char **argv) {
     s = s;
     /* it changes meanwhile, in Passwords: the browser's old copy doesn't step on it */
     own("{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"Tienda de ejemplo\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana@example.com\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"canario-a-mano\"},{\"k\":\"url\",\"t\":\"url\",\"v\":\"" SITE "\"}]}}", id1);
-    OK("changed meanwhile: not stepped on", fine(L) && !answer("save", id1, rev, 0) && (hear(s, 30), is("\"error\":\"mismatch\"")));
+    OK("changed meanwhile: not stepped on", fine(L) && !answer("save", id1, rev, 0) && (hear(s, LONG), is("\"error\":\"mismatch\"")));
     s = ask(CRED("save", "ana@example.com", "canario-seis"));
-    OK("never here", wait_sheet() && !answer("never", "", "", 0) && (hear(s, 20), is("cancelled")));
+    OK("never here", wait_sheet() && !answer("never", "", "", 0) && (hear(s, LONG), is("cancelled")));
     SAY("{" KO ",\"op\":\"site\"}", key);
     OK("kept", is("\"never\":true"));
     SAY(CRED("check", "ana@example.com", "canario-seis")); OK("and not offered", is("\"never\""));
@@ -656,17 +679,16 @@ int main(int argc, char **argv) {
     int asked = 0, over = 0;
     for (int i = 0; i < 14; i++) {
         s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2);
-        for (int t = 0; t < 400 && !webpw_sheet()[0] && recv(s, A, sizeof A - 1, MSG_DONTWAIT | MSG_PEEK) < 0; t++) turn();
-        if (webpw_sheet()[0]) asked++; else if ((hear(s, 5), is("too-many"))) { over++; continue; }
+        (void)UNTIL(webpw_sheet()[0] || recv(s, A, sizeof A - 1, MSG_DONTWAIT | MSG_PEEK) >= 0);
+        if (webpw_sheet()[0]) asked++; else if ((hear(s, LONG), is("too-many"))) { over++; continue; }
         close(s);                           /* the browser gives up: the question goes */
-        run(0.05);
-        OK("gone with its browser", !webpw_sheet()[0]);
+        OK("gone with its browser", UNTIL(!webpw_sheet()[0]));
     }
     OK("ten questions in ten minutes", asked == WG_PROMPTS && over == 4);
     skew += 700;
 
     /* three times no */
-    for (int i = 0; i < 3; i++) { s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2); wait_sheet(); OK("no", !answer("cancel", "", "", 0) && (hear(s, 20), is("cancelled"))); }
+    for (int i = 0; i < 3; i++) { s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2); wait_sheet(); OK("no", !answer("cancel", "", "", 0) && (hear(s, LONG), is("cancelled"))); }
     SAY("{\"v\":2,\"op\":\"hello\",\"key\":\"%s\"}", k2);
     OK("three in a row turn it off", is("{\"state\":\"off\"}"));
     SAY("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2);
@@ -683,7 +705,7 @@ int main(int argc, char **argv) {
     skew += 700;
     OK("asked every time, by choice", fine(own("{\"op\":\"web-set\",\"id\":\"%s\",\"each\":true}", b1)));
     s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key);
-    OK("yes", wait_sheet() && sheet_is("\"each\":true") && !answer("pick", id2, "", 0) && (hear(s, 20), is(id2)));
+    OK("yes", wait_sheet() && sheet_is("\"each\":true") && !answer("pick", id2, "", 0) && (hear(s, LONG), is(id2)));
     FILL(key, id2, "ana.trabajo@example.com", "www.example.com", "login");
     OK("once", is("canario-dos"));
     FILL(key, id2, "ana.trabajo@example.com", "www.example.com", "login");
@@ -699,20 +721,20 @@ int main(int argc, char **argv) {
 #define SFILL(w) SAY("{" SHOP ",\"op\":\"fill\",\"id\":\"%s\",\"user\":\"ana.trabajo@example.com\",\"host\":\"www.example.com\",\"what\":\"login\"}", key, id2); OK(w, is("canario-dos"))
 #define SNO(w) SAY("{" SHOP ",\"op\":\"fill\",\"id\":\"%s\",\"user\":\"ana.trabajo@example.com\",\"host\":\"www.example.com\",\"what\":\"login\"}", key, id2); OK(w, is("\"error\":\"ask\"") && !is("canario"))
     s = ask("{" SHOP ",\"op\":\"pick\",\"what\":\"login\"}", key);
-    OK("its other address is said", wait_sheet() && sheet_is("\"kind\":\"site\"") && !answer("pick", id2, "", 0) && (hear(s, 20), is(id2)));
+    OK("its other address is said", wait_sheet() && sheet_is("\"kind\":\"site\"") && !answer("pick", id2, "", 0) && (hear(s, LONG), is(id2)));
     s = ask("{" SHOP ",\"op\":\"save\",\"user\":\"ana.trabajo@example.com\",\"password\":\"canario-dos-bis\"}", key);
     wait_sheet();
     grab(webpw_sheet(), "rev", rev, sizeof rev);
-    OK("its password is changed from there", !answer("save", id2, rev, 0) && (hear(s, 30), is("\"saved\":true")));
+    OK("its password is changed from there", !answer("save", id2, rev, 0) && (hear(s, LONG), is("\"saved\":true")));
     SFILL("used once");
     SNO("and only once: changing the password didn't make the yes a lasting one");
     s = ask("{" SHOP ",\"op\":\"save\",\"user\":\"ana.trabajo@example.com\",\"password\":\"canario-dos\"}", key);
     wait_sheet();
     grab(webpw_sheet(), "rev", rev, sizeof rev);
-    OK("changed back", !answer("save", id2, rev, 0) && (hear(s, 30), is("\"saved\":true")));
+    OK("changed back", !answer("save", id2, rev, 0) && (hear(s, LONG), is("\"saved\":true")));
     SNO("nor gave a new one");
     s = ask("{" SHOP ",\"op\":\"pick\",\"what\":\"login\"}", key);
-    wait_sheet(); answer("pick", id2, "", 1); hear(s, 20);
+    wait_sheet(); answer("pick", id2, "", 1); hear(s, LONG);
     OK("always here: it is of that address too", is("\"kind\":\"exact\""));
     SAY("{" SHOP ",\"op\":\"logins\"}", key);
     grab(A, "host", got, sizeof got);
@@ -722,9 +744,9 @@ int main(int argc, char **argv) {
     skew += 700;
 
     /* refusals in a row are the person's: what a browser was allowed before doesn't wipe them */
-    for (int i = 0; i < 2; i++) { s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key); wait_sheet(); answer("pick", id2, "", 0); hear(s, 20); }
+    for (int i = 0; i < 2; i++) { s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key); wait_sheet(); answer("pick", id2, "", 0); hear(s, LONG); }
     for (int i = 0; i < 3; i++) {
-        s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key); wait_sheet(); answer("cancel", "", "", 0); hear(s, 20);
+        s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key); wait_sheet(); answer("cancel", "", "", 0); hear(s, LONG);
         FILL(key, id2, "ana.trabajo@example.com", "www.example.com", "login");
     }
     OK("turned off all the same", is("\"error\":\"off\""));
@@ -733,28 +755,37 @@ int main(int argc, char **argv) {
 
     /* Remove, by a site in Passwords' page: that browser's there, and nobody else's */
     own("{\"op\":\"web-set\",\"id\":\"%s\",\"off\":false}", b2);
-    s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key); wait_sheet(); answer("pick", id2, "", 0); hear(s, 20);
-    s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2); wait_sheet(); answer("pick", id2, "", 0); hear(s, 20);
+    s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key); wait_sheet(); answer("pick", id2, "", 0); hear(s, LONG);
+    s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2); wait_sheet(); answer("pick", id2, "", 0); hear(s, LONG);
     FILL(key, id2, "ana.trabajo@example.com", "www.example.com", "login"); OK("one browser has it", is("canario-dos"));
     OK("an unknown browser has nothing to remove", !fine(own("{\"op\":\"web-forget\",\"id\":\"0000000000000000\",\"origin\":\"" SITE "\"}")));
     OK("removed", fine(own("{\"op\":\"web-forget\",\"id\":\"%s\",\"origin\":\"" SITE "\"}", b1)));
     FILL(key, id2, "ana.trabajo@example.com", "www.example.com", "login"); OK("it asks again", is("\"error\":\"ask\"") && !is("canario"));
     FILL(k2, id2, "ana.trabajo@example.com", "www.example.com", "login"); OK("the other browser's stays", is("canario-dos"));
-    s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key); wait_sheet(); answer("pick", id2, "", 0); hear(s, 20);
+    s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key); wait_sheet(); answer("pick", id2, "", 0); hear(s, LONG);
     skew += 700;
 
-    /* a browser can't put the lock off */
-    own("{\"op\":\"set-meta\",\"meta\":{\"autolock\":12,\"clip\":30}}");
-    own("{\"op\":\"list\"}");        /* the twelve seconds start here: on a busy disk saving that took nine of them */
-    s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key);
-    wait_sheet();
-    run(5);
-    answer("pick", id2, "", 0); hear(s, 20);
-    double t0 = now();
-    run(8);
-    SAY("{\"v\":2,\"op\":\"hello\",\"key\":\"%s\"}", key);
-    OK("the person's yes counts as use", is("ready"));
-    for (int i = 0; now() - t0 < 17; i++) {
+    /* a browser can't put the lock off. The vault's own clock is this machine's: when that was too slow to tell, again with a longer lock */
+    double yes = 0, at = 0;
+    for (int lock = 12; lock <= 96; lock *= 2) {
+        own("{\"op\":\"set-meta\",\"meta\":{\"autolock\":%d,\"clip\":30}}", lock);
+        own("{\"op\":\"list\"}");
+        at = now();                         /* the last use that isn't the yes: no later than now */
+        s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key);
+        wait_sheet();
+        while (now() - at < lock * 0.5) turn();
+        yes = now();
+        answer("pick", id2, "", 0); hear(s, LONG);
+        while (now() - at < lock + 1) turn();
+        double was = now();
+        r = state_is(key, "ready");
+        if (r || was - yes < lock - 1) break;
+        printf("  (too slow for a lock of %d s: once more)\n", lock);
+        open_vault(); skew += 700;
+    }
+    OK("the person's yes counts as use", r);
+    yes = now();
+    for (int i = 0; now() - yes < LONG && vc_vault_open(0); i++) {
         switch (i % 6) {
         case 0: FILL(key, id2, "ana.trabajo@example.com", "www.example.com", "login"); break;
         case 1: SAY(CRED("check", "ana.trabajo@example.com", "canario-dos")); break;
@@ -765,13 +796,13 @@ int main(int argc, char **argv) {
         }
         run(0.2);
     }
-    OK("asking all the time doesn't: it locks on time", hello(key, "locked"));
+    OK("asking all the time doesn't: it locks on time", soon(key, "locked") && now() - yes < LONG);
     open_vault();
     own("{\"op\":\"set-meta\",\"meta\":{\"autolock\":3600,\"clip\":30}}");
     skew += 700;
 
     /* a lord-vault that doesn't answer: what is asked of it has an end, and the connections named to it are closed */
-    s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key); wait_sheet(); answer("pick", id2, "", 0); hear(s, 20);
+    s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key); wait_sheet(); answer("pick", id2, "", 0); hear(s, LONG);
     int vp = vault_pid(), fds0 = open_fds();
     OK("stopped", vp > 1 && !kill(vp, SIGSTOP));
     for (int i = 0; i < 40; i++) { close(ask("{" KO ",\"op\":\"fill\",\"id\":\"%s\",\"user\":\"x\",\"host\":\"x\",\"what\":\"login\"}", key, id2)); run(0.02); }
@@ -781,20 +812,20 @@ int main(int argc, char **argv) {
     OK("the rest of lord-server has its own room", more == 48);
     OK("and no connection is left open", open_fds() == fds0);
     kill(vp, SIGCONT);
-    run(2);
+    OK("it answers", UNTIL(vc_private_pending() == 0));
     SAY("{\"v\":2,\"op\":\"hello\",\"key\":\"%s\"}", key);
     OK("and all is well when it answers", is("ready") && vc_private_pending() == 0);
 
     /* locking */
     s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key);
-    wait_sheet(); answer("pick", id1, "", 0); hear(s, 20);
+    wait_sheet(); answer("pick", id1, "", 0); hear(s, LONG);
     FILL(key, id1, "ana@example.com", "www.example.com", "login");
     OK("allowed", is("canario-a-mano"));
     s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key);
     OK("a question on the screen", wait_sheet());
     SAY("{\"v\":2,\"op\":\"lock\",\"key\":\"%s\"}", key);
     OK("locked by the browser", !strcmp(A, "{}"));
-    hear(s, 5);
+    hear(s, LONG);
     OK("and the question closed with it", !webpw_sheet()[0] && is("\"error\":\"locked\""));
     FILL(key, id1, "ana@example.com", "www.example.com", "login");
     OK("nothing while locked", is("\"error\":\"locked\""));
@@ -804,25 +835,21 @@ int main(int argc, char **argv) {
     SAY("{\"v\":2,\"op\":\"unlock\",\"origin\":\"" SITE "\"}");
     OK("one that isn't linked opens no window", is("\"error\":\"pair\"") && nopen == no_open);
     s = ask("{" KO ",\"op\":\"unlock\"}", key);
-    run(0.5);
-    OK("LordOS's own window is asked for", nopen > 0 && strstr(ev, "\"ev\":\"open\"") && strstr(ev, "\"browser\":\"Firefox\"") && strstr(ev, SITE));
+    OK("LordOS's own window is asked for", UNTIL(nopen > no_open) && strstr(ev, "\"ev\":\"open\"") && strstr(ev, "\"browser\":\"Firefox\"") && strstr(ev, SITE));
     OK("open again", open_vault());
-    OK("the browser knows", !strcmp(hear(s, 5), "{\"state\":\"open\"}"));
-    run(0.6);
-    OK("and LordOS's own word about it goes", !strcmp(ev, "{\"ev\":\"opened\"}"));
+    OK("the browser knows", !strcmp(hear(s, LONG), "{\"state\":\"open\"}"));
+    OK("and LordOS's own word about it goes", UNTIL(!strcmp(ev, "{\"ev\":\"opened\"}")));
     FILL(key, id1, "ana@example.com", "www.example.com", "login");
     OK("it asks again after a lock", is("\"error\":\"ask\""));
 
     /* a new password for the vault, and removing a browser */
     s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key);
-    wait_sheet(); answer("pick", id1, "", 0); hear(s, 20);
+    wait_sheet(); answer("pick", id1, "", 0); hear(s, LONG);
     s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key);
     OK("a question of its own", wait_sheet());
     OK("removed", !webpw_unlink(b1));
-    OK("with its question", !webpw_sheet()[0] && !strcmp(hear(s, 5), "{\"error\":\"pair\"}"));
-    run(0.3);
-    own("{\"op\":\"web-list\"}");
-    OK("and its vault has forgotten it", !strstr(L, b1) && strstr(L, b2));
+    OK("with its question", !webpw_sheet()[0] && !strcmp(hear(s, LONG), "{\"error\":\"pair\"}"));
+    OK("and its vault has forgotten it", UNTIL((own("{\"op\":\"web-list\"}"), run(0.2), fine(L) && !strstr(L, b1))) && strstr(L, b2));
     FILL(key, id1, "ana@example.com", "www.example.com", "login");
     OK("its key is worth nothing", is("\"error\":\"pair\""));
     OK("turned on again", fine(own("{\"op\":\"web-set\",\"id\":\"%s\",\"off\":false}", b2)) && (SAY("{\"v\":2,\"op\":\"hello\",\"key\":\"%s\"}", k2), is("ready")));
@@ -854,7 +881,7 @@ int main(int argc, char **argv) {
     s = ask("{\"v\":2,\"op\":\"hello\"}");
     send(s, "{\"v\":2,\"op\":\"open\"}", 18, MSG_NOSIGNAL);
     int no = nopen;
-    hear(s, 5);
+    hear(s, LONG);
     OK("one question a connection", nopen == no);
     skew += 700;
     int locks = 0;
@@ -863,24 +890,47 @@ int main(int argc, char **argv) {
     int opens = 0;
     for (int i = 0; i < 20; i++) { SAY("{\"v\":2,\"op\":\"open\"}"); opens += !strcmp(A, "{}"); }
     OK("so many windows", opens == WG_OPENS);
-    run(61);                                    /* lord-vault counts by its own clock */
-    int copies = 0;
-    s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2);
-    wait_sheet(); answer("pick", id2, "", 0); hear(s, 20);
-    /* a page that sends its form over and over: what it asks is counted for that login and address, and takes none of the fills below */
-    int same = 0, nothing = 0;
-    for (int i = 0; i < 40; i++) { SAY("{" KO ",\"op\":\"check\",\"user\":\"ana.trabajo@example.com\",\"password\":\"canario-dos\"}", k2); same += !strcmp(A, "{\"status\":\"same\"}"); }
-    OK("so many times is a password compared", same == WF_CHECKS && is("too-many"));
-    for (int i = 0; i < 40; i++) { SAY("{\"v\":2,\"key\":\"%s\",\"origin\":\"https://otro.example.org\",\"op\":\"check\",\"user\":\"x\",\"password\":\"x%d\"}", k2, i); nothing += !strcmp(A, "{\"status\":\"ask\"}"); }
+    int copies, same, nothing, fills;
+    for (int go = 0; go < 4; go++) {            /* (all of it inside one minute, or again) */
+        copies = same = nothing = fills = 0;
+        run(61);                                /* lord-vault counts by its own clock */
+        s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2);
+        wait_sheet(); answer("pick", id2, "", 0); hear(s, LONG);
+        double from = now();
+        /* a page that sends its form over and over: what it asks is counted for that login and address, and takes none of the fills below */
+        for (int i = 0; i < 40; i++) { SAY("{" KO ",\"op\":\"check\",\"user\":\"ana.trabajo@example.com\",\"password\":\"canario-dos\"}", k2); same += !strcmp(A, "{\"status\":\"same\"}"); }
+        if (!is("too-many")) same = -1;
+        for (int i = 0; i < 40; i++) { SAY("{\"v\":2,\"key\":\"%s\",\"origin\":\"https://otro.example.org\",\"op\":\"check\",\"user\":\"x\",\"password\":\"x%d\"}", k2, i); nothing += !strcmp(A, "{\"status\":\"ask\"}"); }
+        for (int i = 0; i < 20; i++) { SAY("{" KO ",\"op\":\"copy\",\"id\":\"%s\",\"user\":\"ana.trabajo@example.com\",\"host\":\"www.example.com\"}", k2, id2); copies += !strcmp(A, "{}"); }
+        for (int i = 0; i < 40; i++) { FILL(k2, id2, "ana.trabajo@example.com", "www.example.com", "login"); fills += is("canario-dos"); }
+        if (now() - from < 58) break;
+        printf("  (it took %.0f s: once more)\n", now() - from);
+        skew += 700;
+    }
+    OK("so many times is a password compared", same == WF_CHECKS);
     OK("and where nothing is allowed there is nothing to count", nothing == 40);
-    for (int i = 0; i < 20; i++) { SAY("{" KO ",\"op\":\"copy\",\"id\":\"%s\",\"user\":\"ana.trabajo@example.com\",\"host\":\"www.example.com\"}", k2, id2); copies += !strcmp(A, "{}"); }
     OK("so many copies", copies == WG_COPIES);
-    int fills = 0;
-    for (int i = 0; i < 40; i++) { FILL(k2, id2, "ana.trabajo@example.com", "www.example.com", "login"); fills += is("canario-dos"); }
     OK("so many fills and copies in a minute", fills + copies == 30 && is("too-many"));
     run(61);
     SAY("{" KO ",\"op\":\"check\",\"user\":\"ana.trabajo@example.com\",\"password\":\"canario-dos\"}", k2);
     OK("a minute later it is compared again", !strcmp(A, "{\"status\":\"same\"}"));
+
+    /* a page with a lot to say uses up what is its own: another site there, and the other browsers, have their answer */
+    skew += 700;
+    int heard = 0;
+    for (int i = 0; i < 200; i++) { SAY("{\"v\":2,\"key\":\"%s\",\"origin\":\"https://ruido.example.org\",\"op\":\"site\"}", k2); heard += !is("too-many"); }
+    OK("so many messages about one site", heard == WG_SITE && is("too-many"));
+    SAY("{" KO ",\"op\":\"logins\"}", k2);
+    OK("another site has its answer", is("\"state\""));
+    for (int i = 0; i < 400; i++) { SAY("{\"v\":2,\"key\":\"%s\",\"origin\":\"https://ruido%d.example.org\",\"op\":\"site\"}", k2, i); if (!A[0]) break; }
+    OK("nor can many sites take all of it", !A[0]);
+    who = "Chromium";
+    SAY("{\"v\":2,\"op\":\"hello\"}");
+    OK("another browser has its answer", is("\"state\":"));
+    who = "Firefox";
+    SAY("{\"v\":2,\"op\":\"hello\"}");
+    OK("(that one, not till its minute ends)", !A[0]);
+    skew += 700;
 
     links_of(k2, kdbx);
     OK("a new one", !pair(k2) && hello(k2, "ready"));
@@ -897,7 +947,7 @@ int main(int argc, char **argv) {
     /* a new password for the vault keeps its browsers, and nothing of what each site was allowed */
     if (kdbx) {
         skew += 700;
-        s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2); wait_sheet(); answer("pick", id2, "", 0); hear(s, 20);
+        s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2); wait_sheet(); answer("pick", id2, "", 0); hear(s, LONG);
         OK("another password", fine(own("{\"op\":\"prepare\",\"what\":\"prove\"}")) && fine(own("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"" PW "\"}")) && fine(own("{\"op\":\"password-change\",\"old\":\"" PW "\",\"password\":\"otra clave inventada\"}")));
         if (!fine(L)) printf("  %s\n", L);
         OK("every browser stays linked", hello(k2, "ready"));

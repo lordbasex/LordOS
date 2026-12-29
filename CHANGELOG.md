@@ -170,9 +170,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     clipboard and the browser never has it. "Lock" locks. With the vault locked, Passwords comes to the front to be opened as
     always, security key and PIN included, and the browser comes back. With several vaults it opens at the one that browser uses, with its
     name, never over something you are writing; if that one isn't in the list any more, it says so and offers no other. The vault you used
-    last stays the same.
+    last stays the same. **If you are already in Passwords, or typing a password or a security key's PIN there, or the key is waiting to be
+    touched, the vault under it doesn't change:** a line at the top says which vault the browser asks for, with a button to go there.
   - **A page can't ask by itself.** A form that a page sends over and over with a script brings nothing to LordOS: each key or click of
-    yours is worth one question about keeping a password, and what a site causes is counted apart from the accounts filled in others.
+    yours is worth one question about keeping a password, for the whole page with everything inside it, and ten a minute in a tab at most.
+    What a site causes is counted apart from the accounts filled in others, and each site and each browser has its own number of messages a
+    minute, so one with a lot to say doesn't leave the others without an answer.
   - **Only https pages.** On any other the extension isn't there, and LordOS's side takes no other address. `publicsuffix`, Debian's list of public suffixes, is a new dependency.
   - **Passwords → Browsers and sites:** what each browser may do, "Ask on every fill", the sites allowed since the vault was
     opened, and Remove.
@@ -185,7 +188,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     hostile program of the same account).
 - **Files and LordOS's apps can't write where a browser finds what to install or start.** The person's own folders for extensions, for the programs
   an extension starts and for security modules, of Chromium, Google Chrome, Brave, Edge, Vivaldi and Firefox (`External Extensions`, `NativeMessagingHosts`,
-  and `extensions`, `native-messaging-hosts` and `pkcs11-modules` in `~/.mozilla`), are on `lord.fs`'s deny list. They can be read and copied; the
+  and `extensions`, `native-messaging-hosts` and `pkcs11-modules` in `~/.mozilla`), are on `lord.fs`'s deny list. The beta, developer and nightly
+  versions of those browsers and Opera too, and any other `NativeMessagingHosts` in a browser's folder under `~/.config`. They can be read and copied; the
   browsers, and their own installers, write there as always. Files doesn't delete, move or rename a folder that has one inside, such as
   `~/.mozilla`; it says why, and that the browser's profile inside it can be moved, over the path bar until it is put away: docs/FILES.md.
 - **Each app's microphone and camera, chosen in its Settings window.** Voice Recorder had one; Camera, Screenshots and LordOS Studio

@@ -212,6 +212,7 @@ protects the logins is behind them:
    turns it on in Passwords; thirty fills, codes, copies, saves and new passwords a minute; five pairings, six unlocks, five locks and
    ten copies in ten minutes. **What a page can bring about has a count of its own:** whether a password that was sent is the one kept is
    compared ten times a minute for each login and address, so a page that sends its form over and over takes nothing from another site.
+   And of messages of any kind, in a minute: 120 about one site in one browser, 300 of one browser, 900 in all.
 5. **Everything is forgotten when the vault locks.**
 6. **An AI agent can neither answer nor cause.** The prompts are out of its reach at every level, and a pairing, a pick, a fill or a
    save is refused while the last click or key was an agent's: it can press the extension's menu, and gets nothing. A browser takes a
@@ -310,7 +311,11 @@ linked again, with six new digits. Each profile of a browser is a browser of its
   yeses, its lock, "Ask on every fill" and its auto-lock are its own.
 - **Locked,** LordOS's card says which vault that browser uses and for which site it is wanted, and the person opens it in Passwords, whose
   window goes to that vault, with its name. `lord-server` says which one, by its number; the browser has no word for it. Something half
-  written there isn't taken away: the window goes when that is saved or closed, if the browser still waits. A vault that isn't in the list
+  written there isn't taken away: the window goes when that is saved or closed, if the browser still waits. **And what the person is typing to
+  open a vault never goes to another:** if they were already in Passwords when the browser asked, or a password, a PIN or a recovery key is
+  half typed, or the key is waiting to be touched, the window stays at its vault for good, even once the field is empty again, and a line at the
+  top says which vault the browser asks for. Its button goes there. Only a form that nobody is using, in a window that wasn't in front, changes
+  by itself: left as it was, the PIN for the vault that LordOS's card names would be typed in it. A vault that isn't in the list
   any more: Passwords says so, and offers no other. An opening asked for like this doesn't count as the vault used last. LordOS
   never opens one by itself. When that one is open the browser goes on; another one opening doesn't count.
 - **The browser isn't told about vaults:** not how many, not their names, not which one it uses. All it hears is the name LordOS gave it.
@@ -590,7 +595,9 @@ the password the person typed.
 **Only what the person sends counts.** A page can send its form by itself as often as it likes, and the browser says of that what it says
 of a person's. So each key or click of theirs in that page is worth one question to LordOS, for a minute: a site that checks something
 before sending, or sends it from a script, is asked about as always. In a frame inside another page, such as a puzzle to prove who one is,
-the press isn't seen by the form's page: there it is the browser's own word (`navigator.userActivation`), once every five seconds.
+the press isn't seen by the form's page: there it is the browser's own word (`navigator.userActivation`), once every five seconds. The browser
+says it to every frame of the page, so the extension's background counts too: **a press is worth one question for the whole tab,** however
+many frames it has, and there are ten a minute at most.
 
 **A new password.** In a new account's or a change's field the menu starts with "Sugerir una contraseña segura", shows it and
 writes it in both fields.
@@ -983,10 +990,10 @@ off the list, one too long, nine hundred logins, one that says everything was al
 own), and a login's connection used twice, late or for something else. The page (`passwords_onevault_scene`): a list that can't be read, an unlinking
 that fails, one that ended.
 
-**Without a machine:** what a browser may write, the limits and who is calling, 14,864 checks with random messages (ASan, UBSan);
+**Without a machine:** what a browser may write, the limits and who is calling, 14,870 checks with random messages (ASan, UBSan);
 the matching, 508,032 pairs compared with the extension's own rules in JavaScript; the whole path with a real `lord-vault`,
 251 checks with an `.lvault` and 258 with a `.kdbx`; ten impostors at the socket; the extension's own, 3,238 on detection and texts,
-174 on who may ask for what, 110 addresses and 70,573 random events on what a yes covers; LordOS's questions, 56. The vault's own
+181 on who may ask for what, 11 on what a press is worth in the page (`pwext_press_test.mjs`, the real `content.js`), 110 addresses and 70,573 random events on what a yes covers; LordOS's questions, 56. The vault's own
 suites pass as before.
 
 **Not tried, or known not to work:**

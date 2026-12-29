@@ -515,6 +515,7 @@ EOF
     if have node; then run "pwext-own-test (assets/browser/passwords/own.js: the one setting of the browser, asked for and given back)" node tests/pwext_own_test.mjs; fi
     if have node; then run "passwords-extension-test (tools/passwords-extension.mjs: signed once, checked at each build; the id; what the package removes)" node tests/passwords_ext_test.mjs; fi
     if have node; then run "pwext-background-test (assets/browser/passwords/background.js against a stand-in for LordOS)" node tests/pwext_background_test.mjs; fi
+    if have node; then run "pwext-press-test (assets/browser/passwords/content.js: a form sent without a press of the person's asks nothing)" node tests/pwext_press_test.mjs; fi
     if have node; then run "pwext-approval-test (an approval covers only what was on the screen, over random events)" node tests/pwext_approval_test.mjs; fi
     if have node; then run "diskplaces-test (sdk/diskplaces.js, #122)" node tests/diskplaces_test.mjs; fi
     if have node; then run "diskicon-test (sdk/diskicon.js and the desktop's place icons, #410)" node tests/diskicon_test.mjs; fi
@@ -2459,9 +2460,9 @@ case $? in
     *) bad "safe-vault-e2e"; tail -20 "$T/out" ;;
 esac
 # the browser connector of Passwords: its socket and the real lord-vault, over both kinds of vault, and who may be at that socket
-# (its pure parts: build/webpw-test and build/webmatch-test, in their own rules; a real browser: tools/vm/e2e/passwords-browser)
+# (it waits for things to happen and not for a time, so on a busy disk it takes long; its pure parts: build/webpw-test and build/webmatch-test, in their own rules; a real browser: tools/vm/e2e/passwords-browser)
 for k in lvault kdbx; do
-    timeout -k 5 700 build/webpw-e2e $k >"$T/out" 2>&1
+    timeout -k 5 1800 build/webpw-e2e $k >"$T/out" 2>&1
     case $? in
         0) ok "webpw-e2e ($k)" ;;
         77) skip "webpw-e2e ($k)" "build/lord-vault" ;;
@@ -2470,7 +2471,7 @@ for k in lvault kdbx; do
 done
 # the same browser with several vaults, and with one whose process says whatever it wants
 for k in build build/webpw-evil; do
-    timeout -k 5 300 $k/webpw-vaults-e2e >"$T/out" 2>&1
+    timeout -k 5 1200 $k/webpw-vaults-e2e >"$T/out" 2>&1
     case $? in
         0) ok "webpw-vaults-e2e ($k)" ;;
         77) skip "webpw-vaults-e2e ($k)" "build/lord-vault" ;;
