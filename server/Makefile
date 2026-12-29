@@ -154,7 +154,7 @@ LOGS_SRC := src/logs/journal.c src/logs/logs_admin.c src/ui/js_logs.c src/lordlo
 SRC += $(LOGS_SRC)
 HDR += $(wildcard src/logs/*.h)
 # Backups (docs/SYSTEM.md): hard-linked snapshots in a low-priority thread
-BACKUP_SRC := src/backup/engine.c src/backup/crypt.c src/backup/backup.c src/ui/js_backup.c src/backup/bkcli.c src/backup/bkclisrv.c src/backup/jobs.c src/backup/samedisk.c
+BACKUP_SRC := src/backup/engine.c src/backup/crypt.c src/backup/store.c src/backup/age.c src/backup/backup.c src/ui/js_backup.c src/backup/bkcli.c src/backup/bkclisrv.c src/backup/jobs.c src/backup/samedisk.c
 SRC += $(BACKUP_SRC)
 HDR += $(wildcard src/backup/*.h)
 # optional encryption uses Monocypher (vendored in third_party/monocypher; the object comes from mk/vault.mk)
@@ -1056,9 +1056,9 @@ build/dnsmap-test: tests/dnsmap_test.c src/fw/dnsmap.c src/fw/rules.c src/fw/fwm
 # backup engine: snapshots, hard links, restore, retention, interruptions, exclusions, encryption
 build/lord-server: build/obj/vault/monocypher.o
 test: build/backup-test
-build/backup-test: tests/backup_test.c src/backup/engine.c src/share/shserved.c src/backup/crypt.c src/fsops.c src/backup/engine.h src/backup/crypt.h src/fsops.h build/obj/vault/monocypher.o
+build/backup-test: tests/backup_test.c src/backup/engine.c src/share/shserved.c src/backup/crypt.c src/backup/store.c src/backup/age.c src/pkg/crypto.c src/fsops.c src/backup/engine.h src/backup/crypt.h src/fsops.h build/obj/vault/monocypher.o
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) -isystem ../third_party/monocypher $(CFLAGS) $(WARN) -std=c11 -o $@ tests/backup_test.c src/backup/engine.c src/share/shserved.c src/backup/crypt.c src/fsops.c build/obj/vault/monocypher.o -lpthread
+	$(CC) $(CPPFLAGS) -isystem ../third_party/monocypher $(CFLAGS) $(WARN) -std=c11 -o $@ tests/backup_test.c src/backup/engine.c src/share/shserved.c src/backup/crypt.c src/backup/store.c src/backup/age.c src/pkg/crypto.c src/fsops.c build/obj/vault/monocypher.o -lpthread
 	./$@ || { rm -f $@; exit 1; }
 # Monitor's MaxMind DB reader (country of an IP): known lookups and broken files
 build/mmdb-test: tests/mmdb_test.c src/monitor/mmdb.c src/monitor/mmdb.h src/pkg/xz.c build/obj/ui/stb.o

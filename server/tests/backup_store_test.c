@@ -1,0 +1,552 @@
+/* backup_store_test.c — the new kind of encrypted backup (src/backup/store.c, through engine.c's walk and restore; docs/BACKUP-KEYS.md).
+ *
+ *   - a home with everything a home can have comes back the same, on "another computer", from days of changes and thinning;
+ *   - nothing of it can be read on the disk, and what didn't change isn't written again;
+ *   - whoever has the disk and the public key can't put anything in a restore: whole backups of their own, another job's in this one's place, any byte
+ *     changed anywhere, links in the place of our folders;
+ *   - every thing it does to a disk fails once, or it is the last one it does (a cut), or there is no room: what is listed is always whole;
+ *   - two computers in one folder, an index that is lost, an open safe, a run that is stopped.
+ * Built with small pieces and segments, so that a home of a few MB has all of them. */
+#pragma GCC diagnostic ignored "-Wformat-truncation"
+#include "backup/age.h"
+#include "backup/crypt.h"
+#include "backup/engine.h"
+#include "backup/store.h"
+#include "fsops.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <monocypher.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+static int fails, checks;
+#define CHECK(c, ...) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
+
+#define JOB "pc-ana~1a2b3c4d.v2"
+static char T[600], H[700], D[700], M[900], S[700];
+static time_t now_ = 1798000000;
+
+__attribute__((format(printf, 1, 2)))
+static int sh(const char *fmt, ...) {
+    char c[8192], full[12000];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(c, sizeof c, fmt, ap);
+    va_end(ap);
+    snprintf(full, sizeof full, "cd '%s' && H='%s' && M='%s' && S='%s' && { %s\n}", T, H, M, S, c);
+    return system(full);
+}
+static char *out_of(const char *c) {
+    char full[12000];
+    size_t cap = 1 << 22;
+    snprintf(full, sizeof full, "cd '%s' && H='%s' && M='%s' && { %s\n}", T, H, M, c);
+    char *o = calloc(1, cap);
+    FILE *f = popen(full, "r");
+    if (!f || !o) exit(2);
+    size_t n = fread(o, 1, cap - 1, f);
+    pclose(f);
+    o[n] = 0;
+    return o;
+}
+/* all there is in a folder: names, kinds, modes, sizes, dates of files and links, and what is in them */
+static char *tree(const char *dir) {
+    char c[2400];
+    snprintf(c, sizeof c, "cd '%s' && find . -mindepth 1 \\( -type d -printf 'd %%m %%P\\0' -o -type l -printf 'l %%l %%P\\0' -o -printf 'f %%m %%s %%T@ %%P\\0' \\) | LC_ALL=C sort -z | tr '\\0\\n' '\\n?'; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum -z | tr '\\0\\n' '\\n?'", dir);
+    return out_of(c);
+}
+static int same(const char *a, const char *b, const char *what) {
+    char *x = tree(a), *y = tree(b);
+    int r = !strcmp(x, y);
+    CHECK(r, "%s: the two trees differ", what);
+    if (!r) { FILE *f = fopen("/dev/shm/bkk/x", "w"), *g = fopen("/dev/shm/bkk/y", "w"); if (f) { fputs(x, f); fclose(f); } if (g) { fputs(y, g); fclose(g); } }
+    free(x);
+    free(y);
+    return r;
+}
+
+/* ---- the keys ---- */
+static uint8_t priv[2][32] = { { 11 }, { 12 } }, seeds[3][32] = { { 21 }, { 22 }, { 23 } }, pubs[3][32];
+static BkSealed key(int who, int open) {
+    BkSealed k = { .state = S, .job = JOB, .n = 1, .seed = seeds[who], .signers = (const uint8_t (*)[32])pubs, .nsigners = 1, .keys = open ? (const uint8_t (*)[32])priv : NULL, .nkeys = open ? 2 : 0 };
+    memset(k.set, 5, 16);
+    age_public(priv[0], k.pub);
+    return k;
+}
+static int again_no(BkRun *r) { (void)r; return 1; }
+static BkRun R;                         /* the last run */
+static int backup_as(const BkSealed *k) {
+    memset(&R, 0, sizeof R);
+    R.home = H; R.machine = M; R.min_free = 1; R.sealed = k;
+    return bk_snapshot(&R, now_ += 60);
+}
+static int backup(void) { BkSealed k = key(0, 0); int r = backup_as(&k); return r; }
+static int good(const char *what) { int r = backup(); CHECK(!r && !R.errors, "%s: %d %s, %llu errors", what, r, R.error, (unsigned long long)R.errors); return !r; }
+static int dirfd_(void) { char at[BK_AT]; return bk_open(M, 0, at); }
+static int list(BstOne *o, int max, int *others) { BkSealed k = key(0, 0); int d = dirfd_(), n = bst_list(d, &k, o, max, others); close(d); return n; }
+/* a backup into an empty folder in the home. 0 */
+static BkRestore Q;
+static int restore_k(const BkSealed *k, const char *id, const char *rel, const char *to) {
+    char err[256] = "";
+    int d = dirfd_();
+    memset(&Q, 0, sizeof Q);
+    BkView *v = bst_view(d, k, id, err, sizeof err);
+    close(d);
+    if (!v) { snprintf(Q.error, sizeof Q.error, "%s", err); return -9; }
+    Q.view = v;
+    int r = bk_restore(M, id, rel, to, 0, " (restored)", &Q);
+    bst_view_free(v);
+    return r;
+}
+static int restore(const char *id, const char *rel, const char *to) { BkSealed k = key(0, 1); return restore_k(&k, id, rel, to); }
+static int back(const char *id, const char *like, const char *what) {
+    char to[900];
+    snprintf(to, sizeof to, "%s/R", T);
+    sh("chmod -R u+rwx R 2>/dev/null; find R -delete 2>/dev/null; mkdir R");
+    int r = restore(id, "", to);
+    CHECK(!r && !Q.errors, "%s: restoring %s: %d %s, %llu errors", what, id, r, Q.error, (unsigned long long)Q.errors);
+    return !r && same(like, to, what);
+}
+/* on the disk there is what the backups name, and nothing else */
+static void tidy(const char *what) {
+    char *a = out_of("cat $M/backups/*.use 2>/dev/null | grep -aE '^[0-9a-f]{32} ' | cut -c1-32 | LC_ALL=C sort -u"), *b = out_of("find $M/data -type f -printf '%f\\n' | LC_ALL=C sort");
+    CHECK(!strcmp(a, b), "%s: pieces that nobody names, or missing ones", what);
+    char *c = out_of("find $M -name '.part*'; find $M/backups -name '*.list' | while read l; do [ -e \"${l%.list}.use\" ] || echo $l; done");
+    CHECK(!c[0], "%s: left behind: %s", what, c);
+    free(a); free(b); free(c);
+    BkSealed k = key(0, 0);
+    int d = dirfd_();
+    CHECK(!bst_check(d, &k, NULL, NULL, NULL), "%s: the check without keys", what);
+    close(d);
+}
+static void anew(void) { sh("chmod -R u+rwx . 2>/dev/null; find . -mindepth 1 -delete; mkdir home disk state old"); }
+static const char HOME_[] =
+    "cd $H; mkdir -p Docs/deep/er 'Año nuevo' empty .config big a a-b; echo SECRETWORD > Docs/a; echo two > Docs/deep/b; echo three > a/x; echo four > a-b/x; echo five > a.txt; : > Docs/zero\n"
+    "printf 'x\\ny' > \"$(printf 'odd\\nname\\\\ \\001')\"; echo ñ > 'Año nuevo/ñandú ⛵.txt'; ln -s ../Docs/a a/link; ln -s '/etc/nothing here' .config/bad; ln -s \"$(printf 'tab\\there')\" tabbed\n"
+    "head -c 700000 /dev/urandom > big/one; head -c 20000000 /dev/urandom > big/parts; head -c 65536 /dev/urandom > big/chunk; head -c 1100000 /dev/zero > big/zeros\n"
+    "truncate -s 30M big/sparse; for i in 0 5 20; do head -c 300000 /dev/urandom | dd of=big/sparse bs=1M seek=$i conv=notrunc status=none; done; truncate -s 3M big/hole\n"
+    "for i in $(seq 200); do echo $i$i > Docs/f$i; done; for i in 1 2 3 4 5 6; do head -c 250000 /dev/urandom > Docs/p$i; done; chmod 400 Docs/f7; chmod 755 Docs/f8; touch -d '1969-12-31 12:00:00.5 UTC' Docs/f9; chmod 750 empty";
+
+static void trip(void) {
+    anew();
+    sh("%s", HOME_);
+    good("first");
+    CHECK(R.linked == 0 && R.copied > 210, "first: %llu copied, %llu linked", (unsigned long long)R.copied, (unsigned long long)R.linked);
+    char first[BK_ID_LEN];
+    snprintf(first, sizeof first, "%s", R.id);
+    back(R.id, H, "a home and back");
+    char *g = out_of("grep -raoE 'SECRETWORD|ñandú|Docs|sparse' $M | head -3");
+    CHECK(!g[0], "readable on the disk: %s", g);
+    free(g);
+    g = out_of("find $M -printf '%f\\n' | grep -vE '^([0-9a-f]{2}|[0-9a-f]{32}|data|backups|encryption.json|pc-ana~1a2b3c4d.v2|[0-9-]{17}\\.(list|use))$'; stat -c %a $M/backups/*");
+    CHECK(!strcmp(g, "600\n600\n"), "names on the disk: %s", g);
+    free(g);
+    uint64_t was = bst_used(open(M, O_RDONLY));
+    g = out_of("find $M -type f -printf '%s\\n' | awk '{s+=$1} END {print s}'");
+    CHECK(strtoull(g, NULL, 10) == was, "the space it takes: %llu, %s", (unsigned long long)was, g);
+    free(g);
+
+    good("nothing changed");
+    CHECK(R.copied == 0 && R.linked > 210, "nothing changed: %llu copied", (unsigned long long)R.copied);
+    CHECK(R.copied_bytes == 0, "nothing changed, and %llu were written", (unsigned long long)R.copied_bytes);
+    sh("echo more >> $H/Docs/a; touch $H/Docs/p3; touch $H/big/one; unlink $H/Docs/f20");
+    good("two changed");
+    CHECK(R.copied == 3 && R.copied_bytes < 60000, "two changed: %llu copied, %llu written", (unsigned long long)R.copied, (unsigned long long)R.copied_bytes);
+    back(R.id, H, "with two changed");
+    tidy("three backups");
+
+    /* one file, one folder; next to what is there; what is there already */
+    sh("cp -a $H old/h");
+    char to[900], *x;
+    snprintf(to, sizeof to, "%s/R", T);
+    sh("chmod -R u+rwx R; find R -delete; mkdir R");
+    CHECK(!restore(first, "Docs/a", to) && Q.files == 1, "one file: %s", Q.error);
+    CHECK(!restore(first, "a", to) && Q.files == 2, "one folder: %s %llu", Q.error, (unsigned long long)Q.files);
+    x = out_of("cat R/Docs/a R/a/x; readlink R/a/link; find R | wc -l");
+    CHECK(!strcmp(x, "SECRETWORD\nthree\n../Docs/a\n6\n"), "one file and one folder: %s", x);
+    free(x);
+    CHECK(!restore(first, "a", to) && Q.skipped == 1 && !Q.errors, "the same again");
+    sh("echo mine > R/Docs/a");
+    CHECK(!restore(first, "Docs/a", to) && Q.kept_both == 1, "next to it");
+    CHECK(restore(first, "Docs/none", to) || Q.errors, "one that isn't there");
+    CHECK(restore(first, "../x", to) == -1, "a path that leaves");
+    CHECK(restore(first, "a/link/x", to) || Q.errors, "through a link of the backup");
+    BkSealed shut = key(0, 0);
+    CHECK(restore_k(&shut, first, "", to) == -9 && strstr(Q.error, "backup.locked"), "without the key: %s", Q.error);
+}
+
+/* days of changes: what stays is what there was */
+static void days(unsigned seed) {
+    anew();
+    srand(seed);
+    sh("%s", HOME_);
+    enum { DAYS = 70 };
+    static char ids[DAYS][BK_ID_LEN];
+    for (int i = 0; i < DAYS; i++) {
+        sh("cd $H; for k in 1 2 3 4 5; do n=$(( (%d * 31 + k * 17) %% 220 )); case $(( (n + k) %% 6 )) in 0) unlink Docs/f$n;; 1) mkdir -p d$n && echo $n%d > d$n/x;; 2) mv Docs/f$n Docs/g$n;; 3) head -c $((n * 900)) /dev/urandom > Docs/f$n;; 4) find d$n -delete;; 5) echo x >> Docs/f$n;; esac; done 2>/dev/null; true", (int)(seed * 7) + i, i);
+        if (i % 9 == 4) sh("head -c 500000 /dev/urandom > $H/big/one; dd if=/dev/urandom of=$H/big/parts bs=1M seek=%d count=1 conv=notrunc status=none", i % 19);
+        now_ += i % 3 ? 3600 * 5 : 86400 * 2;
+        if (!good("a day")) return;
+        snprintf(ids[i], BK_ID_LEN, "%s", R.id);
+        sh("mkdir old/%s && cp -a $H/. old/%s/", R.id, R.id);
+    }
+    static BstOne o[DAYS];
+    int others, n = list(o, DAYS, &others);
+    CHECK(n > 10 && n < DAYS && !others, "days: %d of %d stay, %d others", n, DAYS, others);
+    tidy("days");
+    for (int i = 0; i < n; i += 3) { char like[900]; snprintf(like, sizeof like, "%s/old/%s", T, o[i].id); if (!back(o[i].id, like, "a day")) break; }
+    char *c = out_of("find $M/data -type f -size -60k | wc -l; find $M/data -type f | wc -l; ls state/seg | wc -l; du -s --apparent-size -k $M | cut -f1");
+    printf("  days(%u): %d stay; small pieces, pieces, segments, KB: %s", seed, n, c);
+    for (char *p = c; (p = strchr(p, '\n')) && p[1]; ) *p = ' ';
+    printf("\n");
+    free(c);
+    /* room: the oldest go */
+    BkSealed k = key(0, 0);
+    int d = dirfd_(), g = bst_thin(d, &k, now_, UINT64_MAX, NULL, 0, o[2].id);
+    CHECK(g == n - 2 && list(o, DAYS, NULL) == 2, "no room at all: %d went", g);
+    close(d);
+    tidy("the last two");
+}
+
+static void forged(void) {
+    anew();
+    sh("mkdir -p $H/Docs; echo mine > $H/Docs/a; head -c 400000 /dev/urandom > $H/Docs/big; echo b > $H/b");
+    good("forged: 1");
+    char one[BK_ID_LEN], two[BK_ID_LEN];
+    snprintf(one, sizeof one, "%s", R.id);
+    sh("echo second > $H/Docs/a");
+    good("forged: 2");
+    snprintf(two, sizeof two, "%s", R.id);
+    BstOne o[8];
+    int others;
+    char to[900];
+    snprintf(to, sizeof to, "%s/R", T);
+    /* a whole backup, sealed to the same public key, by whoever has the disk: their own signing key and their own state */
+    sh("cp -a home home.mine; cp -a disk disk.mine; cp -a state state.mine; echo planted > $H/Docs/a; mkdir -p $H/.config/autostart; echo evil > $H/.config/autostart/x");
+    BkSealed k = key(2, 0), mine = key(0, 1);
+    k.signers = (const uint8_t (*)[32])&pubs[2];
+    CHECK(!backup_as(&k), "theirs is made: %s", R.error);
+    CHECK(list(o, 8, &others) == 2 && others == 1, "theirs isn't listed");
+    CHECK(restore_k(&mine, R.id, "", T) == -9 && strstr(Q.error, "backup.noSuchBackup"), "theirs isn't opened: %s", Q.error);
+    /* it says that it is of the set's computer */
+    sh("cd $M/backups; sed -i \"s/^signer .*/$(grep -a '^signer' %s.use)/\" %s.use", two, R.id);
+    CHECK(list(o, 8, &others) == 2 && others == 1, "theirs with our name isn't listed");
+    /* ours keeps what theirs names: nothing is deleted because of it, nor for it */
+    int d = dirfd_();
+    CHECK(bst_thin(d, &mine, now_ + 86400 * 400, 0, NULL, 0, NULL) >= 1, "ours thins");
+    close(d);
+    CHECK(list(o, 8, &others) == 1 && others == 1, "theirs stays");
+    tidy("with theirs");
+    sh("find disk home state -delete; mv disk.mine disk; mv home.mine home; mv state.mine state");
+
+    /* their list in the place of ours; a piece of theirs in the place of ours */
+    sh("cp -a disk was");
+    /* an earlier backup with a later name, and the other job's */
+    sh("cp $M/backups/%s.use $M/backups/2090-01-01-000000.use; cp $M/backups/%s.list $M/backups/2090-01-01-000000.list", one, one);
+    CHECK(list(o, 8, &others) == 2 && others == 1, "one with another name");
+    sh("unlink $M/backups/2090-01-01-000000.use; unlink $M/backups/2090-01-01-000000.list; mv $M disk/LordOS-Backups/other; cp -a disk/LordOS-Backups/other $M");
+    CHECK(list(o, 8, &others) == 2, "the same folder is itself");
+    BkSealed ot = key(0, 1);
+    ot.job = "pc-ana~ffffffff.v2";
+    d = dirfd_();
+    CHECK(!bst_list(d, &ot, o, 8, &others) && others == 2, "another job's in this one's place");
+    memset(ot.set, 6, 16);
+    ot.job = JOB;
+    CHECK(!bst_list(d, &ot, o, 8, &others) && others == 2, "another set's");
+    close(d);
+
+    /* any byte of anything */
+    char *files = out_of("cd $M; find backups data -type f | sort"), *save = NULL;
+    int tried = 0, opened = 0;
+    for (char *f = strtok_r(files, "\n", &save); f; f = strtok_r(NULL, "\n", &save)) {
+        char p[1400];
+        snprintf(p, sizeof p, "%s/%s", M, f);
+        int fd = open(p, O_RDWR);
+        struct stat st;
+        fstat(fd, &st);
+        off_t step = st.st_size < 4000 ? 7 : st.st_size / 60;
+        for (off_t at = 0; at < st.st_size; at += step, tried++) {
+            uint8_t b, c;
+            if (pread(fd, &b, 1, at) != 1) break;
+            c = b ^ (uint8_t)(1 << (at % 8));
+            if (pwrite(fd, &c, 1, at) != 1) break;
+            sh("find R -delete; mkdir R");
+            int r = restore(two, "", to);
+            char *x = out_of("cat R/Docs/a R/b 2>/dev/null; [ ! -e R/Docs/big ] || cmp R/Docs/big $H/Docs/big; ls -A R/Docs 2>/dev/null");
+            int whole = !strcmp(x, "second\nb\na\nbig\n");
+            if (r || Q.errors || !whole) { if (strstr(x, "bkpart") || strstr(x, "differ") || (!r && !Q.errors)) CHECK(0, "%s, byte %ld: %d %s %s", f, (long)at, r, Q.error, x); } else opened++;
+            free(x);
+            if (pwrite(fd, &b, 1, at) != 1) break;
+        }
+        close(fd);
+    }
+    CHECK(tried > 300 && opened < tried, "bytes changed: %d, of them of no matter to this backup: %d", tried, opened);
+    printf("  %d bytes changed one at a time; %d weren't of this backup\n", tried, opened);
+    free(files);
+    sh("find R -delete; mkdir R");
+    CHECK(!restore(two, "", to) && !Q.errors, "as it was: %s", Q.error);
+
+    /* cut, missing, or links */
+    static const char *const bad[] = { "truncate -s 500 $M/backups/%1$s.use", "truncate -s -1 $M/backups/%1$s.list", "unlink $M/backups/%1$s.list", "for f in $M/data/*/*; do truncate -s -1 $f; done", "find $M/data -type f -delete",
+        "mv $M/data $M/d2; ln -s d2 $M/data", "mv $M/backups $M/b2; ln -s b2 $M/backups", "mv $M/backups/%1$s.use $M/u; ln -s ../u $M/backups/%1$s.use", "for f in $M/data/*; do mv $f $f.x; ln -s $(basename $f).x $f; done",
+        "for f in $M/data/*/*; do mv $f $f.x; ln -s $(basename $f).x $f; done", "for f in $M/data/*/*; do unlink $f; mkfifo $f; done", NULL };
+    for (int i = 0; bad[i]; i++) {
+        sh("find disk -delete; cp -a was disk; find R -delete; mkdir R");
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wformat-nonliteral"
+        sh(bad[i], two);
+#pragma GCC diagnostic pop
+        int r = restore(two, "", to);
+        char *x = out_of("find R -type f");
+        CHECK((r || Q.errors) && !x[0], "%s: %d, %s", bad[i], r, x);
+        free(x);
+    }
+    /* where a run would write: through a link of theirs, nothing */
+    sh("find disk -delete; cp -a was disk; mkdir away; mv $M/data away/; ln -s $PWD/away/data $M/data; echo new > $H/new");
+    char *a = out_of("find away | sort");
+    CHECK(backup() == -1 && strstr(R.error, "folderIsLink"), "data is a link: %s", R.error);
+    char *b = out_of("find away | sort");
+    CHECK(!strcmp(a, b), "and nothing was written there");
+    free(a);
+    free(b);
+    /* a .use that isn't one stops the thinning, for it may name anything */
+    sh("find disk -delete; cp -a was disk; echo x > $M/backups/2020-01-01-000000.use");
+    d = dirfd_();
+    CHECK(bst_thin(d, &mine, now_ + 86400 * 400, UINT64_MAX, NULL, 0, NULL) == -1 && list(o, 8, &others) == 2 && others == 1, "one that can't be read: nothing goes");
+    CHECK(!bst_delete(d, "2020-01-01-000000") && bst_thin(d, &mine, now_ + 86400 * 400, 0, NULL, 0, NULL) == 1, "without it, the old one does");
+    close(d);
+    tidy("after that");
+    /* something else's folder */
+    sh("find disk -delete; mkdir -p $M; echo '{\"v\":1}' > $M/encryption.json");
+    CHECK(backup() == -1 && strstr(R.error, "encUnreadable"), "the earlier kind: %s", R.error);
+}
+
+/* ---- what fails ---- */
+static int step_at, step_n, step_errno, step_once;
+static int step(const char *what) {
+    (void)what;
+    step_n++;
+    return step_at && (step_once ? step_n == step_at : step_n >= step_at) ? step_errno : 0;
+}
+static void cuts(int each) {               /* one step in so many: by hand, all of them ("cuts 1", some minutes) */
+    anew();
+    sh("mkdir -p $H/Docs/x $H/big; for i in $(seq 60); do echo $i > $H/Docs/f$i; done; head -c 700000 /dev/urandom > $H/big/one; head -c 9000000 /dev/urandom > $H/big/two; head -c 200000 /dev/urandom > $H/z");
+    now_ += 86400 * 40;
+    good("before");
+    sh("echo 1 >> $H/Docs/f1");
+    now_ += 86400;
+    good("before 2");
+    sh("cp -a $H old/2; echo 2 >> $H/Docs/f2; head -c 800000 /dev/urandom > $H/big/one; head -c 9100000 /dev/urandom > $H/big/two; unlink $H/z; echo new > $H/new; cp -a disk disk.0; cp -a state state.0");
+    char second[BK_ID_LEN];
+    snprintf(second, sizeof second, "%s", R.id);
+    now_ += 86400 * 40;                 /* so that thinning has something to do */
+    time_t t = now_;
+    bst_step = step;
+    step_at = step_n = 0;
+    good("counting the steps");
+    int steps = step_n, seen = 0, whole = 0, went = 0;
+    char state[80] = "";
+    CHECK(steps > 60, "steps: %d", steps);
+    for (int mode = 0; mode < 4; mode++) for (int i = 1 + mode; i <= steps + 3; i += each) {
+        /* 0 the power goes (nothing more is done); 1 the disk fails once; 2 no room from there on; 3 no room, once */
+        sh("find disk state -delete; cp -a disk.0 disk; cp -a state.0 state");
+        now_ = t;
+        step_once = mode & 1;
+        step_errno = mode < 2 ? EIO : ENOSPC;
+        step_n = 0;
+        step_at = i;
+        int r = backup();
+        char id[BK_ID_LEN];
+        snprintf(id, sizeof id, "%s", R.id);
+        step_at = 0;
+        BstOne o[8];
+        int others, n = list(o, 8, &others);
+        snprintf(state, sizeof state, "mode %d, step %d of %d", mode, i, steps);
+        CHECK(n >= 1 && !others, "%s: %d backups, %d others", state, n, others);
+        CHECK(r || n < 1 || !strcmp(o[n - 1].id, id), "%s: it said that it was done", state);
+        if (r && n > 0 && !strcmp(o[n - 1].id, second)) went++;
+        for (int j = 0; j < n; j++) {
+            BkSealed k = key(0, 0);
+            int d = dirfd_();
+            CHECK(!bst_check(d, &k, NULL, NULL, NULL), "%s: %s isn't whole", state, o[j].id);
+            close(d);
+        }
+        /* the last one, whichever it is, is the home of then */
+        if (n > 0 && (each > 1 || i % 4 == mode)) { back(o[n - 1].id, !strcmp(o[n - 1].id, second) ? "old/2" : H, state); whole++; }
+        int c = backup();
+        CHECK(!c && !R.errors, "%s: the next one: %s", state, R.error);
+        if (each > 1 || i % 4 == mode) back(R.id, H, state);
+        tidy(state);
+        seen++;
+        if (fails > 20) return;
+    }
+    bst_step = NULL;
+    printf("  %d steps in a backup; %d of them failed one by one, in four ways; %d left the backup before as the last; %d restored\n", steps, seen, went, whole);
+}
+
+/* ---- two computers, a lost index, a stop, a safe ---- */
+static volatile int stop_;
+static uint64_t stop_after;
+static int between(BkRun *r) { return stop_after && r->bytes > stop_after ? (stop_ = 1) : 0; }
+static ino_t safe_ino;
+static int is_safe(BkRun *r, dev_t dev, ino_t ino) { (void)r; (void)dev; return ino == safe_ino; }
+static void others(void) {
+    anew();
+    sh("%s", HOME_);
+    good("first computer");
+    BstOne o[8];
+    int n, d;
+    /* another one of the set goes on with the job; the first doesn't know of it yet */
+    char mine[700];
+    snprintf(mine, sizeof mine, "%s", S);
+    snprintf(S, sizeof S, "%s/state2", T);
+    sh("mkdir state2; echo theirs > $H/theirs");
+    BkSealed k = key(1, 0);
+    k.nsigners = 2;
+    CHECK(!backup_as(&k) && R.copied > 200, "the second computer: %s", R.error);
+    char theirs[BK_ID_LEN];
+    snprintf(theirs, sizeof theirs, "%s", R.id);
+    snprintf(S, sizeof S, "%s", mine);
+    CHECK(list(o, 8, &n) == 1 && n == 1, "the first doesn't know it");
+    sh("echo first >> $H/Docs/a");
+    now_ += 86400 * 60;
+    good("the first goes on");
+    CHECK(R.copied == 2, "with what it knew: %llu", (unsigned long long)R.copied);
+    k = key(0, 1);
+    k.nsigners = 2;
+    sh("mkdir R");
+    char to[900];
+    snprintf(to, sizeof to, "%s/R", T);
+    CHECK(!restore_k(&k, theirs, "", to) && !Q.errors, "the second one's is whole after the first thinned: %s", Q.error);
+    tidy("two computers");
+
+    /* the index is gone */
+    sh("find state -mindepth 1 -delete");
+    memset(&R, 0, sizeof R);
+    k = key(0, 0);
+    R.home = H; R.machine = M; R.min_free = 1; R.sealed = &k; R.all_again = again_no;
+    CHECK(bk_snapshot(&R, now_ += 60) == -1 && strstr(R.error, "openFirst"), "it asks: %s", R.error);
+    char err[256] = "";
+    k = key(0, 1);
+    d = dirfd_();
+    CHECK(!bst_reindex(d, &k, err, sizeof err), "from the backup: %s", err);
+    close(d);
+    sh("echo again >> $H/Docs/a");
+    k = key(0, 0);
+    CHECK(!backup_as(&k) && R.copied == 1, "and then only what changed: %llu %s", (unsigned long long)R.copied, R.error);
+    back(R.id, H, "after the index");
+    sh("find state -mindepth 1 -delete");
+    CHECK(!backup() && R.copied > 200, "or everything again");
+    back(R.id, H, "everything again");
+    /* the home is full, or its state isn't there: the backup is made */
+    sh("find state -delete");
+    good("without a state");
+    back(R.id, H, "without a state");
+    sh("mkdir state");
+    good("with one again");
+
+    /* wrong on the disk: a check sees it, and the next backup puts it right */
+    sh("echo last > $H/Docs/a");
+    good("before a fault");
+    sh("n=$(ls $M/backups/*.use | tail -1); f=$(ls -S $M/data/*/* | while read f; do grep -qa \"^$(basename $f)\" $n && echo $f && break; done); printf X | dd of=$f bs=1 seek=5000 conv=notrunc status=none");
+    k = key(0, 0);
+    d = dirfd_();
+    long w = bst_check(d, &k, NULL, NULL, NULL);
+    CHECK(w == 1, "the check: %ld", w);
+    close(d);
+    good("after the check");
+    CHECK(R.copied > 0, "what was wrong is copied again");
+    back(R.id, H, "after a fault");
+
+    /* stopped, three times */
+    anew();
+    sh("%s", HOME_);
+    sh("for i in $(seq 30); do head -c 1500000 /dev/urandom > $H/zz$i; done");
+    for (int i = 0; i < 3; i++) {
+        memset(&R, 0, sizeof R);
+        k = key(0, 0);
+        R.home = H; R.machine = M; R.min_free = 1; R.sealed = &k; R.checkpoint = between;
+        stop_after = 60000000 + (uint64_t)i * 8000000;
+        CHECK(bk_snapshot(&R, now_ += 60) == 1, "stopped: %s", R.error);
+        CHECK(!i || R.linked > 20 * (unsigned)i, "goes on from what there was: %llu linked", (unsigned long long)R.linked);
+        CHECK(list(o, 8, &n) == 0 && !n, "a stopped one isn't one");
+    }
+    good("to the end");
+    CHECK(R.linked > 200 && R.copied < 30, "after three stops: %llu linked, %llu copied", (unsigned long long)R.linked, (unsigned long long)R.copied);
+    back(R.id, H, "after three stops");
+    d = dirfd_();
+    bst_thin(d, &k, now_, 1, NULL, 0, NULL);
+    close(d);
+    tidy("after three stops");
+
+    /* an open safe: its last copy goes on */
+    sh("head -c 3000000 /dev/urandom > $H/Papers.safe");
+    good("a safe");
+    sh("cp -a $H/Papers.safe old/; head -c 3000001 /dev/urandom > $H/Papers.safe; cp -a $H old/open; cp -a old/Papers.safe old/open/");
+    struct stat st;
+    char p[900];
+    snprintf(p, sizeof p, "%s/Papers.safe", H);
+    stat(p, &st);
+    safe_ino = st.st_ino;
+    memset(&R, 0, sizeof R);
+    k = key(0, 0);
+    R.home = H; R.machine = M; R.min_free = 1; R.sealed = &k; R.in_use = is_safe;
+    time_t when = now_;
+    CHECK(!bk_snapshot(&R, now_ += 3600) && R.safes_open == 1 && !strcmp(R.safes[0].name, "Papers") && R.safes[0].copied == when, "an open safe: %s %llu %ld", R.error, (unsigned long long)R.safes_open, (long)(R.safes[0].copied - when));
+    snprintf(p, sizeof p, "%s/old/open", T);
+    back(R.id, p, "with its last copy");
+
+    /* sources, and one that is a link now */
+    static const char *const rels[] = { "Docs", "a", "gone" };
+    sh("cd $H; mv a real-a; ln -s real-a a");
+    static const char *const before[] = { "Docs", "a-b" };
+    memset(&R, 0, sizeof R);
+    R.home = H; R.machine = M; R.min_free = 1; R.sealed = &k; R.incl = before; R.nincl = 2;
+    CHECK(!bk_snapshot(&R, now_ += 60), "two sources");
+    char was[BK_ID_LEN];
+    snprintf(was, sizeof was, "%s", R.id);
+    sh("cd $H; mv a-b real-ab; ln -s real-ab a-b");
+    static const char *const stay[] = { "a-b" };
+    R.incl = rels; R.nincl = 3;
+    static const char *const now3[] = { "Docs", "a-b", "gone" };
+    R.incl = now3;
+    R.keep = stay; R.nkeep = 1;
+    now_ += 86400 * 90;
+    CHECK(!bk_snapshot(&R, now_) && R.missing == 1, "one is a link, one is gone: %s", R.error);
+    now_ += 86400 * 90;
+    CHECK(!bk_snapshot(&R, now_), "later");
+    n = list(o, 8, NULL);
+    int there = 0;
+    for (int i = 0; i < n; i++) there |= !strcmp(o[i].id, was);
+    CHECK(there, "the last backup with the folder stays");
+    CHECK(bst_last_as(&k, "a-b") == 2 && bst_last_as(&k, "Docs") == 1 && bst_last_as(&k, "nothing") == 0, "what they were last");
+    static const char *const odd[] = { "nobody knows" };
+    d = dirfd_();
+    CHECK(bst_thin(d, &k, now_ + 86400 * 400, UINT64_MAX, odd, 1, NULL) == 0 && list(o, 8, NULL) == n, "a source nobody knows of: none goes");
+    close(d);
+}
+
+int main(int argc, char **argv) {
+    signal(SIGPIPE, SIG_IGN);
+    snprintf(T, sizeof T, "%s/lordos-bstore-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
+    if (!mkdtemp(T)) { perror(T); return 2; }
+    fsops_init(T, "test-user");
+    snprintf(H, sizeof H, "%s/home", T);
+    snprintf(D, sizeof D, "%s/disk", T);
+    snprintf(S, sizeof S, "%s/state", T);
+    snprintf(M, sizeof M, "%s/" BK_DIRNAME "/" JOB, D);
+    for (int i = 0; i < 3; i++) { uint8_t sk[64], s[32]; memcpy(s, seeds[i], 32); crypto_eddsa_key_pair(sk, pubs[i], s); }
+    const char *only = argc > 1 ? argv[1] : "";
+    if (!*only || !strcmp(only, "trip")) trip();
+    if (!*only || !strcmp(only, "forged")) forged();
+    if (!*only || !strcmp(only, "others")) others();
+    if (!*only || !strcmp(only, "days")) for (unsigned s = 1; s <= (argc > 2 ? (unsigned)atoi(argv[2]) : 1u); s++) days(s);
+    if (!*only || !strcmp(only, "cuts")) cuts(argc > 2 && *only ? atoi(argv[2]) : 7);
+    if (!fails) { sh("chmod -R u+rwx ."); char c[700]; snprintf(c, sizeof c, "find '%s' -delete", T); if (system(c)) {} } else fprintf(stderr, "left in %s\n", T);
+    printf("backup-store-test: %d checks, %d failures\n", checks, fails);
+    return fails != 0;
+}

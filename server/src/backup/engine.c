@@ -22,6 +22,7 @@
 #include "../errcode.h"
 #include "../fsops.h"
 #include "crypt.h"
+#include "store.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -201,7 +202,7 @@ void bk_id_make(time_t t, char out[BK_ID_LEN]) {
 
 /* The name of a backup made right after that one, however far off a wrong clock put it. -1: there is none.
  * (More than one second only when the clock goes back an hour: those names were already) */
-static int id_after(const char *last, char out[BK_ID_LEN]) {
+int bk_id_after(const char *last, char out[BK_ID_LEN]) {
     time_t t = bk_id_time(last);
     for (int i = 0; i < 4 * 3600; i++) {
         bk_id_make(++t, out);
@@ -212,7 +213,7 @@ static int id_after(const char *last, char out[BK_ID_LEN]) {
 /* the backups of a list that others can come after: one without a next name isn't the newest, nor is it deleted */
 static int with_next(char (*ids)[BK_ID_LEN], int n) {
     char next[BK_ID_LEN];
-    for (int all = n; n > 0 && (id_after(ids[n - 1], next) || (n < all && !strcmp(next, ids[n]))); n--) {}
+    for (int all = n; n > 0 && (bk_id_after(ids[n - 1], next) || (n < all && !strcmp(next, ids[n]))); n--) {}
     return n;
 }
 
@@ -377,6 +378,7 @@ typedef struct {
     } cur;
     char (*ids)[BK_ID_LEN];                     /* the snapshots there were, oldest first */
     int nids;
+    BkStore *bs;                                /* a backup of the new kind (store.h): what is met goes there, not to dst */
 } Walk;
 
 static int excluded(const Walk *w, const char *rel) {
@@ -910,6 +912,84 @@ static time_t copied_when(const Walk *w, const char *rel, int dfd, const char *n
     return t > 0 ? t : st->st_mtim.tv_sec;
 }
 
+/* ---- into a store (store.h) ---- */
+/* What a bst_… answered. 1: ask it again, there is more room now. Otherwise w says that it is over, when it is */
+static int more_room(Walk *w, int r, uint64_t need) {
+    if (r == -2 && !w->stop && bst_room(w->bs, time(NULL), need + (w->r->min_free ? w->r->min_free : (512u << 20)), w->r->keep, w->r->nkeep, w->r->keep_id) > 0) return 1;
+    if (r == 1) w->stop = 1;
+    if (r != -2 && r != -3) return 0;
+    w->fatal = 1;
+    if (r == -2) lerr_set(w->r->error, sizeof w->r->error, "backup.noSpace", NULL);
+    else lerr_set(w->r->error, sizeof w->r->error, "backup.destUnwritable", "errno", lerr_errno(errno), NULL);
+    return 0;
+}
+#define ROOMY (64u << 20)                       /* what a list may need */
+static void store_dir(Walk *w, const char *rel, const struct stat *st) { int r; while (more_room(w, r = bst_dir(w->bs, rel, st), ROOMY)) {} }
+static void store_link(Walk *w, const char *rel, const struct stat *st, const char *to) { int r; while (more_room(w, r = bst_link(w->bs, rel, st, to), ROOMY)) {} if (r == -1) w->r->errors++; }
+
+/* as copy_file */
+static int store_file_at(Walk *w, const char *rel, const char *src) {
+    uint64_t was = w->r->bytes;
+    for (int attempt = 0;; attempt++) {
+        int in = open(src, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
+        struct stat a, b;
+        if (in < 0) return -1;
+        if (fstat(in, &a) || !S_ISREG(a.st_mode)) { close(in); return -1; }
+        w->cur.on = a.st_size >= BK_SAFE_MIN;
+        w->cur.dev = a.st_dev;
+        w->cur.ino = a.st_ino;
+        if (cur_busy(w, 1)) { close(in); return R_BUSY; }
+        posix_fadvise(in, 0, 0, POSIX_FADV_SEQUENTIAL);
+        int r = bst_file(w->bs, rel, &a, in, enc_tick, w), changed = !fstat(in, &b) && (b.st_size != a.st_size || b.st_mtim.tv_sec != a.st_mtim.tv_sec || b.st_mtim.tv_nsec != a.st_mtim.tv_nsec);
+        int busy = cur_busy(w, 1) || (!r && changed && attempt == 2 && is_luks(in));
+        posix_fadvise(in, 0, 0, POSIX_FADV_DONTNEED);
+        close(in);
+        if (busy && r != -3) r = r ? R_BUSY : (bst_undo(w->bs), R_BUSY);
+        if (r || busy) { if (r != 1) w->r->bytes = was; return r; }
+        if (!changed || attempt == 2) return 0;
+        bst_undo(w->bs);
+        w->r->bytes = was;
+    }
+}
+static int store_file(Walk *w, const char *rel, const char *src) {
+    w->cur.on = w->cur.busy = 0;
+    int r = store_file_at(w, rel, src);
+    w->cur.on = w->cur.busy = 0;
+    return r;
+}
+static void safe_told(Walk *w, const char *rel, time_t when);
+static void store_entry(Walk *w, const char *rel, const char *src, const struct stat *st) {
+    int r;
+    while ((r = bst_same(w->bs, rel, st)) != 1 && more_room(w, r, ROOMY)) {}
+    if (r == 1) { w->r->linked++; w->r->bytes += (uint64_t)st->st_size; return; }
+    if (r) return;
+    while (more_room(w, r = store_file(w, rel, src), (uint64_t)st->st_blocks * 512 < (uint64_t)st->st_size ? (uint64_t)st->st_blocks * 512 : (uint64_t)st->st_size)) {}
+    if (r == R_BUSY) {
+        uint64_t size = 0;
+        time_t when = bst_keep(w->bs, rel, &size);          /* its last copy, as keep_safe */
+        if (when) w->r->linked++;
+        w->r->bytes += when ? size : (uint64_t)st->st_size;
+        safe_told(w, rel, when);
+    } else if (!r) w->r->copied++;
+    else if (r == -1) w->r->errors++;
+}
+/* a running machine's disks: vm_carry's rules */
+static int carry_want(void *ud, const char *rel, int dir) {
+    Walk *w = ud;
+    const char *n = strrchr(rel, '/');
+    n = n ? n + 1 : rel;
+    int way = mark_way(w, rel);
+    return n[0] != '.' && !ends_with(n, ".part") && !ends_with(n, ".bkpart~") && (way == 2 || (way == 1 && dir));
+}
+static void carry_did(void *ud, const char *rel, int64_t size) {
+    Walk *w = ud;
+    if (size < 0) return;
+    if (w->r->progress) w->r->progress(w->r, rel);
+    w->r->files++;
+    w->r->linked++;
+    w->r->bytes += (uint64_t)size;
+}
+
 /* rel is an open safe: its last copy (an interrupted run's, else the previous snapshot's) goes into this snapshot too, or
  * deleting the old ones would lose it. Told in safes[] */
 static void keep_safe(Walk *w, const char *rel, const struct stat *src, const char *dst, char *tmp) {
@@ -926,6 +1006,11 @@ static void keep_safe(Walk *w, const char *rel, const struct stat *src, const ch
         close(d);
     }
     if (!when) w->r->bytes += (uint64_t)src->st_size;
+    safe_told(w, rel, when);
+}
+static void safe_told(Walk *w, const char *rel, time_t when) {
+    const char *name = strrchr(rel, '/');
+    name = name ? name + 1 : rel;
     if (w->r->safes_open < BK_SAFES) {
         char raw[NAME_MAX + 1];
         size_t n = strlen(name);
@@ -1046,14 +1131,16 @@ static void entry_at(Walk *w, const char *rel, int depth, char *buf) {
         /* a machine inside a machine is an ordinary folder there (one lock at a time) */
         int vm = !w->vm.on && ends_with(rel, ".lordvm") ? vm_enter(w, rel, src, &st) : 0;
         if (vm == 2) { mark_all(w, rel, 0, -1, MARK_OUT); return; }
-        if (!w->counting && mkdir(dst, 0700) && errno != EEXIST) { w->r->errors++; if (vm) vm_leave(w); return; }
+        if (!w->counting && w->bs) { store_dir(w, rel, &st); if (w->fatal) { if (vm) vm_leave(w); return; } }
+        else if (!w->counting && mkdir(dst, 0700) && errno != EEXIST) { w->r->errors++; if (vm) vm_leave(w); return; }
         if (!w->counting && w->vm.on && w->vm.busy && vm_is_disks(w, rel)) {
             /* running: the previous snapshot's disks, not a half-written copy (no previous one: none) */
-            int sfd = vm_prev_disks(w, rel);
+            int sfd = w->bs ? -1 : vm_prev_disks(w, rel), r;
+            if (w->bs) while (more_room(w, r = bst_keep_under(w->bs, rel, carry_want, carry_did, w), ROOMY)) {}
             if (sfd >= 0) { vm_carry(w, sfd, dst, rel, depth + 1); close(sfd); }
             mark_all(w, rel, 0, MARK_COUNTED, MARK_HERE);           /* there, as the count saw: vm_busy says what became of them */
         } else walk(w, rel, depth + 1);
-        if (!w->counting) {
+        if (!w->counting && !w->bs) {
             chmod(dst, (st.st_mode & 07777) | 0700);            /* the owner can always get back in */
             struct timespec ts[2] = { st.st_atim, st.st_mtim };
             utimensat(AT_FDCWD, dst, ts, AT_SYMLINK_NOFOLLOW);
@@ -1066,6 +1153,7 @@ static void entry_at(Walk *w, const char *rel, int depth, char *buf) {
         if (w->counting) { w->r->total_files++; w->r->total_bytes += (uint64_t)st.st_size; return; }
         if (w->r->progress) w->r->progress(w->r, rel);
         w->r->files++;
+        if (w->bs) { store_entry(w, rel, src, &st); return; }
         if (try_link(w->link1, rel, &st, dst, w->r) || try_link(w->link2, rel, &st, dst, w->r)) {
             w->r->linked++;
             w->r->bytes += (uint64_t)st.st_size;
@@ -1090,6 +1178,7 @@ static void entry_at(Walk *w, const char *rel, int depth, char *buf) {
         ssize_t k = readlink(src, target, PATH_MAX - 1);
         if (k < 0) { w->r->errors++; return; }
         target[k] = 0;
+        if (w->bs) { store_link(w, rel, &st, target); return; }
         unlink(dst);
         if (symlink(target, dst)) { w->r->errors++; return; }   /* FAT has no symlinks */
         struct timespec ts[2] = { st.st_atim, st.st_mtim };
@@ -1203,6 +1292,7 @@ static int marks_counted(Walk *w) {
 }
 
 static int snapshot(Walk *w, time_t now, char (*ids)[BK_ID_LEN]);
+static int snapshot_store(Walk *w, time_t now);
 int bk_snapshot(BkRun *r, time_t now) {
     r->files = r->bytes = r->copied = r->linked = r->copied_bytes = r->errors = r->skipped = 0;
     r->total_files = r->total_bytes = 0;
@@ -1219,7 +1309,7 @@ int bk_snapshot(BkRun *r, time_t now) {
     if (w && ids) {
         w->r = r;
         w->vm.lockfd = w->mfd = -1;
-        rc = snapshot(w, now, ids);
+        rc = r->sealed ? snapshot_store(w, now) : snapshot(w, now, ids);
         if (w->mfd >= 0) close(w->mfd);
         free(w->skip);
         free(w->marks);
@@ -1269,7 +1359,7 @@ static int snapshot(Walk *w, time_t now, char (*ids)[BK_ID_LEN]) {
     w->ids = ids;
     w->nids = n;
     bk_id_make(now, r->id);
-    if (n && strcmp(r->id, ids[n - 1]) <= 0) id_after(ids[n - 1], r->id);   /* always later than the previous one */
+    if (n && strcmp(r->id, ids[n - 1]) <= 0) bk_id_after(ids[n - 1], r->id);   /* always later than the previous one */
     if (!bk_id_valid(r->id)) { lerr_set(r->error, sizeof r->error, "backup.snapshotFailed", "errno", lerr_errno(ERANGE), NULL); r->id[0] = 0; return -1; }    /* the clock is at no date that has a name */
     if (n) pathf(w->link2, sizeof w->link2, "%s/%s", w->at, ids[n - 1]);
 
@@ -1355,6 +1445,49 @@ static int snapshot(Walk *w, time_t now, char (*ids)[BK_ID_LEN]) {
     }
     if (old[0]) rm_tree_force(old);
     if (!r->thin_later) bk_thin(w->at, now, 0, r->keep, r->nkeep, r->keep_id);
+    return 0;
+}
+
+/* The same into a store: the counts, the marks, the lock and the thinning as above */
+static int snapshot_store(Walk *w, time_t now) {
+    BkRun *r = w->r;
+    struct stat hs;
+    char last[BK_ID_LEN];
+    int known;
+    if (pathf(w->src, sizeof w->src, "%s", r->home) || lstat(w->src, &hs) || !S_ISDIR(hs.st_mode)) { lerr_set(r->error, sizeof r->error, "backup.sourceUnreadable", NULL); return -1; }
+    w->home_dev = hs.st_dev;
+    if (marks_read(w)) return -1;
+    if (w->marks) {
+        pass(w, 1);
+        if (w->stop) return 1;
+        if (!marks_counted(w)) { lerr_set(r->error, sizeof r->error, "backup.sourceMissing", NULL); return -1; }
+    }
+    if ((w->mfd = bk_open(r->machine, 1, w->at)) < 0) {
+        if (errno == ELOOP) lerr_set(r->error, sizeof r->error, "backup.folderIsLink", NULL);
+        else lerr_set(r->error, sizeof r->error, "backup.createFailed", "path", r->machine, "errno", lerr_errno(errno), NULL);
+        return -1;
+    }
+    if (bk_lock(w->mfd)) { lerr_set(r->error, sizeof r->error, "backup.destBusy", NULL); return -1; }
+    bk_id_make(now, r->id);
+    if (bst_last_id(w->mfd, last) && strcmp(r->id, last) <= 0) bk_id_after(last, r->id);
+    if (!bk_id_valid(r->id)) { lerr_set(r->error, sizeof r->error, "backup.snapshotFailed", "errno", lerr_errno(ERANGE), NULL); r->id[0] = 0; return -1; }
+    uint64_t min_free = r->min_free ? r->min_free : (512u << 20);
+    if (free_bytes(w->at) < min_free) bst_thin(w->mfd, r->sealed, now, min_free, r->keep, r->nkeep, r->keep_id);
+    if (!(w->bs = bst_begin(w->mfd, r->sealed, r->id, now, r->incl, r->incl && r->nincl > 0 ? r->nincl : 0, &known, r->error, sizeof r->error))) return -1;
+    int rc = 0;
+    if (!known && r->all_again && r->all_again(r)) { lerr_set(r->error, sizeof r->error, "backup.openFirst", NULL); rc = -1; }
+    if (!rc && !w->marks) pass(w, 1);
+    if (!rc && !w->stop) pass(w, 0);
+    if (!rc && !w->fatal && !w->stop && w->marks) {
+        int here = 0;
+        for (int i = 0; i < w->nmarks; i++) here += w->marks[i].state == MARK_HERE;
+        marks_missing(w);
+        if (!here) { r->id[0] = 0; lerr_set(r->error, sizeof r->error, "backup.sourceMissing", NULL); rc = -1; }
+    }
+    r->copied_bytes = bst_wrote(w->bs);
+    if (rc || w->fatal || w->stop) { bst_stop(w->bs); return rc || w->fatal ? -1 : 1; }
+    if (bst_finish(w->bs, r->files, r->bytes, r->error, sizeof r->error)) { r->id[0] = 0; return -1; }
+    if (!r->thin_later) bst_thin(w->mfd, r->sealed, now, 0, r->keep, r->nkeep, r->keep_id);
     return 0;
 }
 
@@ -1470,14 +1603,17 @@ static int in_use_now(const char *dst) {
 /* *beside: an open safe was there by the time the copy was done, so the copy went next to it */
 static int restore_file(Rest *x, const char *src, const char *dst, const struct stat *st, int *beside) {
     char tmp[PATH_MAX];
+    BkView *v = x->o->view;
     if (pathf(tmp, sizeof tmp, "%s.bkpart~", dst)) return -1;
-    int in = open(src, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-    if (in < 0) return -1;
+    int in = v ? -1 : open(src, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (in < 0 && !v) return -1;
     int out = open(tmp, O_RDWR | O_CREAT | O_TRUNC | O_NOFOLLOW | O_EXCL | O_CLOEXEC, 0600);
     if (out < 0 && errno == EEXIST) { unlink(tmp); out = open(tmp, O_RDWR | O_CREAT | O_TRUNC | O_NOFOLLOW | O_EXCL | O_CLOEXEC, 0600); }
-    if (out < 0) { close(in); return -1; }
+    if (out < 0) { if (in >= 0) close(in); return -1; }
     int r = 0, holes = 0;
-    if (x->o->key) {
+    if (v) {
+        if ((r = bst_read(v, src, out, rest_tick, x)) == -3) lerr_set(x->o->error, sizeof x->o->error, "backup.verifyFailed", NULL);
+    } else if (x->o->key) {
         r = bkc_decrypt_fd(in, out, x->o->key, rest_tick, x);        /* 64 KiB of zeros comes back as a hole */
         if (r == -3) {                      /* the real key and nothing else: what it doesn't open isn't restored, whatever else would */
             int empty = 0;
@@ -1497,7 +1633,7 @@ static int restore_file(Rest *x, const char *src, const char *dst, const struct 
      * taken for a restored one. Small files without holes don't have that problem (their size comes with their data) */
     struct stat o;
     if (!r && (fstat(out, &o) || o.st_size >= BIG || lseek(out, 0, SEEK_HOLE) < o.st_size) && fsync(out)) r = -1;
-    close(in);
+    if (in >= 0) close(in);
     if (close(out) && !r) r = -1;
     char alt[PATH_MAX];
     if (!r && !lstat(dst, &o) && in_use_now(dst)) {
@@ -1506,6 +1642,36 @@ static int restore_file(Rest *x, const char *src, const char *dst, const struct 
     }
     if (r || rename(tmp, dst)) { unlink(tmp); return r ? r : -1; }
     return 0;
+}
+
+/* the names in the folder src of the backup. NULL with n 0: none, or an error (counted) */
+typedef struct { char **v; size_t n, cap; int bad; } Names;
+static int name_add(void *ud, const char *name, const struct stat *st) {
+    Names *k = ud;
+    (void)st;
+    if (k->n == k->cap) {
+        size_t nc = k->cap ? k->cap * 2 : 64;
+        char **nn = realloc(k->v, nc * sizeof *nn);
+        if (!nn) return k->bad = 1;
+        k->v = nn;
+        k->cap = nc;
+    }
+    if (!(k->v[k->n] = strdup(name))) return k->bad = 1;
+    k->n++;
+    return 0;
+}
+static Names names_in(Rest *x, const char *src) {
+    Names k = { 0 };
+    if (x->o->view) { if (bst_under(x->o->view, src, name_add, &k)) k.bad = 1; }
+    else {
+        DIR *d = opendir(src);
+        struct dirent *e;
+        if (!d) k.bad = 1;
+        while (d && (e = readdir(d))) if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..") && name_add(&k, e->d_name, NULL)) break;
+        if (d) closedir(d);
+    }
+    if (k.bad) x->o->errors++;
+    return k;
 }
 
 static void restore_entry_at(Rest *x, const char *src, const char *dst, int depth, char *buf);
@@ -1519,8 +1685,9 @@ static void restore_entry(Rest *x, const char *src, const char *dst, int depth) 
 static void restore_entry_at(Rest *x, const char *src, const char *dst, int depth, char *buf) {
     char *target = buf, *s2 = buf + PATH_MAX, *d2 = buf + 2 * PATH_MAX, *l = buf + 3 * PATH_MAX, *tmp = buf + 4 * PATH_MAX;
     struct stat st, cur;
-    if (lstat(src, &st)) { x->o->errors++; return; }
-    if (x->o->key && S_ISLNK(st.st_mode)) {             /* never made; the ones the person still has aren't news */
+    BkView *v = x->o->view;
+    if (v ? bst_stat(v, src, &st) : lstat(src, &st)) { x->o->errors++; return; }
+    if (!v && x->o->key && S_ISLNK(st.st_mode)) {             /* never made; the ones the person still has aren't news */
         ssize_t k = readlink(src, l, PATH_MAX - 1), h = readlink(dst, tmp, PATH_MAX - 1);
         l[k > 0 ? k : 0] = 0;
         if (k > 0 && k == h && !memcmp(l, tmp, (size_t)k)) x->o->skipped++;
@@ -1538,24 +1705,13 @@ static void restore_entry_at(Rest *x, const char *src, const char *dst, int dept
             else { x->o->kept_both++; exists = 0; }
         }
         if (!exists && mkdir(target, 0700)) { x->o->errors++; return; }
-        DIR *d = opendir(src);
-        if (!d) { x->o->errors++; return; }
-        struct dirent *e;
-        char **names = NULL;
-        size_t n = 0, cap = 0;
-        while ((e = readdir(d))) {
-            if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-            if (n == cap) { size_t nc = cap ? cap * 2 : 64; char **nn = realloc(names, nc * sizeof *nn); if (!nn) break; names = nn; cap = nc; }
-            if (!(names[n] = strdup(e->d_name))) break;
-            n++;
-        }
-        closedir(d);
-        for (size_t i = 0; i < n; i++) {
-            if (!pathf(s2, PATH_MAX, "%s/%s", src, names[i]) && !pathf(d2, PATH_MAX, "%s/%s", target, names[i]))
+        Names k = names_in(x, src);
+        for (size_t i = 0; i < k.n; i++) {
+            if (!pathf(s2, PATH_MAX, "%s/%s", src, k.v[i]) && !pathf(d2, PATH_MAX, "%s/%s", target, k.v[i]))
                 restore_entry(x, s2, d2, depth + 1);
-            free(names[i]);
+            free(k.v[i]);
         }
-        free(names);
+        free(k.v);
         if (!exists) {
             chmod(target, (st.st_mode & 07777) | 0700);
             struct timespec ts[2] = { st.st_atim, st.st_mtim };
@@ -1566,7 +1722,7 @@ static void restore_entry_at(Rest *x, const char *src, const char *dst, int dept
     if (!S_ISREG(st.st_mode) && !S_ISLNK(st.st_mode)) { x->o->skipped++; return; }
     if (exists) {
         uint64_t plain = (uint64_t)st.st_size;
-        if (x->o->key && S_ISREG(st.st_mode) && bkc_plain_size((uint64_t)st.st_size, &plain)) plain = UINT64_MAX;
+        if (!v && x->o->key && S_ISREG(st.st_mode) && bkc_plain_size((uint64_t)st.st_size, &plain)) plain = UINT64_MAX;
         if (S_ISREG(st.st_mode) && S_ISREG(cur.st_mode) && (uint64_t)cur.st_size == plain && cur.st_mtim.tv_sec == st.st_mtim.tv_sec) {
             x->o->skipped++;                    /* identical: nothing to do */
             return;
@@ -1582,7 +1738,7 @@ static void restore_entry_at(Rest *x, const char *src, const char *dst, int dept
         if (beside) { x->o->kept_both++; if (over) x->o->replaced--; }
     }
     else {
-        ssize_t k = readlink(src, l, PATH_MAX - 1);
+        ssize_t k = v ? bst_readlink(v, src, l, PATH_MAX - 1) : readlink(src, l, PATH_MAX - 1);
         r = -1;
         if (k >= 0 && !pathf(tmp, PATH_MAX, "%s.bkpart~", target)) {
             l[k] = 0;
@@ -1600,8 +1756,8 @@ static void restore_entry_at(Rest *x, const char *src, const char *dst, int dept
 static int restore_one(const char *machine, const char *id, const char *rel, const char *base, int replace, const char *suffix, BkRestore *out);
 int bk_restore(const char *machine, const char *id, const char *rel, const char *base,
                int replace, const char *suffix, BkRestore *out) {
-    char at[BK_AT];
-    int fd = bk_open(machine, 0, at), r = restore_one(at, id, rel, base, replace, suffix, out);     /* (without it: no such backup) */
+    char at[BK_AT] = "";
+    int fd = out->view ? -1 : bk_open(machine, 0, at), r = restore_one(at, id, rel, base, replace, suffix, out);     /* (without it: no such backup) */
     if (fd >= 0) close(fd);
     return r;
 }
@@ -1617,13 +1773,13 @@ static int restore_one(const char *machine, const char *id, const char *rel, con
     snprintf(mine.id, sizeof mine.id, "%s", id);
     Rest x = { .o = out, .suffix = suffix, .replace = replace, .links = out->list ? out->list : &mine };
     char snap[PATH_MAX], src[PATH_MAX], breal[PATH_MAX], dst[PATH_MAX];
-    if (!machine[0] || pathf(snap, sizeof snap, "%s/%s", machine, id) || !real_dir(snap) || !realpath(snap, x.snapreal)) {
+    if (out->view) snprintf(src, sizeof src, "%s", rel);
+    else if (!machine[0] || pathf(snap, sizeof snap, "%s/%s", machine, id) || !real_dir(snap) || !realpath(snap, x.snapreal)) {
         lerr_set(out->error, sizeof out->error, "backup.noSuchBackup", "id", id, NULL);
         return -1;
-    }
-    if (pathf(src, sizeof src, "%s%s%s", x.snapreal, rel[0] ? "/" : "", rel)) return -1;
+    } else if (pathf(src, sizeof src, "%s%s%s", x.snapreal, rel[0] ? "/" : "", rel)) return -1;
     /* no links along the path inside the snapshot: the resolved folder must stay inside */
-    if (rel[0]) {
+    if (rel[0] && !out->view) {
         char parent[PATH_MAX], preal[PATH_MAX];
         snprintf(parent, sizeof parent, "%s", src);
         *strrchr(parent, '/') = 0;
@@ -1632,15 +1788,13 @@ static int restore_one(const char *machine, const char *id, const char *rel, con
     if (!realpath(base, breal) || !fsops_allowed(breal)) { lerr_set(out->error, sizeof out->error, "backup.destNotAllowed", NULL); return -1; }
     if (!rel[0]) {
         /* everything: the snapshot's contents, inside base */
-        DIR *d = opendir(src);
-        struct dirent *e;
-        while (d && (e = readdir(d)) && !rcancel(&x)) {
-            if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        Names k = names_in(&x, src);
+        for (size_t i = 0; i < k.n; i++) {
             char s2[PATH_MAX];
-            if (!pathf(s2, sizeof s2, "%s/%s", src, e->d_name) && !pathf(dst, sizeof dst, "%s/%s", breal, e->d_name))
-                restore_entry(&x, s2, dst, 0);
+            if (!rcancel(&x) && !pathf(s2, sizeof s2, "%s%s%s", src, src[0] ? "/" : "", k.v[i]) && !pathf(dst, sizeof dst, "%s/%s", breal, k.v[i])) restore_entry(&x, s2, dst, 0);
+            free(k.v[i]);
         }
-        if (d) closedir(d);
+        free(k.v);
     } else {
         /* create the missing folders up to the target, never through links to forbidden places */
         char cur[PATH_MAX];

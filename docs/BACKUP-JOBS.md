@@ -204,7 +204,7 @@ is also **signed**:
 <folder of the job>/                          the same on a disk and in an account
 ├── keys-<n>.json                             the key set (UNLOCK-METHODS.md 6.3)
 ├── encryption.json                           {"v":2}: a LordOS that finds this folder stops, says it can't read it and writes nothing
-├── data/<2 hex>/<32 hex>                     the contents, encrypted; the names are random
+├── data/<2 hex>/<32 hex>                     the contents, encrypted; the names are random. As built: BACKUP-KEYS.md
 └── backups/2027-01-10-120000.list            what was in that backup, encrypted
                               .use            which pieces of data/ it uses, their hashes; signed. No names
 ```
@@ -219,8 +219,13 @@ is also **signed**:
   today, against an index of the last backup kept in `~/.local/share/lordos/backup/`. If the index is lost, either the person opens the
   backups once, or everything is copied again. It asks.
 - **Small files go together** in pieces of up to 64 MB, each file encrypted by itself inside. In an account, thousands of small files are
-  what took hours in #208. To free room, a piece that is mostly unused is written again without opening it, because every file in it is
-  whole and apart.
+  what took hours in #208.
+- **To free room, the files of a piece that is mostly unused are read again from the home**, into a new piece, and the old one is deleted when
+  the last backup that uses it goes. This design first said that such a piece is written again without opening it. It can't be: the lists of
+  earlier backups say where in the piece each file is, and they are encrypted and signed, so a copy that runs by itself can't open them to
+  correct them. **Nothing already written ever changes.** What decides is what is read at that moment, by its size and its hash: the same
+  content is the same version, anything else is a new one, and a file that is gone isn't in that backup. At most 256 MB in one backup, and
+  only when the disk has room to spare; what Backups says a folder takes counts those pieces.
 - **Large files go in pieces of at most 1 GB.** That is what an upload has to have ready on this disk, what is lost if it is cut, and what
   fits on FAT32. No hard links are needed, so an encrypted backup no longer takes its full size each time on exFAT and FAT32.
 - **A file that changed is stored whole.** Storing only what changed in it is [BACKUP-CHANGES.md](BACKUP-CHANGES.md), not approved; the list

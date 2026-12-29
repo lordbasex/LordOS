@@ -1,6 +1,6 @@
 # What of the home a backup job copies (tests/backup_include_test.c; src/backup/engine.c, docs/BACKUP-JOBS.md 16.5). Twice: all of it
 # under ASan and UBSan, and two backups at once under ThreadSanitizer, which can't share a program with the first
-BKINC_SRC := src/backup/engine.c src/share/shserved.c src/backup/crypt.c src/fsops.c src/sec/json.c
+BKINC_SRC := src/backup/engine.c src/share/shserved.c src/backup/crypt.c src/backup/store.c src/backup/age.c src/pkg/crypto.c src/fsops.c src/sec/json.c
 BKINC_DEP := tests/backup_include_test.c $(BKINC_SRC) src/backup/engine.h src/backup/vmmeta.h src/backup/crypt.h src/fsops.h src/sec/json.h build/obj/vault/monocypher.o
 test: build/backup-include-test build/backup-include-tsan
 build/backup-include-test: $(BKINC_DEP)

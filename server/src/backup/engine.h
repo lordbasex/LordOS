@@ -47,6 +47,7 @@
 #define BK_SAFE_MIN (1 << 20)           /* no safe's file is smaller (safedm.h safedm_range_ok): smaller ones aren't asked for */
 
 typedef struct BkRun BkRun;
+typedef struct BkSealed BkSealed;       /* store.h: the new kind of encrypted backup */
 struct BkRun {
     /* input */
     const char *home;                   /* source folder (already resolved with realpath) */
@@ -69,6 +70,10 @@ struct BkRun {
     /* 32-byte key if the destination is encrypted (crypt.h), or NULL. bk_snapshot asks the destination itself before it
      * writes anything: without the key of its encryption.json, or when that can't be read, it doesn't run */
     const uint8_t *key;
+    /* The new kind of encrypted backup (store.h), or NULL. Then `machine` is its folder, and key and wrong aren't used. all_again: what the last backup had isn't
+     * known, and everything would be copied once more: != 0, not now (backup.openFirst). NULL: it is copied */
+    const BkSealed *sealed;
+    int (*all_again)(BkRun *r);
     /* 1: that file of a backup (device, inode) isn't encrypted as it should be (bk_check): never linked again, the home's is
      * copied instead. NULL: none is known */
     int (*wrong)(dev_t dev, ino_t ino);
@@ -122,6 +127,7 @@ int  bk_list(const char *machine, char (*ids)[BK_ID_LEN], int max);
 int  bk_id_valid(const char *id);
 time_t bk_id_time(const char *id);      /* local time encoded in the name, or -1 */
 void bk_id_make(time_t t, char out[BK_ID_LEN]);
+int  bk_id_after(const char *last, char out[BK_ID_LEN]);       /* the name of one made right after that one; -1: there is none */
 
 /* Retention (pure function): sets keep[i] for the snapshots that stay. t[] is oldest first.
  * Everything from the last 24 h; the newest of each day up to 30 days; the newest of each week
@@ -154,6 +160,7 @@ typedef struct {
     char names[BK_NAMED][256];          /* the first of the empty ones, relative to what was restored */
     volatile int *cancel;
     const uint8_t *key;                 /* to decrypt (encrypted destination), or NULL */
+    struct BkView *view;                /* a backup of the new kind, open (store.h): machine isn't used, and its links are restored, for they are signed. Or NULL */
     char error[256];
 } BkRestore;
 /* The files that only the empty key opens, among rels, into a new folder of their own (folder: its path): <home>/LordOS-Recovered-<id>-<random>,

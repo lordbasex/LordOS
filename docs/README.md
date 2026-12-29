@@ -120,6 +120,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [SPELLING.md](SPELLING.md) | Spell checking in LordOS's text fields: lord-spell (Hunspell in its sandbox), the frames, languages, the personal dictionary shared with lord-web; ✨ AI on selected text is in AI.md; since 0.8.9.6.2 |
 | [MONITOR.md](MONITOR.md) | Monitor: usage, processes, network map and connections, firewall, disk health, cooling |
 | [BACKUP-JOBS.md](BACKUP-JOBS.md) | Design, not built: Backups with several jobs, each with its sources and one or more destinations (disks and cloud accounts), and the format for encrypted ones |
+| [BACKUP-KEYS.md](BACKUP-KEYS.md) | In development: encrypted backups that open with a password, a security key, both or a recovery key; the formats of the key set and of the backups |
 | [BACKUP-CHANGES.md](BACKUP-CHANGES.md) | Proposal, not built: Backups storing only what changed in a large file (safes, machines), with numbers |
 | [SYSTEM.md](SYSTEM.md) | Disks, Backups, Logs, Clock and Help |
 | [CLEANER.md](CLEANER.md) | Cleaner: storage and maintenance |

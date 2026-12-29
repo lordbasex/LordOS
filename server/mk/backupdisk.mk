@@ -2,7 +2,7 @@
 # backup.c with its threads; the calls that read a disk are wrapped, wait while the test's disk is silent, and fail the
 # suite if the interface's thread makes one or any thread does with `mu` held.
 BKDISK_WRAP := stat lstat statvfs access realpath opendir mkdir rename unlink fopen open openat mkdirat fsops_allowed
-BKDISK_SRC := src/backup/engine.c src/backup/crypt.c src/backup/jobs.c src/backup/samedisk.c src/backup/bkcli.c src/share/shserved.c src/fsops.c src/bgsave.c src/safe/safelist.c src/sec/json.c
+BKDISK_SRC := src/backup/engine.c src/backup/crypt.c src/backup/store.c src/backup/age.c src/pkg/crypto.c src/backup/jobs.c src/backup/samedisk.c src/backup/bkcli.c src/share/shserved.c src/fsops.c src/bgsave.c src/safe/safelist.c src/sec/json.c
 bkdisk_comma := ,
 test: build/backup-disk-test
 build/backup-disk-test: tests/backup_disk_test.c tests/fd_path.h src/backup/backup.c $(BKDISK_SRC) src/backup/backup.h src/backup/engine.h src/backup/jobs.h src/backup/crypt.h src/fsops.h build/obj/vault/monocypher.o
