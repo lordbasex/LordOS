@@ -34,7 +34,7 @@ Some computers have a 64-bit processor and a 32-bit EFI, the firmware that start
 
 In the next version, the ISO also carries GRUB's 32-bit loader, which starts the same 64-bit LordOS, and the installer puts that loader on those computers and keeps it up to date. If you install beside another system whose startup files are already where that firmware looks, the installer leaves them alone and tells you first that LordOS may not start by itself. On every other computer, nothing changes. **This is not a 32-bit version:** LordOS needs a 64-bit processor, and there isn't and won't be one for 32-bit processors or programs of its own for them.
 
-It was tried in virtual machines, not on a real one of these computers yet. If you have one, [the guide for owners](https://github.com/lordbasex/LordOS/blob/main/docs/ISO.md) says how to try it from a USB stick and what to tell us.
+It was tried in virtual machines, not on a real one of these computers yet. There, with more than 2 GB of memory, many starts stopped with a kernel error that isn't solved yet. If you have one, [the guide for owners](https://github.com/lordbasex/LordOS/blob/main/docs/ISO.md) says how to try it from a USB stick and what to tell us.
 
 ## MacBook Pros with a Touch Bar (in development)
 

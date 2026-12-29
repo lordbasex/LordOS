@@ -117,6 +117,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **The ISO starts on 64-bit computers with a 32-bit EFI** (docs/ISO.md, "64-bit computers with a 32-bit EFI"): iMac5,1, 5,2 and 6,1,
   MacBook2,1, MacBookPro2,1 and 2,2, MacPro1,1 and 2,1, Macmini2,1, MacBookAir1,1, Xserve1,1, and some PCs and tablets. Tested in virtual
   machines, **not on a real one of these computers**: the document has a guide for their owners, with what to send us.
+  - **Open problem:** in a virtual machine with a 32-bit UEFI and more than 2 GB of memory, many starts stop with a kernel panic (31 of 77 with 3 GB; 0 of
+    40 with 2 GB; 0 of 37 with a 64-bit UEFI). It is in Debian's kernel, 6.12 and 7.3, when it first calls the firmware, and it isn't solved.
   - **It is not 32-bit support.** The processor has to be 64-bit, and the system is the same 64-bit one. LordOS has no version for 32-bit
     processors and no 32-bit programs of its own. What is new on the ISO is GRUB's 32-bit loader from Debian, which those computers'
     firmware needs to start the 64-bit kernel.

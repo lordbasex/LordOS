@@ -34,7 +34,7 @@ Alguns computadores têm um processador de 64 bits e um EFI de 32 bits, o firmwa
 
 Na próxima versão, a ISO também traz o carregador de 32 bits do GRUB, que inicia o mesmo LordOS de 64 bits, e o instalador coloca esse carregador nesses computadores e o mantém atualizado. Se você instalar ao lado de outro sistema que já tem os arquivos de inicialização onde esse firmware procura, o instalador não mexe neles e avisa antes que o LordOS talvez não inicie sozinho. Em todos os outros nada muda. **Não é uma versão de 32 bits:** o LordOS precisa de um processador de 64 bits, e não há nem haverá uma para processadores de 32 bits, nem programas próprios de 32 bits.
 
-Foi testado em máquinas virtuais, ainda não num desses computadores de verdade. Se você tem um, [o guia para donos](https://github.com/lordbasex/LordOS/blob/main/docs/ISO.md) (em inglês) diz como testar a partir de um pendrive e o que nos contar.
+Foi testado em máquinas virtuais, ainda não num desses computadores de verdade. Ali, com mais de 2 GB de memória, muitas inicializações pararam com um erro do kernel que ainda não está resolvido. Se você tem um, [o guia para donos](https://github.com/lordbasex/LordOS/blob/main/docs/ISO.md) (em inglês) diz como testar a partir de um pendrive e o que nos contar.
 
 ## MacBook Pro com Touch Bar (em desenvolvimento)
 

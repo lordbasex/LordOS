@@ -664,7 +664,8 @@ passes as always. That machine had no `mkfs` or system image, so none of those i
 
 ### 64-bit computers with a 32-bit EFI
 
-In development, not in a release yet. **Tested in virtual machines only, not on a real one of these computers.**
+In development, not in a release yet. **Tested in virtual machines only, not on a real one of these computers. With more than 2 GB of memory, many
+starts stopped there with a kernel panic, and that isn't solved** (below, "Starts that stop").
 
 **This is not support for 32-bit computers.** LordOS needs a 64-bit processor and has no 32-bit version, and none of its own programs is
 32-bit. Some computers have a 64-bit processor whose firmware (EFI) is 32-bit, and that firmware starts only a 32-bit loader. The ISO
@@ -757,6 +758,32 @@ where a missing instruction really fails. With KVM it wouldn't: the real process
 invalid instruction; so did the start of 31 of LordOS's programs, WebKit's JavaScript engine and ggml's choice of library. For `lord-studio` and `lord-upscale` the proof
 is their code: their own tests were too slow to finish under emulation.
 
+#### Starts that stop
+
+**Open problem, found on 29 December 2026.** In the virtual machine with a 32-bit UEFI, Debian's kernel often stops within its first second, with a
+black screen: "kernel tried to execute NX-protected page", then a panic. It happens when the kernel first calls the firmware (`SetVirtualAddressMap`):
+the page the firmware returns to isn't executable. Turning the computer off and on may be enough, because the kernel draws its place in memory at each start. An
+installed system has the same problem, as it is the same kernel.
+
+A small disc with only GRUB and the kernel, started again and again (QEMU with KVM, 2 CPUs):
+
+| Kernel, memory, processor | Firmware | Stopped |
+|---|---|---|
+| 6.12, 2 GB, Core 2 Duo | 32-bit | 0 of 40 |
+| 6.12, 2.5 GB, Core 2 Duo | 32-bit | 2 of 21 |
+| 6.12, 3 GB, Core 2 Duo | 32-bit | 31 of 77 |
+| 6.12, 4 GB, Core 2 Duo | 32-bit | 17 of 39 |
+| 6.12, 8 GB, Core 2 Duo | 32-bit | 10 of 17 |
+| 6.12, 3 GB, Nehalem | 32-bit | 17 of 39 |
+| 7.3 from backports, 4 GB, Core 2 Duo | 32-bit | 6 of 9 |
+| 6.12, 3 GB, Core 2 Duo, with `efi=noruntime` | 32-bit | 0 of 37 |
+| 6.12, 3 GB, Core 2 Duo, with `nokaslr` | 32-bit | 0 of 36 |
+| 6.12, 3 GB, Core 2 Duo | 64-bit | 0 of 37 |
+
+0 of 40 doesn't show that 2 GB is safe, only that it is rarer there. We don't know the cause inside the kernel, nor whether the firmware of a real Mac brings it out.
+Neither option is on the ISO: `efi=noruntime` leaves the system without the firmware's variables, so the installer can't add a boot entry and only `EFI/BOOT`
+starts it; `nokaslr` turns off a protection of the kernel, and why it helps isn't known.
+
 #### For owners: trying it
 
 Nobody in the project has one of these computers. If you do, this is what helps. **Back up first**; trying the live system writes nothing to your disk.
@@ -766,7 +793,8 @@ Nobody in the project has one of these computers. If you do, this is what helps.
    use a tool that copies the files instead of the image.
 2. **Start from it.** Turn the Mac on holding **Option (Alt)** and choose the orange disk, "EFI Boot". The menu of LordOS appears.
    If two icons appear for the stick, try both, and tell us which one works: one of them may be the loader for 64-bit Macs.
-3. **If the screen stays black or freezes** after the menu, start again, press `e` on the first entry, add `nomodeset` at the end of the line that begins with
+3. **If the screen stays black or freezes** after the menu, start again once or twice: some starts stop by chance ("Starts that stop", above). If it goes on, press
+   `e` on the first entry, add `efi=noruntime` at the end of the line that begins with `linux`, and press F10, and tell us if that changed it. If not, start again, press `e` on the first entry, add `nomodeset` at the end of the line that begins with
    `linux`, and press F10. LordOS's desktop doesn't start that way, because it needs the graphics driver, but the text it leaves says what failed: photograph it.
 4. **Look before installing:** picture, keyboard, trackpad, Wi-Fi, sound. Install only on a disk you can lose, and only when started from the stick.
    **After installing**, if the Mac doesn't start LordOS by itself, hold Option at power-on and choose its disk. Tell us which of the two happened.
@@ -807,7 +835,8 @@ Sources, read on 2026-12-28 and 2026-12-29:
 
 #### Tests
 
-On 29 December 2026, in QEMU with 2 CPUs and 2 GB, an emulated Core 2 Duo and Debian's `ovmf-ia32`. The ISO was made from 0.8.10.3-beta's system with
+On 29 December 2026, in QEMU with 2 CPUs and 2 GB, a Core 2 Duo processor model and Debian's `ovmf-ia32`. Each start in this table was tried once or a few times, and
+**with 2 GB only**: with more memory many stop (above, "Starts that stop"). The ISO was made from 0.8.10.3-beta's system with
 the new installer and loaders in it, not with a whole `build.sh`, which is still to be done.
 
 | | 32-bit UEFI | 64-bit UEFI | BIOS |
