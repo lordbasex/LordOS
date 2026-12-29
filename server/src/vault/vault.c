@@ -285,6 +285,7 @@ int vault_load_lvault(Vault *v, int fd, int type, const VFactors *f, char *err, 
 }
 
 int vault_save(Vault *v) {
+    v->took = 0;
     if (!v->unlocked) return VF_EIO;
     if (v->k) return kd_save(v);
     size_t plen;
@@ -453,6 +454,23 @@ static const char *fido_code(int e) {
     return s ? s : "fido";
 }
 
+/* The ways in, as they were: a change that couldn't be saved is undone, or the next save would write it after the person was told that it failed. But not when the
+ * save found the file changed by another program and took it: its ways are the ones there are, and one of them may have been taken off there. An .lvault's
+ * only: a .kdbx is changed in a copy of its own (vkdbx.c change_keys). Nothing in them is more than what the file says to anyone */
+typedef struct { VSlot s[VF_MAX_SLOTS]; int n; } Ways;
+static void ways_now(const Vault *v, Ways *w) { memcpy(w->s, v->h.slots, sizeof w->s); w->n = v->h.nslots; }
+static int ways_save(Vault *v, const Ways *before) {
+    int r = vault_save(v);
+    if (r != VF_OK && !v->took) { memcpy(v->h.slots, before->s, sizeof before->s); v->h.nslots = before->n; }
+    return r;
+}
+static void ways_drop(Vault *v, int type) {
+    for (int i = v->h.nslots - 1; i >= 0; i--) if (v->h.slots[i].type == type) {
+        memmove(v->h.slots + i, v->h.slots + i + 1, sizeof(VSlot) * (size_t)(v->h.nslots - i - 1));
+        v->h.nslots--;
+    }
+}
+
 /* the thread finished: complete the request in the loop */
 static void fido_done(void) {
     fj.busy = 0;
@@ -495,7 +513,7 @@ static void fido_done(void) {
             if (!v->unlocked || v->h.nslots >= VF_MAX_SLOTS) { reply_err(c, fj.id, "locked"); goto out; }
             VSlot ns = s;
             int r = vf_make_slot(&v->h, &ns, VS_FIDO2, &f, v->vk, &fj.kdf, fj.label);
-            if (r == VF_OK) { v->h.slots[v->h.nslots++] = ns; r = vault_save(v); }
+            if (r == VF_OK) { Ways was; ways_now(v, &was); v->h.slots[v->h.nslots++] = ns; r = ways_save(v, &was); }
             if (r != VF_OK) reply_err(c, fj.id, vf_strerror(r)); else reply_ok(c, fj.id);
         }
     }
@@ -1521,14 +1539,19 @@ static void op_slot(Chan *c, uint32_t id, Vault *v, const char *op, const Vj *j,
         int others = 0;
         for (int i = 0; i < v->h.nslots; i++) if (i != si && v->h.slots[i].type != VS_RECOVERY) others++;
         if (!others) { reply_err(c, id, "last-slot"); return; }
+        Ways was;
+        ways_now(v, &was);
         memmove(v->h.slots + si, v->h.slots + si + 1, sizeof(VSlot) * (size_t)(v->h.nslots - si - 1));
         v->h.nslots--;
-        int r = vault_save(v);
+        int r = ways_save(v, &was);
         if (r != VF_OK) reply_err(c, id, vf_strerror(r)); else reply_ok(c, id);
         return;
     }
     if (v->k && !strcmp(op, "recovery-new")) { kd_slot(c, id, v, op, 0, NULL, NULL, NULL, NULL, NULL); return; }
     if (!strcmp(op, "recovery-new")) {
+        int others = 0;
+        for (int i = 0; i < v->h.nslots; i++) others += v->h.slots[i].type != VS_RECOVERY;
+        if (others >= VF_MAX_SLOTS) { reply_err(c, id, "too-many"); return; }      /* full, and today's doesn't leave its place: there is none */
         char rec[48];
         if (vf_recovery_new(rec)) { reply_err(c, id, "random"); return; }           /* before today's is taken out */
         VFactors rf = { .recovery = rec };
@@ -1537,12 +1560,11 @@ static void op_slot(Chan *c, uint32_t id, Vault *v, const char *op, const Vj *j,
         VKdf none = { 0, 0, 0 };
         int r = vf_make_slot(&v->h, &s, VS_RECOVERY, &rf, v->vk, &none, "");
         if (r == VF_OK) {                           /* the new one is made: today's goes */
-            for (int i = v->h.nslots - 1; i >= 0; i--) if (v->h.slots[i].type == VS_RECOVERY) {
-                memmove(v->h.slots + i, v->h.slots + i + 1, sizeof(VSlot) * (size_t)(v->h.nslots - i - 1));
-                v->h.nslots--;
-            }
+            Ways was;
+            ways_now(v, &was);
+            ways_drop(v, VS_RECOVERY);
             v->h.slots[v->h.nslots++] = s;
-            r = vault_save(v);
+            r = ways_save(v, &was);
         }
         if (r != VF_OK) { sm_wipe(rec, sizeof rec); reply_err(c, id, vf_strerror(r)); return; }
         VjB b; vb_init(&b); vb_open(&b, '{'); vb_kb(&b, "ok", 1); vb_ks(&b, "recovery", rec); vb_close(&b, '}');
@@ -1604,20 +1626,15 @@ static void op_slot(Chan *c, uint32_t id, Vault *v, const char *op, const Vj *j,
     int r = vf_make_slot(&v->h, &s, type, &f, v->vk, &kdf, label);
     factors_free(&F);
     if (r != VF_OK) { reply_err(c, id, r == VF_ENOSLOT ? "missing-factor" : vf_strerror(r)); return; }
+    Ways was;
+    ways_now(v, &was);
     if (!strcmp(op, "password-change") || vj_getb(j, 0, "replaceSame", 0)) {
-        for (int i = v->h.nslots - 1; i >= 0; i--) if (v->h.slots[i].type == type) {
-            memmove(v->h.slots + i, v->h.slots + i + 1, sizeof(VSlot) * (size_t)(v->h.nslots - i - 1));
-            v->h.nslots--;
-        }
+        ways_drop(v, type);
     }
     /* "password + key file" replaces the password alone (otherwise the second factor is useless) */
-    if (type == VS_PASSKEY && vj_getb(j, 0, "dropPassword", 1))
-        for (int i = v->h.nslots - 1; i >= 0; i--) if (v->h.slots[i].type == VS_PASSWORD) {
-            memmove(v->h.slots + i, v->h.slots + i + 1, sizeof(VSlot) * (size_t)(v->h.nslots - i - 1));
-            v->h.nslots--;
-        }
+    if (type == VS_PASSKEY && vj_getb(j, 0, "dropPassword", 1)) ways_drop(v, VS_PASSWORD);
     v->h.slots[v->h.nslots++] = s;
-    r = vault_save(v);
+    r = ways_save(v, &was);
     if (r != VF_OK) reply_err(c, id, vf_strerror(r)); else reply_ok(c, id);
 }
 

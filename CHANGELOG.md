@@ -36,6 +36,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Passwords: a change of how a vault opens that can't be saved is undone.** With the disk full or read only, a new recovery key, a new password or a way added or taken off was told as
+  failed and stayed in memory, so a later save could write it. It is now put back as it was. And a vault with every place taken says so when there is none for a recovery key.
 - **Passwords: a key is never made without random bytes.** If the system couldn't give any, a recovery key, a generated password, a key file or a vault would have been made with
   what was in memory at that moment. Linux gives them from the first seconds of starting up, so nobody is known to have met this. Now nothing is made, nothing is written, and it is said; a new
   recovery key takes the place of today's only once it exists.

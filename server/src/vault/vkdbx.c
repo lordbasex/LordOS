@@ -1811,6 +1811,7 @@ int vp_lvault_save(Vault *v, const uint8_t *plain, size_t plen, const VAttOut *o
                 v->m = m;
                 vf_header_free(&v->h);
                 v->h = th;
+                v->took = 1;
                 close(v->fd);
                 v->fd = theirs;
                 theirs = -1;
