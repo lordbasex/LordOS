@@ -3,7 +3,7 @@
 **Status: stage 1 (section 16: several jobs, several disks, whole or in part, each with its schedule) is built and in development for
 0.8.10.6; it is in no release, and 16.7 says what is left before it is. Stages 3 and 3b (encrypted backups that open with a password, a security key, both or a
 recovery key), restoring on another computer (5) and the command's new words are built too, for the same version: [BACKUP-KEYS.md](BACKUP-KEYS.md) says exactly what,
-and what differs from this design. The cloud (J3, stage 4) is a design, not approved.** Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
+and what differs from this design. The cloud (J3, stage 4) is approved, on 2026-12-29, for the version after 0.8.10.6, and nothing of it is built.** Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
 
 Backups copies the home folder to one place. What was asked: several jobs, each with its own source (the home, or one or more folders and
 files, also outside it); one or more destinations for each, a disk or an account of Settings → Cloud, each with everything or only some of
@@ -423,7 +423,7 @@ Issue [#316](https://github.com/lordbasex/LordOS/issues/316) is a proposal by a 
 ## 13. Approvals this needs
 
 **J1, J2, J4, J5, J6, J7 and J9 were approved by the maintainer on 2026-12-28,** with the limits written in `AGENTS.md`; section 17 has the first ones
-exactly. **J3 (the cloud) waits.**
+exactly. **J3 (the cloud) was approved on 2026-12-29 for the version after 0.8.10.6; it isn't built.**
 
 **The first part of stage 1 (section 16) needs none of these.**
 
