@@ -673,7 +673,7 @@ static JSValue f_admin_request(JSContext *c, JSValueConst this_val, int argc, JS
      * for a change of Hands' grant the person asked for, and JS never learns more than the prompt shows (js_hands.c).
      * android-app-install / android-app-remove neither: only the Store's own jobs send them (js_androidstore.c), after the
      * APK was checked against the signed index during a real person's click (admin.h admin_js_refused) */
-    int id = a && arg && admin_known(a) && !admin_js_refused(a) ? admin_send(a, arg, len) : -1;
+    int id = a && arg && admin_known(a) && !admin_js_refused(a) && !admin_js_refused_arg(a, arg) ? admin_send(a, arg, len) : -1;
     if (a) JS_FreeCString(c, a);
     if (arg) JS_FreeCString(c, arg);
     return JS_NewInt32(c, id > 0 ? id : 0);

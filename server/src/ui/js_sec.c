@@ -17,10 +17,12 @@
 #include "../lpk.h"
 #include "../sec/broker.h"
 #include "../sec/codesig.h"
+#include "../hw/hw.h"
 #include "../wl/wl.h"
 #include "../wl/kbinhibit.h"
 #include "../wl/drmlease.h"
 
+#include <stdio.h>
 #include <string.h>
 
 /* ---- lord.perms ---- */
@@ -33,7 +35,8 @@ static JSValue f_perm_get(JSContext *c, JSValueConst t, int argc, JSValueConst *
     const char *app = JS_ToCString(c, argv[0]), *pn = JS_ToCString(c, argv[1]);
     int p = app && pn ? perm_from_name(pn) : -1;
     /* the desktop's own context: a built-in app's default is part of its state (Screenshots' screen, perms.h) */
-    JSValue r = JS_NewString(c, p < 0 ? "ask" : state_name(perm_get_builtin(app, (Perm)p)));
+    if (p == PERM_SCREEN_WHOLE) castperm_ready();       /* Privacy is open: the packages' lists, for when it is turned on */
+    JSValue r = JS_NewString(c, p < 0 ? "ask" : p == PERM_SCREEN_WHOLE ? (castperm_whole_saved(app) ? "allow" : "ask") : state_name(perm_get_builtin(app, (Perm)p)));
     if (app) JS_FreeCString(c, app);
     if (pn) JS_FreeCString(c, pn);
     return r;
@@ -361,7 +364,15 @@ static const JSCFunctionListEntry code_funcs[] = {
     JS_CFUNC_DEF("takeRefused", 0, f_code_take),
 };
 
+/* root answered about "the whole screen without asking" (castperm.h): Privacy's row reads it again, or says it wasn't kept */
+static void whole_said(const char *who, int ok) {
+    char j[200];
+    snprintf(j, sizeof j, "{\"id\":\"%s\",\"ok\":%s}", who, ok ? "true" : "false");       /* castperm_name_ok's characters */
+    hw_emit("perm-whole", j);
+}
+
 void js_sec_register(JSContext *c, JSValue lord) {
+    castperm_on_whole(whole_said);
     JSValue code = JS_NewObject(c);
     JS_SetPropertyFunctionList(c, code, code_funcs, sizeof code_funcs / sizeof code_funcs[0]);
     JS_SetPropertyStr(c, lord, "code", code);

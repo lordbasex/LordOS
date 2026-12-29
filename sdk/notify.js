@@ -2,8 +2,8 @@
 //
 //   const id = notify({ app: 'backup', title: 'Backup done', body: '1234 files',
 //                       actions: [{ id: 'open', label: 'Open', run: () => wm.open('backup') }],
-//                       sound: true, sticky: false, timeout: 6000, whole: false, hold: false })      whole: the banner shows a long body from the start
-//                       hold: others never take its place, on screen or in the centre; updateNotification(id, { hold: false }) ends that
+//                       sound: true, sticky: false, timeout: 6000, whole: false, hold: '' })      whole: the banner shows a long body from the start
+//                       hold: the id of the program it is about: others never take its place, on screen or in the centre
 //   dismissNotification(id)
 //   updateNotification(id, { title, body, actions, defaultAction, progress, sticky }, { reshow })   a running job's notification
 //   useNotifications() → the banners on screen; notifyHistory (store) → this session's notifications
@@ -88,12 +88,13 @@ function fwNotifyBlocked(app) {
   } catch (e) { return false; }
 }
 
-// The newest n, and every one that holds its place, first: a program that gives many can't push those out.
-const kept = (l, n) => { const held = l.filter((x) => x.hold), rest = l.filter((x) => !x.hold); return [...held, ...rest.slice(0, Math.max(0, n - held.length))]; };
-const keptInOrder = (l, n) => { const k = new Set(kept(l, n)); return l.filter((x) => k.has(x)); };
+// hold: whose it is (a program's id). In the centre all of those stay. On screen the newest one of each does, first; and one
+// place at least is the others', so that none of them ever hides a battery about to end.
+const keptShown = (l, n) => { const held = l.filter((x, i) => x.hold && l.findIndex((y) => y.hold === x.hold) === i), rest = l.filter((x) => !x.hold); return [...held, ...rest.slice(0, Math.max(1, n - held.length))]; };
+const keptInOrder = (l, n) => { let free = Math.max(1, n - l.filter((x) => x.hold).length); return l.filter((x) => x.hold || free-- > 0); };
 const progressOf = (p) => (typeof p === 'number' && Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : null);
 
-export function notify({ app = '', title = '', body = '', actions = [], defaultAction = null, sound: withSound = true, sticky = false, timeout = 6000, onClose, label = '', icon = null, progress = null, whole = false, hold = false } = {}) {
+export function notify({ app = '', title = '', body = '', actions = [], defaultAction = null, sound: withSound = true, sticky = false, timeout = 6000, onClose, label = '', icon = null, progress = null, whole = false, hold = '' } = {}) {
   app = String(app);
   const ap = appNotifyPrefs(app);
   remember(app);
@@ -101,11 +102,11 @@ export function notify({ app = '', title = '', body = '', actions = [], defaultA
   const id = seq++;
   const n = { id, app, label: String(label), Icon: typeof icon === 'function' ? icon : null, title: String(title), body: String(body), actions: Array.isArray(actions) ? actions.slice(0, 3) : [],
     defaultAction: defaultAction && typeof defaultAction.run === 'function' ? defaultAction : null,
-    sticky: !!sticky || ap.style === 'alert', time: Date.now(), onClose, progress: progressOf(progress), timeout, whole: !!whole, hold: !!hold };
+    sticky: !!sticky || ap.style === 'alert', time: Date.now(), onClose, progress: progressOf(progress), timeout, whole: !!whole, hold: String(hold || '') };
   notifyHistory.set((l) => keptInOrder([{ id, app: n.app, label: n.label, Icon: n.Icon, title: n.title, body: n.body, time: n.time, actions: n.actions, defaultAction: n.defaultAction, progress: n.progress, hold: n.hold }, ...l], HISTORY));
   // Do Not Disturb or "no banner": kept in the history only, without a sound
   if (dndActive() || ap.style === 'none') return id;
-  notifications.set((l) => kept([n, ...l], MAX_SHOWN));
+  notifications.set((l) => keptShown([n, ...l], MAX_SHOWN));
   const tone = toneOf(ap.sound);
   if (withSound && tone) sound.play(tone);
   // its time is up: the banner goes, the notification stays in the centre with its buttons ('expired', not 'closed')
@@ -126,7 +127,7 @@ export function updateNotification(id, patch = {}, { reshow = false } = {}) {
     if ('actions' in patch) o.actions = Array.isArray(patch.actions) ? patch.actions.slice(0, 3) : [];
     if ('defaultAction' in patch) o.defaultAction = patch.defaultAction && typeof patch.defaultAction.run === 'function' ? patch.defaultAction : null;
     if ('progress' in patch) o.progress = progressOf(patch.progress);
-    if ('hold' in patch) o.hold = !!patch.hold;
+    if ('hold' in patch) o.hold = String(patch.hold || '');
     return o;
   };
   const inHistory = notifyHistory.get().find((x) => x.id === id);
@@ -141,7 +142,7 @@ export function updateNotification(id, patch = {}, { reshow = false } = {}) {
     const ap = appNotifyPrefs(inHistory.app);
     if (dndActive() || ap.style === 'none') return false;
     shown = { ...fix(inHistory), sticky: !!patch.sticky || ap.style === 'alert', time: Date.now(), timeout: 6000 };
-    notifications.set((l) => kept([shown, ...l], MAX_SHOWN));
+    notifications.set((l) => keptShown([shown, ...l], MAX_SHOWN));
   } else return false;
   clearTimeout(timers.get(id));
   timers.delete(id);

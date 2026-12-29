@@ -3086,9 +3086,12 @@ void portal_tick(void) {
     }
     shot_next();
 }
+static double line_timeout(void);
 double portal_timeout(void) {
-    if (sweeping) return LISTS_LOOK_MS;
-    if (!up) return -1;
+    double sw = sweeping == 1 ? LISTS_LOOK_MS : sweeping ? 1000 : -1, t = up ? line_timeout() : -1;
+    return sw < 0 ? t : t < 0 || sw < t ? sw : t;
+}
+static double line_timeout(void) {
     int line = nshot_line > 0 || shot_waits();
     if (no_wait || (shot_waits() && shot.wait)) return LISTS_LOOK_MS;
     for (int i = 0; i < CSM_MAX; i++) if (in_line(i)) { if (cast_app[i].wait) return LISTS_LOOK_MS; line = 1; }

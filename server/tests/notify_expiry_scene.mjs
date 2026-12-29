@@ -80,4 +80,14 @@ await wait(4000);
 check('without asking: over in an instant, still said 4 s later', on().includes(second) && on().includes(first));
 await wait(1500);
 check('without asking: and gone after 5, the other goes on', !on().includes(second) && on().includes(first) && notifyHistory.get().some((n) => n.id === second));
+// however many programs share, and however often: one banner for each, and a place for what isn't theirs
+castEvent('portal-casts', [33, 34, 35, 36, 37, 38, 39].map((id) => ({ id, who: `desktop:p${id}` })));
+for (const id of [35, 36, 37, 38]) __lordHw('portal-cast-whole', { id, who: `desktop:p${id}` });
+__lordHw('portal-cast-whole', { id: 39, who: 'desktop:p38' });
+const battery = notify({ app: 'settings', title: 'Battery', sound: false, sticky: true });
+const held = notifications.get().filter((n) => n.hold);
+check('without asking: with five programs sharing, a battery about to end is on screen', on().includes(battery) && on().length === held.length + 1, on().join());
+check('without asking: one banner for each program', new Set(held.map((n) => n.hold)).size === held.length && held.length === 5, held.map((n) => n.hold).join());
+__lordHw('portal-cast-whole', { id: 40, who: 'desktop:p40' });
+check('without asking: and one more doesn\'t take it away', on().includes(battery));
 process.exit(0);

@@ -48,7 +48,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Settings → Privacy, Screen Recording,** lists those programs: Choose each time, Without asking, or Don't allow.
   - **Without asking is yours to turn on.** It is off, the question never offers it, and Privacy says what it gives away before you allow it: "Google Chrome can see your whole screen without asking you." The program then sees the whole
     screen with no list, and a notice says so each time, with Stop sharing. It works with one monitor; with more, for a window, with someone connected from another computer or with an AI agent connected the list comes as always. Other programs' notifications can't push that notice out. It is for the program you allowed: it ends when you uninstall it, and another one with the same name doesn't have it.
-    **Its limit:** LordOS keeps it in a file of your home folder, so a program of yours that you haven't restricted could turn it on by writing that file.
+    Root keeps it, outside your home folder, so no program of yours can turn it on by writing a file.
   - **Which program it is, for sure.** LordOS keeps a handle of the very process it started from the Dock, the launcher or a link, and compares it with the one the session bus names. Chrome was
     "an unknown program" until now because it leaves the place LordOS knew it by. One started from a terminal, one with an entry in the home folder and one that is a script (Python apps, Steam)
     are still unknown: each request shows the chooser with its warning, and no permission is kept for them. A Flatpak app is known by its sandbox.

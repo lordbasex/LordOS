@@ -4,6 +4,8 @@
 #include "perms.h"
 #include "../apps.h"
 #include "../pkg/status.h"
+#include "../admin.h"
+#include "../remote/sharegrant.h"
 
 #include <ctype.h>
 #include <limits.h>
@@ -13,6 +15,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+#include <time.h>
 #include <unistd.h>
 
 int castperm_name_ok(const char *who) {
@@ -54,7 +57,7 @@ int castperm_get(const char *who) {
 /* What is installed under that name now: 1 and "deb:<package>" or "flatpak:<installation>/<arch>/<branch>@<origin>" in out,
  * 0 nothing (or nothing that says where it came from), -1 the packages' lists aren't in hand. */
 static int installed(const char *who, char *out, size_t n) {
-    char file[PATH_MAX], pkg[128], ref[PERM_OF_MAX - 16];
+    char file[PATH_MAX], pkg[128], ref[SG_EXE_MAX - 16];
     int w;
     if (!strncmp(who, "flatpak:", 8)) {
         if (apps_flatpak_ref(who + 8, ref, sizeof ref)) return 0;
@@ -68,43 +71,145 @@ static int installed(const char *who, char *out, size_t n) {
     return w > 0 && (size_t)w < n;
 }
 
+/* What was installed when the person turned it on, from root's file; NULL: it isn't on there. */
+static const SgStore *whole_store(void) {
+    static SgStore s;
+    char path[96];
+    sg_path(getuid(), path, sizeof path);
+    sg_load(path, &s);
+    return &s;
+}
+static const char *whole_tie(const char *who) {
+    const SgStore *s = whole_store();
+    for (int i = 0; i < s->n; i++) if (s->e[i].perm == SG_WHOLE && s->e[i].state == SG_ALLOW && !strcmp(s->e[i].id, who)) return s->e[i].exe;
+    return NULL;
+}
+/* Turned off, whatever the file says until root has written it (or this session ends); with no room for one more, all are. */
+#define OFF_MAX 64
+static char whole_off[OFF_MAX][128];
+static int noff, off_all;
+static int off_find(const char *who) { for (int i = 0; i < noff; i++) if (!strcmp(whole_off[i], who)) return i; return -1; }
+static int is_off(const char *who) { return off_all || off_find(who) >= 0; }
+/* What root was asked and hasn't answered yet, in order. */
+#define ASKED_MAX 16
+static struct { int id, on; char who[128]; } asked[ASKED_MAX];
+static int nasked;
+static int asked_find(const char *who) { for (int i = 0; i < nasked; i++) if (!strcmp(asked[i].who, who)) return i; return -1; }
+static void (*whole_fn)(const char *who, int ok);
+void castperm_on_whole(void (*fn)(const char *who, int ok)) { whole_fn = fn; }
+
+static int whole_ask(const char *who, int on, const char *tie) {
+    char arg[SG_ID_MAX + SG_EXE_MAX + 32];
+    int n = snprintf(arg, sizeof arg, "%s screen-whole %s%s%s", who, on ? "allow" : "ask", tie ? " " : "", tie ? tie : "");
+    int id = nasked < ASKED_MAX && n > 0 && (size_t)n < sizeof arg ? admin_send("share-grant", arg, (size_t)n) : -1;
+    if (id <= 0) return -1;
+    asked[nasked].id = id;
+    asked[nasked].on = on;
+    snprintf(asked[nasked++].who, sizeof asked[0].who, "%s", who);
+    return 0;
+}
+int castperm_admin_reply(int id, const char *kind) {
+    int i = 0;
+    while (i < nasked && asked[i].id != id) i++;
+    if (id <= 0 || i == nasked) return 0;
+    int ok = !strcmp(kind, "OK");
+    if (!ok && strcmp(kind, "ERR")) return 1;
+    char who[128];
+    memcpy(who, asked[i].who, sizeof who);
+    memmove(&asked[i], &asked[i + 1], sizeof asked[0] * (size_t)(--nasked - i));
+    int o = off_find(who);
+    if (ok && asked_find(who) < 0 && o >= 0) memmove(whole_off[o], whole_off[o + 1], sizeof whole_off[0] * (size_t)(--noff - o));      /* the file says it now */
+    if (whole_fn) whole_fn(who, ok);
+    return 1;
+}
+
+/* Turned on while the packages' lists weren't in hand (the session just began, a package changed): castperm_sweep does it once
+ * they are, or says it couldn't after WANT_MS. */
+#define WANT_MAX 8
+#define WANT_MS 15000
+static struct { char who[128]; long long until; } want[WANT_MAX];
+static int nwant;
+static long long now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000LL + t.tv_nsec / 1000000; }
+static void want_drop(const char *who) {
+    for (int i = nwant; i-- > 0;) if (!strcmp(want[i].who, who)) memmove(&want[i], &want[i + 1], sizeof want[0] * (size_t)(--nwant - i));
+}
+static int whole_wants(void) {
+    static long long next;
+    if (!nwant) return 0;
+    long long now = now_ms(), last = 0;
+    for (int i = 0; i < nwant; i++) if (want[i].until > last) last = want[i].until;
+    int first = last - now > WANT_MS - 1000;                                  /* a reading takes less; after that dpkg is at work */
+    if (!first && now < next) return 2;
+    int ready = castperm_ready();
+    next = now + 1000;
+    for (int i = 0; i < nwant;) {
+        if (!ready && now_ms() < want[i].until) { i++; continue; }
+        char who[128];
+        memcpy(who, want[i].who, sizeof who);
+        want_drop(who);
+        if ((!ready || castperm_whole_set(who, 1)) && whole_fn) whole_fn(who, 0);
+        if (i < nwant && !strcmp(want[nwant - 1].who, who)) break;          /* they changed just now: it waits again */
+    }
+    return !nwant ? 0 : first ? 1 : 2;
+}
+
+int castperm_whole_saved(const char *who) {
+    return castperm_get(who) == CASTPERM_ALLOW && castperm_name_ok(who) && held_find(who) < 0 && !is_off(who) && whole_tie(who);
+}
 int castperm_whole(const char *who) {
-    char now[PERM_OF_MAX];
-    return castperm_get(who) == CASTPERM_ALLOW && castperm_name_ok(who) && held_find(who) < 0 && perm_get(who, PERM_SCREEN_WHOLE) == PERM_ALLOW &&
-           installed(who, now, sizeof now) == 1 && !strcmp(now, perm_of(who, PERM_SCREEN_WHOLE));
+    char now[SG_EXE_MAX];
+    const char *was = castperm_whole_saved(who) ? whole_tie(who) : NULL;
+    return was && installed(who, now, sizeof now) == 1 && !strcmp(now, was);
 }
 int castperm_whole_set(const char *who, int on) {
     if (!castperm_name_ok(who)) return -1;
-    if (!on) return perm_get(who, PERM_SCREEN_WHOLE) == PERM_ASK ? 0 : perm_set(who, PERM_SCREEN_WHOLE, PERM_ASK);
+    want_drop(who);
+    if (!on) {
+        if (!whole_tie(who) && asked_find(who) < 0) return 0;
+        if (off_find(who) < 0) { if (noff < OFF_MAX) snprintf(whole_off[noff++], sizeof whole_off[0], "%s", who); else off_all = 1; }
+        return whole_ask(who, 0, NULL);
+    }
     if (castperm_get(who) != CASTPERM_ALLOW || held_find(who) >= 0) return -1;
-    char now[PERM_OF_MAX];
-    if (installed(who, now, sizeof now) != 1) return -1;
-    if (!perm_set_of(who, PERM_SCREEN_WHOLE, PERM_ALLOW, now)) return 0;
-    perm_set(who, PERM_SCREEN_WHOLE, PERM_ASK);
-    return -1;
+    char now[SG_EXE_MAX];
+    int is = installed(who, now, sizeof now);
+    if (is < 0 && nwant < WANT_MAX) {
+        castperm_ready();
+        snprintf(want[nwant].who, sizeof want[0].who, "%s", who);
+        want[nwant++].until = now_ms() + WANT_MS;
+        return 0;
+    }
+    if (is != 1) return -1;
+    return whole_ask(who, 1, !strncmp(who, "flatpak:", 8) ? now : NULL);        /* a Debian package's, root finds by itself */
 }
 
 static int swept_once;
 static unsigned swept_at;
 int castperm_sweep(void) {
+    static long long next;
+    int wants = whole_wants();
     unsigned at = apps_changes();
-    if (swept_once && at == swept_at) return 0;
-    static PermEntry all[512];
-    int m = perm_list(all, 512), any = 0;
-    for (int i = 0; i < m; i++) any |= all[i].perm == PERM_SCREEN_WHOLE;
-    if (any && !castperm_ready()) return 1;
-    for (int i = 0; any && i < m; i++) {
-        char now[PERM_OF_MAX];
-        if (all[i].perm != PERM_SCREEN_WHOLE) continue;
-        int r = castperm_name_ok(all[i].app) ? installed(all[i].app, now, sizeof now) : 0;
-        if (r == 0 || (r == 1 && strcmp(now, perm_of(all[i].app, PERM_SCREEN_WHOLE)))) {
-            fprintf(stderr, "portal: %s isn't the program that could see the whole screen without asking: turned off\n", all[i].app);
-            perm_set(all[i].app, PERM_SCREEN_WHOLE, PERM_ASK);
+    if (swept_once && at == swept_at) return wants;
+    static SgStore all;                      /* asking changes what whole_store holds */
+    all = *whole_store();
+    int any = 0;
+    for (int i = 0; i < all.n; i++) any |= all.e[i].perm == SG_WHOLE;
+    if (any && now_ms() < next) return wants ? wants : 2;
+    if (any && !castperm_ready()) {         /* while dpkg works they are stale as soon as they are read: once a second */
+        next = now_ms() + 1000;
+        return wants ? wants : 2;
+    }
+    for (int i = 0; any && i < all.n; i++) {
+        char now[SG_EXE_MAX];
+        if (all.e[i].perm != SG_WHOLE || is_off(all.e[i].id)) continue;
+        int r = castperm_name_ok(all.e[i].id) ? installed(all.e[i].id, now, sizeof now) : 0;
+        if (r == 0 || (r == 1 && strcmp(now, all.e[i].exe))) {
+            fprintf(stderr, "portal: %s isn't the program that could see the whole screen without asking: turned off\n", all.e[i].id);
+            castperm_whole_set(all.e[i].id, 0);
         }
     }
     swept_once = 1;
     swept_at = at;
-    return 0;
+    return wants;
 }
 
 int castperm_set(const char *who, int state) {
