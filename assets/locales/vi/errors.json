@@ -1160,5 +1160,7 @@
   "fileshare.networkChanged": "Máy tính này hiện ở một mạng khác, không phải mạng đã hiển thị. Hãy xem tên mạng rồi thử lại.",
   "termconf.shared": "Tệp cấu hình của Terminal nằm trong thư mục mở cho máy tính khác (Cài đặt → Chia sẻ). Terminal đã quay lại dùng bản sao của chính nó, ở vị trí mặc định.",
   "install.appleEfiNotAcknowledged": "Touch Bar, camera và cảm biến ánh sáng của máy tính này khởi động nhờ các tệp trên phân vùng EFI của ổ đĩa của chính nó. Hãy quay lại bước Ổ đĩa, đọc cảnh báo và đánh dấu để tiếp tục. Chưa có gì bị thay đổi",
-  "install.efi32Missing": "Ảnh LordOS này không có trình khởi động mà máy tính này cần (EFI 32 bit), nên không thể cài ở đây. Chưa có gì bị thay đổi"
+  "install.efi32Missing": "Ảnh LordOS này không có trình khởi động mà máy tính này cần (EFI 32 bit), nên không thể cài ở đây. Chưa có gì bị thay đổi",
+  "install.efi32BootTaken": "Trên máy tính này, LordOS chỉ có thể khởi động từ EFI/BOOT trên phân vùng EFI, và ở đó đã có các tệp khởi động của hệ thống khác. LordOS không thay đổi chúng nên không thể cài bên cạnh hệ thống đó. Chưa có gì bị thay đổi. Có thể cài lên toàn bộ ổ đĩa, nhưng sẽ xóa mọi thứ trên đó",
+  "install.efi32CopyFailed": "Không thể sao chép các tệp khởi động của LordOS vào EFI/BOOT trên phân vùng EFI, nơi duy nhất mà máy tính này có thể khởi động LordOS, nên LordOS chưa được cài đặt. Hãy kiểm tra phân vùng EFI còn dung lượng trống rồi thử lại"
 }

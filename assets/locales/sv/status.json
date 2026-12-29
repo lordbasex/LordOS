@@ -222,7 +222,5 @@
   "users.shareLeftovers": "Något från mappdelningen som ett tidigare konto {name} lämnade kunde inte tas bort, så mappdelningen är av",
   "fileshare.onWifi": "Mappdelning är på: {name}",
   "fileshare.onWired": "Mappdelning är på: trådbundet nätverk",
-  "fileshare.onBoth": "Mappdelning är på: {name}, trådbundet nätverk",
-  "install.efi32BootTaken": "Datorn kanske inte startar LordOS av sig själv: EFI-partitionen har redan andra startfiler (EFI/BOOT), som LordOS inte ändrar, och en dator med den här sortens EFI kanske bara startar dem. Systemet som finns där fortsätter att starta. Att installera på hela skivan undviker detta, men raderar allt på den",
-  "install.efi32CopyFailed": "Datorn kanske inte startar LordOS av sig själv: dess startfiler kunde inte kopieras till EFI/BOOT på EFI-partitionen, den enda plats där en dator med den här sortens EFI kanske letar. Om LordOS inte startar, starta igen från det här USB-minnet eller den här skivan och gör om installationen"
+  "fileshare.onBoth": "Mappdelning är på: {name}, trådbundet nätverk"
 }

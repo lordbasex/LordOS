@@ -3,7 +3,7 @@
 // unreadable instead of vanishing silently, so the Disk step can say so instead of "No disk to install on was found".
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { diskCollector, validDisk, busyReason, dryCollector, dryMessage, noticeOf, DRY_OPS, DRY_LAYOUTS } from '../../apps/installer/diskmodel.js';
+import { diskCollector, validDisk, busyReason, dryCollector, dryMessage, DRY_OPS, DRY_LAYOUTS } from '../../apps/installer/diskmodel.js';
 
 const part = (i) => ({ name: `sda${i}`, fstype: 'ext4', label: '', size: 1e9, num: i, start: 2048, end: 4096, esp: false, fs: 'ext4' });
 const disk = (parts) => ({ name: 'sda', path: '/dev/sda', size: 256060514304, model: 'SanDisk', vendor: 'ATA', transport: 'sata',
@@ -123,23 +123,11 @@ assert.equal(validDisk({ ...disk([part(1)]), parts: [{ name: 'sda1' }] }), false
   assert.deepEqual([c.result().writes.length, c.result().unreadable], [1, 5]);
 }
 {
-  // a computer with a 32-bit EFI: what install-run says the person has to know, in every language; no write, and nothing
-  // unreadable, so Install stays available
-  const c = dryCollector();
-  c.add('write {"op":"nvram","entry":"LordOS"}');
-  c.add('install.efi32BootTaken');
-  c.add('install.efi32BootTaken');
-  c.add('install.grubMetaWarning package=grub-efi-ia32');
-  c.add('install.efi32BootTaken more');
-  const r = c.result();
-  assert.deepEqual([r.writes.length, r.unreadable, r.notices], [1, 0, ['install.efi32BootTaken']]);
-  assert.equal(noticeOf('install.efi32CopyFailed'), 'install.efi32CopyFailed');
-  assert.equal(noticeOf('progress bootloader 1 3'), null);
-  assert.deepEqual(dryCollector().result().notices, []);
+  // a computer with a 32-bit EFI: the three refusals of the installer, in every language, and none left as a mere notice
   const locales = new URL('../../assets/locales/', import.meta.url);
   for (const l of readdirSync(locales)) {
     const st = JSON.parse(readFileSync(new URL(`${l}/status.json`, locales), 'utf8')), er = JSON.parse(readFileSync(new URL(`${l}/errors.json`, locales), 'utf8'));
-    for (const k of ['install.efi32BootTaken', 'install.efi32CopyFailed']) assert.ok(st[k] && st[k].includes('EFI/BOOT') && st[k].includes('LordOS'), `${l}: ${k}`);
+    for (const k of ['install.efi32BootTaken', 'install.efi32CopyFailed']) assert.ok(er[k] && er[k].includes('EFI/BOOT') && er[k].includes('LordOS') && !st[k], `${l}: ${k}`);
     assert.ok(er['install.efi32Missing'], `${l}: install.efi32Missing`);
   }
 }

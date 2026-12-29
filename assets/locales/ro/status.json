@@ -231,7 +231,5 @@
   "users.shareLeftovers": "Ceva din partajarea dosarelor lăsat de un cont anterior {name} nu a putut fi eliminat, așa că partajarea dosarelor este oprită",
   "fileshare.onWifi": "Partajarea dosarelor este activată: {name}",
   "fileshare.onWired": "Partajarea dosarelor este activată: rețea prin cablu",
-  "fileshare.onBoth": "Partajarea dosarelor este activată: {name}, rețea prin cablu",
-  "install.efi32BootTaken": "Este posibil ca acest computer să nu pornească singur LordOS: partiția EFI are deja alte fișiere de pornire (EFI/BOOT), pe care LordOS nu le modifică, iar un computer cu acest tip de EFI ar putea porni doar pe acelea. Sistemul existent continuă să pornească. Instalarea pe tot discul evită acest lucru, dar șterge tot ce se află pe el",
-  "install.efi32CopyFailed": "Este posibil ca acest computer să nu pornească singur LordOS: fișierele lui de pornire nu au putut fi copiate în EFI/BOOT pe partiția EFI, singurul loc în care ar putea căuta un computer cu acest tip de EFI. Dacă LordOS nu pornește, porniți din nou de pe această unitate USB sau de pe acest disc și repetați instalarea"
+  "fileshare.onBoth": "Partajarea dosarelor este activată: {name}, rețea prin cablu"
 }

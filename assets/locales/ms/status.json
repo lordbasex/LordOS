@@ -213,7 +213,5 @@
   "users.shareLeftovers": "Sesuatu daripada perkongsian folder akaun {name} yang terdahulu tidak dapat dibuang, jadi perkongsian folder dimatikan",
   "fileshare.onWifi": "Perkongsian folder dihidupkan: {name}",
   "fileshare.onWired": "Perkongsian folder dihidupkan: rangkaian berwayar",
-  "fileshare.onBoth": "Perkongsian folder dihidupkan: {name}, rangkaian berwayar",
-  "install.efi32BootTaken": "Komputer ini mungkin tidak memulakan LordOS dengan sendirinya: partition EFI sudah mempunyai fail permulaan lain (EFI/BOOT), yang tidak diubah oleh LordOS, dan komputer dengan jenis EFI ini mungkin hanya memulakan fail itu. Sistem yang sedia ada tetap boleh dimulakan. Memasang pada seluruh cakera mengelakkan perkara ini, tetapi memadam semua kandungannya",
-  "install.efi32CopyFailed": "Komputer ini mungkin tidak memulakan LordOS dengan sendirinya: fail permulaannya tidak dapat disalin ke EFI/BOOT pada partition EFI, satu-satunya tempat yang mungkin dicari oleh komputer dengan jenis EFI ini. Jika LordOS tidak bermula, mulakan semula daripada pemacu USB atau cakera ini dan ulangi pemasangan"
+  "fileshare.onBoth": "Perkongsian folder dihidupkan: {name}, rangkaian berwayar"
 }

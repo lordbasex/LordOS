@@ -222,7 +222,5 @@
   "users.shareLeftovers": "Əvvəlki {name} hesabının qovluq paylaşımından qalan nəsə silinə bilmədi, ona görə qovluq paylaşımı söndürülüb",
   "fileshare.onWifi": "Qovluq paylaşımı yandırılıb: {name}",
   "fileshare.onWired": "Qovluq paylaşımı yandırılıb: kabelli şəbəkə",
-  "fileshare.onBoth": "Qovluq paylaşımı yandırılıb: {name}, kabelli şəbəkə",
-  "install.efi32BootTaken": "Bu kompüter LordOS-u özü işə salmaya bilər: EFI bölməsində artıq LordOS-un dəyişmədiyi başqa yükləmə faylları var (EFI/BOOT) və bu növ EFI olan kompüter yalnız onları işə sala bilər. Oradakı sistem işə düşməyə davam edir. Bütün diskə quraşdırmaq bunun qarşısını alır, amma diskdəki hər şeyi silir",
-  "install.efi32CopyFailed": "Bu kompüter LordOS-u özü işə salmaya bilər: onun yükləmə fayllarını EFI bölməsindəki EFI/BOOT qovluğuna köçürmək mümkün olmadı, bu növ EFI olan kompüter isə yalnız ora baxa bilər. LordOS işə düşməsə, yenidən bu USB və ya diskdən başlayın və quraşdırmanı təkrarlayın"
+  "fileshare.onBoth": "Qovluq paylaşımı yandırılıb: {name}, kabelli şəbəkə"
 }

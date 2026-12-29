@@ -1161,5 +1161,7 @@
   "fileshare.networkChanged": "Deze computer zit nu op een ander netwerk dan het getoonde. Kijk naar de naam en probeer het opnieuw.",
   "termconf.shared": "Het configuratiebestand van de Terminal stond in een map die open is voor andere computers (Instellingen → Delen). De Terminal gebruikt weer zijn eigen kopie, op de standaardplek.",
   "install.appleEfiNotAcknowledged": "De Touch Bar, de camera en de lichtsensor van deze computer starten met bestanden op de EFI-partitie van zijn eigen schijf. Ga terug naar Schijf, lees de waarschuwing en vink die aan om door te gaan. Er is niets gewijzigd",
-  "install.efi32Missing": "Deze LordOS-image bevat niet de bootloader die deze computer nodig heeft (32-bits EFI), dus kan hier niet worden geïnstalleerd. Er is niets gewijzigd"
+  "install.efi32Missing": "Deze LordOS-image bevat niet de bootloader die deze computer nodig heeft (32-bits EFI), dus kan hier niet worden geïnstalleerd. Er is niets gewijzigd",
+  "install.efi32BootTaken": "Op deze computer kan LordOS alleen starten vanuit EFI/BOOT op de EFI-partitie, en daar staan al de opstartbestanden van een ander systeem. LordOS wijzigt die niet en kan dus niet naast dat systeem worden geïnstalleerd. Er is niets gewijzigd. Installeren op de hele schijf kan wel, maar wist alles wat erop staat",
+  "install.efi32CopyFailed": "De opstartbestanden van LordOS konden niet worden gekopieerd naar EFI/BOOT op de EFI-partitie, de enige plek vanwaar deze computer het kan starten. LordOS is daarom niet geïnstalleerd. Controleer of de EFI-partitie vrije ruimte heeft en probeer het opnieuw"
 }

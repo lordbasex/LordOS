@@ -76,19 +76,11 @@ export function dryMessage(w, fmt = {}) {
   }
 }
 
-// What install-run says that the person has to know, beside its steps: status codes (assets/locales/*/status.json). On a
-// computer with a 32-bit EFI only: LordOS's boot loader isn't, or won't be, where that firmware looks. The first is said by
-// the dry run too, before anything is written; both when the install is done.
-const NOTICES = ['install.efi32BootTaken', 'install.efi32CopyFailed'];
-export const noticeOf = (line) => NOTICES.find((c) => String(line).trim() === c) || null;
-
 export function dryCollector() {
-  const writes = [], notices = [];
+  const writes = [];
   let unreadable = 0;
   return {
     add(line) {
-      const n = noticeOf(line);
-      if (n && !notices.includes(n)) notices.push(n);
       const m = /^\s*write\s+(\{.*\})\s*$/.exec(String(line));
       if (!m) return;
       let w;
@@ -97,7 +89,7 @@ export function dryCollector() {
         && Object.entries(w).every(([k, v]) => (k === 'argv' ? Array.isArray(v) && v.every(isStr) : isStr(v) || isNum(v)));
       if (flat && DRY_OPS.includes(w.op) && dryMessage(w)) writes.push(w); else unreadable++;
     },
-    result: () => ({ writes, unreadable, notices }),
+    result: () => ({ writes, unreadable }),
   };
 }
 

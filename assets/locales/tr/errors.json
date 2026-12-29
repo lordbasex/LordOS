@@ -1161,5 +1161,7 @@
   "fileshare.networkChanged": "Bu bilgisayar artık gösterilenden farklı bir ağda. Adına bakıp yeniden deneyin.",
   "termconf.shared": "Terminal yapılandırma dosyası başka bilgisayarlara açık bir klasördeydi (Ayarlar → Paylaşım). Terminal, varsayılan yerdeki kendi kopyasına döndü.",
   "install.appleEfiNotAcknowledged": "Bu bilgisayarın Touch Bar’ı, kamerası ve ışık sensörü kendi diskinin EFI bölümündeki dosyalarla başlar. Disk adımına dönün, uyarıyı okuyun ve devam etmek için işaretleyin. Hiçbir şey değiştirilmedi",
-  "install.efi32Missing": "Bu LordOS kalıbında bu bilgisayarın gerektirdiği önyükleyici (32 bit EFI) yok, bu yüzden buraya yüklenemez. Hiçbir şey değiştirilmedi"
+  "install.efi32Missing": "Bu LordOS kalıbında bu bilgisayarın gerektirdiği önyükleyici (32 bit EFI) yok, bu yüzden buraya yüklenemez. Hiçbir şey değiştirilmedi",
+  "install.efi32BootTaken": "Bu bilgisayarda LordOS yalnızca EFI bölümündeki EFI/BOOT klasöründen başlayabilir ve orada zaten başka bir sistemin başlangıç dosyaları var. LordOS onları değiştirmez, bu yüzden o sistemin yanına yüklenemez. Hiçbir şey değiştirilmedi. Tüm diske yüklemek mümkündür, ancak diskteki her şeyi siler",
+  "install.efi32CopyFailed": "LordOS’un başlangıç dosyaları EFI bölümündeki EFI/BOOT klasörüne kopyalanamadı; bu bilgisayar onu yalnızca oradan başlatabildiği için LordOS yüklenmedi. EFI bölümünde boş alan olduğunu kontrol edin ve yeniden deneyin"
 }

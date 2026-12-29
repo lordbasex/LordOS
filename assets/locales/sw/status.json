@@ -222,7 +222,5 @@
   "users.shareLeftovers": "Kitu cha kushiriki folda kilichoachwa na akaunti ya awali {name} hakikuweza kuondolewa, kwa hivyo kushiriki folda kumezimwa",
   "fileshare.onWifi": "Kushiriki folda kumewashwa: {name}",
   "fileshare.onWired": "Kushiriki folda kumewashwa: mtandao wa waya",
-  "fileshare.onBoth": "Kushiriki folda kumewashwa: {name}, mtandao wa waya",
-  "install.efi32BootTaken": "Huenda kompyuta hii isiwashe LordOS yenyewe: kigawanyo cha EFI tayari kina faili nyingine za kuwasha (EFI/BOOT), ambazo LordOS haibadilishi, na kompyuta yenye aina hii ya EFI huenda ikawasha hizo tu. Mfumo uliopo unaendelea kuwaka. Kusakinisha kwenye diski nzima huepuka hili, lakini hufuta kila kitu kilichomo",
-  "install.efi32CopyFailed": "Huenda kompyuta hii isiwashe LordOS yenyewe: faili zake za kuwasha hazikuweza kunakiliwa kwenye EFI/BOOT ya kigawanyo cha EFI, mahali pekee ambapo kompyuta yenye aina hii ya EFI huenda ikatafuta. LordOS isipowaka, anza tena kutoka kwenye hifadhi hii ya USB au diski na urudie usakinishaji"
+  "fileshare.onBoth": "Kushiriki folda kumewashwa: {name}, mtandao wa waya"
 }

@@ -222,7 +222,5 @@
   "users.shareLeftovers": "No se pudo quitar algo de compartir carpetas que dejó una cuenta anterior {name}, así que compartir carpetas está apagado",
   "fileshare.onWifi": "Compartir carpetas está activado: {name}",
   "fileshare.onWired": "Compartir carpetas está activado: red por cable",
-  "fileshare.onBoth": "Compartir carpetas está activado: {name}, red por cable",
-  "install.efi32BootTaken": "Puede que este ordenador no inicie LordOS por sí solo: la partición EFI ya tiene otros archivos de arranque (EFI/BOOT), que LordOS no cambia, y un ordenador con este tipo de EFI puede iniciar solo esos. El sistema que ya está sigue arrancando. Instalar en todo el disco lo evita, pero borra todo lo que tiene",
-  "install.efi32CopyFailed": "Puede que este ordenador no inicie LordOS por sí solo: no se pudieron copiar sus archivos de arranque a EFI/BOOT en la partición EFI, el único lugar donde puede buscar un ordenador con este tipo de EFI. Si LordOS no arranca, vuelve a iniciar desde este USB o disco y repite la instalación"
+  "fileshare.onBoth": "Compartir carpetas está activado: {name}, red por cable"
 }

@@ -222,7 +222,5 @@
   "users.shareLeftovers": "No s’ha pogut eliminar alguna cosa de la compartició de carpetes que va deixar un compte anterior {name}, i la compartició de carpetes està desactivada",
   "fileshare.onWifi": "La compartició de carpetes està activada: {name}",
   "fileshare.onWired": "La compartició de carpetes està activada: xarxa amb cable",
-  "fileshare.onBoth": "La compartició de carpetes està activada: {name}, xarxa amb cable",
-  "install.efi32BootTaken": "Pot ser que aquest ordinador no iniciï LordOS tot sol: la partició EFI ja té altres fitxers d’arrencada (EFI/BOOT), que LordOS no canvia, i un ordinador amb aquest tipus d’EFI potser només inicia aquests. El sistema que hi ha continua arrencant. Instal·lar a tot el disc ho evita, però n’esborra tot el contingut",
-  "install.efi32CopyFailed": "Pot ser que aquest ordinador no iniciï LordOS tot sol: no s’han pogut copiar els seus fitxers d’arrencada a EFI/BOOT de la partició EFI, l’únic lloc on potser mira un ordinador amb aquest tipus d’EFI. Si LordOS no arrenca, torna a iniciar des d’aquest USB o disc i repeteix la instal·lació"
+  "fileshare.onBoth": "La compartició de carpetes està activada: {name}, xarxa amb cable"
 }

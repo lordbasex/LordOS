@@ -1161,5 +1161,7 @@
   "fileshare.networkChanged": "Dieser Computer ist jetzt in einem anderen Netzwerk als dem angezeigten. Sieh dir den Namen an und versuche es noch einmal.",
   "termconf.shared": "Die Konfigurationsdatei des Terminals lag in einem Ordner, der für andere Computer geöffnet ist (Einstellungen → Freigaben). Das Terminal verwendet wieder seine eigene Kopie am Standardort.",
   "install.appleEfiNotAcknowledged": "Die Touch Bar, die Kamera und der Lichtsensor dieses Computers starten mit Dateien auf der EFI-Partition seines eigenen Datenträgers. Geh zurück zu Datenträger, lies die Warnung und bestätige sie, um fortzufahren. Es wurde nichts geändert",
-  "install.efi32Missing": "Dieses LordOS-Abbild enthält den Bootloader nicht, den dieser Computer braucht (32-Bit-EFI), daher kann es hier nicht installiert werden. Es wurde nichts geändert"
+  "install.efi32Missing": "Dieses LordOS-Abbild enthält den Bootloader nicht, den dieser Computer braucht (32-Bit-EFI), daher kann es hier nicht installiert werden. Es wurde nichts geändert",
+  "install.efi32BootTaken": "Auf diesem Computer kann LordOS nur aus EFI/BOOT auf der EFI-Partition starten, und dort liegen bereits die Startdateien eines anderen Systems. LordOS ändert sie nicht und kann deshalb nicht neben diesem System installiert werden. Es wurde nichts geändert. Eine Installation auf dem ganzen Datenträger ist möglich, löscht aber alles darauf",
+  "install.efi32CopyFailed": "Die Startdateien von LordOS konnten nicht nach EFI/BOOT auf der EFI-Partition kopiert werden, dem einzigen Ort, von dem dieser Computer es starten kann. LordOS wurde deshalb nicht installiert. Prüfe, ob auf der EFI-Partition Platz frei ist, und versuche es noch einmal"
 }

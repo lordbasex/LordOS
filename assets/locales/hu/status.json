@@ -222,7 +222,5 @@
   "users.shareLeftovers": "Egy korábbi {name} fiók mappamegosztásából valamit nem sikerült eltávolítani, ezért a mappamegosztás ki van kapcsolva",
   "fileshare.onWifi": "A mappamegosztás be van kapcsolva: {name}",
   "fileshare.onWired": "A mappamegosztás be van kapcsolva: vezetékes hálózat",
-  "fileshare.onBoth": "A mappamegosztás be van kapcsolva: {name}, vezetékes hálózat",
-  "install.efi32BootTaken": "Lehet, hogy ez a számítógép nem indítja el magától a LordOS-t: az EFI-partíción már vannak más indítófájlok (EFI/BOOT), amelyeket a LordOS nem módosít, és az ilyen EFI-vel rendelkező számítógép esetleg csak azokat indítja el. Az ott lévő rendszer továbbra is elindul. A teljes lemezre telepítés ezt elkerüli, de mindent töröl róla",
-  "install.efi32CopyFailed": "Lehet, hogy ez a számítógép nem indítja el magától a LordOS-t: az indítófájljait nem sikerült az EFI-partíció EFI/BOOT mappájába másolni, pedig az ilyen EFI-vel rendelkező számítógép esetleg csak ott keres. Ha a LordOS nem indul el, indítsa újra a gépet erről az USB-meghajtóról vagy lemezről, és ismételje meg a telepítést"
+  "fileshare.onBoth": "A mappamegosztás be van kapcsolva: {name}, vezetékes hálózat"
 }

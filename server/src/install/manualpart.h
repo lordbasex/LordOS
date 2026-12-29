@@ -51,7 +51,7 @@ int mpp_esp_has_boot(const char *part);
  * Asked only with a 32-bit EFI, where the installer refreshes it. */
 int mpp_esp_has_our_boot(const char *part, const char *src);
 #ifdef FP_TEST
-extern int mpp_test_esp_boot;      /* 1: act as if EFI/BOOT exists; 2: and is LordOS's; -1: as if it doesn't */
+extern int mpp_test_esp_boot;      /* 1: act as if EFI/BOOT exists; 2: and is LordOS's; 3: it can't be read; -1: as if it doesn't exist */
 #endif
 
 #endif

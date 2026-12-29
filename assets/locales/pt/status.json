@@ -222,7 +222,5 @@
   "users.shareLeftovers": "Algo do compartilhamento de pastas deixado por uma conta anterior {name} não pôde ser removido, então o compartilhamento de pastas está desativado",
   "fileshare.onWifi": "O compartilhamento de pastas está ativado: {name}",
   "fileshare.onWired": "O compartilhamento de pastas está ativado: rede com fio",
-  "fileshare.onBoth": "O compartilhamento de pastas está ativado: {name}, rede com fio",
-  "install.efi32BootTaken": "Este computador talvez não inicie o LordOS sozinho: a partição EFI já tem outros arquivos de inicialização (EFI/BOOT), que o LordOS não altera, e um computador com este tipo de EFI pode iniciar somente esses. O sistema que já está nela continua iniciando. Instalar no disco inteiro evita isso, mas apaga tudo o que há nele",
-  "install.efi32CopyFailed": "Este computador talvez não inicie o LordOS sozinho: não foi possível copiar os arquivos de inicialização dele para EFI/BOOT na partição EFI, o único lugar onde um computador com este tipo de EFI pode procurar. Se o LordOS não iniciar, inicie de novo por este pen drive ou disco e repita a instalação"
+  "fileshare.onBoth": "O compartilhamento de pastas está ativado: {name}, rede com fio"
 }

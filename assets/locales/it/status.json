@@ -222,7 +222,5 @@
   "users.shareLeftovers": "Non è stato possibile rimuovere qualcosa della condivisione cartelle lasciato da un account precedente {name}, quindi la condivisione cartelle è disattivata",
   "fileshare.onWifi": "La condivisione cartelle è attiva: {name}",
   "fileshare.onWired": "La condivisione cartelle è attiva: rete cablata",
-  "fileshare.onBoth": "La condivisione cartelle è attiva: {name}, rete cablata",
-  "install.efi32BootTaken": "Questo computer potrebbe non avviare LordOS da solo: la partizione EFI contiene già altri file di avvio (EFI/BOOT), che LordOS non modifica, e un computer con questo tipo di EFI potrebbe avviare solo quelli. Il sistema già presente continua ad avviarsi. Installare sull’intero disco lo evita, ma cancella tutto ciò che contiene",
-  "install.efi32CopyFailed": "Questo computer potrebbe non avviare LordOS da solo: non è stato possibile copiare i suoi file di avvio in EFI/BOOT sulla partizione EFI, l’unico posto in cui un computer con questo tipo di EFI potrebbe cercare. Se LordOS non si avvia, avvia di nuovo da questa unità USB o da questo disco e ripeti l’installazione"
+  "fileshare.onBoth": "La condivisione cartelle è attiva: {name}, rete cablata"
 }

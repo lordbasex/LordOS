@@ -15,10 +15,10 @@ import {
   rows as manualRows, review as manualReview, planFields, typedAll, BIOS_GRUB,
 } from './manualmodel.js';
 import { TEMPLATES, spaces as tplSpaces, applyTemplate } from './templates.js';
-import { diskCollector, dryCollector, dryMessage, busyReason, noticeOf } from './diskmodel.js';
+import { diskCollector, dryCollector, dryMessage, busyReason } from './diskmodel.js';
 // Windows / BitLocker warnings (agent C: warnings.jsx + warningsmodel.js, /var/tmp/lordos-install/winprobe.md): one
 // "I have read this" switch each, person-only; Next and Install stay off until every one is ticked.
-import { Warnings, AppleEfiWarning, Notices, MAC, ROOM } from './warnings.jsx';
+import { Warnings, AppleEfiWarning, MAC, ROOM } from './warnings.jsx';
 import { ackState, syncAcks, allAcked, acksForPlan, efiAcked, efiField, macRoom } from './warningsmodel.js';
 import { compareNames } from '../../sdk/collate.js';
 
@@ -44,7 +44,7 @@ const wiz = createStore({
   step: 0, lang: '', region: '', zone: '', kb: null, disk: null, mode: 'erase', confirmDisk: '', confirmBox: false, confirmFree: false, swap: 2048,
   manual: emptyManual(), confirmManual: false, typed: {}, tpl: '', space: '', acks: null, efiAck: '', dry: null, asking: false, passAgain: false,
   fullname: '', user: '', userEdited: false, host: '', hostEdited: false,
-  progress: null, log: [], notices: [], error: null, done: false,
+  progress: null, log: [], error: null, done: false,
 });
 const set = (p) => wiz.set((s) => ({ ...s, ...p }));
 
@@ -777,7 +777,6 @@ function Summary() {
       {/* the warnings repeated in a red box above Install (read-only) */}
       {!FIRST_ACCOUNT && s.disk && <Warnings disk={s.disk} acks={s.acks} summary />}
       {!FIRST_ACCOUNT && s.disk && <AppleEfiWarning disk={s.disk} mode={s.mode} erased={erasedBy(s)} ack={s.efiAck} summary />}
-      {!FIRST_ACCOUNT && <Notices codes={s.dry?.notices} />}
       <GroupBox>
         {rows.map(([k, v]) => (
           <FormRow key={k} label={k} labelWidth={140} minHeight={34}>
@@ -806,7 +805,7 @@ function runDry() {
   set({ dry: { busy: true } });
   admin.run('install-run', JSON.stringify(jobOf(s, true)), c.add, { quiet: true }).then(() => {
     const r = c.result();
-    set({ dry: { ok: r.unreadable === 0 && r.writes.length > 0, writes: r.writes, unreadable: r.unreadable, notices: r.notices } });
+    set({ dry: { ok: r.unreadable === 0 && r.writes.length > 0, writes: r.writes, unreadable: r.unreadable } });
   }, (e) => set({ dry: { ok: false, error: e.message, writes: c.result().writes } }));
 }
 
@@ -862,7 +861,6 @@ function Install() {
       <View style={{ width: 520, maxWidth: '100%', gap: 2 }}>
         {s.log.slice(-4).map((l, i) => <Text key={i} style={{ fontSize: 11, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden' }}>{statusText(l)}</Text>)}
       </View>
-      {s.done && <View style={{ width: 520, maxWidth: '100%' }}><Notices codes={s.notices} /></View>}
       {s.done && <Text style={{ fontSize: 12, color: t.text, maxWidth: 480, textAlign: 'center' }}>{tr(FIRST_ACCOUNT ? 'installer.account.doneText' : 'installer.done.usb')}</Text>}
     </View>
   );
@@ -895,7 +893,7 @@ function startInstall() {
   // (0.8.10.2) the confirmation closes too, or it stayed on top of the account's step and Install seemed to do nothing,
   // and the step says why the fields are empty
   if (!passFilled() || !passSame()) { set({ step: STEPS.indexOf('user'), error: null, asking: false, passAgain: true }); return; }
-  set({ step: STEPS.indexOf('install'), progress: null, log: [], notices: [], error: null, done: false, asking: false });
+  set({ step: STEPS.indexOf('install'), progress: null, log: [], error: null, done: false, asking: false });
   const job = FIRST_ACCOUNT ? {
     user: s.user, fullname: s.fullname.trim(), hostname: s.host,
     lang: p.lang, locale: localeOf(p.region), timezone: p.zone, kblayout: p.kb.layout, kbvariant: p.kb.variant || '',
@@ -904,7 +902,6 @@ function startInstall() {
   const onLog = (line) => {
     const m = /^progress (\w+) (\d+) (\d+)$/.exec(line);
     if (m) set({ progress: { phase: m[1], done: Number(m[2]), total: Number(m[3]) } });
-    else if (noticeOf(line)) wiz.set((st) => ({ ...st, notices: [...new Set([...st.notices, noticeOf(line)])] }));
     else wiz.set((st) => ({ ...st, log: [...st.log, line].slice(-30) }));
   };
   let req;

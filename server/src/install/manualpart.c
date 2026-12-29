@@ -276,7 +276,7 @@ int mpp_esp_has_our_boot(const char *part, const char *src) {
 
 int mpp_esp_has_boot(const char *part) {
 #ifdef FP_TEST
-    if (mpp_test_esp_boot) return mpp_test_esp_boot > 0;
+    if (mpp_test_esp_boot) return mpp_test_esp_boot == 3 ? -1 : mpp_test_esp_boot > 0;
 #endif
     mkdir(RUNDIR, 0700);
     mkdir(ESP_LIST, 0700);

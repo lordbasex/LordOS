@@ -1160,5 +1160,7 @@
   "fileshare.networkChanged": "Komputer ini sekarang berada di jaringan lain, bukan yang ditampilkan. Periksa namanya dan coba lagi.",
   "termconf.shared": "Berkas konfigurasi Terminal berada di folder yang terbuka untuk komputer lain (Pengaturan → Berbagi). Terminal kembali ke salinannya sendiri, di tempat bawaan.",
   "install.appleEfiNotAcknowledged": "Touch Bar, kamera, dan sensor cahaya komputer ini menyala dengan berkas di partisi EFI pada disknya sendiri. Kembali ke Disk, baca peringatannya, dan centang untuk melanjutkan. Tidak ada yang diubah",
-  "install.efi32Missing": "Citra LordOS ini tidak memiliki boot loader yang dibutuhkan komputer ini (EFI 32-bit), jadi tidak dapat dipasang di sini. Tidak ada yang diubah"
+  "install.efi32Missing": "Citra LordOS ini tidak memiliki boot loader yang dibutuhkan komputer ini (EFI 32-bit), jadi tidak dapat dipasang di sini. Tidak ada yang diubah",
+  "install.efi32BootTaken": "Di komputer ini LordOS hanya dapat dimulai dari EFI/BOOT di partisi EFI, dan berkas pengaktifan sistem lain sudah ada di sana. LordOS tidak mengubahnya, jadi tidak dapat dipasang di samping sistem itu. Tidak ada yang diubah. Memasang di seluruh disk bisa dilakukan, tetapi menghapus semua isinya",
+  "install.efi32CopyFailed": "Berkas pengaktifan LordOS tidak dapat disalin ke EFI/BOOT di partisi EFI, satu-satunya tempat komputer ini dapat memulainya, jadi LordOS tidak dipasang. Pastikan partisi EFI memiliki ruang kosong lalu coba lagi"
 }

@@ -222,7 +222,5 @@
   "users.shareLeftovers": "Etwas von der Ordnerfreigabe eines früheren Kontos {name} konnte nicht entfernt werden, daher ist die Ordnerfreigabe aus",
   "fileshare.onWifi": "Die Ordnerfreigabe ist eingeschaltet: {name}",
   "fileshare.onWired": "Die Ordnerfreigabe ist eingeschaltet: kabelgebundenes Netzwerk",
-  "fileshare.onBoth": "Die Ordnerfreigabe ist eingeschaltet: {name}, kabelgebundenes Netzwerk",
-  "install.efi32BootTaken": "Dieser Computer startet LordOS vielleicht nicht von selbst: Auf der EFI-Partition liegen bereits andere Startdateien (EFI/BOOT), die LordOS nicht ändert, und ein Computer mit dieser Art von EFI startet womöglich nur diese. Das vorhandene System startet weiterhin. Eine Installation auf dem ganzen Datenträger vermeidet das, löscht aber alles darauf",
-  "install.efi32CopyFailed": "Dieser Computer startet LordOS vielleicht nicht von selbst: Seine Startdateien konnten nicht nach EFI/BOOT auf der EFI-Partition kopiert werden, dem einzigen Ort, an dem ein Computer mit dieser Art von EFI womöglich sucht. Wenn LordOS nicht startet, starte erneut von diesem USB-Stick oder dieser Disc und wiederhole die Installation"
+  "fileshare.onBoth": "Die Ordnerfreigabe ist eingeschaltet: {name}, kabelgebundenes Netzwerk"
 }
