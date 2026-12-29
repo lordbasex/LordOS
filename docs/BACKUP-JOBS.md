@@ -948,6 +948,23 @@ stays in the backups that have it.
   with the reason in words: "It's a network folder", "It isn't yours", "It has your home folder inside".
 - **The physical disk** of each source and destination is compared as in 3.3, now for every pair.
 
+**The window as it is** (`apps/backup`; until `backup.c` has all of this, it has only been tried with the made-up lord-server of
+`tests/backup_jobs_scene`, set `outside`). What it needs from lord-server:
+
+| | |
+|---|---|
+| `config` | A source of another disk: `{ n, path, uuid, sub }`, and `file` or `empty` when they are so. `job.pending` may have them |
+| A destination's status | `places: [{ n, state: "copied" \| "kept" \| "left" \| "part" \| "none", why: "" \| "away" \| "lost" \| "empty" \| "refused", copied, error }]`; `last.machinesStarted`, names, each one also in `last.errors`; state `nosource`, with `next` 0 |
+| `lastOk` | Only of a backup that has everything copied. `last.when` after it, with a place that wasn't copied: the card says "incomplete" for the last one, and "Complete" with the date of the other |
+| `ls(snapshot, "")` | The places after the home's: `{ name: ".lordos-places/<n>", …, place: { n, name, path, state, copied, away } }` |
+| `restore` | Rels `.lordos-places/<n>/…`, and `into`: the folder the person picked, when the place's disk isn't there |
+
+- *Locations* names the disks that the system opens (`/mnt`, `/srv`, `/data`, `/media/<disk>`), only in the pickers of Backups.
+- An empty place asks in the job's page with 17.4's three answers, once for all of its destinations.
+- **The item by the clock and the notices never name a place:** others may see the screen. The item says "with warnings" and when, asks when a
+  place is empty, and says that there is nothing to copy from. What was asked for and came out incomplete isn't told as complete.
+  An empty place is told once for each job. `nosource` that is late, because the disks have been away for long, is told as any late one.
+
 ### 17.6 The threads
 
 | | |
