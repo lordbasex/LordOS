@@ -42,9 +42,10 @@ int  bkf_list(int dir, BkfSet *out, int max);
 typedef int (*BkfKnows)(void *ud, const uint8_t sha[32]);
 /* Puts s in a disk's folder and, once it is there and was read back, deletes the ones that `knows` says this computer had before. Another set of the same id
  * that isn't known was changed on another computer: it stays, whatever its number, and *others counts them. One of another id: nothing is written, -2.
- * before: this same file was already put there. If it is gone now and there is a higher one that isn't known, somebody who opened it took it away, and it
- * isn't put back: it would open with what they removed. 0 it is there, or that; -1 errno */
-int  bkf_put(int dir, const BkfSet *s, int before, BkfKnows knows, void *ud, int *others);
+ * 0 s is there and nothing is in doubt; BKF_LATER: it is there, and beside it a set of the same number or a higher one that this computer doesn't know. Another
+ * computer of the person's may have made it, or anybody who can write on that disk: only opening it tells (bkopen.h), and until then it is nobody's; -1 errno */
+#define BKF_LATER 1
+int  bkf_put(int dir, const BkfSet *s, BkfKnows knows, void *ud, int *others);
 
 /* ---- this computer's copy ---- */
 typedef struct { uint8_t pub[32]; char name[BKF_NAME]; long long added; } BkfSigner;

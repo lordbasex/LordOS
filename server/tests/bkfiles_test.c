@@ -41,6 +41,35 @@ static int files(int dir) { BkfSet v[BKF_FILES]; int n = bkf_list(dir, v, BKF_FI
 static uint32_t top_of(int dir) { BkfSet v[BKF_FILES]; int n = bkf_list(dir, v, BKF_FILES); uint32_t r = n > 0 ? v[0].n : 0; for (int i = 0; i < n; i++) bkf_free(&v[i]); return r; }
 static int count(const char *d, const char *like) { char c[700]; snprintf(c, sizeof c, "find '%s' -name '%s' | wc -l", d, like); FILE *f = popen(c, "r"); int n = -1; if (f) { if (fscanf(f, "%d", &n) != 1) n = -1; pclose(f); } return n; }
 
+static void write_as(const char *d, const char *name, const char *p, size_t n) { char at_[200]; snprintf(at_, sizeof at_, "%s/%s", d, name); FILE *f = fopen(at_, "w"); if (f) { fwrite(p, 1, n, f); fclose(f); } }
+static int is_here(int dir, const BkfSet *s) { BkfSet v[BKF_FILES]; int n = bkf_list(dir, v, BKF_FILES), r = 0; for (int i = 0; i < n; i++) { r |= v[i].len == s->len && !memcmp(v[i].text, s->text, s->len); bkf_free(&v[i]); } return r; }
+/* Whoever can write on the disk takes ours away and leaves something with a higher number: ours goes back beside it, every time, never over it, and a set that this
+ * computer doesn't know is never answered as if all were right */
+static void later(const char *D, int disk, const BkfMine *m, const BkfSet *theirs) {
+    char *made = strdup(theirs->text), *n = strstr(made, "\"n\":5");
+    n[4] = '9';                                                                 /* made up: the number is all it has */
+    const struct { const char *what, *name, *text; size_t len; int r; } t[] = {
+        { "nothing in its place", "note.txt", "", 0, 0 },
+        { "one made up", "keys-9.json", made, theirs->len, BKF_LATER },
+        { "one that was cut", "keys-9.json", made, theirs->len / 2, 0 },        /* it isn't a set, and it stays: it isn't ours to delete */
+        { "an empty one", "keys-9.json", "", 0, 0 },
+        { "one of another computer", "keys-5.json", theirs->text, theirs->len, BKF_LATER },
+    };
+    for (size_t i = 0; i < sizeof t / sizeof *t; i++) for (int had = 0; had < 2; had++) {
+        int others = -1;
+        empty(D);
+        if (had) { CHECK(!bkf_put(disk, &m->s, bkf_had, (void *)(uintptr_t)m, NULL) && is_here(disk, &m->s), "ours was there"); empty(D); }
+        write_as(D, t[i].name, t[i].text, t[i].len);
+        for (int turn = 0; turn < 2; turn++) {
+            int r = bkf_put(disk, &m->s, bkf_had, (void *)(uintptr_t)m, &others);
+            CHECK(r == t[i].r && others == (t[i].r == BKF_LATER), "%s: %d, %d others", t[i].what, r, others);
+            CHECK(is_here(disk, &m->s), "%s: ours isn't there", t[i].what);
+            CHECK(count(D, "*") == 3 && count(D, t[i].name) == 1, "%s: what was there stays", t[i].what);
+        }
+    }
+    free(made);
+}
+
 int main(void) {
     char T[] = "/tmp/lordos-bkfiles-XXXXXX", D[64], L[64], sub[128];
     static const char SET[] = "000102030405060708090a0b0c0d0e0f";
@@ -67,32 +96,32 @@ int main(void) {
 
     /* a disk: put, again, and what there was before goes */
     BkfMine m = mine(3, 0);
-    CHECK(!bkf_put(disk, &m.s, 0, bkf_had, &m, &others) && !others && top_of(disk) == 3, "put");
-    CHECK(!bkf_put(disk, &m.s, 1, bkf_had, &m, &others) && files(disk) == 1, "again");
+    CHECK(!bkf_put(disk, &m.s, bkf_had, &m, &others) && !others && top_of(disk) == 3, "put");
+    CHECK(!bkf_put(disk, &m.s, bkf_had, &m, &others) && files(disk) == 1, "again");
     BkfMine m4 = mine(4, 1);
     m4.had = malloc(32); m4.nhad = 1;
     memcpy(m4.had[0], m.s.sha, 32);
-    CHECK(!bkf_put(disk, &m4.s, 0, bkf_had, &m4, &others) && !others && files(disk) == 1 && top_of(disk) == 4, "a change");
+    CHECK(!bkf_put(disk, &m4.s, bkf_had, &m4, &others) && !others && files(disk) == 1 && top_of(disk) == 4, "a change");
     /* another computer's, later: it stays, and the one it took away isn't put back */
     BkfSet o5 = make(5, 2), o4 = make(4, 3), o3 = make(3, 4);
     BkfMine none = mine(1, 9);
     empty(D);
-    CHECK(!bkf_put(disk, &o5, 0, bkf_had, &none, &others) && files(disk) == 1, "theirs");
-    CHECK(!bkf_put(disk, &m4.s, 1, bkf_had, &m4, &others) && others == 1 && files(disk) == 1, "taken away by another computer: not put back");
-    CHECK(!bkf_put(disk, &m4.s, 0, bkf_had, &m4, &others) && others == 1 && files(disk) == 2 && top_of(disk) == 5, "never there: beside it");
+    CHECK(!bkf_put(disk, &o5, bkf_had, &none, &others) && files(disk) == 1, "theirs");
+    CHECK(bkf_put(disk, &m4.s, bkf_had, &m4, &others) == BKF_LATER && others == 1 && files(disk) == 2 && top_of(disk) == 5, "it is told, and ours is beside it");
+    later(D, disk, &m4, &o5);
     /* two of the same number */
     empty(D);
-    CHECK(!bkf_put(disk, &o4, 0, bkf_had, &none, &others) && !bkf_put(disk, &m4.s, 0, bkf_had, &m4, &others) && others == 1 && files(disk) == 2 && count(D, "keys-4-????????.json") == 1, "of the same number");
-    CHECK(!bkf_put(disk, &m4.s, 1, bkf_had, &m4, &others) && files(disk) == 2, "and again");
-    CHECK(!bkf_put(disk, &o3, 0, bkf_had, &none, &others) && others == 2 && files(disk) == 3, "a lower one that isn't known stays");
+    CHECK(!bkf_put(disk, &o4, bkf_had, &none, &others) && bkf_put(disk, &m4.s, bkf_had, &m4, &others) == BKF_LATER && others == 1 && files(disk) == 2 && count(D, "keys-4-????????.json") == 1, "of the same number");
+    CHECK(bkf_put(disk, &m4.s, bkf_had, &m4, &others) == BKF_LATER && files(disk) == 2, "and again");
+    CHECK(bkf_put(disk, &o3, bkf_had, &none, &others) == BKF_LATER && others == 2 && files(disk) == 3, "a lower one that isn't known stays");
     /* one of another set: nothing is written */
     empty(D);
     char *t = strdup(s.text);
     t[strstr(t, "0001") - t + 1] = '9';
-    CHECK(!bkf_peek(t, s.len, &x) && !bkf_put(disk, &x, 0, bkf_had, &none, &others), "another set");
+    CHECK(!bkf_peek(t, s.len, &x) && !bkf_put(disk, &x, bkf_had, &none, &others), "another set");
     bkf_free(&x);
     free(t);
-    CHECK(bkf_put(disk, &m.s, 0, bkf_had, &m, &others) == -2 && files(disk) == 1, "another set's folder");
+    CHECK(bkf_put(disk, &m.s, bkf_had, &m, &others) == -2 && files(disk) == 1, "another set's folder");
     /* names and what isn't a file */
     empty(D);
     char p[200];
@@ -104,21 +133,21 @@ int main(void) {
     FILE *f = fopen(p, "w"); if (f) { fwrite(s.text, 1, s.len, f); fclose(f); }
     char q[200]; snprintf(q, sizeof q, "%s/keys-3.json", D);
     CHECK(!symlink(p, q) && files(disk) == 0, "a link isn't one");
-    CHECK(!bkf_put(disk, &m.s, 0, bkf_had, &m, &others) && files(disk) == 1 && count(D, "keys-3-*") == 1, "and isn't written through");
+    CHECK(!bkf_put(disk, &m.s, bkf_had, &m, &others) && files(disk) == 1 && count(D, "keys-3-*") == 1, "and isn't written through");
 
     /* each step of a change on a disk fails: 0 the power, 1 once, 2 no room from there on, 3 no room once */
     int steps = 0;
     for (int mode = 0; mode < 4; mode++) for (int i = 1; !i || i <= (steps ? steps : 99); i++) {
         empty(D);
         at = 0;
-        CHECK(!bkf_put(disk, &m.s, 0, bkf_had, &m, NULL), "before");
+        CHECK(!bkf_put(disk, &m.s, bkf_had, &m, NULL), "before");
         now = 0; at = i; once = mode & 1; how = mode < 2 ? EIO : ENOSPC;
-        int r = bkf_put(disk, &m4.s, 0, bkf_had, &m4, &others);
+        int r = bkf_put(disk, &m4.s, bkf_had, &m4, &others);
         if (!steps && now < i) { steps = i - 1; at = 0; break; }
         at = 0;
         CHECK(files(disk) >= 1 && (top_of(disk) == 3 || top_of(disk) == 4), "mode %d, step %d: there is one", mode, i);
         CHECK(r || (top_of(disk) == 4 && files(disk) == 1), "mode %d, step %d: it said it was done", mode, i);
-        CHECK(!bkf_put(disk, &m4.s, 0, bkf_had, &m4, &others) && files(disk) == 1 && top_of(disk) == 4 && !count(D, ".part*"), "mode %d, step %d: the next time", mode, i);
+        CHECK(!bkf_put(disk, &m4.s, bkf_had, &m4, &others) && files(disk) == 1 && top_of(disk) == 4 && !count(D, ".part*"), "mode %d, step %d: the next time", mode, i);
     }
     printf("  a change on a disk: %d steps, each failed in four ways\n", steps);
 

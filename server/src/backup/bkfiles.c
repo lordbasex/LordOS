@@ -194,16 +194,16 @@ int bkf_list(int dir, BkfSet *out, int max) {
     return n;
 }
 
-int bkf_put(int dir, const BkfSet *s, int before, BkfKnows knows, void *ud, int *others) {
+int bkf_put(int dir, const BkfSet *s, BkfKnows knows, void *ud, int *others) {
     BkfSet *v = calloc(BKF_FILES, sizeof *v);
     int n = v ? bkf_list(dir, v, BKF_FILES) : -1, r = n < 0 ? -1 : 0, here = -1, theirs = 0, later = 0, e;
     char name[32];
     for (int i = 0; i < n; i++) {
         if (memcmp(v[i].set, s->set, 16)) r = -2;
         else if (!memcmp(v[i].sha, s->sha, 32)) { if (here < 0) here = i; }
-        else if (!knows(ud, v[i].sha)) { theirs++; later |= v[i].n > s->n; }
+        else if (!knows(ud, v[i].sha)) { theirs++; later |= v[i].n >= s->n; }
     }
-    if (!r && here < 0 && !(before && later)) {
+    if (!r && here < 0) {
         snprintf(name, sizeof name, "keys-%u.json", s->n);
         if ((r = file_put(dir, name, s->text, s->len, 0)) && errno == EEXIST) {     /* another computer's of the same number, or one that isn't whole: neither is written over */
             snprintf(name, sizeof name, "keys-%u-%02x%02x%02x%02x.json", s->n, s->sha[0], s->sha[1], s->sha[2], s->sha[3]);
@@ -218,7 +218,7 @@ int bkf_put(int dir, const BkfSet *s, int before, BkfKnows knows, void *ud, int 
     free(v);
     if (others) *others = theirs;
     errno = e;
-    return r;
+    return !r && later ? BKF_LATER : r;
 }
 
 /* ---- this computer's copy ---- */
