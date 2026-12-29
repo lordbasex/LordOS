@@ -53,6 +53,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     debugging options, and a monitor plugged in and out during a share. Also with Chromium 156, Firefox ESR 153 and OBS Studio 30.2, a viewer of the remote desktop that clicks Allow, three cancelled choosers, and the screen locked with the question up. Not tried on a Raspberry Pi, nor with Zoom.
   - Tests: `build/launchid-test`, `build/castperm-test`, `build/portal-cast-test`, `build/portal-id-test` (real processes over a private bus, and a thousand requests), `build/portal-away-test` (around a lock, a console and a user switch), `build/castsm-test`, `build/viewerinput-test`,
     `tests/screencast_browser.py` (a real Chrome, fourteen cases), `tests/screencast_model_test.mjs`, `tests/screencast_scene.mjs`, `tests/privacy_model_test.mjs`.
+- **Passwords opens files encrypted with Twofish,** as the vault or to import, and keeps them so. LordOS doesn't make new ones. The code is
+  ours, from the published specification, and looks nothing up in memory by a secret (`server/src/vault/twofish.c`; `build/twofish-test`, against the authors'
+  vectors).
+- **What works with each program, and what doesn't:** `docs/PASSWORDS-COMPAT.md`, from trying them. It has the design, not built, for security keys that
+  another password manager sets up.
 
 ### Changed
 
@@ -260,14 +265,6 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     `server/tests/ime-ja-sets.txt`.
 - **Japanese: a long phrase no longer loses its end.** With more than 24 words in a phrase, what followed was one piece, cut at 31 kana when it was longer; so was a piece made longer than that with Shift+→, with half a character at the
   end. What follows the 24th word now stays in hiragana, whole.
-
-### Added
-
-- **Passwords opens files encrypted with Twofish,** as the vault or to import, and keeps them so. LordOS doesn't make new ones. The code is
-  ours, from the published specification, and looks nothing up in memory by a secret (`server/src/vault/twofish.c`; `build/twofish-test`, against the authors'
-  vectors).
-- **What works with each program, and what doesn't:** `docs/PASSWORDS-COMPAT.md`, from trying them. It has the design, not built, for security keys that
-  another password manager sets up.
 
 ### In development
 
