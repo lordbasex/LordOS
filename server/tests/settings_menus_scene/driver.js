@@ -41,7 +41,7 @@
     if (M) M.set({ rows: ROWS, mono: !!globalThis.MENU_MONO });
     const run = async (name, fn) => { if (!only || only.split(',').includes(name)) await fn(); };
     if (!M) {
-      await run('privacy', async () => { await open('privacy', null, 1000, 800); await shot(id, 'antes-privacidad'); });
+      await run('privacy', async () => { await open('privacy', null, 1040, 1130); await shot(id, 'antes-privacidad'); });
       await run('ai', async () => { await open('ai', 'brain', 1180, 940); await shot(id, 'antes-ia-cerebro'); await open('ai', 'hands/claude', 1180, 940); await shot(id, 'antes-ia-manos'); });
       await run('cloud', async () => { await open('cloud', null, 1000, 740); await shot(id, 'antes-nube'); });
       await run('network', async () => { await open('network', 'wifi', 1000, 640); await shot(id, 'antes-red'); });
