@@ -964,7 +964,7 @@ static void test_stay(void) {
 }
 static void test_ways(void) {
     uint8_t a[32], b[32];
-    char t[600], x[17];
+    char t[600];
     snprintf(ctx, sizeof ctx, "what this computer knows");
     vault_up(); unlock_old();
     ok(access(own("known"), F_OK), "nothing is remembered of a vault that a password opens: it would be a way to try them");
