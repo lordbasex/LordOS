@@ -14,7 +14,7 @@ build/ime-learn-test: tests/ime_learn_test.c $(IME_SRC) $(IME_HDR)
 	./$@ || { rm -f $@; exit 1; }
 test: build/ime-learn-test
 # how a phrase is split into words: loanwords, endings, and the phrases of tests/ime-ja.txt (GitHub #537, #697)
-build/ime-phrase-test: tests/ime_phrase_test.c tests/ime-ja.txt $(IME_SRC) $(IME_HDR)
+build/ime-phrase-test: tests/ime_phrase_test.c tests/ime-ja.txt tests/ime-ja-sets.txt $(IME_SRC) $(IME_HDR)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/ime_phrase_test.c $(IME_SRC) -lpthread
 	./$@ || { rm -f $@; exit 1; }

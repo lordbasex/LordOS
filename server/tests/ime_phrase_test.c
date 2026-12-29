@@ -1,7 +1,8 @@
 /* ime_phrase_test.c — how a Japanese phrase is split into words when it is converted (ime.c; GitHub #537, #697):
  *  - with a small dictionary of its own: a loanword the dictionary doesn't have is one word, without the particles and endings
  *    around it; なら, たり, ても… are endings only after another word; and the words the person chose, and the dictionary's, win;
- *  - with the computer's dictionary (skkdic), the phrases of ime-ja.txt; skipped without it.
+ *  - with the computer's dictionary (skkdic), the phrases of ime-ja.txt, and how many of ime-ja-sets.txt come out right; skipped
+ *    without it.
  * Run from server/. The person's own files are never read nor written. */
 #include "ime.h"
 #include "imelearn.h"
@@ -202,6 +203,39 @@ static void phrases(void) {
     check("the phrases of ime-ja.txt", n > 100 && right + known == n);
 }
 
+/* ime-ja-sets.txt with the computer's dictionary: how many of each set come out right at the first try, wrong ones too. Nothing is
+ * chosen, so nothing is learned from one phrase to the next. */
+static void sets(void) {
+    FILE *f = fopen("tests/ime-ja-sets.txt", "r");
+    char l[1024], name[200] = "";
+    int n = 0, right = 0, least = 0, total = 0;
+    if (!f) { check("tests/ime-ja-sets.txt", 0); return; }
+    for (int more = 1; more;) {
+        more = fgets(l, sizeof l, f) != NULL;
+        if (!more || l[0] == '=') {
+            if (name[0]) {
+                printf("  %s: %d of %d right%s\n", name, right, n, right > least ? "; more than what is written there" : "");
+                check(name, n > 100 && right >= least);
+            }
+            total += n;
+            n = right = 0;
+            if (!more) break;
+        }
+        l[strcspn(l, "\n")] = 0;
+        char *want = strchr(l, '|'), *at = NULL;
+        if (l[0] == '#' || !want) continue;
+        *want++ = 0;
+        if (l[0] == '=') { snprintf(name, sizeof name, "%s", l + 1); least = atoi(want); continue; }
+        type(l);
+        type("_");
+        for (char *w = strtok_r(want, "/", &at); w; w = strtok_r(NULL, "/", &at)) if (!strcmp(w, ime_state()->preedit)) { right++; break; }
+        type("~~");
+        n++;
+    }
+    fclose(f);
+    check("both sets of ime-ja-sets.txt, whole", total == 481 + 304);
+}
+
 int main(void) {
     snprintf(home, sizeof home, "/tmp/ime-phrase-XXXXXX");
     if (!mkdtemp(home)) return 2;
@@ -219,8 +253,8 @@ int main(void) {
     one(longest, "long phrases");
     snprintf(cmd, sizeof cmd, "%s/SKK-JISYO.L", dir);
     unlink(cmd);
-    if (!access("/usr/share/skk/SKK-JISYO.L", R_OK)) one(phrases, "the computer's dictionary");
-    else printf("skipped: the phrases of ime-ja.txt need skkdic\n");
+    if (!access("/usr/share/skk/SKK-JISYO.L", R_OK)) { one(phrases, "the computer's dictionary"); one(sets, "how often a whole phrase comes out right"); }
+    else printf("skipped: the phrases of ime-ja.txt and ime-ja-sets.txt need skkdic\n");
     static const char *const made[] = { "/.local/share/lordos/ime/learned", "/.local/share/lordos/ime", "/.local/share/lordos", "/.local/share", "/.local", "" };
     for (size_t i = 0; i < sizeof made / sizeof *made; i++) { snprintf(cmd, sizeof cmd, "%s%s", home, made[i]); remove(cmd); }
     printf("%s\n", fails ? "FAILED" : "all right");
