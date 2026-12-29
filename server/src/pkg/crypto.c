@@ -102,26 +102,29 @@ static int sha256_hw(void) { return (getauxval(AT_HWCAP) & HWCAP_SHA2) != 0; }
 #define SHA256_HW sha256_blocks_arm
 #endif
 
-static Sha256Blocks sha256_blocks;
-static void sha256_pick(void) {
-    sha256_blocks = sha256_blocks_c;
+/* chosen at the first use, which may be in several threads at once: all of them choose the same */
+static Sha256Blocks sha256_chosen;
+static Sha256Blocks sha256_pick(void) {
+    Sha256Blocks f = sha256_blocks_c;
 #ifdef SHA256_HW
-    if (sha256_hw() && !getenv("LORD_SHA256_C")) sha256_blocks = SHA256_HW;     /* LORD_SHA256_C=1: tests */
+    if (sha256_hw() && !getenv("LORD_SHA256_C")) f = SHA256_HW;     /* LORD_SHA256_C=1: tests */
 #endif
+    __atomic_store_n(&sha256_chosen, f, __ATOMIC_RELAXED);
+    return f;
 }
-static void sha256_block(Sha256 *s, const uint8_t *p) {
-    if (!sha256_blocks) sha256_pick();
-    sha256_blocks(s->h, p, 1);
+static Sha256Blocks sha256_best(void) {
+    Sha256Blocks f = __atomic_load_n(&sha256_chosen, __ATOMIC_RELAXED);
+    return f ? f : sha256_pick();
 }
+static void sha256_block(Sha256 *s, const uint8_t *p) { sha256_best()(s->h, p, 1); }
 /* Tests: 0 forces the C code, 1 goes back to the best path for this CPU. */
 void sha256_select(int hw) {
     sha256_pick();
-    if (!hw) sha256_blocks = sha256_blocks_c;
+    if (!hw) __atomic_store_n(&sha256_chosen, sha256_blocks_c, __ATOMIC_RELAXED);
 }
 /* 1 if the CPU's SHA-256 instructions are in use (for the measurements in docs/SIGNING.md). */
 int sha256_accelerated(void) {
-    if (!sha256_blocks) sha256_pick();
-    return sha256_blocks != sha256_blocks_c;
+    return sha256_best() != sha256_blocks_c;
 }
 
 void sha256_init(Sha256 *s) {
@@ -146,8 +149,7 @@ void sha256_update(Sha256 *s, const void *data, size_t len) {
         s->n = 0;
     }
     if (len >= 64) {
-        if (!sha256_blocks) sha256_pick();
-        sha256_blocks(s->h, p, len / 64);
+        sha256_best()(s->h, p, len / 64);
         p += len & ~(size_t)63;
         len &= 63;
     }

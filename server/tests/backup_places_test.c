@@ -838,7 +838,7 @@ static void test_random(void) {
 static void *one_run(void *a) {
     BkRun *r = a;
     for (int i = 0; i < 6; i++) if (bk_snapshot(r, 1798000000 + i * 90000)) return (void *)1;
-    bk_prune(r->machine, 1798000000 + 90 * 86400, 0);
+    if (!r->sealed) bk_prune(r->machine, 1798000000 + 90 * 86400, 0);
     return NULL;
 }
 static void threads(void) {
@@ -846,14 +846,18 @@ static void threads(void) {
     sh(TWO "; for i in $(seq 60); do echo $i > other/A/Code/sub/n$i; done");
     src(0, 1, "A/Code", NULL); src(1, 2, "B/Code", NULL);
     static BkRun r[3];
-    static char m[3][900];
+    static char m[3][900], st[3][700];
+    static BkSealed k[3];
     pthread_t t[3];
     BkSrc gone[2] = { V[0], V[1] };
     gone[1].carry = 1; gone[1].fd = -1;
     for (int i = 0; i < 3; i++) {
-        snprintf(m[i], sizeof m[i], "%s/disk/d%d/" BK_DIRNAME "/pc-ana", T, i);
-        sh("mkdir -p disk/d%d", i);
-        r[i] = (BkRun){ .home = H, .machine = m[i], .min_free = 1, .srcs = i == 2 ? gone : V, .nsrcs = 2 };
+        snprintf(m[i], sizeof m[i], "%s/disk/d%d/" BK_DIRNAME "/" JOB "%s", T, i, kind == SEALED ? ".v2" : "");
+        snprintf(st[i], sizeof st[i], "%s/state/%d", T, i);
+        sh("mkdir -p disk/d%d state/%d", i, i);
+        k[i] = key(0);
+        k[i].state = st[i];
+        r[i] = (BkRun){ .home = H, .machine = m[i], .min_free = 1, .srcs = i == 2 ? gone : V, .nsrcs = 2, .sealed = kind == SEALED ? &k[i] : NULL };
         must(pthread_create(&t[i], NULL, one_run, &r[i]) != 0, "thread");
     }
     for (int i = 0; i < 3; i++) { void *e; pthread_join(t[i], &e); CHECK(!e && !r[i].errors && r[i].places[0].state == BKS_COPIED, "%d: %s", i, r[i].error); }
@@ -878,7 +882,11 @@ int main(int argc, char **argv) {
     uint8_t sk[64], s[32];
     memcpy(s, seed, 32);
     crypto_eddsa_key_pair(sk, pub[0], s);
-    if (!strcmp(only, "threads")) threads();
+    if (!strcmp(only, "threads")) {
+        setenv("TZ", "UTC0", 1);        /* (backup_include_test.c: the C library's own lock) */
+        tzset();
+        for (kind = PLAIN; kind < KINDS; kind += SEALED) threads();
+    }
     else for (int i = 0; i < COUNT(all); i++) {
         if (*only && strcmp(only, all[i].name)) continue;
         int was = fails, c = checks;
