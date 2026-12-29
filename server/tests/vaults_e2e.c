@@ -17,6 +17,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -103,6 +104,8 @@ static int make(Ch *c, const char *name, const char *rel, const char *pw) {
 }
 static int count(void) { int n = 0; char *j = vc_vaults_json(); for (char *s = j; s && (s = strstr(s, "\"no\":")); s++) n++; free(j); return n; }
 static int listed_open(unsigned no) { char k[24], *j = vc_vaults_json(), *s; snprintf(k, sizeof k, "\"no\":%u,", no); s = j ? strstr(j, k) : NULL; char *e = s ? strchr(s, '}') : NULL, *o = s ? strstr(s, "\"open\":true") : NULL; int r = o && o < e; free(j); return r; }
+/* the same, waited for: the answer to them and the notice to lord-server go by two sockets, and the notice can be read after it */
+static int said(unsigned no, int open) { for (int i = 0; i < 300 && listed_open(no) != open; i++) usleep(20000); return listed_open(no) == open; }
 /* lord-vaults that this process has started */
 static int helpers(pid_t *v, int max) {
     int n = 0;
@@ -152,7 +155,7 @@ static void theirs(void) {
         if (no <= 0) { leave(&c); continue; }
         check(ok(ask(&c, "{\"op\":\"list\"}", -1)) && strstr(last, "Banco"), "looked at");
         check(ok(ask(&main_, "{\"op\":\"list\"}", -1)) && strstr(last, "Netflix") && !strstr(last, "Banco"), "each has its own");
-        check(listed_open((unsigned)no) && count() == 2, "in the list, and open");
+        check(said((unsigned)no, 1) && count() == 2, "in the list, and open");
         check(!strcmp(first, sha("Work/T.kdbx")), "opened: not a byte changed");
         check(ok(ask(&c, "{\"op\":\"lock\"}", -1)) && !unlocked(&c) && unlocked(&main_), "locked; the other isn't");
         leave(&c);
@@ -202,7 +205,7 @@ static void together(void) {
     check(n == 3, "three processes");
     kill(last_one, SIGKILL);                                 /* the newest: b's */
     check(wait_helpers(2) && err(ask(&b, "{\"op\":\"status\"}", -1), "gone") + err(last, "send") && unlocked(&a) && unlocked(&main_), "one killed: the others don't notice");
-    check(!listed_open((unsigned)nb) && listed_open((unsigned)na), "and it is said to be locked");
+    check(said((unsigned)nb, 0) && said((unsigned)na, 1), "and it is said to be locked");
     leave(&b);
     check(!join_(&b, (unsigned)nb) && ok(ask(&b, "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"clave de casa\"}", -1)), "opened again");
     /* its clock */
@@ -230,6 +233,32 @@ static void together(void) {
     check(ok(ask(&main_, "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"una clave larga\"}", -1)), "and it opens");
 }
 
+/* the turn to derive a key (vclient.c turn_open), kept by somebody else: a lock doesn't wait for it, though what is made ahead for the next save does */
+static void turn_kept(void) {
+    Ch a;
+    struct timespec t0, t1;
+    int hold = -1, no = make(&a, "V", "Work/t.kdbx", "clave del turno");
+    DIR *d = opendir("/proc/self/fd");
+    for (struct dirent *e; d && hold < 0 && (e = readdir(d));) {
+        char f[300], l[300] = "";
+        snprintf(f, sizeof f, "/proc/self/fd/%.20s", e->d_name);
+        if (readlink(f, l, sizeof l - 1) > 0 && strstr(l, "lordos-vault-turn")) hold = open(f, O_RDONLY | O_CLOEXEC);
+    }
+    if (d) closedir(d);
+    check(no > 0 && said((unsigned)no, 1) && hold >= 0 && !flock(hold, LOCK_EX), "the turn is somebody else's");
+    check(ok(ask(&a, "{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"Radio\",\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"x\"}]}}", -1)), "saved, with or without it");
+    usleep(300000);
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    vc_lock_all("screen");
+    int locked = said((unsigned)no, 0);
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    check(locked, "locked");
+    printf("  locked with the turn kept: %.1f s\n", (double)(t1.tv_sec - t0.tv_sec) + (double)(t1.tv_nsec - t0.tv_nsec) / 1e9);
+    leave(&a);
+    close(hold);
+    check(wait_helpers(1) && !vc_vault_remove((unsigned)no, 1), "and out");
+}
+
 /* eight at once; sixteen in the list; the ones that are locked make room */
 static void many(void) {
     static Ch c[VLIST_MAX];
@@ -240,9 +269,15 @@ static void many(void) {
     check(n == 7 && wait_helpers(8), "eight open");
     int full = make(&c[7], "V", "Work/m7.kdbx", "clave de muchas");
     check(full == VC_MANY && count() == 8, "not a ninth");
+    int kept = 0;                                            /* nor when one of them has just been opened, and lord-server hasn't heard it yet */
+    for (int i = 0; i < 12; i++) {
+        kept += ok(ask(&c[6], "{\"op\":\"lock\"}", -1)) && said((unsigned)no[6], 0) && ok(ask(&c[6], "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"clave de muchas\"}", -1)) &&
+                make(&c[7], "V", "Work/m7.kdbx", "clave de muchas") == VC_MANY && ok(ask(&c[6], "{\"op\":\"list\"}", -1));
+        if (kept <= i) break;
+    }
+    check(kept == 12 && count() == 8, "and none that has just been opened is closed for it");
     check(ok(ask(&c[0], "{\"op\":\"lock\"}", -1)), "one is locked, with Passwords looking at it");
-    /* the answer to them and the notice to lord-server go by two sockets: the notice can be read after it */
-    for (int i = 0; i < 200 && listed_open((unsigned)no[0]); i++) usleep(20000);
+    said((unsigned)no[0], 0);
     no[7] = make(&c[7], "V", "Work/m7.kdbx", "clave de muchas");
     check(no[7] > 0 && wait_helpers(8) && count() == 9, "and makes room");
     for (int i = 0; i < 8; i++) leave(&c[i]);
@@ -263,7 +298,11 @@ static void many(void) {
     for (int i = 0; i < 2; i++) vw_send(c[i].fd, VW_REQ, 99, j, strlen(j), NULL, 0);
     check(unlocked(&c[1]) && unlocked(&c[0]), "opened at the same time");
     for (int i = 0; i < 2; i++) leave(&c[i]);
-    for (int i = 0; i < 15; i++) check(!vc_vault_remove((unsigned)no[i], 1), "all out");
+    for (int i = 0; i < 15; i++) {
+        const char *w = vc_vault_remove((unsigned)no[i], 1);
+        if (w) printf("  %d: %s\n", i, w);
+        check(!w, "all out");
+    }
     check(count() == 1 && access(P(".local/share/lordos/vault/vaults"), F_OK), "and there is no list");
 }
 
@@ -356,6 +395,7 @@ int main(void) {
     theirs();
     together();
     gone();
+    turn_kept();
     many();
 #endif
     leave(&main_);

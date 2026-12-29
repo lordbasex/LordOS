@@ -413,6 +413,9 @@ of places, and changing them is the way to break the vault of somebody who only 
 somebody else (a shared one, from work) is read by our parser: in a process of its own, a mistake there finds only that
 vault's keys. The cost is a few megabytes for each open vault, and up to 8 MiB of locked memory each. At most 8 open at once,
 and a save waits for its turn to derive a key; an opening doesn't, as in 0.8.10.5.
+A lock doesn't wait for that turn: *Lock All* and the screen's lock close each vault when what it is deriving at that moment ends, not
+when the others end theirs. Until a vault says that it is closed, the list goes on saying that it is open. When a ninth is asked for,
+one that is locked makes room; never one that has just been opened, even if `lord-server` hasn't heard it yet.
 
 `lord-server` has a table of vaults instead of one record (`vplace.c`), sends each request to its process (`vclient.c`), and
 never has a key. Passwords gets one channel for each open vault, asked with a closed operation that only that package has. Its
