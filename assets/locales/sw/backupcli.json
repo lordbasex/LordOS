@@ -63,6 +63,7 @@
   "noDest": "Hakuna mahali pa kuhifadhi palipochaguliwa: lordos-backup dest PATH",
   "noSession": "Hakuna kipindi cha LordOS kinachoendeshwa: hii inahitaji kipindi chako cha eneo-kazi.",
   "noSessionStatus": "Hakuna kipindi cha LordOS kinachoendeshwa: hiki ndicho kilichomo mahali pa kuhifadhi, kimesomwa bila kubadilishwa.",
+  "offlineMore": "Kuna hifadhi rudufu nyingine zilizowekwa. Zinaonekana tu wakati kipindi chako kimefunguliwa.",
   "sessionGone": "Kipindi cha LordOS kiliisha kabla ya mwisho: lordos-backup status inaonyesha kilichofanya.",
   "noSuchBackup": "Hakuna hifadhi rudufu inayoitwa “{name}”: lordos-backup list inazionyesha.",
   "ambiguous": "Zaidi ya hifadhi rudufu moja zinaanza na “{name}”: andika zaidi ya jina lake.",

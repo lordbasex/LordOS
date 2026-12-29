@@ -3,6 +3,8 @@
 // folder chosen in the file dialog, or typed, becomes as a source or an exclusion. Jobs copy from the home folder only (16),
 // so each is kept relative to it ("Videos/Large"), as lord-server stores it (bk_rel_valid: no empty, "." or ".." element).
 // node server/tests/backup_model_test.mjs
+import { isCopying, phaseOf, wasStopped } from '../../sdk/backupstatusmodel.js';
+export { isCopying, phaseOf };
 
 // The safes the last backup didn't copy because they were open (status.last.safesOpen, docs/ENCRYPTED-DISKS.md section 9)
 // → [{ key, name, copied }], key a backup.* text: safeOpen has {name} and {when} (copied, in seconds), safeOpenNever {name}
@@ -121,14 +123,17 @@ const FULL = ['backup.noSpace'];
 // tone: 'ok' | 'busy' | 'warn' | 'bad' | 'off'. c: it in the settings, d: it in the status (null: not known yet).
 //   days   how long the disk has been away (null: less than one, or not known)
 //   setup  it must be encrypted and nobody has given it a passphrase yet: nothing is copied there
+//   what a backup does besides copying ('counting', 'cleaning', 'saving', 'stopping'), and 'stopped', are sdk/backupstatusmodel.js's
 //   silent its disk hasn't answered for a minute, and with one thread the others wait for it (7.1)
 export function destView(c, d, st, now) {
   const v = (key, tone, more) => ({ key, tone, pct: null, days: null, setup: false, silent: false, ...more });
   if (!d || c?.pending) return v('checking', 'off');
   if (d.unreadable) return v('refused', 'bad');
   const work = workOf(st, d.id), p = d.progress;
-  const pct = p && p.totalBytes > 0 ? Math.max(0, Math.min(100, Math.floor((p.bytes * 100) / p.totalBytes))) : null;
+  const pct = p && p.totalBytes > 0 && isCopying(d) ? Math.max(0, Math.min(100, Math.floor((p.bytes * 100) / p.totalBytes))) : null;
   const silent = !!(work && work.silent);
+  const phase = silent ? null : phaseOf(d);
+  if (phase) return v(phase, phase === 'stopping' ? 'warn' : 'busy');
   switch (d.state) {
     case 'running': return v(silent ? 'silent' : 'copying', silent ? 'bad' : 'busy', { pct, silent });
     case 'restoring': return v(silent ? 'silent' : 'restoring', silent ? 'bad' : 'busy', { silent });
@@ -148,6 +153,7 @@ export function destView(c, d, st, now) {
   if (needsSetup(c, d)) return v('setup', 'warn', { setup: true });
   if (d.state === 'locked' || d.locked) return v('locked', 'warn');
   if (d.state === 'failed') return FULL.includes(d.last?.error) ? v('full', 'bad') : v('failed', 'bad');
+  if (wasStopped(d)) return v('stopped', 'off');
   if (!d.lastOk) return v('never', 'off');
   if (d.late) return v('late', 'warn');
   if (d.last && d.last.when && (d.last.errors > 0 || (d.last.missing || []).length)) return v('partial', 'warn');
@@ -173,7 +179,7 @@ export const folderOwner = (folder) => String(folder || '').split('~')[0];
 // Backups that a disk brought, to restore them (rescue.jsx): lord-server never writes among them nor deletes one, whoever asks. A job of only those copies nothing
 export const onlyRestores = (job) => !!job?.dests?.length && job.dests.every((c) => c.restoreOnly);
 
-// What is said once for the whole window: { jobs, dests, running, waiting, paused (by the person), next, silent }
+// What is said once for the whole window: { jobs, dests, running, stopping, waiting, paused (by the person), next, silent }
 export function summary(cfg, st) {
   const jobs = (cfg?.jobs || []).filter((j) => !onlyRestores(j));
   const only = (cfg?.jobs || []).filter(onlyRestores).flatMap((j) => j.dests.map((c) => statusOf(st, j.id, c.id))).filter(Boolean);
@@ -183,7 +189,7 @@ export function summary(cfg, st) {
   const next = known.map((x) => x.d.next).filter((n) => n > 0);
   const hang = (Array.isArray(st?.now) ? st.now : []).find((n) => n.silent) || null;
   return {
-    jobs: jobs.length, dests: all.length, running: is('running').length, waiting: is('waiting').length, restoring: is('restoring').length + only.filter((d) => d.state === 'restoring').length,
+    jobs: jobs.length, dests: all.length, running: is('running').filter((x) => phaseOf(x.d) !== 'stopping').length, waiting: is('waiting').length, stopping: known.filter((x) => phaseOf(x.d) === 'stopping').length, restoring: is('restoring').length + only.filter((d) => d.state === 'restoring').length,
     paused: is('paused').filter((x) => x.d.why !== 'battery').length, battery: is('paused').filter((x) => x.d.why === 'battery').length,
     trouble: known.filter((x) => ['failed', 'refused'].includes(x.d.state) || x.d.unreadable).length,
     next: next.length ? Math.min(...next) : 0, silent: hang,

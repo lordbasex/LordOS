@@ -53,6 +53,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Stop stops a backup, and it doesn't begin again a second later.** Three faults of 0.8.10.5-beta and before, seen with a home of hundreds of thousands of files on a busy disk:
+  - After Stop, a backup that was already late began again in the same second. Now it waits for its next time, counted from when it was stopped, also after starting the computer again. *Back Up Now* works at once.
+  - Before copying, a backup deleted what others had left half made, which could take many minutes. Stop and Pause did nothing meanwhile, and the window said "0 of 0". Now what is old is deleted after the new backup is
+    made, and Stop and Pause answer in each phase: on a made-up slow disk, in less than a tenth of a second where the disk lets it. The window, the menu bar item and `lordos-backup` say what is being done: counting the files, copying, cleaning up,
+    waiting for the disk to save.
+  - Each stop and start left one more half-made copy to delete, so each start took longer. A stopped backup now goes on in the same folder, and there is never more than one. Files deleted or excluded since then are taken out of it.
+  - After Stop it says *Stopping…* at once, and then "stopped; next, 14:51". Two things can't be cut, a call that the disk is slow to answer and the last save, and then it says which. `lordos-backup stop` waits for it a moment and says the same; it also stops a
+    backup of another job, which it didn't. A backup that is being deleted can be stopped too.
+  - Tests: `backup-stop-test` (new: homes that change between stops at any moment, folders planted there), `backup-sched-test` (each phase, on a slow disk, from the three places), `tests/backup_stop_scene.sh` (new: the real window).
+- **`lordos-backup restore` says why there is nothing to restore** when the folder of the backups can't be used, for example because it is open to other computers. It said that there were no backups. And without a session, `status` and `list` say that there are other backups than
+  the first one.
 - **Backups no longer says that each backup takes the full space on an exFAT, FAT or NTFS disk when it doesn't.** It said so for every backup. The new encrypted ones don't copy again what didn't change, on any disk;
   the others do, and there it is still said.
 - **Passwords says why a PIN isn't taken by a security key that has none.** It said "Wrong PIN."; now it says that the key has no PIN yet.

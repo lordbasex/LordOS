@@ -63,6 +63,7 @@
   "noDest": "Inget mål för säkerhetskopior är valt: lordos-backup dest PATH",
   "noSession": "Ingen LordOS-session körs: det här behöver din skrivbordssession.",
   "noSessionStatus": "Ingen LordOS-session körs: det här är vad målet innehåller, läst utan att ändra det.",
+  "offlineMore": "Det finns fler säkerhetskopior inställda. De syns bara när din session är öppen.",
   "sessionGone": "LordOS-sessionen avslutades före slutet: lordos-backup status visar vad den gjorde.",
   "noSuchBackup": "Ingen säkerhetskopia heter ”{name}”: lordos-backup list visar dem.",
   "ambiguous": "Mer än en säkerhetskopia börjar med ”{name}”: skriv mer av namnet.",

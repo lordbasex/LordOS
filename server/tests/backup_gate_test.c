@@ -46,6 +46,7 @@ static atomic_int points;
 static int at_point, to, kind_now, open_;
 static char dir_now[600], path_now[600], what_now[40], change_err[256];
 static char *was_then;
+static Dest *held_;                      /* the one of the work that is changed: whoever works on it is waited for, also when it isn't one of the destinations any more */
 static int skipped_;
 static int always(void *ud) { (void)ud; return 1; }
 static void on_point(const char *what) {
@@ -53,7 +54,10 @@ static void on_point(const char *what) {
     if (open_) bk_gate.may = always;            /* (nothing is asked: how it was before) */
     if (atomic_fetch_add(&points, 1) + 1 != at_point) return;
     BkGate mine_ = bk_gate;
-    bk_gate = (BkGate){ NULL, NULL };           /* the change is the window's, not this thread's */
+    pthread_mutex_lock(&mu);
+    (held_ = dests[0])->refs++;
+    pthread_mutex_unlock(&mu);
+    bk_gate = (BkGate){ 0 };                    /* the change is the window's, not this thread's */
     char *d = dest_json(one_id, path_now, strrchr(dir_now, '/') + 1, kind_now, 1, "manual");
     job_of_dests(one_job, to == TO_ONLY ? d : "", change_err, sizeof change_err);
     free(d);
@@ -97,7 +101,7 @@ static void still(double secs) {
     for (double e = now_() + secs; n < 3 && now_() < e;) {
         turn(3);
         pthread_mutex_lock(&mu);
-        int busy = working != NULL || rjob.pending || nlooks || chk_of;
+        int busy = working != NULL || rjob.pending || nlooks || chk_of || (held_ && held_->gone && held_->refs > 1);
         for (int i = 0; i < ndests; i++) { const Dest *d = dests[i]; busy |= d->asked || d->del[0] || d->run_look || d->open.want || d->open.going || checking(d); }
         pthread_mutex_unlock(&mu);
         n = busy ? 0 : n + 1;
@@ -202,6 +206,10 @@ static int one(int kind, int work_, int change, int at) {
     LAP("after");
     free(was_then);
     was_then = NULL;
+    pthread_mutex_lock(&mu);
+    let_go(held_);
+    held_ = NULL;
+    pthread_mutex_unlock(&mu);
     job_of_dests(job, "", err, sizeof err);
     still(10);
     free(sh("chmod -R u+w '%s'; find '%s' -delete", path_now, path_now));

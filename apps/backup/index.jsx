@@ -48,6 +48,7 @@ function headline(cfg, status, s) {
   if (!s.jobs) return parts[0];
   if (!s.dests) parts.push(tr('backup.head.noDest'));
   else if (s.running) parts.push(count('backup.head.running', s.running));
+  else if (s.stopping) parts.push(tr('backup.line.stopping'));
   else if (s.restoring) parts.push(tr('backup.head.restoring'));
   else if (s.battery) parts.push(tr('backup.head.battery'));
   else if (s.paused) parts.push(tr('backup.head.paused'));

@@ -63,6 +63,7 @@
   "noDest": "Kein Backup-Ziel gewählt: lordos-backup dest PATH",
   "noSession": "Keine LordOS-Sitzung läuft: dafür braucht es deine Schreibtischsitzung.",
   "noSessionStatus": "Keine LordOS-Sitzung läuft: das enthält das Ziel, gelesen, ohne es zu ändern.",
+  "offlineMore": "Es sind weitere Backups eingerichtet. Sie sind nur zu sehen, während deine Sitzung geöffnet ist.",
   "sessionGone": "Die LordOS-Sitzung endete vor dem Ende: lordos-backup status zeigt, was sie getan hat.",
   "noSuchBackup": "Kein Backup namens „{name}“: lordos-backup list zeigt sie an.",
   "ambiguous": "Mehr als ein Backup beginnt mit „{name}“: schreib mehr vom Namen.",

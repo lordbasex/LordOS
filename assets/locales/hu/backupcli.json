@@ -63,6 +63,7 @@
   "noDest": "Nincs kiválasztva mentési cél: lordos-backup dest PATH",
   "noSession": "Nem fut LordOS-munkamenet: ehhez az asztali munkamenete kell.",
   "noSessionStatus": "Nem fut LordOS-munkamenet: ezt tartalmazza a cél, módosítás nélkül olvasva.",
+  "offlineMore": "Több mentés is be van állítva. Csak akkor láthatók, ha a munkamenet meg van nyitva.",
   "sessionGone": "A LordOS-munkamenet a vége előtt befejeződött: a lordos-backup status megmutatja, mit végzett.",
   "noSuchBackup": "Nincs „{name}” nevű mentés: a lordos-backup list megmutatja őket.",
   "ambiguous": "Több mentés is „{name}” kezdetű: írjon többet a nevéből.",

@@ -63,6 +63,7 @@
   "noDest": "No hay un destino elegido para las copias: lordos-backup dest PATH",
   "noSession": "No hay ninguna sesión de LordOS en marcha: esto necesita tu sesión de escritorio.",
   "noSessionStatus": "No hay ninguna sesión de LordOS en marcha: esto es lo que guarda el destino, leído sin cambiarlo.",
+  "offlineMore": "Hay más copias configuradas. Solo se ven con tu sesión abierta.",
   "sessionGone": "La sesión de LordOS terminó antes del final: lordos-backup status muestra lo que hizo.",
   "noSuchBackup": "No hay ninguna copia llamada «{name}»: lordos-backup list las muestra.",
   "ambiguous": "Más de una copia empieza con «{name}»: escribe más de su nombre.",

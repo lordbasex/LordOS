@@ -63,6 +63,7 @@
   "noDest": "Yedekleme hedefi seçilmedi: lordos-backup dest PATH",
   "noSession": "Çalışan bir LordOS oturumu yok: bunun için masaüstü oturumunuz gerekiyor.",
   "noSessionStatus": "Çalışan bir LordOS oturumu yok: hedefte bunlar var, değiştirilmeden okundu.",
+  "offlineMore": "Ayarlanmış başka yedekler de var. Yalnızca oturumunuz açıkken görülebilirler.",
   "sessionGone": "LordOS oturumu bitmeden sona erdi: lordos-backup status ne yaptığını gösterir.",
   "noSuchBackup": "“{name}” adında bir yedek yok: lordos-backup list onları gösterir.",
   "ambiguous": "Birden fazla yedek “{name}” ile başlıyor: adından daha fazlasını yazın.",

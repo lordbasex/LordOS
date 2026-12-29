@@ -63,6 +63,7 @@
   "noDest": "Walang napiling destinasyon ng backup: lordos-backup dest PATH",
   "noSession": "Walang tumatakbong LordOS session: kailangan nito ang iyong desktop session.",
   "noSessionStatus": "Walang tumatakbong LordOS session: ito ang laman ng destinasyon, binasa nang hindi binabago.",
+  "offlineMore": "May iba pang backup na naka-set up. Makikita lang ang mga ito kapag bukas ang session mo.",
   "sessionGone": "Natapos ang LordOS session bago matapos ang gawain: ipinapakita ng lordos-backup status ang nagawa nito.",
   "noSuchBackup": "Walang backup na tinatawag na “{name}”: ipinapakita ng lordos-backup list ang mga ito.",
   "ambiguous": "Higit sa isang backup ang nagsisimula sa “{name}”: isulat pa ang higit sa pangalan nito.",

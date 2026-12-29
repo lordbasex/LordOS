@@ -63,6 +63,7 @@
   "noDest": "Ehtiyat nüsxə təyinatı seçilməyib: lordos-backup dest PATH",
   "noSession": "LordOS sessiyası işləmir: bunun üçün iş masası sessiyanız lazımdır.",
   "noSessionStatus": "LordOS sessiyası işləmir: təyinatda bunlar var, dəyişmədən oxunub.",
+  "offlineMore": "Qurulmuş başqa ehtiyat nüsxələr də var. Onlar yalnız sessiyanız açıq olanda görünür.",
   "sessionGone": "LordOS sessiyası iş bitmədən bağlandı: lordos-backup status nə etdiyini göstərir.",
   "noSuchBackup": "“{name}” adlı ehtiyat nüsxə yoxdur: lordos-backup list onları göstərir.",
   "ambiguous": "Birdən çox ehtiyat nüsxə “{name}” ilə başlayır: adından daha çox yazın.",

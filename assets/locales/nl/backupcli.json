@@ -63,6 +63,7 @@
   "noDest": "Er is geen bestemming voor reservekopieën gekozen: lordos-backup dest PATH",
   "noSession": "Er draait geen LordOS-sessie: hiervoor is je bureaubladsessie nodig.",
   "noSessionStatus": "Er draait geen LordOS-sessie: dit staat er op de bestemming, gelezen zonder iets te wijzigen.",
+  "offlineMore": "Er zijn meer reservekopieën ingesteld. Die zijn alleen te zien terwijl je sessie open is.",
   "sessionGone": "De LordOS-sessie eindigde voor het einde: lordos-backup status toont wat ze heeft gedaan.",
   "noSuchBackup": "Geen reservekopie met de naam “{name}”: lordos-backup list toont ze.",
   "ambiguous": "Meer dan één reservekopie begint met “{name}”: schrijf meer van de naam.",

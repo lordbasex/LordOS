@@ -195,6 +195,7 @@ typedef struct Dest {
     _Atomic int cancel;                     /* the engine stops at the next chance */
     int aside;                              /* … but to go on afterwards, and nobody is told */
     int silent;                             /* its disk hasn't answered for silent_s */
+    int phase;                              /* what a backup of it is doing: BKP_… */
     double beat, last_emit, batt_at;
     BkRun run;                              /* the thread's own, without mu; what others see is prog */
     Progress prog;
@@ -278,7 +279,9 @@ static int may_still(void *ud) {
     pthread_mutex_unlock(&mu);
     return r;
 }
-static void gate(Dest *d) { bk_gate = d ? (BkGate){ may_still, d } : (BkGate){ NULL, NULL }; }
+/* …and stop: what is asked at each file of what may take minutes there (bk_stop), or NULL when it is only a moment */
+static void gate_with(Dest *d, int (*stop)(void *), void *ud) { bk_gate = (BkGate){ .may = may_still, .ud = d, .stop = stop, .sud = ud }; }
+static void gate(Dest *d) { if (d) gate_with(d, NULL, NULL); else bk_gate = (BkGate){ .may = NULL }; }
 
 static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + t.tv_nsec / 1e9; }
 
@@ -767,6 +770,7 @@ static void state_load(void) {
         d->was.oldest = WHEN(o, "oldest");
         double c = json_num(o, "count", 0);
         d->was.count = c > 0 && c <= BK_MAX_SNAPS ? (int)c : 0;
+        d->stopped = WHEN(o, "stopped");
         time_t f = WHEN(o, "failed");
         if (f && e && lerr_is(e)) { d->last.ok = 0; d->last.when = f; snprintf(d->last_error, sizeof d->last_error, "%s", e); }
     }
@@ -788,8 +792,8 @@ static void state_save(void) {
         Dest *d = dests[i];
         int bad = !d->last.ok && d->last.when;
         json_quote(q, sizeof q, bad ? d->last_error : "");
-        o += (size_t)snprintf(s + o, cap - o, "%s\n{\"id\":\"%s\",\"ok\":%lld,\"seen\":%lld,\"count\":%d,\"oldest\":%lld,\"failed\":%lld,\"error\":%s}", i ? "," : "", d->id,
-                              (long long)d->was.ok, (long long)d->was.seen, d->was.count, (long long)d->was.oldest, bad ? (long long)d->last.when : 0, q);
+        o += (size_t)snprintf(s + o, cap - o, "%s\n{\"id\":\"%s\",\"ok\":%lld,\"seen\":%lld,\"count\":%d,\"oldest\":%lld,\"stopped\":%lld,\"failed\":%lld,\"error\":%s}", i ? "," : "", d->id,
+                              (long long)d->was.ok, (long long)d->was.seen, d->was.count, (long long)d->was.oldest, (long long)d->stopped, bad ? (long long)d->last.when : 0, q);
         d->was.saved = time(NULL);
     }
     pthread_mutex_unlock(&mu);
@@ -1760,6 +1764,7 @@ static int checkpoint(BkRun *r) {
     d->beat = t;
     if (d->silent) { d->silent = 0; emit(); }
     d->prog = (Progress){ r->files, r->total_files, r->bytes, r->total_bytes, r->copied, r->linked };
+    if (d->phase != r->phase) { d->phase = r->phase; d->last_emit = t; emit(); }        /* told at once */
     int batt = set.battery && t - d->batt_at > 2;
     if (batt) {
         d->batt_at = t;
@@ -1787,6 +1792,17 @@ static int checkpoint(BkRun *r) {
     d->beat = now_s();
     int c = d->cancel;
     if (t - d->last_emit > 0.5) { d->last_emit = t; emit(); }
+    pthread_mutex_unlock(&mu);
+    return c;
+}
+
+static int run_stop(void *r) { return checkpoint(r); }
+/* a backup that is being deleted: it is in no list any more, and what is left of it goes after the next one */
+static int delete_stop(void *ud) {
+    Dest *d = ud;
+    pthread_mutex_lock(&mu);
+    d->beat = now_s();
+    int c = d->cancel;
     pthread_mutex_unlock(&mu);
     return c;
 }
@@ -1895,11 +1911,12 @@ static int all_again(BkRun *r) {
     free(all);
     return no;
 }
-/* Before a sealed run, with its folder open: the lock, this computer's key set beside the backups, and the index when it was lost and they are open. 0 */
+/* Before a sealed run, with its folder open: the lock, this computer's key set beside the backups, and the index when it was lost and they are open. 0; 1 stopped */
 static int sealed_ready(const Dest *d, int fd, char *err, size_t n) {
     double t0 = now_s();
     struct timespec ts = { 0, 50000000 };
     while (bk_lock(fd)) {
+        if (bk_stop()) return 1;
         if (now_s() - t0 > KEYS_WAIT) { lerr_set(err, n, "backup.destBusy", NULL); return -1; }
         nanosleep(&ts, NULL);
     }
@@ -1919,7 +1936,7 @@ static int sealed_ready(const Dest *d, int fd, char *err, size_t n) {
         BkoUse *u = bko_use(d->keys, d->folder, d->kstate, BKO_OPENED);
         if (u) { bst_reindex(fd, &u->k, no, sizeof no); bko_done(u); }
     }
-    return 0;
+    return bk_stop();
 }
 /* (with mu held, and as it ends) it failed before copying anything: the next session has to know it too */
 static void failed_early(Dest *d, const char *why) {
@@ -1994,6 +2011,7 @@ static void do_snapshot(Dest *d, long asked) {
     run->vm_meta = bk_vm_meta;           /* machine.json: "backup": false and the name (docs/VIRTUALIZATION.md 6.14) */
     run->ud = d;
     d->cancel = d->aside = 0;
+    d->phase = run->phase = BKP_START;
     d->last_try = time(NULL);
     d->cur_file[0] = 0;
     memset(&d->prog, 0, sizeof d->prog);
@@ -2004,7 +2022,7 @@ static void do_snapshot(Dest *d, long asked) {
 
     char skip[PATH_MAX];
     double t0 = now_s();
-    gate(d);
+    gate_with(d, run_stop, run);
     int r = -1, n = 0, fd = -1, nbad = 0;
     char at[BK_AT] = "";
     if (bk_dest_shared(d->path)) snprintf(run->error, sizeof run->error, "fileshare.placeShared");     /* asked again at the copy itself */
@@ -2013,7 +2031,7 @@ static void do_snapshot(Dest *d, long asked) {
         if ((fd = bk_open(d->machine, 1, at)) >= 0) {
             run->machine = at;
             run->skip_real = realpath(backups_dir, skip) ? skip : NULL;
-            int ready = !use || !sealed_ready(d, fd, run->error, sizeof run->error);
+            int no = use ? sealed_ready(d, fd, run->error, sizeof run->error) : 0, ready = !no;
             /* what the source was when it was chosen is asked again (docs/BACKUP-JOBS.md 3.1), and once more at the end: it may have
              * changed in the hours a copy takes. Without it the rest is copied, and no old backup that still has it goes */
             nbad = incl && ready ? sources_changed(at, run->sealed, incl, strict, run->nincl, 0) : 0;
@@ -2023,13 +2041,15 @@ static void do_snapshot(Dest *d, long asked) {
             run->keep_id = from[0] ? from : NULL;
             run->thin_later = 1;
             time_t t = time(NULL);
-            r = !ready || (nbad && !run->nincl) ? -1 : bk_snapshot(run, t);
+            r = no > 0 ? 1 : !ready || (nbad && !run->nincl) ? -1 : bk_snapshot(run, t);
             if (!r && incl) {
                 int more = sources_changed(at, run->sealed, incl, strict, run->nincl, 1);
                 nbad += more;
                 run->keep = (const char *const *)incl + nmarks - nbad;
             }
             if (nbad && r <= 0 && !run->error[0]) changed_text(run->error, sizeof run->error, incl + nmarks - nbad, nbad);
+            /* it is made. What is old, and what was left of others, goes now: stopped here, it is a backup all the same */
+            if (!r) run->phase = BKP_CLEAN;
             if (!r && use) bst_thin(fd, &use->k, t, 0, run->keep, nbad, run->keep_id);
             else if (!r) bk_thin(at, t, 0, run->keep, nbad, run->keep_id);
         } else if (errno == ELOOP) snprintf(run->error, sizeof run->error, "backup.folderIsLink");
@@ -2074,7 +2094,7 @@ static void do_snapshot(Dest *d, long asked) {
             l->ok = part ? 0 : r == 0 ? 1 : r < 0 ? 0 : -1;  /* -1: interrupted: resumed next time */
             snprintf(d->last_error, sizeof d->last_error, "%s", part ? run->error : !r ? "" : r > 0 ? "backup.interrupted" : run->error[0] ? run->error : "sys.unknown");
             snprintf(d->partial, sizeof d->partial, "%s", part ? run->id : "");
-            if (part) d->stopped = time(NULL);               /* the next one is at its time, not at once */
+            if (part || r > 0) d->stopped = time(NULL);      /* the next one is at its time, not at once */
             else if (!r) { d->last_ok = time(NULL); d->stopped = 0; }
             l->files = run->files;
             l->copied = run->copied;
@@ -2099,7 +2119,7 @@ static void do_snapshot(Dest *d, long asked) {
         snprintf(why, sizeof why, "%s", d->last_error);
     } else if (r < 0) snprintf(why, sizeof why, "%s", run->error);
     relisted(d, ids, n);
-    int tell = !d->gone && (remember(d) || r < 0 || nbad);
+    int tell = !d->gone && (remember(d) || r || nbad);
     unsigned long long c[5] = { run->files, run->copied, run->copied_bytes >> 20, run->linked, run->errors };
     work_end();                             /* the last use of d */
     pthread_mutex_unlock(&mu);
@@ -2245,13 +2265,14 @@ static void do_delete(Dest *d) {
     snprintf(id, sizeof id, "%s", d->del);
     d->del[0] = 0;
     int no = restores(d);                       /* asked when it was asked for; and again now, right before */
+    d->cancel = d->aside = 0;
     work_begin(d, W_DELETE, S_DELETING);
     emit();
     pthread_mutex_unlock(&mu);
     char at[BK_AT];
     BkoUse *use = keyed(d) && !no ? bko_use(d->keys, d->folder, d->kstate, BKO_TO_LIST) : NULL;
     int fd = use ? bk_open(d->machine, 0, at) : -1;
-    gate(d);
+    gate_with(d, delete_stop, d);
     if (fd >= 0 && !bk_lock(fd) && !bst_delete(fd, &use->k, id)) bst_sweep(fd, &use->k);
     if (fd >= 0) close(fd);
     bko_done(use);
@@ -2483,10 +2504,14 @@ static int listed(const Dest *d, const char *id) {
     return 0;
 }
 
+/* the person said Stop, and it hasn't ended yet */
+static int stopping(const Dest *d) { return working == d && d->cancel && !d->aside; }
 static void add_progress(Text *t, const Dest *d) {
     static const Progress none;
+    static const char *const phases[] = { "start", "count", "copy", "clean", "save" };
     const Progress *p = d ? &d->prog : &none;
-    add(t, "{\"files\":%llu,\"totalFiles\":%llu,\"bytes\":%llu,\"totalBytes\":%llu,\"copied\":%llu,\"linked\":%llu,\"file\":",
+    add(t, "{\"phase\":\"%s\",\"stopping\":%s,", d && working == d && work == W_BACKUP ? phases[d->phase] : "", tf(d && stopping(d)));
+    add(t, "\"files\":%llu,\"totalFiles\":%llu,\"bytes\":%llu,\"totalBytes\":%llu,\"copied\":%llu,\"linked\":%llu,\"file\":",
         U(p->files), U(p->total_files), U(p->bytes), U(p->total_bytes), U(p->copied), U(p->linked));
     quote(t, d ? d->cur_file : "");
     add(t, "}");
@@ -2584,6 +2609,7 @@ static void add_dest(Text *t, const Dest *d, time_t now, int names) {
         tf(is_enc(d)), tf(is_locked(d)), tf(k == 2 && d->disk.doubt), tf(d->disk.same), tf(d->cf->only), (long long)d->next, (long long)ok, (long long)d->was.seen, tf(late(d, now, ok)),
         here ? d->disk.n : d->was.count, (long long)(here ? d->disk.n ? bk_id_time(d->disk.ids[0]) : 0 : d->was.oldest));
     if (working == d && work == W_BACKUP) add_progress(t, d); else add(t, "null");
+    add(t, ",\"stopping\":%s", tf(stopping(d)));
     if (keyed(d)) {
         const BkjFound *l = &d->disk.later;
         add(t, ",\"keys\":\"%s\",\"used\":%.0f,\"others\":%d,\"newer\":%d,\"replaced\":%s,\"older\":%s,\"damaged\":[", d->keys, here ? d->disk.used : -1, here ? d->disk.nothers : 0, here ? d->disk.newer : 0, tf(here && d->disk.replaced), tf(here && d->disk.older));
@@ -3227,7 +3253,7 @@ int backup_pause_at(const BkAt *at, int on, char *err, size_t n) {
 /* Stop (with mu held): what it does, and what it was going to do. One that was due isn't due again at once */
 static void cancel_one(Dest *d) {
     time_t now = time(NULL);
-    int going = working == d && (work == W_BACKUP || work == W_RESTORE);
+    int going = working == d;
     if (going) { d->cancel = 1; d->aside = 0; }
     if (rjob.pending && rjob.d == d) rjob.stop = 1;
     if ((going && work == W_BACKUP) || d->asked || (d->next && d->next <= now)) d->stopped = now;
@@ -3238,6 +3264,7 @@ void backup_cancel(void) {
     if (!started) return;
     pthread_mutex_lock(&mu);
     if (first()) cancel_one(first());
+    if (working && working != first()) cancel_one(working);         /* what is going on, whose ever it is */
     choice.run = 0;
     for (Pend *p = pends; p; p = p->next) if (p->legacy) p->run = 0;
     wake();

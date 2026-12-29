@@ -63,6 +63,7 @@
   "noDest": "Tiada destinasi sandaran dipilih: lordos-backup dest PATH",
   "noSession": "Tiada sesi LordOS sedang berjalan: ini memerlukan sesi desktop anda.",
   "noSessionStatus": "Tiada sesi LordOS sedang berjalan: inilah isi destinasi, dibaca tanpa mengubahnya.",
+  "offlineMore": "Ada sandaran lain yang telah disediakan. Ia hanya boleh dilihat semasa sesi anda dibuka.",
   "sessionGone": "Sesi LordOS tamat sebelum selesai: lordos-backup status menunjukkan apa yang telah dibuat.",
   "noSuchBackup": "Tiada sandaran bernama “{name}”: lordos-backup list menunjukkannya.",
   "ambiguous": "Lebih daripada satu sandaran bermula dengan “{name}”: tulis lebih banyak daripada namanya.",

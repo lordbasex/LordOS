@@ -63,6 +63,7 @@
   "noDest": "Varmuuskopioiden kohdetta ei ole valittu: lordos-backup dest PATH",
   "noSession": "LordOS-istunto ei ole käynnissä: tämä tarvitsee työpöytäistuntosi.",
   "noSessionStatus": "LordOS-istunto ei ole käynnissä: tämä on kohteen sisältö, luettu muuttamatta sitä.",
+  "offlineMore": "Varmuuskopioita on määritetty enemmän. Ne näkyvät vain, kun istuntosi on auki.",
   "sessionGone": "LordOS-istunto päättyi ennen loppua: lordos-backup status näyttää, mitä se teki.",
   "noSuchBackup": "Varmuuskopiota nimeltä ”{name}” ei ole: lordos-backup list näyttää ne.",
   "ambiguous": "Useampi varmuuskopio alkaa ”{name}”: kirjoita nimestä enemmän.",

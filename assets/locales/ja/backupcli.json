@@ -63,6 +63,7 @@
   "noDest": "バックアップの保存先が選ばれていません：lordos-backup dest PATH",
   "noSession": "LordOS セッションが実行されていません：デスクトップセッションが必要です。",
   "noSessionStatus": "LordOS セッションが実行されていません：これは保存先の内容を変更せずに読み取ったものです。",
+  "offlineMore": "ほかにも設定済みのバックアップがあります。セッションを開いているときだけ確認できます。",
   "sessionGone": "LordOS セッションが途中で終了しました：lordos-backup status で何をしたか確認できます。",
   "noSuchBackup": "「{name}」という名前のバックアップはありません：lordos-backup list で一覧を表示できます。",
   "ambiguous": "「{name}」で始まるバックアップが複数あります：名前をもっと入力してください。",

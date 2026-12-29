@@ -121,9 +121,19 @@ static int disk_of(const char *p) {
     return p[n + 2] - '0';
 }
 #define MODE(d) __atomic_load_n(&mode[d], __ATOMIC_SEQ_CST)
+/* a disk that takes long for one kind of call: made-up busy ones */
+static const char *volatile slow_call;
+static volatile int slow_us, slow_home, dragged;
+static void drag(const char *what, const char *p) {
+    const char *s = __atomic_load_n(&slow_call, __ATOMIC_SEQ_CST);
+    const char *w = s && mine ? strstr(s, what) : NULL;
+    if (!w || (w > s && w[-1] != ' ') || (w[strlen(what)] && w[strlen(what)] != ' ')) return;
+    if (p && (slow_home ? !strncmp(p, H, strlen(H)) : disk_of(p) >= 0)) __atomic_add_fetch(&dragged, 1, __ATOMIC_SEQ_CST), usleep((unsigned)__atomic_load_n(&slow_us, __ATOMIC_SEQ_CST));
+}
 static int touch(const char *what, const char *p, int writes) {
     char real[PATH_MAX];
     p = fd_path(p, real);
+    drag(what, p);
     if (in_api && !__atomic_fetch_add(&on_interface, 1, __ATOMIC_RELAXED)) snprintf(first_bad, sizeof first_bad, "%s %.200s by a call of the interface", what, p ? p : "?");
     if (held && !in_hook && !__atomic_fetch_add(&with_mu, 1, __ATOMIC_RELAXED)) snprintf(first_bad, sizeof first_bad, "%s %.200s with mu held", what, p ? p : "?");
     int d = disk_of(p);
@@ -182,6 +192,19 @@ int __wrap_openat(int d, const char *p, int f, ...) {
 int __real_mkdirat(int d, const char *p, mode_t m);
 int __wrap_mkdirat(int d, const char *p, mode_t m);
 int __wrap_mkdirat(int d, const char *p, mode_t m) { char b[PATH_MAX]; return touch("mkdirat", fd_name(d, p, b), 1) ? -1 : __real_mkdirat(d, p, m); }
+int __real_link(const char *a, const char *b);
+int __wrap_link(const char *a, const char *b);
+int __wrap_link(const char *a, const char *b) { return touch("link", b, 1) ? -1 : __real_link(a, b); }
+int __real_unlinkat(int d, const char *p, int f);
+int __wrap_unlinkat(int d, const char *p, int f);
+int __wrap_unlinkat(int d, const char *p, int f) { char b[PATH_MAX]; return touch("unlinkat", fd_name(d, p, b), 0) ? -1 : __real_unlinkat(d, p, f); }
+static const char *of_fd(int fd, char *b) { char p[64]; snprintf(p, sizeof p, "/proc/self/fd/%d", fd); return fd_path(p, b); }
+int __real_syncfs(int fd);
+int __wrap_syncfs(int fd);
+int __wrap_syncfs(int fd) { char b[PATH_MAX]; return touch("syncfs", of_fd(fd, b), 0) ? -1 : __real_syncfs(fd); }
+ssize_t __real_copy_file_range(int in, off_t *i, int out, off_t *o, size_t n, unsigned f);
+ssize_t __wrap_copy_file_range(int in, off_t *i, int out, off_t *o, size_t n, unsigned f);
+ssize_t __wrap_copy_file_range(int in, off_t *i, int out, off_t *o, size_t n, unsigned f) { char b[PATH_MAX]; return touch("copy_file_range", of_fd(out, b), 1) ? -1 : __real_copy_file_range(in, i, out, o, n, f); }
 int __real_fsops_allowed(const char *p);
 int __wrap_fsops_allowed(const char *p);
 int __wrap_fsops_allowed(const char *p) { (void)touch("fsops_allowed", p, 0); return disk_of(p) >= 0 || __real_fsops_allowed(p); }
@@ -706,6 +729,119 @@ static void c_one_bad(void) {
     CHECK(told, "a disk that says nothing in the middle of a copy: %.300s", from("\"now\""));
     set_mode(0, FINE);
     CHECK(WAIT(!busy() && strlen(ran) >= 9, 10) && !strstr(status(), "\"silent\":true"), "and it goes on: %s", ran_now());
+}
+
+/* Stop on a slow disk (docs/SYSTEM.md "On-disk layout"): in every phase, from what the window, the menu bar item and the command call, of a backup
+ * that is overdue by hours. It ends soon, isn't due again until its next time, and "Back up now" works after it */
+static void stop_as(int how) {
+    if (how == 0) CHECK(!API(backup_cancel_at(AT(0, 0), err, sizeof err)), "%s", err);          /* the window */
+    else if (how == 1) CHECK(!API(backup_cancel_at(NULL, err, sizeof err)), "%s", err);         /* the menu bar item */
+    else (void)API((backup_cancel(), 0));                                                       /* the command */
+}
+static double stopped_in(int how) { double t = now_s(); stop_as(how); return WAIT(!busy(), 10) ? now_s() - t : 99; }
+static void slow(const char *call, int us, int in_the_home) { slow_home = in_the_home; SET(dragged, 0); __atomic_store_n(&slow_us, us, __ATOMIC_SEQ_CST); __atomic_store_n(&slow_call, call, __ATOMIC_SEQ_CST); }
+static void stops(int enc) {
+    const struct { const char *name, *call; int us, home, phase, files; } P[] = {
+        { "count", "lstat openat opendir", 4000, 1, BKP_COUNT, 0 }, { "copy", enc ? "openat lstat" : "link", 8000, 0, BKP_COPY, 20 },
+        { "a large file", enc ? "none" : "copy_file_range", 60000, 0, BKP_COPY, 0 }, { "clean", enc ? "unlinkat openat opendir" : "unlinkat", 8000, 0, BKP_CLEAN, 0 }, { "save", "syncfs", 2500000, 0, BKP_SAVE, 0 },
+    };
+    static const char *const hows[] = { "the window", "the menu bar item", "the command" };
+    start();
+    sh("cd '%s' && for d in $(seq 12); do mkdir Docs/$d; for f in $(seq 40); do echo $d $f > Docs/$d/$f; done; done", H);
+    CHECK(!set_jobs(enc ? "[" JOB("", WHOLE, DEST("@0", "hourly", "true")) "]" : "[" JOB("", WHOLE, DEST("@0", "hourly", "false")) "]"), "%s", err);
+    CHECK(WAIT(!pending() && ndests == 1, 5), "taken");
+    if (enc) CHECK(!API(backup_unlock_at(AT(0, 0), "a passphrase", 1, err, sizeof err)) && WAIT(DD(0, 0)->have_key, 10), "%s", err);
+    CHECK(WAIT(!busy(), 10) && !run_all() && IN(DD(0, 0)->last_ok), "the first one: %s", err);
+    double most = 0;
+    for (size_t p = 0; p < sizeof P / sizeof *P; p++) for (int how = 0; how < 3; how++) {
+        if (!strcmp(P[p].call, "none") || (enc && P[p].phase == BKP_SAVE)) continue;
+        const char *w = P[p].name, *h = hows[how];
+        if (P[p].us == 60000) sh("rm -f '%s/zz'; head -c 60M /dev/zero | tr '\\0' x > '%s/zz'", H, H);
+        if (P[p].phase == BKP_CLEAN && enc) sh("rm -r '%s/Docs/%d'", H, how + 1);
+        else if (P[p].phase == BKP_CLEAN) sh("cd \"$(dirname \"$(find '%s/d0' -maxdepth 4 -name '2*-*-*-*' | head -1)\")\"; cp -al \"$(ls -d 2*-*-*-* | tail -1)\" .deleting-2020-01-01-00000%d", T, how);
+        slow(P[p].call, P[p].us, P[p].home);
+        forget_ran();
+        later(5 * 3600);                    /* overdue by hours: it begins by itself */
+        int there = WAIT(work == W_BACKUP && DD(0, 0)->run.phase == P[p].phase && (!P[p].files || DD(0, 0)->prog.files > (unsigned)P[p].files) && dragged > (P[p].phase == BKP_SAVE || (enc && P[p].phase == BKP_CLEAN) ? 0 : 12), 15);
+        CHECK(there, "%s: it gets there: %s, phase %d", w, ran_now(), IN(DD(0, 0)->phase));
+        if (P[p].us == 60000) CHECK(WAIT(DD(0, 0)->prog.bytes > 4u << 20 && strstr(DD(0, 0)->cur_file, "zz"), 10), "in the large file");
+        if (P[p].phase == BKP_SAVE) {       /* the kernel's: it can't be cut, and it is said */
+            stop_as(how);
+            CHECK(says(id_of(0, 0), "\"phase\":\"save\",\"stopping\":true"), "%s from %s: it says that it is stopping: %.500s", w, h, about(id_of(0, 0)));
+            CHECK(WAIT(!busy(), 10), "and it ends");
+        } else {
+            double t = stopped_in(how);
+            if (t > most) most = t;
+            CHECK(t < 0.5 * slower, "%s from %s: stopped in %.2f s", w, h, t);
+        }
+        /* made already when it was cleaning, or saving */
+        int made = P[p].phase == BKP_CLEAN || (P[p].phase == BKP_SAVE && IN(DD(0, 0)->last.ok) == 1);
+        CHECK(IN(DD(0, 0)->last.ok) == (made ? 1 : -1) && !says(id_of(0, 0), "\"stopping\":true") && says(id_of(0, 0), "\"state\":\"idle\""), "%s from %s: %.600s", w, h, about(id_of(0, 0)));
+        /* not again at once, nor in a while, though it is overdue by hours */
+        slow(NULL, 0, 0);
+        for (int i = 0; i < 5; i++) { turn(30); later(11 * 60); }
+        turn(100);
+        CHECK(!strcmp(ran_now(), "A0 ") && !IN(work), "%s from %s: it doesn't begin again: %s", w, h, ran_now());
+        time_t next = IN(DD(0, 0)->next), now = time(NULL);
+        CHECK(next > now && next <= now + 3600, "%s from %s: the next one is in %ld s", w, h, (long)(next - now));
+        if (how == 0) { later(6 * 60); CHECK(WAIT(!strcmp(ran, "A0 A0 ") && !busy() && DD(0, 0)->last.ok == 1, 15), "%s: at its time it is made: %s", w, ran_now()); }
+        else CHECK(!run_all() && !strcmp(ran_now(), "A0 A0 ") && IN(DD(0, 0)->last.ok) == 1, "%s from %s: Back up now after it: %s", w, h, ran_now());
+        if (!enc) CHECK(!is_there(0, "*/.inprogress-*") && !is_there(0, "*/.deleting-*") && !is_there(0, "*/.resume-*"), "%s from %s: nothing of it is left", w, h);
+    }
+    /* Pause in each, for a while, and it goes on */
+    for (size_t p = 0; p < sizeof P / sizeof *P; p++) {
+        if (!strcmp(P[p].call, "none") || P[p].phase == BKP_SAVE || (P[p].phase == BKP_CLEAN && enc)) continue;
+        if (P[p].us == 60000) sh("rm -f '%s/zz'; head -c 60M /dev/zero | tr '\\0' y > '%s/zz'", H, H);
+        if (P[p].phase == BKP_CLEAN) sh("cd \"$(dirname \"$(find '%s/d0' -maxdepth 4 -name '2*-*-*-*' | head -1)\")\"; cp -al \"$(ls -d 2*-*-*-* | tail -1)\" .deleting-2020-01-01-000009", T);
+        slow(P[p].call, P[p].us, P[p].home);
+        forget_ran();
+        later(5 * 3600);
+        CHECK(WAIT(work == W_BACKUP && DD(0, 0)->run.phase == P[p].phase && (!P[p].files || DD(0, 0)->prog.files > (unsigned)P[p].files) && dragged > (P[p].phase == BKP_SAVE || (enc && P[p].phase == BKP_CLEAN) ? 0 : 12), 15), "%s", P[p].name);
+        double t0 = now_s();
+        CHECK(!API(backup_pause_at(NULL, 1, err, sizeof err)) && WAIT(DD(0, 0)->state == S_PAUSED, 5), "%s", err);
+        double t = now_s() - t0;
+        if (t > most) most = t;
+        CHECK(t < 0.5 * slower, "%s: paused in %.2f s", P[p].name, t);
+        turn(100);
+        slow(NULL, 0, 0);
+        CHECK(!API(backup_pause_at(NULL, 0, err, sizeof err)) && WAIT(!busy() && DD(0, 0)->last.ok == 1, 15) && !strcmp(ran_now(), "A0 "), "%s: resumed, and it ends: %s", P[p].name, ran_now());
+    }
+    printf("    the longest a Stop or a Pause took: %.0f ms\n", most * 1e3);
+    /* stopped while the disk is looked at, before it begins: it isn't begun when the disk answers */
+    set_mode(0, SILENT);
+    forget_ran();
+    later(5 * 3600);
+    CHECK(WAIT(waits(0), 5), "it is looked at");
+    stop_as(1);
+    turn(50);
+    set_mode(0, FINE);
+    turn(300);
+    later(20 * 60);
+    CHECK(WAIT(!waits(0) && work == W_NONE, 5) && !ran_now()[0], "stopped before it began: %s", ran_now());
+}
+static void c_stop(void) { stops(0); }
+static void c_stop_sealed(void) { stops(1); }
+/* and it is remembered: the next session doesn't begin it at once either */
+static void c_stop_kept(void) {
+    start();
+    CHECK(!set_jobs("[" JOB("", WHOLE, DEST("@0", "hourly", "false")) "]") && WAIT(!pending() && ndests == 1 && !busy(), 10) && !run_all(), "%s", err);
+    sh("head -c 60M /dev/zero | tr '\\0' x > '%s/zz'", H);
+    slow("copy_file_range", 60000, 0);
+    LATER(5 * 3600);
+    lock_(&mu); wake(); quiet_unlock();
+    CHECK(WAIT(work == W_BACKUP && DD(0, 0)->phase == BKP_COPY, 10) && stopped_in(0) < 1 * slower, "stopped");
+    int there = 0;
+    for (int i = 0; i < 500 && !there; i++) { usleep(10000); const char *t = strstr(get(in_home(".local/state/lordos/backup-state.json")), "\"stopped\":"); there = t && t[10] != '0'; }
+    CHECK(there, "it is remembered: %s", get(in_home(".local/state/lordos/backup-state.json")));
+}
+static void c_stop_kept_again(void) {
+    LATER(5 * 3600 + 600);                  /* the other session's clock went on, and ten minutes */
+    start();
+    CHECK(WAIT(ndests == 1 && DD(0, 0)->disk.known == 2, 5), "it is there");
+    turn(500);
+    CHECK(!ran_now()[0] && !IN(work), "it isn't begun: %s", ran_now());
+    later(3600);
+    CHECK(WAIT(!strcmp(ran, "A0 ") && !busy() && DD(0, 0)->last.ok == 1, 10), "but at its time: %s", ran_now());
 }
 
 /* late is of a computer that is on: a night off, or asleep, isn't a fault of the backups */
@@ -1506,8 +1642,9 @@ static void c_points(void) {
     char folder[3][PATH_MAX];
     int all = 0;
     for (size_t c = 0; c < sizeof changes / sizeof *changes; c++) {
+        enum { POINTS = 2000 };                 /* more than there are: a backup asks at each file whether it goes on */
         int k = 1, made = 0;
-        for (; k < 400; k += stride) {
+        for (; k < POINTS; k += stride) {
             set_mode(1, FINE);
             CHECK(WAIT(work == W_NONE && !chk_of && !nlooks, 20), "%s at point %d: everything ends", changes[c].name, k);
             sh("rm -rf '%s'/d[023]/LordOS-Backups; find '%s'/d1/LordOS-Backups/* -mindepth 1 -maxdepth 1 -name '2*' -exec rm -rf {} +; printf '%s %d' > '%s/Docs/a.txt'; printf '%s %d' > '%s/Pics/b.txt'", T, T, SECRET, k, H, SECRET, k, H);
@@ -1550,7 +1687,7 @@ static void c_points(void) {
             if (!hit) break;
         }
         if (!c) all = k;
-        CHECK(k > 20 && k >= all / 2 && k < 400, "%s: every point was tried (%d of %d)", changes[c].name, k, all);
+        CHECK(k > 20 && k >= all / 2 && k < POINTS, "%s: every point was tried (%d of %d)", changes[c].name, k, all);
         printf("    %-38s at %3d points, %3d encrypted ones read back\n", changes[c].name, (k + stride - 1) / stride, made);
     }
     CHECK(!set_jobs("[]") && WAIT(!slots() && no_secrets(), 10), "and no key is left");
@@ -1869,7 +2006,7 @@ static void c_cut(void) {
 }
 
 static const struct { const char *name; void (*fn)(void); int same; } cases[] = {       /* same: in the home of the one before */
-    { "fields", c_fields, 0 }, { "at", c_at, 0 }, { "order", c_order, 0 }, { "one-bad", c_one_bad, 0 }, { "late", c_late, 0 }, { "removed", c_removed, 0 }, { "aside", c_aside, 0 },
+    { "fields", c_fields, 0 }, { "at", c_at, 0 }, { "order", c_order, 0 }, { "one-bad", c_one_bad, 0 }, { "late", c_late, 0 }, { "stop", c_stop, 0 }, { "stop-sealed", c_stop_sealed, 0 }, { "stop-kept", c_stop_kept, 0 }, { "stop-kept-again", c_stop_kept_again, 1 }, { "removed", c_removed, 0 }, { "aside", c_aside, 0 },
     { "encrypted", c_encrypted, 0 }, { "choices", c_choices, 0 }, { "edited", c_edited, 0 }, { "source-link", c_source_link, 0 }, { "source-names", c_source_names, 0 }, { "odd-disk", c_odd_disk, 0 }, { "ask-encrypt", c_ask_encrypt, 0 }, { "ask-left", c_ask_left, 0 },
     { "found", c_found, 0 }, { "found-again", c_found_again, 1 }, { "found-elsewhere", c_found_elsewhere, 0 }, { "found-next", c_found_next, 1 },
     { "planted", c_planted, 0 }, { "planted-again", c_planted_again, 1 }, { "planted-older", c_planted_older, 1 }, { "planted-damaged", c_planted_damaged, 1 }, { "planted-lost", c_planted_lost, 1 }, { "marks", c_marks, 0 }, { "points", c_points, 0 }, { "saving", c_saving, 0 }, { "many", c_many, 0 }, { "cut", c_cut, 0 },

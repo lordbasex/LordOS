@@ -377,6 +377,28 @@ static char home[PATH_MAX];
 
 typedef struct { char dest[PATH_MAX], machine[PATH_MAX + 192]; int have, enc; char excl[64][256]; int nexcl; char interval[16]; int battery; } Offline;
 
+/* how many destinations the person's backups have, in any job (backup-jobs.json): this file reads only the first one's */
+static int offline_dests(void) {
+    char p[PATH_MAX + 64];
+    snprintf(p, sizeof p, "%s/.config/lordos/backup-jobs.json", home);
+    int fd = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC), n = 0;
+    struct stat st;
+    if (fd < 0) return 0;
+    char *buf = !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size > 0 && st.st_size < (4 << 20) ? malloc((size_t)st.st_size) : NULL;
+    ssize_t k = buf ? read(fd, buf, (size_t)st.st_size) : -1;
+    close(fd);
+    JDoc d;
+    if (k > 0 && !json_parse(buf, (size_t)k, &d, NULL, 0)) {
+        const JVal *js = json_get(d.root, "jobs");
+        for (const JVal *j = js && js->type == J_ARR ? js->kid : NULL; j; j = j->next) {
+            const JVal *ds = json_get(j, "dests");
+            for (const JVal *e = ds && ds->type == J_ARR ? ds->kid : NULL; e; e = e->next) n++;
+        }
+        json_free(&d);
+    }
+    free(buf);
+    return n;
+}
 static int offline_read(Offline *o) {
     memset(o, 0, sizeof *o);
     snprintf(o->interval, sizeof o->interval, "hourly");
@@ -474,11 +496,27 @@ static int load_ids(int *session) {
     return 0;
 }
 
+static const JVal *dest_now(const JDoc *st, const char *job, const char *dest);
+/* There are no backups to name because their place can't be used (its folder is a link, or it is open to other computers): that is said, not
+ * that there are none. 1 when it was */
+static int said_why_none(int session) {
+    if (nids || !session) return 0;
+    JDoc d;
+    BkCliReq q = { .verb = BKCLI_STATUS };
+    if (ask_json(&q, &d, NULL)) return 0;
+    const JVal *e = dest_now(&d, at_job, at_dest);
+    const char *why = e ? json_str(e, "why") : NULL;
+    int yes = why && strchr(why, '.') != NULL;          /* (a code; "battery" and the like say why it waits) */
+    if (yes) fail_line(why, BKCLI_FAILED);
+    json_free(&d);
+    return yes;
+}
+
 /* BACKUP → its name (out, BKCLI_ID_LEN): exact, "latest", or a unique start. 0, else said why */
 static int resolve(const char *q, char *out, int *session) {
     int r = load_ids(session);
     if (r == -1) { fail_msg(BKCLI_FAILED, T("noDest")); return -1; }
-    if (r < 0) return -1;
+    if (r < 0 || said_why_none(*session)) return -1;
     if (!strcmp(q, "latest") || !strcmp(q, "last")) {
         if (!nids) { fail_msg(BKCLI_FAILED, T("noBackups")); return -1; }
         memcpy(out, ids[nids - 1], BKCLI_ID_LEN);
@@ -513,6 +551,21 @@ static const char *state_text(const char *s) {
 
 static const JVal *dest_now(const JDoc *st, const char *job, const char *dest);
 
+/* what a backup does besides copying, in the app's words: it looks at the disk, counts, cleans, waits for the disk, or stops. NULL: it copies.
+ * e: the status, or a destination in it */
+static const char *phase_text(const JVal *e) {
+    const JVal *pr = json_get(e, "progress");
+    if (json_bool(e, "stopping", 0) || (pr && pr->type == J_OBJ && json_bool(pr, "stopping", 0))) return TB("card.stopping");
+    const char *p = pr && pr->type == J_OBJ ? json_str(pr, "phase") : NULL;
+    if (!p) return NULL;
+    return !strcmp(p, "start") ? TB("checking") : !strcmp(p, "count") ? TB("card.counting") : !strcmp(p, "clean") ? TB("card.cleaning") : !strcmp(p, "save") ? TB("card.saving") : NULL;
+}
+/* the person stopped the last one, and there has been no good one since */
+static int was_stopped(const JVal *e) {
+    const JVal *l = json_get(e, "last");
+    return l && json_num(l, "ok", 0) < 0 && json_num(l, "when", 0) > json_num(e, "lastOk", 0);
+}
+
 static int cmd_status(void) {
     JDoc st, cf;
     BkCliReq q = { .verb = BKCLI_STATUS };
@@ -537,8 +590,8 @@ static int cmd_status(void) {
             mcli_json_str(stdout, have ? o.dest : "");
             printf(",\"destAvailable\":%s,\"interval\":", avail ? "true" : "false");
             mcli_json_str(stdout, o.interval);
-            printf(",\"pauseOnBattery\":%s,\"destEncrypted\":%s,\"backups\":%d,\"lastOk\":%.0f}\n", o.battery ? "true" : "false",
-                   o.enc ? "true" : "false", n, last > 0 ? last : 0);
+            printf(",\"pauseOnBattery\":%s,\"destEncrypted\":%s,\"backups\":%d,\"lastOk\":%.0f,\"destinations\":%d}\n", o.battery ? "true" : "false",
+                   o.enc ? "true" : "false", n, last > 0 ? last : 0, offline_dests());
             return 0;
         }
         puts(T("noSessionStatus"));
@@ -553,6 +606,7 @@ static int cmd_status(void) {
         printf("%d\n", n);
         label("label.last", w);
         puts(n ? time_text(last, a, sizeof a) : TB("never"));
+        if (offline_dests() > (have ? 1 : 0)) puts(T("offlineMore"));
         return 0;
     }
     char *raw = strdup(answer_buf ? answer_buf + 2 : "{}");     /* the status's JSON, before the next request */
@@ -594,6 +648,7 @@ static int cmd_status(void) {
     }
     label("label.state", w);
     if (state && !strcmp(state, "paused") && json_bool(s, "battery", 0)) puts(TB("pausedBattery"));
+    else if (state && !strcmp(state, "idle") && was_stopped(s)) puts(TB("state.stopped"));
     else puts(state_text(state));
     if (have_cf) {
         label("label.schedule", w);
@@ -637,11 +692,13 @@ static int cmd_status(void) {
     const JVal *pr = json_get(s, "progress");
     if (state && (!strcmp(state, "running") || !strcmp(state, "paused")) && pr) {
         double tf = json_num(pr, "totalFiles", 0), f = json_num(pr, "files", 0);
+        const char *phase = phase_text(s);
         label("label.progress", w);
         char pc[16];
         snprintf(pc, sizeof pc, "%.0f%%", tf > 0 ? 100.0 * f / tf : 0.0);
-        fputs(say("progress", "percent", pc, "files", num_text(f, a, sizeof a), "total", num_text(tf, b, sizeof b), NULL), stdout);
-        const char *file = json_str(pr, "file");
+        if (phase) fputs(phase, stdout);
+        else fputs(say("progress", "percent", pc, "files", num_text(f, a, sizeof a), "total", num_text(tf, b, sizeof b), NULL), stdout);
+        const char *file = phase ? NULL : json_str(pr, "file");
         if (file && file[0]) { fputs(" · ", stdout); tputs_clean(file, stdout); }
         putchar('\n');
     }
@@ -691,6 +748,7 @@ static int cmd_list(void) {
         puts("]");
     } else if (r == -1 || !nids) {
         puts(r == -1 ? T("noDest") : T("noBackups"));
+        if (!session && offline_dests() > (r == -1 ? 0 : 1)) puts(T("offlineMore"));
     } else {
         const char *h1 = T("col.backup"), *h2 = T("col.date"), *h3 = T("col.detail");
         int w1 = cols(h1) > 17 ? cols(h1) : 17, w2 = cols(h2) > 16 ? cols(h2) : 16;
@@ -708,6 +766,7 @@ static int cmd_list(void) {
         snprintf(n, sizeof n, "%d", nids);
         puts(say("count", "count", n, NULL));
         if (!session) puts(T("noSessionStatus"));
+        if (!session && offline_dests() > 1) puts(T("offlineMore"));
     }
     if (have_st) json_free(&st);
     return 0;
@@ -860,7 +919,9 @@ static int wait_backup(double when0) {
             char a[32], b[32], pc[16], line[2400];
             double tf = json_num(pr, "totalFiles", 0), f = json_num(pr, "files", 0);
             snprintf(pc, sizeof pc, "%.0f%%", tf > 0 ? 100.0 * f / tf : 0.0);
+            const char *phase = phase_text(d.root);
             if (!strcmp(state, "paused")) snprintf(line, sizeof line, "%s", json_bool(d.root, "battery", 0) ? TB("pausedBattery") : state_text("paused"));
+            else if (phase) snprintf(line, sizeof line, "%s", phase);
             else {
                 const char *file = json_str(pr, "file");
                 snprintf(line, sizeof line, "%s%s%.200s", say("progress", "percent", pc, "files", num_text(f, a, sizeof a), "total", num_text(tf, b, sizeof b), NULL),
@@ -906,7 +967,8 @@ static int wait_many(void) {
                     char pc[16], line[2400];
                     double tf = json_num(pr, "totalFiles", 0), fi = json_num(pr, "files", 0);
                     snprintf(pc, sizeof pc, "%.0f%%", tf > 0 ? 100.0 * fi / tf : 0.0);
-                    snprintf(line, sizeof line, "%s: %s", a->name, say("progress", "percent", pc, "files", num_text(fi, f, sizeof f), "total", num_text(tf, c, sizeof c), NULL));
+                    const char *phase = phase_text(e);
+                    snprintf(line, sizeof line, "%s: %s", a->name, phase ? phase : say("progress", "percent", pc, "files", num_text(fi, f, sizeof f), "total", num_text(tf, c, sizeof c), NULL));
                     progress_line(line);
                 }
             } else if (s && ++a->idle > 5 && (!strcmp(s, "nodest") || !strcmp(s, "refused") || !strcmp(s, "locked"))) {
@@ -956,6 +1018,47 @@ static int cmd_now(int wait) {
     if (c) return fail_line(pl, exit_for(pl));
     if (!wait) return ok_done(T("started"));
     return wait_backup(when0);
+}
+
+/* Stop: it answers at once, and says it when what was going on hasn't ended in a moment, and why */
+#define STOP_WAIT_MS 1500
+static int stopping_now(const JDoc *d, int *saves) {
+    const JVal *js = json_get(d->root, "jobs"), *pr = json_get(d->root, "progress");
+    int yes = pr && pr->type == J_OBJ && json_bool(pr, "stopping", 0);
+    const char *p = yes ? json_str(pr, "phase") : NULL;
+    *saves = p && !strcmp(p, "save");
+    for (const JVal *j = js && js->type == J_ARR ? js->kid : NULL; j; j = j->next) {
+        const JVal *ds = json_get(j, "dests");
+        for (const JVal *e = ds && ds->type == J_ARR ? ds->kid : NULL; e; e = e->next) {
+            if (!json_bool(e, "stopping", 0)) continue;
+            yes = 1;
+            pr = json_get(e, "progress");
+            p = pr && pr->type == J_OBJ ? json_str(pr, "phase") : NULL;
+            if (p && !strcmp(p, "save")) *saves = 1;
+        }
+    }
+    return yes;
+}
+static int cmd_stop(void) {
+    const char *pl = NULL;
+    int c = ask_verb(BKCLI_STOP, &pl);
+    if (c < 0) return no_session();
+    if (c) return fail_line(pl, exit_for(pl));
+    for (int ms = 0;; ms += 100) {
+        JDoc d;
+        int saves = 0;
+        if (status_now(&d)) break;
+        int yes = stopping_now(&d, &saves);
+        json_free(&d);
+        if (!yes) break;
+        if (ms >= STOP_WAIT_MS) {
+            if (json_out) { puts("{\"ok\":true,\"stopping\":true}"); return BKCLI_OK; }
+            printf("%s %s\n", TB("card.stopping"), TB(saves ? "card.stoppingSave" : "card.stoppingDisk"));
+            return BKCLI_OK;
+        }
+        nap(100);
+    }
+    return ok_done(T("stopped"));
 }
 
 static int cmd_simple(int verb, const char *done) {
@@ -1684,8 +1787,9 @@ int main(int argc, char **argv) {
     if (!strcmp(cmd, "check")) return na ? usage_err(say("unknown", "arg", args[0], NULL)) : cmd_check();
     if (!strcmp(cmd, "stop") || !strcmp(cmd, "pause") || !strcmp(cmd, "resume") || !strcmp(cmd, "lock")) {
         if (na) return usage_err(say("unknown", "arg", args[0], NULL));
-        int v = !strcmp(cmd, "stop") ? BKCLI_STOP : !strcmp(cmd, "pause") ? BKCLI_PAUSE : !strcmp(cmd, "resume") ? BKCLI_RESUME : BKCLI_LOCK;
-        const char *done = v == BKCLI_STOP ? "stopped" : v == BKCLI_PAUSE ? "paused" : v == BKCLI_RESUME ? "resumed" : "locked";
+        if (!strcmp(cmd, "stop")) return cmd_stop();
+        int v = !strcmp(cmd, "pause") ? BKCLI_PAUSE : !strcmp(cmd, "resume") ? BKCLI_RESUME : BKCLI_LOCK;
+        const char *done = v == BKCLI_PAUSE ? "paused" : v == BKCLI_RESUME ? "resumed" : "locked";
         return cmd_simple(v, T(done));
     }
     if (!strcmp(cmd, "restore")) return cmd_restore(na, args);
