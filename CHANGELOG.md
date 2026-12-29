@@ -256,6 +256,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     firmware needs to start the 64-bit kernel.
   - **The installer** puts that loader on the disk (`EFI/BOOT/BOOTIA32.EFI`) and installs its package, `grub-efi-ia32`, so GRUB's updates reach
     it. Its root side decides, from what the kernel says of the firmware. If the ISO lacks those packages, it says so and writes nothing.
+  - **The wizard says nothing of the boot order there:** no entry is added, and two of its sentences promised the first place.
   - **Beside another system,** LordOS starts there only from `EFI/BOOT`. If another system's files are in it, LordOS doesn't touch them and refuses to
     install beside that system, before anything is written. An earlier LordOS's copy is brought up to date. If LordOS's copy can't be written, the
     install fails and is undone.
