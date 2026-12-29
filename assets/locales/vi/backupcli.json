@@ -63,6 +63,7 @@
   "noDest": "Chưa chọn đích sao lưu: lordos-backup dest PATH",
   "noSession": "Không có phiên LordOS nào đang chạy: việc này cần phiên màn hình nền của bạn.",
   "noSessionStatus": "Không có phiên LordOS nào đang chạy: đây là nội dung của đích, được đọc mà không thay đổi.",
+  "offlineMore": "Còn có các bản sao lưu khác đã được thiết lập. Chỉ xem được chúng khi phiên của bạn đang mở.",
   "sessionGone": "Phiên LordOS đã kết thúc trước khi xong: lordos-backup status cho biết nó đã làm gì.",
   "noSuchBackup": "Không có bản sao lưu nào tên “{name}”: lordos-backup list sẽ liệt kê chúng.",
   "ambiguous": "Có hơn một bản sao lưu bắt đầu bằng “{name}”: hãy viết thêm tên.",

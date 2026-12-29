@@ -63,6 +63,7 @@
   "noDest": "Belum ada tujuan cadangan yang dipilih: lordos-backup dest PATH",
   "noSession": "Tidak ada sesi LordOS yang berjalan: ini memerlukan sesi desktop Anda.",
   "noSessionStatus": "Tidak ada sesi LordOS yang berjalan: ini isi tujuan, dibaca tanpa mengubahnya.",
+  "offlineMore": "Ada cadangan lain yang sudah diatur. Cadangan itu hanya terlihat saat sesi Anda terbuka.",
   "sessionGone": "Sesi LordOS berakhir sebelum selesai: lordos-backup status menunjukkan apa yang sudah dikerjakan.",
   "noSuchBackup": "Tidak ada cadangan bernama “{name}”: lordos-backup list menampilkannya.",
   "ambiguous": "Lebih dari satu cadangan diawali “{name}”: tulis lebih banyak dari namanya.",

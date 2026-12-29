@@ -63,6 +63,7 @@
   "noDest": "Nepasirinkta kopijų paskirties vieta: lordos-backup dest PATH",
   "noSession": "LordOS seansas neveikia: tam reikia jūsų darbalaukio seanso.",
   "noSessionStatus": "LordOS seansas neveikia: štai ką turi paskirties vieta, perskaityta jos nekeičiant.",
+  "offlineMore": "Yra nustatyta daugiau kopijų. Jos matomos tik atidarius jūsų seansą.",
   "sessionGone": "LordOS seansas baigėsi anksčiau laiko: lordos-backup status parodo, ką jis padarė.",
   "noSuchBackup": "Nėra kopijos, pavadintos „{name}“: lordos-backup list jas parodo.",
   "ambiguous": "Daugiau nei viena kopija prasideda „{name}“: įrašykite ilgesnę pavadinimo dalį.",

@@ -63,6 +63,7 @@
   "noDest": "백업 대상이 선택되지 않았습니다: lordos-backup dest PATH",
   "noSession": "실행 중인 LordOS 세션이 없습니다: 데스크톱 세션이 필요합니다.",
   "noSessionStatus": "실행 중인 LordOS 세션이 없습니다: 대상의 내용을 바꾸지 않고 읽은 결과입니다.",
+  "offlineMore": "설정된 백업이 더 있습니다. 세션이 열려 있을 때만 볼 수 있습니다.",
   "sessionGone": "LordOS 세션이 끝나기 전에 종료되었습니다: lordos-backup status로 한 일을 볼 수 있습니다.",
   "noSuchBackup": "“{name}”(이)라는 백업이 없습니다: lordos-backup list로 목록을 볼 수 있습니다.",
   "ambiguous": "“{name}”(으)로 시작하는 백업이 여러 개입니다: 이름을 더 입력하세요.",

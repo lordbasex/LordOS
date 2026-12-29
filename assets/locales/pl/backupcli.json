@@ -63,6 +63,7 @@
   "noDest": "Nie wybrano miejsca docelowego kopii: lordos-backup dest PATH",
   "noSession": "Żadna sesja LordOS nie działa: to wymaga twojej sesji pulpitu.",
   "noSessionStatus": "Żadna sesja LordOS nie działa: oto zawartość miejsca docelowego, odczytana bez zmian.",
+  "offlineMore": "Skonfigurowano więcej kopii. Widać je tylko przy otwartej sesji.",
   "sessionGone": "Sesja LordOS zakończyła się przed końcem: lordos-backup status pokazuje, co zrobiła.",
   "noSuchBackup": "Nie ma kopii o nazwie „{name}”: lordos-backup list je pokazuje.",
   "ambiguous": "Więcej niż jedna kopia zaczyna się od „{name}”: wpisz dłuższą część nazwy.",

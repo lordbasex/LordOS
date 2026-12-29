@@ -63,6 +63,7 @@
   "noDest": "尚未选择备份目标位置：lordos-backup dest PATH",
   "noSession": "没有正在运行的 LordOS 会话：这需要你的桌面会话。",
   "noSessionStatus": "没有正在运行的 LordOS 会话：以下是目标位置中的内容，读取时未做更改。",
+  "offlineMore": "还设置了其他备份，只有在你的会话打开时才能看到。",
   "sessionGone": "LordOS 会话在完成前结束了：lordos-backup status 会显示它做了什么。",
   "noSuchBackup": "没有名为“{name}”的备份：lordos-backup list 会列出它们。",
   "ambiguous": "有多个备份以“{name}”开头：请多输入一些名称。",

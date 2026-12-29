@@ -63,6 +63,7 @@
   "noDest": "No backup destination is chosen: lordos-backup dest PATH",
   "noSession": "No LordOS session is running: this needs your desktop session.",
   "noSessionStatus": "No LordOS session is running: this is what the destination holds, read without changing it.",
+  "offlineMore": "There are more backups set up. They can only be seen while your session is open.",
   "sessionGone": "The LordOS session ended before the end: lordos-backup status shows what it did.",
   "noSuchBackup": "No backup called “{name}”: lordos-backup list shows them.",
   "ambiguous": "More than one backup starts with “{name}”: write more of its name.",

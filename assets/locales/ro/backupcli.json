@@ -63,6 +63,7 @@
   "noDest": "Nu este aleasă nicio destinație pentru copii: lordos-backup dest PATH",
   "noSession": "Nu rulează nicio sesiune LordOS: este nevoie de sesiunea dvs. de desktop.",
   "noSessionStatus": "Nu rulează nicio sesiune LordOS: iată ce conține destinația, citit fără a o schimba.",
+  "offlineMore": "Mai sunt și alte copii configurate. Se pot vedea doar cu sesiunea ta deschisă.",
   "sessionGone": "Sesiunea LordOS s-a încheiat înainte de final: lordos-backup status arată ce a făcut.",
   "noSuchBackup": "Nu există nicio copie numită „{name}”: lordos-backup list le afișează.",
   "ambiguous": "Mai multe copii încep cu „{name}”: scrieți mai mult din nume.",

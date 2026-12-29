@@ -63,6 +63,7 @@
   "noDest": "尚未選擇備份目的地：lordos-backup dest PATH",
   "noSession": "沒有正在執行的 LordOS 工作階段：這需要你的桌面工作階段。",
   "noSessionStatus": "沒有正在執行的 LordOS 工作階段：以下是目的地中的內容，讀取時未做變更。",
+  "offlineMore": "還設定了其他備份，只有在你的工作階段開啟時才能看到。",
   "sessionGone": "LordOS 工作階段在完成前結束了：lordos-backup status 會顯示它做了什麼。",
   "noSuchBackup": "沒有名為「{name}」的備份：lordos-backup list 會列出它們。",
   "ambiguous": "有多份備份以「{name}」開頭：請多輸入一些名稱。",
