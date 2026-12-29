@@ -34,6 +34,8 @@ for k, v in (("new", SERVER), ("old", OLD)):
     os.mkdir(HOLD[k])
     subprocess.check_call(["mount", "--rbind", os.path.dirname(v), HOLD[k]])
 subprocess.check_call(["mount", "-t", "tmpfs", "-o", "mode=755", "tmpfs", "/run"])
+if os.path.isdir("/media"):
+    subprocess.check_call(["mount", "-t", "tmpfs", "-o", "mode=755", "tmpfs", "/media"])
 # and a /dev with nothing of the machine: a lord-server that finds a camera or a loopback opens it
 dev = os.path.join(D, "dev")
 os.mkdir(dev)

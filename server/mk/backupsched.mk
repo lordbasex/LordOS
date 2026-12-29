@@ -2,9 +2,9 @@
 # BKDISK_SRC: mk/backupdisk.mk. The clock, the calls that read or write a disk and the engine's entry are wrapped.
 BKSCHED_WRAP := time clock_gettime stat lstat statvfs access realpath opendir mkdir rename unlink fopen open openat mkdirat write fsync fsops_allowed bk_snapshot bkj_source_check
 BKSCHED_DEPS := tests/backup_sched_test.c tests/fd_path.h src/backup/backup.c $(BKDISK_SRC) src/backup/backup.h src/backup/engine.h src/backup/jobs.h src/backup/crypt.h src/fsops.h \
-	tests/fixtures/backup-status-jobs.json build/obj/vault/monocypher.o
+	tests/fixtures/backup-status-jobs.json $(BKT_OBJ)
 BKSCHED_CC = $(CC) $(CPPFLAGS) -isystem ../third_party/monocypher $(CFLAGS) $(WARN) -std=gnu11 $(patsubst %,-Wl$(bkdisk_comma)--wrap=%,$(BKSCHED_WRAP))
-BKSCHED_IN = tests/backup_sched_test.c $(BKDISK_SRC) build/obj/vault/monocypher.o -lpthread
+BKSCHED_IN = tests/backup_sched_test.c $(BKDISK_SRC) $(BKT_OBJ) -lpthread
 test: build/backup-sched-test
 build/backup-sched-test: $(BKSCHED_DEPS)
 	@mkdir -p build
