@@ -391,6 +391,10 @@ int main(void) {
     CHECK(strstr(said, "macwifi.undoneKept") && !strcmp(auto_list(), "libx\nother\n"), "also when dpkg failed");
     fresh(); installed(oldx, 3); put(PKG_DIR "/auto", "libx\n");
     SAYS("OK macwifi.restart"); CHECK(!strncmp(auto_list(), "libx\n", 5), "and when all goes well");
+    /* the headers' own package, there since before as somebody's dependency: nobody asked for it by name */
+    static const P oldh[] = { { "base", "1", "" }, { "lordos", "0.8.10.6", "base" }, { "linux-headers-amd64", "1", "base" } };
+    fresh(); installed(oldh, 3); put(PKG_DIR "/auto", "linux-headers-amd64\n");
+    SAYS("OK macwifi.restart"); CHECK(strstr(dpkg_log(), "linux-headers-amd64") && !strncmp(auto_list(), "linux-headers-amd64\n", 20), "also one that it names itself: %s", auto_list());
     /* what couldn't be undone isn't said to be */
     fresh(); mode("busy");
     SAYS("ERR macwifi.buildFailed kernel=6.12.122+deb13-amd64 reason=macwifi.notUndone");
