@@ -2,7 +2,7 @@
 // guided change, a way that needs both, trying, keeping, checking, a new safe, a key's PIN — with the answers and errors the contract says. Its ways have an id of
 // their own that doesn't move, and its security keys are things: which one is plugged in, and whether it has a PIN.
 //
-// __safeStandin.next: { ways(path), set(path, ways), keys, plugged, minutes, fail(call, code), at: the change going on }. A way here: { id, kind, label, len, dev, pin, added… }
+// __safeStandin.next: { ways(path), set(path, ways), keys, plugged, minutes, fail(call, code), at: the change going on, deaf: a cancel comes too late }. A way here: { id, kind, label, len, dev, pin, added… }
 import { canRemove, closingOf, PASSWORD_MIN, waysOf } from '../../../sdk/safemodel.js';
 
 export function withNextCalls(safe, control, inner) {
@@ -153,7 +153,8 @@ export function withNextCalls(safe, control, inner) {
   };
   safe.undo = (path, json) => run(null, () => { say('undo'); const a = change(path, JSON.parse(json).change); if (a.before.includes(a.by?.id)) stop('other-way'); }, (c) => { const s = need(path), a = next.at; s.ways = list(s).filter((w) => !a.made.includes(w.id) && !a.before.includes(w.id)); next.at = null; c.done({ ways: seen(s), recovery: a.code ? 'before' : 'same' }); });
   const cancel = safe.cancel;
-  safe.cancel = (i) => { if (next.at?.code) next.at.noted = true; return cancel(i); };
+  // (deaf: a cancel that comes too late, as when the answer was on its way)
+  safe.cancel = (i) => { if (next.deaf) return false; if (next.at?.code) next.at.noted = true; return cancel(i); };
 
   // ---- the smaller ones ----
   safe.rename = (path, json) => { const a = JSON.parse(json), w = list(need(path)).find((x) => x.id === a.id); if (!w) return false; w.label = a.label; return true; };

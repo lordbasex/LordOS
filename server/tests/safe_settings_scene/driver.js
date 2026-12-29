@@ -26,7 +26,9 @@
   const last = (label, all) => { const l = ids(label, all).map((i) => [over(i), i]), top = Math.max(0, ...l.map((x) => x[0])); return l.filter((x) => x[0] === top).map((x) => x[1]).sort((a, b) => box(a)[1] - box(b)[1]).pop() || null; };
   const shown = (label, all) => ids(label, all).length > 0;
   const press = async (id, b = 0, wait = 450) => { if (!id) { log('nothing to press missing'); return false; } const l = box(id), x = l[0] + l[2] / 2, y = l[1] + l[3] / 2; for (const e of ['move', 'down', 'up']) globalThis.__lordEvent(e, id, x, y, b); await sleep(wait); return true; };
-  const click = async (key, v, wait) => { const id = last(T(key, v)); if (!id) log(`${key} missing`); return id ? press(id, 0, wait) : false; };
+  // (a computer that is busy takes its time)
+  const until = async (f, ms = 6000) => { for (let i = 0; i < ms / 150 && !f(); i++) await sleep(150); return !!f(); };
+  const click = async (key, v, wait) => { await until(() => last(T(key, v)), 4000); const id = last(T(key, v)); if (!id) log(`${key} missing`); return id ? press(id, 0, wait) : false; };
   // (in Arabic a step of the list is called what the field is: beside its number or its tick, it isn't the field)
   const marks = () => [...P.texts].filter(([, s]) => /^([1-9]|✓|–)$/.test(s)).map(([raw]) => box(P.parent.get(raw))).filter(Boolean);
   const isStep = (i) => { const b = box(i); return marks().some((m) => m[1] < b[1] + b[3] && b[1] < m[1] + m[3] && Math.min(Math.abs(b[0] - m[0] - m[2]), Math.abs(m[0] - b[0] - b[2])) < 30); };
@@ -139,8 +141,9 @@
     step('Cancel takes off what was added', (await info()).ways.filter((w) => w.kind === 'both').length === 1, String((await info()).ways.length));
     await click('safes.cfg.addKey', null, 600);
     await type(PW(), 16); await click('safes.cfg.next', null, 900);
+    await until(() => shown(T('safes.sk.other')));
     X.plugged = 'Spare key';
-    await sleep(500);
+    await until(() => shown(T('safes.sk.pinWhy')));
     step('the other one is there, and it has a PIN: it has to be typed', shown(T('safes.sk.here')) && shown(T('safes.sk.pinWhy')));
     await press(last(T('safes.cfg.name.hint'))); await typeText('Spare key');
     await type(T('safes.cfg.pin.field'), 5);
@@ -299,11 +302,24 @@
     };
     await both();
     await press(ids(T('safes.cfg.mode.both'))[0]); await click('safes.cfg.continue', null, 600);
+    const shut = async () => { for (const w of settingsWindows()) sdk.wm.close(w.id, true); await sleep(300); };
+    X.deaf = true;
+    const undone = sdk.safes.undo, asked = [];
+    sdk.safes.undo = (...a) => { asked.push(a[1]); return undone(...a); };
     S.set({ speed: 3 });
-    await click('safes.cfg.next', null, 60);
-    for (const w of settingsWindows()) sdk.wm.close(w.id, true);
-    await sleep(300); S.set({ speed: 0.15 }); await sleep(3500);
-    step('the window closed while a change begins: it doesn\'t stay begun', !X.at && (await kinds()) === 'key recovery', JSON.stringify(X.at));
+    await click('safes.cfg.next', null, 60); await shut(); S.set({ speed: 0.15 });
+    await until(() => asked.length > 0 && !X.at, 12000);
+    step('the window closed while a change begins, and its answer comes all the same: it doesn\'t stay begun', asked.length === 1 && !X.at && (await kinds()) === 'key recovery', JSON.stringify([asked, X.at]));
+    // and while its last step is on its way: it ends well, so nothing is undone nor said
+    await both(); await joining(); await click('safes.cfg.next', null, 900);
+    asked.length = 0;
+    const had = sdk.notifications.get().length;
+    await type(PW(), 16);
+    S.set({ speed: 3 });
+    await click('safes.cfg.finish', null, 60); await shut(); S.set({ speed: 0.15 });
+    await until(() => !X.at, 12000); await sleep(800);
+    step('closed while the last step was on its way: it is done, and nothing says that it wasn\'t', !X.at && !asked.length && (await kinds()) === 'both recovery' && !sdk.notifications.get().slice(had).some((x) => String(x.body).includes(T('safes.cfg.halfway'))), JSON.stringify([asked, await kinds()]));
+    X.deaf = false; sdk.safes.undo = undone;
     await both(); await joining(); await click('safes.cfg.next', null, 900);
     step('added', (await kinds()) === 'both key recovery', await kinds());
     globalThis.SCENE_NO_KEYBOARD = true;

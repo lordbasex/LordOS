@@ -452,7 +452,7 @@ which encrypts nothing. Every name, date and number is made up. Off screen, Span
 - **Two paths.** Without `begin`, each request takes its own confirmation, and the choice *Las dos juntas* isn't there. With it, one confirmation serves for the whole change, 5 minutes at most; only
   its last minute is said. Closing the sheet or the window in the middle takes off what the change had added, also when the request was still on its way: then its answer is waited for. From a remote desktop
   nothing can be taken off, so it is done when the person is alone at this computer again, while the change lasts.
-- **A change left in the middle says what opens the safe at that moment**, by name, and what no longer does. It is drawn from the list as it is, not from what the assistant meant to do: with the calls of 0.8.10.5
+- **A change left in the middle says what opens the safe at that moment**, by name, and what no longer does. It is drawn from the list as it is, not from what the assistant meant to do: without the optional calls
   something of before may have gone already. A key that opens only together with the password is called so. Two ways with the same name are told apart by their date. When the window has gone, a notice says it.
 - **Whose window it is.** The window belongs to the safe with that LUKS uuid (`info`'s `uuid`), not to a path or a name. When a file or a folder above it is renamed or moved, it goes with it only if the file that is
   there now has the same uuid, and only for moves made while it is open: *Papers* renamed *Old papers*, and a new *Papers* made after, are two safes. If the file goes, or another safe is in its place, what was read
