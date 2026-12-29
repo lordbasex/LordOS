@@ -56,7 +56,8 @@ void vlist_name_of_file(const char *path, char out[VLIST_NAME]);     /* "Trabajo
  *   VLS_BACK    an earlier version made it another vault ("Open Another…"): "place" goes back to the principal's file, that is
  *               v[0]; and the one it had is *other, an item of the list, there already or new
  *   VLS_SWAP    "place" is a .lvault, which can only be the principal: it is v[0] now, and the principal of before is *other
- * def_there: the .lvault of always exists. *other: its place in the list, or -1 (there was no room for it). */
+ * def_there: the .lvault of always exists. *other: its place in the list, or -1 (there was no room for it). A new one's number is only a proposal: whether
+ * that folder is another's is seen in the disk (vplace.c folders_right). */
 enum { VLS_RIGHT, VLS_BACK, VLS_SWAP };
 typedef struct { const char *kind, *path, *disk, *vault; } VPlaceIs;
 int  vlist_settle(VList *l, const VPlaceIs *now, const VPlaceIs *old, const char *def, int def_there, int *other);

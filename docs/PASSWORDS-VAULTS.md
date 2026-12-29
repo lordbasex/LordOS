@@ -332,6 +332,10 @@ box of *Stop Using the Cloud…*, which waits for that call to be approved there
 - **A vault opened before with *Open Another…*** may have left its own `v-<identity>/` beside the principal's, with changes
   that waited (KDBX 6.5). When that vault is added, its folder moves to `others/<number>/` in one rename, before anything is
   read from it, so nothing is left behind.
+- **A number is never enough to say whose a folder is.** The list may be an old one that somebody put back, or have been deleted. The
+  `v-<identity>` inside says whose the folder is. At the start, one of the list whose number is another's folder gets the one where its own things are, or a new
+  number; a new vault never gets a folder that exists; and removing one with its versions deletes its `v-<identity>`, and the rest of the
+  folder only if nothing of another vault's is in it (`vplace.c` `folders_right`, `versions_gone`; `build/vplaces-test`).
 - **`.lvault`:** can only be the principal, and goes on as it is. The others are `.kdbx`.
 - **Going back to 0.8.10.5:** it opens the principal as always, and doesn't look at `vaults` or `others/`. The other files are
   ordinary `.kdbx`: that version opens them one at a time with *Open Another…*, but doesn't protect them from other apps while
