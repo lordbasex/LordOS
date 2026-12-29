@@ -23,6 +23,15 @@ export function when(sec) {
   if (lastDays(sec, Date.now() / 1000)) return `${weekdayName(d.getDay(), false)} ${time}`;
   return `${formatDate(d, 'short')} ${time}`;
 }
+// the same inside a sentence: “the last one, on Saturday at 01:07”
+export function lastWas(sec) {
+  if (!sec) return '';
+  const d = new Date(sec * 1000), ago = day(Date.now() / 1000) - day(sec), time = formatTime(d);
+  if (ago === 0) return tr('backup.last.today', { time });
+  if (ago === 1) return tr('backup.last.yesterday', { time });
+  if (ago > 1 && lastDays(sec, Date.now() / 1000)) return tr('backup.last.weekday', { day: weekdayName(d.getDay(), false), time });
+  return tr('backup.last.date', { date: formatDate(d, 'short'), time });
+}
 // at the start of a line
 export const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 // code lines from C (backup.c, errcode.h) → translated text; anything else is shown as is. A passphrase is called what the
@@ -291,30 +300,41 @@ export function Sheet({ title, sub, subWraps, pinned, width = 860, area, onCance
   const focused = useAppFocused();
   const body = useRef(null), pin = useRef(null), panel = useRef(null), esc = useRef(null);
   const [h, setH] = useState(420);
+  const [more, setMore] = useState(false);          // there is more under what is seen: said with an arrow, for the scroll bar may be hidden
+  const roll = useRef(null);
+  const under = () => { const v = roll.current; if (!v?.outer.current || !v.inner.current) return; const left = lord.getLayout(v.inner.current.id)[3] - lord.getLayout(v.outer.current.id)[3] - v.offset(); setMore(left > 12); };
   esc.current = focused && !covered ? onCancel : null;
   useEffect(() => addListener('keydown', (e) => { if (e.key === 'Escape' && esc.current && !hasTextFocus()) { e.preventDefault?.(); esc.current(); } }), []);
   // as high as what it holds, while it fits
   useEffect(() => {
     // (more than once: the first look can come before what is new was laid out, and nothing else would make it look again)
-    const look = () => { if (!body.current) return; const n = Math.ceil(lord.getLayout(body.current.id)[3]) + (pin.current ? Math.ceil(lord.getLayout(pin.current.id)[3]) : 0); if (n > 0 && Math.abs(n - h) > 1) setH(n); };
+    const look = () => { if (!body.current) return; const n = Math.ceil(lord.getLayout(body.current.id)[3]) + (pin.current ? Math.ceil(lord.getLayout(pin.current.id)[3]) : 0); if (n > 0 && Math.abs(n - h) > 1) setH(n); under(); };
     const ids = [16, 60, 200, 600, 1500].map((ms) => setTimeout(look, ms));
     return () => ids.forEach(clearTimeout);
   });
   const chrome = 62 + (sub ? 20 * (subWraps ? Math.max(1, Math.ceil(sub.length / ((Math.min(width, area.w) - 48) / 6.6))) : 1) : 0) + 64 + (problem ? 24 + 18 * Math.max(String(problem).split('\n').length, Math.ceil(String(problem).length / Math.max(30, Math.min(width, area.w) / 8))) : 0);
-  const small = area.w < 560;
+  const small = area.w < 560, low = area.h < 400;      // (low: the key and the buttons have to fit in the smallest window)
   return (
     <View modal onClick={(e) => e.stopPropagation?.()} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 60, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }}>
       <View ref={panel} style={{ width: Math.min(width, area.w - (small ? 16 : 40)), height: Math.min(h + chrome, area.h - (small ? 16 : 32)), borderRadius: 12, overflow: 'hidden', backgroundColor: th.windowBg, border: `1px solid ${th.separator}`, boxShadow: '0 16px 48px rgba(0,0,0,0.5)' }}>
-        <View style={{ paddingHorizontal: 24, paddingTop: 20, paddingBottom: 12, gap: 3 }}>
+        <View style={{ flexShrink: 0, paddingHorizontal: 24, paddingTop: low ? 12 : 20, paddingBottom: low ? 8 : 12, gap: 3 }}>
           <Label size={18} weight={600} one>{title}</Label>
           {sub ? <Label dim size={13} one={!subWraps}>{sub}</Label> : null}
         </View>
-        {pinned ? <View ref={pin} style={{ flexShrink: 0, paddingHorizontal: 24, paddingTop: 4, paddingBottom: 12, gap: 10 }}>{pinned}</View> : null}
-        <ScrollView style={{ flex: 1, minHeight: 0 }}>
+        {pinned ? <View ref={pin} style={{ flexShrink: 0, paddingHorizontal: 24, paddingTop: low ? 0 : 4, paddingBottom: low ? 8 : 12, gap: low ? 6 : 10 }}>{pinned}</View> : null}
+        <ScrollView scrollRef={roll} onScroll={under} style={{ flex: 1, minHeight: 0 }}>
           <View ref={body} style={{ paddingHorizontal: 24, paddingTop: 4, paddingBottom: 14, gap: 16 }}>{children}</View>
         </ScrollView>
+        {more ? (
+          <View style={{ height: 0, flexShrink: 0, alignItems: 'center', zIndex: 2 }}>
+            <View onClick={() => roll.current?.scrollTo(roll.current.offset() + lord.getLayout(roll.current.outer.current.id)[3] * 0.8)} title={tr('backup.sheet.more')}
+              style={{ position: 'absolute', bottom: 8, height: 26, paddingHorizontal: 12, borderRadius: 13, justifyContent: 'center', backgroundColor: th.mode === 'dark' ? '#4b4b55' : '#ffffff', border: `1px solid ${th.separator}`, boxShadow: '0 2px 8px rgba(0,0,0,0.35)', cursor: 'pointer' }}>
+              <Label size={12} weight={600} one>{`↓ ${tr('backup.sheet.more')}`}</Label>
+            </View>
+          </View>
+        ) : null}
         {problem ? <View style={{ paddingHorizontal: 24, paddingVertical: 10, borderTopWidth: 1, borderTopColor: th.separator }}><Problem>{problem}</Problem></View> : null}
-        <Row style={{ height: 64, paddingHorizontal: 24, gap: spacing.s, borderTopWidth: 1, borderTopColor: th.separator }}>
+        <Row style={{ height: low ? 50 : 64, flexShrink: 0, paddingHorizontal: 24, gap: spacing.s, borderTopWidth: 1, borderTopColor: th.separator }}>
           {left || null}
           <View style={{ flex: 1 }} />
           {foot}

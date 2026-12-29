@@ -13,12 +13,12 @@ import { Tree, useSizes, totalText } from './tree.jsx';
 const bare = (p) => (p.length > 1 ? p.replace(/\/+$/, '') || '/' : p);      // a folder's path without the / at its end
 const NO_LINKS = ['vfat', 'exfat', 'msdos', 'ntfs', 'ntfs3', 'fuseblk'];
 
-export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, enc, covered, onPick, onAsk, onKeys, onBack, onDone, onCancel }) {
+export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, enc, beside, covered, onPick, onAsk, onKeys, onBack, onDone, onCancel }) {
   const owner = draft || jobOf(cfg, job) || { sources: [], exclude: [], dests: [], name: '' };
   const old = dest ? owner.dests.find((d) => d.id === dest) || null : null;
   const kept = draft?.dest || old;                            // what was chosen already (the way back from the first sheet)
-  const [path, setPath] = useState(kept?.path || '');
-  const [other, setOther] = useState(kept && !vols.some((v) => v.path === kept.path) ? kept.path : '');
+  const [path, setPath] = useState(kept?.path || beside?.path || '');
+  const [other, setOther] = useState(kept && !vols.some((v) => v.path === kept.path) ? kept.path : beside && !vols.some((v) => v.path === beside.path) ? beside.path : '');
   const [typing, setTyping] = useState(null);
   const [every, setEvery] = useState(kept?.interval || 'daily');
   const [at, setAt] = useState(kept?.at || '');
@@ -49,6 +49,7 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, enc, co
     if (u.ok) onDone(draft ? opening.job : ''); else setErr(errText(u.error));
   }, [u?.done, u?.ok, u?.error]);
 
+  const near = beside && bare(path) === bare(beside.path) ? beside : null;      // on the disk of backups that are only restored
   const go = (made_) => {
     const set = (typeof made_ === 'string' && made_) || mine?.id || '';
     setErr('');
@@ -57,7 +58,7 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, enc, co
     const bad = !path ? tr('backup.sheet.noPlace') : taken(path) ? tr('backup.sheet.taken') : time === undefined ? tr('backup.sheet.badTime') : inc && !inc.length ? tr('backup.sheet.noMarks')
       : inc && inc.length > LIMITS.marks ? tr('backup.sheet.manyMarks') : secret && !keyed ? passProblem(a, b) : '';
     if (bad) { setErr(bad); return; }
-    if (secret && keyed && !old && !set) { onKeys({ what: 'make', then: (id) => go(id) }); return; }
+    if (secret && keyed && !old && !set) { onKeys(near?.keys ? { what: 'join', set: K.setById(st, near.keys), job: near.job, dest: near.dest, then: (id) => go(id || near.keys) } : { what: 'make', then: (id) => go(id) }); return; }
     const change = (c) => {
       const id = jobId && jobOf(c, jobId) ? jobId : '';
       const d = { path, include: inc, interval: every, at: time, ...(old ? {} : { encrypt: secret, ...(secret && keyed ? { keys: set } : null) }) };
@@ -123,6 +124,7 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, enc, co
           <Button final={false} label={tr('backup.sheet.usePath')} onClick={() => typing.trim() && usePath(typing.trim())} />
         </Row>
       )]}</Box>
+      {near ? <Note tone="busy">{tr('backup.keys.rescue.beside', { name: apart(near.name) })}</Note> : null}
       {old && path !== old.path ? <Note tone="warn">{tr('backup.sheet.moved', { name: apart(destName(old.path, vols, home)) })}</Note> : null}
     </View>
   );

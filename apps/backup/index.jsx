@@ -7,9 +7,9 @@ import {
   SkinRegion, useSkinned, commandBar, pickCommand,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { summary, jobOf, statusOf, moveDest, putDest } from './model.js';
+import { summary, jobOf, statusOf, moveDest, onlyRestores } from './model.js';
 import { setById, laterOf } from './keysmodel.js';
-import { Label, Row, Note, Problem, when, thrown, count, useWidth, useVolumes, destName, apart } from './parts.jsx';
+import { Label, Row, Note, Problem, when, thrown, count, useWidth, useVolumes, destName, jobName, apart } from './parts.jsx';
 import { Jobs } from './jobs.jsx';
 import { Restore } from './restore.jsx';
 import { Settings } from './settings.jsx';
@@ -128,8 +128,12 @@ export default function Backup() {
     setErr('');
     try { backup.configure(moveDest(backup.config({ jobs: true }), sheet.job, sheet.dest, id)); close(); } catch (e) { setErr(thrown(e)); }
   };
-  // backups of another computer that this one joins: from now on it makes its own there too
-  const join = (at, set) => setKeys({ what: 'join', set, ...at, then: () => { try { backup.configure(putDest(backup.config({ jobs: true }), at.job, at.dest, { interval: 'daily' })); refresh(); } catch (e) { setErr(thrown(e)); } } });
+  // new backups on the disk of some that are only restored: another destination, in a folder beside. With a key set of theirs, this computer joins it first
+  const beside = (from, c) => {
+    const to = cfg.jobs.find((j) => !onlyRestores(j) && !j.dests.some((d) => d.path === c.path));
+    const place = { path: c.path, name: jobName(from), keys: c.keys || '', job: from.id, dest: c.id };
+    setSheet(to ? { kind: 'dest', job: to.id, beside: place, enc: !!c.keys } : { kind: 'job' });
+  };
   const picked = (p) => { const { onPick } = picker; setPicker(null); if (p && (typeof p === 'string' ? p : p.length)) onPick(Array.isArray(p) ? p : [p]); };
 
   // (0.8.9.6.2) app skins (docs/THEMES-GUIDE.md, "App skins → the shared shapes"): the pages as a command bar; the jobs,
@@ -160,8 +164,8 @@ export default function Backup() {
         </View>
       ) : null}
       {!st || !cfg ? <EmptyState icon={<Icon size={56} />} title={tr(st ? 'backup.reading' : 'backup.unavailable')} />
-        : tab === 'jobs' ? <Jobs {...shared} job={job} onChoose={setChosen} onSheet={setSheet} onAsk={setAsk} onError={setErr} icon={<Icon size={56} />} />
-          : tab === 'restore' ? <Restore {...shared} job={job} onChoose={setChosen} onJoin={join} onSheet={setSheet} onAsk={setAsk} icon={<Icon size={56} />} />
+        : tab === 'jobs' ? <Jobs {...shared} job={job} onChoose={setChosen} onSheet={setSheet} onAsk={setAsk} onError={setErr} onBeside={beside} onRestore={(id) => { setChosen(id); setTab('restore'); }} icon={<Icon size={56} />} />
+          : tab === 'restore' ? <Restore {...shared} job={job} onChoose={setChosen} onBeside={beside} onSheet={setSheet} onAsk={setAsk} icon={<Icon size={56} />} />
             : <Settings {...shared} onSaved={refresh} />}
       {sheet?.kind === 'job' ? <JobSheet {...shared} {...sheet} covered={!!picker} onNext={(draft) => setSheet({ kind: 'dest', draft })} onDone={close} onCancel={close} /> : null}
       {sheet?.kind === 'rename' ? <RenameSheet {...shared} {...sheet} onDone={close} onCancel={close} /> : null}

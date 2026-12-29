@@ -48,7 +48,8 @@
     const w = (sdk.windows.get() || []).filter((v) => String(v.app || v.id).startsWith('backup')).pop(), foot = Math.min(...all(x('rec.done')).map((id) => box(id)[1]));
     const own = [...b.RECOVERY.split('-'), 'XXXXX'].map((g) => all(g).map(box).pop());
     const cut = own.filter((r) => !r || r[1] + r[3] > foot + 1 || (w && (r[0] < w.x || r[0] + r[2] > w.x + w.w || r[1] < w.y)));
-    step(`${what} is seen whole`, own.length === 9 && !cut.length && foot < Infinity, JSON.stringify({ foot, own, w: w && [w.x, w.y, w.w, w.h] }));
+    const low = all(x('rec.done')).map(box).filter((r) => w && r[1] + r[3] + 6 > w.y + w.h - 8);      // nor are the buttons cut by the window
+    step(`${what} is seen whole`, own.length === 9 && !cut.length && foot < Infinity && !low.length, JSON.stringify({ foot, low, own, w: w && [w.x, w.y, w.w, w.h] }));
   };
   const tab = (k) => click(t(`backup.tab${k}`), 0), pass = t('backup.pass.ask'), fresh = t('backup.pass.new'), again = t('backup.pass.again'), pin = t('safes.cfg.pin.field');
   const flows = {
@@ -104,12 +105,30 @@
           const r = b.calls.filter((c) => c[0] === 'restore').pop(); step('everything is asked for', r && r[2] === '' && r[3].job === j.id && r[3].dest === d.id, JSON.stringify(r));
           b.patch({ restore: { job: j.id, dest: d.id, id: r[1], count: 1, index: 1, current: '', files: 121840, keptBoth: 0, replaced: 0, errors: 0, links: 0, emptyKey: 0, failed: [], done: true, ok: true } }); await sleep(300); await shot('everything is back');
         } else {
-          await click(x('rescue.join')); await shot('to go on copying there'); await type(pass, 12); await type(pin, 6); await foot(x('ok.join'));
-          step('asked to join', last()?.q.what === 'join' && last().q.job === j.id && last().q.proof === 'both', JSON.stringify(last()));
-          b.patch({ keySets: b.st.keySets.map((s) => ({ ...s, mine: true })) }); b.op({ st: 'done', set: b.ID }); await sleep(300); step('and from now on, each day', b.cfg.jobs[b.cfg.jobs.length - 1].dests[0].interval === 'daily');
+          await tab('Jobs'); await shot('it is only to restore'); step('nothing there copies', !shown(t('backup.nowJob')) && shown(x('rescue.only')) && d.restoreOnly === true);
+          await click(x('rescue.more')); await sleep(500); await shot('new ones on that disk: beside'); const before = b.asked.length;
+          await foot(x('move.next')); await sleep(300); await shot('to open the new ones like those'); await type(pass, 12); await type(pin, 6); await foot(x('ok.join'));
+          step('asked to join', b.asked.length > before && last()?.q.what === 'join' && last().q.job === j.id && last().q.proof === 'both', JSON.stringify(last()));
+          b.patch({ keySets: b.st.keySets.map((s) => ({ ...s, mine: true })) }); b.op({ st: 'done', set: b.ID }); await sleep(400);
+          const own = b.cfg.jobs[0].dests[0], old = b.cfg.jobs[b.cfg.jobs.length - 1].dests[0];
+          step('and a destination of its own, with the old one as it was', own?.path === '/media/ana/Backup' && own.keys === b.ID && own.encrypt && !own.folder && !own.restoreOnly && old.restoreOnly && old.interval === 'manual' && old.folder === 'notebook-ana~9b1d22f7.v2', JSON.stringify([own, old]));
+          b.answer(); await click(t('backup.cancel'), -1);
         }
         b.patch({ restore: null }); await tab('Jobs');
       }
+    },
+    // the same with backups that aren't encrypted, which is where nothing but the rule keeps them from being written on
+    async plain() {
+      const now = Math.round(Date.now() / 1000);
+      b.key(null); b.load('new'); b.disk = [{ path: '/media/ana/Backup', folder: 'notebook-ana', name: '', count: 31, last: now - 86400, encrypted: false }]; b.patch({ keySets: [], look: null }); await sleep(400);
+      await click(x('rescue.button')); await sleep(300); await foot(x('rescue.ok')); await sleep(400);
+      const d = b.cfg.jobs[b.cfg.jobs.length - 1].dests[0];
+      step('without keys: only to restore', d?.restoreOnly === true && d.interval === 'manual' && !d.encrypt && d.folder === 'notebook-ana', JSON.stringify(d));
+      b.answer(); b.set(d.id, { count: 31, lastOk: now - 86400, oldest: now - 90 * 86400 }); await sleep(500);
+      await shot('without keys: to restore'); step('none of them can be deleted', !shown(t('backup.delete')) && shown(t('backup.restoreAll')));
+      await tab('Jobs'); await shot('without keys: its page'); step('and Back up everything has nothing to do', all(t('backup.nowAll')).length > 0 && b.calls.every((c) => c[0] !== 'runNow'));
+      await click(x('rescue.drop'), 0); await shot('out of the list'); await foot(x('rescue.drop')); await sleep(300); step('it is out of the list', !b.cfg.jobs.some((j) => j.dests.some((q) => q.restoreOnly)));
+      b.disk = null;
     },
     async open() {
       b.key({ pin: true }); b.keyed('both'); await sleep(400); await shot('a destination that is encrypted');

@@ -25,7 +25,7 @@ function Choose({ label, value, options, onChange, room }) {
   );
 }
 
-export function Restore({ st, cfg, vols, home, width, job, onChoose, onSheet, onAsk, onJoin, icon }) {
+export function Restore({ st, cfg, vols, home, width, job, onChoose, onSheet, onAsk, onBeside, icon }) {
   const [from, setFrom] = useState({});                        // job → the destination last looked at
   const saved = (job?.dests || []).filter((c) => !c.pending);
   const there = saved.find((c) => { const d = statusOf(st, job.id, c.id); return d?.available && d.count > 0; });
@@ -43,13 +43,13 @@ export function Restore({ st, cfg, vols, home, width, job, onChoose, onSheet, on
   return (
     <View style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: small ? 14 : 22, paddingVertical: 10, gap: small ? 8 : 26, flexDirection: small ? 'column' : 'row' }}>{picks}<View style={{ flex: 1 }} />{small ? null : rescue}<Hairline edge="bottom" /></View>
-      {dest ? <Files key={`${job.id}|${dest.id}|${dest.folder || ''}`} st={st} job={job} c={dest} vols={vols} home={home} onSheet={onSheet} onAsk={onAsk} onJoin={onJoin} icon={icon} />
+      {dest ? <Files key={`${job.id}|${dest.id}|${dest.folder || ''}`} st={st} job={job} c={dest} vols={vols} home={home} onSheet={onSheet} onAsk={onAsk} onBeside={onBeside} icon={icon} />
         : <EmptyState icon={icon} title={tr('backup.emptyTitle')} hint={tr('backup.risk.none')} />}
     </View>
   );
 }
 
-function Files({ st, job, c, vols, home, onSheet, onAsk, onJoin, icon }) {
+function Files({ st, job, c, vols, home, onSheet, onAsk, onBeside, icon }) {
   const th = useTheme();
   const at = useMemo(() => ({ job: job.id, dest: c.id }), [job.id, c.id]);
   const d = statusOf(st, job.id, c.id);
@@ -122,6 +122,7 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, onJoin, icon }) {
     detail: `${tr(replace ? 'backup.restoreAllReplace' : 'backup.restoreAllKeep', { when: whenSel })}${c.include ? ` ${tr('backup.restore.partial', { name: apart(destName(c.path, vols, home)) })}` : ''}` });
   const askDelete = () => onAsk({ title: tr('backup.deleteTitle'), ok: tr('backup.delete'), detail: tr('backup.deleteBody', { when: whenSel }), run: () => backup.remove(sel, at) });
   const askRecover = () => onAsk({ safe: true, title: tr('backup.recoverTitle'), ok: tr('backup.recoverOk'), detail: tr('backup.recoverBody'), run: () => restore(lastRestored.current, true) });
+  const keeps = !!c.restoreOnly || (!!set && !set.mine);        // nothing of it can be deleted from here
   const no = busy || locked;
   const sidebar = (
     <View style={{ width: 230, ...(side.narrow ? { flex: 1 } : null), backgroundColor: th.sidebarBg }}>
@@ -156,7 +157,8 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, onJoin, icon }) {
           {d?.checking || d?.available === false ? <Note tone={d.checking ? 'busy' : 'warn'}>{tr(d.checking ? 'backup.checking' : 'backup.destMissing')}</Note> : null}
           {d?.unreadable ? <Note tone="bad">{errText('backup.encUnreadable')}</Note>
             : asksPlain(c, d) ? <Note tone="warn" action={<Button small final={false} label={tr('backup.change')} onClick={() => onSheet({ kind: 'protect', job: job.id, dest: c.id })} />}>{tr('backup.protect.at.plainAsked')}</Note>
-            : set && !set.mine ? <Note tone="busy" action={shut ? null : <Button small final={false} label={tr('backup.keys.rescue.join')} onClick={() => onJoin(at, set)} />}>{tr('backup.keys.rescue.only')}</Note>
+            : c.restoreOnly ? <Note tone="busy" action={<Button small final={false} label={tr('backup.keys.rescue.more')} onClick={() => onBeside(job, c)} />}>{tr('backup.keys.rescue.only')}</Note>
+            : set && !set.mine ? <Note tone="busy">{tr('backup.keys.rescue.notJoined')}</Note>
             : shut ? null
             : locked ? <Note tone="warn" action={<Button small final={false} label={tr('backup.card.unlock')} onClick={() => onSheet({ kind: 'protect', job: job.id, dest: c.id })} />}>{tr('backup.restore.locked')}</Note> : null}
           {c.include ? <Note>{full ? tr('backup.restore.some', { name: apart(destName(c.path, vols, home)), other: apart(destName(full.path, vols, home)) }) : tr('backup.restore.partial', { name: apart(destName(c.path, vols, home)) })}</Note> : null}
@@ -194,8 +196,8 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, onJoin, icon }) {
             <Label size={13} one style={{ flex: 1, minWidth: 0 }}>{tr('backup.replace')}</Label>
             {tight ? (
               <MenuButton title={tr('backup.more')} items={[{ label: tr('backup.restoreAll'), disabled: no, final: false, onClick: askAll }, '-',
-                { label: tr('backup.delete'), destructive: true, disabled: busy, final: false, onClick: askDelete }]} />
-            ) : [<Button key="del" final={false} label={tr('backup.delete')} disabled={busy} onClick={askDelete} />, <Button key="all" final={false} label={tr('backup.restoreAll')} disabled={no} onClick={askAll} />]}
+                ...(keeps ? [] : [{ label: tr('backup.delete'), destructive: true, disabled: busy, final: false, onClick: askDelete }])]} />
+            ) : [keeps ? null : <Button key="del" final={false} label={tr('backup.delete')} disabled={busy} onClick={askDelete} />, <Button key="all" final={false} label={tr('backup.restoreAll')} disabled={no} onClick={askAll} />]}
             <Button label={restoreLabel} primary final disabled={no || target == null} style={{ maxWidth: narrow ? 200 : 280, overflow: 'hidden' }} onClick={() => restore(target)} />
           </Row>
         </View>

@@ -2,11 +2,11 @@
 // what is copied, where to and how it is protected (docs/BACKUP-JOBS.md section 2). What a destination says comes from
 // model.js destView.
 import { View, Text, ScrollView, Button, Dropdown, MenuButton, ProgressBar, LockGlyph, useTheme, backup, formatBytes, formatDate, formatNumber, t as tr } from '@lordos/sdk';
-import { destView, statusOf, jobRisk, openSafes, wrongFiles, needsSetup, asksPlain, foundAt, foundFirst, dropJob, LIMITS } from './model.js';
+import { destView, onlyRestores, statusOf, jobRisk, openSafes, wrongFiles, needsSetup, asksPlain, foundAt, foundFirst, dropJob, LIMITS } from './model.js';
 import * as K from './keysmodel.js';
 import { modeLine } from './keys.jsx';
 import {
-  Row, Label, Caption, Dot, Badge, Note, Box, Item, LinkButton, Columns, JobGlyph, FolderGlyph, DriveGlyph, tint, when, cap, apart, errText, thrown, count, listOf,
+  Row, Label, Caption, Dot, Badge, Note, Box, Item, LinkButton, Columns, JobGlyph, FolderGlyph, DriveGlyph, tint, when, lastWas, cap, apart, errText, thrown, count, listOf,
   jobName, relName, destName, destTitle, schedule, lineOf, nowSec,
 } from './parts.jsx';
 
@@ -18,7 +18,7 @@ const idTime = (id) => {
 // ---- the list ----
 function JobCard({ job, st, vols, home, on, onClick }) {
   const th = useTheme();
-  const risk = jobRisk(job, st);
+  const risk = onlyRestores(job) ? null : jobRisk(job, st);
   return (
     <View onClick={onClick} focusable accessibilityRole="tab" accessibilityLabel={jobName(job)} accessibilityState={{ selected: on }}
       style={{ borderRadius: th.groupRadius, padding: 12, gap: 7, backgroundColor: on ? tint(th, 0.26) : th.mode === 'dark' ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.035)', border: `1px solid ${on ? th.accent : 'transparent'}` }}>
@@ -133,6 +133,28 @@ function Protection({ job, st, vols, home, onSheet }) {
 }
 
 // ---- the chosen job ----
+// Backups that a disk brought: they are only restored, and there is nothing to say of what is copied, for nothing is
+function OnlyPage({ job, st, vols, home, onAsk, onBeside, onRestore }) {
+  const ask = () => onAsk({ title: tr('backup.keys.rescue.dropTitle', { name: apart(jobName(job)) }), detail: tr('backup.keys.rescue.dropBody'), ok: tr('backup.keys.rescue.drop'), run: () => backup.configure(dropJob(backup.config({ jobs: true }), job.id)) });
+  return (
+    <View style={{ gap: 18 }}>
+      <Row style={{ gap: 10 }}>
+        <JobGlyph icon={job.icon} size={26} />
+        <Label size={18} weight={600} one style={{ flex: 1, minWidth: 0 }}>{jobName(job)}</Label>
+        <Button final={false} label={tr('backup.keys.rescue.drop')} onClick={ask} />
+      </Row>
+      <Note tone="busy" title={tr('backup.state.only')}>{tr('backup.keys.rescue.only')}</Note>
+      <Box>{job.dests.map((c) => {
+        const d = statusOf(st, job.id, c.id), v = destView(c, d, st, nowSec());
+        return <Item key={c.id} icon={<DriveGlyph on={!!d?.available} />} title={apart(destName(c.path, vols, home))}
+          detail={[v.key === 'only' ? '' : lineOf(v, d), d?.count > 0 ? count('backup.count', d.count) : '', d?.lastOk ? lastWas(d.lastOk) : ''].filter(Boolean).join(' · ')}
+          end={<Button final={false} primary label={tr('backup.keys.rescue.see')} onClick={() => onRestore(job.id)} />} />;
+      })}</Box>
+      <Row><LinkButton label={tr('backup.keys.rescue.more')} onClick={() => onBeside(job, job.dests[0])} /></Row>
+    </View>
+  );
+}
+
 function JobPage({ job, cfg, st, vols, home, cols, onSheet, onAsk, onError }) {
   const act = (fn) => { onError(''); try { fn(); } catch (e) { onError(thrown(e)); } };
   const whole = job.sources.includes(''), risk = jobRisk(job, st);
@@ -171,7 +193,7 @@ function JobPage({ job, cfg, st, vols, home, cols, onSheet, onAsk, onError }) {
   );
 }
 
-export function Jobs({ st, cfg, vols, home, width, job, onChoose, onSheet, onAsk, onError, icon }) {
+export function Jobs({ st, cfg, vols, home, width, job, onChoose, onSheet, onAsk, onError, onBeside, onRestore, icon }) {
   const th = useTheme();
   const small = width < 760, side = width >= 1080 ? 300 : 260, room = (small ? width : width - side) - (small ? 28 : 48);
   const full = cfg.jobs.length >= LIMITS.jobs;
@@ -186,7 +208,7 @@ export function Jobs({ st, cfg, vols, home, width, job, onChoose, onSheet, onAsk
   const page = (
     <ScrollView resetKey={job.id} style={{ flex: 1, minWidth: 0 }}>
       <View style={{ paddingHorizontal: small ? 14 : 24, paddingVertical: 18 }}>
-        <JobPage job={job} cfg={cfg} st={st} vols={vols} home={home} cols={room >= 620 ? 2 : 1} onSheet={onSheet} onAsk={onAsk} onError={onError} />
+        {onlyRestores(job) ? <OnlyPage job={job} st={st} vols={vols} home={home} onAsk={onAsk} onBeside={onBeside} onRestore={onRestore} /> : <JobPage job={job} cfg={cfg} st={st} vols={vols} home={home} cols={room >= 620 ? 2 : 1} onSheet={onSheet} onAsk={onAsk} onError={onError} />}
       </View>
     </ScrollView>
   );

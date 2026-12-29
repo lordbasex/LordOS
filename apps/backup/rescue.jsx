@@ -1,12 +1,12 @@
 // rescue.jsx — backups that a disk brings and no job here makes, to restore them: of a computer that was lost or broken, or of this one before it was installed
-// again (docs/BACKUP-KEYS.md 9). Choosing some makes a job that only restores: it is made by hand, and lord-server writes nothing among backups of a set that this
-// computer isn't in until the person joins it (KeysAsk 'join'). What a folder says of itself is the disk's word; what opens it is what proves it.
+// again (docs/BACKUP-KEYS.md 9). Choosing some makes a job that only restores (restoreOnly): lord-server never writes in that folder nor deletes anything of it,
+// whoever asks, and that can't be taken back. To make new ones on that disk is another destination, whose folder is beside. What a folder says of itself is the disk's word; what opens it is what proves it.
 import { useTheme, LockGlyph, Spinner, EmptyState, backup, t as tr } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { folderOwner, putJob, madeBy } from './model.js';
 import { needsKey } from './keysmodel.js';
 import { modeLine } from './keys.jsx';
-import { Note, Box, Pick, Sheet, BigButton, Working, LinkButton, Row, Label, DriveGlyph, apart, when, count, destName, thrown } from './parts.jsx';
+import { Note, Box, Pick, Sheet, BigButton, Working, LinkButton, Row, Label, DriveGlyph, apart, lastWas, count, destName, thrown } from './parts.jsx';
 
 const x = (k, v) => tr(`backup.keys.rescue.${k}`, v);
 export const rescueName = (f) => f.name || folderOwner(f.folder);
@@ -29,7 +29,7 @@ export function RescueSheet({ st, cfg, vols, home, area, covered, onPick, onKeys
       const old = backup.config({ jobs: true });
       const same = old.jobs.flatMap((j) => j.dests.map((d) => ({ job: j.id, d }))).find((o) => o.d.path === f.path && o.d.folder === f.folder);
       if (same) { onDone({ job: same.job, dest: same.d.id, pass: f.encrypted && !f.keys }); return; }
-      const c = putJob(old, '', { name: rescueName(f), icon: 'home', sources: [''], exclude: [], dests: [{ path: f.path, folder: f.folder, include: null, interval: 'manual', at: null, encrypt: !!f.encrypted, ...(f.keys ? { keys: f.keys.id } : null) }] });
+      const c = putJob(old, '', { name: rescueName(f), icon: 'home', sources: [''], exclude: [], dests: [{ path: f.path, folder: f.folder, include: null, interval: 'manual', at: null, restoreOnly: true, encrypt: !!f.encrypted, ...(f.keys ? { keys: f.keys.id } : null) }] });
       backup.configure(c);
       onDone({ ...madeBy(old, backup.config({ jobs: true })), pass: f.encrypted && !f.keys });
     } catch (e) { setErr(thrown(e)); }
@@ -37,12 +37,12 @@ export function RescueSheet({ st, cfg, vols, home, area, covered, onPick, onKeys
   const go = () => { if (!chosen) return; setErr(''); if (chosen.keys) onKeys({ what: 'open', disk: setOnDisk(chosen), path: chosen.path, folder: chosen.folder, then: make }); else make(); };
   return (
     <Sheet area={area} width={620} covered={covered} title={x('title')} sub={x('sub')} problem={err} onCancel={onCancel} left={busy && list.length ? <Working>{x('looking')}</Working> : null}
-      foot={[<BigButton key="c" final={false} label={tr('backup.cancel')} onClick={onCancel} />, <BigButton key="s" primary final={false} label={x('ok')} disabled={!chosen} onClick={go} />]}>
+      foot={[<BigButton key="c" final={false} label={tr('backup.cancel')} onClick={onCancel} />, <BigButton key="s" primary final={!chosen?.keys} label={x('ok')} disabled={!chosen} onClick={go} />]}>
       {list.length ? <Box>{list.map((f) => {
         const id = `${f.path}|${f.folder}`;
         return (
           <Pick key={id} on={chosen === f} onClick={() => setOn(id)} title={apart(rescueName(f))} icon={f.encrypted ? <LockGlyph size={20} color={th.mode === 'dark' ? '#d3b8f8' : '#8a5cc7'} /> : <DriveGlyph on />}
-            detail={[tr('backup.keys.rescue.on', { name: apart(destName(f.path, vols, home)) }), count('backup.count', f.count), tr('backup.found.last', { when: when(f.last) }),
+            detail={[tr('backup.keys.rescue.on', { name: apart(destName(f.path, vols, home)) }), count('backup.count', f.count), lastWas(f.last),
               f.keys ? x('opens', { how: modeLine(f.keys.mode) }) : x(f.encrypted ? 'oldPass' : 'plain')].join(' · ')} />
         );
       })}</Box> : <EmptyState icon={busy ? <Spinner size={30} /> : <DriveGlyph />} title={x(busy ? 'looking' : 'none')} hint={busy ? '' : x('noneWhy')} />}

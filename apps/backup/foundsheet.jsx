@@ -4,7 +4,7 @@
 import { useTheme, LockGlyph, t as tr } from '@lordos/sdk';
 import { useState } from 'react';
 import { jobOf, statusOf, foundAt, folderOwner, putDest } from './model.js';
-import { Note, Box, Pick, Sheet, BigButton, Working, FolderGlyph, useSave, apart, when, count, destName } from './parts.jsx';
+import { Note, Box, Pick, Sheet, BigButton, Working, FolderGlyph, useSave, apart, lastWas, count, destName } from './parts.jsx';
 
 export function FoundSheet({ st, cfg, vols, home, area, job: id, dest, onDone, onCancel }) {
   const th = useTheme();
@@ -26,7 +26,7 @@ export function FoundSheet({ st, cfg, vols, home, area, job: id, dest, onDone, o
         ...list.map((f) => (
           <Pick key={f.folder} on={on === f.folder} onClick={() => setPick(f.folder)} title={apart(f.name || folderOwner(f.folder))}
             icon={f.encrypted ? <LockGlyph size={20} color={th.mode === 'dark' ? '#d3b8f8' : '#8a5cc7'} /> : <FolderGlyph />}
-            detail={[f.name ? apart(folderOwner(f.folder)) : '', count('backup.count', f.count), tr('backup.found.last', { when: when(f.last) })].filter(Boolean).join(' · ')} />
+            detail={[f.name ? apart(folderOwner(f.folder)) : '', count('backup.count', f.count), lastWas(f.last)].filter(Boolean).join(' · ')} />
         )),
       ]}</Box>
       {chosen ? <Note tone={chosen.encrypted ? 'busy' : 'warn'}>{tr(chosen.encrypted ? 'backup.found.enc' : 'backup.found.open')}</Note> : null}
