@@ -63,8 +63,12 @@ typedef struct Req {
     FsaMade out;
     FsaEnd end;
     void *ud;
+    uint64_t far;                           /* the mount of another computer it is on (fsops.h); 0: this one's */
+    int lost, behind, hold;                 /* answered while its call goes on; a write behind one of those; who still uses a lost one */
     struct Req *next, *wnext;
 } Req;
+#define FAR_EACH 3                          /* workers on one mount of another computer at once, and on all of them: some are always left */
+#define FAR_ALL (FSA_THREADS - 2)
 
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
@@ -506,9 +510,18 @@ static int changes(int op) { return ordered(op) || op == FSA_MKDIR || op == FSA_
 
 /* (with mu held) may this start. What changes a disk: a worker left for it. A write: no older one to the same file too, whatever
  * the case of its letters (a FAT or exFAT disk opens A.TXT for a.txt) */
-static int may_run(const Req *r) {
+static int may_run(Req *r) {
     if (r->op == FSA_READ && rbytes >= FSA_READ_BYTES) return 0;
-    if (ordered(r->op)) for (const Req *w = writes; w && w != r; w = w->wnext) if (!strcasecmp(w->path2, r->path2)) return 0;
+    if (r->far) {
+        int each = 0, all = 0;
+        for (int i = 0; i < FSA_THREADS; i++) if (active[i] && active[i]->far) { all++; each += active[i]->far == r->far; }
+        if (each >= FAR_EACH || all >= FAR_ALL) return 0;
+    }
+    if (ordered(r->op)) for (const Req *w = writes; w && w != r; w = w->wnext) if (!strcasecmp(w->path2, r->path2)) {
+        if (!w->lost) return 0;
+        r->behind = 1;              /* that one may still land, and this would land before it: refused (worker) */
+        break;
+    }
     if (!r->dev) return 1;
     int on = 0;
     for (int i = 0; i < FSA_THREADS; i++) on += active[i] && active[i]->dev == r->dev;
@@ -539,8 +552,8 @@ static void writes_remove(Req *r) {
     r->data = NULL;
 }
 static void made_free(FsaMade *m) {
-    if (m->fd >= 0) close(m->fd);
-    if (m->dirfd >= 0) close(m->dirfd);
+    fsfar_close(m->fd);
+    fsfar_close(m->dirfd);
     free(m->real);
     free(m->tmp);
     *m = (FsaMade){ .fd = -1, .dirfd = -1 };
@@ -649,13 +662,69 @@ static char *run(int op, const char *path, const char *path2, double ms, FsaFn f
 
 /* ---- the workers ---- */
 
-static void *worker(void *arg) {
-    (void)arg;
-    for (;;) {
-        pthread_mutex_lock(&mu);
-        Req *r;
-        while (!(r = take())) { nidle++; pthread_cond_wait(&cv, &mu); nidle--; }
-        pthread_mutex_unlock(&mu);
+static void req_free(Req *r) {
+    made_free(&r->out);
+    free(r->data);
+    free(r->json);
+    free(r->path);
+    free(r->path2);
+    free(r);
+}
+static void perform(void *arg);
+/* A request on another computer's file system that didn't answer (GitHub #698): whoever asked is told now, with a copy of it, and the
+ * request stays with its call until the kernel lets that one go. A write keeps its place meanwhile: it may still land */
+static Req *lost_answer(const Req *r) {
+    Req *c = calloc(1, sizeof *c);
+    if (!c) return NULL;
+    c->req = r->req;
+    c->op = r->op;
+    c->how = r->how;
+    c->origin = r->origin;
+    c->end = r->end;
+    c->ud = r->ud;
+    c->dirfd = c->out.fd = c->out.dirfd = -1;
+    c->json = error_json("share.notResponding");
+    if (c->op == FSA_WRITE) c->json = write_told(c->json);
+    if (c->json) return c;
+    free(c);
+    return NULL;
+}
+/* (with mu held) */
+static void let_go(Req *r) { if (--r->hold == 0) req_free(r); }
+static void perform_late(void *arg) {
+    Req *r = arg;
+    if (r->op == FSA_MAKE && r->out.fd >= 0) op_drop(r);        /* made after all, for nobody */
+    pthread_mutex_lock(&mu);
+    if (ordered(r->op)) writes_remove(r);
+    pthread_cond_broadcast(&cv);
+    pthread_cond_broadcast(&wcv);
+    let_go(r);
+    pthread_mutex_unlock(&mu);
+}
+/* 0: done, or refused: r has its answer. -1: *c has it, and r isn't ours any more */
+static int perform_far(Req *r, Req **c) {
+    if (r->behind) {
+        r->json = error_json("share.notResponding");
+        if (r->op == FSA_WRITE) r->json = write_told(r->json);
+        return 0;
+    }
+    if (!(*c = lost_answer(r))) { r->json = NULL; return 0; }
+    r->hold = 2;
+    if (!fsfar_call(fsfar_mount(r->path, NULL, 0) ? r->path : r->path2, perform, r, perform_late)) { req_free(*c); *c = NULL; return 0; }
+    pthread_mutex_lock(&mu);
+    r->lost = 1;
+    for (int i = 0; i < FSA_THREADS; i++) if (active[i] == r) active[i] = NULL;
+    if (changes(r->op)) nchange--;
+    if (r->op == FSA_WRITE) nbad++;
+    pthread_cond_broadcast(&cv);
+    pthread_cond_broadcast(&wcv);
+    let_go(r);
+    pthread_mutex_unlock(&mu);
+    return -1;
+}
+
+static void perform(void *arg) {
+    Req *r = arg;
         switch (r->op) {
         case FSA_WRITE: r->json = write_told(op_write(r)); break;
         case FSA_MAKE: r->json = op_make(r); break;
@@ -669,16 +738,37 @@ static void *worker(void *arg) {
             break;
         default: r->json = run(r->op, r->path, r->path2, r->ms, r->fn);
         }
+}
+
+static void *worker(void *arg) {
+    (void)arg;
+    for (;;) {
+        pthread_mutex_lock(&mu);
+        Req *r, *c = NULL;
+        while (!(r = take())) { nidle++; pthread_cond_wait(&cv, &mu); nidle--; }
+        pthread_mutex_unlock(&mu);
+        if (!r->far) perform(r);
+        else if (perform_far(r, &c)) {
+            pthread_mutex_lock(&mu);
+            if (done_tail) done_tail->next = c; else done = c;
+            done_tail = c;
+            pthread_cond_broadcast(&wcv);
+            pthread_mutex_unlock(&mu);
+            uint64_t one = 1;
+            ssize_t w = write(efd, &one, sizeof one);
+            (void)w;
+            continue;
+        }
         pthread_mutex_lock(&mu);
         if (r->op == FSA_READ) rbytes += r->len;
         if (ordered(r->op)) writes_remove(r);
         for (int i = 0; i < FSA_THREADS; i++) if (active[i] == r) active[i] = NULL;
-        if (r->dev || ordered(r->op)) pthread_cond_broadcast(&cv);        /* one that waited for it may start */
+        if (r->dev || r->far || ordered(r->op)) pthread_cond_broadcast(&cv);        /* one that waited for it may start */
         if (r->op == FSA_WRITE && (!r->json || !strncmp(r->json, "{\"write\"", 8))) nbad++;
         if (changes(r->op)) nchange--;
-        pthread_cond_broadcast(&wcv);
         if (done_tail) done_tail->next = r; else done = r;
         done_tail = r;
+        pthread_cond_broadcast(&wcv);
         pthread_mutex_unlock(&mu);
         uint64_t one = 1;
         ssize_t w = write(efd, &one, sizeof one);
@@ -740,7 +830,7 @@ static int bind_to(const char *path, char *target, size_t n, Req *w, char *err, 
     if (!path || !path[0] || strlen(path) >= PATH_MAX) { lerr_set(err, errlen, "sys.badArgument", NULL); return -1; }
     fsasync_lexical(path, target, n);
     if (!strcmp(target, "/")) r = -1;
-    else if (fsops_remote_path(target)) w->mount = fsops_mount_id(target);
+    else if ((w->mount = fsfar_mount(path, NULL, 0))) { }
     /* -4: a safe that grows. What is asked here is done by a worker, which waits as any other program does; only looking is done here.
      * Refused, whoever asked would have to do it on this thread, which is what mustn't wait (media.c keep) */
     else if (!(r = fsops_resolve_target(path, target, n, dir, sizeof dir, &down)) || r == -4) {
@@ -819,7 +909,10 @@ void fsasync_drop(FsaMade *m) {
     char err[160];
     if (m->fd < 0 || !m->made || !m->real || m->dirfd < 0) { made_free(m); return; }
     Req w = { .dirfd = -1, .out = *m };
-    if (enqueue(FSA_DROP, m->real, m->real, 0, NULL, &w, err, sizeof err) < 0) { Req r = { .out = *m, .path = m->real }; op_drop(&r); *m = r.out; made_free(m); }
+    if (enqueue(FSA_DROP, m->real, m->real, 0, NULL, &w, err, sizeof err) < 0) {
+        if (!fsfar_mount(m->real, NULL, 0)) { Req r = { .out = *m, .path = m->real }; op_drop(&r); *m = r.out; }
+        made_free(m);
+    }
     else *m = (FsaMade){ .fd = -1, .dirfd = -1 };
 }
 
@@ -855,6 +948,9 @@ static int submit(int op, const char *path, const char *path2, double ms, char *
 
 static int enqueue(int op, const char *path, const char *path2, double ms, FsaFn fn, const Req *w, char *err, size_t errlen) {
     uint64_t dev = changes(op) || op == FSA_REMOVE ? fsops_mount_id(ordered(op) ? path2 : path) : 0;
+    uint64_t far = op == FSA_FN || op == FSA_EMPTY ? 0 : fsfar_mount(path, NULL, 0);
+    if (!far && path2 && !ordered(op)) far = fsfar_mount(path2, NULL, 0);
+    if (dev && far) dev = far;
     pthread_mutex_lock(&mu);
     if (efd < 0) efd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     if (efd < 0) { pthread_mutex_unlock(&mu); lerr_set(err, errlen, "sys.errno", "errno", lerr_errno(errno), NULL); return -1; }
@@ -877,6 +973,7 @@ static int enqueue(int op, const char *path, const char *path2, double ms, FsaFn
     r->dirfd = r->out.fd = r->out.dirfd = -1;
     if (changes(op)) nchange++;
     r->dev = dev;
+    r->far = far;
     if (w) {                        /* the copy of the text and the folder are the request's from here */
         r->data = w->data;
         r->len = w->len;
@@ -915,6 +1012,30 @@ int fsasync_fd(void) {
     return fd;
 }
 
+int fsasync_claim(int req, double ms, char **json, char **data, size_t *len) {
+    struct timespec t = in_ms(ms);
+    *json = NULL;
+    if (data) *data = NULL;
+    pthread_mutex_lock(&mu);
+    for (int late = 0;; late = pthread_cond_clockwait(&wcv, &mu, CLOCK_MONOTONIC, &t) == ETIMEDOUT) {
+        Req *before = NULL, *r = done;
+        for (; r && r->req != req; r = r->next) before = r;
+        if (r) {
+            if (before) before->next = r->next; else done = r->next;
+            if (done_tail == r) done_tail = before;
+            inflight--;
+            if (r->op == FSA_READ) { rbytes -= r->len; pthread_cond_broadcast(&cv); }
+            pthread_mutex_unlock(&mu);
+            *json = r->json;
+            r->json = NULL;
+            if (data) { *data = r->data; *len = r->len; r->data = NULL; }
+            req_free(r);
+            return 0;
+        }
+        if (late) { pthread_mutex_unlock(&mu); return -1; }
+    }
+}
+
 int fsasync_dispatch(FsaReplyFn fn, void *ud) {
     uint64_t v;
     int fd = fsasync_fd();
@@ -935,17 +1056,12 @@ int fsasync_dispatch(FsaReplyFn fn, void *ud) {
             r->end(r->ud, &res);
         } else if (r->op != FSA_DROP && r->op != FSA_KEEP) fn(ud, r->req, json);
         if (r->op == FSA_MAKE && r->out.fd >= 0) fsasync_drop(&r->out);         /* nobody took it: closed, and deleted if it was made */
-        made_free(&r->out);
-        free(r->data);
-        free(r->json);
-        free(r->path);
-        free(r->path2);
         n++;
         pthread_mutex_lock(&mu);
         inflight--;
         if (r->op == FSA_READ) { rbytes -= r->len; pthread_cond_broadcast(&cv); }
         pthread_mutex_unlock(&mu);
-        free(r);
+        req_free(r);
     }
     return n;
 }

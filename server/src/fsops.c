@@ -116,6 +116,7 @@ static void vault_place(int other_home) {
 }
 
 static void vault_forget(void);
+static void full_of(const char *path, char *full, size_t n);
 void fsops_init(const char *h, const char *user) {
     int other = strcmp(home, h) != 0;
     pathf(home, sizeof home, "%s", h);
@@ -2262,126 +2263,426 @@ static void unescape_mount(char *s) {
 
 int fsops_share_fs(const char *t) { return !strcmp(t, "fuse.rclone") || !strcmp(t, "cifs") || !strcmp(t, "smb3") || !strcmp(t, "nfs") || !strcmp(t, "nfs4"); }
 
-/* ---- shares that stopped answering ----
- * lord.fs runs on the interface's thread, and a call on a network mount whose server went away
- * blocks in the kernel: tens of seconds on SMB, minutes on NFSv4 even when soft (measured, docs/FILES.md).
- * So before lord.fs touches a path under a share, a thread of its own asks the server (statvfs) and
- * the caller waits at most SHARE_WAIT_MS. While that question hangs the share counts as down, without
- * waiting. What it can't cover: a server that dies inside the SHARE_OK_MS an answer is trusted. */
-#define SHARE_WAIT_MS 800
-#define SHARE_OK_MS 3000
-#define SHARE_MAX 8
+/* ---- file systems on another computer (GitHub #698; docs/MAIN-THREAD.md, "A share that doesn't answer") ----
+ * Whatever touches a path on one waits in the kernel until its server answers: seconds with cifs and nfs, though both are
+ * mounted soft, and for ever on a FUSE mount whose process is stuck. The computer that shares it may just be asleep. So:
+ *   - which paths are on one is known from the mount table, with the links on the way followed by hand and stopping before the
+ *     first name that is on one: asking never touches it (fsfar_mount);
+ *   - what does touch it runs on a thread of its own (fsfar_call). lord-server's own thread waits for it FSFAR_UI_MS at the
+ *     most; a worker as long as the server lives. Whoever gives up leaves the call behind: the thread ends when the kernel
+ *     lets it, and clears up after itself;
+ *   - a call that takes long has the server asked, once for all that wait, whether it is there. With no answer in
+ *     FSFAR_DEAD_MS the mount is down: everybody who waits is let go, and whoever asks for something on it is refused at once,
+ *     with no thread made, until an answer comes. It is asked again when somebody wants something, every FSFAR_AGAIN_MS at
+ *     most, so what comes back is there again without anybody doing anything. */
+#define FSFAR_ASK_MS   1500             /* a call this long has the server asked */
+#define FSFAR_AGAIN_MS 3000
+#define FSFAR_FRESH_MS 1000             /* an answer this old is still good for fsops_share_down */
+#define FSFAR_HOSTS 32
 
-typedef struct { char mnt[PATH_MAX]; int asking, ok; long long when; } ShareMount;
-static ShareMount sh[SHARE_MAX];
-static int nsh;
-static long long sh_read;
-static pthread_mutex_t sh_mu = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t sh_cv;
-static pthread_once_t sh_once = PTHREAD_ONCE_INIT;
+typedef struct { uint64_t id; char *path; size_t len; int far, fuse; } FarMount;
+static struct { FarMount *m; int n, fd, looked; } far = { .fd = -1 };       /* no mount on another computer: empty */
+/* what is known of each one that was asked something. down: it didn't answer. balk: lord-server's thread gave up on a call of its
+ * own and nothing has come back since */
+typedef struct { uint64_t id; char mnt[PATH_MAX]; int fuse, down, balk, asking, calls; double since, ended, good; } FarHost;
+static FarHost hosts[FSFAR_HOSTS];
+typedef struct { void (*fn)(void *), (*late)(void *), *arg; uint64_t id; int done, left; } FarCall;
+static pthread_mutex_t far_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t far_cv;
+static pthread_once_t far_once = PTHREAD_ONCE_INIT;
+static _Atomic pid_t far_ui;
+static _Thread_local int far_in;                /* a thread of fsfar_call: what it calls in its turn runs in it */
 
-static long long mono_ms(void) {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return t.tv_sec * 1000LL + t.tv_nsec / 1000000;
-}
+void fsfar_ui_thread(void) { far_ui = gettid(); }
+static int on_ui(void) { return far_ui && far_ui == gettid(); }
 
-static void sh_init(void) {
+static void far_init(void) {
     pthread_condattr_t a;
     pthread_condattr_init(&a);
     pthread_condattr_setclock(&a, CLOCK_MONOTONIC);
-    pthread_cond_init(&sh_cv, &a);
+    pthread_cond_init(&far_cv, &a);
     pthread_condattr_destroy(&a);
 }
 
-static void *sh_ask(void *arg) {
-    char mnt[PATH_MAX];
-    pthread_mutex_lock(&sh_mu);
-    snprintf(mnt, sizeof mnt, "%s", (char *)arg);
-    pthread_mutex_unlock(&sh_mu);
-    free(arg);
-    struct statvfs vs;
-    int ok = !statvfs(mnt, &vs);
-    pthread_mutex_lock(&sh_mu);
-    for (int i = 0; i < nsh; i++) {
-        if (strcmp(sh[i].mnt, mnt)) continue;
-        sh[i].asking = 0;
-        sh[i].ok = ok;
-        sh[i].when = mono_ms();
+/* (far_mu held) the mount table, read again only when the kernel says it changed */
+static void far_look(void) {
+    struct pollfd pf = { .fd = far.fd, .events = POLLPRI };
+    if (far.fd >= 0 && far.looked && poll(&pf, 1, 0) == 0) return;
+    if (far.fd < 0) far.fd = open("/proc/self/mountinfo", O_RDONLY | O_CLOEXEC);
+    for (int i = 0; i < far.n; i++) free(far.m[i].path);
+    far.n = 0;
+    far.looked = 1;
+    int fd = far.fd < 0 ? -1 : fcntl(far.fd, F_DUPFD_CLOEXEC, 0), some = 0;
+    if (fd < 0) return;
+    lseek(fd, 0, SEEK_SET);
+    FILE *f = fdopen(fd, "r");
+    if (!f) { close(fd); return; }
+    char *line = NULL, mnt[PATH_MAX], ty[64];
+    size_t cap = 0;
+    while (getline(&line, &cap, f) > 0) {
+        unsigned long long id;
+        const char *sep = strstr(line, " - ");
+        if (!sep || sscanf(line, "%llu %*s %*s %*s %4095s", &id, mnt) != 2 || sscanf(sep + 3, "%63s", ty) != 1) continue;
+        unescape_mount(mnt);
+        FarMount *q = realloc(far.m, sizeof *q * (size_t)(far.n + 1));
+        char *p = q ? strdup(mnt) : NULL;
+        if (q) far.m = q;
+        if (!p) continue;
+        q[far.n++] = (FarMount){ id, p, strcmp(p, "/") ? strlen(p) : 0, remote_type(ty), !strncmp(ty, "fuse", 4) };
+        some |= remote_type(ty);
     }
-    pthread_cond_broadcast(&sh_cv);
-    pthread_mutex_unlock(&sh_mu);
+    free(line);
+    fclose(f);
+    if (!some) { for (int i = 0; i < far.n; i++) free(far.m[i].path); far.n = 0; }       /* most computers: nothing to compare with */
+}
+
+/* (far_mu held) the mount p, written plainly, is on, when that one is on another computer: the longest one that holds it, and of two
+ * on one place the last, which is on top. The mount the home folder is in isn't one: without it there is no session to keep going, and
+ * an app told that its files don't answer might take them for not there */
+static const FarMount *far_at(const char *p) {
+    const FarMount *best = NULL;
+    for (int i = 0; i < far.n; i++) {
+        const FarMount *m = &far.m[i];
+        if ((!best || m->len >= best->len) && !strncmp(p, m->path, m->len) && (!p[m->len] || p[m->len] == '/')) best = m;
+    }
+    return best && best->far && !(home[0] && fsprotect_under(home, best->path)) ? best : NULL;
+}
+
+/* path's mount on another computer: 1 and what it is. The links on the way are followed here, one name at a time, so that what
+ * goes through one to a disk mounted inside it counts as on it too */
+static int far_of(const char *path, FarMount *out, char *mnt, size_t n) {
+    char todo[PATH_MAX * 3], done[PATH_MAX] = "", at[PATH_MAX * 2], to[PATH_MAX], rest[PATH_MAX * 3], part[NAME_MAX + 1];
+    if (!path || !path[0]) return 0;
+    pthread_mutex_lock(&far_mu);
+    far_look();
+    int none = !far.n;
+    pthread_mutex_unlock(&far_mu);
+    if (none) return 0;
+    full_of(path, todo, sizeof todo);
+    int links = 0;
+    for (char *c = todo; *c;) {
+        while (*c == '/') c++;
+        size_t l = strcspn(c, "/");
+        if (!l) break;
+        if (l >= sizeof part) return 0;             /* no such name anywhere: the call itself says so */
+        memcpy(part, c, l);
+        part[l] = 0;
+        c += l;
+        if (!strcmp(part, ".")) continue;
+        if (!strcmp(part, "..")) { char *s = strrchr(done, '/'); if (s) *s = 0; continue; }
+        if ((size_t)snprintf(at, sizeof at, "%s/%s", done, part) >= sizeof done) return 0;
+        pthread_mutex_lock(&far_mu);
+        const FarMount *m = far_at(at);
+        if (m) { *out = *m; out->path = NULL; if (mnt) pathf(mnt, n, "%s", m->path); }
+        pthread_mutex_unlock(&far_mu);
+        if (m) return 1;
+        ssize_t k = readlink(at, to, sizeof to - 1);
+        if (k < 0) { memcpy(done, at, sizeof done); continue; }
+        to[k] = 0;
+        if (++links > 40 || (size_t)snprintf(rest, sizeof rest, "%s%s", to, c) >= sizeof rest) return 0;
+        if (to[0] == '/') done[0] = 0;
+        memcpy(todo, rest, sizeof todo);
+        c = todo;
+    }
+    return 0;
+}
+
+uint64_t fsfar_mount(const char *path, char *mnt, size_t n) {
+    FarMount m;
+    if (mnt && n) mnt[0] = 0;
+    return far_of(path, &m, mnt, n) ? m.id : 0;
+}
+
+/* (far_mu held) what is known of a mount; NULL: 32 others are being waited for */
+static FarHost *far_host(uint64_t id) { for (int i = 0; i < FSFAR_HOSTS; i++) if (hosts[i].id == id) return &hosts[i]; return NULL; }
+static FarHost *far_host_new(const FarMount *m, const char *mnt) {
+    FarHost *h = far_host(m->id), *spare = NULL;
+    if (h) return h;
+    for (int i = 0; i < FSFAR_HOSTS && !spare; i++) if (!hosts[i].id) spare = &hosts[i];
+    /* one that isn't mounted any more, or else the one nobody asked for the longest */
+    for (int i = 0; i < FSFAR_HOSTS && !spare; i++) {
+        int there = 0;
+        for (int k = 0; k < far.n; k++) there |= far.m[k].id == hosts[i].id;
+        if (!there && !hosts[i].asking && !hosts[i].calls) spare = &hosts[i];
+    }
+    for (int i = 0; i < FSFAR_HOSTS; i++) if (!hosts[i].asking && !hosts[i].calls && (!spare || (spare->id && hosts[i].ended < spare->ended))) spare = &hosts[i];
+    if (!spare) return NULL;
+    memset(spare, 0, sizeof *spare);
+    spare->id = m->id;
+    spare->fuse = m->fuse;
+    pathf(spare->mnt, sizeof spare->mnt, "%s", mnt);
+    return spare;
+}
+
+static int far_thread(void *(*fn)(void *), void *arg) {
+    pthread_t th;
+    pthread_attr_t at;
+    pthread_attr_init(&at);
+    pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+    pthread_attr_setstacksize(&at, 512 * 1024);
+    sigset_t all, old;
+    sigfillset(&all);
+    pthread_sigmask(SIG_BLOCK, &all, &old);        /* signals stay with the main thread */
+    int e = pthread_create(&th, &at, fn, arg);
+    pthread_sigmask(SIG_SETMASK, &old, NULL);
+    pthread_attr_destroy(&at);
+    return e ? -1 : 0;
+}
+
+/* is the server there? A FUSE mount's is the process that serves it: asked about the folder itself, which it knows without
+ * going further (rclone gives the space of a cloud account by asking the provider) */
+typedef struct { uint64_t id; int fuse; char mnt[PATH_MAX]; } FarAsk;
+static void *far_ask_main(void *arg) {
+    FarAsk *a = arg;
+    struct statvfs vs;
+    struct statx x;
+    errno = 0;
+    int bad = a->fuse ? statx(AT_FDCWD, a->mnt, AT_NO_AUTOMOUNT | AT_STATX_FORCE_SYNC, STATX_MTIME, &x) : statvfs(a->mnt, &vs);
+    int ok = !bad || errno == EACCES || errno == EPERM || errno == ENOSYS || errno == ESTALE;      /* it answered, if only no */
+    pthread_mutex_lock(&far_mu);
+    FarHost *h = far_host(a->id);
+    if (h) {
+        h->asking = 0;
+        h->ended = now_ms();
+        h->down = !ok;
+        if (ok) { h->balk = 0; h->good = h->ended; }
+    }
+    pthread_cond_broadcast(&far_cv);
+    pthread_mutex_unlock(&far_mu);
+    free(a);
+    return NULL;
+}
+/* (far_mu held) */
+static void far_ask(FarHost *h) {
+    if (h->asking) return;
+    FarAsk *a = malloc(sizeof *a);
+    if (!a) return;
+    a->id = h->id;
+    a->fuse = h->fuse;
+    memcpy(a->mnt, h->mnt, sizeof a->mnt);
+    h->asking = 1;
+    h->since = now_ms();
+    if (far_thread(far_ask_main, a)) { h->asking = 0; free(a); }
+}
+/* (far_mu held) it doesn't answer. ui: nor does it answer soon enough for lord-server's own thread */
+static int far_silent(FarHost *h, int ui) {
+    double t = now_ms();
+    if (h->asking && t - h->since > FSFAR_DEAD_MS) h->down = 1;
+    if (h->down && !h->asking && t - h->ended > FSFAR_AGAIN_MS) far_ask(h);
+    return h->down || (ui && (h->balk || (h->asking && t - h->since > FSFAR_UI_MS)));
+}
+
+int fsfar_down(const char *path) {
+    FarMount m;
+    if (!far_of(path, &m, NULL, 0)) return 0;
+    pthread_once(&far_once, far_init);
+    pthread_mutex_lock(&far_mu);
+    FarHost *h = far_host(m.id);
+    int down = h && far_silent(h, 0);
+    pthread_mutex_unlock(&far_mu);
+    return down;
+}
+
+int fsfar_refused(const char *path) {
+    FarMount m;
+    if (!far_of(path, &m, NULL, 0)) return 0;
+    pthread_once(&far_once, far_init);
+    pthread_mutex_lock(&far_mu);
+    FarHost *h = far_host(m.id);
+    int no = h && far_silent(h, 1);
+    pthread_mutex_unlock(&far_mu);
+    return no;
+}
+void fsfar_gave_up(const char *path) {
+    FarMount m;
+    char mnt[PATH_MAX];
+    if (!far_of(path, &m, mnt, sizeof mnt)) return;
+    pthread_once(&far_once, far_init);
+    pthread_mutex_lock(&far_mu);
+    FarHost *h = far_host_new(&m, mnt);
+    if (h) { h->balk = 1; far_ask(h); }
+    pthread_mutex_unlock(&far_mu);
+}
+
+static void *far_main(void *arg) {
+    FarCall *c = arg;
+    far_in = 1;
+    c->fn(c->arg);
+    pthread_mutex_lock(&far_mu);
+    FarHost *h = far_host(c->id);
+    if (h) { h->calls--; if (c->left) h->balk = 0; }
+    int left = c->left;
+    c->done = 1;
+    pthread_cond_broadcast(&far_cv);
+    pthread_mutex_unlock(&far_mu);
+    if (left) { c->late(c->arg); free(c); }
     return NULL;
 }
 
-static void sh_reread(void) {
-    FILE *f = fopen("/proc/mounts", "r");
-    if (!f) return;
-    ShareMount fresh[SHARE_MAX];
-    int n = 0;
-    char line[4096];
-    size_t l1 = strlen(media1), l2 = strlen(media2);
-    while (n < SHARE_MAX && fgets(line, sizeof line, f)) {
-        char dev[1024], mnt[2048], fstype[64];
-        if (sscanf(line, "%1023s %2047s %63s", dev, mnt, fstype) != 3 || !fsops_share_fs(fstype)) continue;
-        unescape_mount(mnt);
-        size_t l3 = strlen(remote_root);
-        if (!((!strncmp(mnt, media1, l1) && mnt[l1] == '/') || (!strncmp(mnt, media2, l2) && mnt[l2] == '/') || (!strncmp(mnt, remote_root, l3) && mnt[l3] == '/'))) continue;
-        memset(&fresh[n], 0, sizeof fresh[n]);
-        snprintf(fresh[n].mnt, sizeof fresh[n].mnt, "%s", mnt);
-        for (int i = 0; i < nsh; i++) if (!strcmp(sh[i].mnt, mnt)) fresh[n] = sh[i];    /* an answer on its way stays */
-        n++;
+int fsfar_call(const char *path, void (*fn)(void *), void *arg, void (*late)(void *)) {
+    FarMount m;
+    char mnt[PATH_MAX];
+    if (far_in || !far_of(path, &m, mnt, sizeof mnt)) { fn(arg); return 0; }
+    pthread_once(&far_once, far_init);
+    const int ui = on_ui();
+    FarCall *c = malloc(sizeof *c);
+    pthread_mutex_lock(&far_mu);
+    FarHost *h = c ? far_host_new(&m, mnt) : NULL;
+    if (!h || far_silent(h, ui)) { pthread_mutex_unlock(&far_mu); free(c); late(arg); errno = EHOSTDOWN; return -1; }
+    *c = (FarCall){ .fn = fn, .late = late, .arg = arg, .id = m.id };
+    h->calls++;
+    if (far_thread(far_main, c)) { h->calls--; pthread_mutex_unlock(&far_mu); free(c); late(arg); errno = EAGAIN; return -1; }
+    const double t0 = now_ms();
+    double seen = t0;                                   /* when it was last known to be there */
+    for (;;) {
+        if (c->done) { pthread_mutex_unlock(&far_mu); free(c); return 0; }
+        double t = now_ms(), until = ui ? t0 + FSFAR_UI_MS : t + 250;
+        if (!(h = far_host(m.id)) || (ui ? t >= until : 0)) break;
+        if (h->good > seen) seen = h->good;
+        if (t - seen >= FSFAR_ASK_MS) far_ask(h);
+        if (!ui && far_silent(h, 0)) break;
+        struct timespec ts = { (time_t)(until / 1e3), (long)((until - (double)(time_t)(until / 1e3) * 1e3) * 1e6) };
+        pthread_cond_timedwait(&far_cv, &far_mu, &ts);
     }
-    fclose(f);
-    memcpy(sh, fresh, (size_t)n * sizeof sh[0]);
-    nsh = n;
+    c->left = 1;                                        /* the thread has it from here */
+    if (h && ui) { h->balk = 1; far_ask(h); }
+    pthread_mutex_unlock(&far_mu);
+    errno = EHOSTDOWN;
+    return -1;
 }
 
+/* is the share path is on known not to answer? With no news of it, it is asked: lord-server's thread waits FSFAR_UI_MS for that */
+static void far_nothing(void *arg) { FarAsk *a = arg; struct statvfs vs; struct statx x;
+    (void)!(a->fuse ? statx(AT_FDCWD, a->mnt, AT_NO_AUTOMOUNT | AT_STATX_FORCE_SYNC, STATX_MTIME, &x) : statvfs(a->mnt, &vs)); }
 int fsops_share_down(const char *path) {
-    if (!fsprotect_under(path, media1) && !fsprotect_under(path, media2) && !fsprotect_under(path, remote_root)) return 0;
-    pthread_once(&sh_once, sh_init);
-    pthread_mutex_lock(&sh_mu);
-    long long now = mono_ms();
-    if (now - sh_read > 2000 || !sh_read) { sh_reread(); sh_read = now; }
-    int k = -1;
-    for (int i = 0; i < nsh; i++) if (fsprotect_under(path, sh[i].mnt)) k = i;
-    if (k < 0) { pthread_mutex_unlock(&sh_mu); return 0; }
-    ShareMount *m = &sh[k];
-    int down = 0;
-    if (m->asking) down = 1;
-    else if (!m->when || now - m->when > SHARE_OK_MS) {
-        char *arg = strdup(m->mnt);
-        pthread_t th;
-        pthread_attr_t at;
-        pthread_attr_init(&at);
-        pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
-        pthread_attr_setstacksize(&at, 128 * 1024);
-        sigset_t all, old;
-        sigfillset(&all);
-        pthread_sigmask(SIG_BLOCK, &all, &old);
-        int e = arg ? pthread_create(&th, &at, sh_ask, arg) : -1;
-        pthread_sigmask(SIG_SETMASK, &old, NULL);
-        pthread_attr_destroy(&at);
-        if (e) { free(arg); down = 1; }
-        else {
-            m->asking = 1;
-            char want[PATH_MAX];
-            snprintf(want, sizeof want, "%s", m->mnt);
-            struct timespec until;
-            clock_gettime(CLOCK_MONOTONIC, &until);
-            until.tv_nsec += SHARE_WAIT_MS * 1000000L;
-            if (until.tv_nsec >= 1000000000L) { until.tv_sec++; until.tv_nsec -= 1000000000L; }
-            for (;;) {
-                int r = pthread_cond_timedwait(&sh_cv, &sh_mu, &until);
-                int still = 0;
-                for (int i = 0; i < nsh; i++) if (!strcmp(sh[i].mnt, want)) { still = sh[i].asking; down = !still && !sh[i].ok; }
-                if (!still) break;
-                if (r == ETIMEDOUT) { down = 1; break; }
-            }
-        }
-    } else down = !m->ok;
-    pthread_mutex_unlock(&sh_mu);
-    return down;
+    FarMount m;
+    char mnt[PATH_MAX];
+    if (!far_of(path, &m, mnt, sizeof mnt)) return 0;
+    pthread_once(&far_once, far_init);
+    pthread_mutex_lock(&far_mu);
+    FarHost *h = far_host(m.id);
+    int down = h && far_silent(h, on_ui()), fresh = h && h->good && now_ms() - h->good < FSFAR_FRESH_MS;
+    pthread_mutex_unlock(&far_mu);
+    if (down || fresh || far_in) return down;
+    FarAsk *a = malloc(sizeof *a);
+    if (!a) return 0;
+    a->fuse = m.fuse;
+    memcpy(a->mnt, mnt, sizeof mnt);
+    if (fsfar_call(mnt, far_nothing, a, free)) return 1;
+    free(a);
+    pthread_mutex_lock(&far_mu);
+    if ((h = far_host(m.id))) h->good = now_ms();
+    pthread_mutex_unlock(&far_mu);
+    return 0;
+}
+
+/* ---- the system's calls, for whoever may be lord-server's own thread ----
+ * As the ones they are named after. On another computer's file system they are made on a thread, and with no answer they fail
+ * with EHOSTDOWN. */
+enum { FAR_REAL, FAR_STAT, FAR_LSTAT, FAR_ACCESS, FAR_OPEN, FAR_FILE };
+typedef struct { int op, flags, fd, r, e; mode_t mode; struct stat st; char path[PATH_MAX], real[PATH_MAX]; } FarSys;
+static void far_sys(void *arg) {
+    FarSys *s = arg;
+    errno = 0;
+    switch (s->op) {
+    case FAR_REAL: s->r = realpath(s->path, s->real) ? 0 : -1; break;
+    case FAR_STAT: s->r = stat(s->path, &s->st); break;
+    case FAR_LSTAT: s->r = lstat(s->path, &s->st); break;
+    case FAR_ACCESS: s->r = access(s->path, s->flags); break;
+    case FAR_OPEN: s->r = s->fd = open(s->path, s->flags, s->mode); break;
+    case FAR_FILE:
+        s->r = -1;
+        if (!realpath(s->path, s->real) || (s->fd = open(s->real, s->flags)) < 0) break;
+        if (fstat(s->fd, &s->st)) { int e = errno; close(s->fd); s->fd = -1; errno = e; break; }
+        s->r = 0;
+    }
+    s->e = errno;
+}
+static void far_sys_late(void *arg) {
+    FarSys *s = arg;
+    if (s->fd >= 0) {                       /* nobody takes it any more: what it made goes too */
+        if (s->op == FAR_OPEN && (s->flags & O_CREAT) && (s->flags & O_EXCL)) unlink(s->path);
+        close(s->fd);
+    }
+    free(s);
+}
+static FarSys *far_sys_of(int op, const char *path) {
+    FarSys *s = malloc(sizeof *s);
+    if (!s) { errno = ENOMEM; return NULL; }
+    s->op = op;
+    s->fd = s->r = -1;
+    s->flags = s->e = 0;
+    s->mode = 0;
+    s->real[0] = 0;
+    if ((size_t)snprintf(s->path, sizeof s->path, "%s", path) >= sizeof s->path) { free(s); errno = ENAMETOOLONG; return NULL; }
+    return s;
+}
+/* made: what to copy; the answer is in s, which is the caller's to free when this gives 0 */
+static int far_sys_do(FarSys *s) { return fsfar_call(s->path, far_sys, s, far_sys_late); }
+static int far_simple(int op, const char *path, int flags, mode_t mode, struct stat *st) {
+    FarSys *s = far_sys_of(op, path);
+    if (!s) return -1;
+    s->flags = flags;
+    s->mode = mode;
+    if (far_sys_do(s)) return -1;
+    int r = s->r, e = s->e;
+    if (st) *st = s->st;
+    free(s);
+    errno = e;
+    return r;
+}
+int fsfar_stat(const char *path, struct stat *st) { return fsfar_mount(path, NULL, 0) ? far_simple(FAR_STAT, path, 0, 0, st) : stat(path, st); }
+int fsfar_lstat(const char *path, struct stat *st) { return fsfar_mount(path, NULL, 0) ? far_simple(FAR_LSTAT, path, 0, 0, st) : lstat(path, st); }
+int fsfar_access(const char *path, int how) { return fsfar_mount(path, NULL, 0) ? far_simple(FAR_ACCESS, path, how, 0, NULL) : access(path, how); }
+int fsfar_open(const char *path, int flags, mode_t mode) { return fsfar_mount(path, NULL, 0) ? far_simple(FAR_OPEN, path, flags, mode, NULL) : open(path, flags, mode); }
+char *fsfar_realpath(const char *path, char *out) {
+    if (!path || !fsfar_mount(path, NULL, 0)) return realpath(path, out);
+    FarSys *s = far_sys_of(FAR_REAL, path);
+    if (!s || far_sys_do(s)) return NULL;
+    int r = s->r, e = s->e;
+    if (!r) memcpy(out, s->real, PATH_MAX);
+    free(s);
+    errno = e;
+    return r ? NULL : out;
+}
+int fsfar_file(const char *path, int flags, char *real, struct stat *st) {
+    FarSys *s = far_sys_of(FAR_FILE, path);
+    if (!s) return -1;
+    s->flags = flags;
+    if (far_sys_do(s)) return -1;
+    int fd = s->r ? -1 : s->fd, e = s->e;
+    if (real) memcpy(real, s->real, PATH_MAX);
+    if (st) *st = s->st;
+    free(s);
+    errno = e;
+    return fd;
+}
+
+/* close() waits too: a FUSE mount is told of each one, and what was written goes up first */
+static void *far_close_main(void *arg) { close((int)(intptr_t)arg); return NULL; }
+void fsfar_close(int fd) {
+    char p[64], b[512];
+    unsigned long long id = 0;
+    if (fd < 0) return;
+    pthread_mutex_lock(&far_mu);
+    far_look();
+    int is = far.n > 0;
+    pthread_mutex_unlock(&far_mu);
+    if (is) {                               /* its mount, as the kernel says it without asking the server */
+        snprintf(p, sizeof p, "/proc/self/fdinfo/%d", fd);
+        int f = open(p, O_RDONLY | O_CLOEXEC);
+        ssize_t k = f >= 0 ? read(f, b, sizeof b - 1) : -1;
+        if (f >= 0) close(f);
+        b[k > 0 ? k : 0] = 0;
+        const char *s = strstr(b, "mnt_id:");
+        is = s && sscanf(s + 7, "%llu", &id) == 1;
+        pthread_mutex_lock(&far_mu);
+        int found = 0;
+        for (int i = 0; is && i < far.n; i++) found |= far.m[i].id == id && far.m[i].far;
+        pthread_mutex_unlock(&far_mu);
+        is = found;
+    }
+    if (!is || far_thread(far_close_main, (void *)(intptr_t)fd)) close(fd);
 }
 
 void fs_volumes(FsVolFn fn, void *ud) {
@@ -2400,7 +2701,7 @@ void fs_volumes(FsVolFn fn, void *ud) {
         double total = 0, avail = 0;
         /* never on a network mount: this runs on the interface's thread and a server that went away
          * would hold it for as long as the file system's timeout */
-        if (!fsops_share_fs(fstype) && !statvfs(mnt, &vs)) { total = (double)vs.f_blocks * vs.f_frsize; avail = (double)vs.f_bavail * vs.f_frsize; }
+        if (!remote_type(fstype) && !statvfs(mnt, &vs)) { total = (double)vs.f_blocks * vs.f_frsize; avail = (double)vs.f_bavail * vs.f_frsize; }
         fn(ud, mnt, fstype, total, avail);
     }
     fclose(f);

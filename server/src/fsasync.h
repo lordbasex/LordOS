@@ -7,7 +7,11 @@
  * The answer is JSON: { "entries": [...], "truncated"? } (list), { "stat": {...} } (stat), { "ok": true } (trash, mkdir, rename),
  * { "total", "free" } (free),
  * { "size", "files", "dirs", "complete", "remote" } (du, as lord.fs.du), or { "error": "<code line>" } (errcode.h). Paths are resolved and checked on the worker
- * by the same fsops.c functions lord.fs's synchronous calls use: nothing is checked less because it runs later. */
+ * by the same fsops.c functions lord.fs's synchronous calls use: nothing is checked less because it runs later.
+ *
+ * A request on a network share or a Cloud account (GitHub #698) whose server stops answering ends with share.notResponding
+ * (fsops.h, fsfar_call: when the server, asked, doesn't answer either) though its call is still stuck in the kernel. At most
+ * three workers are on one of those mounts and four on all, so that this computer's own folders never wait for one. */
 #ifndef LORD_FSASYNC_H
 #define LORD_FSASYNC_H
 
@@ -105,6 +109,9 @@ void fsasync_lexical(const char *path, char *out, size_t n);
 int  fsasync_fd(void);           /* -1 until the first request */
 typedef void (*FsaReplyFn)(void *ud, int req, const char *json);
 int  fsasync_dispatch(FsaReplyFn fn, void *ud);   /* answers delivered */
+/* Waits here for one request's answer, at most ms: 0 and what it was (*json, and *data of an FSA_READ, are the caller's to free), or -1:
+ * it comes with fsasync_dispatch as ever. For lord.fs's synchronous calls on another computer's file system (js_sys.c). */
+int  fsasync_claim(int req, double ms, char **json, char **data, size_t *len);
 
 /* tests only (tests/fsasync_test.c builds with -DFSASYNC_TEST): runs on the worker before each request */
 #ifdef FSASYNC_TEST

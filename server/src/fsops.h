@@ -11,9 +11,34 @@
 void fsops_init(const char *home, const char *user);
 int  fsops_allowed(const char *real);          /* already resolved path (realpath) inside a root */
 /* Network shares (see fsops.c): a kernel file system name of a share, and whether a path lies on a
- * share that stopped answering. Doesn't touch the path itself and waits under a second. */
+ * share that doesn't answer. Doesn't touch the path itself; lord-server's own thread waits FSFAR_UI_MS at the most. */
 int fsops_share_fs(const char *fstype);
 int fsops_share_down(const char *path);
+
+/* ---- file systems on another computer, which may be asleep (fsops.c; GitHub #698) ----
+ * lord-server's own thread never calls the system on a path that may be on one (realpath, stat, open, close…): it uses these,
+ * or a worker (fsasync.h). A path is on one when its mount is, links on the way included; nothing of it is touched to know. */
+#define FSFAR_UI_MS   400               /* the most lord-server's own thread waits */
+#define FSFAR_DEAD_MS 4000              /* asked, and no answer in this long: it is down */
+void fsfar_ui_thread(void);             /* called by lord-server's own thread, once. Without it every thread waits as a worker */
+uint64_t fsfar_mount(const char *path, char *mnt, size_t n);   /* the mount's id and where it is; 0: path is on this computer. mnt may be NULL */
+int  fsfar_down(const char *path);      /* it is known not to answer. Never waits */
+/* fn(arg), here when path is on this computer, or else on a thread. 0: done. -1 (EHOSTDOWN): it didn't answer in time, or is
+ * known not to; arg isn't the caller's any more: late(arg) frees it, now or when the call ends, on whatever thread. */
+int  fsfar_call(const char *path, void (*fn)(void *arg), void *arg, void (*late)(void *arg));
+/* For lord-server's own thread when it waits for a worker instead (fsasync_claim). fsfar_refused: not even that, it already waited
+ * in vain or the mount is down. fsfar_gave_up: it has just done so */
+int  fsfar_refused(const char *path);
+void fsfar_gave_up(const char *path);
+/* as the calls they are named after; no answer is EHOSTDOWN */
+struct stat;
+char *fsfar_realpath(const char *path, char *out);             /* out: PATH_MAX bytes, never NULL */
+int  fsfar_stat(const char *path, struct stat *st);
+int  fsfar_lstat(const char *path, struct stat *st);
+int  fsfar_access(const char *path, int how);
+int  fsfar_open(const char *path, int flags, mode_t mode);
+int  fsfar_file(const char *path, int flags, char *real, struct stat *st);   /* realpath, open and fstat in one go: the descriptor, or -1. real (PATH_MAX) and st may be NULL */
+void fsfar_close(int fd);               /* of any file; doesn't wait when it is on another computer */
 int  fsops_vault(const char *real);            /* is it the Passwords vault (its family, another name of it, or in the folder of the ones LordOS keeps)? */
 int  fsops_vault_holds(const char *real);      /* a folder that holds it, at any depth */
 int  fsops_vault_file_in(const char *real);    /* real is, or holds, the vault's own file where the person keeps it (or the one from before) */
