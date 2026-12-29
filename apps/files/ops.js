@@ -4,7 +4,7 @@ import { bundleFor, createStore, fs, wm, launchApp, archive, defaultOpenerId, na
   openProvidersFor, suggestedProviderFor, defaultProviderFor, openHintsFor, openWithFlatpak, namesSafe, safeGate, onFileMoved,
   fsVersion, bumpFiles as bump, fileClipboard, copyFiles, cutFiles, canPasteFiles as canPaste, freeName, fileJobState as jobState,
   fileJobsWaiting as jobsWaiting, fileJobErrors as jobErrors, fileJobBar as jobBarOf, cancelFileJob as cancelJob, transferFiles as transfer,
-  transferFilesAsking as transferAsking, pastePlan, pasteFiles as paste } from '@lordos/sdk';
+  transferFilesAsking as transferAsking, pastePlan, pasteFiles as paste, notedOpening } from '@lordos/sdk';
 import { kindOf, mimesOf, appOpens, isTextual, isImage, isProgram, isForeignProgram } from './kinds.js';
 import { quarantineBlocks, androidBlocks } from './quarantine.js';
 import { toggledTags, withComment, movedKey } from './tags.js';
@@ -83,7 +83,7 @@ function openersOf(e, linuxApps, t) {
   // GridCraft, which declare it, were never offered)
   const mimes = mimesOf(e, typeof lord.mime !== 'undefined' && lord.mime.guess ? (n) => lord.mime.guess(n) : null);
   for (const a of linuxApps) {
-    if (a.kind === 'linux' && mimes.some((m) => appOpens(a.mimeTypes, m))) all.push({ id: a.id, desktopId: a.desktopId, label: a.name, run: () => lord.apps.launchWith(a.desktopId, e.path) });
+    if (a.kind === 'linux' && mimes.some((m) => appOpens(a.mimeTypes, m))) all.push({ id: a.id, desktopId: a.desktopId, label: a.name, run: () => notedOpening(a.desktopId, lord.apps.launchWith(a.desktopId, e.path)) });
     // a Flatpak app sees only that file (lord.apps.launchFlatpakWith lends it with --filesystem, docs/FLATPAK.md); a file
     // whose folder is read-only in the app's view asks first whether the app may change that folder (openWithFlatpak)
     if (a.kind === 'flatpak' && typeof lord.apps.launchFlatpakWith === 'function' && mimes.some((m) => appOpens(a.mimeTypes, m)))

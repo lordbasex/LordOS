@@ -224,7 +224,7 @@ arguments). A Linux app shows its `.desktop`'s desktop actions, run through the 
 
 A Linux, Flatpak or web app started from LordOS has its entry in `useDockEntries` at once, pinned or not, with `entry.opening` true and its `Icon` dimmed under a turning
 ring (`sdk/openingicon.js`; still with Reduce motion), until its first window or for a minute (`sdk/launchingmodel.js`). A theme that uses the entries' `Icon` shows it with
-nothing to do. A LordOS app opens at once and never has it. Not shown yet for a file opened with an app from Files.
+nothing to do. A LordOS app opens at once and never has it. An app opened with a file or an address (`sysopen.js`, Files' Open With) has it too.
 
 ## The Trash
 

@@ -21,6 +21,12 @@ function put(map) {
 
 export function noteOpening(id) { put(openingBegin(openingApps.get(), id, openIds, Date.now())); }
 
+// one started with a file or an address (sysopen.js, Files' Open With): what lord-server answered goes through
+export function notedOpening(desktopId, ok) {
+  if (ok === true) noteOpening(`desktop:${desktopId}`);
+  return ok;
+}
+
 // from dock.js, each time the windows change: the launcher id of every window, and of the ones that weren't there before
 export function openingWindows(open, fresh) {
   openIds = open;

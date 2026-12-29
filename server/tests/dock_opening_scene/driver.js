@@ -34,6 +34,7 @@
     try {
       await sleep(3500);
       step('nothing opening at rest', dimmed().length === 0);
+      await shot('before');
       step('the slow app is started', sdk.launchApp('desktop:libreoffice-writer') === true);
       step('it shows as opening at once', await until(() => dimmed().length === 1, 2000) && !win(), `${dimmed().length}`);
       const a = dimmed()[0], first = ring(a);
@@ -47,8 +48,15 @@
       await sleep(700);
       step('with a window open, one more start shows nothing', dimmed().length === 0);
       const t0 = Date.now();
-      step('an app with no window is started', sdk.launchApp('desktop:no-window') === true);
+      sdk.settings.set({ reduceMotion: true });
+      step('an app with no window is started with a file, as from Files', sdk.notedOpening('no-window', lord.apps.launchWith('no-window', `${lord.fs.home()}/letter.txt`)) === true);
       step('it shows as opening', await until(() => dimmed().length === 1, 2000));
+      const still = ring(dimmed()[0]);
+      await sleep(600);
+      step('with Reduce motion the ring is there and still', still !== null && ring(dimmed()[0]) === still, String(still));
+      step('started again while it opens', sdk.launchApp('desktop:no-window') === true);
+      await sleep(500);
+      step('it is still shown once', dimmed().length === 1);
       const gone = await until(() => dimmed().length === 0, 75000);
       step('and not for ever', gone && Date.now() - t0 > 50000, `${Math.round((Date.now() - t0) / 1000)} s`);
     } catch (e) { log(`error missing (${e && e.message})`); }

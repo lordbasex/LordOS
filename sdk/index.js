@@ -374,6 +374,7 @@ export { castAppName, castAppIcon } from './screencast.jsx';
 import { VoicePlayer, VoiceSavePrompt } from './voiceplayer.jsx';
 import { LiveSpeechPanel } from './livespeech.jsx';
 export { openVaultFile, isVaultFile } from './vaultopen.js';
+export { notedOpening } from './launching.js';   // the Dock shows an app that is being opened
 export { openFileWithApps, openUrl, revealPath, openFolder, openCalendarApp, openGuidePage } from './sysopen.js';   // opening files/apps for the isolated system apps
 export { books as addressBooks, contacts, displayName as contactName, initials as contactInitials, ContactPhoto } from './contacts.js';
 import { startMail } from './mail.js';

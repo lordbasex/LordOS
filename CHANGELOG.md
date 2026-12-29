@@ -84,7 +84,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   disk, and until its window came nothing on the screen said that the click had been taken. Now its icon is in the Dock or the taskbar at once, dimmed under a turning
   ring, also when it isn't pinned there, until its first window. With Reduce motion the ring is still. An app that opens no window stops showing it after a minute.
   - Linux, Flatpak and web apps, in Flow, Classic, Luna and Cube, and in a community style that uses the Dock's entries (`entry.opening` says it to one that wants to draw
-    it its own way). Workspaces has no Dock and doesn't show it yet. A file opened with an app from Files doesn't show it yet either.
+    it its own way). Also when it is opened with a file, from Files. Workspaces has no Dock
+    and doesn't show it yet.
     Tests: `launching_model_test.mjs`, `dock_opening_scene`.
 - **A long name over an app near the end of a full Dock is whole.** In Flow, with the Dock at the bottom, it went past the side of the screen and was cut
   (`dock_tooltip_scene`).

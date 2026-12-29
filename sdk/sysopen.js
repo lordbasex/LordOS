@@ -26,6 +26,9 @@ import { guidePageUrl } from './mailguidemodel.js';
 import { isArchive } from './archive.js';
 import { safesAvailable } from './safenative.js';
 import { openVaultFile, isVaultFile } from './vaultopen.js';
+import { notedOpening } from './launching.js';
+
+const bare = (def) => def.replace(/\.desktop$/, '');
 
 export const revealPath = (path) => wm.open('files', { new: true, args: { path: fs.parent(path), select: fs.basename(path), nonce: Date.now() } });
 export const openFolder = (path) => wm.open('files', { new: true, args: { path, nonce: Date.now() } });
@@ -34,7 +37,7 @@ export const openFolder = (path) => wm.open('files', { new: true, args: { path, 
 export function openUrl(url) {
   try {
     const def = defaultOpenerId('x-scheme-handler/https');
-    return !!def && lord.apps.launchUri(def.replace(/\.desktop$/, ''), url);
+    return !!def && notedOpening(bare(def), lord.apps.launchUri(bare(def), url));
   } catch (e) { return false; }
 }
 
@@ -46,7 +49,7 @@ export function openCalendarApp(at) {
   const native = nativeOf(def);
   if (def && !native) {
     // true only when it started (a terminal app answers with a Terminal token instead, which isn't opened from here)
-    try { if (lord.apps.launch(def.replace(/\.desktop$/, '')) === true) return true; } catch (e) { /* not installed any more */ }
+    try { if (notedOpening(bare(def), lord.apps.launch(bare(def))) === true) return true; } catch (e) { /* not installed any more */ }
   }
   if (!getApp('calendar')) return false;
   wm.open('calendar', at ? { args: { at } } : undefined);
@@ -77,7 +80,7 @@ export function openFileWithApps(path, name, opts = {}) {
     if (native === 'passwords' && getApp(native)) return openVaultFile(path);      // it asks; it is never given the path
     if (native && getApp(native)) return wm.open(native, { new: true, args: { path } });
     if (!def && isVaultFile(n) && getApp('passwords')) return openVaultFile(path);      // the older .kdb: Passwords says why it can't
-    if (def && lord.apps.launchWith(def.replace(/\.desktop$/, ''), path)) return true;
+    if (def && notedOpening(bare(def), lord.apps.launchWith(bare(def), path))) return true;
     // an archive no app is chosen for: Files browses it, as a double click there does (a Linux app's "open the
     // download" comes here through lord-open and the portal)
     if (!def && isArchive(fs.basename(path)) && getApp('files')) return wm.open('files', { new: true, args: { path, nonce: Date.now() } });
