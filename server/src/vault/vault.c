@@ -187,7 +187,7 @@ void vault_probe(Vault *v) {
     }
     v->exists = -1;
     size_t len;
-    uint8_t *d = read_fd_all(fd, VF_MAX_BODY + (512u << 20), &len, 0);
+    uint8_t *d = read_fd_all(fd, vf_max_read, &len, 0);
     close(fd);
     if (!d) return;
     if (vf_parse(d, len, &v->h) == VF_OK) v->exists = 1;
@@ -264,7 +264,7 @@ int vault_unlock_with(Vault *v, int type, const VFactors *f, char *err, size_t e
 /* an .lvault from its bytes: fd is taken, and stays open for its attachments */
 int vault_load_lvault(Vault *v, int fd, int type, const VFactors *f, char *err, size_t errn) {
     size_t len;
-    uint8_t *d = read_fd_all(fd, VF_MAX_BODY + (512u << 20), &len, 0);
+    uint8_t *d = read_fd_all(fd, vf_max_read, &len, 0);
     if (!d) { close(fd); snprintf(err, errn, "io"); return -1; }
     VHeader h;
     int r = vf_parse(d, len, &h);
@@ -309,6 +309,22 @@ int vault_load_lvault(Vault *v, int fd, int type, const VFactors *f, char *err, 
     return 0;
 }
 
+/* What the attachments of an .lvault add up to. more: some that are about to come. Over the limit, only if it isn't more than now: one
+ * that is already over it can be made smaller */
+static uint64_t atts_now(const Vault *v) { uint64_t s = 0; for (int i = 0; i < v->h.natts; i++) s += v->h.atts[i].len; return s; }
+int vault_room(const Vault *v, uint64_t more) {
+    uint64_t s = more;
+    for (int i = 0; i < v->m.n; i++) for (int a = 0; a < v->m.e[i]->natt; a++) s += v->m.e[i]->att[a].size;
+    return v->k || s <= vf_max_atts;
+}
+/* What is about to be written is read here first: a list of items that vm_load refuses would be a vault that doesn't open again */
+static int reads_back(const char *plain, size_t n) {
+    unsigned was = sm_failures();
+    VModel m;
+    if (vm_load(&m, plain, n)) return sm_failures() != was ? VF_ENOMEM : VF_ETOOBIG;
+    vm_free(&m);
+    return VF_OK;
+}
 int vault_save(Vault *v) {
     if (!v->unlocked) return VF_EIO;
     if (v->k) return kd_save(v);
@@ -336,6 +352,10 @@ int vault_save(Vault *v) {
             if (found) no++;
         }
     }
+    uint64_t sum = 0;
+    for (int i = 0; i < no; i++) sum += outs[i].len;
+    int why = no > 100000 || (sum > vf_max_atts && sum > atts_now(v)) ? VF_ETOOBIG : reads_back(plain, plen);
+    if (outs && why != VF_OK) { free(outs); sm_free(plain); return why; }
     int placed = v == &vaults[V_MAIN] && v->placed;
     int r = !outs ? VF_ENOMEM : placed ? vp_lvault_save(v, (const uint8_t *)plain, plen, outs, no) : vf_save(vault_dirfd, v->file, &v->h, v->vk, (const uint8_t *)plain, plen, outs, no);
     free(outs);
@@ -347,7 +367,7 @@ int vault_save(Vault *v) {
     else fd = openat(vault_dirfd, v->file, O_RDONLY | O_CLOEXEC);
     if (fd >= 0) {
         size_t len;
-        uint8_t *d = read_fd_all(fd, VF_MAX_BODY + (512u << 20), &len, 0);
+        uint8_t *d = read_fd_all(fd, vf_max_read, &len, 0);
         VHeader h;
         int got = d && vf_parse(d, len, &h) == VF_OK;
         if (got && placed && (h.counter != v->h.counter || h.saved != v->h.saved)) { vf_header_free(&h); got = 0; }      /* another program's already: the next save finds out */
@@ -1166,6 +1186,7 @@ static void op_att(Chan *c, uint32_t id, Vault *v, const char *op, const Vj *j, 
         size_t len;
         uint8_t *d = read_stream(m->fds[0], VF_MAX_ATT, &len);
         if (!d) { reply_err(c, id, "too-big"); return; }
+        if (!vault_room(v, len)) { sm_free(d); reply_err(c, id, "too-big"); return; }      /* before it is in the item: nothing else could be saved with it there */
         char *name = vj_gets(j, 0, "name"), *mime = vj_gets(j, 0, "mime");
         int r = att_add_bytes(v, e, name, mime, d, len);
         sm_free(d); sm_free(name); sm_free(mime);
@@ -1388,6 +1409,9 @@ static void op_import(Chan *c, uint32_t id, Vault *v, const Vj *j, const VMsg *m
     double ms = now_ms() - t0;
     sm_free(d); sm_free(pw); sm_free(kf);
     if (r) { char e[200]; snprintf(e, sizeof e, "%s", L.err[0] ? L.err : "corrupt"); imp_free(&L); reply_err(c, id, e); return; }
+    uint64_t more = 0;
+    for (int i = 0; i < L.n; i++) for (int a = 0; a < L.v[i].natts; a++) more += L.v[i].atts[a].len;
+    if (more && !vault_room(v, more)) { imp_free(&L); reply_err(c, id, "too-big"); return; }
     int added = 0;
     int count = import_list(v, &L, &added);
     imp_free(&L);
@@ -1512,6 +1536,9 @@ static void op_import_vault(Chan *c, uint32_t id, Vault *v, const Vj *j, const V
     sm_free(plain);
     if (r != VF_OK) { sm_wipe(vk, 32); sm_free(d); vf_header_free(&h); reply_err(c, id, r == VF_EBADKEY || r == VF_ENOSLOT ? "bad-key" : vf_strerror(r)); return; }
     int count = 0;
+    uint64_t more = 0;
+    for (int i = 0; i < om.n; i++) if (!vm_find(&v->m, om.e[i]->id)) for (int a = 0; a < om.e[i]->natt; a++) more += om.e[i]->att[a].size;
+    if (more && !vault_room(v, more)) { vm_free(&om); sm_wipe(vk, 32); sm_free(d); vf_header_free(&h); reply_err(c, id, "too-big"); return; }
     for (int i = 0; i < om.n; i++) {
         VEntry *e = om.e[i];
         if (vm_find(&v->m, e->id) || e->sealed || e->mailkey) continue;  /* already there (same entry), a sealed item, a Mail key */

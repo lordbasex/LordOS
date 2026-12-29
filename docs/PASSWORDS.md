@@ -159,6 +159,10 @@ trailer  "LVLTEND\0" | u64 total_len
   version, replaced atomically); `renameat` the new file over `name`; `fsync` the folder. At every
   moment there is a complete vault on disk. This works inside Landlock because everything happens
   within the one folder `lord-vault` received as an fd.
+- **What can't be opened again isn't written** (`vault_save`). The list of items is read back from the bytes about to be saved, and the
+  attachments of one vault add up to 512 MiB at most (`vf_max_atts`): over that a new one is refused before it is in the item. Until
+  0.8.10.5 nothing limited that sum, and a file over 768 MiB wasn't opened again; now up to 2 GiB are (`vf_max_read`), and a vault that
+  is over the limit can be saved with fewer attachments, never with more. Tests: `build/vault-roundtrip-test`.
 - **Argon2id cost** is stored per slot and tuned per machine (`vf_calibrate`): it measures one
   pass at 64 MiB, then picks memory (19–256 MiB, at most 1/8 of RAM) and passes for ~0.7 s.
   "Settings → Preferences → Measure" shows what this machine would use; changing the password

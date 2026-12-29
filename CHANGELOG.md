@@ -12,6 +12,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Passwords: a vault with too many attachments no longer stops opening.** In LordOS's earlier format (`.lvault`), each attachment has a limit but
+  all of them together had none when saving. With more than about 768 MB of them the vault was saved, and after it was locked it didn't open
+  again. Now the attachments of one vault can add up to 512 MB. One more says it is too big and isn't added, and everything else goes on being saved.
+  A vault this happened to opens with this version: take attachments out until they are under 512 MB. Nothing in it is lost. And
+  LordOS reads the list of items back before writing it, so what couldn't be opened again is never saved. A `.kdbx` never had this fault.
 - **Passwords: the wrong security key no longer loses a try of its PIN.** In a vault that opens with a key and its PIN, plugging in another
   key sent it that PIN. The key took it for a wrong one of its own and used up one of its eight tries. Now the key is asked first
   whether it is this vault's, which needs no touch and no PIN, and if it isn't it is never given the PIN.

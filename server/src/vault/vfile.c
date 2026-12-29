@@ -16,6 +16,8 @@
 
 static const char TRAILER[8] = { 'L', 'V', 'L', 'T', 'E', 'N', 'D', 0 };
 
+uint64_t vf_max_atts = 512u << 20, vf_max_read = (uint64_t)2 << 30;
+
 const char *vf_strerror(int e) {
     switch (e) {
     case VF_OK: return "ok";
@@ -31,6 +33,7 @@ const char *vf_strerror(int e) {
     case VF_ECHANGED: return "changed-outside";
     case VF_ENOTSAVED: return "not-saved";
     case VF_EEXIST: return "exists";
+    case VF_ETOOBIG: return "too-big";
     }
     return "error";
 }

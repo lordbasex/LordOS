@@ -357,17 +357,8 @@ static char *cat_here(const char *cats, const char *parcel, const char *id) {
 }
 
 /* An .lvault with an item over these isn't opened again (vmodel.c: load_fields, load_tags; vault_att_add): neither that item nor any
- * other of that vault. And whatever the reason, what doesn't read back in memory isn't written */
+ * other of that vault (vault_save looks too) */
 static int lv_fits(const VEntry *e) { return e->nf <= 512 && e->ntags <= 128 && e->natt <= 64; }
-static int lv_reads(const Vault *v) {
-    size_t n = 0;
-    char *s = vm_dump(&v->m, &n);
-    VModel m;
-    int bad = !s || vm_load(&m, s, n);
-    if (!bad) vm_free(&m);
-    sm_free(s);
-    return !bad;
-}
 /* into the open .lvault, not saved yet */
 static int lv_bring(Vault *v, KdbxDoc *d, const VModel *m, const Id *id, const Id *as, int n) {
     for (int i = 0; i < n; i++) {
@@ -410,7 +401,7 @@ static int on_disk(Vault *v, const Id *as, int n, const uint8_t key[32], Id *sum
     }
     int fd = v->placed ? vp_peek() : openat(vault_dirfd, v->file, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     size_t len = 0, pn = 0;
-    uint8_t *f = fd >= 0 ? vault_read_fd(fd, (size_t)VF_MAX_BODY + (512u << 20), &len) : NULL, *plain = NULL;
+    uint8_t *f = fd >= 0 ? vault_read_fd(fd, vf_max_read, &len) : NULL, *plain = NULL;
     Vault d;
     memset(&d, 0, sizeof d);
     d.fd = fd;
@@ -533,12 +524,15 @@ static void take_done(Move *x) {
         cnt++;
     }
     if (!why && lost && !x->part) why = "part";
-    if (!why && !v->k) for (int i = 0; i < m.n; i++) if (!lv_fits(m.e[i])) why = "too-big";
+    if (!why && !v->k) {
+        uint64_t more = 0;
+        for (int i = 0; i < m.n; i++) { if (!lv_fits(m.e[i])) why = "too-big"; for (int a = 0; a < m.e[i]->natt; a++) more += m.e[i]->att[a].size; }
+        if (more && !vault_room(v, more)) why = "too-big";
+    }
     STEP("taken");
     if (!why && nn) {
         int bad = v->k ? kd_bring(v, &d, (const uint8_t (*)[16])nf, (const uint8_t (*)[16])na, nn) : lv_bring(v, &d, &m, nf, na, nn);
         if (bad) why = "memory";
-        else if (!v->k && !lv_reads(v)) why = "too-big";
         STEP("before-save");
         int r = why ? VF_OK : vault_save(v);
         if (r != VF_OK) why = vf_strerror(r);
