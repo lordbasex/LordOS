@@ -130,7 +130,7 @@ static void grab(const char *j, const char *key, char *out, size_t cap) {
 }
 static int wait_sheet(void) { for (double t = now(); now() - t < 20 && !webpw_sheet()[0];) turn(); return webpw_sheet()[0] != 0; }
 static const char *Cat = "";                 /* the category the next answer says */
-static int answer(const char *what, const char *id, const char *rev, int always) { run(0.55); return webpw_answer(sheet_n(), what, id, rev, always, Cat); }
+static int answer(const char *what, const char *id, const char *rev, int always) { run(0.55); return webpw_answer(sheet_n(), what, id, rev, always, Cat, -1); }
 
 /* ---- the person, in Passwords ---- */
 static int app = -1;
@@ -172,6 +172,13 @@ static int vault_pid(void) {
     if (f >= 0) close(f);
     return r > 0 ? atoi(t) : -1;
 }
+
+/* a browser's number, as Passwords' page has it */
+#include "../src/pkg/crypto.h"
+static const char *num(const char *key) { static char o[17]; unsigned char h[32]; sha256(key, strlen(key), h); for (int i = 0; i < 8; i++) snprintf(o + 2 * i, 3, "%02x", h[i]); return o; }
+static char LK[8192];
+static int linked(const char *what) { char *j = webpw_links(); snprintf(LK, sizeof LK, "%s", j ? j : ""); free(j); return j && strstr(LK, what) != NULL; }
+static int hello(const char *key, const char *state) { char w[40]; snprintf(w, sizeof w, "{\"state\":\"%s\"}", state); SAY("{\"v\":2,\"op\":\"hello\",\"key\":\"%s\"}", key); if (strcmp(A, w)) printf("  %s\n", A); return !strcmp(A, w); }
 
 /* the browser is allowed: its key */
 static int pair(char key[70]) {
@@ -309,6 +316,118 @@ static void categories(const char *key) {
     own("{\"op\":\"web-set\",\"id\":\"%s\",\"off\":false}", bid);
 }
 
+/* ---- the file that says which vault each browser uses (wplinks.h), with this lord-vault ---- */
+static char LF[400], LB[400];                /* it, and what lord-vault keeps */
+static int sh(const char *f, ...) { char b[1400]; va_list v; va_start(v, f); vsnprintf(b, sizeof b, f, v); va_end(v); return system(b); }
+static void links_of(const char *key, int kdbx) {
+    struct stat st;
+    char id[17];
+    skew += 700;
+    if (!kdbx) snprintf(LB, sizeof LB, "%s/.local/share/lordos/vault/browsers", getenv("HOME"));
+    else { FILE *f = popen("find \"$HOME/.local/share/lordos/vault\" -name browsers", "r"); if (f) { if (fgets(LB, sizeof LB, f)) LB[strcspn(LB, "\n")] = 0; pclose(f); } }
+    snprintf(LF, sizeof LF, "%s/.local/share/lordos/vault/links", getenv("HOME"));
+    snprintf(id, sizeof id, "%s", num(key));
+    OK("the file is only for its owner, and has no key", !stat(LF, &st) && (st.st_mode & 0777) == 0600 && sh("grep -q %s '%s'", key, LF) != 0 && !sh("grep -q %s '%s'", id, LF));
+    OK("Passwords' page has it", linked(id) && strstr(LK, "\"name\":\"Firefox") && strstr(LK, "\"vault\":0") && !strstr(LK, "\"end\"") && !strstr(LK, key));
+
+    /* 1. it can't be read: said as an error, never as "there are none", and no browser gets anything */
+    sh("cp '%s' '%s.was'; echo x >> '%s'", LF, LF, LF);
+    OK("not as an empty list", webpw_links() == NULL && webpw_unlink(id) == -1 && webpw_rename(id, "x") == -1);
+    OK("nobody is linked meanwhile", hello(key, "pair"));
+    sh("rm '%s'; mkdir '%s'", LF, LF);
+    OK("nor when it isn't a file", webpw_links() == NULL && hello(key, "pair"));
+    sh("rmdir '%s'; printf '{\"browsers\":[{\"id\":\"%s\",\"with\":[],\"apart\":false}]}' > '%s'", LF, id, LF);
+    OK("nor of another shape", webpw_links() == NULL && hello(key, "pair"));
+    sh("mv '%s.was' '%s'", LF, LF);
+    run(1.2);
+    OK("and with it back, as it was", hello(key, "ready") && linked(id));
+
+    /* 2. unlinking that fails says so, and it goes on being linked */
+    sh("chmod 500 \"$(dirname '%s')\"", LF);
+    OK("not unlinked: it says so", webpw_unlink(id) == -1);
+    OK("nor given another name", webpw_rename(id, "otro") == -1);
+    sh("chmod 700 \"$(dirname '%s')\"", LF);
+    OK("and it is linked still", hello(key, "ready") && linked(id) && !strstr(LK, "otro"));
+    OK("one that isn't there", webpw_unlink("0000000000000000") == -1 && webpw_unlink("") == -1 && webpw_unlink("../x") == -1);
+
+    /* its name */
+    OK("another name", !webpw_rename(id, "  Firefox de casa ") && linked("\"name\":\"Firefox de casa\"") && hello(key, "ready"));
+    OK("not an empty one", webpw_rename(id, " ") == -1 && webpw_rename(id, "\xe2\x80\xae") == -1);
+    OK("on one line", !webpw_rename(id, "a\nlink b\xe2\x80\xae") && linked("\"name\":\"alink b\"") && hello(key, "ready"));
+    webpw_rename(id, "Firefox");
+
+    /* a hand in the file */
+    char k3[70], id3[17];
+    int r = pair(k3);
+    snprintf(id3, sizeof id3, "%s", num(k3));
+    if (r) printf("  pair: %d %s\n", r, A);
+    OK("a second profile is told apart", !r && linked("\"name\":\"Firefox 2\"") && linked(id3));
+    sh("cp '%s' '%s.was'; cp '%s' '%s.was'", LF, LF, LB, LB);
+    sh("sed -i 's/^link %s[0-9a-f]*/link %s%048d/' '%s'", id3, id3, 0, LF);
+    OK("its number with another hash: nobody's", hello(k3, "pair") && hello(key, "ready"));
+    run(1.2);
+    sh("cp '%s.was' '%s'", LF, LF);
+    /* (that hand made its vault let it go, as if it had been unlinked: it takes away, and never gives) */
+    OK("and it isn't given back by the old file", hello(k3, "pair"));
+
+    /* unlinked with the vault locked, and the old file put back after it was opened */
+    own("{\"op\":\"lock\"}");
+    webpw_unlink(id3);
+    skew += 700;
+    OK("again", open_vault());
+    r = pair(k3);
+    snprintf(id3, sizeof id3, "%s", num(k3));
+    OK("linked", !r && hello(k3, "ready"));
+    sh("cp '%s' '%s.was'; cp '%s' '%s.was'", LF, LF, LB, LB);
+    own("{\"op\":\"lock\"}");
+    OK("unlinked while it is locked", hello(k3, "locked") && !webpw_unlink(id3) && !linked(id3) && hello(k3, "pair"));
+    open_vault();
+    run(1.5);
+    own("{\"op\":\"web-list\"}");
+    OK("its vault lets it go when it opens", !strstr(L, id3) && strstr(L, id));
+    sh("cp '%s.was' '%s'", LF, LF);
+    OK("the old file gives nothing", hello(k3, "pair") && hello(key, "ready"));
+    own("{\"op\":\"lock\"}"); open_vault(); run(1.5);
+    OK("and says that it is no longer linked, and why, until it is told", linked("\"end\":\"gone\"") && strstr(LK, "\"vault\":-1") && hello(k3, "pair") && hello(key, "ready"));
+    OK("told", !webpw_unlink(id3) && !linked("\"end\""));
+
+    /* a vault whose list can't be read takes nothing away */
+    own("{\"op\":\"lock\"}");
+    sh("cp '%s' '%s.was'; echo x >> '%s'", LB, LB, LB);
+    open_vault(); run(1.5);
+    OK("the vault's list can't be read: nobody gets anything, and nobody is said to be unlinked", hello(key, "pair") && linked(id) && !strstr(LK, "\"end\""));
+    own("{\"op\":\"lock\"}");
+    sh("mv '%s.was' '%s'", LB, LB);
+    int f = fine(own("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"no es esta\"}"));
+    run(1.5);
+    OK("nor does an opening that failed", !f && linked(id) && !strstr(LK, "\"end\"") && hello(key, "locked"));
+    open_vault(); run(1.5);
+    OK("and with it back, it is as it was", hello(key, "ready"));
+
+    /* the mark of a vault that isn't in the list */
+    sh("cp '%s' '%s.was'; sed -i -E 's/^(link %s[0-9a-f]*) [0-9a-f]{32}/\\1 0123456789abcdef0123456789abcdef/' '%s'", LF, LF, id, LF);
+    OK("another vault's mark: it is of nobody", hello(key, "pair") && linked("\"end\":\"removed\""));
+    run(1.5);
+    skew += 700;
+    webpw_unlink(id);
+}
+/* the first vault is another one now: made a .kdbx from it */
+static void convert(const char *key) {
+    char p[1200], k3[70];
+    const char *why = NULL;
+    (void)key;
+    OK("linked", !pair(k3) && hello(k3, "ready"));
+    unsigned to = vplace_suggested("Boveda", "nueva.kdbx", &why, p, sizeof p);
+    OK("a place for it", to && fine(own("{\"op\":\"prepare\",\"what\":\"convert\",\"to\":%u,\"title\":\"T\",\"names\":{}}", to)));
+    if (!fine(L)) printf("  %.300s\n", L);
+    OK("converted", fine(own("{\"op\":\"create\",\"method\":\"password\",\"password\":\"" PW "\"}")));
+    if (!fine(L)) printf("  %.300s\n", L);
+    run(1.5);
+    OK("its browsers have to be linked again, and Passwords says why", hello(k3, "pair") && linked("\"end\":\"other\""));
+    skew += 700;
+    OK("with the new one", !pair(k3) && hello(k3, "ready") && linked("\"vault\":0"));
+}
+
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     int kdbx = argc > 1 && !strcmp(argv[1], "kdbx");
@@ -381,17 +500,12 @@ int main(int argc, char **argv) {
     OK("nor copied", is("\"error\":\"ask\"") && !clip[0]);
     int s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key);
     OK("LordOS's question", wait_sheet() && sheet_is("\"kind\":\"pick\"") && sheet_is("ana@example.com") && sheet_is("ana.trabajo@example.com") && sheet_is("\"origin\":\"" SITE "\"") && sheet_is("\"browser\":\"Firefox\""));
-    char own1[40], own2[40];                /* the items' own numbers, that only Passwords has */
-    OK("their own numbers aren't given", !sheet_is(id1) && !sheet_is(id2));
-    memcpy(own1, id1, 40); memcpy(own2, id2, 40);
-    snprintf(id1, sizeof id1, "%s", tok(webpw_sheet(), "ana@example.com"));
-    snprintf(id2, sizeof id2, "%s", tok(webpw_sheet(), "ana.trabajo@example.com"));
     OK("not another site's login, nor a password", !sheet_is("Banco") && !sheet_is("canario"));
-    OK("a press this soon doesn't count", webpw_answer(sheet_n(), "pick", id1, "", 0, "") == -1);
+    OK("a press this soon doesn't count", webpw_answer(sheet_n(), "pick", id1, "", 0, "", -1) == -1);
     is_agent = 1;
     OK("nor an agent's", answer("pick", id1, "", 0) == -1 && answer("cancel", "", "", 0) == -1);
     is_agent = 0;
-    OK("nor one for another question", webpw_answer(sheet_n() + 1, "pick", id1, "", 0, "") == -1 && webpw_answer(sheet_n(), "pick", "x", "", 0, "") == -1 && webpw_answer(sheet_n(), "save", "", "", 0, "") == -1);
+    OK("nor one for another question", webpw_answer(sheet_n() + 1, "pick", id1, "", 0, "", -1) == -1 && webpw_answer(sheet_n(), "pick", "x", "", 0, "", -1) == -1 && webpw_answer(sheet_n(), "save", "", "", 0, "", -1) == -1);
     SAY("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2);
     OK("one question at a time", is("\"error\":\"busy\""));
     OK("yes", !answer("pick", id1, "", 0) && !webpw_sheet()[0]);
@@ -489,10 +603,10 @@ int main(int argc, char **argv) {
     s = ask(CRED("save", "ana@example.com", "canario-cinco"));
     wait_sheet();
     grab(webpw_sheet(), "rev", rev, sizeof rev);
-    own("{\"op\":\"get\",\"id\":\"%s\"}", own1);
+    own("{\"op\":\"get\",\"id\":\"%s\"}", id1);
     s = s;
     /* it changes meanwhile, in Passwords: the browser's old copy doesn't step on it */
-    own("{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"Tienda de ejemplo\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana@example.com\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"canario-a-mano\"},{\"k\":\"url\",\"t\":\"url\",\"v\":\"" SITE "\"}]}}", own1);
+    own("{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"Tienda de ejemplo\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana@example.com\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"canario-a-mano\"},{\"k\":\"url\",\"t\":\"url\",\"v\":\"" SITE "\"}]}}", id1);
     OK("changed meanwhile: not stepped on", fine(L) && !answer("save", id1, rev, 0) && (hear(s, 30), is("\"error\":\"mismatch\"")));
     s = ask(CRED("save", "ana@example.com", "canario-seis"));
     OK("never here", wait_sheet() && !answer("never", "", "", 0) && (hear(s, 20), is("cancelled")));
@@ -571,7 +685,7 @@ int main(int argc, char **argv) {
     SAY("{" SHOP ",\"op\":\"logins\"}", key);
     grab(A, "host", got, sizeof got);
     for (int i = 0; i < 2; i++) { SAY("{" SHOP ",\"op\":\"fill\",\"id\":\"%s\",\"user\":\"ana.trabajo@example.com\",\"host\":\"%s\",\"what\":\"login\"}", key, id2, got); OK("as often as needed", is("canario-dos")); }
-    own("{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"Tienda, trabajo\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana.trabajo@example.com\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"canario-dos\"},{\"k\":\"url\",\"t\":\"url\",\"v\":\"" SITE "\"}]}}", own2);
+    own("{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"Tienda, trabajo\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana.trabajo@example.com\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"canario-dos\"},{\"k\":\"url\",\"t\":\"url\",\"v\":\"" SITE "\"}]}}", id2);
     SNO("until that address is taken off it in Passwords");
     skew += 700;
 
@@ -619,8 +733,7 @@ int main(int argc, char **argv) {
         }
         run(0.2);
     }
-    SAY("{\"v\":2,\"op\":\"hello\"}");
-    OK("asking all the time doesn't: it locks on time", is("locked"));
+    OK("asking all the time doesn't: it locks on time", hello(key, "locked"));
     open_vault();
     own("{\"op\":\"set-meta\",\"meta\":{\"autolock\":300,\"clip\":30}}");
     skew += 700;
@@ -654,25 +767,36 @@ int main(int argc, char **argv) {
     OK("nothing while locked", is("\"error\":\"locked\""));
     SAY("{\"v\":2,\"op\":\"unlock\",\"password\":\"" PW "\"}");
     OK("a browser can't give the vault's password", is("\"error\":\"bad-request\""));
-    s = ask("{\"v\":2,\"op\":\"unlock\",\"origin\":\"" SITE "\"}");
+    int no_open = nopen;
+    SAY("{\"v\":2,\"op\":\"unlock\",\"origin\":\"" SITE "\"}");
+    OK("one that isn't linked opens no window", is("\"error\":\"pair\"") && nopen == no_open);
+    s = ask("{" KO ",\"op\":\"unlock\"}", key);
     run(0.5);
     OK("LordOS's own window is asked for", nopen > 0 && strstr(ev, "\"ev\":\"open\"") && strstr(ev, "\"browser\":\"Firefox\"") && strstr(ev, SITE));
     OK("open again", open_vault());
     OK("the browser knows", !strcmp(hear(s, 5), "{\"state\":\"open\"}"));
+    run(0.6);
+    OK("and LordOS's own word about it goes", !strcmp(ev, "{\"ev\":\"opened\"}"));
     FILL(key, id1, "ana@example.com", "www.example.com", "login");
     OK("it asks again after a lock", is("\"error\":\"ask\""));
 
     /* a new password for the vault, and removing a browser */
     s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key);
     wait_sheet(); answer("pick", id1, "", 0); hear(s, 20);
-    OK("removed", fine(own("{\"op\":\"web-remove\",\"id\":\"%s\"}", b1)));
+    s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key);
+    OK("a question of its own", wait_sheet());
+    OK("removed", !webpw_unlink(b1));
+    OK("with its question", !webpw_sheet()[0] && !strcmp(hear(s, 5), "{\"error\":\"pair\"}"));
+    run(0.3);
+    own("{\"op\":\"web-list\"}");
+    OK("and its vault has forgotten it", !strstr(L, b1) && strstr(L, b2));
     FILL(key, id1, "ana@example.com", "www.example.com", "login");
     OK("its key is worth nothing", is("\"error\":\"pair\""));
     OK("turned on again", fine(own("{\"op\":\"web-set\",\"id\":\"%s\",\"off\":false}", b2)) && (SAY("{\"v\":2,\"op\":\"hello\",\"key\":\"%s\"}", k2), is("ready")));
 
     /* what only lord-server may ask isn't for the app's channel nor for JavaScript */
-    static const char *const priv[] = { "web-pair", "web-logins", "web-offer", "web-allow", "web-fill", "web-copy", "web-lock", "web-check", "web-look", "web-save", "web-never", "web-refused", "web-make", "web-hello", "web-site" };
-    for (size_t i = 0; i < sizeof priv / sizeof *priv; i++) { own("{\"op\":\"%s\",\"key\":\"%s\",\"origin\":\"" SITE "\",\"id\":\"%s\",\"user\":\"ana@example.com\",\"host\":\"www.example.com\"}", priv[i], k2, own1); OK("not from an app", strstr(L, "\"error\":\"unknown-op\"")); }
+    static const char *const priv[] = { "web-link", "web-of", "web-logins", "web-offer", "web-allow", "web-fill", "web-copy", "web-lock", "web-check", "web-look", "web-save", "web-never", "web-refused", "web-make", "web-hello", "web-site" };
+    for (size_t i = 0; i < sizeof priv / sizeof *priv; i++) { own("{\"op\":\"%s\",\"of\":[],\"h\":\"%s\",\"origin\":\"" SITE "\",\"id\":\"%s\",\"user\":\"ana@example.com\",\"host\":\"www.example.com\"}", priv[i], k2, id1); OK("not from an app", strstr(L, "\"error\":\"unknown-op\"")); }
 
     /* a hostile peer */
     who = NULL;
@@ -715,13 +839,37 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 40; i++) { FILL(k2, id2, "ana.trabajo@example.com", "www.example.com", "login"); fills += is("canario-dos"); }
     OK("so many fills and copies in a minute", fills + copies == 30 && is("too-many"));
 
-    /* a new password for the vault leaves every browser out of a .kdbx; its file has nothing readable */
+    links_of(k2, kdbx);
+    OK("a new one", !pair(k2) && hello(k2, "ready"));
+
+    /* a new password for the vault keeps its browsers, and nothing of what each site was allowed */
     if (kdbx) {
+        skew += 700;
+        s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2); wait_sheet(); answer("pick", id2, "", 0); hear(s, 20);
         OK("another password", fine(own("{\"op\":\"prepare\",\"what\":\"prove\"}")) && fine(own("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"" PW "\"}")) && fine(own("{\"op\":\"password-change\",\"old\":\"" PW "\",\"password\":\"otra clave inventada\"}")));
         if (!fine(L)) printf("  %s\n", L);
-        SAY("{\"v\":2,\"op\":\"hello\",\"key\":\"%s\"}", k2);
-        OK("every browser asks to be allowed again", is("{\"state\":\"pair\"}"));
-    }
+        OK("every browser stays linked", hello(k2, "ready"));
+        FILL(k2, id2, "ana.trabajo@example.com", "www.example.com", "login");
+        OK("and each site is asked again", is("\"error\":\"ask\""));
+        own("{\"op\":\"lock\"}");
+        OK("also after closing it", fine(own("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"otra clave inventada\"}")) && hello(k2, "ready"));
+        /* the list can't be sealed again: the new password stands, and the link ends */
+        snprintf(c, sizeof c, "mkdir -p \"$(dirname \"$(find '%s/.local/share/lordos/vault' -name browsers)\")/.browsers.tmp/x\"", home);
+        OK("(in its way)", !system(c));
+        OK("another one", fine(own("{\"op\":\"prepare\",\"what\":\"prove\"}")) && fine(own("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"otra clave inventada\"}")) && fine(own("{\"op\":\"password-change\",\"old\":\"otra clave inventada\",\"password\":\"" PW "\"}")));
+        OK("the browser is out", hello(k2, "pair"));
+        own("{\"op\":\"lock\"}");
+        OK("the vault opens with it", open_vault() && hello(k2, "pair"));
+        own("{\"op\":\"web-list\"}");
+        OK("Passwords knows that the list couldn't be read", strstr(L, "\"whole\":false") && linked(num(k2)) && !strstr(LK, "\"end\""));
+        snprintf(c, sizeof c, "find '%s/.local/share/lordos/vault' -name .browsers.tmp -exec rm -r {} +", home);
+        if (system(c)) { /* left */ }
+        char k3[70];
+        skew += 700;
+        OK("linked again", !pair(k3) && hello(k3, "ready"));
+        own("{\"op\":\"lock\"}"); open_vault(); run(2);
+        OK("and the old line ends, with the new one there", linked("\"end\":\"gone\"") && hello(k3, "ready") && hello(k2, "pair"));
+    } else convert(k2);
     snprintf(c, sizeof c, "grep -r -a -l -e canario -e %s -e %s '%s' | grep -v '\\.kdbx$' | grep .", key, k2, home);
     OK("nothing readable was written", system(c) != 0);
     snprintf(c, sizeof c, "find '%s' -delete", home);
@@ -729,4 +877,3 @@ int main(int argc, char **argv) {
     printf("webpw-e2e (%s): %d checks, %d failed\n", kdbx ? ".kdbx" : ".lvault", n, bad);
     return bad != 0;
 }
-#endif
