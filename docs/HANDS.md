@@ -1360,7 +1360,8 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   Linux app's field that says it is a password or PIN through text-input-v3 refused too), and **protected** windows and
   fields (`protected`: the vault, password fields): no click, key or read.
 - nodes marked **`handsDeny`**: Settings → AI → Hands (so an agent can't turn itself on, widen its allowlist or answer
-  for the person) and the theme-trust sheet.
+  for the person), the theme-trust sheet, and Broadcom's Wi-Fi driver (`sdk/macwifi.jsx`: installing, preparing and removing it;
+  its installation is refused to a remote viewer's input too, `docs/PACKAGES.md`).
 - **the person's own answers**: every destructive confirmation (`ConfirmDialog` is `handsDeny` when `destructive`:
   deleting files for good, emptying the Trash, removing machines, packages, web apps and themes…), the theme-trust
   dialog, Machines' automation permission, encryption choice and recovery key, signing out (`logOut` refuses an agent's

@@ -45,15 +45,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - A computer already stopped halfway finishes the kernel's installation with this update.
   - The same for `apfs-dkms` (disks in APFS), with its limit in `lordos-disk-formats`. For a kernel nobody has tried, LordOS builds these
     drivers just before Debian's own step, and one that fails is left out of that kernel.
+  - One that couldn't be built for another reason (a full disk, no memory) isn't given up: it is tried again at the next kernel or LordOS
+    update, and when its package is installed again. LordOS says which of the two it was.
   - LordOS says what stops working and which kernel to choose in the boot menu to keep it, before the restart. The same notice covers
     Wi-Fi with Broadcom's driver and disks in APFS, whose drivers are built the same way.
   - Tested in a Debian 13 system with dkms 3.2.2 and the kernels 6.12.122 and 7.3.8: installing, updating from 0.8.10.5, the driver's
-    newer version, removing. Tests: `tests/studio_package_test.sh`, `build/dkmsinfo-test`, `tests/driver_kernels_test.mjs`.
+    newer version, removing. Tests: `tests/dkms_try_test.sh`, `tests/studio_package_test.sh`, `build/dkmsinfo-test`,
+    `tests/driver_kernels_test.mjs`.
 
 - **Cleaning up packages no longer removes the previous kernel, or the one in use.** After an update brought a new kernel, removing any
   program in the Store, or "remove what is no longer needed", could also take away the kernel in use and the one before it: they came as
-  parts of another package and nothing asked for them any more. Now the one in use and the two newest always stay, as in Debian's
-  own tools; older ones still go, and a kernel removed by its name goes too. Test: `build/pkg-test`.
+  parts of another package and nothing asked for them any more. Now the one in use and the two newest versions always stay, as in Debian's
+  own tools, each with the flavours it has (real time, cloud); older ones still go, and a kernel removed by its name goes too. In a
+  small `/boot` of its own without room for the next version, only the newest and the one in use stay. Test: `build/pkg-test`.
 - **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
   open files 0.3 s after any program opens or closes one, and every 3 s while it is in use, a video call for example. It did so on the thread that
   draws: 26 ms each time on a fast desktop with some 800 processes. It has a thread of its own now; what the indicator shows is the
@@ -81,9 +85,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Without Internet:** the PC ISO carries the driver and what builds it, about 78 MB, stored and not installed. No other computer
     gets it, not even stored: the installer deletes it there.
   - **It never replaces a driver that works:** the exact model and its card must both be in the list.
-  - If it can't be built, everything it brought is removed again. Installing LordOS on the disk takes the driver along.
-  - *Not tried on a real computer of the list yet.* Tests: `build/macwifi-test` (112 models), `tests/macwifi_model_test.mjs`,
-    `tests/mac_wifi_scene`. See docs/PACKAGES.md.
+  - If it can't be installed, LordOS says why (no Internet, no room, another program installing, no driver for this version of Linux) and
+    what was undone: what it brought is removed again, and a package that had to be updated stays updated.
+  - The Store's card says what is so for the version of Linux in use: a restart is missing, which version to start instead, or that it
+    can be prepared again. When Debian no longer has what that version needs, it says to update and restart first.
+  - Only the person can answer, with this computer's own keyboard or mouse: neither an AI agent nor somebody connected from another
+    computer.
+  - Installing LordOS on the disk takes the driver along.
+  - *Not tried on a real computer of the list yet.* Tests: `build/macwifi-test` (112 models), `build/macwifi-act-test`,
+    `build/macwifi-carry-test`, `tests/macwifi_model_test.mjs`, `tests/mac_wifi_scene`. See docs/PACKAGES.md.
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
   Android has a "Network" row with the same advice.

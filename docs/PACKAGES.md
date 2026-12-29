@@ -584,18 +584,35 @@ right), and the update goes on.
   also writes it in the preinst, because dpkg puts a conffile in place only when its package is configured, after Debian's
   driver. A file of the person's own there is kept, one they deleted stays deleted, and purging the package removes it. To
   choose other kernels, write `/etc/dkms/<module>-<version>.conf`, which DKMS reads last.
+  A person who replaces `/etc/dkms/<module>.conf` itself takes the limit and the notes below away with it: their file has
+  to keep its last lines, or a driver that doesn't build stops the update again, as on Debian.
 - **For a kernel nobody has tried yet**, `/etc/kernel/postinst.d/aa-lordos-dkms` (and `header_postinst.d`) runs
   `/usr/lib/lordos/dkms-try` before DKMS's own step. It builds each of the three drivers for the new kernel; when one
-  fails, it writes the driver's package version to `/var/lib/lordos/dkms/<module>--<kernel>`, and the file in `/etc/dkms`
-  then leaves the driver out of that kernel. A newer version of the package is tried again; so is this one when the mark is deleted,
-  which is what to do if the build failed for another reason, such as a full disk. It always ends well. Only these
-  three drivers are covered: any other DKMS package that doesn't build still stops the update, as on Debian.
+  isn't built, it leaves a note in `/var/lib/lordos/dkms/<module>--<DKMS's version>--<kernel>`, and the file in `/etc/dkms`
+  then leaves that version of the driver out of that kernel. It always ends well. Only these three drivers are covered: any
+  other DKMS package that doesn't build still stops the update, as on Debian.
+- **A note says why**, after the version of Debian's package:
+
+  | Note | When | What happens next |
+  |---|---|---|
+  | `build` | the compiler or the linker of modules refused it (`error:`, `ERROR: modpost:`) | not tried again until its package changes or is installed again |
+  | `again`, or an empty note | anything else: a full disk, no memory, a compiler that was killed or crashed, DKMS itself failed | tried again at the next kernel, at the next LordOS update, and when its package is installed again |
+  | `no` | the driver's own files, or the limit above, say it isn't for that kernel | nothing is left out by it: it is there for the notice |
+
+- **What clears a note.** `lordos` has a dpkg trigger on the three drivers' packages (`DEBIAN/triggers`): when one is
+  configured, updated, installed again or removed, its notes are deleted and `dkms-try` runs without an argument, which builds and
+  installs what is missing on every kernel. It runs that way after each LordOS update too. The notes of a kernel that is gone go.
+- With two versions of a driver in DKMS's tree, each has its own notes. DKMS takes the newest only; when that one doesn't build,
+  `dkms-try` builds and installs the older one for that kernel.
 - A computer that already has the half-installed kernel gets out of it with this update: once the limit is there, the
   kernel's installation finishes.
 
 **The person is told.** `lord.hwinfo.driverKernels()` (`server/src/hw/dkmsinfo.c`) lists the installed kernels and those each
 driver is built for. `sdk/driverkernels.js` shows a notice once: after the update that brought a kernel without the driver, before
-the restart that would use it, with the kernel to choose in the boot menu to keep it; and again on that kernel.
+the restart that would use it, with the kernel to choose in the boot menu to keep it; and again on that kernel. It says that there is
+no driver for that kernel yet only when the note is `build` or `no`; otherwise, that it couldn't be prepared this time and is tried again.
+
+`server/tests/dkms_try_test.sh` runs these files as they are over a made-up system, with the compilers' real messages.
 
 ## Broadcom Wi-Fi on Macs
 
@@ -623,7 +640,16 @@ computers, and every pair of a model with another's card.
 **The question** (`sdk/macwifi.jsx`) comes once, a few seconds into the session, in the live session too: what it is, that
 its code is closed and unmaintained since 2015, CVE-2019-9501 and CVE-2019-9502 with no fix that we found, the free driver where
 there is one, and how to remove it. "Not Now" is the default and is remembered (`macWifi.asked`). Store → For this computer keeps
-the card. Only the person can answer: an AI agent's click or key is refused.
+the card. Only the person can answer, with this computer's own keyboard or mouse: the question is `handsDeny="never"`, which no
+AI agent's level opens, and `lord.admin.request` refuses the action (`macwifi.notHere`) unless a real key or click of this
+computer is being dispatched, so a remote viewer's input, an agent's, a timer's or a promise's can't send it.
+
+It says "you don't need the Internet" only when the packages on the disk serve for the kernel in use: its headers are among
+them, or installed. When they aren't and Debian's index doesn't have them any more (Debian keeps those of its newest kernels
+only), the question doesn't come and the card says to update and restart first.
+
+**The card** says what is so for the kernel in use: not installed; in use; built and waiting for a restart; left out of this kernel,
+with the one to start instead; or installed and not built, with "Prepare Driver", which builds it again.
 
 **The ISO** carries what is needed without a network, stored and not installed (`tools/iso/mac-wifi-store.sh`, amd64):
 `/usr/lib/lordos/mac-wifi/store` holds Debian's packages, unmodified, and `Packages` with each one's SHA-256; next to it is
@@ -634,9 +660,15 @@ the card. Only the person can answer: an AI agent's click or key is refused.
 1. Reads the real `/sys` again and matches the Mac against the root-owned list. Any other computer: `macwifi.notThisMac`.
 2. Plans three fixed names, `broadcom-sta-dkms`, `linux-headers-<running kernel>` and `linux-headers-amd64`, from the store or,
    when that can't do it, from Debian's index. A plan that would remove a package is refused.
-3. Checks each file's SHA-256 and installs with `dpkg`, like any other package.
-4. If the driver isn't there for the running kernel at the end, takes everything it put in out again, configuration too.
-5. Unloads the free drivers and loads `wl`. When that isn't possible it says to restart.
+3. Checks each file's SHA-256 and installs with `dpkg`, like any other package. An empty note for each kernel keeps DKMS
+   from building inside the package's own configuration, where a failure would leave it half installed; `dkms-try`, which the
+   trigger runs at the end of the same `dpkg`, builds it.
+4. When the driver's package is there and its module isn't, installs that same package again, which builds it again.
+5. If the driver isn't there for the running kernel at the end, takes out again what it installed, configuration too. A package
+   that had to be updated stays updated and keeps its mark as a dependency; a driver that was there before stays. The
+   message says why (no Internet, the server, a damaged file, dpkg in use, no room, the kernel gone from Debian, dpkg's error,
+   a build cut short, no driver for this kernel) and what was undone, or that it couldn't be.
+6. Unloads the free drivers and loads `wl`. When that isn't possible it says to restart.
 
 Removing it is `pkg-remove broadcom-sta-dkms --purge`: the file that turns the free drivers off is a configuration file, so
 only a purge brings them back. DKMS goes with it when nothing else uses it. The compiler and the kernel's headers stay (about
@@ -850,8 +882,11 @@ sudo build/pkg-test run pkg-install "cowsay sl"
 
 ## Pending
 
-- The kernel in use and the two newest ones installed are never orphans (`kernels_kept`, `resolve.c`), as with apt: the
-  previous kernel is the way back when the newest one, or a driver on it, doesn't work.
+- The kernel in use and the two newest versions installed are never orphans (`kernels_kept`, `resolve.c`), as with apt: the
+  previous kernel is the way back when the newest one, or a driver on it, doesn't work. Versions are counted, not packages: every
+  flavour of those two stays (`-amd64`, `-rt-amd64`, `-cloud-amd64`), and the debugging symbols (`-dbg`) count for none. With a
+  `/boot` of its own where the next version wouldn't fit (130 MB a kernel; the installer makes it 512 MB at least), only the newest
+  version and the one in use stay.
 - `Suggests` don't count for orphans (apt does by default); apt's `extended_states` is not
   touched.
 - **Other foreign architectures.** Since 0.8.8.9 the engine does i386 next to amd64 (below); no other pair
