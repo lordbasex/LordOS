@@ -303,7 +303,7 @@ int main(int argc, char **argv) {
     fsops_init(home, "ana");
     snprintf(c, sizeof c, "%s/Work", home);
     mkdir(c, 0700);
-    static const WebpwHooks h = { agent, lately, pressed, event, copy, NULL, NULL };
+    static const WebpwHooks h = { agent, lately, pressed, event, copy, installed, NULL };
     if (!vc_available()) { printf("webpw-vaults-e2e: skipped: needs build/lord-vault\n"); return 77; }
     OK("the socket", !webpw_start(&h));
     OK("the first vault", !made(0, "Personal", ""));
