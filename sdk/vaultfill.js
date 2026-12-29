@@ -12,6 +12,8 @@
 //                               vault without a name is called. Two with the same name are told apart by a number ("Work", "Work 2")
 //   several(open)               is there more than one open? Only then is a vault's name shown, or where to save asked
 //   nameOf(open, no)            a vault's name to show beside an item; '' with only one open
+//   calledOf(open, no)          its name, with one or several open (what is said when it locks); '' when it isn't open
+//   saveOrder(open)             the vaults to choose from when saving: the last one used first, then the list's order
 //   itemKey(e)                  what tells an item from every other
 //   saveVault(open, chosen)     where a sign-in is saved: the chosen one while it is open, else the last one used, else the principal, else the
 //                               first that is open; null when none is
@@ -38,8 +40,13 @@ export function readFill(answer, first = '') {
   return { save: num(answer.save) ? answer.save : 0, vaults, entries, late: (Array.isArray(answer.late) ? answer.late : []).filter(listed) };
 }
 
+// none is open that can be asked (all locked, or somebody else sees the screen by now): what a form that already had several
+// goes on with, so it never turns into the one-vault form, which would save in the first
+export const NONE_OPEN = Object.freeze({ save: 0, vaults: [], entries: [], late: [] });
 export const several = (open) => !!open && open.vaults.length > 1;
 export const nameOf = (open, no) => (several(open) && open.vaults.find((v) => v.no === no)?.name) || '';
+export const calledOf = (open, no) => (open && open.vaults.find((v) => v.no === no)?.name) || '';
+export const saveOrder = (open) => { const first = saveVault(open); return open ? [...open.vaults.filter((v) => v.no === first), ...open.vaults.filter((v) => v.no !== first)] : []; };
 export const itemKey = (e) => `${e.vault || 0}:${e.id}`;
 
 export function saveVault(open, chosen) {

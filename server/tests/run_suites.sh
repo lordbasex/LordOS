@@ -517,6 +517,7 @@ EOF
     if have node; then run "themes-moved-test (sdk/themesmovedmodel.js: Celeste left LordOS in 0.8.9.6.3)" node tests/themes_moved_test.mjs; fi
     if have node && [ -d ../node_modules/esbuild ]; then run "theme-wallpaper-test (theme.json wallpaper.id: each theme's own default picture, sdk/wallpapers.js)" node tests/theme_wallpaper_test.mjs; else skip "theme-wallpaper-test" "node and the repository's node_modules (npm install)"; fi
     if have node; then run "login-model-test (sdk/loginmodel.js)" node tests/login_model_test.mjs; fi
+    if have node; then run "vault-fill-model-test (sdk/vaultfill.js: the items of the open vaults, their names, where to save)" node tests/vault_fill_model_test.mjs; fi
     if have node; then run "pwext-match-test (assets/browser/passwords/match.js: which login belongs to which page)" node tests/pwext_match_test.mjs; fi
     if have node; then run "pwext-detect-test (assets/browser/passwords/detect.js over fixture pages; permissions, forbidden calls, texts)" node tests/pwext_detect_test.mjs; fi
     if have node; then run "pwext-background-test (assets/browser/passwords/background.js against a stand-in for LordOS)" node tests/pwext_background_test.mjs; fi
@@ -2351,6 +2352,14 @@ EOF
             *) bad "about-labels-scene $lg (tests/about_labels_scene, headless lord-server)" ;;
         esac
     done
+    # what is filled and saved from Passwords in the Terminal and in a sign-in (docs/PASSWORDS-VAULTS.md 6): with the real lord-vault and one
+    # vault open of three, and what the person sees with several (made-up ones), right to left too
+    for c in "vault_fill_scene en dark" "vault_fill_pictures_scene en light" "vault_fill_pictures_scene ar dark"; do
+        SCENE_WAIT=150 SCENE_TIMEOUT=200 sh tests/app_scene_headless.sh ${c%% *} "$T/scene" default ${c#* } >"$T/out" 2>&1; rc=$?
+        if [ $rc = 77 ]; then skip "$c" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)"
+        elif [ $rc = 0 ] && grep -q "^ *done$" "$T/out" && ! grep -q " missing" "$T/out"; then ok "$c (headless lord-server)"
+        else bad "$c (headless lord-server)"; grep " missing" "$T/out"; tail -5 "$T/out"; fi
+    done
     # (0.8.10, GitHub #313, #311, #314) Flow's menu bar and Dock follow Settings → Desktop & Dock's options: nothing
     # changes by default; Bar opacity (clear, the usual look under a window, solid with Transparency off), the search
     # button hidden, the items in the person's order with the clock last, minimized windows in the Dock's own section
@@ -2451,7 +2460,7 @@ case $? in
 esac
 # several vaults at once with the real lord-vault, and what another vault's process can reach (docs/PASSWORDS-VAULTS.md 10 and 11); and an item from one
 # to another, with either process killed at 40 moments of it (by hand, with a thousand)
-for t in build/vaults-e2e build/probe/vaults-e2e "build/probe/vmove-e2e 40"; do
+for t in build/vaults-e2e build/vfill-e2e build/probe/vaults-e2e "build/probe/vmove-e2e 40"; do
     timeout -k 5 600 $t >"$T/out" 2>&1
     case $? in
         0) ok "$t" ;;

@@ -2,16 +2,20 @@
 // password (lord-server reads it from the pty: echo off, and a prompt that names one), a bar offers the
 // Passwords entries. The one picked goes from lord-vault to the pty in C (lord.term.fill, termfill.c):
 // this code only ever sees the entries' titles and user names, never a password. "Type It" closes the bar.
+// With several vaults open, the entries of all of them, each with its vault's name, and the password is asked only of the vault
+// of the one picked (docs/PASSWORDS-VAULTS.md 6).
 // No text field here: whatever is typed while the bar is open goes to the program, which is asking for
 // a password.
-import { View, Text, useTheme, launchApp, vaultRequest, t as T, DenyView } from '@lordos/sdk';
+import { View, Text, useTheme, launchApp, vaultRequest, openVaults, severalVaults, vaultNameOf, vaultCalled, vaultItemKey, VaultTag, FillNotes, t as T, DenyView } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { meta, patchMeta, toast } from './state.js';
 import { secretHost, rankEntries } from './secret.js';
 
-export function SecretBar({ sid, wid, prompt }) {
+export function SecretBar({ sid, wid, prompt, said }) {
   const th = useTheme();
   const [list, setList] = useState(null);     // null: closed; 'locked' | 'none' | [entries]
+  const [vaults, setVaults] = useState(null); // with several: openVaults()
+  const [asked, setAsked] = useState('');     // the vault of the one picked: named if it turns out to be locked
   // who asks, from its own executable and arguments (lord-server reads /proc), not from the text it printed: a
   // script that prints "ana@bank's password:" shows as itself, and its host is not taken from that text
   const [who, setWho] = useState(null);
@@ -21,6 +25,13 @@ export function SecretBar({ sid, wid, prompt }) {
 
   const load = async () => {
     try {
+      const all_ = await openVaults();
+      setVaults(all_);
+      if (all_) {
+        const ranked = rankEntries(all_.entries, host).slice(0, 12);
+        setList(!all_.vaults.length ? 'locked' : ranked.length || all_.late.length ? ranked : 'none');
+        return;
+      }
       const st = await vaultRequest('status');
       if (!st.main?.unlocked) { setList('locked'); return; }
       const all = (await vaultRequest('list')).entries || [];
@@ -29,11 +40,15 @@ export function SecretBar({ sid, wid, prompt }) {
     } catch (e) { setList('locked'); }
   };
   // the program stopped asking (a new prompt is a new bar): what was open closes
-  useEffect(() => { setList(null); }, [prompt]);
+  useEffect(() => { setList(null); setAsked(''); }, [prompt]);
+  // its vault was locked meanwhile: nothing was sent, and the list is asked for again
+  useEffect(() => { if (said && asked) load(); }, [said]);
 
   const pick = (e) => {
     setList(null);
-    if (!lord.term.fill(sid, 'main', e.id, 'password', 0)) toast(wid, T('terminal.secret.failed'));
+    setAsked(e.vault === undefined ? '' : vaultCalled(vaults, e.vault));
+    patchMeta(sid, { fillVault: e.vault !== undefined, fillSaid: 0 });
+    if (!lord.term.fill(sid, e.vault === undefined ? 'main' : e.vault, e.id, 'password', 0)) toast(wid, T('terminal.secret.failed'));
   };
   const btn = (label, onClick, primary) => (
     <View onClick={onClick} style={{ paddingHorizontal: 10, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center',
@@ -51,7 +66,7 @@ export function SecretBar({ sid, wid, prompt }) {
           {program ? T(host ? 'terminal.secret.askedBy' : 'terminal.secret.askedByNoHost', { program, host })
             : host ? T('terminal.secret.askedHost', { host }) : T('terminal.secret.asked')}
         </Text>
-        {btn(T('terminal.secret.usePasswords'), () => (list == null ? load() : setList(null)), true)}
+        {btn(T('terminal.secret.usePasswords'), () => { setAsked(''); if (list == null) load(); else setList(null); }, true)}
         {btn(T('terminal.secret.typeIt'), () => patchMeta(sid, { secretDismissed: prompt }))}
       </View>
       {list === 'locked' && (
@@ -63,12 +78,15 @@ export function SecretBar({ sid, wid, prompt }) {
       )}
       {list === 'none' && <Text style={{ fontSize: 12, color: th.textDim }}>{T('terminal.secret.none')}</Text>}
       {Array.isArray(list) && list.map((e) => (
-        <View key={e.id} onClick={() => pick(e)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 6,
+        <View key={vaultItemKey(e)} onClick={() => pick(e)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 6,
           backgroundColor: e.match ? th.control : 'transparent' }}>
           <Text style={{ flex: 1, minWidth: 0, fontSize: 12, color: th.text, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.title}</Text>
           {e.sub ? <Text style={{ fontSize: 11, color: th.textDim, whiteSpace: 'nowrap' }}>{e.sub}</Text> : null}
+          {severalVaults(vaults) ? <VaultTag name={vaultNameOf(vaults, e.vault)} /> : null}
         </View>
       ))}
+      {vaults && (said || Array.isArray(list)) ? <FillNotes vaults={Array.isArray(list) ? vaults : null} said={said && asked ? T('passwords.fill.locked', { name: asked }) : ''} /> : null}
+      {vaults && Array.isArray(list) && vaults.late.length ? <View style={{ flexDirection: 'row' }}>{btn(T('terminal.secret.retry'), () => { setAsked(''); load(); })}</View> : null}
     </DenyView>
   );
 }

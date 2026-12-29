@@ -626,6 +626,8 @@ term.onAny((sid, type, data) => {
     case 'secret': patchMeta(sid, { secret: data || '' }); break;
     case 'fill':
       if (data === 'ok') patchMeta(sid, { secretDismissed: meta.get()[sid]?.secret || '' });
+      // of one of several vaults, which was locked meanwhile: the bar says which (its name isn't for a toast)
+      else if (data === 'locked' && meta.get()[sid]?.fillVault) patchMeta(sid, { fillSaid: Date.now() });
       else toast(wid, T(data === 'not-asking' ? 'terminal.secret.notAsking' : data === 'multiline' ? 'terminal.secret.multiline' : 'terminal.secret.failed'));
       break;
     // Save to Passwords (SaveBar.jsx): a typed password was accepted; only its program, host and user come here
@@ -636,7 +638,10 @@ term.onAny((sid, type, data) => {
       break;
     }
     case 'saved':
+      // to one of several vaults, and it couldn't: lord-server still has the password, and the bar says what happened
+      if (data !== 'ok' && data !== 'over' && meta.get()[sid]?.saveOffer?.vaults) { patchMeta(sid, { saveSaid: { word: data, at: Date.now() } }); break; }
       patchMeta(sid, { saveOffer: null });
+      if (data === 'over') break;                    // the screen was locked: it isn't kept any more
       toast(wid, T(data === 'ok' ? 'terminal.save.saved' : data === 'locked' ? 'terminal.save.locked' : 'terminal.save.failed'));
       break;
     case 'exit': triggerSeen.delete(sid); removeSession(sid); break;

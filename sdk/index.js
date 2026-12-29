@@ -356,7 +356,7 @@ export { oldKernels, kernelPlanOk } from './oldkernels.js';
 export { lordosUpdate, availableUpgrades, restartNeeded, updatePrefs, setUpdatePrefs, UPDATE_DEFAULTS } from './updates.js';   // updating LordOS in place (docs/UPDATES.md)
 // Store → Discover, "Suggested for your computer": packages for the detected hardware (docs/PACKAGES.md)
 export { suggestions, refreshSuggestions, reevaluate as reevaluateSuggestions, dismissSuggestion, markSuggestionsSeen, unseenSuggestions } from './suggestions.js';
-export { vaultAvailable, vaultRequest, vaultRequestSecret, onVaultEvent, keyring, autofill, autofillReveal, KeyringPrompt, AutofillButton, askKeyringUnlock, passwordsState, saveLogin, SaveLoginOffer } from './vault.js';   // Passwords and keyring (docs/PASSWORDS.md)
+export { vaultAvailable, vaultRequest, vaultRequestSecret, onVaultEvent, keyring, autofill, autofillReveal, KeyringPrompt, AutofillButton, askKeyringUnlock, passwordsState, saveLogin, SaveLoginOffer, openVaults, VaultTag, VaultPick, FillNotes, useOpenAgain } from './vault.js';   // Passwords and keyring (docs/PASSWORDS.md)
 export { loginHosts, shareHosts, typedSecret, loginEntry } from './loginmodel.js';   // sign-in forms and Passwords: exact hosts, typed or filled
 import { KeyringPrompt } from './vault.js';
 // Mail, Calendar, Contacts and Reminders through the sandboxed helper lord-maild (docs/MAIL.md)
@@ -378,6 +378,7 @@ import { ScreenCastPrompt, ShotOverlay } from './screencast.jsx';
 import { VoicePlayer, VoiceSavePrompt } from './voiceplayer.jsx';
 import { LiveSpeechPanel } from './livespeech.jsx';
 export { openVaultFile, isVaultFile } from './vaultopen.js';
+export { several as severalVaults, nameOf as vaultNameOf, calledOf as vaultCalled, itemKey as vaultItemKey, saveVault, NONE_OPEN } from './vaultfill.js';   // several vaults open: a sign-in's items (docs/PASSWORDS-VAULTS.md 6)
 export { openFileWithApps, openUrl, revealPath, openFolder, openCalendarApp, openGuidePage } from './sysopen.js';   // opening files/apps for the isolated system apps
 export { books as addressBooks, contacts, displayName as contactName, initials as contactInitials, ContactPhoto } from './contacts.js';
 import { startMail } from './mail.js';

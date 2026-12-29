@@ -153,8 +153,8 @@ export function TermPane({ wid, sid, active, windowFocused, multi, onContextMenu
           {over.upload ? <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', textAlign: 'center' }}>{T('terminal.drop.overAlt')}</Text> : null}
         </View>
       ) : null}
-      {m.secret && m.secretDismissed !== m.secret ? <SecretBar sid={sid} wid={wid} prompt={m.secret} /> : null}
-      {m.saveOffer && !m.secret ? <SaveBar sid={sid} wid={wid} offer={m.saveOffer} /> : null}
+      {m.secret && m.secretDismissed !== m.secret ? <SecretBar sid={sid} wid={wid} prompt={m.secret} said={m.fillSaid} /> : null}
+      {m.saveOffer && !m.secret ? <SaveBar sid={sid} wid={wid} offer={m.saveOffer} said={m.saveSaid} /> : null}
       {m.claudeConnect && !m.secret && !m.saveOffer ? <ClaudeBar sid={sid} wid={wid} /> : null}
     </View>
   );

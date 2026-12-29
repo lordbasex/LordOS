@@ -109,6 +109,18 @@ build/probe/vaults-e2e: $(VES_SRC) tests/test_home.h $(VAULT_HDR) build/probe/lo
 build/probe/vmove-e2e: tests/vmove_e2e.c tests/nosync.c $(VES_SRC) tests/test_home.h $(VAULT_HDR) build/probe/lord-vault
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -Wno-unused-function -DVMOVE -std=c11 -o $@ tests/vmove_e2e.c $(NOSYNC) $(filter-out tests/vaults_e2e.c,$(VES_SRC)) -lpthread
 test: build/probe/vmove-e2e
+# the items of every open vault, put together (src/vault/vfill.c), with stand-ins for the vaults
+VFT_TEST := tests/vfill_test.c src/vault/vfill.c src/vault/vlist.c src/sec/json.c
+build/vfill-test: $(VFT_TEST) src/vault/vfill.h src/vault/vclient.h src/vault/vplace.h src/vault/vlist.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ $(VFT_TEST)
+	./$@ || { rm -f $@; exit 1; }
+test: build/vfill-test
+# the Terminal's and the sign-ins' passwords over several open vaults (src/vault/vfill.c), with the real lord-vault: each from its own
+VFE_SRC := src/term/termfill.c src/term/tcapture.c src/secret/secvault.c src/secret/secuse.c
+build/vfill-e2e: tests/vfill_e2e.c $(VES_SRC) $(VFE_SRC) src/term/termfill.h src/term/tcapture.h src/secret/secvault.h tests/test_home.h $(VAULT_HDR) build/lord-vault
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -Wno-unused-function -DVMOVE -Wl,--wrap=socketpair -std=c11 -o $@ tests/vfill_e2e.c $(filter-out tests/vaults_e2e.c,$(VES_SRC)) $(VFE_SRC) -lpthread
+test: build/vfill-e2e
 # a vault made with a security key (simulated), and a touch that comes late
 VFT_SRC := $(filter-out src/vault/vault.c src/vault/ctap2.c src/vault/p256.c src/vault/cbor.c,$(LV_SRC))
 build/vault-fido-test: tests/vault_fido_test.c $(LV_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o $(VAULT_HDR)

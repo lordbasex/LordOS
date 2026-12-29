@@ -36,6 +36,8 @@ int brokersrv_conn_system(int conn) { return conn == 7; }
 int termfill_reply(uint32_t id, const char *rep, size_t len) { (void)id; (void)rep; (void)len; return 0; }
 int secvault_reply(unsigned id, const char *rep, size_t len) { (void)id; (void)rep; (void)len; return 0; }
 int termfill_pending(void) { return 0; }
+int secvault_pending(void) { return 0; }
+void secvault_tick(void) {}
 
 /* lord-maild's sign-in (sec/brokermail.c brokermail_auth): what lord-server gave it, kept here to look at */
 static char auth_acct[4][72], auth_pass[4][128];

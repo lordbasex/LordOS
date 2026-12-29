@@ -16,7 +16,7 @@
 //   pass.check(rule) native: a closed rule's answer about what is typed, from lord-server (secretfield.jsx checkSecret:
 //                    'hex64'); false when nothing is typed. NOT native: the form runs its own rule on pass.text
 //   pass.fill(source) native: a password read from Passwords or the keyring into the field by lord-server → 'ok' | 'locked'
-//                    | 'none' | 'bad'; pass.typed: the person typed it (it was not filled)
+//                    | 'none' | 'bad' (a promise of it when the source says a vault's number); pass.typed: the person typed it (it was not filled)
 //   pass.keep(tag, forever, target) native: the text kept in lord-server for the natives of `tag` and for `target` (the
 //                    server or favourite it is for), to use more than once: a token for { k: token } (0: nothing
 //                    typed, or no target); the field is empty afterwards
@@ -93,10 +93,9 @@ function holder(redraw, plain) {
     // native: a password read from lord-vault INTO the field by lord-server (secretfield.jsx fillSecret): 'ok', or why not
     fill(source) {
       if (!f.native || !f.open()) return 'bad';
-      const r = fillSecret(f.handle, source);
-      if (r === 'ok') f.filledChars = f.chars;
-      redraw();
-      return r;
+      const handle = f.handle, r = fillSecret(handle, source);
+      const told = (word) => { if (word === 'ok' && f.handle === handle) f.filledChars = f.chars; redraw(); return word; };
+      return typeof r === 'string' ? told(r) : r.then(told);
     },
     // native: the text kept for the natives of `tag`, to use more than once ({ k: token }); the field is empty afterwards
     keep(tag, forever, target) {

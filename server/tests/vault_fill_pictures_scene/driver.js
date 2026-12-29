@@ -1,0 +1,148 @@
+// driver.js — goes after the theme bundle in tests/app_scene_headless.sh vault_fill_pictures_scene (docs/PASSWORDS-VAULTS.md 6, V6): what the person sees when a
+// password is filled or saved with one vault and with several, over made-up ones:
+//   1 one vault, as always        2 two, with items for that server in both      3 the one picked was locked     4 one that doesn't answer
+//   5 saving, one vault           6 saving, two: where                            7 it was locked: not saved      8 none open
+//   9 a sign-in's list, two      10 one of them was locked                        11 saving a sign-in: where      12 it was locked: not saved
+(function () {
+  const sdk = globalThis.__lordos.require('@lordos/sdk'), rt = globalThis.__lordos.require('@lordos/runtime');
+  const t = sdk.t, log = (s) => lord.log(`APP-SCENE ${s}`), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const step = (what, ok, extra) => log(`${what} ${ok ? 'done' : 'missing'}${extra ? ` (${extra})` : ''}`);
+  const box = (id) => { try { const l = lord.getLayout(id); return l && l[2] > 0 && l[3] > 0 ? l : null; } catch (e) { return null; } };
+  const ids = (s) => { const out = [], walk = (n, up) => { if (!n) return; if (n.text === s && up && box(up)) out.push(up); for (let c = n.first; c; c = c.next) walk(c, n.id); }; for (const r of rt.hostRoots()) walk(r.node, 0); return out; };
+  const has = (s) => ids(s).length > 0;
+  const wait = async (what, ok, n = 60) => { for (let i = 0; i < n && !ok(); i++) await sleep(150); step(what, !!ok()); };
+  const click = (id) => { const b = box(id), x = b[0] + b[2] / 2, y = b[1] + b[3] / 2; for (const e of ['move', 'down', 'up']) globalThis.__lordEvent(e, id, x, y, 0); };
+  const press = async (s, nth = 0) => { for (let i = 0; i < 40 && !has(s); i++) await sleep(150); const a = ids(s), id = nth < 0 ? a[a.length - 1] : a[nth]; if (!id) { step(`something to press: ${s}`, false); return; } click(id); await sleep(350); };
+  const shot = async (n, name) => {
+    await sleep(700);
+    const id = await sdk.media.screenshot('screenshots');
+    const r = id ? await sdk.media.saveImage(id, `${lord.fs.home()}/shot-${n}.png`, { format: 'png' }) : null;
+    step(`shot ${n} ${name}`, !!(r && r.ok !== false));
+  };
+  const F = globalThis.__fill;
+  const one = () => { F.single = true; F.vaults = [{ no: 0, name: 'Personal', open: true }]; };
+  const two = (save = 0) => { F.single = false; F.save = save; F.late = []; F.vaults = [{ no: 0, name: 'Personal', open: true }, { no: 1, name: 'Trabajo', open: true }, { no: 2, name: 'Familia', open: false }]; };
+  const called = (k) => F.calls.filter((c) => c[0] === k).pop();
+  let sid = 0;
+  const cancel = async () => { lord.term.write(sid, '\x03'); await sleep(500); lord.term.write(sid, 'clear\r'); await sleep(400); };
+  const asks = async (who) => { lord.term.write(sid, `bash ~/bin/go ${who}\r`); await wait(`a password is asked for ${who}`, () => has(t('terminal.secret.usePasswords'))); };
+  const types = async () => { for (const c of 'demo-1234') { lord.term.key(sid, c, c, c, 0); await sleep(20); } lord.term.key(sid, 'Enter', '\r', 'Enter', 0); await wait('it is offered', () => has(t('terminal.save.save'))); };
+  (async () => {
+    await sleep(2500);
+    const w = sdk.wm.open('terminal');
+    sdk.wm.setFrame(w, { x: 190, y: 90, w: 900, h: 540 });
+    await sleep(2200);
+    sid = lord.term.list()[0];
+    // ---- filling ----
+    one();
+    await asks('ana@10.0.0.20');
+    await press(t('terminal.secret.usePasswords'));
+    await wait('one vault: no name beside its items', () => has('web-01 (10.0.0.20)') && !has('Personal'));
+    await shot(1, 'one vault, as always');
+    await press('web-01 (10.0.0.20)');
+    step('asked as with one vault', called('fill')[1] === 'main');
+    await cancel();
+    two();
+    await asks('deploy@10.0.0.20');
+    await press(t('terminal.secret.usePasswords'));
+    await wait('two: the items of both, each with its vault', () => ids('web-01 (10.0.0.20)').length === 2 && has('Personal') && has('Trabajo') && !has('Familia'));
+    await shot(2, 'two, in both');
+    F.lock(1);
+    await press('web-01 (10.0.0.20)', 1);
+    await wait('locked meanwhile: which one, and nothing was filled in', () => has(t('passwords.fill.locked', { name: 'Trabajo' })) && ids('web-01 (10.0.0.20)').length === 1);
+    step('it was asked of the vault of the one pressed', called('fill')[1] === 1);
+    await shot(3, 'the one picked was locked');
+    two(); F.late = [1];
+    await press(t('terminal.secret.usePasswords')); await press(t('terminal.secret.usePasswords'));
+    await wait('one that doesn\'t answer is named', () => has(t('passwords.fill.late', { name: 'Trabajo' })) && has(t('terminal.secret.retry')));
+    await shot(4, 'one that does not answer');
+    F.late = [];
+    await press(t('terminal.secret.retry'));
+    await press('web-01 (10.0.0.20)', 1);
+    await wait('filled in', () => !has(t('terminal.secret.usePasswords')));
+    await cancel();
+    // ---- saving ----
+    one();
+    await asks('ana@10.0.0.31');
+    await types();
+    step('one vault: nothing new is asked', !has(t('passwords.fill.saveIn')));
+    await shot(5, 'saving, one vault');
+    await press(t('terminal.save.save'));
+    step('saved as with one', called('save')[1] === undefined && !has(t('terminal.save.save')));
+    await cancel();
+    two(1);
+    await asks('ana@10.0.0.32');
+    await types();
+    await wait('two: where', () => has(t('passwords.fill.saveIn')) && has('Trabajo') && has('Personal') && !has('Familia'));
+    const x = (s) => box(ids(s)[0])[0];
+    step('the last one used is first', sdk.direction() === 'rtl' ? x('Trabajo') > x('Personal') : x('Trabajo') < x('Personal'));
+    await shot(6, 'saving, two');
+    F.lock(1);
+    await press(t('terminal.save.save'));
+    await wait('it was locked: said, and it wasn\'t saved', () => has(t('passwords.fill.notSaved', { name: 'Trabajo' })) && called('save')[1] === 1);
+    const n = F.calls.length;
+    await press(t('terminal.save.save'));
+    step('none is chosen for the person', F.calls.filter((c) => c[0] === 'save').length === 2 && has(t('terminal.save.save')), `${n}`);
+    await shot(7, 'it was locked');
+    F.vaults[1].open = true;
+    await wait('unlocked again: it is there, and chosen', () => has('Trabajo'), 30);
+    F.lock(1);
+    await press(t('terminal.save.save'));
+    await wait('and locked again', () => F.calls.filter((c) => c[0] === 'save').length === 3 && !has('Trabajo'));
+    await press('Personal');
+    await press(t('terminal.save.save'));
+    await wait('saved in the other', () => called('save')[1] === 0 && !has(t('terminal.save.save')));
+    await cancel();
+    two(); F.lock(0); F.lock(1); F.first = false;
+    await asks('ana@10.0.0.33');
+    await types();
+    await wait('none open: which ones there are isn\'t said', () => has(t('terminal.save.locked')) && !has('Personal') && !has('Trabajo'));
+    await shot(8, 'none open');
+    await press(t('terminal.save.notNow'));
+    await cancel();
+    sdk.wm.close(w);
+    await sleep(500);
+    for (const b of [t('terminal.close.close'), t('terminal.close.anyway')]) if (has(b)) await press(b);
+    // ---- a sign-in: Files, Connect to Server ----
+    F.first = true; two();
+    F.items.push({ vault: 0, id: String(8).padStart(32, '0'), title: 'NAS', sub: 'ana', host: 'nas.test', cat: 'network', url: '' }, { vault: 1, id: String(8).padStart(32, '0'), title: 'NAS', sub: 'copias', host: 'nas.test', cat: 'network', url: '' });
+    const f = sdk.wm.open('files', { new: true, args: { path: `${lord.fs.home()}/Proyectos` } });
+    sdk.wm.setFrame(f, { x: 140, y: 60, w: 1000, h: 640 });
+    await sleep(1500);
+    const connect = async () => {
+      const it = (sdk.appMenus.get()[f] || []).flatMap((m) => m.items || []).find((i) => i && i.label === t('files.menu.connect'));
+      if (!it) { step('Connect to Server', false); return; }
+      it.onClick();
+      await sleep(600);
+      for (const c of 'sftp://nas.test') { globalThis.__lordKey(30, 1, c, c, c, 0); globalThis.__lordKey(30, 0, c, '', '', 0); await sleep(10); }
+      await sleep(200);
+      globalThis.__lordKey(28, 1, 'Enter', '', 'Enter', 0); globalThis.__lordKey(28, 0, 'Enter', '', '', 0);
+      await wait('the sign-in', () => has(t('files.net.connectTo', { name: 'nas.test' })) && has('🔑'));
+    };
+    await connect();
+    await press('🔑');
+    await wait('the items of both', () => ids('NAS').length === 2 && has('Trabajo') && has('Personal'));
+    await shot(9, 'a sign-in, two');
+    F.lock(1);
+    await press('NAS', 1);
+    await wait('locked: which one', () => has(t('passwords.fill.locked', { name: 'Trabajo' })) && called('field')[1] === 1);
+    await shot(10, 'a sign-in, locked');
+    await press('NAS');
+    await wait('filled in from the other', () => called('field')[1] === 0 && !has(t('passwords.autofill.title')));
+    F.items = F.items.filter((e) => e.host !== 'nas.test');
+    two();
+    F.typed(F.field, 9);
+    await sleep(200);
+    await press(t('files.net.connect'), -1);
+    await wait('saving it: where', () => has(t('passwords.saveOffer.save')) && has(t('passwords.fill.saveIn')) && has('Trabajo'));
+    await shot(11, 'saving a sign-in, two');
+    await press('Trabajo');
+    F.lock(1);
+    await press(t('passwords.saveOffer.save'));
+    await wait('it was locked: said', () => has(t('passwords.fill.notSaved', { name: 'Trabajo' })) && called('keepSave')[1] === 1);
+    await shot(12, 'a sign-in, not saved');
+    await press('Personal');
+    await press(t('passwords.saveOffer.save'));
+    await wait('saved in the other', () => called('keepSave')[1] === 0 && !has(t('passwords.saveOffer.save')));
+  })().catch((e) => log(`error missing (${e && e.message} ${e && e.stack})`)).then(() => log('done'));
+})();
