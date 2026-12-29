@@ -12,6 +12,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### In development
 
+- **Several vaults in Passwords** (docs/PASSWORDS-VAULTS.md). *File → Add a Vault…* makes a new one, opens a `.kdbx` there is
+  already, or imports into a new one. Each is a file of its own, with its own password, keys and auto-lock clock.
+  - **At the start** there is a button for each, with its name, colour and icon, and whether it is open, locked, or its disk or
+    file isn't there. Arrows, Return, a digit or typing its name open one. In the window, a pop-up over the search goes from one to
+    another, and *Lock All* (❖⇧L) locks them together. Up to 16 in the list and 8 open at once.
+  - **With one vault nothing changes**: the menu item is all there is to see, nothing new is written, and its file isn't touched.
+    Going back to 0.8.10.5 and coming again was tried with that version's own programs, with `.kdbx` and `.lvault` vaults.
+  - **Adding a file changes nothing in it.** One loose in the home folder can be moved, as it is, to the vaults' folder. The same file
+    twice opens the one listed. *Remove from the List…* never deletes the file.
+  - **Inside**, each open vault is a `lord-vault` process of its own that can't reach another's folder, the session keyring or the bus.
+    Hands, Alma and other apps get nothing, not even a name.
+  - Fixed on the way: in a narrow window, the row with the ways to unlock was wider than the window.
+  - A real security key in two vaults hasn't been tried.
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
   Android has a "Network" row with the same advice.

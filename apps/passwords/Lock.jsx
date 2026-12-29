@@ -5,14 +5,15 @@
 // The passwords, the security key's PIN and the recovery key are typed into secret fields in the app's own process
 // (PasswordField, docs/TEXT-INPUT-SECRET.md "Isolated apps"): the session takes the keys and builds the request for
 // lord-vault from the fields; this code holds a count and a handle.
-import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, Segmented, Dropdown, print, fs, t } from '@lordos/sdk';
+import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, Segmented, Dropdown, print, fs, useNarrow, t } from '@lordos/sdk';
 import * as React from 'react';
 import { useEffect, useState } from 'react';
-import { app, req, reqSecret, PLAIN, refreshStatus, errorText, toast, appMode, placesOk, askPlace, attachKey } from './api.js';
+import { app, req, reqSecret, PLAIN, refreshStatus, errorText, toast, appMode, placesOk, askPlace, attachKey, curVault, vsheet } from './api.js';
 import { vaultNames } from './templates.js';
 import { PlaceChoice, useSuggested } from './VaultFile.jsx';
 import { StrengthBar, Hint, Warning, FilePicker, Label, Check, RED, fileReq, fileName } from './ui.jsx';
 import { Glyph } from './glyphs.jsx';
+import { BackToAll, Badge, titleOf } from './Vaults.jsx';
 
 // The padlock of the lock screens, in the app icon's colors; the shackle is a neutral gray that
 // reads on light and dark backgrounds.
@@ -60,11 +61,12 @@ function FileRow({ file, empty, button, onPick }) {
 // picker: a file picker shown in place of the form, under the header (the first child), so the
 // lock screen stays recognisable instead of disappearing behind a dialog. In the app process the
 // system dialog picks the file and the form stays.
-function Shell({ children, wide, picker }) {
+function Shell({ children, wide, picker, back }) {
   const th = useTheme();
   // the file dialog (picker) covers the window itself: it is only mounted here
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: th.windowBg, padding: 20 }}>
+      {back ? <BackToAll /> : null}
       <View style={{ width: wide ? 460 : 360, maxWidth: '100%', gap: 14, alignItems: 'stretch' }}>
         {children}
         {picker || null}
@@ -158,22 +160,25 @@ export function UnlockForm({ prep, methods, button, onDone, sheet }) {      // s
 export function UnlockView() {
   const st = useStore(app);
   const main = st.status?.main || {};
+  const narrow = useNarrow(720);                  // the row of ways to open is wider than a window like that
+  const v = curVault(st);                         // with several vaults: this one's name and colour, and the way back to the others
   const [other, setOther] = useState(null);       // { prep, name, folder }: another vault, or its last copy
   const place = main.place && main.place.name ? main.place : null;
+  const pic = v ? <Badge v={v} /> : <Padlock size={64} />;
   if (other) {
     return (
-      <Shell>
-        <Head pic={<Padlock size={64} />} title={other.name || t('passwords.unlock.title')} sub={other.sub || other.folder} />
-        <UnlockForm prep={other.prep} methods={['password', 'passkey', 'keyfile', 'fido', 'recovery']} button={t('passwords.file.open')} />
+      <Shell back={!!v}>
+        <Head pic={pic} title={(v ? titleOf(v) : other.name) || t('passwords.unlock.title')} sub={other.sub || other.folder} />
+        <UnlockForm sheet={narrow} prep={other.prep} methods={['password', 'passkey', 'keyfile', 'fido', 'recovery']} button={t('passwords.file.open')} />
         <Button label={t('passwords.cancel')} onClick={() => { req('prepare', { what: '' }).catch(() => {}); setOther(null); }} />
       </Shell>
     );
   }
-  if (place && place.state !== 'ok') return <Shell><Missing place={place} onOther={setOther} /></Shell>;
+  if (place && place.state !== 'ok') return <Shell back={!!v}><Missing place={place} v={v} onOther={setOther} /></Shell>;
   return (
-    <Shell>
-      <Head pic={<Padlock size={64} />} title={t('passwords.unlock.title')} sub={place ? `${place.name}\n${place.folder}` : t('passwords.unlock.subtitle')} />
-      <UnlockForm />
+    <Shell back={!!v}>
+      <Head pic={pic} title={v ? titleOf(v) : t('passwords.unlock.title')} sub={place ? `${place.name}\n${place.folder}` : t('passwords.unlock.subtitle')} />
+      <UnlockForm sheet={narrow} button={v ? t('passwords.vaults.openIt', { name: titleOf(v) }) : undefined} />
       {main.unreadable && <Warning>{place ? t('passwords.file.damagedLocked') : t('passwords.unlock.unreadable')}</Warning>}
       {main.unreadable && place ? <Button label={t('passwords.file.openCopy')} onClick={() => setOther({ prep: { what: 'copy' }, name: place.name, sub: t('passwords.file.copyHint') })} /> : null}
     </Shell>
@@ -181,17 +186,18 @@ export function UnlockView() {
 }
 
 // The vault isn't where it was: a disk that isn't connected, or a file that somebody moved. A new one is never made for that.
-function Missing({ place, onOther }) {
+function Missing({ place, v, onOther }) {
   const [err, setErr] = useState('');
   const disk = place.state === 'no-disk';
   const choose = () => { try { const p = askPlace('open'); if (p) onOther({ prep: { what: 'open', to: p.token, leave: true, names: vaultNames() }, name: p.name, folder: `${p.folder}\n${t('passwords.file.flatpakHint')}` }); } catch (e) { setErr(errorText(e.code)); } };
   return (
     <>
-      <Head pic={<Padlock size={64} />} title={disk ? t('passwords.file.onDisk', { disk: place.disk }) : t('passwords.file.gone', { name: place.name })}
-        sub={disk ? t('passwords.file.diskHint') : t('passwords.file.goneHint', { folder: place.folder })} />
+      <Head pic={v ? <Badge v={v} plain /> : <Padlock size={64} />} title={v ? t(disk ? 'passwords.vaults.onDisk' : 'passwords.vaults.gone', { name: titleOf(v), disk: place.disk }) : disk ? t('passwords.file.onDisk', { disk: place.disk }) : t('passwords.file.gone', { name: place.name })}
+        sub={`${disk ? t('passwords.file.diskHint') : t('passwords.file.goneHint', { folder: place.folder })}${v ? `\n${t('passwords.vaults.othersOpen')}` : ''}`} />
       <Button primary label={t('passwords.file.lookAgain')} onClick={() => refreshStatus()} />
       <Button label={t('passwords.file.openCopy')} onClick={() => onOther({ prep: { what: 'copy' }, name: place.name, sub: t('passwords.file.copyHint') })} />
       <Button label={t('passwords.file.chooseOther')} onClick={choose} />
+      {v && v.no ? <Button label={t('passwords.vaults.removeDots')} onClick={() => vsheet('remove', { no: v.no })} /> : null}
       {err ? <Text style={{ fontSize: 12, color: RED, textAlign: 'center', lineHeight: 17 }}>{err}</Text> : null}
     </>
   );

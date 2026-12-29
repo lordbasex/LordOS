@@ -1,14 +1,15 @@
 // Settings.jsx — vault settings (ways to unlock, recovery key, auto-lock, clipboard, Argon2id),
 // import and export, and editing categories and tags. Each sheet is built from inset groups
 // (Group) with the one primary action in the footer (docs/DESIGN.md).
-import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, usePassword, samePasswords, Segmented, requestPermission, t, formatDate } from '@lordos/sdk';
+import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, usePassword, samePasswords, Segmented, t, formatDate } from '@lordos/sdk';
 import { useState } from 'react';
-import { app, req, reqSecret, PLAIN, refreshStatus, reload, errorText, toast, isKdbx, placesOk, setMeta, setCats, setTags, APP_ID } from './api.js';
+import { app, req, reqSecret, PLAIN, refreshStatus, reload, errorText, toast, isKdbx, placesOk, setMeta, setCats, setTags, attachKey, curVault } from './api.js';
 import { allCategories, BUILTIN, ICONS, COLORS, FIELD_TYPES, catName, builtinById } from './templates.js';
 import { Sheet, Label, Hint, Warning, FilePicker, Choice, CatIcon, StrengthBar, Group, Check, RED, GREEN, fileReq, fileName } from './ui.jsx';
 import { Glyph, iconKind } from './glyphs.jsx';
 import { RecoveryView } from './Lock.jsx';
 import { FileTab } from './VaultFile.jsx';
+import { titleOf } from './Vaults.jsx';
 
 // The glyph of each way to unlock (drawn: glyphs.jsx).
 const slotIcon = { password: 'lock', keyfile: 'drive', passkey: 'drive', fido: 'key', recovery: 'note', session: 'person' };
@@ -29,7 +30,7 @@ export function SettingsSheet({ onClose, onSheet }) {
   const [err, setErr] = useState('');
   const slots = st.status?.main?.slots || [];
   const meta = st.meta || {};
-  const kdbx = isKdbx(st);
+  const kdbx = isKdbx(st), v = curVault(st);      // v: with several vaults, the one these settings are of
   const wipe = () => { pw.clear(); pw2.clear(); old.clear(); pin.clear(); };
   const reset = () => { setAdd(null); wipe(); setPath(''); setErr(''); };
   const done = async (msg) => { await refreshStatus(); toast(msg); reset(); };
@@ -50,9 +51,7 @@ export function SettingsSheet({ onClose, onSheet }) {
     if (add === 'keyfile' || add === 'passkey') { if (!path) { setErr(t('passwords.create.needKeyPath')); return; } args.newkey = true; files = fileReq([path, 'w']); }
     if (add === 'password' || add === 'passkey') { if (native) { fields.password = pw.take(); fields.repeat = pw2.take(); } else args.password = pw.text; }
     if (add === 'fido') {
-      if (!(await requestPermission(APP_ID, 'usb'))) throw Object.assign(new Error(''), { code: 'fido-denied' });
-      const a = lord.vault.fidoAttach(APP_ID);
-      if (!a.ok) throw Object.assign(new Error(''), { code: a.error });
+      await attachKey();
       if (pin.filled) { if (native) fields.pin = pin.take(); else args.pin = pin.text; }
     }
     if (Object.values(fields).some((h) => h > 0)) await reqSecret('vault.slot-add', fields, args, files); else await req('slot-add', args, files);
@@ -60,11 +59,11 @@ export function SettingsSheet({ onClose, onSheet }) {
   });
   if (rec) return <Sheet title={t('passwords.recovery.title')} onClose={() => setRec(null)} width={600}><RecoveryView code={rec} onDone={() => setRec(null)} /></Sheet>;
   return (
-    <Sheet title={t('passwords.set.title')} onClose={onClose} width={560}>
+    <Sheet title={v ? t('passwords.vaults.settingsOf', { name: titleOf(v) }) : t('passwords.set.title')} onClose={onClose} width={560}>
       <Segmented appearance="neutral" fill value={tab} onChange={setTab} options={[['unlock', t('passwords.set.tabUnlock')], ...(placesOk() ? [['file', t('passwords.file.tab')]] : []), ['prefs', t('passwords.set.tabPrefs')]]} />
       {tab === 'file' ? <FileTab onSheet={onSheet} /> : tab === 'unlock' ? (
         <View style={{ gap: 10 }}>
-          {kdbx ? null : <Hint>{t('passwords.set.unlockHint')}</Hint>}
+          {v ? <Hint>{t('passwords.vaults.onlyThis', { name: titleOf(v) })}</Hint> : kdbx ? null : <Hint>{t('passwords.set.unlockHint')}</Hint>}
           <Group>{slots.map((s) => (
             <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}>
               <Glyph kind={slotIcon[s.type] || 'key'} size={16} color={th.accent} />

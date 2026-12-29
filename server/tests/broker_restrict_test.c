@@ -20,6 +20,7 @@
 #include "errcode.h"
 #include "fsops.h"
 #include "vault/vplace.h"
+#include "vault/vclient.h"
 #include "pkg/crypto.h"
 #include <errno.h>
 #include <limits.h>
@@ -62,6 +63,22 @@ const char *kb_layouts(void) { return "us"; }
 const char *kb_variants(void) { return ""; }
 int kb_group(void) { return 0; }
 int vc_fido_attach(char *name, size_t n) { snprintf(name, n, "test key"); return 0; }
+/* the person's other vaults (vault/vclient.c, tested by build/vaults-e2e): 1 and 2 are there, 3 finds eight open */
+static int v_tag, v_left, v_locked, v_removed, v_pair[2] = { -1, -1 };
+static unsigned v_fido;
+static void (*v_hook)(void);
+int vc_fido_attach_of(unsigned no, char *name, size_t n) { v_fido = no; if (no) snprintf(name, n, "key of %u", no); else snprintf(name, n, "test key"); return 0; }
+int vc_attach_app_of(unsigned no, unsigned *tag) {
+    if (no == 3) return VC_MANY;
+    if (no > 3 || socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, v_pair)) return -1;
+    *tag = (unsigned)++v_tag;
+    return v_pair[0];
+}
+void vc_app_left(unsigned no, unsigned tag) { v_left = (int)(no * 100 + tag); if (v_pair[1] >= 0) close(v_pair[1]); v_pair[1] = -1; }
+void vc_lock_vaults(const char *why) { (void)why; v_locked++; }
+void vc_set_vaults_hook(void (*fn)(void)) { v_hook = fn; }
+const char *vc_vault_remove(unsigned no, int versions) { if (!no) return "main"; v_removed = (int)no * 10 + versions; return NULL; }
+char *vc_vaults_json(void) { return strdup("{\"max\":16,\"vaults\":[{\"no\":0,\"title\":\"Secret name\"}]}"); }
 void brokerkr_handle(int conn, int fd, uint32_t reqid, const char *app, char *payload, uint32_t len) { (void)conn; (void)fd; (void)reqid; (void)app; (void)payload; (void)len; }
 int brokerkr_resolve(uint32_t prompt, int allow) { (void)prompt; (void)allow; return 0; }
 void brokerkr_conn_closed(int conn) { (void)conn; }
@@ -710,6 +727,44 @@ int main(void) {
         close(hv[0]);
         app_end = old_app; srv_end = old_srv;
     }
+    /* ---- the person's several vaults (AGENTS.md "Several vaults", V2; brokervaults.c) ---- */
+    {
+        int old_app = app_end, old_srv = srv_end, pv[2];
+        #define V(s) call(BOP_VAULTS, s, sizeof(s) - 1)
+        check(V("list") && got_status == BST_DENIED && !strstr(got, "Secret"), "vaults: another app gets no name");
+        check(V("open\0" "1") && got_status == BST_DENIED && got_fd < 0 && !v_tag, "vaults: nor a channel");
+        if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, pv)) { perror("socketpair"); return 1; }
+        app_end = pv[0]; srv_end = pv[1];
+        brokersrv_add(srv_end, "passwords", 4344);
+        check(V("list") && got_status == BST_DENIED, "vaults: nor one called \"passwords\" from outside the system packages");
+        brokersrv_set_system(srv_end);
+        check(V("list") && got_status == BST_DENIED, "vaults: nor one that was given no vault");
+        brokersrv_set_vault(srv_end, 1);
+        perm_set("passwords", PERM_USB, PERM_ALLOW);
+        check(V("list") && got_status == BST_OK && strstr(got, "Secret name"), "vaults: Passwords gets the list");
+        check(call(BOP_VAULT_FIDO, "1", 1) && got_status != BST_OK && !v_fido, "vaults: the key isn't lent to a vault it has no channel to");
+        check(V("open\0" "1") && got_status == BST_OK && got_fd >= 0, "vaults: and the channel of one of it");
+        if (got_fd >= 0) close(got_fd);
+        check(call(BOP_VAULT_FIDO, "1", 1) && got_status == BST_OK && v_fido == 1 && !strcmp(got, "key of 1"), "vaults: with it, the key is that vault's");
+        check(V("open\0" "3") && got_status == BST_ERROR && !strcmp(got, "vaults.many") && got_fd < 0, "vaults: eight are open: said");
+        check(V("open\0" "9") && got_status == BST_ERROR && got_fd < 0, "vaults: one that isn't there");
+        check(V("open\0" "0") && got_status == BST_ERROR && got_fd < 0, "vaults: the first one's isn't given here");
+        check(V("open\0" "01") && got_status == BST_ERROR && V("open\0" "1x") && got_status == BST_ERROR && V("open\0") && got_status == BST_ERROR, "vaults: a number, or nothing");
+        check(V("read\0" "1") && got_status == BST_ERROR && V("open\0" "1\0" "/etc") && got_status == BST_ERROR && V("") && got_status == BST_ERROR, "vaults: nothing else can be asked");
+        agent_owns = 1;
+        v_tag = 40;
+        check(V("list") && got_status == BST_DENIED && !strstr(got, "Secret"), "vaults: an AI agent's input gets no name");
+        check(V("open\0" "2") && got_status == BST_DENIED && got_fd < 0 && v_tag == 40, "vaults: nor a channel");
+        check(V("remove\0" "2\0" "1") && got_status == BST_DENIED && !v_removed && V("lock") && got_status == BST_DENIED && !v_locked, "vaults: nor changes the list");
+        check(V("left\0" "1") && got_status == BST_OK && v_left == 101, "vaults: only letting go of one");
+        agent_owns = 0;
+        check(call(BOP_VAULT_FIDO, "1", 1) && got_status != BST_OK, "vaults: closed, the key isn't its any more");
+        check(V("remove\0" "2\0" "1") && got_status == BST_OK && v_removed == 21 && V("remove\0" "0\0" "0") && got_status == BST_ERROR && !strcmp(got, "main"), "vaults: one is taken out, never the first");
+        check(V("lock") && got_status == BST_OK && v_locked == 1, "vaults: all of them are locked");
+        close(pv[0]);
+        app_end = old_app; srv_end = old_srv;
+    }
+
     printf("%d/%d %s\n", total - fails, total, fails ? "FAILED" : "passed");
     return fails ? 1 : 0;
 }

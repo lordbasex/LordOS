@@ -16,6 +16,9 @@ extern int vault_place_fd;                                 /* the socket, or -1 
 
 /* the place, asked for now: NULL when the vault is the .lvault of always, in our own folder */
 const char *vp_where(void);
+/* 1: this lord-vault is of another vault than the principal (docs/PASSWORDS-VAULTS.md 10; AGENTS.md "Several vaults", V2): one .kdbx
+ * and nothing else. No .lvault of its own, no session keyring, bus, safes nor Mail's keys, and its folder is its own */
+extern int vault_other;
 extern int vp_unknown;                                     /* the last vp_where got no answer it could trust: NULL isn't "none" */
 int  vp_kdbx(const Vault *v);                              /* it is open, and is a .kdbx */
 

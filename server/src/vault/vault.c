@@ -13,6 +13,7 @@
  * (≈0.5–1 s) runs in the loop, except a safe's, which has its own thread (safevault.c). */
 #include "vault_int.h"
 #include "vkdbx.h"
+#include "kdbx.h"
 #include "smem.h"
 #include "vcrypto.h"
 #include "vgen.h"
@@ -34,11 +35,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/prctl.h>
 #include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+#ifdef VAULT_PROBE
+#include <spawn.h>
+#include <sys/un.h>
+#endif
 #include <time.h>
 #include <unistd.h>
 
@@ -54,6 +60,21 @@ static Chan chans[MAX_CHANS];
 static int nchans;
 static unsigned next_serial = 1;
 static int fido_fd = -1;
+int vault_other;                       /* vkdbx.h */
+
+/* One lord-vault derives a key at a time (docs/PASSWORDS-VAULTS.md 10): each takes hundreds of MiB, and several could start at once.
+ * The turn is the kernel's lock on an empty file that nobody can write, open here on its own: when a process ends, its turn does.
+ * One that keeps it is waited for 15 s and no more: a vault's process can't stop another's. */
+static int turn_fd = -1;
+static void kdf_turn(int on) {
+    static pthread_mutex_t tmu = PTHREAD_MUTEX_INITIALIZER;
+    static int n;                      /* this process's threads at it: one turn for all of them */
+    if (turn_fd < 0) return;
+    pthread_mutex_lock(&tmu);
+    if (!on) { if (!--n) flock(turn_fd, LOCK_UN); }
+    else if (!n++) for (int i = 0; i < 300 && flock(turn_fd, LOCK_EX | LOCK_NB) && (errno == EWOULDBLOCK || errno == EINTR); i++) nanosleep(&(struct timespec){ 0, 50000000 }, NULL);
+    pthread_mutex_unlock(&tmu);
+}
 static char fido_name[128];
 static int debug;
 
@@ -154,6 +175,7 @@ void vault_probe(Vault *v) {
     if (v == &vaults[V_MAIN]) {
         if (vp_where()) { kd_probe(v); return; }
         if (vp_unknown) { v->exists = -1; return; }          /* where it is can't be known now: it isn't that there is none */
+        if (vault_other) return;                             /* being added: it has no file yet, and no .lvault is ever its */
     }
     int fd = openat(vault_dirfd, v->file, O_RDONLY | O_CLOEXEC);
     if (fd < 0) {
@@ -228,6 +250,7 @@ int vault_unlock_with(Vault *v, int type, const VFactors *f, char *err, size_t e
         if (!r) vault_event("unlocked", (int)(v - vaults));
         return r;
     }
+    if (vault_other) { close(fd); snprintf(err, errn, "lvault-main"); return -1; }
     if (vault_load_lvault(v, fd, type, f, err, errn)) return -1;
     if (v == &vaults[V_MAIN] && vp_opened(v, err, errn)) { vault_release(v); return -1; }
     if (v == &vaults[V_MAIN]) vp_good(v);
@@ -421,8 +444,12 @@ static void fido_status(void *ud, int st) {
     if (st == FIDO_ST_TOUCH && !fido_touch_note) { fido_touch_note = 1; char b = 't'; if (write(fpipe[1], &b, 1) < 0) { /* */ } }
 }
 
+#define FJ_HELD (-1000)                  /* another vault's process is asking the key something */
 static void *fido_thread(void *arg) {
     (void)arg;
+    int held = 0;
+    for (int i = 0; (held = flock(fj.fd, LOCK_EX | LOCK_NB) && errno == EWOULDBLOCK) && i < 20; i++) nanosleep(&(struct timespec){ 0, 50000000 }, NULL);
+    if (held) { fj.err = FJ_HELD; goto end; }
     const char *pin = fj.pin[0] ? fj.pin : NULL;
     if (fj.kind == FJ_UNLOCK || fj.kind == FJ_KEEP) {
         fj.err = FIDO_ERR_NO_CREDENTIAL;
@@ -443,6 +470,8 @@ static void *fido_thread(void *arg) {
             fj.err = fido_hmac_secret(fj.fd, FIDO_RP_ID, pin, fj.cred, fj.cred_len, fj.hmac_salt, fj.secret, 30000, fido_status, NULL);
         }
     }
+    flock(fj.fd, LOCK_UN);
+end:;
     char b = 'd';
     if (write(fpipe[1], &b, 1) < 0) { /* */ }
     return NULL;
@@ -460,6 +489,7 @@ static void fido_done(void) {
     Chan *c = vault_chan_by_serial(fj.chan);
     if (!c) goto out;                                       /* the app that asked was closed */
     if (v->gen != fj.vgen || va_gen() != fj.agen) { reply_err(c, fj.id, "cancelled"); goto out; }
+    if (fj.err == FJ_HELD) { reply_err(c, fj.id, "busy"); goto out; }
     if (fj.err != FIDO_OK) { char e[64]; snprintf(e, sizeof e, "fido-%s", fido_code(fj.err)); reply_err(c, fj.id, e); goto out; }
     VFactors f = { .fido = fj.secret };
     if (fj.kind == FJ_UNLOCK) {
@@ -627,6 +657,7 @@ static void op_create(Chan *c, uint32_t id, const Vj *j, const VMsg *m) {
     Vault *v = &vaults[vi];
     /* where the person chose, as a .kdbx (vkdbx.c): the place and the rest were said before ("prepare") */
     int placed = vi == V_MAIN && (va_armed() == VA_CREATE || va_armed() == VA_CONVERT);
+    if (vault_other && !placed) { reply_err(c, id, "denied"); return; }
     if (!placed || !v->unlocked) vault_probe(v);
     if (v->exists && va_armed() != VA_CONVERT) { reply_err(c, id, "exists"); return; }
     char method[16] = "";
@@ -1631,7 +1662,33 @@ static void handle_request(Chan *c, VMsg *m, int own) {
     int vi = vault_of(&j);
     Vault *v = &vaults[vi];
     if (debug > 1) fprintf(stderr, "lord-vault: op %s (%s)\n", op, vi == V_MAIN ? "main" : "login");
-    if (!strcmp(op, "status")) { vault_probe(&vaults[V_MAIN]); if (!vaults[V_LOGIN].unlocked) vault_probe(&vaults[V_LOGIN]); VjB b; vb_init(&b); status_json(&b); reply(c, id, &b); }
+    /* the session keyring, Mail's keys and the safes are the principal's process's alone */
+    if (vault_other && (vi != V_MAIN || own || !strncmp(op, "kr-", 3) || !strncmp(op, "mailkey-", 8) || !strncmp(op, "safe-", 5))) reply_err(c, id, "denied");
+#ifdef VAULT_PROBE
+    /* tests/vaults_e2e.c, never built into what is installed: what this process reaches under its own sandbox */
+    else if (!strcmp(op, "probe")) {
+        char how[16] = "", *p = vj_gets(&j, 0, "path");
+        int yes = 0;
+        vj_getsbuf(&j, 0, "how", how, sizeof how);
+        if (!p) { /* */ }
+        else if (!strcmp(how, "connect")) {
+            struct sockaddr_un sa = { .sun_family = AF_UNIX };
+            snprintf(sa.sun_path, sizeof sa.sun_path, "%s", p);
+            int s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+            yes = s >= 0 && !connect(s, (struct sockaddr *)&sa, sizeof sa);
+            if (s >= 0) close(s);
+        } else if (!strcmp(how, "run")) { char *av[] = { p, NULL }; pid_t k; yes = !posix_spawn(&k, p, NULL, NULL, av, av + 1); }
+        else {
+            int f = openat(!strcmp(how, "beside") ? vault_dirfd : AT_FDCWD, p, !strcmp(how, "write") ? O_WRONLY | O_CREAT | O_CLOEXEC : O_RDONLY | O_CLOEXEC, 0600);
+            yes = f >= 0;
+            if (f >= 0) close(f);
+        }
+        sm_free(p);
+        VjB b; vb_init(&b); vb_open(&b, '{'); vb_kb(&b, "ok", 1); vb_kb(&b, "reached", yes); vb_close(&b, '}');
+        reply(c, id, &b);
+    }
+#endif
+    else if (!strcmp(op, "status")) { vault_probe(&vaults[V_MAIN]); if (!vaults[V_LOGIN].unlocked && !vault_other) vault_probe(&vaults[V_LOGIN]); VjB b; vb_init(&b); status_json(&b); reply(c, id, &b); }
     else if (!strcmp(op, "create")) op_create(c, id, &j, m);
     else if (!strcmp(op, "unlock")) op_unlock(c, id, &j, m);
     else if (!strcmp(op, "lock")) { vault_lock(v); reply_ok(c, id); }
@@ -1811,6 +1868,8 @@ static void handle_ctl(Chan *c, VMsg *m) {
         if (fj.busy) place_due = 1;                 /* a key is being touched: afterwards */
         else kd_place_event(op, st);
         reply_ok(c, m->id);
+    } else if (vault_other && strcmp(op, "fido-device")) {
+        reply_err(c, m->id, "denied");              /* from here on, only the security key is also for another vault's process */
     } else if (!strcmp(op, "session-password")) {
         char *p = vj_gets(&j, 0, "password");
         if (p) keyring_session_password(p);
@@ -1860,10 +1919,12 @@ static void lockdown(void) {
 #ifdef SYS_mlock2
                                SYS_mlock2,
 #endif
-                               SYS_fsync, SYS_fdatasync, -1 };
+                               SYS_fsync, SYS_fdatasync, SYS_flock, -1 };
     int rw[2] = { vault_dirfd, -1 };
     static const char *ro[] = { NULL };
-    SandboxHelperCfg cfg = { .name = "lordos-vault", .ro_paths = ro, .extra_syscalls = sys, .mem_max_mb = 1024, .rw_dir_fds = rw, .ro_dir_fds = NULL };
+    char name[20] = "lordos-vault";
+    if (vault_other) snprintf(name, sizeof name, "lordos-vault-%d", vault_other);
+    SandboxHelperCfg cfg = { .name = name, .ro_paths = ro, .extra_syscalls = sys, .mem_max_mb = 1024, .rw_dir_fds = rw, .ro_dir_fds = NULL };
     int mask = sandbox_apply_helper(&cfg);
     if (debug) fprintf(stderr, "lord-vault[%d]: caja=%#x\n", getpid(), (unsigned)mask);
 }
@@ -1886,12 +1947,16 @@ int main(void) {
     /* {"op":"init","bus":…,"place":…,"first":…}: the session's bus, and the socket for the vault's own file (vkdbx.h), in that order. "place":
      * false: this lord-server keeps every vault in the folder. Fewer than it says (too many files open), or neither said: we
      * don't know where the vault is, and end; the next request starts another */
-    int bus = m.json && strstr(m.json, "\"bus\":true"), place = m.json && strstr(m.json, "\"place\":true");
+    /* "other": this is one of the others' (vkdbx.h): its place among those open, for a memory limit of its own. "turn": last, the file whose lock is the turn to derive a key */
+    int bus = m.json && strstr(m.json, "\"bus\":true"), place = m.json && strstr(m.json, "\"place\":true"), turn = m.json && strstr(m.json, "\"turn\":true");
+    const char *oth = m.json ? strstr(m.json, "\"other\":") : NULL;
+    if (oth) vault_other = oth[8] >= '1' && oth[8] <= '9' ? oth[8] - '0' : 9;
     vault_no_place = m.json && strstr(m.json, "\"place\":false");
     if (!m.json || !strstr(m.json, "\"first\":true")) kd_not_first();        /* another one ran in this session, or nobody says */
-    if (m.nfds != 1 + bus + place || (!place && !vault_no_place)) { fprintf(stderr, "lord-vault: started without all it needs\n"); return 1; }
+    if (m.nfds != 1 + bus + place + turn || (!place && !vault_no_place) || (vault_other && (bus || !place))) { fprintf(stderr, "lord-vault: started without all it needs\n"); return 1; }
     if (place) { vault_place_fd = m.fds[1 + bus]; m.fds[1 + bus] = -1; }
     if (bus) { busfd = m.fds[1]; m.fds[1] = -1; }
+    if (turn) { turn_fd = m.fds[1 + bus + place]; m.fds[1 + bus + place] = -1; kdbx_turn = kdf_turn; }
     uint32_t init_id = m.id;
     vw_msg_free(&m, &smalloc);
     /* 2) confine ourselves before touching a vault */
@@ -1903,7 +1968,7 @@ int main(void) {
     chans[0].role = ROLE_SYSTEM;
     chans[0].serial = next_serial++;
     nchans = 1;
-    for (int i = 0; i < V_COUNT; i++) vault_probe(&vaults[i]);
+    for (int i = 0; i < (vault_other ? 1 : V_COUNT); i++) vault_probe(&vaults[i]);
     if (busfd >= 0) keyring_start_bus(busfd);
     reply_ok(&chans[0], init_id);
     /* 3) loop */

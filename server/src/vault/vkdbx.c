@@ -640,6 +640,7 @@ static void mail_load(Kd *k, VModel *m) {
  * can't be read is never written over. */
 static int mail_save(Kd *k, const VModel *m) {
     int have = 0, main = -1;
+    if (vault_other) return 0;                           /* Mail's keys are the principal's */
     for (int i = 0; i < m->n; i++) have |= m->e[i]->mailkey;
     for (int i = 0; i < k->nmf && main < 0; i++) if (k->mf[i].here && !k->mf[i].bad) main = i;
     if (k->mail_bad && main < 0) return have ? -1 : 0;
@@ -911,6 +912,7 @@ int vp_source(Vault *v, int *fd, int *kdbx, char *err, size_t errn) {
         else if (strstr(rep, "\"older\":true")) v->placed = 2;
     } else {
         if (v == &vaults[V_MAIN] && vp_unknown) { snprintf(err, errn, "io"); return -1; }
+        if (vault_other) { snprintf(err, errn, "not-found"); return -1; }
         *fd = openat(vault_dirfd, v->file, O_RDONLY | O_CLOEXEC);
         if (*fd < 0) { snprintf(err, errn, "%s", errno == ENOENT ? "not-found" : "io"); return -1; }
         return 0;
@@ -1644,6 +1646,16 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
         else if (armed != VA_OPEN && wid[0] && (copy_read(wid, &none, &cp), cp.have) && !cp.id_in && !memcmp(cp.root, rt, 16)) memcpy(k->id, wid, 33);
         else if (vc_random(x, 16)) r = -1;
         else hexs(x, 16, k->id);
+    }
+    /* one of several: lord-server says whether it is one of the list already (a copy, which isn't opened as another vault), and brings
+     * what was kept of it when it was opened as the only one. Before anything of that is looked for */
+    if (!r && vault_other && armed != VA_COPY) {
+        char q[160], rep[256], rh[33];
+        uint8_t rt[16];
+        root_of(&nd, rt);
+        hexs(rt, 16, rh);
+        snprintf(q, sizeof q, "{\"op\":\"who\",\"vault\":\"%s\",\"in\":%s,\"root\":\"%s\"}", k->id, k->id_in ? "true" : "false", rh);
+        r = rpc(q, NULL, rep, sizeof rep, err, errn);
     }
     /* what was left waiting of this vault, one or several: each goes in, or stays where it is and it is said */
     char pn[32][80];

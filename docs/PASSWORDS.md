@@ -181,6 +181,17 @@ and a table of every operation that removes or overwrites a file. In short:
 - `fsops_vault` recognises the file by what it is, not only by its path, and every gate asks it.
 - The session keyring (`login.lvault`) and Mail's private keys stay in `.lvault` files in our folder.
 
+## Several vaults (in development)
+
+[PASSWORDS-VAULTS.md](PASSWORDS-VAULTS.md) has all of it. In short:
+
+- The first vault is the one of always: its process also has the session keyring, the Secret Service, Mail's keys and the safes. Each other
+  open vault is one more `lord-vault`, started by `vclient.c`, with its own folder (`…/vault/others/<number>/`), its own file's
+  bytes and nothing else. Up to 16 in the list (`vlist.c`), 8 open.
+- Passwords asks with `lord.vault.vaults(verb, …)` (`BOP_VAULTS`, `sec/brokervaults.c`) and gets a channel for each; every request, answer and
+  event says which vault it is for (`{ vault: no }`, left out for the first one).
+- One key derivation at a time among all of them, and one of them with the security key at a time.
+
 ## Unlocking
 
 1. **Master password** (Argon2id).
@@ -597,6 +608,9 @@ Not part of `make test` because they need the real helper or root:
   recovery key, password + key file, import/export, keyring ownership and sharing, screen lock
   closing Passwords but not the keyring, `NoNewPrivs`/`Seccomp` set, and the app channel from
   `vc_attach_app()`: requests over its own socket and the lock event reaching it).
+- `build/vaults-e2e` and `build/probe/vaults-e2e`: several real `lord-vault` processes, and what each can reach under its sandbox. These two
+  are in `make test`.
+- `tests/vault_upgrade.sh OLD_TREE`: an older version's own `lord-vault` and this one in turns over the same home, every byte compared.
 - App mode by hand on VM 116: the app process unlocks, reveals, copies (pasted in the Terminal,
   empty again after 30 s), attaches a file through the powerbox, locks, and its window is black in
   a LordOS screenshot.
@@ -632,6 +646,7 @@ whose only verification is built in (fingerprint) are not implemented/tested.
 | `server/src/vault/vimport.c`, `kdbx.c`, `csvp.c`, `xmlmini.c` | importers |
 | `server/src/vault/kdbxw.c` | KDBX 4.1 writer |
 | `server/src/vault/kdbxmap.c`, `kways.c`, `vkdbx.c`, `vplace.c` | the vault as a `.kdbx`: items and merging, ways to open, the open vault, where it is and saving ([PASSWORDS-KDBX.md](PASSWORDS-KDBX.md)) |
+| `server/src/vault/vlist.c`, `server/src/sec/brokervaults.c` | the list of vaults, and what Passwords can ask for them ([PASSWORDS-VAULTS.md](PASSWORDS-VAULTS.md)) |
 | `server/src/vault/vclient.c`, `server/src/ui/js_vault.c` | lord-server side, `lord.vault` (shell and app mode) |
 | `server/src/app/appspawn.c`, `appclient.c` | system package lookup, the vault channel for the app, window size from the manifest |
 | `server/src/sec/brokersrv.c`, `server/src/ui/js_broker.c` | `BOP_VAULT_FIDO`, `BOP_CLIP_SECRET` |

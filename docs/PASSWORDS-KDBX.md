@@ -2,7 +2,7 @@
 
 **Status: built, in LordOS since 0.8.10.5.** The maintainer approved K1 to K6 and K9 on
 2026-12-23 (`AGENTS.md`, "Passwords on a `.kdbx`"); not K7, so Mail's private keys stay out of the file, and safes (K8) come
-later. Not tried yet with a real security key ([PASSWORDS-YUBIKEY-TEST.md](PASSWORDS-YUBIKEY-TEST.md)). Where this file and
+later. Several vaults, each its own `.kdbx`: [PASSWORDS-VAULTS.md](PASSWORDS-VAULTS.md). Not tried yet with a real security key ([PASSWORDS-YUBIKEY-TEST.md](PASSWORDS-YUBIKEY-TEST.md)). Where this file and
 `AGENTS.md` differ, `AGENTS.md` wins. What was tried, and with what result, is in section 13.
 
 What was asked: the vault is a standard KeePass file (`.kdbx`); Passwords asks where to keep it; a vault can be moved to

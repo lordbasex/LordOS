@@ -5,6 +5,7 @@
 # and the sticky notes on the desktop, GitHub #238), files_marquee_scene (Files' rubber-band selection, GitHub #233),
 # screenshots_menu_scene (Screenshots' Options menu above the bar on its first open, #237) and settings_region_scene
 # (Settings → Region names each region's language, #239), files_renamelayout_scene (Files' rename field keeps the layout)
+# passwords_vaults_scene (several vaults: the start, the switcher, adding, settings, narrow windows; made-up vaults, no lord-vault; ar too),
 # notes_pick_scene (Notes: a note written elsewhere shows by itself, the catalog's pick, round checklists; 0.8.9.6.2),
 # ws_topbar_scene (Workspaces' top band in any language and size; run it with the workspaces theme),
 # settings_wallpaper_scene (Settings → Wallpaper's gallery: the cards, a collection, a sheet, a search; run it in ar too),

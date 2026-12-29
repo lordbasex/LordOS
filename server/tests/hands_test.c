@@ -1965,7 +1965,7 @@ static void native_guard(void) {
     CHECK(ow == 3840 && oh == 2160, "native: kept at %dx%d", ow, oh);
     hands_fit(300, 200, 0, 1, &ow, &oh);
     CHECK(ow == 300 && oh == 200, "native: a region never grown (%dx%d)", ow, oh);
-    const char *refused[] = { "keyring.request", "vault.request", "vault.fidoAttach", "term.fill", "term.saveSecret", "fw.setAppRule", "fw.addRule", "fw.setMode",
+    const char *refused[] = { "keyring.request", "vault.request", "vault.fidoAttach", "vault.vaults", "term.fill", "term.saveSecret", "fw.setAppRule", "fw.addRule", "fw.setMode",
                               "fw.removeList", "perms.set", "admin.request", "sentinela.unblock", "themes.trust", "themes.remove",
                               "hands.serve", "hands.answer", "share.answer", "session.power",
                               "media.screenshot", "media.screenRecord",   /* F1 of the 0.8.9.6.2 scan: Screenshots' unredacted capture */

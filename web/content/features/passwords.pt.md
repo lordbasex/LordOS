@@ -61,6 +61,18 @@ Os arquivos novos são KDBX 4.1 com AES-256 e Argon2id. Nos nossos testes a ferr
 
 As chaves privadas do E-mail ficam em um cofre pequeno próprio do LordOS, então não estão no `.kdbx`: se você levar só esse arquivo para outro computador, exporte essas chaves à parte.
 
+## Vários cofres (em desenvolvimento)
+
+Um seu, um do trabalho, um da família: cada um é um arquivo próprio, com sua própria senha e suas próprias chaves.
+
+- **Cada um abre e bloqueia por si,** e até oito podem ficar abertos ao mesmo tempo. *Bloquear todos* bloqueia todos juntos.
+- **Adicione um que você já tem.** Um `.kdbx` feito com outro programa é aberto onde está, e adicioná-lo não muda nem um byte dele.
+- **Se você tem um cofre só, nada muda:** os outros aparecem só quando você adiciona um.
+- **Separados também por dentro.** Cada cofre aberto é um processo próprio que não alcança a pasta de outro nem o chaveiro da sessão.
+- **Remover um da lista nunca apaga o arquivo dele.**
+
+Ainda não foi testada uma chave de segurança real em dois cofres.
+
 ## O chaveiro do sistema
 
 - **Aberto no login.** O `lord-sessiond` confere sua senha de login, entrega-a uma única vez ao `lord-vault` para abrir o chaveiro da sessão e apaga a própria cópia.

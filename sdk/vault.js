@@ -4,7 +4,7 @@
 //
 //   vaultAvailable()                                is lord-vault there?
 //   vaultRequest(op, args, { files })               → promise with the reply ({ ok, … }) or an error with .code
-//   onVaultEvent(fn)                                events: locked, unlocked, changed, touch, ss-prompt, keyring-mismatch, crash
+//   onVaultEvent(fn)                                fn(event, vault): locked, unlocked, changed, touch, ss-prompt, keyring-mismatch, crash
 //   keyring.set(app, { service, account, secret, label }) / get(app, { service, account }) / remove / list
 //       the session keyring, per app: an app only sees its own items (unless the user shares them);
 //       inside an isolated .lpk app it goes through the broker and the owner is the app's own id
@@ -36,8 +36,8 @@ let fast = null, slow = null;
 
 function dispatch(m) {
   if (m.kind === 'evt') {
-    for (const fn of listeners) { try { fn(m.data || {}); } catch (e) { console.log(`vault: ${e.message}`); } }
-    if (m.data?.ev === 'crash') for (const [id, w] of waiting) { waiting.delete(id); w.reject(Object.assign(new Error('crash'), { code: 'crash' })); }
+    for (const fn of listeners) { try { fn(m.data || {}, m.vault || 0); } catch (e) { console.log(`vault: ${e.message}`); } }
+    if (m.data?.ev === 'crash') for (const [id, w] of [...waiting]) if (w.vault === (m.vault || 0)) { waiting.delete(id); w.reject(Object.assign(new Error('crash'), { code: 'crash' })); }
     return;
   }
   const w = waiting.get(m.id);
@@ -70,20 +70,21 @@ function startSlow() { if (!slow && has()) slow = setInterval(pump, 600); }
 // fields and gives it to lord-vault as this app's own; the answer arrives like vaultRequest's. Rejects with code
 // 'mismatch' when a repeat differs (nothing was sent). Every field named is spent whatever happens.
 export const secretFields = (fields) => Object.entries(fields || {}).filter(([, h]) => h > 0).map(([k, h]) => `${k}=${h}`).join(',');
-export function vaultRequestSecret(verb, fields, args = {}, { fds } = {}) {
+export function vaultRequestSecret(verb, fields, args = {}, { fds, vault = 0 } = {}) {
   if (!has() || typeof lord.vault.requestSecret !== 'function') return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
   let id;
-  try { id = lord.vault.requestSecret(verb, secretFields(fields), JSON.stringify(args), fds ? { fds } : undefined); }
+  try { id = lord.vault.requestSecret(verb, secretFields(fields), JSON.stringify(args), fds || vault ? { fds, vault } : undefined); }
   catch (e) { return Promise.reject(Object.assign(new Error(e.message), { code: e.code === 'vault.unavailable' ? 'unavailable' : e.code === 'hands.refused' ? 'hands.refused' : 'bad-request' })); }
   if (id === -2) return Promise.reject(Object.assign(new Error('mismatch'), { code: 'mismatch' }));
   startSlow();
   return new Promise((resolve, reject) => {
-    waiting.set(id, { resolve, reject });
+    waiting.set(id, { resolve, reject, vault });
     if (!fast) fast = setInterval(pump, 8);
   });
 }
 
-export function vaultRequest(op, args = {}, { files, fds } = {}) {
+// vault: another of the person's vaults, by its number (the Passwords app only, docs/PASSWORDS-VAULTS.md); 0 or missing: the first
+export function vaultRequest(op, args = {}, { files, fds, vault = 0 } = {}) {
   if (!has()) return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
   let id;
   // the file it writes is made on a worker first (one per request)
@@ -97,12 +98,12 @@ export function vaultRequest(op, args = {}, { files, fds } = {}) {
     }).then((r) => { if (r.failed) throw r.failed; return r.ok; }, (e) => { throw Object.assign(new Error(e.message), { code: 'file' }); });
   }
   // files: paths opened by lord-server (shell); fds: files picked in the system dialog (app process)
-  try { id = lord.vault.request(JSON.stringify({ op, ...args }), files || fds ? { files, fds } : undefined); }
+  try { id = lord.vault.request(JSON.stringify({ op, ...args }), files || fds || vault ? { files, fds, vault } : undefined); }
   // lord.vault.request throws translated errors with a code (server/src/ui/js_err.h)
   catch (e) { return Promise.reject(Object.assign(new Error(e.message), { code: e.code === 'vault.unavailable' ? 'unavailable' : 'file' })); }
   startSlow();
   return new Promise((resolve, reject) => {
-    waiting.set(id, { resolve, reject });
+    waiting.set(id, { resolve, reject, vault });
     if (!fast) fast = setInterval(pump, 8);
   });
 }
@@ -115,7 +116,7 @@ function unlockLoginSecret(handle) {
   if (!(id > 0)) return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
   startSlow();
   return new Promise((resolve, reject) => {
-    waiting.set(id, { resolve, reject });
+    waiting.set(id, { resolve, reject, vault: 0 });
     if (!fast) fast = setInterval(pump, 8);
   });
 }

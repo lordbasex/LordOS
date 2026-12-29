@@ -10,7 +10,7 @@ import {
   hasTextFocus, direction, wm, t, vaultAvailable, ContextMenu, useSidebar, useNarrow, SidebarToggle, SidebarOverlay, safesListed, useSafeRows, SafeGlyph,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { app, req, refreshStatus, wireEvents, reload, reloadLogin, keepCopy, toast, errorText } from './api.js';
+import { app, req, refreshStatus, wireEvents, reload, reloadLogin, keepCopy, toast, errorText, start, several, curVault, vaultsOk, vsheet, lockAll } from './api.js';
 import { allCategories, builtinById, catName } from './templates.js';
 import { CatIcon, EntryIcon, Overlays } from './ui.jsx';
 import { Glyph } from './glyphs.jsx';
@@ -22,6 +22,7 @@ import { SettingsSheet, ImportSheet, ExportSheet, CategorySheet, TagSheet } from
 import { MailKeyImportSheet } from './MailKeys.jsx';
 import { VaultBars, OfferBar, MergeSheet, OpenSheet, WaysSheet, ConvertSheet } from './VaultFile.jsx';
 import { SafesView } from './Safes.jsx';
+import { Chooser, Switcher, VaultSheets, titleOf } from './Vaults.jsx';
 import { compareNames } from '../../sdk/collate.js';
 
 // ---- the app icon: a padlock with three dots, our own ----
@@ -81,6 +82,7 @@ function Sidebar({ sel, onSel, issues, onNewCat, onEditCat, onEditTag }) {
   const th = useTheme();
   const safeCount = useSafeRows().length;
   const st = useStore(app);
+  const first = !st.cur;                      // the session's own, Mail's keys and the safes' go with the first vault
   const cats = allCategories(st.cats);
   const live = st.entries.filter((e) => !e.trash);
   const [open, setOpen] = useState({});
@@ -110,7 +112,7 @@ function Sidebar({ sel, onSel, issues, onNewCat, onEditCat, onEditTag }) {
         <SideRow icon="note" label={t('passwords.side.notes')} count={count((e) => inCat(e.cat, 'notes', cats))} selected={sel === 'cat:notes'} onClick={() => onSel('cat:notes')} />
         <SideRow icon="card" label={t('passwords.side.cards')} count={count((e) => inCat(e.cat, 'cards', cats))} selected={sel === 'cat:cards'} onClick={() => onSel('cat:cards')} />
         {/* safes (Safes.jsx): only where LordOS has them, in no release yet */}
-        {safesListed() ? <SideRow icon={<SafeGlyph size={15} color={sel === 'safes' ? '#fff' : th.accent} />} label={t('safes.list.title')} count={safeCount} selected={sel === 'safes'} onClick={() => onSel('safes')} /> : null}
+        {first && safesListed() ? <SideRow icon={<SafeGlyph size={15} color={sel === 'safes' ? '#fff' : th.accent} />} label={t('safes.list.title')} count={safeCount} selected={sel === 'safes'} onClick={() => onSel('safes')} /> : null}
         <SideRow icon="archive" label={t('passwords.side.archived')} count={count((e) => e.arch)} selected={sel === 'archived'} onClick={() => onSel('archived')} />
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
           <View style={{ flex: 1 }}><SectionTitle>{t('passwords.side.categories')}</SectionTitle></View>
@@ -123,8 +125,8 @@ function Sidebar({ sel, onSel, issues, onNewCat, onEditCat, onEditTag }) {
             onClick={() => onSel(`tag:${tg}`)} onDoubleClick={() => onEditTag(tg)} />
         ))}
         <View style={{ marginTop: 8 }}><SectionTitle>{t('passwords.side.system')}</SectionTitle></View>
-        <SideRow icon="person" label={t('passwords.side.login')} count={st.login.entries.length} selected={sel === 'login'} onClick={() => { reloadLogin(); onSel('login'); }} />
-        <SideRow icon="mail" label={t('passwords.side.mailkeys')} count={st.entries.filter((e) => e.cat === 'mailkeys' && !e.trash).length} selected={sel === 'cat:mailkeys'} onClick={() => onSel('cat:mailkeys')} />
+        {first ? <SideRow icon="person" label={t('passwords.side.login')} count={st.login.entries.length} selected={sel === 'login'} onClick={() => { reloadLogin(); onSel('login'); }} /> : null}
+        {first ? <SideRow icon="mail" label={t('passwords.side.mailkeys')} count={st.entries.filter((e) => e.cat === 'mailkeys' && !e.trash).length} selected={sel === 'cat:mailkeys'} onClick={() => onSel('cat:mailkeys')} /> : null}
         <SideRow icon="trash" label={t('passwords.side.trash')} count={st.entries.filter((e) => e.trash).length} selected={sel === 'trash'} onClick={() => onSel('trash')} />
       </View>
     </ScrollView>
@@ -172,7 +174,10 @@ function useWidth(ref, initial) {
 
 // ---- window ----
 
-export default function Passwords() {
+// the sheets of the several vaults go apart: they stay while the window goes from one to another
+export default function App() { return <><Passwords /><VaultSheets /></>; }
+
+function Passwords() {
   const th = useTheme();
   const win = useAppWindow();
   const st = useStore(app);
@@ -194,11 +199,12 @@ export default function Passwords() {
 
   // protected: the protected fill in screenshots, recordings, the remote desktop and thumbnails
   useEffect(() => { if (win?.id) wm.setProtected(win.id, true); }, [win?.id]);
-  useEffect(() => { wireEvents(); refreshStatus(); }, []);
+  useEffect(() => { wireEvents(); start(); }, []);
   useEffect(() => {
     if (st.phase !== 'unlocked') return;
     req('report').then((r) => setIssues(r.weak.length + r.reused.reduce((a, g) => a + g.length, 0) + r.old.length)).catch(() => {});
   }, [st.phase, st.entries.length]);
+  useEffect(() => { setSel('all'); setCur(null); setEditing(null); setQ(''); setSheet(null); setCtx(null); }, [st.cur]);      // another vault
   useEffect(() => { if (st.phase !== 'unlocked') { setCur(null); setEditing(null); setSheet(null); } }, [st.phase]);
   useEffect(() => {
     if (!q.trim() || sel === 'login') { setHits(null); return undefined; }
@@ -209,12 +215,14 @@ export default function Passwords() {
   }, [q, sel, st.entries]);
 
   const lock = () => req('lock').then(refreshStatus).catch(() => {});
+  const many = several(st), here = curVault(st);
   const newEntry = () => {
     const catId = sel.startsWith('cat:') ? sel.slice(4) : sel === 'login' || sel === 'trash' || sel === 'security' || sel === 'codes' || sel === 'safes' ? 'internet' : 'internet';
     setEditing({ new: catId });
     setCur(null);
   };
   const openSheet = (s, arg = null) => { setSheet(s); setSheetArg(arg); };
+  useEffect(() => { if (st.want && st.phase === 'unlocked' && !st.view) { openSheet(st.want); app.set((s) => ({ ...s, want: null })); } }, [st.want, st.phase, st.view]);
   // right click on an item: copy any of it without opening it
   const rowMenu = async (e, ev) => {
     ev.stopPropagation?.();
@@ -227,14 +235,16 @@ export default function Passwords() {
 
   useEffect(() => {
     if (!win?.id) return;
-    const unlocked = st.phase === 'unlocked';
+    const unlocked = st.phase === 'unlocked' && !st.view;
     wm.setMenus(win.id, [
       { label: t('passwords.menu.file'), items: [
         { label: t('passwords.menu.new'), hint: '❖N', onClick: newEntry, disabled: !unlocked },
         { label: t('passwords.menu.newCat'), onClick: () => openSheet('cat'), disabled: !unlocked }, '-',
         { label: t('passwords.menu.import'), onClick: () => openSheet('import'), disabled: !unlocked },
         { label: t('passwords.menu.export'), onClick: () => openSheet('export'), disabled: !unlocked }, '-',
-        { label: t('passwords.menu.lock'), hint: '❖⇧L', onClick: lock, disabled: !unlocked },
+        ...(many ? [{ label: t('passwords.menu.lock'), onClick: lock, disabled: !unlocked }, { label: t('passwords.menu.lockAll'), hint: '❖⇧L', onClick: lockAll }]
+          : [{ label: t('passwords.menu.lock'), hint: '❖⇧L', onClick: lock, disabled: !unlocked }]),
+        ...(vaultsOk() ? ['-', { label: t('passwords.menu.addVault'), onClick: () => vsheet('add'), disabled: !st.status?.main || st.phase === 'none' || st.phase === 'loading' }] : []),
       ] },
       { label: t('passwords.menu.tools'), items: [
         { label: t('passwords.menu.generator'), hint: '❖G', onClick: () => openSheet('gen'), disabled: !unlocked },
@@ -242,12 +252,13 @@ export default function Passwords() {
         { label: t('passwords.menu.settings'), hint: '❖,', onClick: () => openSheet('settings'), disabled: !unlocked },
       ] },
     ]);
-  }, [win?.id, st.phase, sel]);
+  }, [win?.id, st.phase, sel, many, st.view]);
 
   // ↑ / ↓ move the selection in the item list (when no text field has the focus)
   const listRef = useRef([]);
   useKeyboard((e) => {
-    if (st.phase !== 'unlocked') return;
+    if (many && e.meta && e.shift && String(e.base || e.key || '').toLowerCase() === 'l') { lockAll(); return; }
+    if (st.phase !== 'unlocked' || st.view) return;
     if (!e.meta && !e.ctrl && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !hasTextFocus() && !editing && !sheet) {
       const l = listRef.current;
       if (!l.length) return;
@@ -265,11 +276,12 @@ export default function Passwords() {
   });
 
   const cats = useMemo(() => allCategories(st.cats), [st.cats]);
-  const wrap = (el) => <View ref={rootRef} style={{ flex: 1 }}>{el}<Overlays /></View>;
+  const wrap = (el) => <View ref={rootRef} style={{ flex: 1 }}>{el}<Overlays />{st.view && st.toast ? <Toast toast={st.toast} /> : null}</View>;
   if (!vaultAvailable() || st.phase === 'unavailable') return <EmptyState icon={<Glyph kind="lock" size={40} color={th.textDim} />} title={t('passwords.unavailable')} />;
-  if (st.phase === 'loading') return <View style={{ flex: 1, backgroundColor: th.windowBg }} />;
+  if (st.view === 'choose' && many) return wrap(<Chooser />);
+  if (st.phase === 'loading') return <View style={{ flex: 1, backgroundColor: th.windowBg }}><Overlays /></View>;
   if (st.phase === 'none') return wrap(<CreateView />);
-  if (st.phase === 'locked') return wrap(<UnlockView />);
+  if (st.phase === 'locked') return wrap(<UnlockView key={st.cur} />);
 
   const v = sel === 'login' ? 'login' : 'main';
   const base = sel === 'login' ? st.login.entries : st.entries;
@@ -315,6 +327,7 @@ export default function Passwords() {
   const toggle = side.narrow ? <SidebarToggle small shown={side.shown} onClick={side.toggle} /> : null;
   const sidebar = (
       <View style={{ width: sideW, flex: side.narrow ? 1 : undefined, backgroundColor: th.sidebarBg, borderInlineEndWidth: side.narrow ? 0 : 1, borderInlineEndColor: th.separator }}>
+        <Switcher />
         <View style={{ paddingHorizontal: 10, paddingTop: 10, paddingBottom: 6 }}>
           <SearchField value={q} onChange={setQ} placeholder={t('passwords.search')} />
         </View>
@@ -347,7 +360,7 @@ export default function Passwords() {
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: 17, fontWeight: 600, color: th.text, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{title}</Text>
                 <Text style={{ fontSize: 11, color: th.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{q.trim() && searchMs != null && sel !== 'login'
-                  ? t('passwords.list.found', { count: list.length, ms: searchMs.toFixed(1) }) : t('passwords.list.count', { count: list.length })}</Text>
+                  ? t('passwords.list.found', { count: list.length, ms: searchMs.toFixed(1) }) : `${here ? `${titleOf(here)} · ` : ''}${t('passwords.list.count', { count: list.length })}`}</Text>
               </View>
               <ToolbarButton small label={sort === 'title' ? t('passwords.list.sortName') : t('passwords.list.sortDate')} color={th.textDim}
                 title={t('passwords.list.sortHint')} onClick={() => setSort(sort === 'title' ? 'modified' : 'title')} />
@@ -408,14 +421,19 @@ export default function Passwords() {
             </View>
           </View>
         </View>
-      ) : st.toast && (
-        <View style={{ position: 'absolute', bottom: 20, left: 0, right: 0, alignItems: 'center', zIndex: 80, pointerEvents: 'none' }}>
-          <View style={{ paddingHorizontal: 14, minHeight: 32, maxWidth: 560, justifyContent: 'center', borderRadius: 16, boxShadow: '0 6px 20px rgba(0,0,0,0.3)',
-            backgroundColor: st.toast.kind === 'warn' ? '#b25000' : th.mode === 'dark' ? '#3a3a3c' : '#1c1c1e' }}>
-            <Text style={{ fontSize: 12, fontWeight: 500, color: '#fff', lineHeight: 16, paddingVertical: 8 }}>{st.toast.text}</Text>
-          </View>
-        </View>
-      )}
+      ) : st.toast && <Toast toast={st.toast} />}
+    </View>
+  );
+}
+
+function Toast({ toast: x }) {
+  const th = useTheme();
+  return (
+    <View style={{ position: 'absolute', bottom: 20, left: 0, right: 0, alignItems: 'center', zIndex: 80, pointerEvents: 'none' }}>
+      <View style={{ paddingHorizontal: 14, minHeight: 32, maxWidth: 560, justifyContent: 'center', borderRadius: 16, boxShadow: '0 6px 20px rgba(0,0,0,0.3)',
+        backgroundColor: x.kind === 'warn' ? '#b25000' : th.mode === 'dark' ? '#3a3a3c' : '#1c1c1e' }}>
+        <Text style={{ fontSize: 12, fontWeight: 500, color: '#fff', lineHeight: 16, paddingVertical: 8 }}>{x.text}</Text>
+      </View>
     </View>
   );
 }

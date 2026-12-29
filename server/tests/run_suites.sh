@@ -2381,6 +2381,15 @@ case $? in
     77) skip "luks2-cryptsetup" "cryptsetup (cryptsetup-bin)" ;;
     *) bad "luks2-cryptsetup (tests/luks2_cryptsetup.sh)" ;;
 esac
+# several vaults at once with the real lord-vault, and what another vault's process can reach (docs/PASSWORDS-VAULTS.md 10 and 11)
+for t in build/vaults-e2e build/probe/vaults-e2e; do
+    timeout -k 5 600 $t >"$T/out" 2>&1
+    case $? in
+        0) ok "$t" ;;
+        77) skip "$t" "build/lord-vault" ;;
+        *) bad "$t"; tail -20 "$T/out" ;;
+    esac
+done
 # a safe's requests against the real lord-vault, with the software security key (the pretend root and kernel: build/safe-admin-test
 # and build/safe-srv-test, in their own rules; the real ones: tests/safe_e2e.sh, in a virtual machine)
 timeout -k 5 300 build/safe-vault-e2e >"$T/out" 2>&1

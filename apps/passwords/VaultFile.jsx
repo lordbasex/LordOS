@@ -3,7 +3,7 @@
 // asks who is there, for a touch of each key to keep, and gives a new recovery key.
 import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, RadioGroup, t, formatDate, formatTime } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
-import { app, req, reqSecret, PLAIN, refreshStatus, errorText, toast, askPlace, attachKey, isKdbx, placesOk } from './api.js';
+import { app, req, reqSecret, PLAIN, refreshStatus, errorText, toast, askPlace, attachKey, isKdbx, placesOk, several } from './api.js';
 import { vaultNames } from './templates.js';
 import { Sheet, Hint, Warning, FilePicker, Group, RED, ORANGE, GREEN, Check, fileReq, fileName } from './ui.jsx';
 import { Glyph } from './glyphs.jsx';
@@ -211,7 +211,7 @@ export function FileTab({ onSheet }) {
             <Text style={{ fontSize: 11, color: th.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{place.folder || t('passwords.file.ownHint')}</Text>
           </View>
           <Button small label={t('passwords.file.move')} onClick={() => pick('save', setMove)} />
-          <Button small label={t('passwords.file.other')} onClick={() => { setErr(''); try { openAnother(kdbx, onSheet); } catch (e) { setErr(errorText(e.code)); } }} />
+          {several(st) ? null : <Button small label={t('passwords.file.other')} onClick={() => { setErr(''); try { openAnother(kdbx, onSheet); } catch (e) { setErr(errorText(e.code)); } }} />}
           {kdbx ? <Button small label={t('passwords.file.joinDots')} onClick={() => joinCopy()} /> : null}
         </View>
         {kdbx ? (

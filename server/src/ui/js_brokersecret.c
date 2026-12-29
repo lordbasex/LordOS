@@ -109,9 +109,9 @@ static JSValue f_usable(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     return JS_NewBool(c, ask_n(1, p) == 1);
 }
 
-int js_brokersecret_use(const char *verb, const char *fields, unsigned rid, const char *json, const int *fds, int nfds, char *out, size_t cap) {
-    char r[16];
-    snprintf(r, sizeof r, "%u", rid);
+int js_brokersecret_use(const char *verb, const char *fields, unsigned rid, unsigned vault, const char *json, const int *fds, int nfds, char *out, size_t cap) {
+    char r[32];
+    if (vault) snprintf(r, sizeof r, "%u@%u", rid, vault); else snprintf(r, sizeof r, "%u", rid);
     const char *p[] = { "use", verb, fields, r, json };
     return ask(out, cap, fds, nfds, 5, p);
 }
@@ -121,7 +121,7 @@ static JSValue f_use(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
     if (argc < 3 || !JS_IsString(argv[0]) || !JS_IsString(argv[1]) || !JS_IsString(argv[2])) return js_throw_code(c, "sys.badArgument", NULL);
     const char *verb = JS_ToCString(c, argv[0]), *fields = JS_ToCString(c, argv[1]), *json = JS_ToCString(c, argv[2]);
     static char out[8192];
-    int st = verb && fields && json ? js_brokersecret_use(verb, fields, 0, json, NULL, 0, out, sizeof out) : -1;
+    int st = verb && fields && json ? js_brokersecret_use(verb, fields, 0, 0, json, NULL, 0, out, sizeof out) : -1;
     if (verb) JS_FreeCString(c, verb);
     if (fields) JS_FreeCString(c, fields);
     if (json) JS_FreeCString(c, json);

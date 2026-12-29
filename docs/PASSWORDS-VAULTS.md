@@ -1,6 +1,7 @@
 # Passwords: several vaults (design)
 
-Asked by the maintainer on 2026-12-28, for 0.8.10.6. **Nothing here is built.** What it needs approved is in section 11.
+Asked by the maintainer on 2026-12-28, for 0.8.10.6, and approved by him the same day (section 11, V1 to V6; several open at
+once). **In development**: what is built, and what isn't, is in section 14.
 
 In the maintainer's words: several vaults, `.kdbx` files, "my main personal one, another for work, or simply a single one"; a
 button for each when Passwords starts, so each needs a name; with one, everything looks as it does now; **each vault is
@@ -20,7 +21,7 @@ made-up data; the texts are Spanish). Their look was approved the same day, befo
 | One vault | The same as today, to the pixel. The only new thing is a menu item, *Add a Vault…* |
 | Two or more | Passwords starts with one button per vault. In the window, a switcher over the search field |
 | Independent | Own password, key file, security keys, recovery key and auto-lock clock. No master password, nothing shared, no "the same for all" |
-| Several open at once | Yes, each by its own unlock, seen one at a time. **To be confirmed by the maintainer** (section 3) |
+| Several open at once | Yes, each by its own unlock, seen one at a time. (confirmed by the maintainer on 2026-12-28; section 3) |
 | The files | Ordinary `.kdbx` files, each where the person wants it. Adding one doesn't change a byte of it |
 | Today's vault | Becomes the first of the list. Its file and its record aren't rewritten |
 | In step with a cloud | Optional and per vault: the file here is the one in use, and an account has a copy that is joined both ways (section 8) |
@@ -456,8 +457,7 @@ of 2026-12-28 (compatible, always) those two can't be what is offered first, and
 
 ## 13. Not verified
 
-- Nothing of this has been built or measured. The pictures are the real theme and controls with made-up data; the texts aren't
-  in the locales.
+- What isn't in section 14 hasn't been built or measured. The approved pictures are the real theme and controls with made-up data.
 - What the other programs do with each field is `fix/kdbx-compat`'s to measure. The windows of KeePassXC and KeePass and the
   phone programs hadn't been tried when this was written (KDBX 13).
 - **The providers:** which give a hash with `operations/stat`, how long a change takes to be seen, how often they can be
@@ -468,8 +468,38 @@ of 2026-12-28 (compatible, always) those two can't be what is offered first, and
   forget what it had (`vfs/forget`, already in the closed table), and before sending, its queue looked at. To be tested.
 - `copyfile` with a file that has the same size and time as the one there: rclone may take it for the same and not send it. It
   has to be told not to, and tested.
-- That 0.8.10.5 ignores `vaults` and `others/` was read in its code, not run.
-- Existing, seen while making the pictures: with one vault and a narrow window, the row of ways to unlock is wider than the
-  window (06). It is there today.
 
 [1] KeePass's schema of the format's XML, `Meta/Color`: https://keepass.info/help/download/KDBX_XML.xsd
+
+## 14. What is built
+
+**Stage 1**, in the working tree of 0.8.10.6.
+
+| Piece | Where |
+|---|---|
+| The list: read strictly, written whole, with the one from before | `vlist.c` |
+| Each vault's place, record and folder; the list against `place` at each start | `vplace.c` |
+| A process for each open vault, the eight, the lock clocks, one key derivation at a time | `vclient.c`, `vault.c` |
+| What Passwords can ask for them | `brokervaults.c`: one operation, `BOP_VAULTS`, with fixed verbs |
+| Every vault's folder kept from other apps | `fsops.c`, `apps.c` |
+| What is on the screen | `apps/passwords/Vaults.jsx` |
+
+**What differs from the text above, and why:**
+
+- *Several folders to protect* says "its folder in `~/Cloud`": there is none, because the copy in an account never goes through
+  the mount (section 8).
+- Isolation is what section 10's table says: another vault's process can't reach any other folder. The principal's folder has
+  `others/` inside, so **the principal's process can read the others' folders**, which only have encrypted files and records.
+- "One closed operation" is one with several fixed verbs (list, open, add, name, remove, lock). The security key's operation and
+  the secret fields' also take a vault's number, and only of one that window was given.
+- A vault's process ends when it is locked and no window shows it. The next time it starts, changing how it opens asks for its
+  own password again.
+- With one vault, one thing changes besides the menu item: in a window narrower than 720 points the row with the ways to unlock
+  was wider than the window (picture 06), and is now a menu. Everything else is the same to the pixel, except the clock.
+
+**Tests.** `build/vlist-test`, `build/vplaces-test` (the list, the way back, folders and moves), `build/vaults-e2e` (real
+`lord-vault` processes: files of KeePassXC and KeePass without a byte changed, one killed or locked and the others as they were, sixteen
+and eight), `build/probe/vaults-e2e` (what a process can reach under its real sandbox), `tests/vault_upgrade.sh` (the released
+0.8.10.5 and this version in turns over the same home, `.kdbx` and `.lvault`), `tests/passwords_vaults_scene`.
+
+**Not tried:** a real security key added to two vaults.

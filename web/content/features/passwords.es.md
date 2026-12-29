@@ -61,6 +61,18 @@ Los archivos nuevos son KDBX 4.1 con AES-256 y Argon2id. En nuestras pruebas la 
 
 Las claves privadas de Correo quedan en una bóveda chica propia de LordOS, así que no están en el `.kdbx`: si te llevás solo ese archivo a otra computadora, exportá esas claves aparte.
 
+## Varias bóvedas (en desarrollo)
+
+Una tuya, una del trabajo, una de la familia: cada una es un archivo aparte, con su propia contraseña y sus propias llaves.
+
+- **Cada una se abre y se bloquea por su lado,** y puede haber hasta ocho abiertas a la vez. *Bloquear todas* las bloquea juntas.
+- **Agregá una que ya tengas.** Un `.kdbx` hecho con otro programa se abre donde está, y agregarlo no le cambia ni un byte.
+- **Si tenés una sola bóveda, no cambia nada:** las demás aparecen solo cuando agregás una.
+- **Separadas también por dentro.** Cada bóveda abierta es un proceso aparte que no llega a la carpeta de otra ni al llavero de la sesión.
+- **Quitar una de la lista nunca borra su archivo.**
+
+Todavía no se probó una llave de seguridad real en dos bóvedas.
+
 ## El llavero del sistema
 
 - **Se abre al ingresar.** `lord-sessiond` verifica tu contraseña de ingreso, se la pasa una sola vez a `lord-vault` para abrir el llavero de la sesión y borra su copia.
