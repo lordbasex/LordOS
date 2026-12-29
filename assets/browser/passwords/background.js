@@ -9,7 +9,7 @@
 // A secret only ever leaves here as the answer to the document it is for. Nothing is written anywhere.
 import { ask } from './host.js';
 import { setKey } from './key.js';
-import { isLoopback, parseOrigin, sameSite, verdict } from './match.js';
+import { parseOrigin, sameSite, verdict } from './match.js';
 import { desk } from './desk.js';
 
 const api = globalThis.browser ?? globalThis.chrome;
@@ -43,12 +43,13 @@ async function digest(origin, password) {
   return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', all))));
 }
 
-// Who is asking: only a page on http or https with an origin of its own. A sandboxed frame has "null" and gets nothing.
+// Who is asking: only a page on https with an origin of its own (this extension isn't in any other). A sandboxed frame has "null"
+// and gets nothing.
 function pageOf(sender) {
   if (sender.id !== api.runtime.id || !sender.tab || typeof sender.tab.id !== 'number') return null;
   const at = parseOrigin(sender.origin);
   const url = parseOrigin(sender.url);
-  if (!at || !url || at.origin !== url.origin) return null;
+  if (!at || !at.https || !url || at.origin !== url.origin) return null;
   return { ...at, tab: sender.tab.id, frame: typeof sender.frameId === 'number' ? sender.frameId : -1, incognito: !!sender.tab.incognito };
 }
 const surface = (page) => `page:${page.tab}:${page.frame}`;
@@ -61,8 +62,6 @@ async function openPopup(tab) {
   try { await api.action.openPopup(); return { outside: true, opened: true }; } catch { return { outside: true }; }
 }
 
-// a page LordOS fills at all: anybody on the network can read, and change, one without https
-const safe = (page) => page.https || isLoopback(page.host);
 const named = (page, l) => ({ origin: page.origin, id: l.id, user: l.user, host: l.host });
 async function values(page, { login, what }) {
   // LordOS gives it only if the login is still the one that was shown
@@ -80,7 +79,7 @@ const fromPage = {
   async menu(page, m) {
     const v = judge(page, m);
     const what = m.what === 'code' ? 'code' : 'login';
-    if (!v.menu || !safe(page)) return { host: page.shown, verdict: v, plain: !safe(page) };
+    if (!v.menu) return { host: page.shown, verdict: v };
     const r = await ask(api, 'logins', { origin: page.origin });
     if (r.error) return { host: page.shown, verdict: v, error: r.error };
     const with_ = { origin: page.origin, verdict: v, actions: m.actions, what };
@@ -106,12 +105,12 @@ const fromPage = {
     const g = going.get(m.nonce);
     going.delete(m.nonce);
     if (!g || Date.now() - g.at > PICK_MS || g.tab !== page.tab || g.frame !== page.frame || g.origin !== page.origin) return { error: 'denied' };
-    return same(g.verdict, judge(page, m)) && g.verdict.send && safe(page) ? values(page, g) : { error: 'moved' };
+    return same(g.verdict, judge(page, m)) && g.verdict.send ? values(page, g) : { error: 'moved' };
   },
   async here(page, m) {
     const list = reports.get(page.tab);
     if (!list || list.length >= 32 || !['login', 'user', 'code', 'none'].includes(m.form)) return {};
-    list.push({ frame: page.frame, origin: page.origin, host: page.shown, safe: safe(page), form: m.form, verdict: judge(page, m) });
+    list.push({ frame: page.frame, origin: page.origin, host: page.shown, form: m.form, verdict: judge(page, m) });
     return {};
   },
   async unlock(page) { return ask(api, 'unlock', { origin: page.origin }); },
@@ -121,7 +120,7 @@ const fromPage = {
   async open() { await ask(api, 'open'); return {}; },
   // a form was sent with a password the person typed: is it worth offering to keep?
   async captured(page, m) {
-    if (page.incognito || !safe(page) || !text(m.password) || typeof m.user !== 'string' || m.user.length > 1024) return {};
+    if (page.incognito || !text(m.password) || typeof m.user !== 'string' || m.user.length > 1024) return {};
     const job = (async () => {
       if (filled.has(page.tab) && filled.get(page.tab) === await digest(page.origin, m.password)) return;
       const r = await ask(api, 'check', { origin: page.origin, user: m.user, password: m.password });
@@ -226,7 +225,6 @@ async function sheet(tab) {
   for (const [i, f] of frames.entries()) {
     const what = f.form === 'code' ? 'code' : 'login', top = f.frame === 0;
     const head = [top ? 'thisPage' : 'insidePage', f.host];
-    if (!f.safe) { list.push({ head, note: ['plainPage'], rows: [], empty: null }); continue; }
     const r = await ask(api, 'logins', { origin: f.origin });
     const able = f.form !== 'none' && f.verdict.send, foreign = f.verdict.place === 'foreign';
     const go = { frame: f.frame, origin: f.origin, verdict: f.verdict, what };

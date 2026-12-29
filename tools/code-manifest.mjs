@@ -19,6 +19,8 @@
 // "package", its own "version" (lordos's, or <lordos>+t<N> for a rebuild between releases: THEMES_SERIAL=N, kept
 // from the existing manifest while lordos's version doesn't change) and "lordos" (the version it was built with:
 // each bundle embeds that release's SDK and apps, so lord-server uses it only next to that code-manifest.json).
+// Also listed, though browsers read them and not lord-server: LordOS's own extension, assets/browser/passwords/** (Firefox) and
+// assets/browser/passwords.crx and .json (Chromium and Chrome, once it is signed): docs/PASSWORDS-BROWSER.md.
 // Also listed (read only through codesig_load): themes/<id>/assets/aquarium/*.glb, the Cube theme's fish models.
 // Not listed (data, not code): fonts, locales, icons, images, help articles, theme.json and the sysapps'
 // manifest.json (window size only).
@@ -66,6 +68,9 @@ function allCodeFiles(dir) {
   add('assets/app-host.bundle.js');
   add('assets/theme-host.bundle.js');   // (0.8.9.6.2) the host of a community theme (runtime/theme-host.js)
   for (const a of list('assets/sysapps')) add(`assets/sysapps/${a}/app.js`);
+  const ext = (rel) => { for (const f of list(rel)) { if (/^[A-Za-z0-9_.-]+$/.test(f)) { add(`${rel}/${f}`); ext(`${rel}/${f}`); } } };
+  ext('assets/browser/passwords');
+  for (const f of ['passwords.crx', 'passwords.json']) add(`assets/browser/${f}`);
   return out;
 }
 

@@ -8,7 +8,9 @@
 // or signed with another key, makes no package.
 //
 //   node tools/passwords-extension.mjs pack OUT.crx           the package, or exit 1 and why
-//   tools/release/sign-extension.sh KEY.pem                   signs (the maintainer; uses signTree below)
+//   node tools/passwords-extension.mjs build                  (npm run build) assets/browser/passwords.crx and passwords.json, which
+//                                                             go in LordOS's package; not signed: neither, and it says so
+//   tools/release/sign-extension.sh KEY.pem                   signs (the maintainer; "describe" and "sign" here)
 //   node tools/passwords-extension.mjs test DIR               a package with a key made for the moment, for tests: DIR gets the
 //                                                             folder, test.crx, external.json and id
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto';
@@ -19,6 +21,7 @@ import path from 'node:path';
 const repo = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const SOURCE = path.join(repo, 'assets/browser/passwords');
 export const SIGNED = path.join(repo, 'assets/browser/passwords.sig.json');
+export const INSTALLED = '/usr/lib/lordos/assets/browser/passwords.crx';
 
 // a Chromium id: the first 128 bits of the SHA-256 of the public key, written with a…p
 export const idOf = (der) => createHash('sha256').update(der).digest('hex').slice(0, 32).replace(/./g, (c) => String.fromCharCode(97 + parseInt(c, 16)));
@@ -105,6 +108,21 @@ export function pack(signed, dir = SOURCE) {
 // the file that tells Chromium and Chrome where the package is
 export const external = (crxPath, version) => `${JSON.stringify({ external_crx: crxPath, external_version: version }, null, 2)}\n`;
 
+// what npm run build does, in out (assets/browser). '' or why there is no package: then nothing of an older one stays either
+export function buildInto(out = path.dirname(SOURCE), { dir = SOURCE, signed = SIGNED } = {}) {
+  const crxFile = path.join(out, 'passwords.crx'), json = path.join(out, 'passwords.json');
+  try {
+    if (!fs.existsSync(signed)) throw new Error('it isn\'t signed: tools/release/sign-extension.sh');
+    const s = JSON.parse(fs.readFileSync(signed, 'utf8'));
+    fs.writeFileSync(crxFile, pack(s, dir));
+    fs.writeFileSync(json, external(INSTALLED, s.version));
+    return '';
+  } catch (e) {
+    for (const f of [crxFile, json]) fs.rmSync(f, { force: true });
+    return e.message;
+  }
+}
+
 export function testPackage(out, { version, change } = {}) {
   fs.mkdirSync(out, { recursive: true });
   const keyFile = path.join(out, 'test-key.pem');
@@ -132,7 +150,21 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const b = pack(JSON.parse(fs.readFileSync(SIGNED, 'utf8')));
       fs.writeFileSync(arg, b);
       console.log(`${arg}: ${b.length} bytes, id ${idOf(publicHalf(readTree()))}, version ${manifestOf(readTree()).version}, signature verified`);
+    } else if (what === 'build') {
+      const no = buildInto();
+      console.log(no ? `the extension of Passwords for Chromium and Google Chrome: no package, ${no}` : 'assets/browser/passwords.crx: signature verified');
+    } else if (what === 'describe') {
+      const files = readTree(), m = manifestOf(files), old = fs.existsSync(SIGNED) ? JSON.parse(fs.readFileSync(SIGNED, 'utf8')) : null;
+      console.log(`LordOS's browser extension, assets/browser/passwords\n  id        ${idOf(publicHalf(files))}\n  version   ${m.version}${old ? ` (signed before: ${old.version})` : ''}`);
+      console.log(`  pages     ${[...new Set(m.content_scripts.flatMap((c) => c.matches))].join(', ')}\n  may       ${m.permissions.join(', ')}; if the person allows it: ${(m.optional_permissions || []).join(', ')}`);
+      console.log(`  content   ${contentHash(zip(files))}\n  ${Object.keys(files).length} files:`);
+      for (const n of Object.keys(files).sort()) console.log(`    ${contentHash(files[n]).slice(0, 16)}  ${n}`);
+    } else if (what === 'sign' && arg) {
+      const s = signTree(arg, { last: fs.existsSync(SIGNED) ? JSON.parse(fs.readFileSync(SIGNED, 'utf8')) : null });
+      fs.writeFileSync(SIGNED, `${JSON.stringify(s, null, 2)}\n`);
+      pack(JSON.parse(fs.readFileSync(SIGNED, 'utf8')));                 // read back, and checked with the public half
+      console.log(`signed: ${path.relative(process.cwd(), SIGNED)}, version ${s.version}, id ${s.id}; the signature verifies`);
     } else if (what === 'test' && arg) console.log(testPackage(path.resolve(arg), { version }).id);
-    else { console.error('usage: passwords-extension.mjs pack OUT.crx | test DIR [version]'); process.exit(2); }
+    else { console.error('usage: passwords-extension.mjs pack OUT.crx | build | describe | sign KEY.pem | test DIR [version]'); process.exit(2); }
   } catch (e) { console.error(`passwords-extension: ${e.message}`); process.exit(1); }
 }

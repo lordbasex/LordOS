@@ -415,9 +415,12 @@ async function run() {
   // without encryption, elsewhere
   await b.nav('http://www.example.com/login');
   eq('the page without encryption is really that', await b.ev('location.protocol'), 'http:');
-  await openMenu('p'); await pic('sin-cifrar'); await b.key('Enter'); await sleep(400);
+  const bare = async () => { await focus('p'); await b.key('ArrowDown', true); await sleep(600); };
+  await bare(); await pic('sin-cifrar');
+  eq('and LordOS isn\'t in it at all', (await layers()).length, 0);
+  await b.key('Enter'); await sleep(400);
   eq('an https login on http', await val('p'), '');
-  await b.nav('http://forum.example.org/login'); await openMenu('p'); await b.key('Enter'); await sleep(400); await b.accept?.();
+  await b.nav('http://forum.example.org/login'); await bare(); await b.key('Enter'); await sleep(400); await b.accept?.();
   eq('nor an http login on its own http page: https only', [await val('p'), (getState().asked || []).length], ['', 0]);
   await b.nav('https://www.examp1e.com/login'); await openMenu('p'); await pic('sitio-parecido'); person({ pick: E1, save: null }); await b.key('Enter'); await sleep(600);
   eq('a look-alike', await val('p'), '');

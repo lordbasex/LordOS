@@ -19,7 +19,7 @@
     step(`shot ${n} ${name}`, ok);
   };
   let w = 0;
-  const frame = async (width) => { sdk.wm.setFrame(w, { x: Math.round((lord.screen.width - width) / 2), y: 50, w: width, h: 700 }); await sleep(500); };
+  const frame = async (width) => { sdk.wm.setFrame(w, { x: Math.round((lord.screen.width - width) / 2), y: 50, w: width, h: 660 }); await sleep(500); };
   const again = async () => { if (w) { sdk.wm.close(w); await sleep(600); } w = sdk.wm.open('passwords'); await sleep(1200); await frame(1080); await press(P('side.browsers')); await sleep(600); };
   const now = Math.floor(Date.now() / 1000), kept = [];
   V.answers['web-list'] = () => ({ ok: true, suffixes: true, browsers: kept, never: [], done: [] });
@@ -44,14 +44,14 @@
     X.rows[2].state = 'on'; kept.push({ id: '2'.repeat(16), name: 'Firefox', created: now - 86400, used: now, off: false, each: false, sites: [] });
     await again();
     await wait('linked ones say so', () => has(E('linked', { browser: 'Chromium' })) && has(E('linked', { browser: 'Firefox' })));
-    await press(E('remove'), 1);
+    await press(P('web.take'), 1);
     await wait('a question before taking it from everybody', () => has(E('removeAsk', { browser: 'Firefox' })) && X.asked.length === 1);
     await shot(3, 'the question');
     await press(P('cancel'));
     step('no: nothing', X.asked.length === 1);
-    await press(E('remove'), 0);
+    await press(P('web.take'), 0);
     step('and none about the others for Chromium\'s', !has([E('removeBody', { browser: 'Chromium' }), E('removeAll')].join(' ')));
-    await press(E('remove'), -1, true);
+    await press(P('web.take'), -1, true);
     await wait('taken away, and it can\'t ask any more', () => X.asked[1] === 'chromium off' && has(E('gone', { browser: 'Chromium' })) && !kept.some((b) => b.name === 'Chromium'), () => X.asked.join());
     X.next = { error: 'denied' };
     await press(E('install'), 1);

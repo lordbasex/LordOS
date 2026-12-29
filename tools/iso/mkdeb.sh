@@ -108,6 +108,10 @@
 #   /usr/lib/systemd/system-sleep/lordos-lid-wake  systemd-sleep's hook (root, pre/post only): on a laptop that goes
 #                                         to sleep with the lid open, the lid's ACPI wake source is off until it
 #                                         wakes (GitHub #172; src/hw/lidwake.h, docs/SETTINGS.md)
+#   /usr/lib/lordos/assets/browser/passwords*    LordOS's own Passwords extension (docs/PASSWORDS-BROWSER.md); postrm removes the links
+#                                         to it that Passwords put in Chrome's and Firefox's system folders
+#   /etc/chromium/native-messaging-hosts/, /etc/opt/chrome/native-messaging-hosts/, /usr/lib/mozilla/native-messaging-hosts/
+#                                         org.lordos.passwords.json: which program (lord-pwproxy) answers that extension
 #   /usr/share/chromium/extensions/lordos-video/  LordOS's own browser extension for smooth video without
 #                                         hardware decoding (Debian's chromium loads every folder there;
 #                                         docs/VIDEO.md). Its settings are written at login by the
@@ -329,8 +333,7 @@ fi
 # lord-vault: Passwords and the system keyring (docs/PASSWORDS.md); lord-server only launches the one in its own folder
 [ -x server/build/lord-vault ] && install -m 755 server/build/lord-vault "$L/bin/lord-vault"
 [ -x "$L/bin/lord-vault" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-vault" 2>/dev/null || true; }
-# lord-pwproxy: what a browser starts for LordOS's Passwords extension (docs/PASSWORDS-BROWSER.md). Nothing here tells any browser
-# about it: the files that do (A6 there) are not in the package
+# lord-pwproxy: what a browser starts for LordOS's Passwords extension (docs/PASSWORDS-BROWSER.md)
 [ -x server/build/lord-pwproxy ] && install -m 755 server/build/lord-pwproxy "$L/bin/lord-pwproxy"
 [ -x "$L/bin/lord-pwproxy" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-pwproxy" 2>/dev/null || true; }
 # lord-maild: IMAP/SMTP/CalDAV/CardDAV with TLS for Mail (docs/MAIL.md); lord-server only launches the one in its own folder
@@ -467,6 +470,22 @@ install -m 644 assets/app-host.bundle.js "$L/assets/app-host.bundle.js"
 install -m 644 assets/theme-host.bundle.js "$L/assets/theme-host.bundle.js"
 # system apps that run as their own sandboxed process (manifest "process": "isolated"; e.g. Passwords)
 [ -d assets/sysapps ] && cp -r assets/sysapps "$L/assets/"
+# LordOS's own browser extension (docs/PASSWORDS-BROWSER.md "Installing from Passwords"): its folder for Firefox ESR, and for
+# Chromium and Chrome the package with the signature of its content (npm run build makes it only when the signature is good; a
+# release needs it). No browser is told: Passwords puts a link to these when the person presses Install (webpw/wpext.c)
+mkdir -p "$L/assets/browser"
+cp -r assets/browser/passwords "$L/assets/browser/"
+if [ -f assets/browser/passwords.crx ] && [ -f assets/browser/passwords.json ]; then
+    install -m 644 assets/browser/passwords.crx assets/browser/passwords.json "$L/assets/browser/"
+elif [ "${REQUIRE_SIGNED_CODE:-0}" = 1 ]; then
+    echo "missing assets/browser/passwords.crx: the extension isn't signed, or changed after it was (tools/release/sign-extension.sh, then npm run build)" >&2; exit 1
+fi
+# and what tells each browser which program answers it, for that extension alone (A6 there)
+if [ -x "$L/bin/lord-pwproxy" ]; then
+    install -D -m 644 packaging/browser/chromium.json "$PKG/etc/chromium/native-messaging-hosts/org.lordos.passwords.json"
+    install -D -m 644 packaging/browser/chromium.json "$PKG/etc/opt/chrome/native-messaging-hosts/org.lordos.passwords.json"
+    install -D -m 644 packaging/browser/mozilla.json "$PKG/usr/lib/mozilla/native-messaging-hosts/org.lordos.passwords.json"
+fi
 # verified system code (docs/SIGNING.md): the manifest of every bundle above and, for a release, its
 # signature made on the maintainer's machine (tools/release/sign-code.sh). lord-server checks the
 # staged tree exactly as a session will; a release build (RELEASE=1) needs the signature.
@@ -783,7 +802,7 @@ Version: $VERSION
 Architecture: ${DEB_ARCH:-$(dpkg --print-architecture)}
 Maintainer: LordOS <lord.basex@gmail.com>
 Installed-Size: $SIZE
-Depends: libc6 (>= 2.38), libwayland-server0 (>= 1.22), libwayland-client0 (>= 1.22), libxkbcommon0 (>= 1.5), libcrypt1, libssl3t64 | libssl3, ca-certificates, passwd, procps, xkb-data, libfreerdp3-3, libfreerdp-client3-3, libwinpr3-3, fuse3, openssh-client, openssl, polkitd, pkexec$OPENDEPS$ZRAMDEPS$HWDATADEPS$RCLONEDEPS$GPUDEPS$DOCDEPS$OCRDEPS$TTSDEPS$MEDIADEPS$CASTDEPS$RTCDEPS
+Depends: libc6 (>= 2.38), libwayland-server0 (>= 1.22), libwayland-client0 (>= 1.22), libxkbcommon0 (>= 1.5), libcrypt1, libssl3t64 | libssl3, ca-certificates, passwd, procps, xkb-data, libfreerdp3-3, libfreerdp-client3-3, libwinpr3-3, fuse3, openssh-client, openssl, polkitd, pkexec, publicsuffix$OPENDEPS$ZRAMDEPS$HWDATADEPS$RCLONEDEPS$GPUDEPS$DOCDEPS$OCRDEPS$TTSDEPS$MEDIADEPS$CASTDEPS$RTCDEPS
 Breaks: lordos-web (<< $VERSION), lordos-themes (<< $VERSION), lordos-machines (<< $VERSION), lordos-databases (<< $VERSION)
 Recommends: lordos-themes, lordos-machines, lordos-databases, qemu-guest-agent, pipewire-pulse, pipewire-alsa, wireplumber, alsa-ucm-conf, logrotate, wpasupplicant, openvpn, fonts-noto-core, fonts-noto-cjk, fonts-noto-color-emoji, fonts-dejavu-core, locales, tzdata, sudo, cups, cups-client, avahi-daemon, libnss-mdns, mesa-va-drivers, bluez, libspa-0.2-bluetooth, power-profiles-daemon, systemd-timesyncd, shared-mime-info, gsettings-desktop-schemas, xwayland, pci.ids, usb.ids, curl, wget, rsync, screen, htop, vim, mc, tcpdump, bind9-dnsutils, net-tools, fdisk, rfkill, jq, whiptail, zstd$OCRRECS$MICROCODERECS$FIRMWARERECS$TOOLKITRECS$DISKRECS
 Section: x11
@@ -916,6 +935,13 @@ set -e
 if [ "$1" = remove ] || [ "$1" = purge ]; then rm -f /etc/apt/sources.list.d/lordos.sources; fi
 # the browsers' video settings written by Settings (video-optimize, docs/VIDEO.md)
 if [ "$1" = remove ] || [ "$1" = purge ]; then rm -f /etc/chromium/policies/managed/lordos-video.json /etc/firefox-esr/lordos-video.js /etc/chromium/policies/recommended/lordos-session.json /etc/firefox-esr/lordos-session.js; fi
+# LordOS's extension in Google Chrome and Firefox (browser-ext, webpw/wpext.c): only a link of ours; never on an upgrade
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+    for l in "/usr/share/google-chrome/extensions/jdkpbifmlakdgfakopchnlcdolcaldka.json passwords.json" \
+             "/usr/share/mozilla/extensions/{ec8030f7-c20a-464f-9b0e-13a3a9e97384}/passwords@lordos.org passwords"; do
+        if [ "$(readlink "${l%% *}" 2>/dev/null)" = "/usr/lib/lordos/assets/browser/${l##* }" ]; then rm -f "${l%% *}"; fi
+    done
+fi
 if [ "$1" = purge ]; then rm -rf /var/lib/lordos/migrations /var/log/lordos; fi
 # folder sharing's list and its passwords; the shared folders are never here (its mounts are under /run and are off)
 if [ "$1" = purge ]; then rm -rf /etc/lordos/fileshare /var/lib/lordos-fileshare; fi

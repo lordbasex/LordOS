@@ -512,6 +512,7 @@ EOF
     if have node; then run "pwext-match-test (assets/browser/passwords/match.js: which login belongs to which page)" node tests/pwext_match_test.mjs; fi
     if have node; then run "pwext-detect-test (assets/browser/passwords/detect.js over fixture pages; permissions, forbidden calls, texts)" node tests/pwext_detect_test.mjs; fi
     if have node; then run "pwext-own-test (assets/browser/passwords/own.js: the one setting of the browser, asked for and given back)" node tests/pwext_own_test.mjs; fi
+    if have node; then run "passwords-extension-test (tools/passwords-extension.mjs: signed once, checked at each build; the id; what the package removes)" node tests/passwords_ext_test.mjs; fi
     if have node; then run "pwext-background-test (assets/browser/passwords/background.js against a stand-in for LordOS)" node tests/pwext_background_test.mjs; fi
     if have node; then run "pwext-approval-test (an approval covers only what was on the screen, over random events)" node tests/pwext_approval_test.mjs; fi
     if have node; then run "diskplaces-test (sdk/diskplaces.js, #122)" node tests/diskplaces_test.mjs; fi

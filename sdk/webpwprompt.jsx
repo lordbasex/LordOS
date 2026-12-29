@@ -127,9 +127,9 @@ function CatPick({ cats, value, onValue, open, onOpen }) {
     return false;
   };
   const cur = cats[at];
-  return h(View, { style: { gap: 6 } }, h(Note, null, t('passwords.web.save.category')),
+  return h(View, { style: { gap: 6 } }, h(Note, null, t('passwords.edit.category')),
     h(View, { style: { borderRadius: 10, backgroundColor: th.control, overflow: 'hidden' } },
-      h(View, { onClick: () => onOpen(!open), handsDeny: 'never', focusable: true, focusOnPress: true, onKeyDown: keys, onBlur: () => onOpen(false), accessibilityRole: 'button', accessibilityLabel: `${t('passwords.web.save.category')}: ${cur.name}`, accessibilityState: { expanded: open },
+      h(View, { onClick: () => onOpen(!open), handsDeny: 'never', focusable: true, focusOnPress: true, onKeyDown: keys, onBlur: () => onOpen(false), accessibilityRole: 'button', accessibilityLabel: `${t('passwords.edit.category')}: ${cur.name}`, accessibilityState: { expanded: open },
         style: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 40, paddingHorizontal: 10 } },
       h(Tile, { kind: iconKind(cur.icon), color: cur.color, size: 22 }), h(CatName, { c: cur, bold: true }), h(Text, { style: { fontSize: 10, color: th.textDim } }, open ? '▲' : '▼')),
       open ? h(ScrollView, { scrollRef: scroll, focusable: false, gutter: true, style: { height: high, borderTopWidth: 1, borderTopColor: th.separator } }, h(View, { accessibilityRole: 'radiogroup' }, cats.map((c, i) => h(View, { key: c.id, onClick: () => pick(i), onMouseEnter: () => setLit(i), handsDeny: 'never', accessibilityRole: 'radio', accessibilityState: { checked: i === at },
@@ -150,7 +150,7 @@ function Login({ l, on, go, onClick, cat }) {
   h(View, { style: { flex: 1, minWidth: 0, gap: 1 } },
     h(Text, { style: { fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, l.user || t('passwords.web.noUser')),
     h(Text, { style: { fontSize: 12, color: th.textDim, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, l.other && !l.title.includes(l.host) ? `${l.title} · ${l.host}` : l.title)),
-  cat ? h(View, { accessibilityLabel: `${t('passwords.web.save.category')}: ${cat.name}`, style: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: 150 } }, h(Tile, { kind: iconKind(cat.icon), color: cat.color, size: 16 }),
+  cat ? h(View, { accessibilityLabel: `${t('passwords.edit.category')}: ${cat.name}`, style: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: 150 } }, h(Tile, { kind: iconKind(cat.icon), color: cat.color, size: 16 }),
     h(Text, { style: { flexShrink: 1, fontSize: 12, color: th.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, cat.name)) : null,
   go ? h(Text, { style: { fontSize: 16, color: th.textDim } }, direction() === 'rtl' ? '‹' : '›') : null);
 }

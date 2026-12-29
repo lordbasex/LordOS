@@ -1,0 +1,7 @@
+{
+  "name": "org.lordos.passwords",
+  "description": "LordOS Passwords",
+  "path": "/usr/lib/lordos/bin/lord-pwproxy",
+  "type": "stdio",
+  "allowed_extensions": ["passwords@lordos.org"]
+}

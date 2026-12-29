@@ -6,7 +6,6 @@
 // siteOf(host) → the registrable domain ("example.co.uk"), or '' for a public suffix, an address or an unknown name.
 // In the browser it is chrome.publicSuffix; in the tests, a small fixed list.
 
-const LOOPBACK = /^(localhost|.+\.localhost|127(\.\d{1,3}){3}|\[::1\])$/;
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 
 // The parts of a web origin, or null. Only http and https; never an opaque origin ("null": a sandboxed frame, a
@@ -36,7 +35,6 @@ export function parseSaved(text) {
 }
 
 export const isAddress = (host) => IPV4.test(host) || host.startsWith('[');
-export const isLoopback = (host) => LOOPBACK.test(host);
 
 // How a saved address stands to the page:
 //   'exact'     the same host, port and scheme (or saved for http and the page is that same host on https)

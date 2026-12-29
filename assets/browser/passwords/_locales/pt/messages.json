@@ -23,12 +23,6 @@
   "unlocking": {
     "message": "Abra o cofre na janela Senhas do LordOS. Esta página nunca vê sua senha nem sua chave de segurança."
   },
-  "insecure": {
-    "message": "Salva apenas para https"
-  },
-  "plainPage": {
-    "message": "Esta página não é criptografada: qualquer um na rede pode ler o que você envia. O LordOS não a preenche."
-  },
   "foreign": {
     "message": "Este formulário é de $1, dentro da página de outro site. Para preenchê-lo, use o botão do LordOS na barra do navegador."
   },
@@ -75,7 +69,7 @@
     "message": "Agora não"
   },
   "noPage": {
-    "message": "Esta página não pode ser preenchida."
+    "message": "O LordOS só completa páginas https, e esta não é, ou é uma página do navegador."
   },
   "noForm": {
     "message": "Não há um formulário de login visível nesta página."
@@ -87,7 +81,7 @@
     "message": "Você ainda não tem um cofre. Abra Senhas para criá-lo."
   },
   "errOff": {
-    "message": "O LordOS desligou este navegador porque você disse não três vezes seguidas. Você pode ligá-lo de novo em Senhas."
+    "message": "Este navegador está desligado em Senhas do LordOS: foi removido lá, ou você disse não três vezes seguidas. Você pode ligá-lo em Navegadores e sites."
   },
   "errDenied": {
     "message": "O LordOS não permitiu para esta página."

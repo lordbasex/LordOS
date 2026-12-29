@@ -30,8 +30,8 @@ eq('no secret in a list', /demo-|123456/.test(JSON.stringify(await menu())), fal
 eq('nothing for a look-alike', ids(await menu(page('https://www.examp1e.com'))), []);
 let asked = b.asked.length;
 m = await menu(page('http://www.example.com'));
-eq('without https LordOS isn\'t even asked', [m.plain, m.logins, m.sheet, b.asked.length - asked], [true, undefined, undefined, 0]);
-eq('but this computer\'s own', (await menu(page('http://localhost:3000'))).logins, []);
+eq('without https nobody is asked anything', [m, b.asked.length - asked], [{ error: 'denied' }, 0]);
+eq('nor for this computer\'s own, or a router\'s', [await menu(page('http://localhost:3000')), await menu(page('http://127.0.0.1')), await menu(page('http://192.168.1.1')), b.asked.length - asked], [{ error: 'denied' }, { error: 'denied' }, { error: 'denied' }, 0]);
 eq('a port is part of the name shown', (await menu(page('https://www.example.com:8443'))).host, 'www.example.com:8443');
 
 // filling from the page
@@ -140,7 +140,7 @@ lord().person.pick = idOf('e3');
 eq('another account', [await popup.press(s.list[0].rows.at(-1).button), got[0].user], [{ done: true }, 'ana']);
 b.frames = [b.frame(0, page('http://www.example.com'))];
 s = await popup.open();
-eq('a page without https: said, and nothing to press', [s.list[0].note, s.list[0].rows], [['plainPage'], []]);
+eq('a page without https: nothing of it is known, and nothing to press', [s.list.length, s.list[0].empty, s.list[0].rows], [1, ['noPage'], []]);
 popup.close();
 b.frames = [b.frame(0, page())];
 s = await popup.open();
@@ -204,7 +204,7 @@ lord().person.save = null;
 o = await offer();
 eq('said no there: not asked again', [await call({ t: 'keep', id: o.id }, page()), await offer(), lord().logins[0].password], [{ error: 'cancelled' }, undefined, 'demo-Changed-1']);
 await type('pw-plain', 'pw-plain-1', page('http://www.example.com'));
-eq('nothing from a page without https', await offer(page('http://www.example.com')), undefined);
+eq('nothing from a page without https', await offer(page()), undefined);
 reset();
 
 await type('x', 'y', page(WWW, { tab: { id: 1, incognito: true } }));

@@ -42,6 +42,7 @@ for (const f of files) {
 const man = JSON.parse(fs.readFileSync(new URL('manifest.json', EXT), 'utf8'));
 eq('permissions', man.permissions, ['nativeMessaging', 'publicSuffix']);
 eq('nothing a page can load, no other program or page to talk to, no broad powers', ['web_accessible_resources', 'externally_connectable', 'host_permissions', 'optional_permissions', 'optional_host_permissions'].filter((k) => k in man), []);
+eq('in https pages only, and no other way to a page', [man.content_scripts.map((c) => c.matches), [...man.permissions, ...man.optional_permissions].sort(), man.host_permissions, man.optional_host_permissions, man.web_accessible_resources], [[['https://*/*']], ['nativeMessaging', 'privacy', 'publicSuffix'], undefined, undefined, undefined]);
 eq('content security policy', /^default-src 'none'; script-src 'self';/.test(man.content_security_policy.extension_pages) && !/connect-src|https?:/.test(man.content_security_policy.extension_pages), true);
 
 const LANGS = fs.readdirSync(new URL('_locales/', EXT));
