@@ -38,7 +38,7 @@ function KeyedPlace({ job, c, st, vols, home, onSheet }) {
       <LockGlyph size={18} open={K.isOpen(s)} color={th.mode === 'dark' ? '#d3b8f8' : '#8a5cc7'} />
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
         <Label weight={600} one>{destName(c.path, vols, home)}</Label>
-        <Label dim size={12}>{tr('backup.keys.line', { how: s ? modeLine(s.mode) : '' })}</Label>
+        <Label dim size={12}>{s ? tr('backup.keys.line', { how: modeLine(s.mode) }) : tr('backup.checking')}</Label>
       </View>
       <Button final={false} label={tr('backup.keys.change')} disabled={!s} onClick={() => onSheet({ kind: 'keys', set: s.id, job: job.id, dest: c.id })} />
     </Row>

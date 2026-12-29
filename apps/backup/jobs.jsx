@@ -99,7 +99,7 @@ function DestCard({ job, c, st, vols, home, onSheet, act }) {
       {d ? <Field name={tr('backup.card.last')}>{d.lastOk ? cap(when(d.lastOk)) + (last?.ok && last.when === d.lastOk ? ` · ${tr('backup.card.new', { size: formatBytes(last.bytes) })}` : '') : tr('backup.card.noneYet')}</Field> : null}
       {d?.next > nowSec() && c.interval !== 'manual' && !going && !st.off ? <Field name={tr('backup.card.next')}>{cap(when(d.next))}</Field> : null}
       {d?.count > 0 ? <Field name={tr('backup.card.versions')}>{d.oldest ? tr('backup.card.since', { count: formatNumber(d.count, 0), when: formatDate(new Date(d.oldest * 1000), 'short') }) : formatNumber(d.count, 0)}</Field> : null}
-      <Field name={tr('backup.card.encrypted')}>{keyed ? tr('backup.keys.card.yes', { how: set ? modeLine(set.mode) : '' }) : enc && !plain ? tr(needsSetup(c, d) ? 'backup.card.encSetup' : 'backup.card.encYes') : d?.checking ? tr('backup.checking') : tr('backup.card.encNo')}</Field>
+      <Field name={tr('backup.card.encrypted')}>{keyed ? (set ? tr('backup.keys.card.yes', { how: modeLine(set.mode) }) : tr('backup.checking')) : enc && !plain ? tr(needsSetup(c, d) ? 'backup.card.encSetup' : 'backup.card.encYes') : d?.checking ? tr('backup.checking') : tr('backup.card.encNo')}</Field>
       {notes.map((n, i) => <Note key={i} tone={n.tone} title={n.title} action={n.action}>{n.text}</Note>)}
       {!first && !c.pending && (c.folder || foundAt(st, c.id).length) ? <Row><LinkButton label={tr('backup.found.other')} onClick={see} /></Row> : null}
       <View style={{ flex: 1 }} />
