@@ -15,7 +15,7 @@
     "message": "Naghahanap sa Mga Password…"
   },
   "locked": {
-    "message": "Naka-lock ang Mga Password."
+    "message": "Naka-lock ang vault na pinagli-link-an ng browser na ito."
   },
   "unlock": {
     "message": "I-unlock…"

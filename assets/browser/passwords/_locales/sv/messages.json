@@ -15,7 +15,7 @@
     "message": "Söker i Lösenord…"
   },
   "locked": {
-    "message": "Lösenord är låst."
+    "message": "Valvet som den här webbläsaren är länkad till är låst."
   },
   "unlock": {
     "message": "Lås upp…"

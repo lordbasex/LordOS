@@ -115,7 +115,7 @@ SRC += src/install/winprobe.c
 # GRUB's firmware package on installed systems (0.8.10: src/pkg/grubmeta.c; the installer and the engine's upgrade)
 SRC += src/pkg/grubmeta.c
 # the browser connector of Passwords (mk/webpw.mk, docs/PASSWORDS-BROWSER.md)
-SRC += src/webpw/webpw.c src/webpw/wpwire.c src/webpw/wpgate.c src/webpw/wppeer.c src/ui/js_webpw.c
+SRC += src/webpw/webpw.c src/webpw/wpwire.c src/webpw/wpgate.c src/webpw/wpmany.c src/webpw/wppeer.c src/ui/js_webpw.c
 # LordOS's marked copy of GRUB on a shared EFI partition's removable path (src/pkg/efifallback.h, 2026-12-21)
 SRC += src/pkg/efifallback.c
 # Shell extras (src/wl/wlshell.h): xdg-toplevel-drag, xdg-toplevel-tag, xdg-system-bell, xdg-session-management,

@@ -11,8 +11,8 @@
 
 const VwAlloc vw_malloc = { malloc, realloc, free };
 
-int vw_send(int sock, uint32_t kind, uint32_t id, const char *json, size_t len, const int *fds, int nfds) {
-    if (len > VW_MAX || nfds > VW_MAX_FDS || nfds < 0) { errno = EMSGSIZE; return -1; }
+static int send_it(int sock, uint32_t kind, uint32_t id, const char *json, size_t len, const int *fds, int nfds, int now) {
+    if (len > (now ? VW_CHUNK : VW_MAX) || nfds > VW_MAX_FDS || nfds < 0) { errno = EMSGSIZE; return -1; }
     size_t off = 0;
     int first = 1;
     do {
@@ -32,8 +32,8 @@ int vw_send(int sock, uint32_t kind, uint32_t id, const char *json, size_t len, 
             memcpy(CMSG_DATA(c), fds, sizeof(int) * (size_t)nfds);
         }
         ssize_t r;
-        do r = sendmsg(sock, &mh, MSG_NOSIGNAL); while (r < 0 && errno == EINTR);
-        if (r < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+        do r = sendmsg(sock, &mh, MSG_NOSIGNAL | (now ? MSG_DONTWAIT : 0)); while (r < 0 && errno == EINTR);
+        if (!now && r < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
             /* socket full: wait a bit (the other side reads in its thread or loop) */
             struct timespec ts = { 0, 2000000 };
             nanosleep(&ts, NULL);
@@ -46,6 +46,8 @@ int vw_send(int sock, uint32_t kind, uint32_t id, const char *json, size_t len, 
     } while (off < len);
     return 0;
 }
+int vw_send(int sock, uint32_t kind, uint32_t id, const char *json, size_t len, const int *fds, int nfds) { return send_it(sock, kind, id, json, len, fds, nfds, 0); }
+int vw_send_now(int sock, uint32_t kind, uint32_t id, const char *json, size_t len, const int *fds, int nfds) { return send_it(sock, kind, id, json, len, fds, nfds, 1); }
 
 void vw_msg_free(VMsg *m, const VwAlloc *a) {
     if (m->json) { explicit_bzero(m->json, m->len); a->free(m->json); }

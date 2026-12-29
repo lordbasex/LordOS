@@ -17,6 +17,13 @@ export function extraOf(host, own) {
 export function loginRows(q) {
   const list = Array.isArray(q?.logins) ? q.logins : [];
   return list.filter((l) => l && typeof l.id === 'string' && (q.what !== 'code' || l.code === true))
-    .map((l) => ({ id: l.id, rev: l.rev || '', title: oneLine(l.title), user: oneLine(l.user), host: oneLine(l.host), other: l.kind !== 'exact' }))
+    .map((l) => ({ id: l.id, rev: l.rev || '', title: oneLine(l.title), user: oneLine(l.user), host: oneLine(l.host), other: l.kind !== 'exact', vault: Number.isInteger(l.vault) ? l.vault : 0, each: l.each === true }))
     .sort((a, b) => Number(a.other) - Number(b.other));
+}
+
+// The vaults of a question, as lord-server's list names them: only when Passwords has more than one. first: what the first one is called
+// when it has no name. Two of the same name say their file too
+export function vaultFaces(q, first) {
+  const list = (Array.isArray(q?.vaults) ? q.vaults : []).filter((v) => v && Number.isInteger(v.no)).map((v) => ({ no: v.no, name: oneLine(v.title, 60) || first, where: oneLine(v.where, 80), color: /^#[0-9a-f]{6}$/i.test(v.color) ? v.color : '' }));
+  return list.map((v) => ({ no: v.no, color: v.color, name: v.where && list.some((o) => o.no !== v.no && o.name.toLowerCase() === v.name.toLowerCase()) ? `${v.name} · ${v.where}` : v.name }));
 }

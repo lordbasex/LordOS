@@ -248,8 +248,8 @@ was opened; list what there is; learn that a site is there; guess passwords (`ch
 ### What it may ask
 
 The closed list, version 2. One message, one answer; an unknown word, a missing part or one too many is an error. Every message may
-carry `vault` (the vault it is for; today only `main`), and all but `hello`, `unlock`, `pair`, `code` and `open` need the
-browser's `key`. Every vault has its own browsers, its own allowed sites and its own lock.
+carry `vault` (always `main`: the browser has nothing to choose), and all but `hello`, `unlock`, `pair`, `code` and `open` need the
+browser's `key`.
 
 | Ask | Carries | Gets back |
 |---|---|---|
@@ -289,13 +289,59 @@ An entry may have several addresses and fields of its own, as KeePass files have
 `docs/PASSWORDS-KDBX.md`'s matter, not this one's: here an entry is a user name, a password, perhaps a 2FA code, and a
 list of addresses, and "Always Here" adds one to it.
 
-### Which vault
+### Several vaults
 
-Several vaults were approved on 2026-12-28 (`PASSWORDS-VAULTS.md`, being built apart). What is here works with the principal one,
-and is made for the rest: `vault` is in the messages, and linked browsers, allowed sites and the lock are of a vault, each for
-itself. As decided there, **the person ticks which vaults a browser may use, only the principal at first**; a browser gets what
-fits only from the ones that are open; saving asks in which. Their names are written by LordOS in its own question. The browser is
-never told which there are: that is why it shows no list of vaults.
+With one vault nothing here is seen. With more (`PASSWORDS-VAULTS.md`):
+
+- **A browser is linked through the first vault,** the one that is always there, and only that vault knows its key. LordOS's card with
+  the six digits says so, and so does the page in Passwords.
+- **The person ticks which vaults it may use,** in that page; only the first at first. The tick is
+  kept in the first vault's sealed file and in that vault's own, and both have to have it: another vault's word alone isn't one, because its
+  file may have been made to do harm. So it is made and undone with that vault open. The first can be unticked too: the browser stays linked through it and
+  gets nothing of it.
+- **LordOS looks at the first vault before every question.** Locked, turned off or not linked: that is the answer, whatever the others say.
+  So removing a browser there counts at once for all, and three refusals turn it off for all. The price is that **a browser works only
+  while the first vault is open.** LordOS's card says which one to open; the extension says "The vault this browser is linked to is locked".
+- **Of the others, only the ones that are open are asked,** and only the ones ticked get to know the page's address or what was typed.
+  LordOS never opens one to ask it. One that doesn't answer in two and a half seconds is left out.
+- **The browser isn't told about vaults:** not how many, not their names, not which one a login is in, not that one is locked. A login of a
+  locked vault is, to the browser, one that was never allowed. The number each login has is made up by LordOS, and isn't the item's own.
+- **LordOS's questions say the vault of each login,** and where to save a new one. The names come from LordOS's list, never from a vault's
+  answer, and two of the same name show their file.
+
+| Ask | Which vaults |
+|---|---|
+| `hello`, `unlock`, `pair`, `code` | The first, alone |
+| `site`, `logins`, `check` | The ticked and open ones; the answers are made into one |
+| `pick` | The ticked and open ones, in one question. The yes goes to the vault of the login that was chosen |
+| `fill`, `copy` | The login's, alone, if the person said yes to it since that vault was last opened |
+| `save` | The ticked and open ones say if it is there. It is changed where it is, or saved as new in the one that the person chooses |
+| `never` | All the ticked and open ones, so that taking it back takes it back in all |
+| `lock` | The first, and the ticked ones that are open. A vault the browser may not use stays open |
+
+"Ask on every fill", the sites allowed, what was given and the auto-lock are of each vault, each for itself.
+
+**When the first vault changes place.** The link belongs to the vault, not to its file's path:
+
+| What happens to the first vault | The link |
+|---|---|
+| Moved from Passwords, or another name in the list | Stays |
+| Its file is renamed, moved or deleted by another program, or its disk isn't there | Nothing works meanwhile, and Passwords says that the file isn't there. If it comes back, so does the link |
+| A new password, in a `.kdbx` | Ends |
+| Another file as the first vault (*Open Another…*, which is there only with one vault), or a new one | Ends |
+| Taken off the list | It can't be. Another vault can: its ticks go with it, and the link stays |
+
+Where it ends, the extension asks to be linked again and says how (its button, then the six digits), and "Browsers and sites" is empty and
+says the same. **Nothing says beforehand that a new password ends it.**
+
+**What another vault's `lord-vault` could do** if a file made to do harm took it over (`PASSWORDS-VAULTS.md` 11, V2). Its answers are taken
+only by the question they were asked, from the process it was asked of, once, while that vault is open as it was, up to 256 KB. They are read
+whole and written again: a hundred logins at most, each member within its bounds. So it can lie about its own logins: show made-up ones in LordOS's question, with that vault's name beside them, and give the
+browser a wrong password for one that the person picked there. It learns the addresses of the pages where the person asks for a login, and what
+is typed in the ones where the browser asks to save it, as any vault that is ticked. **Not ticked, it learns nothing,** whatever it says of itself. It can say that an account is already kept, or that a site is "never here", and then
+saving it isn't offered. It can't: say that something was allowed when the person
+didn't, show a login as another vault's, get the browser's key, answer for another vault, reach the browser's question for longer than
+two and a half seconds, or speak to anything else of LordOS.
 
 ## Matching
 
@@ -711,7 +757,8 @@ computer. We declare `authenticationInfo` and `browsingActivity` rather than arg
 | `server/src/webpw/wppeer.c` | Who is at the other end of the socket |
 | `server/src/webpw/wpwire.c` | The closed list: reads a question, refuses anything else |
 | `server/src/webpw/wpgate.c` | The limits and the six digits |
-| `server/src/webpw/webpw.c` | The socket, the questions on the screen and their answers |
+| `server/src/webpw/webpw.c` | The socket, which vaults are asked, the questions on the screen and their answers |
+| `server/src/webpw/wpmany.c` | The answers of several vaults made into one, and the numbers of the logins |
 | `server/src/vault/webmatch.c` | [Matching](#matching), and the public suffix list when it is installed |
 | `server/src/vault/webfill.c` | `lord-vault`'s verbs: linked browsers, what was allowed since it was opened, one login |
 | `sdk/webpwprompt.jsx`, `sdk/webpwmodel.js` | LordOS's questions |
@@ -799,6 +846,12 @@ something just before.
 elsewhere, clicks and keys without a pause): Chromium 64 of 64, Firefox ESR 54 of 54 (fewer because in Firefox a click in the page
 fills nothing, so what covers the menu has nothing to win). Not run in Chrome, which doesn't let a test load an extension.
 
+**Several vaults** (`webpw-vaults-e2e`, with real `lord-vault`s and made-up `.kdbx` files): what is asked of which, each yes and each lock for
+itself, a vault that doesn't answer, one taken off the list, the first one moved. And the same with **a second vault that does harm**
+(`webpw_evil.c` in its process's place): an answer to a question that wasn't asked, with another question's number, a second one, one that
+comes late, one after it was locked or taken off the list, one too long, nine hundred logins, events that aren't its own, and one that
+says everything was allowed. The suite fails if any of three of those checks is taken out.
+
 **Without a machine:** what a browser may write, the limits and who is calling, 14,750 checks with random messages (ASan, UBSan);
 the matching, 508,032 pairs compared with the extension's own rules in JavaScript; the whole path with a real `lord-vault`, 164
 checks with an `.lvault` and 167 with a `.kdbx`; ten impostors at the socket; the extension's own, 3,016 on detection and texts,
@@ -828,4 +881,5 @@ suites pass as before.
 5. **The `privacy` permission (A13),** so that the browser's own manager doesn't offer to save the same login.
 6. **The limits:** three refusals, ten questions in ten minutes, two minutes for the digits. They are numbers of ours, not measured
    with people.
-7. **Several vaults:** the messages are ready; the choice of which a browser may use comes with them.
+7. **Several vaults:** another vault's `lord-vault` answers `lord-server` for the first time, which is more than V2 says. The text is in the
+   hand-over, and nothing of it goes in before his yes.

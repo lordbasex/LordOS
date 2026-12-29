@@ -15,7 +15,7 @@
     "message": "Szukanie w Hasłach…"
   },
   "locked": {
-    "message": "Hasła są zablokowane."
+    "message": "Sejf, z którym połączono tę przeglądarkę, jest zablokowany."
   },
   "unlock": {
     "message": "Odblokuj…"

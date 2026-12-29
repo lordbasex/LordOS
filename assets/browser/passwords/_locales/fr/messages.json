@@ -15,7 +15,7 @@
     "message": "Recherche dans Mots de passe…"
   },
   "locked": {
-    "message": "L’app Mots de passe est verrouillée."
+    "message": "Le coffre auquel ce navigateur est associé est verrouillé."
   },
   "unlock": {
     "message": "Déverrouiller…"

@@ -15,7 +15,7 @@
     "message": "Zoeken in Wachtwoorden…"
   },
   "locked": {
-    "message": "Wachtwoorden is vergrendeld."
+    "message": "De kluis waarmee deze browser is gekoppeld, is vergrendeld."
   },
   "unlock": {
     "message": "Ontgrendel…"

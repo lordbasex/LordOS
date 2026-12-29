@@ -15,7 +15,7 @@
     "message": "Ricerca in Password…"
   },
   "locked": {
-    "message": "L’app Password è bloccata."
+    "message": "La cassaforte a cui è collegato questo browser è bloccata."
   },
   "unlock": {
     "message": "Sblocca…"

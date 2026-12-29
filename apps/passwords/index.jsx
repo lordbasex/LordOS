@@ -128,7 +128,7 @@ function Sidebar({ sel, onSel, issues, onNewCat, onEditCat, onEditTag }) {
         ))}
         <View style={{ marginTop: 8 }}><SectionTitle>{t('passwords.side.system')}</SectionTitle></View>
         {first ? <SideRow icon="person" label={t('passwords.side.login')} count={st.login.entries.length} selected={sel === 'login'} onClick={() => { reloadLogin(); onSel('login'); }} /> : null}
-        {first ? <SideRow icon="globe" label={t('passwords.side.browsers')} selected={sel === 'browsers'} onClick={() => onSel('browsers')} /> : null}
+        <SideRow icon="globe" label={t('passwords.side.browsers')} selected={sel === 'browsers'} onClick={() => onSel('browsers')} />
         {first ? <SideRow icon="mail" label={t('passwords.side.mailkeys')} count={st.entries.filter((e) => e.cat === 'mailkeys' && !e.trash).length} selected={sel === 'cat:mailkeys'} onClick={() => onSel('cat:mailkeys')} /> : null}
         <SideRow icon="trash" label={t('passwords.side.trash')} count={st.entries.filter((e) => e.trash).length} selected={sel === 'trash'} onClick={() => onSel('trash')} />
       </View>

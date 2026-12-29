@@ -129,7 +129,20 @@ static void grab(const char *j, const char *key, char *out, size_t cap) {
     if (p) { p += strlen(k); snprintf(out, cap, "%.*s", (int)strcspn(p, "\""), p); }
 }
 static int wait_sheet(void) { for (double t = now(); now() - t < 20 && !webpw_sheet()[0];) turn(); return webpw_sheet()[0] != 0; }
-static int answer(const char *what, const char *id, const char *rev, int always) { run(0.55); return webpw_answer(sheet_n(), what, id, rev, always); }
+static int answer(const char *what, const char *id, const char *rev, int always) { run(0.55); return webpw_answer(sheet_n(), what, id, rev, always, 0); }
+/* the number the browser and the question have for the row with that user, in j */
+static const char *tok(const char *j, const char *user) {
+    static char t[4][40];
+    static int i;
+    char k[200];
+    i = (i + 1) % 4;
+    t[i][0] = 0;
+    snprintf(k, sizeof k, "\"user\":\"%s\"", user);
+    const char *u = strstr(j, k), *p = u;
+    while (p && p > j && strncmp(p, "{\"id\":\"", 7)) p--;
+    if (p && p > j) snprintf(t[i], sizeof t[i], "%.32s", p + 7);
+    return t[i];
+}
 
 /* ---- the person, in Passwords ---- */
 static int app = -1;
@@ -189,6 +202,7 @@ static int pair(char key[70]) {
 #define KO "\"v\":2,\"key\":\"%s\",\"origin\":\"" SITE "\""
 #define SECRET "canario-uno"
 
+#ifndef WEBPW_LIB                           /* (tests/webpw_vaults_e2e.c has a main of its own) */
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     int kdbx = argc > 1 && !strcmp(argv[1], "kdbx");
@@ -261,12 +275,17 @@ int main(int argc, char **argv) {
     OK("nor copied", is("\"error\":\"ask\"") && !clip[0]);
     int s = ask("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", key);
     OK("LordOS's question", wait_sheet() && sheet_is("\"kind\":\"pick\"") && sheet_is("ana@example.com") && sheet_is("ana.trabajo@example.com") && sheet_is("\"origin\":\"" SITE "\"") && sheet_is("\"browser\":\"Firefox\""));
+    char own1[40], own2[40];                /* the items' own numbers, that only Passwords has */
+    OK("their own numbers aren't given", !sheet_is(id1) && !sheet_is(id2));
+    memcpy(own1, id1, 40); memcpy(own2, id2, 40);
+    snprintf(id1, sizeof id1, "%s", tok(webpw_sheet(), "ana@example.com"));
+    snprintf(id2, sizeof id2, "%s", tok(webpw_sheet(), "ana.trabajo@example.com"));
     OK("not another site's login, nor a password", !sheet_is("Banco") && !sheet_is("canario"));
-    OK("a press this soon doesn't count", webpw_answer(sheet_n(), "pick", id1, "", 0) == -1);
+    OK("a press this soon doesn't count", webpw_answer(sheet_n(), "pick", id1, "", 0, 0) == -1);
     is_agent = 1;
     OK("nor an agent's", answer("pick", id1, "", 0) == -1 && answer("cancel", "", "", 0) == -1);
     is_agent = 0;
-    OK("nor one for another question", webpw_answer(sheet_n() + 1, "pick", id1, "", 0) == -1 && webpw_answer(sheet_n(), "pick", "x", "", 0) == -1 && webpw_answer(sheet_n(), "save", "", "", 0) == -1);
+    OK("nor one for another question", webpw_answer(sheet_n() + 1, "pick", id1, "", 0, 0) == -1 && webpw_answer(sheet_n(), "pick", "x", "", 0, 0) == -1 && webpw_answer(sheet_n(), "save", "", "", 0, 0) == -1);
     SAY("{" KO ",\"op\":\"pick\",\"what\":\"login\"}", k2);
     OK("one question at a time", is("\"error\":\"busy\""));
     OK("yes", !answer("pick", id1, "", 0) && !webpw_sheet()[0]);
@@ -364,10 +383,10 @@ int main(int argc, char **argv) {
     s = ask(CRED("save", "ana@example.com", "canario-cinco"));
     wait_sheet();
     grab(webpw_sheet(), "rev", rev, sizeof rev);
-    own("{\"op\":\"get\",\"id\":\"%s\"}", id1);
+    own("{\"op\":\"get\",\"id\":\"%s\"}", own1);
     s = s;
     /* it changes meanwhile, in Passwords: the browser's old copy doesn't step on it */
-    own("{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"Tienda de ejemplo\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana@example.com\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"canario-a-mano\"},{\"k\":\"url\",\"t\":\"url\",\"v\":\"" SITE "\"}]}}", id1);
+    own("{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"Tienda de ejemplo\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana@example.com\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"canario-a-mano\"},{\"k\":\"url\",\"t\":\"url\",\"v\":\"" SITE "\"}]}}", own1);
     OK("changed meanwhile: not stepped on", fine(L) && !answer("save", id1, rev, 0) && (hear(s, 30), is("\"error\":\"mismatch\"")));
     s = ask(CRED("save", "ana@example.com", "canario-seis"));
     OK("never here", wait_sheet() && !answer("never", "", "", 0) && (hear(s, 20), is("cancelled")));
@@ -445,7 +464,7 @@ int main(int argc, char **argv) {
     SAY("{" SHOP ",\"op\":\"logins\"}", key);
     grab(A, "host", got, sizeof got);
     for (int i = 0; i < 2; i++) { SAY("{" SHOP ",\"op\":\"fill\",\"id\":\"%s\",\"user\":\"ana.trabajo@example.com\",\"host\":\"%s\",\"what\":\"login\"}", key, id2, got); OK("as often as needed", is("canario-dos")); }
-    own("{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"Tienda, trabajo\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana.trabajo@example.com\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"canario-dos\"},{\"k\":\"url\",\"t\":\"url\",\"v\":\"" SITE "\"}]}}", id2);
+    own("{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"Tienda, trabajo\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana.trabajo@example.com\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"canario-dos\"},{\"k\":\"url\",\"t\":\"url\",\"v\":\"" SITE "\"}]}}", own2);
     SNO("until that address is taken off it in Passwords");
     skew += 700;
 
@@ -546,7 +565,7 @@ int main(int argc, char **argv) {
 
     /* what only lord-server may ask isn't for the app's channel nor for JavaScript */
     static const char *const priv[] = { "web-pair", "web-logins", "web-offer", "web-allow", "web-fill", "web-copy", "web-lock", "web-check", "web-look", "web-save", "web-never", "web-refused", "web-make", "web-hello", "web-site" };
-    for (size_t i = 0; i < sizeof priv / sizeof *priv; i++) { own("{\"op\":\"%s\",\"key\":\"%s\",\"origin\":\"" SITE "\",\"id\":\"%s\",\"user\":\"ana@example.com\",\"host\":\"www.example.com\"}", priv[i], k2, id1); OK("not from an app", strstr(L, "\"error\":\"unknown-op\"")); }
+    for (size_t i = 0; i < sizeof priv / sizeof *priv; i++) { own("{\"op\":\"%s\",\"key\":\"%s\",\"origin\":\"" SITE "\",\"id\":\"%s\",\"user\":\"ana@example.com\",\"host\":\"www.example.com\"}", priv[i], k2, own1); OK("not from an app", strstr(L, "\"error\":\"unknown-op\"")); }
 
     /* a hostile peer */
     who = NULL;
@@ -603,3 +622,4 @@ int main(int argc, char **argv) {
     printf("webpw-e2e (%s): %d checks, %d failed\n", kdbx ? ".kdbx" : ".lvault", n, bad);
     return bad != 0;
 }
+#endif

@@ -15,7 +15,7 @@
     "message": "Etsitään Salasanoista…"
   },
   "locked": {
-    "message": "Salasanat on lukittu."
+    "message": "Holvi, johon tämä selain on linkitetty, on lukittu."
   },
   "unlock": {
     "message": "Avaa lukitus…"

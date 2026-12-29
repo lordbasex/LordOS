@@ -148,6 +148,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     yours gets a warning.
   - **With an AI agent on the same computer,** nothing is given for three seconds after its last click or key, whoever pressed last. If
     you were waiting for a login, a card of LordOS's says why, and how to stop the agent.
+  - **With several vaults,** a browser is linked through the first one, and in Browsers and sites you tick which others it may use: only
+    the first until you do. LordOS's questions say the vault of each login and ask in which one to save a new one; the browser is never
+    told that there are vaults. It works while the first one is open, and only with the ones that are open. Locked, moved, renamed or
+    taken off the list: docs/PASSWORDS-BROWSER.md "Several vaults" says what happens to the link.
   - **A login you type and already have:** the browser isn't told, and LordOS's question says "You already have this account" and
     offers to update it.
   - **It fills, saves and updates passwords, suggests new ones, and writes 2FA codes.** "Copy Password" goes to LordOS's secret

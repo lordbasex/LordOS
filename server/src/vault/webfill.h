@@ -2,10 +2,13 @@
  * sites allowed since the vault was opened, and the login of one site.
  *
  * Every web-* verb but the last five is only for lord-server's own C code (own: VW_SREQ, webpw/), never for JavaScript nor
- * an app; all are about the main vault. key: the browser's, 64 hex digits, given once by web-pair; here only its hash is
+ * an app; all are about the vault of this process. The first vault (docs/PASSWORDS-VAULTS.md) is where browsers are linked: only it knows
+ * their keys, and lord-server asks it before any other, in every question. Another vault's process gets b, the browser's number there,
+ * where the first one gets key, and knows only the browsers that the person ticked for it (web-link). key: the browser's, 64 hex digits, given once by web-pair; here only its hash is
  * kept. origin: as the browser writes it (webmatch.h).
  *
- *   web-hello   [key]                          state: ready, locked, none, off, pair
+ *   web-hello   [key]                          state: ready, locked, none, off, pair; b: its number; apart: this vault isn't for it;
+ *                                              with: the numbers of the others that the person ticked
  *   web-pair    name                           key, id: another browser
  *   web-site    key origin                     state: allowed or ask; never
  *   web-logins  key origin                     logins allowed there (id, title, user, host, kind, code), or state: ask
@@ -23,7 +26,9 @@
  *   web-refused key                            the person said no: three in a row turn the browser off
  *   web-make    key                            password: a new one
  * and for Passwords' own page (they show no secret and only take away, or ask for more questions):
- *   web-list · web-remove id · web-set id [off] [each] · web-forget [origin] · web-close
+ *   web-list · web-remove id · web-set id [off] [each] [apart] [with] · web-forget [origin] · web-close
+ *   web-link id name                           (another vault's only) that browser, linked in the first one, may use this one too. It counts only
+ *                                              with the first one's with: this process may have open a file made to do harm
  *
  * Kept: v-<id>/browsers (or "browsers", for an .lvault) in our folder, sealed with a key made from the vault's own: it isn't
  * in the vault, isn't copied with it, and a new password for a .kdbx leaves every browser out. The sites allowed, and
@@ -34,6 +39,7 @@
 #include "vault_int.h"
 
 #define WF_BROWSERS 16
+#define WF_WITH     16                  /* other vaults a browser may use: as many as fit in the list (vlist.h) */
 #define WF_NEVER 200
 #define WF_ALLOWED 256
 #define WF_LOG 20                       /* the last things done, for that page */

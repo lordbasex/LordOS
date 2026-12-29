@@ -15,7 +15,7 @@
     "message": "Đang tìm trong Mật khẩu…"
   },
   "locked": {
-    "message": "Mật khẩu đang bị khóa."
+    "message": "Kho mà trình duyệt này liên kết đang bị khóa."
   },
   "unlock": {
     "message": "Mở khóa…"

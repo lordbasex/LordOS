@@ -15,7 +15,7 @@
     "message": "Suche in Passwörter …"
   },
   "locked": {
-    "message": "Passwörter ist gesperrt."
+    "message": "Der Tresor, mit dem dieser Browser verknüpft ist, ist gesperrt."
   },
   "unlock": {
     "message": "Entsperren …"

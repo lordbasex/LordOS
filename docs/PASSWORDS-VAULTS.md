@@ -164,7 +164,7 @@ only where the things of the system that have no other place are:
 | Terminal and apps that **fill** (`AutofillButton`, the Terminal's bar) | What fits in any vault that is **open**, each row with its vault's name. A locked one isn't opened or mentioned |
 | Terminal and apps that **save** | The bar says the vault and lets it be changed among the open ones. It starts with the last one used for that, and with the principal the first time |
 | One-time codes, SSH items | The vault the item is in. They are filled as above |
-| Browser extension ([PASSWORDS-BROWSER.md](PASSWORDS-BROWSER.md), not built) | The person ticks which vaults a browser may use, the principal only at first; it gets what fits only from the ones that are open; saving asks in which. The names are drawn by `lord-server`, and the page never gets them |
+| Browser extension ([PASSWORDS-BROWSER.md](PASSWORDS-BROWSER.md#several-vaults)) | The person ticks which vaults a browser may use, the principal only at first; it gets what fits only from the ones that are open, and only while the principal is; saving asks in which. The names are drawn by `lord-server`, and the browser never gets them |
 | Hands, Alma, `lordos-mcp`, the remote desktop's helpers | **None, as today.** Not the names either |
 
 Until a stage extends it, everything outside of Passwords goes on using the principal, with the code there is.
@@ -455,7 +455,7 @@ Each one can be released by itself, and each is reviewed (security and correctne
 
 **Together with each:** every language, `CHANGELOG`, the paper, the site, and a check of the narrow window and right to left.
 
-**Later:** the browser extension with several vaults; making another vault the principal (it means moving Mail's keys and the
+**Later:** making another vault the principal (it means moving Mail's keys and the
 safes' passwords: an explicit move, with both open); a vault inside a safe (K8); looking for copies by itself; two accounts
 for one vault; reading the name KeePassXC keeps in the clear.
 

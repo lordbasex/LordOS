@@ -15,7 +15,7 @@
     "message": "Se caută în Parole…"
   },
   "locked": {
-    "message": "Parole este blocat."
+    "message": "Seiful cu care este asociat acest browser este blocat."
   },
   "unlock": {
     "message": "Deblochează…"

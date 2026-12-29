@@ -15,7 +15,7 @@
     "message": "Looking in Passwords…"
   },
   "locked": {
-    "message": "Passwords is locked."
+    "message": "The vault this browser is linked to is locked."
   },
   "unlock": {
     "message": "Unlock…"

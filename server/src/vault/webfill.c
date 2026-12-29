@@ -25,6 +25,9 @@ typedef struct {
     uint8_t hash[32];
     int64_t created, used;
     int off, each;                      /* turned off; ask on every fill */
+    int apart;                          /* linked here, and nothing of this vault is for it */
+    unsigned with[WF_WITH];             /* the first vault's: the numbers of the others it may use too */
+    int nw;
     int refused, at;                    /* not kept: refusals in a row; place in when[] */
     double when[WF_PER_MIN];
 } Browser;
@@ -76,6 +79,23 @@ static int file_key(uint8_t out[32]) {
     return r;
 }
 
+/* the other vaults a browser may use: from the file, or from Passwords' page */
+static void with_get(const Vj *j, int o, Browser *b) {
+    int a = vault_other ? -1 : vj_get(j, o, "with");
+    if (vj_type(j, a) != VJ_ARR) return;
+    b->nw = 0;
+    for (int i = 0; i < j->t[a].count && b->nw < WF_WITH; i++) {
+        double v = vj_num(j, vj_at(j, a, i), 0);
+        if (v >= 1 && v < 1e9) b->with[b->nw++] = (unsigned)v;
+    }
+}
+static void with_put(VjB *o, const Browser *b) {
+    vb_key(o, "with");
+    vb_open(o, '[');
+    for (int i = 0; i < b->nw; i++) { vb_sep(o); vb_int(o, b->with[i]); }
+    vb_close(o, ']');
+}
+
 static int add_never(const char *o) {
     if (!S.never && !(S.never = calloc(WF_NEVER, sizeof *S.never))) return -1;
     for (int i = 0; i < S.nn; i++) if (!strcmp(S.never[i], o)) return 0;
@@ -100,7 +120,9 @@ static void parse(const char *t, size_t n) {
         b->used = (int64_t)vj_getn(&j, k, "u", 0);
         b->off = vj_getb(&j, k, "off", 0);
         b->each = vj_getb(&j, k, "each", 0);
-        if (strlen(b->id) == 16 && strlen(h) == 64 && !vault_hex(h, b->hash, 32)) S.nb++;
+        b->apart = !vault_other && vj_getb(&j, k, "apart", 0);
+        with_get(&j, k, b);
+        if (strlen(b->id) == 16 && (vault_other || (strlen(h) == 64 && !vault_hex(h, b->hash, 32)))) S.nb++;
     }
     arr = vj_get(&j, 0, "never");
     for (int i = 0, k = arr + 1; vj_type(&j, arr) == VJ_ARR && i < j.t[arr].count; i++, k = j.t[k].next) {
@@ -147,11 +169,13 @@ static int store(void) {
         vb_open(&b, '{');
         vb_ks(&b, "id", S.b[i].id);
         vb_ks(&b, "n", S.b[i].name);
-        vb_ks(&b, "h", h);
+        if (!vault_other) vb_ks(&b, "h", h);            /* another vault never has anything of the browser's key */
         vb_kn(&b, "c", (double)S.b[i].created);
         vb_kn(&b, "u", (double)S.b[i].used);
         vb_kb(&b, "off", S.b[i].off);
         vb_kb(&b, "each", S.b[i].each);
+        if (S.b[i].apart) vb_kb(&b, "apart", 1);
+        if (S.b[i].nw) with_put(&b, &S.b[i]);
         vb_close(&b, '}');
     }
     vb_close(&b, ']');
@@ -175,7 +199,15 @@ static int store(void) {
 
 /* ---- who, where, which ---- */
 
+static Browser *numbered(const Vj *j, const char *k) {
+    char t[24] = "";
+    vj_getsbuf(j, 0, k, t, sizeof t);
+    for (int i = 0; i < S.nb; i++) if (!strcmp(S.b[i].id, t)) return &S.b[i];
+    return NULL;
+}
+
 static Browser *who(const Vj *j) {
+    if (vault_other) return numbered(j, "b");
     char t[80] = "";
     uint8_t k[32], h[32];
     if (vj_getsbuf(j, 0, "key", t, sizeof t) != 64 || vault_hex(t, k, 32)) return NULL;
@@ -187,12 +219,7 @@ static Browser *who(const Vj *j) {
     return b;
 }
 
-static Browser *by_id(const Vj *j) {
-    char t[24] = "";
-    vj_getsbuf(j, 0, "id", t, sizeof t);
-    for (int i = 0; i < S.nb; i++) if (!strcmp(S.b[i].id, t)) return &S.b[i];
-    return NULL;
-}
+static Browser *by_id(const Vj *j) { return numbered(j, "id"); }
 
 /* an item the browser may hear of at all: a login of the person's, in use */
 static int plain(const VEntry *e) { return !e->sealed && !e->mailkey && !e->trash && !e->arch; }
@@ -416,7 +443,11 @@ static void op_hello(Chan *c, uint32_t id, const Vj *j) {
         return;
     }
     Browser *b = who(j);
-    say(c, id, "state", !b ? "pair" : b->off ? "off" : "ready");
+    VjB o;
+    begin(&o);
+    vb_ks(&o, "state", !b ? "pair" : b->off ? "off" : "ready");
+    if (b && !vault_other) { vb_ks(&o, "b", b->id); vb_kb(&o, "apart", b->apart); with_put(&o, b); }
+    end(c, id, &o);
 }
 
 static void op_pair(Chan *c, uint32_t id, const Vj *j) {
@@ -628,6 +659,8 @@ static void op_list(Chan *c, uint32_t id) {
         vb_kn(&o, "used", (double)b->used);
         vb_kb(&o, "off", b->off);
         vb_kb(&o, "each", b->each);
+        vb_kb(&o, "apart", b->apart);
+        with_put(&o, b);
         vb_key(&o, "sites");
         vb_open(&o, '[');
         for (int k = 0; k < S.na; k++) {
@@ -682,14 +715,30 @@ static int page_verb(Chan *c, uint32_t id, const char *op, const Vj *j) {
     if (!strcmp(op, "web-close")) { drop_allowed(NULL, NULL); reply_ok(c, id); return 1; }
     if (!strcmp(op, "web-remove") || !strcmp(op, "web-set")) {
         if (!(b = by_id(j))) { reply_err(c, id, "not-found"); return 1; }
-        int each = b->each;
+        int each = b->each, apart = b->apart;
         if (op[4] == 's') {
             b->off = vj_getb(j, 0, "off", b->off);
             b->each = vj_getb(j, 0, "each", b->each);
+            b->apart = !vault_other && vj_getb(j, 0, "apart", b->apart);
+            with_get(j, 0, b);
             b->refused = 0;
         }
-        if (op[4] == 'r' || b->off || each != b->each) drop_allowed(b->id, NULL);
+        if (op[4] == 'r' || b->off || each != b->each || apart != b->apart) drop_allowed(b->id, NULL);
         if (op[4] == 'r') { *b = S.b[--S.nb]; crypto_wipe(&S.b[S.nb], sizeof S.b[0]); }
+        kept(c, id);
+        return 1;
+    }
+    /* the browser's number says nothing by itself: lord-server gives it only after the first vault knew the browser's key */
+    if (!strcmp(op, "web-link")) {
+        char t[24] = "";
+        if (!vault_other || vj_getsbuf(j, 0, "id", t, sizeof t) != 16 || strspn(t, "0123456789abcdef") != 16) { reply_err(c, id, "denied"); return 1; }
+        if (by_id(j)) { reply_ok(c, id); return 1; }
+        if (S.nb == WF_BROWSERS) { reply_err(c, id, "too-many"); return 1; }
+        b = &S.b[S.nb++];
+        memset(b, 0, sizeof *b);
+        memcpy(b->id, t, 17);
+        vj_getsbuf(j, 0, "name", b->name, sizeof b->name);
+        b->created = b->used = (int64_t)time(NULL);
         kept(c, id);
         return 1;
     }
@@ -720,6 +769,7 @@ int webfill_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, i
     if (!S.loaded) { reply_err(c, id, "memory"); return 1; }
     if (page_verb(c, id, op, j)) return 1;
     if (!own) { reply_err(c, id, "unknown-op"); return 1; }
+    if (vault_other && (!strcmp(op, "web-pair") || !strcmp(op, "web-refused") || !strcmp(op, "web-make"))) { reply_err(c, id, "denied"); return 1; }
     if (!strcmp(op, "web-pair")) { op_pair(c, id, j); return 1; }
     Browser *b = who(j);
     if (!b || b->off) { reply_err(c, id, b ? "off" : "pair"); return 1; }
@@ -741,6 +791,7 @@ int webfill_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, i
         sm_free(p);
         return 1;
     }
+    if (b->apart) { reply_err(c, id, "ask"); return 1; }
     if (!strcmp(op, "web-lock")) { vault_lock(V); reply_ok(c, id); return 1; }
     char origin[WEB_ORIGIN] = "", eid[40] = "", host[WEB_ORIGIN], err[64] = "";
     WebAddr page;

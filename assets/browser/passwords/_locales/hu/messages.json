@@ -15,7 +15,7 @@
     "message": "Keresés a Jelszavakban…"
   },
   "locked": {
-    "message": "A Jelszavak zárolva van."
+    "message": "A széf, amelyhez ez a böngésző társítva van, zárolva van."
   },
   "unlock": {
     "message": "Feloldás…"

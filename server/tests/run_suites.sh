@@ -2459,6 +2459,15 @@ for k in lvault kdbx; do
         *) bad "webpw-e2e ($k)"; tail -20 "$T/out" ;;
     esac
 done
+# the same browser with several vaults, and with one whose process says whatever it wants
+for k in build build/webpw-evil; do
+    timeout -k 5 300 $k/webpw-vaults-e2e >"$T/out" 2>&1
+    case $? in
+        0) ok "webpw-vaults-e2e ($k)" ;;
+        77) skip "webpw-vaults-e2e ($k)" "build/lord-vault" ;;
+        *) bad "webpw-vaults-e2e ($k)"; tail -20 "$T/out" ;;
+    esac
+done
 # an AI agent, through lordos-mcp on a private desktop, never gets a login through a browser
 if have python3; then
     timeout -k 5 600 python3 -I tests/webpw_hands_e2e.py >"$T/out" 2>&1

@@ -41,12 +41,14 @@ int  webpw_reply(uint32_t id, char *rep, size_t len);
 
 /* The question on the screen, for the prompt (sdk/webpwprompt.jsx), as JSON, or "" when there is none:
  *   {"n":7,"kind":"pair","browser":"Firefox","code":"123456","seconds":120}
- *   {"n":8,"kind":"pick","browser":…,"origin":…,"what":"login"|"code","each":…,"logins":[{id,title,user,host,kind,code}…],
- *    "near":{title,host}}
- *   {"n":9,"kind":"save","browser":…,"origin":…,"user":…,"status":"new"|"same"|"changed","matches":[{…,rev}…]} */
+ *   {"n":8,"kind":"pick","browser":…,"origin":…,"what":"login"|"code","logins":[{id,title,user,host,kind,code,vault,each}…],
+ *    "near":{host}}
+ *   {"n":9,"kind":"save","browser":…,"origin":…,"user":…,"status":"new"|"same"|"changed","matches":[{…,rev}…]}
+ * and, when Passwords has more than one vault, "vaults":[{no,title,color,icon,where}…]: those that were asked (pair: the one it is
+ * linked through). id: a number made for the browser (wpmany.h) */
 const char *webpw_sheet(void);
 /* The person's answer: n, the number of the question it is for; "cancel", "pick" (id, always), "save" (id and rev, or "" for a
  * new one), "never". 0; -1: not that question any more, too soon after it appeared (500 ms), or an agent's */
-int  webpw_answer(unsigned n, const char *what, const char *id, const char *rev, int always);
+int  webpw_answer(unsigned n, const char *what, const char *id, const char *rev, int always, int vault);
 
 #endif

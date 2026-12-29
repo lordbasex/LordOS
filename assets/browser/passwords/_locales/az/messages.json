@@ -15,7 +15,7 @@
     "message": "Parollarda axtarılır…"
   },
   "locked": {
-    "message": "Parollar kilidlidir."
+    "message": "Bu brauzerin əlaqələndirildiyi seyf kilidlidir."
   },
   "unlock": {
     "message": "Kilidi aç…"

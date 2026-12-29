@@ -15,7 +15,7 @@
     "message": "Mencari di Kata Sandi…"
   },
   "locked": {
-    "message": "Kata Sandi terkunci."
+    "message": "Brankas yang tertaut dengan peramban ini terkunci."
   },
   "unlock": {
     "message": "Buka Kunci…"

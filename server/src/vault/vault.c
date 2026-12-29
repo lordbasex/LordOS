@@ -1766,8 +1766,9 @@ static void handle_request(Chan *c, VMsg *m, int own) {
     int vi = vault_of(&j);
     Vault *v = &vaults[vi];
     if (debug > 1) fprintf(stderr, "lord-vault: op %s (%s)\n", op, vi == V_MAIN ? "main" : "login");
-    /* the session keyring, Mail's keys and the safes are the principal's process's alone */
-    if (vault_other && (vi != V_MAIN || own || !strncmp(op, "kr-", 3) || !strncmp(op, "mailkey-", 8) || !strncmp(op, "safe-", 5))) reply_err(c, id, "denied");
+    /* the session keyring, Mail's keys and the safes are the principal's process's alone; of lord-server's own questions, only the
+     * browser connector's are for another vault's too (webfill.h) */
+    if (vault_other && (vi != V_MAIN || (own && strncmp(op, "web-", 4)) || !strncmp(op, "kr-", 3) || !strncmp(op, "mailkey-", 8) || !strncmp(op, "safe-", 5))) reply_err(c, id, "denied");
 #ifdef VAULT_PROBE
     /* tests/vaults_e2e.c, never built into what is installed: what this process reaches under its own sandbox */
     else if (!strcmp(op, "probe")) {
@@ -1981,8 +1982,8 @@ static void handle_ctl(Chan *c, VMsg *m) {
         if (fj.busy) place_due = 1;                 /* a key is being touched: afterwards */
         else kd_place_event(op, st);
         reply_ok(c, m->id);
-    } else if (vault_other && strcmp(op, "fido-device")) {
-        reply_err(c, m->id, "denied");              /* from here on, only the security key is also for another vault's process */
+    } else if (vault_other && strcmp(op, "fido-device") && strcmp(op, "suffixes")) {
+        reply_err(c, m->id, "denied");              /* from here on, only the security key and the suffix list are also for another vault's process */
     } else if (!strcmp(op, "session-password")) {
         char *p = vj_gets(&j, 0, "password");
         if (p) keyring_session_password(p);

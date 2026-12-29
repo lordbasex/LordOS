@@ -15,7 +15,7 @@
     "message": "Parolalar’da aranıyor…"
   },
   "locked": {
-    "message": "Parolalar kilitli."
+    "message": "Bu tarayıcının bağlı olduğu kasa kilitli."
   },
   "unlock": {
     "message": "Kilidi Aç…"

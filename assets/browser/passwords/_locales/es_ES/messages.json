@@ -15,7 +15,7 @@
     "message": "Buscando en Contraseñas…"
   },
   "locked": {
-    "message": "Contraseñas está bloqueada."
+    "message": "La bóveda con la que está vinculado este navegador está bloqueada."
   },
   "unlock": {
     "message": "Desbloquear…"

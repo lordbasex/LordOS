@@ -15,7 +15,7 @@
     "message": "正在「密碼」中尋找…"
   },
   "locked": {
-    "message": "「密碼」已鎖定。"
+    "message": "這個瀏覽器連結的保險庫已鎖定。"
   },
   "unlock": {
     "message": "解鎖…"

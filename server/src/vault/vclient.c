@@ -35,6 +35,9 @@ static pid_t pid;
 static pthread_t reader;
 static int reader_on;
 static uint32_t next_id = 1;
+/* the questions of vc_request_own_of without an answer, each with the channel it went by */
+static struct { uint32_t id; int sock; } asked[128];
+static int nasked;
 static int inflight;
 static Ev *qhead, *qtail;
 static char helper[PATH_MAX];
@@ -219,12 +222,13 @@ static int connect_bus(void) {
 
 /* the public suffix list, when Debian's publicsuffix is installed: which addresses are of one site (vault/webmatch.h). Without
  * it a login belongs to its exact address only */
-static void give_suffixes(void) {
+static int other_ctl(unsigned no, const char *json, int *fds, int nfds);
+static void give_suffixes(unsigned no) {
     struct stat st;
     int fd = open("/usr/share/publicsuffix/public_suffix_list.dat", O_RDONLY | O_CLOEXEC);
     if (fd < 0) return;
     if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_uid != 0 || (st.st_mode & S_IWOTH)) { close(fd); return; }
-    ctl("{\"op\":\"suffixes\"}", &fd, 1);
+    if (no) other_ctl(no, "{\"op\":\"suffixes\"}", &fd, 1); else ctl("{\"op\":\"suffixes\"}", &fd, 1);
 }
 
 static int is_greeter(void) {
@@ -329,7 +333,7 @@ int vc_start(void) {
     pthread_mutex_unlock(&mu);
     if (pthread_create(&reader, NULL, read_loop, (void *)(intptr_t)sv[0]) == 0) { pthread_detach(reader); reader_on = 1; }
     fprintf(stderr, "lord-server: lord-vault started (pid %d)\n", (int)p);
-    give_suffixes();
+    give_suffixes(0);
     if (pending_pass) {
         vc_session_password(pending_pass);
         explicit_bzero(pending_pass, strlen(pending_pass));
@@ -453,7 +457,7 @@ char *vc_take_private(uint32_t *id, size_t *len) {
 
 int vc_private_pending(void) {
     pthread_mutex_lock(&mu);
-    int n = npriv + (phead != NULL);
+    int n = npriv + nasked + (phead != NULL);
     pthread_mutex_unlock(&mu);
     return n;
 }
@@ -579,9 +583,9 @@ int vc_app_request(const char *json, int *fds, int nfds) { return ctl(json, fds,
 /* ================= the other vaults (docs/PASSWORDS-VAULTS.md 10; AGENTS.md "Several vaults", V2) =================
  * One lord-vault for each one that is open, or that the person is about to open. It gets its control channel, its own folder, the
  * socket for its own file and the turn; no bus, and nothing of the session. What it says is about its own vault, and a file made to
- * do harm may be what it has open: its reader takes two events, "unlocked" and "locked", and nothing else gets to lord-server, to the
- * interface, to Mail nor to the safes. Passwords talks to it over a channel of its own (vc_attach_app_of). */
-typedef struct { unsigned no, held[4]; int sock, open; pid_t pid; double at; } Other;      /* no 0: a free place; held: Passwords' channels to it */
+ * do harm may be what it has open: its reader takes two events, "unlocked" and "locked", and the answer to what lord-server itself asked it
+ * (vc_request_own_of: the browser connector); nothing else gets to lord-server, to the interface, to Mail nor to the safes. Passwords talks to it over a channel of its own (vc_attach_app_of). */
+typedef struct { unsigned no, held[4], open; int sock; pid_t pid; double at; } Other;      /* no 0: a free place; open: which opening it is; held: Passwords' channels to it */
 static int looked_at(const Other *o) { return o->held[0] || o->held[1] || o->held[2] || o->held[3]; }
 static Other others[VC_OPEN_MAX - 1];
 void vc_set_vaults_hook(void (*fn)(void)) { vaults_hook = fn; vplace_set_list(fn); }
@@ -591,6 +595,19 @@ static Other *other_of(unsigned no) { for (int i = 0; no && i < VC_OPEN_MAX - 1;
 /* with mu held: it ends by itself when its channel closes, locking what it has. Its place is free from now on */
 static void other_end(Other *o) { shutdown(o->sock, SHUT_RDWR); o->no = 0; o->open = 0; }
 
+static int asked_take(uint32_t id, int s) { for (int i = 0; i < nasked; i++) if (asked[i].id == id && asked[i].sock == s) { asked[i] = asked[--nasked]; return 1; } return 0; }
+static void asked_reply(uint32_t id, char *json, size_t len) {
+    Ev *e = json ? calloc(1, sizeof *e) : NULL;
+    if (!e) { if (json) explicit_bzero(json, len); free(json); return; }
+    *e = (Ev){ .id = id, .kind = VW_REP, .json = json, .len = len };
+    pthread_mutex_lock(&mu);
+    if (ptail) ptail->next = e; else phead = e;
+    ptail = e;
+    pthread_mutex_unlock(&mu);
+    priv_wake();
+}
+static void asked_bad(uint32_t id) { char *j = strdup("{\"error\":\"failed\"}"); asked_reply(id, j, j ? strlen(j) : 0); }
+
 typedef struct { int s; unsigned no; pid_t pid; } OtherArg;
 static void *other_loop(void *arg) {
     OtherArg a = *(OtherArg *)arg;
@@ -599,13 +616,20 @@ static void *other_loop(void *arg) {
         VMsg m;
         if (vw_recv(a.s, &m, &vw_malloc)) break;
         for (int i = 0; i < m.nfds; i++) close(m.fds[i]);
+        if (m.kind == VW_REP) {
+            pthread_mutex_lock(&mu);
+            int mine = asked_take(m.id, a.s);
+            pthread_mutex_unlock(&mu);
+            if (mine && m.json && m.len <= VC_ANSWER) { asked_reply(m.id, m.json, m.len); continue; }
+            if (mine) asked_bad(m.id);
+        }
         int un = m.kind == VW_EVT && m.json && !strcmp(m.json, "{\"ev\":\"unlocked\",\"v\":\"main\"}"), lk = m.kind == VW_EVT && m.json && !strcmp(m.json, "{\"ev\":\"locked\",\"v\":\"main\"}");
         if (m.json) explicit_bzero(m.json, m.len);
         free(m.json);
         if (!un && !lk) continue;
         pthread_mutex_lock(&mu);
         Other *o = other_of(a.no);
-        if (o && o->sock == a.s) { o->open = un; if (lk && !looked_at(o)) other_end(o); }
+        if (o && o->sock == a.s) { static unsigned times; if (un && !++times) times = 1; o->open = un ? times : 0; if (lk && !looked_at(o)) other_end(o); }
         pthread_mutex_unlock(&mu);
         if (un) vplace_used(a.no);
         vaults_changed();
@@ -613,8 +637,12 @@ static void *other_loop(void *arg) {
     pthread_mutex_lock(&mu);
     Other *o = other_of(a.no);
     if (o && o->sock == a.s) o->no = 0;
+    uint32_t left[128];
+    int nleft = 0;
+    for (int i = nasked - 1; i >= 0; i--) if (asked[i].sock == a.s) { left[nleft++] = asked[i].id; asked[i] = asked[--nasked]; }
     close(a.s);
     pthread_mutex_unlock(&mu);
+    while (nleft) asked_bad(left[--nleft]);
     waitpid(a.pid, NULL, 0);
     vaults_changed();
     return NULL;
@@ -671,6 +699,7 @@ static int other_start(unsigned no) {
     }
     pthread_detach(t);
     if (first && nseen < 64) seen[nseen++].no = no;
+    give_suffixes(no);
     fprintf(stderr, "lord-server: lord-vault started (pid %d)\n", (int)p);
     return 0;
 }
@@ -737,19 +766,51 @@ void vc_app_left(unsigned no, unsigned tag) {
 }
 int vc_app_request_of(unsigned no, const char *json, int *fds, int nfds) { return no ? other_ctl(no, json, fds, nfds) : vc_app_request(json, fds, nfds); }
 
-int vc_vault_open(unsigned no) {
+unsigned vc_vault_open(unsigned no) {
     pthread_mutex_lock(&mu);
     Other *o = other_of(no);
-    int r = o && o->open;
+    unsigned r = o ? o->open : 0;
     pthread_mutex_unlock(&mu);
     return r;
+}
+int vc_open_others(unsigned *no, unsigned *gen, int max) {
+    int n = 0;
+    pthread_mutex_lock(&mu);
+    for (int i = 0; i < VC_OPEN_MAX - 1; i++) {
+        const Other *o = &others[i];
+        if (!o->no || !o->open || n >= max) continue;
+        int k = n++;
+        for (; k > 0 && no[k - 1] > o->no; k--) { no[k] = no[k - 1]; gen[k] = gen[k - 1]; }
+        no[k] = o->no;
+        gen[k] = o->open;
+    }
+    pthread_mutex_unlock(&mu);
+    return n;
+}
+int vc_request_own_of(unsigned no, const char *json, size_t len, int *fds, int nfds) {
+    vc_private_fd();
+    pthread_mutex_lock(&mu);
+    Other *o = other_of(no);
+    int r = -1;
+    uint32_t id = 0;
+    if (o && o->open && nasked < (int)(sizeof asked / sizeof *asked)) {
+        id = next_id++;
+        if (next_id > 0x7fffffff) next_id = 1;
+        asked[nasked].id = id;                               /* before it is sent: the answer may come at once */
+        asked[nasked++].sock = o->sock;
+        r = vw_send_now(o->sock, VW_SREQ, id, json, len, fds, nfds);
+        if (r) asked_take(id, o->sock);
+    }
+    pthread_mutex_unlock(&mu);
+    for (int i = 0; i < nfds; i++) if (fds[i] >= 0) close(fds[i]);
+    return r ? -1 : (int)id;
 }
 int vc_move_pipe(unsigned from, unsigned to) {
     static unsigned next = 1;
     unsigned no[2] = { from, to };
     int p[2];
     if (from == to) return -1;
-    for (int i = 0; i < 2; i++) if (!(no[i] ? vc_vault_open(no[i]) : main_open)) return -1;
+    for (int i = 0; i < 2; i++) if (!(no[i] ? vc_vault_open(no[i]) != 0 : main_open)) return -1;
     if (pipe2(p, O_CLOEXEC | O_NONBLOCK)) return -1;
     int n = (int)next++, bad = 0;
     if (next > 0x7fffffff) next = 1;
@@ -761,7 +822,7 @@ int vc_move_pipe(unsigned from, unsigned to) {
     }
     return bad ? -1 : n;
 }
-static void open_too(unsigned no, char *out, size_t n) { snprintf(out, n, ",\"open\":%s", (no ? vc_vault_open(no) : main_open) ? "true" : "false"); }
+static void open_too(unsigned no, char *out, size_t n) { snprintf(out, n, ",\"open\":%s", (no ? vc_vault_open(no) != 0 : main_open) ? "true" : "false"); }
 char *vc_vaults_json(void) { return vc_start() ? NULL : vplace_list_json(open_too); }
 
 const char *vc_vault_remove(unsigned no, int versions) {

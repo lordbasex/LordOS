@@ -15,7 +15,7 @@
     "message": "正在“密码”中查找…"
   },
   "locked": {
-    "message": "“密码”已锁定。"
+    "message": "此浏览器关联的保险库已锁定。"
   },
   "unlock": {
     "message": "解锁…"

@@ -15,7 +15,7 @@
     "message": "Procurando em Senhas…"
   },
   "locked": {
-    "message": "Senhas está bloqueado."
+    "message": "O cofre ao qual este navegador está vinculado está bloqueado."
   },
   "unlock": {
     "message": "Desbloquear…"

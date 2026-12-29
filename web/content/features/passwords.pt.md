@@ -86,6 +86,7 @@ Uma extensão própria do LordOS preenche, salva e atualiza suas contas no Chrom
 - na primeira vez para cada conta em cada site, e de novo depois que o cofre é bloqueado, o LordOS pergunta em uma janela própria que nenhuma página consegue cobrir;
 - o navegador recebe só aquela conta. Nem a lista, nem o cofre, e antes do seu sim, nem sequer se você tem uma conta ali;
 - um site feito para parecer o seu não recebe nada, e só páginas https são preenchidas;
+- com vários cofres, você escolhe quais um navegador pode usar, e o LordOS diz em qual está cada conta. O navegador não fica sabendo que há vários;
 - o cofre se abre onde sempre, com sua senha ou sua chave de segurança. O navegador não vê nenhuma das duas.
 
 Um programa rodando com o seu usuário que leia os arquivos do navegador ainda pode pedir como se fosse aquele navegador. "Perguntar a cada uso" mostra uma pergunta a cada vez.

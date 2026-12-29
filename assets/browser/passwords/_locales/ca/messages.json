@@ -15,7 +15,7 @@
     "message": "S’està cercant a Contrasenyes…"
   },
   "locked": {
-    "message": "Contrasenyes està bloquejat."
+    "message": "La caixa forta amb què està enllaçat aquest navegador està bloquejada."
   },
   "unlock": {
     "message": "Desbloqueja…"

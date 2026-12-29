@@ -126,7 +126,10 @@ def scenario(level, seed_dir, seed):
         check(blue_button(a, f'{level}-2-remote') == at, 'a yes from a remote desktop is not one: the question stays')
         mouse_at(a, *at)
         r = b.end(s)
-        check(seed['id'] in r and seed['secret'] not in r, 'the person says yes')
+        got = re.search(r'"id":"([0-9a-f]{32})"', r)
+        check(got is not None and got[1] != seed['id'] and seed['secret'] not in r, "the person says yes, and the login's own number isn't told")
+        if got:
+            seed = b.seed = {**seed, 'id': got[1]}
         check(seed['secret'] in b.fill(), 'and the browser gets that login (the control)')
 
         # 2. the agent's click

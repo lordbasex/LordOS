@@ -39,6 +39,8 @@ typedef struct {
 typedef struct { void *(*alloc)(size_t); void *(*realloc)(void *, size_t); void (*free)(void *); } VwAlloc;
 extern const VwAlloc vw_malloc;
 
+/* the same in one packet, or not at all (-1): it never waits for the other side to read. For lord-server's loop, with a process that may do harm */
+int  vw_send_now(int sock, uint32_t kind, uint32_t id, const char *json, size_t len, const int *fds, int nfds);
 int  vw_send(int sock, uint32_t kind, uint32_t id, const char *json, size_t len, const int *fds, int nfds);
 /* Receives a complete message (blocks until it has one). 0 ok, 1 end, -1 error/invalid. */
 int  vw_recv(int sock, VMsg *m, const VwAlloc *a);

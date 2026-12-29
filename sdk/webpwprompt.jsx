@@ -18,8 +18,9 @@ import { launchApp } from './apps.js';
 import { wm, windows } from './windows.js';
 import { isolatedAppOf, appOfWindow } from './handsmodel.js';
 import { onVaultEvent, vaultRequest } from './vault.js';
-import { oneLine, extraOf, loginRows } from './webpwmodel.js';
+import { oneLine, extraOf, loginRows, vaultFaces } from './webpwmodel.js';
 
+let lastInto = 0;                        // the vault the last new account was saved in
 const sheet = createStore(null);         // lord-server's question
 const blamed = createStore(null);        // { browser, n }: nothing was given, because an agent used the mouse or the keyboard
 const opening = createStore(null);       // { browser, host }: a browser asked to open Passwords, and it is locked
@@ -46,7 +47,7 @@ if (typeof globalThis !== 'undefined') {
     const from = wm.focused();
     launchApp('passwords');
     if (!m.browser) return;
-    opening.set({ from, browser: oneLine(m.browser), host: oneLine(String(m.origin || '').replace(/^https:\/\//, '')) });
+    opening.set({ from, browser: oneLine(m.browser), host: oneLine(String(m.origin || '').replace(/^https:\/\//, '')), vaults: m.vaults });
     clearTimeout(timer);
     timer = setTimeout(closeOpening, 170000);
   };
@@ -100,11 +101,32 @@ function Face({ name }) {
     h(Text, { style: { fontSize: 15, fontWeight: 700, color: '#fff' } }, ([...String(name || '?')][0] || '?').toUpperCase()));
 }
 
-// a login as the person knows it. onClick: one of several
-// go: it leads to another question instead of being chosen here
-function Login({ l, on, go, onClick }) {
+// which vault something is in, when there are several: LordOS says it, and the browser isn't told
+function InVault({ v }) {
+  const th = useTheme();
+  return h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0 } },
+    h(View, { style: { width: 8, height: 8, borderRadius: 4, backgroundColor: v.color || th.textDim } }),
+    h(Text, { style: { flex: 1, fontSize: 12, color: th.text, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, v.name));
+}
+const useVaults = (q) => { const { t } = useLocale(); return vaultFaces(q, t('passwords.vaults.first')); };
+
+// where a new account goes: a choice, when more than one of the vaults this browser may use is open
+function SaveIn({ vaults, into, onInto }) {
   const th = useTheme();
   const { t } = useLocale();
+  if (!vaults.length) return null;
+  return h(View, { style: { gap: 6 } }, h(Note, null, t('passwords.web.save.in')),
+    h(View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } }, vaults.map((v) => h(View, { key: v.no, onClick: vaults.length > 1 ? () => onInto(v.no) : undefined, handsDeny: 'never', focusable: vaults.length > 1,
+      accessibilityRole: vaults.length > 1 ? 'radio' : undefined, accessibilityState: vaults.length > 1 ? { checked: v.no === into } : undefined,
+      style: { maxWidth: '100%', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 9, backgroundColor: th.control, border: `2px solid ${v.no === into && vaults.length > 1 ? th.accent : 'transparent'}` } }, h(InVault, { v })))));
+}
+
+// a login as the person knows it. onClick: one of several
+// go: it leads to another question instead of being chosen here
+function Login({ l, on, go, onClick, vaults }) {
+  const th = useTheme();
+  const { t } = useLocale();
+  const v = vaults?.find((x) => x.no === l.vault);
   return h(View, { onClick, handsDeny: 'never', accessibilityRole: go ? 'button' : onClick ? 'radio' : undefined, accessibilityState: onClick && !go ? { checked: !!on } : undefined, focusable: !!onClick,
     style: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 10, backgroundColor: th.control, border: `2px solid ${on ? th.accent : 'transparent'}` } },
   onClick && !go ? h(View, { style: { width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? th.accent : 'transparent', border: `1px solid ${on ? th.accent : th.textDim}` } },
@@ -112,7 +134,8 @@ function Login({ l, on, go, onClick }) {
   h(Face, { name: l.user || l.title }),
   h(View, { style: { flex: 1, minWidth: 0, gap: 1 } },
     h(Text, { style: { fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, l.user || t('passwords.web.noUser')),
-    h(Text, { style: { fontSize: 12, color: th.textDim, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, l.other && !l.title.includes(l.host) ? `${l.title} · ${l.host}` : l.title)),
+    h(Text, { style: { fontSize: 12, color: th.textDim, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, l.other && !l.title.includes(l.host) ? `${l.title} · ${l.host}` : l.title),
+    v ? h(InVault, { v }) : null),
   go ? h(Text, { style: { fontSize: 16, color: th.textDim } }, direction() === 'rtl' ? '‹' : '›') : null);
 }
 
@@ -135,6 +158,7 @@ function Pair({ q }) {
   const browser = oneLine(q.browser);
   const [left, setLeft] = useState(q.seconds || 120);
   useEffect(() => { const end = Date.now() + (q.seconds || 120) * 1000; const id = setInterval(() => setLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000))), 500); return () => clearInterval(id); }, [q.n]);
+  const at = useVaults(q)[0];
   const digit = (d, i) => h(View, { key: i, style: { width: 38, height: 46, borderRadius: 8, marginInlineStart: i === 3 ? 10 : 0, alignItems: 'center', justifyContent: 'center', backgroundColor: th.windowBg, border: `1px solid ${th.separator}` } },
     h(Text, { style: { fontSize: 24, fontWeight: 700, color: th.text } }, d));
   return h(Beside, { browser },
@@ -142,6 +166,7 @@ function Pair({ q }) {
     h(View, { style: { direction: 'ltr', flexDirection: 'row', justifyContent: 'center', gap: 6, padding: 14, borderRadius: 10, backgroundColor: th.control } }, [...String(q.code)].map(digit)),
     h(Note, null, t('passwords.web.pair.can')),
     h(Note, null, t('passwords.web.pair.cannot')),
+    at ? h(Note, null, t('passwords.web.pair.stays', { vault: at.name })) : null,
     h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
       h(View, { style: { flex: 1 } }, h(Note, null, t('passwords.web.pair.left', { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` }))),
       h(Btn, { label: t('passwords.cancel'), onClick: () => answer(q, 'cancel') })));
@@ -150,7 +175,7 @@ function Pair({ q }) {
 function Pick({ q }) {
   const { t } = useLocale();
   const browser = oneLine(q.browser), host = oneLine(String(q.origin).replace(/^https:\/\//, ''));
-  const code = q.what === 'code';
+  const code = q.what === 'code', vaults = useVaults(q);
   const list = loginRows(q), own = list.filter((l) => !l.other), others = list.filter((l) => l.other);
   const [sel, setSel] = useState(own[0]?.id);
   // one of another address of the site is never among the page's own nor chosen beforehand: it is said on its own, with
@@ -174,7 +199,7 @@ function Pick({ q }) {
   if (cur) {
     return h(Modal, { q, browser },
       h(Title, { sub: t('passwords.web.other.body') }, t('passwords.web.other.title')),
-      h(Login, { l: { ...cur, other: false } }),
+      h(Login, { vaults, l: { ...cur, other: false } }),
       h(Addresses, { rows: [[t('passwords.web.other.kept'), oneLine(cur.host)], [t('passwords.web.youAreAt'), host]] }),
       h(Note, null, t('passwords.web.other.hint')),
       h(Row, null, list.length > 1 ? h(Btn, { label: t('passwords.web.back'), onClick: () => setOther('') }) : no(t('passwords.cancel')),
@@ -184,11 +209,11 @@ function Pick({ q }) {
   return h(Modal, { q, browser },
     own.length ? h(Title, { sub: own.length > 1 ? t('passwords.web.pick.which') : null }, t(code ? 'passwords.web.pick.code' : 'passwords.web.pick.title', { browser, host }))
       : h(Title, null, t('passwords.web.empty.title', { host })),
-    h(ScrollView, { style: { maxHeight: 320 } }, h(View, { style: { gap: 8 } }, own.map((l) => h(Login, { key: l.id, l, on: l.id === sel, onClick: () => setSel(l.id) })),
+    h(ScrollView, { style: { maxHeight: 320 } }, h(View, { style: { gap: 8 } }, own.map((l) => h(Login, { key: l.id, vaults, l, on: l.id === sel, onClick: () => setSel(l.id) })),
       others.length ? h(View, { style: { paddingTop: own.length ? 6 : 0 } }, h(Note, null, t('passwords.web.pick.others'))) : null,
-      others.map((l) => h(Login, { key: l.id, l, go: true, onClick: () => setOther(l.id) })))),
+      others.map((l) => h(Login, { key: l.id, vaults, l, go: true, onClick: () => setOther(l.id) })))),
     own.length ? h(Note, null, t('passwords.web.pick.only', { browser })) : null,
-    own.length ? h(Note, null, t(q.each ? 'passwords.web.pick.each' : 'passwords.web.pick.until')) : null,
+    own.length ? h(Note, null, t(own.find((l) => l.id === sel)?.each ? 'passwords.web.pick.each' : 'passwords.web.pick.until')) : null,
     h(Row, null, no(t('passwords.web.pick.no')),
       own.length ? h(Btn, { primary: true, final: true, label: t('passwords.web.pick.yes'), onClick: () => answer(q, 'pick', { id: sel }) }) : null));
 }
@@ -199,18 +224,22 @@ function Save({ q }) {
   const list = loginRows({ logins: q.matches });
   const [sel, setSel] = useState(list.find((l) => !l.other)?.id || '');   // never one of another address by itself
   const cur = list.find((l) => l.id === sel);
-  const user = oneLine(q.user);
+  const user = oneLine(q.user), vaults = useVaults(q);
+  const [into, setInto] = useState(vaults.length && !vaults.some((v) => v.no === lastInto) ? vaults[0].no : vaults.length ? lastInto : 0);
   const later = h(Btn, { label: t('passwords.web.save.later'), onClick: () => answer(q, 'cancel') });
   const never = h(Btn, { plain: true, label: t('passwords.web.save.never'), onClick: () => answer(q, 'never') });
-  const anew = (primary, others) => h(Btn, { primary, final: true, label: t(others ? 'passwords.web.save.anew' : 'passwords.web.save.save'), onClick: () => answer(q, 'save') });
+  const anew = (primary, others) => h(Btn, { primary, final: true, label: t(others ? 'passwords.web.save.anew' : 'passwords.web.save.save'), onClick: () => { if (answer(q, 'save', { vault: into })) lastInto = into; } });
+  const where = h(SaveIn, { vaults, into, onInto: setInto });
   if (q.status === 'same') {
     return h(Modal, { q, browser }, h(Title, { sub: t('passwords.web.save.sameBody') }, t('passwords.web.save.same')),
+      vaults.length ? h(View, { style: { gap: 8 } }, list.map((l) => h(Login, { key: l.id, vaults, l }))) : null,
       h(Row, null, h(Btn, { primary: true, label: t('passwords.close'), onClick: () => answer(q, 'cancel') })));
   }
   if (!list.length) {
     return h(Modal, { q, browser },
       h(Title, { sub: t('passwords.web.save.body', { browser }) }, t('passwords.web.save.title')),
       h(Login, { l: { user, title: host } }),
+      where,
       h(Row, null, never, later, anew(true)));
   }
   const which = list.length > 1 || list[0].other;
@@ -218,8 +247,9 @@ function Save({ q }) {
   const changed = t(which ? 'passwords.web.save.whichBody' : 'passwords.web.save.changeBody', { browser, host });
   return h(Modal, { q, browser },
     h(Title, { sub: user && !list[0].other ? `${t('passwords.web.save.have')} ${changed}` : changed }, t(cur ? 'passwords.web.save.change' : 'passwords.web.save.title')),
-    h(ScrollView, { style: { maxHeight: 260 } }, h(View, { style: { gap: 8 } }, list.map((l) => h(Login, { key: l.id, l, on: which && l.id === sel, onClick: which ? () => setSel(l.id) : undefined })))),
+    h(ScrollView, { style: { maxHeight: 260 } }, h(View, { style: { gap: 8 } }, list.map((l) => h(Login, { key: l.id, vaults, l, on: which && l.id === sel, onClick: which ? () => setSel(l.id) : undefined })))),
     cur ? h(Note, null, t('passwords.web.save.past')) : null,
+    user ? where : null,
     h(Row, null, cur ? null : never, later, user ? anew(!cur, true) : null,
       cur ? h(Btn, { primary: true, final: true, label: t('passwords.web.save.update'), onClick: () => answer(q, 'save', { id: cur.id, rev: cur.rev }) }) : null));
 }
@@ -239,8 +269,10 @@ const watchOpening = (o) => {
 // Passwords is opening because a browser asked: which, and for what page, as it says
 function Opening({ o }) {
   const { t } = useLocale();
+  const at = useVaults(o)[0];
   return h(Beside, { browser: o.browser },
     h(Title, { sub: t('passwords.web.open.body') }, t(o.host ? 'passwords.web.open.title' : 'passwords.web.open.titlePlain', { browser: o.browser, host: o.host })),
+    at ? h(Note, null, t('passwords.web.open.which', { vault: at.name, browser: o.browser })) : null,
     o.host ? h(Note, null, t('passwords.web.open.says', { browser: o.browser })) : null,
     h(Row, null, h(Btn, { label: t('passwords.close'), onClick: closeOpening })));
 }

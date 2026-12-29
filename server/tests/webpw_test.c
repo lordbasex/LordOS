@@ -3,6 +3,8 @@
 #include "../src/webpw/wpwire.h"
 #include "../src/webpw/wpgate.h"
 #include "../src/webpw/wppeer.h"
+#include "../src/webpw/wpmany.h"
+#include "../src/sec/json.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -187,7 +189,109 @@ static void peer(void) {
     }
 }
 
+/* ---- the answers of several vaults (wpmany.h) ---- */
+#define E1 "11111111111111111111111111111111"
+#define E2 "22222222222222222222222222222222"
+#define ROW(id, u, k) "{\"id\":\"" id "\",\"title\":\"T\",\"user\":\"" u "\",\"host\":\"a.test\",\"kind\":\"" k "\",\"code\":false}"
+#define BR "0123456789abcdef"
+#define AT "https://a.test"
+static WvMem M;
+static WvPart part(unsigned no, unsigned gen, const char *s) {
+    WvPart p = { no, gen, NULL, s ? strlen(s) : 0 };
+    if (s) { p.rep = malloc(p.len + 1); memcpy(p.rep, s, p.len + 1); }
+    return p;
+}
+static void parts_free(WvPart *p, int k) { for (int i = 0; i < k; i++) { free(p[i].rep); p[i].rep = NULL; } }
+static int json_whole(const char *s, size_t l) { JDoc d; if (json_parse_depth(s, l, &d, NULL, 0, 6)) return 0; json_free(&d); return 1; }
+
+static unsigned next(unsigned *s) { *s = *s * 1103515245u + 12345u; return (*s >> 16) & 0x7fff; }
+static void many(void) {
+    static char o[60000], q[60100];
+    char eid[33], id[17];
+    unsigned no = 9, gen = 9, seen = 0;
+    int apart = 0, empty = 0;
+    memset(&M, 0, sizeof M);
+    /* the numbers given out */
+    char t1[33], t2[33];
+    snprintf(t1, sizeof t1, "%s", wv_tok(&M, 0, 0, E1));
+    snprintf(t2, sizeof t2, "%s", wv_tok(&M, 3, 5, E1));
+    OK("the same item in two vaults is two numbers", strcmp(t1, t2) && strcmp(t1, E1) && !strcmp(t1, wv_tok(&M, 0, 0, E1)));
+    OK("found", !wv_item(&M, t2, &no, &gen, eid) && no == 3 && gen == 5 && !strcmp(eid, E1));
+    OK("not the item's own", wv_item(&M, E1, &no, &gen, eid) == -1 && wv_item(&M, "", &no, &gen, eid) == -1);
+    OK("another opening is another number", strcmp(t2, wv_tok(&M, 3, 6, E1)) != 0);
+    OK("only an item's number", !wv_tok(&M, 1, 1, "../x") && !wv_tok(&M, 1, 1, ""));
+    for (int i = 0; i < 5000; i++) { char e[33]; snprintf(e, sizeof e, "%032x", i); if (!wv_tok(&M, 2, 1, e)) OK("given", 0); }
+    OK("the oldest are forgotten, and stay so", wv_item(&M, t1, &no, &gen, eid) == -1 && wv_item(&M, t2, &no, &gen, eid) == -1);
+    /* a yes is of a browser, a vault, an opening, an item and a site */
+    wv_yes(&M, BR, 3, 5, E1, AT);
+    OK("said", wv_said(&M, BR, 3, 5, E1, AT) && wv_said(&M, BR, 3, 5, NULL, AT));
+    OK("and no more than that", !wv_said(&M, "fedcba9876543210", 3, 5, E1, AT) && !wv_said(&M, BR, 4, 5, E1, AT) && !wv_said(&M, BR, 3, 6, E1, AT) && !wv_said(&M, BR, 3, 5, E2, AT) && !wv_said(&M, BR, 3, 5, E1, "https://b.test"));
+    /* answers */
+    WvPart p[3] = { part(0, 0, "{\"ok\":true,\"state\":\"allowed\",\"logins\":[" ROW(E1, "ana", "exact") "]}"), part(3, 5, "{\"ok\":true,\"state\":\"allowed\",\"logins\":[" ROW(E2, "malo", "exact") "," ROW(E1, "bien", "exact") "]}"), part(4, 7, NULL) };
+    size_t l = wv_logins(&M, p, 3, BR, AT, o, sizeof o);
+    OK("another vault's is told only when the person said yes to it", l && json_whole(o, l) && strstr(o, "ana") && strstr(o, "bien") && !strstr(o, "malo") && !strstr(o, "vault") && !strstr(o, E1));
+    parts_free(p, 3);
+    p[0] = part(3, 5, "{\"ok\":true,\"b\":\"" BR "\",\"state\":\"ready\",\"apart\":true}");
+    OK("hello", wv_hello(p, id, &apart) == 'r' && !strcmp(id, BR) && apart == 1 && wv_ok(p));
+    parts_free(p, 1);
+    static const char *const no_hello[] = { "", "{}", "[]", "{\"ok\":true}", "{\"state\":\"ready\"}", "{\"ok\":false,\"state\":\"ready\"}", "{\"ok\":\"true\",\"state\":\"ready\"}", "{\"ok\":true,\"state\":\"ready\"} x",
+        "{\"ok\":true,\"state\":\"pair\",\"state\":\"ready\"}", "{\"ok\":true,\"x\":{\"state\":\"ready\"}}", "{\"ok\":true,\"x\":\"\\\"state\\\":\\\"ready\\\"\"}", "{\"ok\":true,\"state\":\"READY\"}", "{\"ok\":true,\"state\":[\"ready\"]}" };
+    for (size_t i = 0; i < sizeof no_hello / sizeof *no_hello; i++) { p[0] = part(3, 5, no_hello[i]); int k = wv_hello(p, id, &apart); OK(no_hello[i], k != 'r' && !id[0]); parts_free(p, 1); }
+    p[0] = part(3, 5, "{\"error\":\"your password is hunter2\"}");
+    OK("an error of its own making", !strcmp(wv_error(p), "failed")); parts_free(p, 1);
+    p[0] = part(3, 5, "{\"error\":\"ask\"}"); OK("a known one", !strcmp(wv_error(p), "ask")); parts_free(p, 1);
+    /* rows that aren't whole, or are too long */
+    static const char *const bad_rows[] = { "{}", "1", "null", "\"x\"", ROW("x", "malo", "exact"), ROW(E2, "malo", "otro"), "{\"id\":\"" E2 "\",\"user\":\"malo\",\"kind\":\"exact\"}", "{\"id\":\"" E2 "\",\"user\":7,\"host\":\"a\",\"kind\":\"exact\"}" };
+    for (size_t i = 0; i < sizeof bad_rows / sizeof *bad_rows; i++) {
+        snprintf(q, sizeof q, "{\"ok\":true,\"logins\":[%s," ROW(E1, "bien", "site") "]}", bad_rows[i]);
+        p[0] = part(3, 5, q);
+        l = wv_offer(&M, p, 1, 0, o + 1, sizeof o - 2, &empty, &seen);
+        o[0] = '{'; strcpy(o + 1 + l, "}");
+        OK(bad_rows[i], l && json_whole(o, l + 2) && strstr(o, "bien") && !strstr(o, "malo") && !empty && seen == 1);
+        parts_free(p, 1);
+    }
+    /* what it is called, and what it calls itself */
+    p[0] = part(3, 5, "{\"ok\":true,\"logins\":[{\"id\":\"" E1 "\",\"title\":\"a\\u202eb\\nc\\u200b\",\"user\":\"u\",\"host\":\"h\",\"kind\":\"exact\",\"vault\":0,\"x\":\"malo\"}],\"near\":{\"host\":\"z\"}}");
+    l = wv_offer(&M, p, 1, 0, o, sizeof o, &empty, &seen);
+    OK("the vault is the one it came from, and the text is plain", l && strstr(o, "\"title\":\"abc\"") && strstr(o, "\"vault\":3") && !strstr(o, "\"vault\":0") && !strstr(o, "malo") && !strstr(o, "near"));
+    parts_free(p, 1);
+    p[0] = part(3, 5, "{\"ok\":true,\"status\":\"same\"}"); p[1] = part(4, 7, "{\"ok\":true,\"status\":\"never\"}");
+    l = wv_check(&M, p, 1, BR, AT, o, sizeof o); OK("the same, once there was a yes", l && !strcmp(o, "{\"status\":\"same\"}"));
+    l = wv_check(&M, p, 1, BR, "https://b.test", o, sizeof o); OK("never without it", l && !strcmp(o, "{\"status\":\"ask\"}"));
+    l = wv_check(&M, p, 2, BR, "https://b.test", o, sizeof o); OK("never here, from any", l && !strcmp(o, "{\"status\":\"never\"}"));
+    l = wv_look(&M, p, 1, o, sizeof o, &empty, &seen); OK("same, with nothing to show, is a new one", l && !empty && strstr(o, "\"new\""));
+    parts_free(p, 2);
+    OK("no vault: nothing", (l = wv_logins(&M, p, 0, BR, AT, o, sizeof o)) && !strcmp(o, "{\"state\":\"ask\"}"));
+    OK("in a small place, nothing", !wv_site(&M, p, 0, BR, AT, o, 10));
+
+    /* any bytes: what comes out is always whole JSON, or nothing */
+    static const char seed[] = "{\"ok\":true,\"state\":\"allowed\",\"status\":\"same\",\"b\":\"" BR "\",\"never\":false,\"each\":true,\"id\":\"" E1 "\",\"login\":" ROW(E1, "ana\\u202e", "exact") ",\"logins\":[" ROW(E1, "a\\\"b", "exact") "," ROW(E2, "\\u00f1\xc3\xb1", "site") "],\"matches\":[" ROW(E1, "x", "exact") "],\"near\":{\"host\":\"z.test\"}}";
+    unsigned s = 12345;
+    for (int k = 0; k < 60000; k++) {
+        size_t sl = sizeof seed - 1, cap = next(&s) % 4 ? sizeof o - 2 : next(&s) % 700 + 1;
+        for (int i = 0; i < 2; i++) {
+            char *b = malloc(sl + 1);
+            memcpy(b, seed, sl + 1);
+            for (unsigned c = next(&s) % 5; c; c--) b[next(&s) % sl] = (char)(next(&s) % 3 ? (unsigned)"{}[]\",:\\0u"[next(&s) % 10] : next(&s));
+            p[i] = (WvPart){ i * 3u, i * 5u, b, next(&s) % 5 ? sl : next(&s) % sl };
+        }
+        size_t r[6] = { wv_site(&M, p, 2, BR, AT, o, cap), 0 };
+        int fine = !r[0] || json_whole(o, r[0]);
+        r[1] = wv_logins(&M, p, 2, BR, AT, o, cap); fine &= !r[1] || json_whole(o, r[1]);
+        r[2] = wv_check(&M, p, 2, BR, AT, o, cap);  fine &= !r[2] || json_whole(o, r[2]);
+        r[3] = wv_one(&M, p, E1, o, cap);           fine &= !r[3] || json_whole(o, r[3]);
+        r[4] = wv_offer(&M, p, 2, k & 1, o + 1, cap, &empty, &seen); if (r[4]) { o[0] = '{'; strcpy(o + 1 + r[4], "}"); fine &= json_whole(o, r[4] + 2); }
+        r[5] = wv_look(&M, p, 2, o + 1, cap, &empty, &seen); if (r[5]) { o[0] = '{'; strcpy(o + 1 + r[5], "}"); fine &= json_whole(o, r[5] + 2); }
+        wv_hello(&p[1], id, &apart); wv_error(&p[1]); wv_id(&p[1], eid);
+        if (!fine) { OK("whole JSON", 0); printf("  %d\n", k); }
+        parts_free(p, 2);
+        if (bad > 20) return;
+    }
+    n++;
+}
+
 int main(void) {
+    many();
     wire();
     gate();
     peer();
