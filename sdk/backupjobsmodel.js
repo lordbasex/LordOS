@@ -14,7 +14,7 @@
 //
 // Texts are not made here: a text is { key, vars }, and a var may be a text too, { error: a code }, { at: seconds },
 // { pct } or { days }. backup.js (backupSay) puts them into words.
-import { backupItemState, backupMenu } from './backupstatusmodel.js';
+import { backupItemState, backupMenu, phaseOf, wasStopped } from './backupstatusmodel.js';
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -78,6 +78,8 @@ function destLine(d, st, names, now, lateSince) {
     const held = destsOf(st).some((x) => x.id !== d.id && x.state === 'waiting');
     return { tone: 'alarm', text: say(held ? 'silentHolds' : 'silent') };
   }
+  const phase = phaseOf(d);
+  if (phase) return { tone: 'busy', text: phase === 'checking' ? say('checking') : { key: `backup.line.${phase}` } };
   switch (d.state) {
     case 'running': { const pct = pctOf(d.progress); return { tone: 'busy', text: pct == null ? say('copying') : say('copyingPct', { pct: { pct } }) }; }
     case 'restoring': return { tone: 'busy', text: say('restoring') };
@@ -98,6 +100,7 @@ function destLine(d, st, names, now, lateSince) {
   }
   if (d.state === 'failed' || failed) return { tone: 'alarm', text: last.error ? say('failed', { error: { error: last.error } }) : say('failedPlain') };
   if (d.checking && !when) return { tone: 'none', text: say('checking') };     // it may have some: not "no backups yet"
+  if (wasStopped(d)) return { tone: 'none', text: num(d.next) > now ? { key: 'backup.line.stoppedNext', vars: { when: { at: d.next } } } : { key: 'backup.line.stopped' } };
   if (isLate(d, now, lateSince)) return { tone: 'alarm', text: when ? say('overdue', { when: { at: when } }) : say('overdueNever') };
   if (d.available == null) return { tone: 'none', text: say('checking') };
   if (d.check && d.check.state === 'done' && num(d.check.clear) + num(d.check.empty) > 0) return { tone: 'warn', text: say('unprotected') };
@@ -137,13 +140,13 @@ export function backupView(st, config, { now = Date.now() / 1000, lateSince = nu
     return { job: j.id, name: names.job(j.id, i), tone, texts: texts.length ? texts : [say('noDest')] };
   }).sort((a, b) => RANK[a.tone] - RANK[b.tone]);
 
-  const running = all.filter((d) => d.state === 'running' && !list(st.now).some((n) => n.dest === d.id && n.silent));
+  const running = all.filter((d) => d.state === 'running' && phaseOf(d) !== 'stopping' && !list(st.now).some((n) => n.dest === d.id && n.silent));
   const copying = list(st.now).some((n) => n.kind === 'backup');      // also one paused halfway
   const held = !!st.userPause || all.some((d) => d.state === 'paused' && d.why !== 'battery');
   const badge = !!trouble || rows.some((r) => r.tone === 'alarm');
-  const busy = all.some((d) => ['restoring', 'deleting', 'unlocking'].includes(d.state));
+  const busy = all.some((d) => phaseOf(d) === 'stopping' || ['restoring', 'deleting', 'unlocking'].includes(d.state));
   const mode = running.length ? 'running' : badge ? 'error' : busy ? 'busy' : all.some((d) => d.state === 'paused') ? 'paused' : 'idle';
-  const pcts = running.map((d) => pctOf(d.progress));
+  const pcts = running.map((d) => (phaseOf(d) ? null : pctOf(d.progress)));
   const pct = running.length && pcts.every((p) => p != null) ? pctOf(running.reduce((s, d) => ({ bytes: s.bytes + num(d.progress.bytes), totalBytes: s.totalBytes + num(d.progress.totalBytes) }), { bytes: 0, totalBytes: 0 })) : null;
 
   const foot = [];
@@ -158,7 +161,7 @@ export function backupView(st, config, { now = Date.now() / 1000, lateSince = nu
   if (copying) {
     if (held && !all.some((d) => d.state === 'running')) actions.push({ kind: 'resume' });
     else if (!all.some((d) => d.state === 'paused' && d.why === 'battery')) actions.push({ kind: 'pause' });
-    actions.push({ kind: 'stop' });
+    actions.push({ kind: 'stop', disabled: !all.some((d) => ['running', 'paused', 'waiting'].includes(d.state) && phaseOf(d) !== 'stopping') });
   } else {
     if (held) actions.push({ kind: 'resume' });
     actions.push({ kind: 'now', disabled: !all.some(canStart) });

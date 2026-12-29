@@ -5,6 +5,8 @@
 // backupjobsmodel.js (backupView, which gives this one when there is only one).
 //
 //   backupItemState(settings, status, appThere)   { shown, mode: 'idle'|'running'|'paused'|'busy'|'error', badge, motion, pct }
+//   phaseOf(status or destination)               what a backup is doing besides copying: 'checking' (its disk, before it begins),
+//                                                'counting', 'cleaning', 'saving', or 'stopping' once Stop was pressed; else null
 //   backupMenu(status)                            { lines: [{ key, vars, when? }], action: { kind: 'now'|'stop', disabled } }
 //   spinAngle(ms, period)                         the arrow's angle (degrees) at ms; it turns backwards, as time does in Backups
 //   pulseOpacity(ms, period)                      the arrow's opacity with Reduce motion: a slow breath between 0.4 and 1
@@ -23,10 +25,22 @@ const lastFailed = (st) => !!st.last && st.last.ok === 0 && num(st.last.when) > 
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
+// A backup isn't only copying: before, it looks at the disk and counts, and after it, the disk saves and what is old is deleted.
+// Each of them may take minutes on a slow or busy disk, and none has a percentage. An older lord-server doesn't say it (null).
+const PHASES = { start: 'checking', count: 'counting', clean: 'cleaning', save: 'saving' };
+export function phaseOf(x) {
+  const p = (x && x.progress) || {};
+  if (!x || !['running', 'paused', 'deleting'].includes(x.state)) return null;
+  if (x.stopping || p.stopping) return 'stopping';
+  return x.state === 'running' ? PHASES[p.phase] || null : null;
+}
+// The person stopped the last one, and there has been no good one since
+export const wasStopped = (x) => !!x && !!x.last && x.last.ok === -1 && num(x.last.when) > num(x.lastOk);
+
 // What the glyph shows. mode:
 //   running   a backup is copying: the arrow turns (pct: 0–100 once the size is known, else null)
 //   paused    a backup waits (the person paused it, or the computer runs on battery): still, no badge
-//   busy      Backups restores, deletes a backup or opens encrypted backups: still, no badge
+//   busy      Backups restores, deletes a backup, opens encrypted backups or is stopping: still, no badge
 //   error     the last backup failed, the chosen disk is not connected or encrypted backups wait for the passphrase:
 //             still, with the badge
 //   idle      everything else (no destination chosen yet is idle too: the menu says it)
@@ -36,12 +50,14 @@ export function backupItemState(s, st, appThere = true) {
   const out = { shown, mode: 'idle', badge: false, motion: false, pct: null };
   if (!st || typeof st !== 'object') return out;
   const state = String(st.state || 'idle');
+  const phase = phaseOf(st);
+  if (phase === 'stopping') { out.mode = 'busy'; return out; }
   if (state === 'running') {
     const p = st.progress || {};
     const total = num(p.totalBytes);
     out.mode = 'running';
     out.motion = true;
-    out.pct = total > 0 ? Math.max(0, Math.min(100, Math.floor((num(p.bytes) * 100) / total))) : null;
+    out.pct = !phase && total > 0 ? Math.max(0, Math.min(100, Math.floor((num(p.bytes) * 100) / total))) : null;
     return out;
   }
   if (state === 'paused') { out.mode = 'paused'; return out; }
@@ -55,6 +71,8 @@ export function backupItemState(s, st, appThere = true) {
 // The menu's lines (dim, not chosen) and its one action. A line is { key, vars } (an i18n key and its values) and, when
 // it names a time, `when` (seconds since 1970) that the screen formats ("today at 05:45") into vars.when.
 //   running   "Backing Up… 42 %" · Stop Backing Up
+//             "Counting the files…" and the like in the phases that have no percentage
+//   stopping  "Stopping…" · Stop Backing Up, off · then "Stopped", and the lines of idle
 //   paused    "Paused" (or "Paused: running on battery") · Stop Backing Up
 //   idle      "Last backup: today at 05:45" (or "No backups yet") · "Next: …" · Back Up Now
 //   error     the reason ("The last backup failed", "The backup disk is not connected", the passphrase line) first
@@ -64,8 +82,15 @@ export function backupMenu(st) {
   const lines = [];
   if (!st || typeof st !== 'object') return { lines: [{ key: 'backup.unavailable' }], action: { kind: 'now', disabled: true } };
   const state = String(st.state || 'idle');
+  const phase = phaseOf(st);
+  if (phase === 'stopping') {
+    lines.push({ key: 'backup.card.stopping' });
+    if ((st.progress || {}).phase === 'save') lines.push({ key: 'backup.card.stoppingSave' });
+    return { lines, action: { kind: 'stop', disabled: true } };
+  }
   if (state === 'running' || state === 'paused') {
-    if (state === 'running') {
+    if (phase) lines.push({ key: phase === 'checking' ? 'backup.checking' : `backup.card.${phase}` });
+    else if (state === 'running') {
       const { pct } = backupItemState({ menuBar: { backup: true } }, st);
       lines.push(pct == null ? { key: 'backup.item.backingUp' } : { key: 'backup.item.backingUpPct', vars: { pct } });
     } else lines.push({ key: st.battery ? 'backup.pausedBattery' : 'backup.paused' });
@@ -80,6 +105,7 @@ export function backupMenu(st) {
   else if (st.checking) lines.push({ key: 'backup.checking' });
   else if (missing) lines.push({ key: 'backup.destMissing' });
   if (lastFailed(st)) lines.push({ key: 'backup.item.failed' });
+  else if (state === 'idle' && wasStopped(st)) lines.push({ key: 'backup.state.stopped' });
   const lastOk = num(st.lastOk);
   // no backups yet: only once the disk has said so
   if (st.dest && (lastOk > 0 || !st.checking)) lines.push(lastOk > 0 ? { key: 'backup.lastOk', when: lastOk } : { key: 'backup.never' });

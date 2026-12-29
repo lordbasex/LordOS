@@ -1,8 +1,9 @@
 // jobs.jsx — Backups' first page: the jobs at the side, each with a line for each of its destinations, and the chosen one:
 // what is copied, where to and how it is protected (docs/BACKUP-JOBS.md section 2). What a destination says comes from
 // model.js destView.
+import { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Button, Dropdown, MenuButton, ProgressBar, LockGlyph, useTheme, backup, formatBytes, formatDate, formatNumber, t as tr } from '@lordos/sdk';
-import { destView, onlyRestores, statusOf, jobRisk, openSafes, wrongFiles, needsSetup, asksPlain, foundAt, foundFirst, dropJob, takesNoMore, LIMITS } from './model.js';
+import { destView, phaseOf, onlyRestores, statusOf, jobRisk, openSafes, wrongFiles, needsSetup, asksPlain, foundAt, foundFirst, dropJob, takesNoMore, LIMITS } from './model.js';
 import * as K from './keysmodel.js';
 import { modeLine } from './keys.jsx';
 import {
@@ -42,11 +43,37 @@ function Field({ name, children, strong }) {
   );
 }
 
+// What it is doing now, a line for each thing: how much is copied, or that it counts, cleans or waits for the disk. Once Stop was pressed, that,
+// and why it isn't over yet: at once when the disk saves (nobody can cut that), or when it takes long to answer
+const SLOW_MS = 1500;
+function Now({ d, v }) {
+  const phase = phaseOf(d), p = d.progress || {}, stopping = phase === 'stopping';
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!stopping) return undefined;
+    const id = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(id);
+  }, [stopping]);
+  const what = phase === 'checking' ? tr('backup.checking') : phase ? tr(`backup.card.${phase}`)
+    : p.totalBytes > 0 ? tr('backup.bytes', { done: formatBytes(p.bytes), total: formatBytes(p.totalBytes) }) : tr('backup.card.counting');
+  const why = !stopping ? '' : p.phase === 'save' ? tr('backup.card.stoppingSave') : slow ? tr('backup.card.stoppingDisk') : '';
+  const under = why || (phase === 'counting' && p.totalFiles > 0 ? count('backup.source.files', p.totalFiles) : !phase && p.file ? apart(p.file) : '');
+  return (
+    <Field name={tr('backup.card.now')}>
+      <Label>{what}</Label>
+      <ProgressBar value={phase || v.pct === null ? null : v.pct / 100} />
+      {under ? <Label dim size={why ? 12 : 11} one={!why}>{under}</Label> : null}
+    </Field>
+  );
+}
+
 function DestCard({ job, c, st, vols, home, onSheet, act }) {
   const th = useTheme();
   const d = statusOf(st, job.id, c.id), v = destView(c, d, st, nowSec()), at = { job: job.id, dest: c.id };
   const vol = vols.find((x) => c.path === x.path || c.path.startsWith(`${x.path}/`));
-  const name = destTitle(job, c, vols, home), last = d?.last, bad = wrongFiles(d?.check), going = d && ['running', 'paused'].includes(d.state) && d.progress;
+  const name = destTitle(job, c, vols, home), last = d?.last, bad = wrongFiles(d?.check), stopping = phaseOf(d) === 'stopping',
+    going = d && ((['running', 'paused'].includes(d.state) && !!d.progress) || stopping);
   const kind = vol?.external ? tr('backup.card.external') : '';
   const room = d?.available && d.total > 0 ? tr('backup.card.free', { free: formatBytes(d.free) }) : '';
   const notes = [];
@@ -90,11 +117,7 @@ function DestCard({ job, c, st, vols, home, onSheet, act }) {
       <Field name={tr('backup.card.what')} strong>{c.include && !c.include.length ? tr('backup.sheet.noneYet') : c.include ? tr('backup.card.some', { list: listOf(c.include.map((x) => apart(relName(x))), 2) }) : tr('backup.card.all')}</Field>
       <Field name={tr('backup.card.every')} strong>{schedule(c)}</Field>
       {going ? (
-        <Field name={tr('backup.card.now')}>
-          <Label>{d.progress.totalBytes > 0 ? tr('backup.bytes', { done: formatBytes(d.progress.bytes), total: formatBytes(d.progress.totalBytes) }) : tr('backup.card.counting')}</Label>
-          <ProgressBar value={v.pct === null ? null : v.pct / 100} />
-          {d.progress.file ? <Label dim size={11} one>{apart(d.progress.file)}</Label> : null}
-        </Field>
+        <Now d={d} v={v} />
       ) : null}
       {d ? <Field name={tr('backup.card.last')}>{d.lastOk ? cap(when(d.lastOk)) + (last?.ok && last.when === d.lastOk ? ` · ${tr('backup.card.new', { size: formatBytes(last.bytes) })}` : '') : tr('backup.card.noneYet')}</Field> : null}
       {d?.next > nowSec() && c.interval !== 'manual' && !going && !st.off ? <Field name={tr('backup.card.next')}>{cap(when(d.next))}</Field> : null}
@@ -105,9 +128,9 @@ function DestCard({ job, c, st, vols, home, onSheet, act }) {
       <View style={{ flex: 1 }} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 4 }}>
         <Button final={false} label={tr('backup.card.edit')} disabled={!!c.pending} onClick={() => onSheet({ kind: 'dest', job: job.id, dest: c.id })} />
-        {d?.state === 'running' ? <Button final label={tr('backup.pause')} onClick={() => act(() => backup.pause(true, at))} /> : null}
-        {d?.state === 'paused' && d.why !== 'battery' ? <Button final label={tr('backup.resume')} onClick={() => act(() => backup.pause(false, at))} /> : null}
-        {['running', 'paused', 'waiting'].includes(d?.state) ? <Button final label={tr('backup.stop')} onClick={() => act(() => backup.cancel(at))} /> : null}
+        {d?.state === 'running' && !stopping ? <Button final label={tr('backup.pause')} onClick={() => act(() => backup.pause(true, at))} /> : null}
+        {d?.state === 'paused' && d.why !== 'battery' && !stopping ? <Button final label={tr('backup.resume')} onClick={() => act(() => backup.pause(false, at))} /> : null}
+        {['running', 'paused', 'waiting', 'deleting'].includes(d?.state) ? <Button final label={tr('backup.stop')} disabled={stopping} onClick={() => act(() => backup.cancel(at))} /> : null}
         {plain || v.key === 'locked' || v.key === 'setup' ? <Button final={false} label={tr(plain ? 'backup.change' : v.key === 'locked' ? 'backup.card.unlock' : 'backup.card.passphrase')} onClick={() => onSheet({ kind: 'protect', job: job.id, dest: c.id })} /> : null}
         {['failed', 'full', 'refused', 'partial', 'late'].includes(v.key) && !d.unreadable && !plain ? <Button final label={tr('backup.card.retry')} onClick={() => act(() => backup.runNow(at))} /> : null}
       </View>
