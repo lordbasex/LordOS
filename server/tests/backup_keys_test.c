@@ -1067,8 +1067,14 @@ static void folder_wrong(void) {
     CHECK(!num_("unread") && count_of(enc_) == n + 1, "read again, by itself: unread %d, count %d of %d", num_("unread"), count_of(enc_), n + 1);
     /* its end is cut, and its head and its list are right: what is left of it is only known by opening it. Shut, it isn't deleted; open, it is */
     free(sh("truncate -s -40 '%s/backups/%s.use'; cp -a '%s/backups' '%s/cut'", at_disk, id, at_disk, T));
-    look_again();
+    char note[PATH_MAX + 8];                    /* (it is seen when room is freed) */
+    pthread_mutex_lock(&mu);
+    snprintf(note, sizeof note, "%s/sweep", dest_of(NULL, enc_)->kstate);
+    pthread_mutex_unlock(&mu);
+    fclose(fopen(note, "w"));
+    CHECK(!*(no = run_at("Personal", enc_)), "backups go on: %s", no);
     backup_away();
+    look_again();
     quiet_(20);
     e[0] = 0;
     CHECK(!strcmp(bad_(), id) && !strcmp(bad_left(), "unknown"), "shut: damaged '%s', '%s'", bad_(), bad_left());
@@ -1118,6 +1124,19 @@ static void folder_wrong(void) {
     char *left = sh("ls '%s/backups' | grep -c '%s'", at_disk, id);
     CHECK(!strcmp(left, "0"), "it is gone: %s", left);
     free(left); free(mid);
+    /* one that this computer hasn't joined, found out when its turn came: nothing is written, and the next session knows why */
+    pthread_mutex_lock(&mu);
+    Dest *d = (Dest *)dest_of(NULL, enc_);
+    int ours = d->ours;
+    d->ours = 0;
+    do_snapshot(d, 0);
+    d->ours = ours;
+    pthread_mutex_unlock(&mu);
+    bgsave_flush(NULL);
+    char *kept = sh("grep '%s' '%s'", enc_, state_path);
+    CHECK(strstr(kept, "\"error\":\"backup.notJoined\""), "remembered: %s", kept);
+    free(kept);
+    CHECK(!*(no = run_at("Personal", enc_)), "and it goes on: %s", no);
     free(sh("cp -a '%s' '%s/mine-kept'", mine_at, T));
 }
 /* this computer lost its copy of the set */

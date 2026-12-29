@@ -1967,7 +1967,8 @@ static void do_snapshot(Dest *d, long asked) {
     }
     if (d->disk.why || d->disk.doubt) { failed_early(d, d->disk.why ? d->disk.why : "backup.encUnreadable"); return; }
     int how = may_write(d);
-    if (how == RUN_RESTORES) { failed(d, restores_why(d)); emit(); return; }
+    /* (that it only restores isn't a failure to remember: the person made it so after it was asked for. What the disk says is: keysLost, notJoined…) */
+    if (how == RUN_RESTORES) { if (only(d)) { failed(d, restores_why(d)); emit(); } else failed_early(d, restores_why(d)); return; }
     if (how == RUN_LOCKED) { d->state = S_LOCKED; d->asked = asked ? asked : ++ask_no; emit(); return; }      /* it waits for the passphrase */
     /* what it copies, of its own */
     const char **marks = NULL;

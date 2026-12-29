@@ -156,7 +156,7 @@ It also says whether something of it can still be restored (`damaged[].left`). N
 | `elsewhere` | its head and its list are right, and a computer that this one doesn't know made it, or one made it with keys that this one hasn't (section 5): it is restored from there | no |
 | `unknown` | anything else: an error of the disk, or the backups are closed, for only opening one shows with which keys it was made (`age` doesn't say it, and its signature doesn't either). The window offers to open them, and looks again by itself | no |
 
-Such a look isn't a use: they don't stay open longer for it.
+That look doesn't keep them open longer (section 6).
 
 One that **can't be read now** (an error of the disk, no permission) isn't another computer's nor damaged: `unread` counts them, it is said that no room is freed meanwhile,
 and every look tries again.
@@ -275,6 +275,9 @@ doesn't.
 What opens the backups comes from `lord-vault` through a pipe, straight into locked memory of `lord-server`. It is there while something is looked at or restored and 10
 minutes more. **Lock**, the screen's lock, sleep and the end of the session wipe it where it is, also in the middle of a restore: what was being written then has no
 name in the home. It is never in JavaScript, in a log or in an answer.
+
+A look that Backups makes at a disk by itself uses what is open, and isn't a use: it doesn't move those 10 minutes, and when they are over nobody waits for it. They are wiped under it, and from that moment they open nothing for anybody.
+What a look had not finished telling by then is told as not known.
 
 Opening, joining and changing, and a new recovery key, are only for the person at this computer: `lord-server` refuses them to an agent and to somebody who
 watches from afar, and to anybody while the session is locked; `keysOp` tells them that there is a recovery key, not which.
