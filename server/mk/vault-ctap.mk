@@ -21,3 +21,9 @@ build/softkey-test: tests/softkey_test.c tests/softfido_pair.c ../tests/fido-sof
 	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/softkey_test.c tests/softfido_pair.c $(CTAP_SRC) build/obj/vault/monocypher.o -lpthread
 	./$@ || { rm -f $@; exit 1; }
 test: build/softkey-test
+# that key itself: what it keeps when it is pulled out, slow, wrong answers, leaving at a given moment
+build/simkey-test: tests/simkey_test.c tests/softfido_pair.c ../tests/fido-soft/softfido.c $(CTAP_SRC) $(CTAP_HDR) build/obj/vault/monocypher.o
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/simkey_test.c tests/softfido_pair.c $(CTAP_SRC) build/obj/vault/monocypher.o -lpthread
+	./$@ || { rm -f $@; exit 1; }
+test: build/simkey-test

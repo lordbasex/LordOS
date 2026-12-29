@@ -4,6 +4,7 @@
  * falsa (nuestro cliente no verifica firmas). Necesita root (crear un dispositivo uhid).
  *
  *   sudo build/softfido [--pin 1234] [--touches 3] [--seed hex32] [--one-secret] [--always-uv] [--bio] [--cred-len N] [--retries N]
+ *        [--state FILE] [--slow MS] [--drip MS] [--bad HOW[:WHAT[:N]]] [--gone WHEN[:WHAT[:N]]]
  *
  * Crea un dispositivo HID «LordOS Soft FIDO2» (página 0xF1D0) que aparece como /dev/hidrawN.
  * Habla CTAPHID (INIT, PING, CBOR, CANCEL, KEEPALIVE, ERROR) y CTAP2: getInfo, clientPIN
@@ -13,6 +14,13 @@
  * the person (the PIN, or --bio, a fingerprint of its own) and another for those by a touch alone. --one-secret: the same for both, as CTAP
  * 2.0 allowed. --always-uv: set to always ask for its PIN, so a request without one is refused (6.1.2 and 6.2.2, step 5). --cred-len: how
  * long its credential ids are, from 72 to 255. Three wrong PINs in a row and it answers nothing about the PIN until it is started again, as unplugged.
+ * --state FILE: what a real one keeps when it is pulled out: its secret, its PIN, the tries that are left and its counter. Read when it starts, if it is
+ * there (--pin, --seed and --retries only count the first time), and written before each answer that changes it. The three in a row aren't kept: unplugged.
+ * --slow MS: it takes that long to start on every command, saying "processing" meanwhile; --drip MS: and that long between the packets of an answer.
+ * --bad HOW[:WHAT[:N]]: it answers wrongly. HOW: cut (half of the answer), junk (bytes that aren't CBOR), empty, silent (nothing), channel (to somebody
+ * else), short (it says that there is more, and stops), flip (one bit of the answer), secret (all in order, with another secret), error (0x7f).
+ * --gone WHEN[:WHAT[:N]]: it is pulled out by itself: before (as the command arrives), touch (while it waits for one) or after (it did it, and nobody hears).
+ * WHAT: info, pin, make, get, look (a get with "up": false) or any; N: only the Nth of those since it started; without it, every one.
  * El toque se simula mandando KEEPALIVE «UPNEEDED» --touches veces cada 100 ms.
  * Comando del fabricante 0xC1 (pruebas): dato 0 = normal, 1 = nunca tocan (hasta CANCEL o 30 s),
  * 2 = el usuario rechaza (OPERATION_DENIED). */
@@ -30,6 +38,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -49,6 +58,16 @@ static int one_secret, always_uv, bio, no_silent, no_info, cred_len = 72, wrong_
 static int pin_set, retries = 8, touches = 3, mode;   /* mode: 0 normal, 1 sin toque, 2 rechazar */
 static uint32_t next_cid = 1;
 static unsigned counter;
+static const char *state;                                   /* --state */
+static int slow, drip;
+typedef struct { int how, what, nth; } Rule;                /* how: 0 none; nth: 0 every one */
+static Rule bad, gone;
+static int bad_now, gone_now;                               /* of the command that is being answered */
+enum { B_CUT = 1, B_JUNK, B_EMPTY, B_SILENT, B_CHANNEL, B_SHORT, B_FLIP, B_SECRET, B_ERROR };
+enum { G_BEFORE = 1, G_TOUCH, G_AFTER };
+static const char *const BAD[] = { "", "cut", "junk", "empty", "silent", "channel", "short", "flip", "secret", "error", NULL };
+static const char *const GONE[] = { "", "before", "touch", "after", NULL };
+static const char *const WHAT[] = { "any", "make", "get", "look", "info", "other", "pin", NULL };      /* by CTAP's number; look and other are ours */
 
 static long long now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000; }
 
@@ -57,6 +76,51 @@ static long long now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC
 static int uhid_write(const struct uhid_event *ev) {
     ssize_t r = write(ufd, ev, sizeof *ev);
     return r == (ssize_t)sizeof *ev ? 0 : -1;
+}
+
+/* pulled out: the device goes and nothing more is said */
+static void leave(void) {
+    struct uhid_event ev;
+    memset(&ev, 0, sizeof ev);
+    ev.type = UHID_DESTROY;
+    uhid_write(&ev);
+    fprintf(stderr, "softfido: gone\n");
+    _exit(0);
+}
+
+static int word(const char *w, size_t n, const char *const *of) { for (int i = 0; of[i]; i++) if (n && strlen(of[i]) == n && !memcmp(of[i], w, n)) return i; return -1; }
+static int rule(Rule *r, const char *a, const char *const *hows) {
+    const char *b = strchr(a, ':'), *c = b ? strchr(b + 1, ':') : NULL;
+    r->how = word(a, b ? (size_t)(b - a) : strlen(a), hows);
+    r->what = !b ? 0 : word(b + 1, c ? (size_t)(c - b - 1) : strlen(b + 1), WHAT);
+    r->nth = c ? atoi(c + 1) : 0;
+    return r->how > 0 && r->what >= 0 && (!c || r->nth > 0) ? 0 : -1;
+}
+
+static void save_state(void) {
+    if (!state) return;
+    char tmp[512], hex[65], ph[129] = "-";
+    for (int i = 0; i < 32; i++) snprintf(hex + 2 * i, 3, "%02x", master[i]);
+    for (size_t i = 0; pin_set && i < strlen(pin); i++) snprintf(ph + 2 * i, 3, "%02x", (uint8_t)pin[i]);
+    snprintf(tmp, sizeof tmp, "%s.new", state);
+    umask(077);
+    FILE *f = fopen(tmp, "we");
+    if (!f || fprintf(f, "softfido1 %s %s %d %d %u\n", hex, ph, retries, always_uv, counter) < 0 || fflush(f) || fsync(fileno(f)) || fclose(f) || rename(tmp, state)) { perror("softfido: --state"); _exit(1); }
+}
+/* 1 it was there, 0 it wasn't, -1 it isn't one of these */
+static int load_state(void) {
+    FILE *f = fopen(state, "re");
+    if (!f) return errno == ENOENT ? 0 : -1;
+    char hex[65] = "", ph[129] = "";
+    unsigned v;
+    const int n = fscanf(f, "softfido1 %64s %128s %d %d %u", hex, ph, &retries, &always_uv, &counter);
+    fclose(f);
+    if (n != 5 || strlen(hex) != 64) return -1;
+    for (int i = 0; i < 32; i++) { if (sscanf(hex + 2 * i, "%2x", &v) != 1) return -1; master[i] = (uint8_t)v; }
+    memset(pin, 0, sizeof pin);
+    pin_set = strcmp(ph, "-") != 0;
+    for (size_t i = 0; pin_set && i < strlen(ph) / 2 && i < sizeof pin - 1; i++) { if (sscanf(ph + 2 * i, "%2x", &v) != 1) return -1; pin[i] = (char)v; }
+    return 1;
 }
 
 static void send_pkt(const uint8_t p[64]) {
@@ -84,15 +148,28 @@ static void hid_reply(uint32_t cid, uint8_t cmd, const uint8_t *d, size_t n) {
         k = n - off < 59 ? n - off : 59;
         memcpy(p + 5, d + off, k);
         off += k;
+        if (drip) usleep((useconds_t)drip * 1000);
         send_pkt(p);
+        if (cmd == 0x90 && bad_now == B_SHORT && off < n) return;
     }
 }
 
 static void hid_error(uint32_t cid, uint8_t code) { hid_reply(cid, 0xbf, &code, 1); }
 static void ctap_reply(uint32_t cid, uint8_t status, const uint8_t *cbor, size_t n) {
     uint8_t b[2048];
+    if (gone_now == G_AFTER) leave();
     b[0] = status;
     if (n) memcpy(b + 1, cbor, n);
+    switch (bad_now) {
+    case B_CUT: n /= 2; break;
+    case B_JUNK: b[0] = 0; if (n < 40) n = 40; vc_random(b + 1, n); b[1] = 0xff; break;          /* 0xff: the end of something that never began */
+    case B_EMPTY: b[0] = 0; n = 0; break;
+    case B_SILENT: return;
+    case B_CHANNEL: cid ^= 0x00ffff00u; break;
+    case B_SHORT: if (n < 200) { memset(b + 1 + n, 0, 200 - n); n = 200; } break;                /* so that there are packets to miss */
+    case B_FLIP: { uint8_t w[2]; vc_random(w, 2); b[((size_t)w[0] << 8 | w[1]) % (n + 1)] ^= 0x10; } break;
+    case B_ERROR: b[0] = 0x7f; n = 0; break;
+    }
     hid_reply(cid, 0x90, b, n + 1);
 }
 static void keepalive(uint32_t cid, uint8_t st) {
@@ -184,6 +261,7 @@ static void do_client_pin(uint32_t cid, const Cb *c) {
         if (l < 4 || l > 63) { ctap_reply(cid, 0x37, NULL, 0); return; }
         memcpy(pin, np, l); pin[l] = 0;
         pin_set = 1; retries = 8;
+        save_state();
         fprintf(stderr, "softfido: PIN puesto\n");
         ctap_reply(cid, 0, NULL, 0);
     } else if (sub == 5 || sub == 4) {                /* getPINToken; changePIN: the old one is checked the same way */
@@ -205,18 +283,21 @@ static void do_client_pin(uint32_t cid, const Cb *c) {
         if (memcmp(dec, h, 16)) {
             retries--;
             wrong_in_a_row++;
+            save_state();
             new_key_agreement();
             ctap_reply(cid, retries <= 0 ? 0x32 : wrong_in_a_row >= 3 ? 0x34 : 0x31, NULL, 0);
             return;
         }
         retries = 8;
         wrong_in_a_row = 0;
+        save_state();
         if (sub == 4) {
             uint8_t np[64];
             aes_iv0(shared, c->it[ne].ptr, np, 64, 0);
             size_t l = strnlen((char *)np, 64);
             if (l < 4 || l > 63) { ctap_reply(cid, 0x37, NULL, 0); return; }
             memcpy(pin, np, l); pin[l] = 0;
+            save_state();
             vc_random(pin_token, 32);
             ctap_reply(cid, 0, NULL, 0);
             return;
@@ -254,6 +335,7 @@ static void finish_make(uint32_t cid, const Cb *c) {
     memcpy(ad, rph, 32); n = 32;
     ad[n++] = (uint8_t)(0x01 | 0x40 | (want_hmac ? 0x80 : 0) | (bio || cb_map_int(c, 0, 8) >= 0 ? 0x04 : 0));
     counter++;
+    save_state();
     ad[n++] = (uint8_t)(counter >> 24); ad[n++] = (uint8_t)(counter >> 16); ad[n++] = (uint8_t)(counter >> 8); ad[n++] = (uint8_t)counter;
     memcpy(ad + n, aaguid, 16); n += 16;
     ad[n++] = 0; ad[n++] = (uint8_t)cred_len;
@@ -290,6 +372,7 @@ static void finish_assert(uint32_t cid, const Cb *c, const uint8_t rph[32], cons
         else hmac_sha256(cr, 32, (const uint8_t *)(uv ? "with uv" : "without uv"), uv ? 7 : 10, one);
         hmac_sha256(one, 32, salt, 32, plain);
         if (sl == 64) hmac_sha256(one, 32, salt + 32, 32, plain + 32);
+        if (bad_now == B_SECRET) plain[0] ^= 1;
         aes_iv0(shared, plain, out, sl, 1);
         outn = sl;
     }
@@ -298,6 +381,7 @@ static void finish_assert(uint32_t cid, const Cb *c, const uint8_t rph[32], cons
     memcpy(ad, rph, 32); n = 32;
     ad[n++] = (uint8_t)(0x01 | (uv ? 0x04 : 0) | (outn ? 0x80 : 0));
     counter++;
+    save_state();
     ad[n++] = (uint8_t)(counter >> 24); ad[n++] = (uint8_t)(counter >> 16); ad[n++] = (uint8_t)(counter >> 8); ad[n++] = (uint8_t)counter;
     CbW w;
     if (outn) {
@@ -318,6 +402,20 @@ static void finish_assert(uint32_t cid, const Cb *c, const uint8_t rph[32], cons
 /* Espera el «toque»: KEEPALIVE cada 100 ms. Devuelve 0 si tocaron, o el estado de error
  * (CANCEL → 0x2D, rechazo → 0x27, 30 s → 0x2F). Mientras tanto atiende los paquetes que llegan. */
 static int read_event(int timeout, uint8_t pkt[64]);
+static int pass_time(uint32_t cid, int ms) {
+    long long until = now_ms() + ms;
+    while (now_ms() < until) {
+        uint8_t p[64];
+        int r = read_event((int)(until - now_ms()), p);
+        if (r < 0) return -1;
+        if (r == 1) {
+            uint32_t pc = (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
+            if (pc == cid && p[4] == 0x91) return -1;              /* CANCEL */
+            if (pc != cid && (p[4] & 0x80)) hid_error(pc, 0x06);   /* otro canal: ocupado */
+        }
+    }
+    return 0;
+}
 static int wait_touch(uint32_t cid) {
     long long start = now_ms();
     int sent = 0;
@@ -326,17 +424,8 @@ static int wait_touch(uint32_t cid) {
         if (now_ms() - start > 30000) return 0x2f;
         keepalive(cid, 2);
         sent++;
-        long long until = now_ms() + 100;
-        while (now_ms() < until) {
-            uint8_t p[64];
-            int r = read_event((int)(until - now_ms()), p);
-            if (r < 0) return 0x2d;
-            if (r == 1) {
-                uint32_t pc = (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
-                if (pc == cid && p[4] == 0x91) return 0x2d;            /* CANCEL */
-                if (pc != cid && (p[4] & 0x80)) hid_error(pc, 0x06);   /* otro canal: ocupado */
-            }
-        }
+        if (pass_time(cid, 100)) return 0x2d;
+        if (gone_now == G_TOUCH) leave();
     }
 }
 
@@ -379,6 +468,17 @@ static void do_assert(uint32_t cid, const Cb *c) {
     finish_assert(cid, c, rph, cr, c->it[found].ptr, c->it[found].len, uv);
 }
 
+/* which rules are for this command */
+static int applies(const Rule *r, int cmd, const int *seen) { return r->how && (!r->what || r->what == cmd) && (!r->nth || r->nth == seen[r->what]) ? r->how : 0; }
+static void what_now(int cmd, const Cb *c) {
+    static int seen[8];
+    if (cmd == 2 && cb_type(c, cb_map_text(c, cb_map_int(c, 0, 5), "up")) == CB_FALSE) cmd = 3;
+    else if (cmd != 1 && cmd != 2 && cmd != 4 && cmd != 6) cmd = 5;
+    seen[0]++; seen[cmd]++;
+    bad_now = applies(&bad, cmd, seen);
+    gone_now = applies(&gone, cmd, seen);
+}
+
 static void handle_msg(uint32_t cid, uint8_t cmd, const uint8_t *d, size_t n) {
     if (cmd == 0x86) {                                    /* INIT */
         if (n != 8) { hid_error(cid, 0x03); return; }
@@ -399,6 +499,12 @@ static void handle_msg(uint32_t cid, uint8_t cmd, const uint8_t *d, size_t n) {
     Cb c;
     if (n > 1 && cb_parse(&c, d + 1, n - 1, it, 256, 0)) { ctap_reply(cid, 0x12, NULL, 0); return; }   /* INVALID_CBOR */
     if (n == 1) { c.it = it; c.n = 0; }
+    what_now(d[0], &c);
+    if (gone_now == G_BEFORE) leave();
+    for (int left = slow; left > 0; left -= 100) {
+        keepalive(cid, 1);
+        if (pass_time(cid, left < 100 ? left : 100)) { ctap_reply(cid, 0x2d, NULL, 0); return; }
+    }
     switch (d[0]) {
     case 0x04: if (no_info) ctap_reply(cid, 0x7f, NULL, 0); else do_get_info(cid); break;
     case 0x06: do_client_pin(cid, &c); break;
@@ -488,8 +594,18 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--no-info")) no_info = 1;           /* one that fails when it is asked what it is */
         else if (!strcmp(argv[i], "--no-silent")) no_silent = 1;       /* an older one, which says no to "up": false */
         else if (!strcmp(argv[i], "--retries") && i + 1 < argc) retries = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--state") && i + 1 < argc) state = argv[++i];
+        else if (!strcmp(argv[i], "--slow") && i + 1 < argc) slow = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--drip") && i + 1 < argc) drip = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--bad") && i + 1 < argc && !rule(&bad, argv[i + 1], BAD)) i++;
+        else if (!strcmp(argv[i], "--gone") && i + 1 < argc && !rule(&gone, argv[i + 1], GONE)) i++;
         else if (!strcmp(argv[i], "--cred-len") && i + 1 < argc) { cred_len = atoi(argv[++i]); if (cred_len < 72 || cred_len > 255) return 2; }
         else { fprintf(stderr, "uso: softfido [--pin PIN] [--touches N] [--seed hex32]\n"); return 2; }
+    }
+    if (state) {
+        int had = load_state();
+        if (had < 0) { fprintf(stderr, "softfido: %s isn't a key's\n", state); return 1; }
+        if (!had) save_state();
     }
     vc_random(pin_token, 32);
     new_key_agreement();
