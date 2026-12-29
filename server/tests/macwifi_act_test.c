@@ -481,6 +481,7 @@ int main(void) {
     memcpy(full, base, sizeof base);
     memcpy(full + 2, all, sizeof all);
     /* ... with this kernel's headers, a note about it, and another kernel that has the driver and a note of its own */
+#define NO_PURGE() (!strstr(dpkg_log(), "--purge") && !strstr(dpkg_log(), "--remove"))
 #define MAKEFILE PKG_SYS "/lib/modules/" K "/build/Makefile"
 #define ELSEWHERE PKG_SYS "/lib/modules/" OTHER "/updates/dkms/wl.ko.xz"
 #define THERE() (fresh(), installed(full, 2 + NALL), put(MAKEFILE, ""), put(ELSEWHERE, "ko"), put(MACWIFI_NOTES "/broadcom-sta--6.30.223.271--" K, "6.30.223.271-26 build\n"), \
@@ -490,6 +491,25 @@ int main(void) {
     CHECK(!ran_dpkg() && !fetches && !access(ELSEWHERE, F_OK), "nothing is installed, and the other kernel keeps its module");
     CHECK(!strncmp(ran, TRY "/usr/sbin/modprobe", sizeof TRY + 17), "dkms-try, by its fixed path, for this kernel only");
     CHECK(count(MACWIFI_NOTES "/broadcom-sta--*--" NEWER) == 1, "another kernel's note stays");
+    THERE(); put(MACWIFI_NOTES "/broadcom-sta--6.30.223.271--1" K, "6.30.223.271-26 build\n"); SAYS("OK macwifi.restart");
+    CHECK(!access(MACWIFI_NOTES "/broadcom-sta--6.30.223.271--1" K, F_OK), "nor one of a kernel whose name ends like this one's");
+    /* dpkg had something else to finish: no note is left on the other kernels because of that */
+    THERE(); (void)!system("sed -i '/^Package: gcc$/{n;s/^Status: .*/Status: install ok unpacked/}' " DPKG_STATUS); SAYS("OK macwifi.restart");
+    CHECK(strstr(dpkg_log(), "--configure -a") && access(MACWIFI_NOTES "/broadcom-sta--" OTHER, F_OK) && count(MACWIFI_NOTES "/broadcom-sta--*--" NEWER) == 1, "dpkg's other work leaves no empty note, and the real ones stay");
+    /* dpkg can't finish the driver's own configuration, and nothing is missing: it is built, with the ISO's packages or without */
+    for (int i = 0; i < 2; i++) {
+        THERE(); (void)!system("sed -i '/^Package: " MACWIFI_PKG "$/{n;s/^Status: .*/Status: install ok half-configured/}' " DPKG_STATUS); if (i) gone(PKG_SYS MACWIFI_STORE);
+        SAYS("OK macwifi.restart"); CHECK(!strncmp(ran, TRY, sizeof TRY - 1) && !fetches && NO_PURGE() && !strstr(dpkg_log(), "--install") && access(MACWIFI_NOTES "/broadcom-sta--" OTHER, F_OK), "(%d) only built: %s", i, dpkg_log());
+    }
+    /* and without DKMS something is missing: that is what is said */
+    P nodkms[2 + NALL];
+    int nd = 0;
+    for (int i = 0; i < 2 + NALL; i++) if (strcmp(full[i].name, "dkms")) nodkms[nd++] = full[i];
+    CHECK(nd == 1 + NALL, "DKMS was in the list");
+    THERE(); installed(nodkms, nd); (void)!system("sed -i '/^Package: " MACWIFI_PKG "$/{n;s/^Status: .*/Status: install ok half-configured/}' " DPKG_STATUS); gone(PKG_SYS MACWIFI_STORE);
+    SAYS("ERR macwifi.needsInternet"); CHECK(!strstr(ran, "dkms-try") && NO_PURGE(), "nothing is built without it");
+    /* the headers' package is there and its files aren't: Internet wouldn't bring anything either */
+    THERE(); gone(PKG_SYS "/lib/modules/" K "/build"); mode("cut"); SAYS("ERR macwifi.buildCut kernel=6.12.122+deb13-amd64 reason=macwifi.asBefore"); CHECK(!fetches && !ran_dpkg(), "nothing to bring");
     THERE(); mode("refused");
     SAYS("ERR macwifi.buildFailed kernel=6.12.122+deb13-amd64 reason=macwifi.asBefore");
     CHECK(!ran_dpkg() && !access(ELSEWHERE, F_OK) && !strcmp(ran, TRY), "nothing is removed: it works on another kernel");
@@ -549,7 +569,6 @@ int main(void) {
 #define OTHERS() (CAME() && listed("linux-headers-" K) && listed("linux-headers-amd64"))
 #define NO_CACHE() gone(PKG_CACHE)       /* what was downloaded before the cut */
 #define BUILT PKG_SYS "/lib/modules/" K "/updates/dkms/wl.ko.xz"
-#define NO_PURGE() (!strstr(dpkg_log(), "--purge") && !strstr(dpkg_log(), "--remove"))
     CUT();
     { struct stat js;
       CHECK(listed(MACWIFI_PKG) && !stat(JOURNAL, &js) && (js.st_mode & 07777) == 0600, "half of it is there, and written down for root only: %s", slurp(JOURNAL));
@@ -585,6 +604,7 @@ int main(void) {
     /* without Internet nothing is taken out, whatever is missing */
     CUT(); gone(PKG_SYS MACWIFI_STORE); NO_CACHE();
     SAYS("ERR macwifi.needsInternet"); CHECK(listed(MACWIFI_PKG) && CAME() && NO_PURGE() && !access(JOURNAL, F_OK), "tried again without the packages: nothing is taken out, and it is still known");
+    CHECK(strstr(auto_list(), "\ngcc\n") && !strstr(auto_list(), "linux-headers-" K), "what never came isn't in the list of dependencies: %s", auto_list());
     debian(all, NALL); SAYS("ERR macwifi.noInternet"); CHECK(listed(MACWIFI_PKG) && CAME() && NO_PURGE() && !access(JOURNAL, F_OK), "nor without Internet");
     net = NET_OK; SAYS("OK macwifi.restart"); CHECK(access(JOURNAL, F_OK) && fetches == 3, "with it, the rest is brought (%d)", fetches);
     /* meanwhile the person asked for one of them by its name, in the Store: it isn't a dependency again */

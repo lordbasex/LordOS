@@ -1469,8 +1469,8 @@ static int macwifi_load(const MacWifi *m) {
     return 0;
 }
 
-/* dkms-try's notes about this driver on a kernel (all: on every one): taken away */
-static void macwifi_notes_drop(const char *kernel) {
+/* dkms-try's notes about this driver on a kernel (NULL: on every one), or only the empty ones of macwifi_notes_wait: taken away */
+static void macwifi_notes_drop(const char *kernel, int empty) {
     glob_t g;
     char p[400];
     snprintf(p, sizeof p, MACWIFI_NOTES "/broadcom-sta--*%.120s", kernel ? kernel : "");
@@ -1478,6 +1478,8 @@ static void macwifi_notes_drop(const char *kernel) {
         size_t kl = kernel ? strlen(kernel) : 0;
         for (size_t i = 0; i < g.gl_pathc; i++) {
             const char *e = g.gl_pathv[i] + strlen(g.gl_pathv[i]) - kl;
+            struct stat st;
+            if (empty && (lstat(g.gl_pathv[i], &st) || st.st_size)) continue;
             if (!kl || (e[-1] == '-' && e[-2] == '-')) unlink(g.gl_pathv[i]);
         }
         globfree(&g);
@@ -1708,7 +1710,11 @@ static int macwifi_install(const char *kernel, const char *hdr) {
         dpkg_unfinished(PKG_SYS "/var/lib/dpkg", half, 64, &nh);
     }
     if (first) macwifi_autos(0);                                /* not before: dpkg may not have put in its status yet what it was unpacking */
-    int state = dpkg_state(MACWIFI_PKG), known = state >= DS_CUT, whole = state == DS_WHOLE;
+    int state = dpkg_state(MACWIFI_PKG), known = state >= DS_CUT;
+    /* whole: nothing of it is missing. Also when dpkg couldn't configure it and has the only package it depends on: there is
+     * nothing to bring, and what is left is to build it */
+    int whole = state == DS_WHOLE || (state == DS_THERE && dpkg_state("dkms") == DS_WHOLE);
+    if (whole) macwifi_notes_drop(NULL, 1);                     /* they were for its configuration */
     close(dl);
     AutoList al;
     auto_load(&al);
@@ -1741,7 +1747,7 @@ static int macwifi_install(const char *kernel, const char *hdr) {
     if (room >= 0 && room < need) { admin_err("macwifi.space", "mb", mb, NULL); goto out; }
     if (nn && !macwifi_store_open(&x, dir, sizeof dir)) {
         plan_make(&x, &st, names, nn, NULL, 0, &o, &p);
-        have = p.ok && p.n > 0 && !macwifi_older(&p);
+        have = p.ok && !macwifi_older(&p);                     /* an empty one too: nothing is missing */
         for (int i = 0; have && i < p.n; i++)
             if (p.items[i].rec >= 0 && macwifi_store_copy(&x, p.items[i].rec)) have = 0;
         if (!have) {
@@ -1774,7 +1780,7 @@ static int macwifi_install(const char *kernel, const char *hdr) {
     }
     say_plan(&p, &x);
     admin_say("LOG", "plan total %llu %lld", (unsigned long long)p.download, (long long)p.isize_delta);   /* i18n-ok: protocol line parsed by the desktop */
-    macwifi_notes_drop(whole ? kernel : NULL);                  /* what couldn't be built before is tried again */
+    macwifi_notes_drop(whole ? kernel : NULL, 0);                  /* what couldn't be built before is tried again */
     if (!whole && status_find(&st, "lordos", 6)) macwifi_notes_wait();      /* without that package nothing would build it afterwards */
     plan_quiet = 1;
     plan_starts = macwifi_journal;
@@ -1796,7 +1802,7 @@ static int macwifi_install(const char *kernel, const char *hdr) {
         room = macwifi_room();
         macwifi_uncache(&x, &p);
         if (bad && plan_fail.why < PF_DPKG) {                   /* dpkg hadn't started: nothing to undo */
-            if (!known) macwifi_notes_drop(NULL);
+            if (!known) macwifi_notes_drop(NULL, 0);
             switch (plan_fail.why) {
             case PF_NET: admin_err("macwifi.noInternet", NULL); break;
             case PF_SERVER: admin_err("macwifi.serverRefused", "name", plan_fail.pkg, "status", lerr_int(plan_fail.code), NULL); break;
@@ -1808,7 +1814,7 @@ static int macwifi_install(const char *kernel, const char *hdr) {
             }
         } else {
             keep = macwifi_undo(upgraded, had, undo, sizeof undo);
-            if (had < 0 && !keep) macwifi_notes_drop(NULL);
+            if (had < 0 && !keep) macwifi_notes_drop(NULL, 0);
             if (noted == 2) admin_err("macwifi.buildFailed", "kernel", kernel, "reason", undo, NULL);
             else if (dpkg_no_space || (room >= 0 && room < MACWIFI_LOW_MB)) admin_err("macwifi.diskFull", "reason", undo, NULL);
             else if (bad) admin_err("macwifi.dpkgFailed", "code", lerr_int(plan_fail.code), "reason", undo, NULL);
