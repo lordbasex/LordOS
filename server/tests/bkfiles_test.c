@@ -1,0 +1,179 @@
+/* bkfiles_test.c — the key set's files (src/backup/bkfiles.c): every step of a change fails, in four ways, on this computer and on a disk, and there is always a
+ * whole one; another computer's stay; names, links and what isn't one of ours. The files are only as bkset.c writes their open part: nothing is opened here. */
+#include "backup/bkfiles.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static int fails, checks;
+#define CHECK(ok, ...) do { checks++; if (!(ok)) { fails++; fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
+static int at, now, once, how;
+static int step(const char *what) { (void)what; now++; return at && (once ? now == at : now >= at) ? how : 0; }
+
+static BkfSet make(uint32_t n, int who) {       /* who: what tells one of the same number from another */
+    char t[700];
+    BkfSet s;
+    int k = snprintf(t, sizeof t, "{\"lordosBackupKeys\":1,\"set\":\"000102030405060708090a0b0c0d0e0f\",\"n\":%u,\"public\":\"%c%.42s=\",\"argon2id\":{\"kib\":65536,\"passes\":3,\"salt\":\"x\"},"
+                     "\"ways\":[{\"kind\":\"both\",\"pin\":true},{\"kind\":\"both\",\"pin\":false},{\"kind\":\"recovery\"}],\"sealed\":\"%d\"}", n, 'A' + who, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", who);
+    CHECK(!bkf_peek(t, (size_t)k, &s), "a set");
+    return s;
+}
+static BkfMine mine(uint32_t n, int who) {
+    BkfMine m;
+    memset(&m, 0, sizeof m);
+    m.s = make(n, who);
+    memset(m.seed, 7, 32);
+    m.nsigners = 1;
+    memset(m.signer[0].pub, 9, 32);
+    snprintf(m.signer[0].name, BKF_NAME, "una \"PC\" ñ");
+    m.nnames = 3;
+    snprintf(m.name[0].name, BKF_NAME, "Azul %u", n);
+    m.made = 1234;
+    return m;
+}
+static void empty(const char *d) { char c[600]; snprintf(c, sizeof c, "find '%s' -mindepth 1 -delete", d); if (system(c)) {} }
+static int files(int dir) { BkfSet v[BKF_FILES]; int n = bkf_list(dir, v, BKF_FILES); for (int i = 0; i < n; i++) bkf_free(&v[i]); return n; }
+static uint32_t top_of(int dir) { BkfSet v[BKF_FILES]; int n = bkf_list(dir, v, BKF_FILES); uint32_t r = n > 0 ? v[0].n : 0; for (int i = 0; i < n; i++) bkf_free(&v[i]); return r; }
+static int count(const char *d, const char *like) { char c[700]; snprintf(c, sizeof c, "find '%s' -name '%s' | wc -l", d, like); FILE *f = popen(c, "r"); int n = -1; if (f) { if (fscanf(f, "%d", &n) != 1) n = -1; pclose(f); } return n; }
+
+int main(void) {
+    char T[] = "/tmp/lordos-bkfiles-XXXXXX", D[64], L[64], sub[128];
+    static const char SET[] = "000102030405060708090a0b0c0d0e0f";
+    if (!mkdtemp(T)) return 2;
+    snprintf(D, sizeof D, "%s/disk", T);
+    snprintf(L, sizeof L, "%s/here", T);
+    mkdir(D, 0700);
+    mkdir(L, 0700);
+    snprintf(sub, sizeof sub, "%s/%s", L, SET);
+    int disk = open(D, O_RDONLY | O_DIRECTORY), here = open(L, O_RDONLY | O_DIRECTORY), others, dir;
+    bkf_step = step;
+
+    /* what is read */
+    BkfSet s = make(3, 0), x;
+    CHECK(s.n == 3 && s.mode == BKF_BOTH && s.nw == 3 && s.w[0].pin && !s.w[1].pin && s.w[2].kind == BKF_RECOVERY, "the open part");
+    static const char *const bad[] = { "", "{}", "[]", "{\"lordosBackupKeys\":2}", "{\"lordosBackupKeys\":1,\"set\":\"00\",\"n\":1}",
+        "{\"lordosBackupKeys\":1,\"set\":\"000102030405060708090a0b0c0d0e0f\",\"n\":0,\"public\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"ways\":[{\"kind\":\"key\"}],\"sealed\":\"\"}",
+        "{\"lordosBackupKeys\":1,\"set\":\"000102030405060708090a0b0c0d0e0f\",\"n\":1.5,\"public\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"ways\":[{\"kind\":\"key\"}],\"sealed\":\"\"}",
+        "{\"lordosBackupKeys\":1,\"set\":\"000102030405060708090a0b0c0d0e0f\",\"n\":1,\"public\":\"AAA\",\"ways\":[{\"kind\":\"key\"}],\"sealed\":\"\"}",
+        "{\"lordosBackupKeys\":1,\"set\":\"000102030405060708090a0b0c0d0e0f\",\"n\":1,\"public\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"ways\":[{\"kind\":\"key\"},{\"kind\":\"both\"}],\"sealed\":\"\"}",
+        "{\"lordosBackupKeys\":1,\"set\":\"000102030405060708090a0b0c0d0e0f\",\"n\":1,\"public\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"ways\":[],\"sealed\":\"\"}" };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) { int r = bkf_peek(bad[i], strlen(bad[i]), &x); CHECK(r, "taken: %s", bad[i]); if (!r) bkf_free(&x); }
+    for (size_t i = 0; i < s.len; i++) if (!bkf_peek(s.text, i, &x)) { CHECK(0, "cut at %zu", i); bkf_free(&x); }
+
+    /* a disk: put, again, and what there was before goes */
+    BkfMine m = mine(3, 0);
+    CHECK(!bkf_put(disk, &m.s, 0, bkf_had, &m, &others) && !others && top_of(disk) == 3, "put");
+    CHECK(!bkf_put(disk, &m.s, 1, bkf_had, &m, &others) && files(disk) == 1, "again");
+    BkfMine m4 = mine(4, 1);
+    m4.had = malloc(32); m4.nhad = 1;
+    memcpy(m4.had[0], m.s.sha, 32);
+    CHECK(!bkf_put(disk, &m4.s, 0, bkf_had, &m4, &others) && !others && files(disk) == 1 && top_of(disk) == 4, "a change");
+    /* another computer's, later: it stays, and the one it took away isn't put back */
+    BkfSet o5 = make(5, 2), o4 = make(4, 3), o3 = make(3, 4);
+    BkfMine none = mine(1, 9);
+    empty(D);
+    CHECK(!bkf_put(disk, &o5, 0, bkf_had, &none, &others) && files(disk) == 1, "theirs");
+    CHECK(!bkf_put(disk, &m4.s, 1, bkf_had, &m4, &others) && others == 1 && files(disk) == 1, "taken away by another computer: not put back");
+    CHECK(!bkf_put(disk, &m4.s, 0, bkf_had, &m4, &others) && others == 1 && files(disk) == 2 && top_of(disk) == 5, "never there: beside it");
+    /* two of the same number */
+    empty(D);
+    CHECK(!bkf_put(disk, &o4, 0, bkf_had, &none, &others) && !bkf_put(disk, &m4.s, 0, bkf_had, &m4, &others) && others == 1 && files(disk) == 2 && count(D, "keys-4-????????.json") == 1, "of the same number");
+    CHECK(!bkf_put(disk, &m4.s, 1, bkf_had, &m4, &others) && files(disk) == 2, "and again");
+    CHECK(!bkf_put(disk, &o3, 0, bkf_had, &none, &others) && others == 2 && files(disk) == 3, "a lower one that isn't known stays");
+    /* one of another set: nothing is written */
+    empty(D);
+    char *t = strdup(s.text);
+    t[strstr(t, "0001") - t + 1] = '9';
+    CHECK(!bkf_peek(t, s.len, &x) && !bkf_put(disk, &x, 0, bkf_had, &none, &others), "another set");
+    bkf_free(&x);
+    free(t);
+    CHECK(bkf_put(disk, &m.s, 0, bkf_had, &m, &others) == -2 && files(disk) == 1, "another set's folder");
+    /* names and what isn't a file */
+    empty(D);
+    char p[200];
+    static const char *const names[] = { "keys-3.json", "keys-03.json", "keys-3.json.bak", "keys--3.json", "keys-4.json", "keys-3-1234567.json", "keys-3-ABCDEF01.json", "keys-3-abcdef01.json", "keys-99999999999.json" };
+    for (size_t i = 0; i < sizeof names / sizeof *names; i++) { snprintf(p, sizeof p, "%s/%s", D, names[i]); FILE *f = fopen(p, "w"); if (f) { fwrite(s.text, 1, s.len, f); fclose(f); } }
+    CHECK(files(disk) == 2, "names: %d", files(disk));                    /* the first, and the one with a hash that looks right */
+    empty(D);
+    snprintf(p, sizeof p, "%s/away", T);
+    FILE *f = fopen(p, "w"); if (f) { fwrite(s.text, 1, s.len, f); fclose(f); }
+    char q[200]; snprintf(q, sizeof q, "%s/keys-3.json", D);
+    CHECK(!symlink(p, q) && files(disk) == 0, "a link isn't one");
+    CHECK(!bkf_put(disk, &m.s, 0, bkf_had, &m, &others) && files(disk) == 1 && count(D, "keys-3-*") == 1, "and isn't written through");
+
+    /* each step of a change on a disk fails: 0 the power, 1 once, 2 no room from there on, 3 no room once */
+    int steps = 0;
+    for (int mode = 0; mode < 4; mode++) for (int i = 1; !i || i <= (steps ? steps : 99); i++) {
+        empty(D);
+        at = 0;
+        CHECK(!bkf_put(disk, &m.s, 0, bkf_had, &m, NULL), "before");
+        now = 0; at = i; once = mode & 1; how = mode < 2 ? EIO : ENOSPC;
+        int r = bkf_put(disk, &m4.s, 0, bkf_had, &m4, &others);
+        if (!steps && now < i) { steps = i - 1; at = 0; break; }
+        at = 0;
+        CHECK(files(disk) >= 1 && (top_of(disk) == 3 || top_of(disk) == 4), "mode %d, step %d: there is one", mode, i);
+        CHECK(r || (top_of(disk) == 4 && files(disk) == 1), "mode %d, step %d: it said it was done", mode, i);
+        CHECK(!bkf_put(disk, &m4.s, 0, bkf_had, &m4, &others) && files(disk) == 1 && top_of(disk) == 4 && !count(D, ".part*"), "mode %d, step %d: the next time", mode, i);
+    }
+    printf("  a change on a disk: %d steps, each failed in four ways\n", steps);
+
+    /* this computer's copy */
+    BkfMine g;
+    CHECK(bkf_mine_load(here, SET, &g), "none yet");
+    CHECK(!bkf_mine_save(here, &m), "the first: %s", strerror(errno));
+    CHECK(!bkf_mine_load(here, SET, &g) && g.s.n == 3 && g.nsigners == 1 && !strcmp(g.signer[0].name, "una \"PC\" ñ") && g.nnames == 3 && !strcmp(g.name[0].name, "Azul 3") && g.made == 1234 && !memcmp(g.seed, m.seed, 32), "read");
+    bkf_mine_free(&g);
+    CHECK(count(sub, "*") == 4, "sign, known.json and one file: %d", count(sub, "*"));
+    struct stat st;
+    snprintf(p, sizeof p, "%s/sign", sub);
+    CHECK(!stat(p, &st) && (st.st_mode & 0777) == 0600 && !stat(sub, &st) && (st.st_mode & 0777) == 0700, "nobody else's");
+    int first = 0;
+    for (int what = 0; what < 2; what++) for (int mode = 0; mode < 4; mode++) for (int i = 1; i < 99; i++) {
+        /* 0: the first one of all; 1: a change */
+        empty(L);
+        at = 0;
+        if (what) CHECK(!bkf_mine_save(here, &m), "before");
+        BkfMine w = mine(what ? 4 : 3, what);
+        now = 0; at = i; once = mode & 1; how = mode < 2 ? EIO : ENOSPC;
+        int r = bkf_mine_save(here, &w), end = now < i;
+        at = 0;
+        int l = bkf_mine_load(here, SET, &g);
+        if (what) {
+            CHECK(!l && (g.s.n == 3 || g.s.n == 4) && g.nsigners == 1, "a change, mode %d, step %d: there is one", mode, i);
+            CHECK(l || g.nnames == 0 || !strcmp(g.name[0].name, g.s.n == 3 ? "Azul 3" : "Azul 4"), "a change, mode %d, step %d: whose names are these?", mode, i);
+            CHECK(l || g.s.n == 3 || bkf_had(&g, m.s.sha), "a change, mode %d, step %d: the one before is remembered", mode, i);
+        } else CHECK(r || !l, "the first, mode %d, step %d: it said it was done", mode, i);
+        CHECK(l || r || g.s.n == w.s.n, "mode %d, step %d: it said it was done", mode, i);
+        if (!l) bkf_mine_free(&g);
+        CHECK(!bkf_mine_save(here, &w), "mode %d, step %d: the next time: %s", mode, i, strerror(errno));
+        CHECK(!bkf_mine_load(here, SET, &g) && g.s.n == w.s.n && g.nnames == 3 && count(sub, "keys-*") == 1 && !count(sub, ".part*"), "mode %d, step %d: and it is right", mode, i);
+        bkf_mine_free(&g);
+        bkf_mine_free(&w);
+        if (end) { if (!mode) { printf("  %s on this computer: %d steps\n", what ? "a change" : "the first", i - 1); first += i; } break; }
+    }
+    CHECK(first > 10, "steps");
+    /* what another LordOS of this home did first isn't undone; and another signing key isn't taken for this one's */
+    BkfMine w = mine(2, 5);
+    CHECK(bkf_mine_save(here, &w) && errno == EEXIST, "an older one over a newer one");
+    bkf_mine_free(&w);
+    w = mine(5, 5);
+    w.seed[0] = 1;
+    CHECK(bkf_mine_save(here, &w) && errno == EEXIST, "another signing key");
+    bkf_mine_free(&w);
+    dir = open(sub, O_RDONLY | O_DIRECTORY);
+    CHECK(!unlinkat(dir, "sign", 0) && bkf_mine_load(here, SET, &g), "without its signing key it isn't one");
+    close(dir);
+
+    bkf_free(&s); bkf_free(&o3); bkf_free(&o4); bkf_free(&o5);
+    bkf_mine_free(&m); bkf_mine_free(&m4); bkf_mine_free(&none);
+    close(disk); close(here);
+    empty(T);
+    rmdir(T);
+    printf("bkfiles-test: %d checks, %d failed\n", checks, fails);
+    return fails != 0;
+}

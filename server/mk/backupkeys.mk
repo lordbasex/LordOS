@@ -18,3 +18,9 @@ build/bkways-e2e: $(BKW_E2E_SRC) ../tests/fido-soft/softfido.c src/vault/vclient
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -o $@ $(BKW_E2E_SRC) build/obj/vault/monocypher.o -lpthread -lm
 test: build/bkways-e2e
+# the key set's files, on this computer and on the disks: every step fails
+build/bkfiles-test: tests/bkfiles_test.c src/backup/bkfiles.c src/backup/bkfiles.h src/sec/json.c src/pkg/crypto.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DBKF_TEST -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/bkfiles_test.c src/backup/bkfiles.c src/sec/json.c src/pkg/crypto.c
+	./$@ || { rm -f $@; exit 1; }
+test: build/bkfiles-test
