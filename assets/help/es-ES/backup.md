@@ -43,6 +43,9 @@ destino está en el mismo disco que tus archivos.
 - Si se corta en el medio (se desconecta el disco, se apaga el ordenador), la próxima sigue desde donde quedó.
 - **Lo que no se copia:** en **Cambiar…**, al lado de lo que copia la tarea, eliges las carpetas que no van. La caché y la Papelera
   nunca se copian.
+- **Carpetas de otros discos:** en **Cambiar…**, pulsa **+ Añadir de otro disco…** y elige carpetas o archivos. LordOS solo los lee. Si el disco no
+  está conectado, se copia lo demás y esa carpeta conserva la copia que tenía; la app lo dice, y de qué día es. Si una carpeta aparece vacía de golpe,
+  la app te pregunta antes de darlo por bueno. Si al restaurar ese disco no está conectado, eliges dónde dejarla.
 - **Cajas fuertes:** la que está abierta no se copia, porque es un disco en uso. La app dice cuáles son y de cuándo es la
   última copia de cada una. Ciérrala antes de la próxima copia. Lo que hay dentro de una caja fuerte abierta tampoco se copia.
 - Corre con tu usuario: no hace falta contraseña de administrador.

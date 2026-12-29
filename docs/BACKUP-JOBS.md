@@ -838,7 +838,8 @@ backup on ext4, 2, 3 and the security review.**
 ## 17. Stage 1b, exactly
 
 What J1, J2 and J7 add to section 16, approved by the maintainer on 2026-12-28 (`AGENTS.md`, "Backups with jobs: folders on other disks, and
-a thread for each destination"). Not built. Where a name of section 16 was corrected while it was built, the code's is the good one.
+a thread for each destination"). J1 and J2 are built, in development for 0.8.10.6; J7 (17.6) isn't. Where a name here or in section 16 was corrected while it was built,
+the code's is the good one. 17.11 says how lord-server does it and what has been tried.
 
 ### 17.1 An outside source in the settings
 
@@ -864,8 +865,10 @@ rest of it comes from this computer's settings (`bkj_fill`), also its path. **A 
 that message: with it its marks and its exclusions can go in the same `configure`, and lord-server changes it in all of them for the one that it draws. An `n`
 that this job doesn't have is refused, `backup.badConfig`.
 
-**Until `backup.c` knows what to do with them** (`bkj_outside`), an object is refused as before, `backup.sourceOutside`, in the file too: a backup without that folder
-would be told as whole.
+**`bkj_outside`** is on in lord-server since `backup.c` knows what to do with them. While it is off (the settings' own tests), an object is refused,
+`backup.sourceOutside`, in the file too: a backup without that folder would be told as whole.
+
+**In the settings the folders of other disks are in the order in which their checks ended,** as those of the home are: a disk that is asleep doesn't hold the others.
 
 **Two sources, one inside the other,** both stay, unlike two rels: in the folder of one there may be another disk, or a Btrfs subvolume, where its own walk never
 enters. The same folder twice, by whatever path, is refused (`bkj_place_find`).
@@ -948,12 +951,12 @@ stays in the backups that have it.
   with the reason in words: "It's a network folder", "It isn't yours", "It has your home folder inside".
 - **The physical disk** of each source and destination is compared as in 3.3, now for every pair.
 
-**The window as it is** (`apps/backup`; until `backup.c` has all of this, it has only been tried with the made-up lord-server of
-`tests/backup_jobs_scene`, set `outside`). What it needs from lord-server:
+**The window as it is** (`apps/backup`; its pictures with made-up data are of `tests/backup_jobs_scene`, set `outside`, and it is tried over the real
+lord-server in 17.11). What it needs from lord-server:
 
 | | |
 |---|---|
-| `config` | A source of another disk: `{ n, path, uuid, sub }`, and `file` or `empty` when they are so. `job.pending` may have them |
+| `config` | A source of another disk: `{ n, path }`, and `file` or `empty` when they are so. The window isn't given `uuid` nor `sub`: it has no use for them. `job.pending` may have them |
 | A destination's status | `places: [{ n, state: "copied" \| "kept" \| "left" \| "part" \| "none", why: "" \| "away" \| "lost" \| "empty" \| "refused", copied, error }]`; `last.machinesStarted`, names, each one also in `last.errors`; state `nosource`, with `next` 0 |
 | `lastOk` | Only of a backup that has everything copied. `last.when` after it, with a place that wasn't copied: the card says "incomplete" for the last one, and "Complete" with the date of the other |
 | `ls(snapshot, "")` | The places after the home's: `{ name: ".lordos-places/<n>", …, place: { n, name, path, state, copied, away } }` |
@@ -1128,3 +1131,32 @@ restored, whatever else is in its folder: a disk may have been changed by others
 **What it shows to whoever has the disk: nothing more than before.** How many places there are, their names, their paths, which ones weren't copied
 and since when are only in the encrypted list, and signed with it, so nobody can turn "not copied" into "copied". In the format with a passphrase
 `places.json` is encrypted as any file of it, not signed; the names of the files are in clear there, as always in that format.
+
+### 17.11 In lord-server
+
+`backup/runsrc.c` is what a run knows of its job's folders of other disks and of a destination on a disk that the system opens; `backup.c` calls it in a few places.
+It opens each one with `place.c` at the beginning of a run, never with `mu` held nor on the interface's thread, and closes all of them at its end.
+
+| | |
+|---|---|
+| **A destination with `uuid`** | Is found by its disk each time that anything touches it: a look, a backup, a list, a restore, a delete, the check, its keys. `Dest.machine` is a path that can't exist, so a place in the code that forgot to ask fails and writes nowhere |
+| **The path of what is opened** | `/proc/self/fd/<n>/…`: what was checked is what is read and written, though something else is mounted there a moment later |
+| **`nosource`** | No backup, no failure and no notice each time. The scheduler asks again as for a destination that isn't there. While it asks, the state goes on being `nosource`, and it isn't in `now`: that isn't a backup that is running |
+| **Who may choose** | Only the person at this computer. An agent and who watches from afar are refused a new folder of another disk and a new destination there (`backup.keys.afar`, `hands.refused`), and so is the command (`backup.destOutside`). What there is already goes on in the settings that they save |
+| **Restoring** | `lord.backup.restore` alone restores places, with 17.7's rules. `into` is refused to an agent and from afar, checked as `to` is, and never replaces without the switch. **The command restores none:** it says that it has nowhere to put them |
+| **The command** | `now --wait` says by its name each folder that wasn't copied, and ends well: the rest is a good backup. With nothing to copy from, it says so and ends with 1 |
+| **When one ended** | `last.when` is never the same second twice: who waits for a backup knows it by that. (Before, `now --wait` waited for ever if the one before had ended in that same second) |
+
+**That the folder was picked in the system's dialog can't be checked by lord-server:** the dialog and the window are the same JavaScript, of LordOS, as for the
+destination and for `to`. What is checked is who asks and the folder itself.
+
+**What was tried,** and with what:
+
+| Test | |
+|---|---|
+| `build/backup-runsrc-test` | `runsrc.c` alone, under ASan and UBSan |
+| `build/backup-outside-test` | The real `backup.c` with its threads, `place.c` made up. Each case looks also that nobody waits for a disk on the interface's thread nor with `mu` held |
+| `build/backup-keys-outside-test` | Two computers with one key set, and only one of them has a folder of another disk: it is sealed, the other one sees it with its date and never writes it where it has a folder at the same path |
+| `tests/backup_outside_vm.sh` | In a throwaway virtual machine, by hand: the real `lord.backup`, the command and the window, with ext4, Btrfs, exFAT and NFS on loop devices behind device-mapper. Pulled out in the middle (a source, and the destination), another disk at the same path, mounted elsewhere, the empty folder left with the person's own name, ejected a moment after *Stop*, signed in again. It compares names, dates, permissions and owners of the sources before and after, and what is new on the destination's disk |
+
+**Not tried:** a whole day (17.9, 1), a real USB disk and a real cable, a disk that sleeps, and languages with the window over the real lord-server other than Spanish.

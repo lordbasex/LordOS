@@ -43,6 +43,9 @@ destino está no mesmo disco que os seus arquivos.
 - Se for interrompida (o disco é desconectado, o computador desliga), a próxima continua de onde parou.
 - **O que não é copiado:** em **Alterar…**, ao lado do que a tarefa copia, você escolhe as pastas que ficam de fora. O cache e a Lixeira
   nunca são copiados.
+- **Pastas de outros discos:** em **Alterar…**, pressione **+ Adicionar de outro disco…** e escolha pastas ou arquivos. O LordOS só os lê. Se o disco não
+  estiver conectado, o resto é copiado e essa pasta mantém a cópia que tinha; o app avisa, e de que dia ela é. Se uma pasta aparecer vazia de repente,
+  o app pergunta antes de aceitar. Se ao restaurar esse disco não estiver conectado, você escolhe onde colocá-la.
 - **Cofres:** o que está aberto não é copiado, porque é um disco em uso. O app diz quais são e de quando é a última cópia
   de cada um. Feche-o antes da próxima cópia. O que está dentro de um cofre aberto também não é copiado.
 - Roda com o seu usuário: não precisa de senha de administrador.

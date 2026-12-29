@@ -42,6 +42,9 @@ about a destination on the same disk as your files.
   battery (this can be turned off in **Settings**).
 - If it is interrupted (the disk is unplugged, the computer shuts down), the next one continues where it left off.
 - **What isn't copied:** in **Change…**, next to what the job copies, you choose the folders to leave out. Cache and Trash are never copied.
+- **Folders of other disks:** in **Change…**, press **+ Add from another disk…** and choose folders or files. LordOS only reads them. If the disk isn't
+  connected, the rest is copied and that folder keeps the copy it had; the app says so, and from which day it is. If a folder is suddenly empty, the
+  app asks before believing it. When you restore and that disk isn't connected, you choose where to put it.
 - **Safes:** one that is open isn't copied, because it is a disk in use. The app says which ones, and when each was last
   copied. Close it before the next backup. What is inside an open safe isn't in the backup either.
 - It runs as your user: no administrator password needed.

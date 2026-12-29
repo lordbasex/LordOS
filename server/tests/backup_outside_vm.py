@@ -412,6 +412,12 @@ def t_command():
     ok("photos" in r and "rc=0" in r, "it says what wasn't copied: " + r)
     r = as_user("XDG_RUNTIME_DIR=/run/user/%d LANG=C.UTF-8 %s/server/build/lordos-backup jobs 2>&1; echo rc=$?" % (U.pw_uid, TREE))
     ok(D2 in r and "rc=0" in r, "jobs: " + r)
+    before = tree(M + "/Data")
+    i = js("return (await until(() => B.list({ job: '00000000' }))).at(-1).id")
+    for what in (".lordos-places/%d" % state["code"], "Documents"):
+        r = as_user("XDG_RUNTIME_DIR=/run/user/%d LANG=C.UTF-8 %s/server/build/lordos-backup restore %s %s --wait 2>&1; echo rc=$?" % (U.pw_uid, TREE, i, what))
+        ok(("rc=0" in r) == (what == "Documents"), "restore %s: %s" % (what, r))
+    ok(tree(M + "/Data") == before, "and it wrote nothing on the other disk")
     photos.mount("/srv/photos")
 
 

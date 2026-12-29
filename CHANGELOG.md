@@ -154,8 +154,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - *Not yet:* clouds, security keys and folders outside the home folder. *Not verified:* days of use on real disks, and the security
     review.
 
-  - **Folders and files on other disks, in the engine and in the settings' file** (stage 1b, docs/BACKUP-JOBS.md 17). In development: the window
-    is drawn, with its texts in all languages, and lord-server still refuses them. Each one is known by its disk (its UUID) and not only by its path, and its number in the job is drawn at random, so that another
+  - **Folders and files on other disks** (stage 1b, docs/BACKUP-JOBS.md 17), with the window's texts in all languages. Each one is known by its disk (its UUID) and not only by its path, and its number in the job is drawn at random, so that another
     folder never goes on with its copies, not even after the settings were lost.
     A job can have folders and files that aren't in the home, in the three kinds of backup. They are only read: nothing is ever made or changed there.
     - When one's disk isn't there, or is taken out in the middle, the new backup has its last copy, whole, and says from which day it is. It is
@@ -164,8 +163,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     - While a disk is away, the last backup that has it isn't thinned out, also where there are no links (exFAT, FAT).
     - A virtual machine on another disk that is turned on while it is being copied keeps its earlier copy, and the backup says so.
     - Restoring writes where this computer's settings say, and never where the disk says.
+    - If none of a job's disks is there, no backup is made and nothing is told as failed: LordOS asks again by itself.
+    - When restoring, a folder whose disk isn't there can go to another folder that the person chooses. An AI agent and who watches from afar can't
+      choose it, nor add folders of other disks to a job.
+    - `lordos-backup now --wait` says by its name each folder that wasn't copied.
     - The window says which folder wasn't copied, why and which copy of it there is, and asks when one is empty. The item by the clock and the
       notices never say its name, for others may see the screen, and never call an incomplete backup complete.
+  - **A destination on a disk that the system opens by itself** (`/mnt`, `/srv`), in a folder of the person's. LordOS makes only `LordOS-Backups` there, and `lord.fs`, the apps
+    and the command get no more access to that disk. It is known by the disk: with the disk away, nothing is written in the empty folder that it leaves, and it is
+    found if it is mounted elsewhere.
+  - Fixed: `lordos-backup now --wait` waited for ever when the backup ended in the same second as the one before.
   - No app can read or copy Backups' own folder in the home (`~/.local/share/lordos/backup`). Only writing there was refused. It has this computer's
     signing keys and the names of what the encrypted backups have. The folder is new in this version.
   - A folder whose listing the disk cuts short with an error is told as an error. It was taken for a shorter folder, in the home too. An error isn't
