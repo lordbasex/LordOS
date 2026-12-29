@@ -1,5 +1,6 @@
 /* launchid_test.c — sec/launchid.c: only the very process that was started for an app is that app, and what may be recorded */
 #include "../src/sec/launchid.h"
+#include "../src/wl/toolkitenv.h"
 
 #include <fcntl.h>
 #include <signal.h>
@@ -47,6 +48,18 @@ int main(void) {
     char *plain[] = { "HOME=/home/x", "PATH=/usr/bin", "LANG=es_AR.UTF-8", "WAYLAND_DISPLAY=wayland-0", "XDG_SESSION_TYPE=wayland", "GTK_THEME=Adwaita", "ENVIRONMENT=x",
                       "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus", NULL };
     CHECK(launchid_env_ok(plain));
+    /* what the session itself sets for every program (wl/toolkitenv.h): with it refused, no program would ever be told apart */
+    clearenv();
+    for (int i = 0; plain[i]; i++) putenv(plain[i]);
+    toolkit_env();
+    CHECK(environ[8] && launchid_env_ok(environ) && launchid_may(1, "sleep", "/usr/bin/sleep", environ));
+    setenv("MOZ_ENABLE_WAYLAND", "0", 1);
+    CHECK(!launchid_env_ok(environ));                           /* only the session's own value */
+    setenv("MOZ_ENABLE_WAYLAND", "1", 1);
+    setenv("MOZ_GMP_PATH", "/tmp/x", 1);
+    CHECK(!launchid_env_ok(environ));
+    unsetenv("MOZ_GMP_PATH");
+    setenv("PATH", "/usr/bin:/bin", 1);
     static const char *const in[] = { "/usr/bin/python3.13", "/bin/bash", "/usr/bin/perl5.40", "/usr/lib64/ld-linux-x86-64.so.2", "/usr/bin/node", "/x/electron", NULL };
     for (int i = 0; in[i]; i++) CHECK(launchid_interpreter(in[i]));
     static const char *const notin[] = { "/opt/google/chrome/chrome", "/usr/lib/firefox-esr/firefox-esr", "/usr/bin/obs", "/usr/bin/shotwell", "/usr/bin/R-studio", "/usr/bin/envision", NULL };

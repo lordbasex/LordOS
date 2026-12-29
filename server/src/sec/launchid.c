@@ -56,8 +56,10 @@ int launchid_env_ok(char *const *env) {
                                           "VK_", "GST_PLUGIN", "GST_REGISTRY", "QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH", "QML2_IMPORT_PATH",
                                           "QML_IMPORT_PATH", "LIBGL_DRIVERS_PATH", "LIBVA_DRIVERS_PATH", "GBM_BACKENDS_PATH", "__EGL_VENDOR_", "ALSA_CONFIG_",
                                           "PIPEWIRE_MODULE_DIR", "SPA_PLUGIN_DIR", "MOZ_", "NSS_", "SSLKEYLOGFILE", "OPENSSL_CONF", "OPENSSL_MODULES", NULL };
-    for (int i = 0; env && env[i]; i++)
+    for (int i = 0; env && env[i]; i++) {
+        if (!strcmp(env[i], "MOZ_ENABLE_WAYLAND=1")) continue;       /* every LordOS session has it (wl/toolkitenv.h) */
         for (int k = 0; prefix[k]; k++) if (!strncmp(env[i], prefix[k], strlen(prefix[k]))) return 0;
+    }
     return 1;
 }
 
