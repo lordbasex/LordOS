@@ -32,7 +32,7 @@ back links meet: the "‹" of Hands' column and the one above each of the other 
 
 | Page | Sections, one under another |
 |---|---|
-| Privacy (`Privacy.jsx:131`) | the Monitor's 4 (`apps/monitor/index.jsx:39` to `:45`), the history, 15 permissions (`SHOWN`, `:38`) and 2 for sharing the screen: the camera comes after the firewall's rules |
+| Privacy (`Privacy.jsx:132`) | the Monitor's 4 (`apps/monitor/index.jsx:39` to `:45`), the history, 15 permissions (`SHOWN`, `:38`) and 2 for sharing the screen: the camera comes after the firewall's rules |
 | Desktop & Dock (`Dock.jsx`) | about 15 |
 | Android (`Android.jsx`) | 12 |
 | Sharing (`Sharing.jsx`, `FolderSharing.jsx`) | 11 and 4 |
@@ -96,10 +96,17 @@ What an agent can't touch today stays exactly the same, and moves with the row:
 - A person-only page (`sdk/handsdeny.js:13`) puts the same mark on its menu: the names of accounts and networks are in
   the menu now, so an agent must not read them there either.
 - Privacy and Sharing are never lent (`NEVER_SETTINGS`, `:36`): neither is their menu.
-- In AI only Hands' group is `never`. Today its whole column is (`HandsPage.jsx:92`); the mark goes on the group, and
-  Hands' pages keep theirs.
+- In AI only Hands' group is `never`. Today its whole column is (`HandsPage.jsx:92`), and so are the chips of a narrow
+  window; the mark goes on the group, and Hands' pages keep theirs.
+- **The same in both widths.** The wide column and the narrow window's list draw every group through one box, which is
+  where `never` is, inside a box with the page's own `settingsPageDeny` and `handsSurface`. The first drawing had the
+  mark in the column only, and the narrow list left Hands' rows open. The "‹" of the title bar is `never` too when it
+  leaves a `never` page. The drawing's branch has this, its cases in `hands_deny_test`, and a scene that asks each row in
+  both widths.
 - `deepLinkNever` (`:40`) and `agentPicksNever` (`index.jsx:732`) have to refuse a "never" row reached by a link or by a
   click, not only a "never" section.
+- The old menus have no other gate: their rows aren't `final`, because opening a page changes nothing, and none looks at
+  who is connected by remote desktop. The switches and buttons inside the pages keep the `final` they have.
 - Each of these gets its case in `hands_deny_test` before the first page moves.
 
 ### Icons
@@ -136,7 +143,7 @@ No overview: it opens on the last row used, or on Screen. `icon` is the name in 
 | Security | Artificial intelligence (`sparkle`, a link to Hands), History (`history`) |
 
 Nothing of today's page is lost: the Monitor's four sections are the rows of "Connection" from Network to Network
-activity; "In use now" is the orange dot and the top of the page; and `screen-share` is a section inside Screen, because
+activity; "Incoming connections" (`listen`) goes inside Network; "In use now" is the orange dot and the top of the page; and `screen-share` is a section inside Screen, because
 it also gives the sound.
 
 Not drawn, because the row would always be empty or would promise what can't be kept:
@@ -145,6 +152,10 @@ Not drawn, because the row would always be empty or would promise what can't be 
 - **Photos**: they are files; same row as Files and folders.
 - **Passwords**: the keyring has its own rules, in Passwords.
 
+Two kinds of choice are somewhere else today: a web app's, in Settings > Web apps, and the blocks of Linux and Flatpak
+programs, in the Monitor's restrictions. Privacy shows **those same values**, saved by the same functions and with the
+same gates; it never keeps a copy.
+
 What each kind of program can be told belongs to the design of permissions for Linux apps, not here. **What works
 today**, and what the pictures show: LordOS's apps and web apps have Allow / Ask / Deny; a Linux or Flatpak program can
 only be refused, so it gets one switch, "Block", and the page says that a program already open has to be restarted.
@@ -152,7 +163,7 @@ only be refused, so it gets one switch, "Block", and the page says that a progra
 **Proposed there and not approved yet**, with a picture of its own marked so: in Screen, Linux and Flatpak programs get
 "Ask what to show", "Allow the whole screen without asking" and "Don't allow"; a program in the home folder gets only
 the first and the last. Camera and Microphone would get "Allow" and "Don't allow". The menu is the same either way; only
-the row's control changes. Three texts that long need a pop-up menu, not three buttons.
+the row's control changes. If sharing carries the sound one day, this same row covers it: no second row. Three texts that long need a pop-up menu, not three buttons.
 
 `registerPrivacySection` (`sdk/privacy.js:221`) gets `group`, `row`, `icon` and `label`. A section that doesn't give
 them goes at the end of "Security", so nothing disappears.
@@ -246,10 +257,17 @@ the same step. Steps 1 to 3 are what was asked for; after them it is worth stopp
   what it checks.
 - **Privacy is a security page.** The rows change place, not what they save: the calls to `perms`, `share` and the
   firewall don't change, and the diff has to show it.
+- **Narrower pages.** A row with a long text and three wide buttons doesn't shrink well. With both columns in a 900 px
+  window, "Mode" in "Apps' network" (the Monitor's section) leaves its text one letter wide. Such rows have to put the
+  buttons under the text; look at every page that gets a menu at 860 px.
+- **Icons need `lord-media`.** Today's characters are drawn by lord-server itself; an SVG is drawn by the helper, and
+  while it starts, or if it fails, the row has an empty box. The name must always be enough, and the row must not move
+  when the icon arrives.
 - **Width.** Pages that measure the window to choose two columns (`Cloud.jsx:1090`) must measure their own space: the menu
   takes 236 px. Cloud's overview also has to give its bar less width, or a long provider's name is cut.
 
 ## 6. The drawing
 
 Made with LordOS's own components and invented data. The code is in the local branch `mock/settings-menus`, not for
-merging.
+merging. The invented Privacy page is only in its scene (`server/tests/settings_menus_scene/`), which works on a copy of
+the tree: Settings keeps the real one in that branch too.
