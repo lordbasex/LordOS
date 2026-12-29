@@ -650,7 +650,7 @@ opened; then its key in the toolbar links it. Nothing is installed by updating L
 - **Updates come with LordOS:** the link is the same, its target changes. A system that never pressed Install gets nothing, and there
   is nothing to migrate.
 - **Removing LordOS** removes the two system links (the package's `postrm`, never on an upgrade). A link left in somebody's own folder
-  for Chromium names a file that is no longer there.
+  for Chromium names a file that is no longer there, and Chromium takes the extension out at its next start [VM].
 - **`lord-server` answers `off`** to a browser that doesn't have LordOS's link in its place.
 
 | If the person removes it… | Chromium, Google Chrome | Firefox ESR |
@@ -892,10 +892,18 @@ one of the Store, and was used without an account; it no longer takes `--load-ex
 **Installed from Passwords,** 2026-12-29, on the same kind of machine (Debian 13.8, LordOS's package built from this branch with an
 extension signed by a key made for the test, sessions started by `lord-sessiond`, mouse and keyboard as a person's): with *Install*
 pressed in Passwords for the three, each browser took it at its next start, was linked with the six digits and filled the made-up site,
-which got exactly that login: Chromium 156, Google Chrome 159, Firefox ESR 153.9. The same for a new version in the package (the link
-is kept; a page that was open needs one reload), an account that isn't an administrator (refused for Chrome and Firefox, and told), a
-link that LordOS didn't make (told, and left alone), a page without https (nothing is offered), and a vault that locks while the menu is
-open. The real key signed nothing.
+which got exactly that login: Chromium 156, Google Chrome 159, Firefox ESR 153.9. An account that isn't an administrator is refused for
+Chrome and Firefox, and told; a link that LordOS didn't make is told, and left alone.
+
+**Seen in Chromium only,** with the installed package: a new version of it keeps the link (a page that was open needs one reload), a page
+without https is offered nothing, and a vault that locks while the menu is open. The last two were seen in Firefox with the stand-in too, and
+none of the three in Chrome.
+
+**The package that goes away** (`dpkg` on that machine): the same package again changes no link; removed, Chrome's and Firefox's links
+go, and other people's links beside them, or in their very places, stay. Chromium's, in the person's folder, stays and names nothing: at its
+next start Chromium takes the extension out by itself, and with LordOS installed again it comes back.
+
+The real key signed nothing.
 
 **Programs of the same account** (`hostile.py`, inside the session and out of it): the socket itself, the connector's program
 started by hand, a copy of it, a program with a browser's name, a namespace of its own, nonsense, 400 connections: all refused,
@@ -908,8 +916,9 @@ save, link or lock, at the levels approve and full, 64 checks. Before that test,
 something just before.
 
 **Hostile pages in real browsers,** with a stand-in for LordOS (`pwext/browser.mjs`: covers, frames, look-alikes, forms that send
-elsewhere, clicks and keys without a pause): Chromium 64 of 64, Firefox ESR 54 of 54 on 2026-12-28 (fewer because in Firefox a click in the page
-fills nothing, so what covers the menu has nothing to win). Not run in Chrome, which doesn't let a test load an extension.
+elsewhere, clicks and keys without a pause, a vault that locks while the menu is open): 2026-12-29, Chromium 67 of 67, Firefox ESR 57 of 57
+(fewer because in Firefox a click in the page fills nothing, so what covers the menu has nothing to win). Not run in Chrome, which doesn't let a
+test load an extension.
 
 **One browser, one vault** (`webpw-vaults-e2e`, with real `lord-vault`s and made-up `.kdbx` files): each browser asks its own vault and no other,
 each yes and each lock for itself, one unlinked with its vault locked, a small file that can't be read, one written by hand, an old one put
@@ -919,10 +928,10 @@ off the list, one too long, nine hundred logins, one that says everything was al
 own), and a login's connection used twice, late or for something else. The page (`passwords_onevault_scene`): a list that can't be read, an unlinking
 that fails, one that ended.
 
-**Without a machine:** what a browser may write, the limits and who is calling, 14,750 checks with random messages (ASan, UBSan);
-the matching, 508,032 pairs compared with the extension's own rules in JavaScript; the whole path with a real `lord-vault`, 164
-checks with an `.lvault` and 167 with a `.kdbx`; ten impostors at the socket; the extension's own, 3,238 on detection and texts,
-164 on who may ask for what, 110 addresses and 70,573 random events on what a yes covers; LordOS's questions, 32. The vault's own
+**Without a machine:** what a browser may write, the limits and who is calling, 14,855 checks with random messages (ASan, UBSan);
+the matching, 508,032 pairs compared with the extension's own rules in JavaScript; the whole path with a real `lord-vault`,
+NL checks with an `.lvault` and NK with a `.kdbx`; ten impostors at the socket; the extension's own, 3,238 on detection and texts,
+164 on who may ask for what, 110 addresses and 70,573 random events on what a yes covers; LordOS's questions, 56. The vault's own
 suites pass as before.
 
 **Not tried, or known not to work:**

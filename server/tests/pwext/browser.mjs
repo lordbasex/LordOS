@@ -494,14 +494,16 @@ async function run() {
   await b.key('Enter'); await sleep(1000);
   await b.key('ArrowDown'); await b.key('ArrowUp'); await b.key('Enter'); await sleep(300);
   eq('unlocked in LordOS, then the list', getState().state, 'ready');
+  await b.dismiss?.();                                                // (Firefox: that Enter took the login to the popup)
   // it locks by itself with the menu open: the press on a login leads to unlocking (Enter again), and nothing is typed by it
   await settle(); setState({});
   await b.nav(`${WWW}/login`); await openMenu('p');
   await settle(); setState({ state: 'locked' });
   await b.key('Enter'); await sleep(1200);
   eq('locked since the menu opened: nothing filled, nothing opened by that press', [await val('p'), getState().state], ['', 'locked']);
-  await b.key('ArrowDown'); await b.key('ArrowUp'); await b.key('Enter'); await sleep(900);
-  eq('and the menu offers to unlock', getState().state, 'ready');
+  // (in Firefox that press opened the toolbar's popup, as every fill does: the offer is there)
+  if (b.name === 'firefox') await b.accept(); else { await b.key('ArrowDown'); await b.key('ArrowUp'); await b.key('Enter'); await sleep(900); }
+  eq('and what is open offers to unlock', getState().state, 'ready');
 }
 
 let code = 1;
