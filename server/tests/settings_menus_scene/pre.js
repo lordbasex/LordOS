@@ -50,7 +50,7 @@
   if (lord.share) lord.share.grants = () => [{ id: 'com.example.viewer', perm: 'screen-share', state: 'allow', exe: '/usr/bin/example-viewer' }];
   // a remote desktop that is on with one tablet, remote sign-in, and one shared folder
   lord.remote = { status: () => ({ installed: true, fingerprint: '02:AB:4F:19:77:C0:5D:E2:02:AB:4F:19:77:C0:5D:E2:02:AB:4F:19:77:C0:5D:E2:02:AB:4F:19:77:C0:5D:E2', config: 'port=5673\nallow=all\nnet=lan\nstun=stun.example.org:3478\n',
-    status: JSON.stringify({ running: true, port: 5673, allow: 'all', net: 'lan', clients: [{ pid: 4242, user: 'alex', ip: '192.0.2.31', since: Math.floor(Date.now() / 1000) - 900 }], sessions: [], monitor: '', blocked: [{ cidr: '203.0.113.7/32', until: Math.floor(Date.now() / 1000) + 600 }], allowed: ['192.0.2.0/24'] }) }), setIce: () => 0 };
+    status: JSON.stringify({ running: true, port: 5673, allow: 'all', net: 'lan', clients: [{ pid: 4242, user: 'alex', ip: '192.0.2.31', since: Math.floor(Date.now() / 1000) - 900 }], sessions: [], monitor: '', blocked: [{ cidr: '203.0.113.7/32', ip: '203.0.113.7', until: Math.floor(Date.now() / 1000) + 600 }], allowed: ['192.0.2.0/24'] }) }), setIce: () => 0 };
   lord.ssh = { status: () => ({ installed: true, enabled: true, running: true, allow: 'admins', fingerprint: 'SHA256:0000000000000000000000000000000000000000000' }) };
   lord.sshroot = { ...(lord.sshroot || {}), set: () => 0, key: () => 0, password: () => 0 };
   lord.fileshare = { status: () => ({ installed: true, on: true, listening: true, clients: ['192.0.2.34'] }), setPassword: () => 0 };

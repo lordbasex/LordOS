@@ -317,7 +317,7 @@ function RootSshSection({ ips, hostname }) {
   return (
     <>
       <Section title={tr('settings.sharing.root.title')} footer={tr('settings.sharing.root.footer')}>
-        <SettingRow label={tr('settings.sharing.root.mode')} hint={tr(`settings.sharing.root.modeHint.${st.mode}`)}>
+        <SettingRow wrap label={tr('settings.sharing.root.mode')} hint={tr(`settings.sharing.root.modeHint.${st.mode}`)}>
           <Segmented small value={st.mode} onChange={(m) => { if (!busy) setMode(m); }}
             options={[['off', tr('settings.sharing.root.off')], ['key', tr('settings.sharing.root.keys')], ['password', tr('settings.sharing.root.keysAndPassword')]]} />
         </SettingRow>
@@ -337,8 +337,8 @@ function RootSshSection({ ips, hostname }) {
                   (h) => admin.sent(lord.sshroot.key('remove', h, k.fp), 'ssh-root-key'))} />
             </View>
           )) : <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('settings.sharing.root.noKeys')}</Text>}
-          <View style={{ flexDirection: 'row', gap: spacing.s, alignItems: 'center' }}>
-            <View style={{ flex: 1 }}><TextInput spellCheck={false} value={keyText} onChange={setKeyText} placeholder={tr('settings.sharing.root.keyPlaceholder')} /></View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s, alignItems: 'center', justifyContent: 'flex-end' }}>
+            <View style={{ flex: 1, minWidth: 220 }}><TextInput spellCheck={false} value={keyText} onChange={setKeyText} placeholder={tr('settings.sharing.root.keyPlaceholder')} /></View>
             <Button small label={tr('settings.sharing.root.importFile')} disabled={busy} onClick={() => setPicking(true)} />
             <Button small label={tr('settings.sharing.root.addKey')} disabled={busy || !keyText.trim()} onClick={addKey} />
           </View>

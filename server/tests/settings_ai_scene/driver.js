@@ -147,7 +147,7 @@
       // "Enhance a picture…" try and the before and after either way
       const inst = sdk.upscaleModels().includes('x4plus');
       step('Real-ESRGAN sheet: its state, install or remove, Enhance a picture, before and after', !sh.includes(t('state.soon'))
-        && sh.includes(t(inst ? 'state.installed' : 'state.cloud')) && (inst || sh.includes(t('install', { size: sdk.formatBytes(32.7e6) })))
+        && sh.includes(t(inst ? 'state.installed' : 'state.cloud')) && (inst || sh.includes(t('install', { size: sdk.formatBytes(33522564) })))
         && sh.includes(t('try.enhance')) && sh.includes(t('try.compare')));
       await shot('image-sheet');
       key('Escape', 1);

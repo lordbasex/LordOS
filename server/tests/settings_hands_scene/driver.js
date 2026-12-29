@@ -149,7 +149,7 @@
     click(rowEnd(tr('hands.settings.toggle')));
     await sleep(400);
     await press(tr('contacts.ok'));
-    step('Settings: OK asks confirm(off, the levels, Alma)', JSON.stringify(last('confirm')) === '["confirm",false,"approve","approve","readonly",true]', JSON.stringify(last('confirm')));
+    step('Settings: OK asks confirm(off, the levels, Alma)', JSON.stringify(last('confirm')) === '["confirm",false,"approve","approve","readonly",true,false,false]', JSON.stringify(last('confirm')));
     await press(tr('shell.dialog.cancel'));
 
     // ---- 3. Audit trail ----
@@ -288,12 +288,12 @@
       && has('hands.alma.ceiling', { level: tr('hands.level.approve'), max: sdk.formatNumber(12, 0) }) && has('sentinela.settings.model') && !!textId(modelName) && has('writing.settings.openBrain') && has('hands.settings.almaOpen'));
     await press(tr('hands.level.full'));
     await press(tr('contacts.ok'));
-    step('Alma: Full control can\'t be chosen; OK asks confirm(on, other, claude full, alma as it was, Alma on)', JSON.stringify(last('confirm')) === '["confirm",true,"approve","full","readonly",true]', JSON.stringify(last('confirm')));
+    step('Alma: Full control can\'t be chosen; OK asks confirm(on, other, claude full, alma as it was, Alma on)', JSON.stringify(last('confirm')) === '["confirm",true,"approve","full","readonly",true,false,false]', JSON.stringify(last('confirm')));
     await press(tr('hands.level.approve'));
     click(rowEnd(tr('hands.settings.almaUse')));
     await sleep(350);
     await press(tr('contacts.ok'));
-    step('Alma: Ask me and the switch off ask confirm(…, alma approve, Alma off)', JSON.stringify(last('confirm')) === '["confirm",true,"approve","full","approve",false]', JSON.stringify(last('confirm')));
+    step('Alma: Ask me and the switch off ask confirm(…, alma approve, Alma off)', JSON.stringify(last('confirm')) === '["confirm",true,"approve","full","approve",false,false,false]', JSON.stringify(last('confirm')));
     await press(tr('shell.dialog.cancel'));
     step('Alma: Cancel forgets every change', !has('hands.settings.confirmTitle'));
     await shot('alma');
@@ -315,7 +315,7 @@
     P.calls.length = 0;
     await press(tr('hands.level.readonly'));
     await press(tr('contacts.ok'));
-    step('Other programs: Read only asks confirm(on, other readonly, …)', JSON.stringify(last('confirm')) === '["confirm",true,"readonly","approve","readonly",true]', JSON.stringify(last('confirm')));
+    step('Other programs: Read only asks confirm(on, other readonly, …)', JSON.stringify(last('confirm')) === '["confirm",true,"readonly","approve","readonly",true,false,false]', JSON.stringify(last('confirm')));
     await press(tr('shell.dialog.cancel'));
 
     // ---- 8. no long scroll: each page fits the window (Settings has the list of apps and may scroll a little) ----

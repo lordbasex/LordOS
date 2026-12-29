@@ -126,9 +126,9 @@
       await link('cloud', 'c0fffffff'); step('an account that is gone opens Cloud\'s overview', titled('cloud'));
       await link('network', 'if:gone0'); step('an interface that is gone opens the section', shown().some(([s]) => s.startsWith(`${sectionName('network')} · `)));
       sdk.wm.open('settings', { args: { section: 'cloud', page: 'c00000002', sheet: 'encrypt', nonce: Date.now() } }); await sleep(900);
-      step('Files\' link for an encrypted folder opens the account and its sheet', titled('cloud', 'Trabajo') && ids(tr('cloud.crypt.new')).length > 0);
+      step('Files\' link for an encrypted folder opens the account and its sheet', titled('cloud', 'Trabajo') && ids(tr('cloud.crypt.nameInFiles')).length > 0);
       await link('general'); await link('cloud', 'c00000002');
-      step('… and the sheet doesn\'t come back with a link that has none', titled('cloud', 'Trabajo'));
+      step('… and the sheet doesn\'t come back with a link that has none', titled('cloud', 'Trabajo') && !ids(tr('cloud.crypt.nameInFiles')).length);
       await open('ai', 'hands', 1000, 700); step('the link "hands" opens Claude Code while it is connected', titled('ai', tr('hands.settings.agentClaude')));
       await link('privacy', 'nope'); step('a page that isn\'t a row opens the section', sectionName('privacy') && shown().some(([s]) => s.startsWith(`${sectionName('privacy')} · `)));
       await link('ai', 'hands/alma'); await link('ai', 'voice'); await link('ai', 'hands'); step('… and later, the page of Hands used last', titled('ai', tr('hands.settings.agentAlma')));
@@ -213,8 +213,9 @@
       await open('network', null, 1000, 700); await shot('network-wifi');
       await link('network', 'if:enp5s0'); await shot('network-cable');
       await link('network', 'vpn'); await shot('network-vpn');
-      await open('sharing', null, 1000, 700); await shot('sharing-access');
+      await open('sharing', 'access', 1000, 700); await shot('sharing-access');
       await open('sharing', 'people', 1000, 860); await shot('sharing-people');
+      await link('sharing', 'root'); await shot('sharing-root');
       await link('sharing', 'login'); await shot('sharing-login');
       await link('sharing', 'folders'); await shot('sharing-folders');
       await open('network', null, 600, 860); await shot('narrow-network');
