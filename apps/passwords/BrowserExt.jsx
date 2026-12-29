@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { extRows, extSet, toast } from './api.js';
 import { Group, Hint } from './ui.jsx';
 
-// what a row says. x: { id, name, state: 'off' | 'on' | 'other', all, path }; linked: a browser of that name is in the vault's list
+// what a row says. x: { id, name, state: 'off' | 'on' | 'other', all, path }; linked: a browser of that name is linked
 function words(x, linked) {
   const browser = x.name;
   if (x.state === 'other') return t('passwords.web.ext.other', { path: x.path });
@@ -40,7 +40,7 @@ export function BrowserExt({ linked, onRemoved, ask }) {
             <LetterIcon size={36} name={x.name} />
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <Text style={{ fontSize: 14, fontWeight: 600, color: th.text, textAlign: 'start' }}>{x.name}</Text>
-              <Text style={text}>{last === x.id && x.state === 'off' ? t('passwords.web.ext.gone', { browser: x.name }) : words(x, linked.includes(x.name))}</Text>
+              <Text style={text}>{last === x.id && x.state === 'off' ? t('passwords.web.ext.gone', { browser: x.name }) : words(x, linked(x.name))}</Text>
               {x.all && x.state !== 'other' ? <Text style={text}>{t('passwords.web.ext.all')}</Text> : null}
             </View>
             {x.state === 'on' ? <Button small label={t('passwords.web.take')} onClick={() => ask({ x, yes: () => set(x, false) })} />

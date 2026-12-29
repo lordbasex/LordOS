@@ -3,7 +3,7 @@
 // asks who is there, for a touch of each key to keep, and gives a new recovery key.
 import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, RadioGroup, t, formatDate, formatTime } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
-import { app, req, reqSecret, PLAIN, refreshStatus, errorText, toast, askPlace, attachKey, isKdbx, placesOk, several } from './api.js';
+import { app, req, reqSecret, PLAIN, refreshStatus, errorText, toast, askPlace, attachKey, isKdbx, placesOk, several, links } from './api.js';
 import { vaultNames } from './templates.js';
 import { Sheet, Hint, Warning, FilePicker, Group, RED, ORANGE, GREEN, Check, fileReq, fileName } from './ui.jsx';
 import { VaultGlyph as Glyph } from '@lordos/sdk';
@@ -401,7 +401,7 @@ export function WaysSheet({ what, slot, onClose }) {
         {keys.length ? <KeepKeys keys={keys} kept={kept} onKept={(id) => setKept((k) => [...k, id])} onErr={setErr} /> : null}
         {!adds ? <Warning tone="orange">{t(!leaves ? 'passwords.file.oldCopies' : what === 'del' ? 'passwords.file.oldCopiesKey' : 'passwords.file.oldRecovery')}</Warning> : null}
         {offers ? <Check on={change} onChange={setChange} label={t('passwords.file.changeToo')} /> : null}
-        {typed && m.browsers ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={{ flex: 1 }}><Hint>{t('passwords.web.stay')}</Hint></View><Button small label={t('passwords.web.see')} onClick={() => { close(); app.set((s) => ({ ...s, view: 'browsers' })); }} /></View> : null}
+        {typed && links.of(st.cur).length ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={{ flex: 1 }}><Hint>{t('passwords.web.stay')}</Hint></View><Button small label={t('passwords.web.see')} onClick={() => { close(); app.set((s) => ({ ...s, view: 'browsers' })); }} /></View> : null}
         <Err>{err}</Err>
       </>}
       {picking && <FilePicker save suggest="passwords.key" title={t('passwords.create.chooseKeyPath')} onClose={() => setPicking(false)} onPick={(p) => { setPath(p); setPicking(false); }} />}
@@ -427,6 +427,7 @@ export function ConvertSheet({ onClose }) {
   // typed twice also for today's password: from a secret field the session takes vault.create only with its repeat (sec/brokersecret.c)
   const twice = type === 'new' || pw.native;
   const keys = slots.filter((s) => s.type === 'fido' || s.type === 'keyfile');
+  const [web] = useState(() => links.of(0).length > 0);              // browsers linked with it: they aren't with the new one
   const close = () => { req('prepare', { what: '' }).catch(() => {}); onClose(); };
   const prepare = async () => {
     setErr('');
@@ -456,6 +457,7 @@ export function ConvertSheet({ onClose }) {
       <Sheet title={t('passwords.file.converted')} onClose={onClose} width={480} footer={[<Button key="g" primary label={t('passwords.close')} onClick={onClose} />]}>
         <Hint>{t('passwords.file.convertedHint', { items: res.items, atts: res.atts })}</Hint>
         {lost.length ? <Warning tone="orange">{t('passwords.file.addThem', { names: lost.map((k) => k.label || t(`passwords.method.${k.type}`)).join(', ') })}</Warning> : null}
+        {web ? <Hint>{t('passwords.web.afterConvert')}</Hint> : null}
         <Hint>{t('passwords.file.beforeHint')}</Hint>
       </Sheet>
     );
@@ -468,6 +470,7 @@ export function ConvertSheet({ onClose }) {
       {!found ? <PlaceChoice place={place} error={placeErr} onPlace={setPlace} /> : <>
         {found.big ? <Warning>{t('passwords.file.tooBig')}</Warning> : null}
         <Warning tone="orange">{t(keys.length ? 'passwords.file.convertKeys' : 'passwords.file.convertRecovery')}</Warning>
+        {web ? <Warning tone="orange">{t('passwords.web.beforeConvert')}</Warning> : null}
         {keys.length ? <KeepKeys removing={false} keys={keys} kept={kept} onKept={(id) => setKept((k) => [...k, id])} onErr={setErr} /> : null}
         <PasswordField field={pw} autoFocus placeholder={t(type === 'new' ? 'passwords.create.password' : 'passwords.unlock.password')} onSubmit={twice ? undefined : go} />
         {twice ? <PasswordField field={pw2} placeholder={t('passwords.create.repeat')} onSubmit={go} /> : null}

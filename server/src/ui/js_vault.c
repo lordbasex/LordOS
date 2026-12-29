@@ -255,6 +255,7 @@ void js_vault_register(JSContext *c, JSValue lord) {
 static uint32_t app_next = 1;
 static int app_inflight;
 static char *app_list;                       /* the list changed: the event's JSON, handed on by the next poll */
+static int app_links;                        /* the browsers linked changed: the same */
 
 /* { vault: no } of a request's options: the first when it isn't there */
 static unsigned no_arg(JSContext *c, JSValueConst o) {
@@ -271,6 +272,8 @@ void js_vault_list(const char *json, size_t n) {
     free(app_list);
     app_list = t;
 }
+
+void js_vault_links(void) { app_links = 1; }
 
 static JSValue fa_available(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
@@ -367,6 +370,12 @@ static JSValue fa_poll(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
         vaultch_msg(c, v, 0, "vaults", 0, app_list, strlen(app_list));
         free(app_list);
         app_list = NULL;
+    }
+    if (app_links) {
+        static const char ev[] = "{\"ev\":\"links\"}";
+        if (!JS_IsObject(v)) v = JS_NewArray(c);
+        vaultch_msg(c, v, 0, "evt", 0, ev, sizeof ev - 1);
+        app_links = 0;
     }
     return v;
 }

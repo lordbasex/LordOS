@@ -215,6 +215,7 @@ export function wireEvents() {
   wired = true;
   onVaultEvent((ev, no) => {
     if (ev.ev === 'vaults') { const l = ev.list?.vaults || app.get().vaults, cur = app.get().cur; app.set((s) => ({ ...s, vaults: l })); if (l.length < 2 && cur && !app.get().vsheet) start(); return; }
+    if (ev.ev === 'links') { app.set((s) => ({ ...s, browsersRev: (s.browsersRev || 0) + 1 })); return; }
     if (no !== app.get().cur) return;
     if (ev.ev === 'crash' && no) { goTo(no, true).catch(() => {}); return; }
     if (ev.ev === 'locked' && ev.v === 'main') app.set((s) => ({ ...s, phase: s.phase === 'unlocked' ? 'locked' : s.phase, entries: [], touch: false }));
@@ -237,6 +238,14 @@ export function vaultCall(...a) {
   if (!r || r.error) throw Object.assign(new Error(r?.error || ''), { code: `vaults-${r?.error || 'failed'}` });
   return r;
 }
+// The browsers linked and the one vault each of them uses (server/src/webpw/webpw.h): lord-server's own list, whichever vault is open.
+// It throws when that list can't be read, and unlink and rename when nothing changed
+export const links = {
+  list: () => { const l = vaultCall('links').links; if (!Array.isArray(l)) throw new Error('links'); return l; },
+  unlink: (id) => vaultCall('unlink', id),
+  rename: (id, name) => vaultCall('rename', id, name),
+  of: (no) => { try { return links.list().filter((b) => !b.end && b.vault === no); } catch (e) { return []; } },
+};
 export const several = (s = app.get()) => s.vaults.length > 1;
 export const vaultOf = (no, s = app.get()) => s.vaults.find((v) => v.no === no);
 export const curVault = (s = app.get()) => (several(s) ? vaultOf(s.cur, s) : null);

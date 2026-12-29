@@ -17,7 +17,6 @@ import { LordOSLogo } from './logo.js';
 import { launchApp } from './apps.js';
 import { wm, windows } from './windows.js';
 import { isolatedAppOf, appOfWindow } from './handsmodel.js';
-import { onVaultEvent, vaultRequest } from './vault.js';
 import { oneLine, extraOf, loginRows, catRows, vaultFaces } from './webpwmodel.js';
 import { Tile, iconKind } from './vaultglyphs.jsx';
 
@@ -42,6 +41,7 @@ if (typeof globalThis !== 'undefined') {
       blamedTimer = setTimeout(closeBlamed, 12000);
       return;
     }
+    if (m.ev === 'opened') { opened(); return; }
     if (m.ev !== 'open') return;
     // Passwords' own window, where the vault is opened with the password or the security key: the browser has no part in it
     const from = wm.focused();
@@ -51,6 +51,13 @@ if (typeof globalThis !== 'undefined') {
     clearTimeout(timer);
     timer = setTimeout(closeOpening, 170000);
   };
+}
+
+// that vault is open: the window it was asked from comes back, unless the person went on to another
+function opened() {
+  const o = opening.get(), now = windows.get().find((w) => w.id === wm.focused());
+  closeOpening();
+  if (o?.from != null && (isolatedAppOf(now) || appOfWindow(now)) === 'passwords' && windows.get().some((w) => w.id === o.from)) wm.focus(o.from);
 }
 
 const answer = (q, what, more) => { let ok = false; try { ok = api().answer(q.n, what, more || {}); } catch (e) { ok = false; } if (!ok) refresh(); return ok; };
@@ -299,18 +306,6 @@ function Save({ q }) {
       cur ? h(Btn, { primary: true, final: true, label: t('passwords.web.save.update'), onClick: () => answer(q, 'save', { id: cur.id, rev: cur.rev }) }) : null));
 }
 
-// opened: the window it was asked from comes back, unless the person went on to another. (vault: of several, the principal is 0)
-const watchOpening = (o) => {
-  const off = onVaultEvent((e, vault) => {
-    if (e.ev !== 'unlocked' || e.v !== 'main' || vault) return;
-    const now = windows.get().find((w) => w.id === wm.focused());
-    closeOpening();
-    if (o.from != null && (isolatedAppOf(now) || appOfWindow(now)) === 'passwords' && windows.get().some((w) => w.id === o.from)) wm.focus(o.from);
-  });
-  vaultRequest('status').then((s) => { if (s?.main?.unlocked && opening.get() === o) closeOpening(); }).catch(() => {});
-  return off;
-};
-
 // Passwords is opening because a browser asked: which, and for what page, as it says
 function Opening({ o }) {
   const { t } = useLocale();
@@ -345,7 +340,6 @@ export function WebPwPrompt() {
 // typed in the browser with its window in view, and the vault's password in Passwords'.
 export function WebPwCard() {
   const q = useStore(sheet), o = useStore(opening), b = useStore(blamed);
-  useEffect(() => (o ? watchOpening(o) : undefined), [o]);           // here: LordOS's next question may come before the vault's word
   const card = q ? (q.kind === 'pair' ? h(Pair, { q, key: q.n }) : null) : b ? h(Blamed, { browser: b.browser }) : o ? h(Opening, { o, key: `${o.browser} ${o.host}` }) : null;
   return card ? h(Themed, null, card) : null;
 }

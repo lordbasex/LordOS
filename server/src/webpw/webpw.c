@@ -365,7 +365,7 @@ static void linked(Peer *p) {
     for (int i = 0; L.n >= WL_MAX && i < L.n; i++) if (L.l[i].end) wl_drop(&L, &L.l[i]);
     memcpy(l.hash, p->h, sizeof l.hash);
     snprintf(l.mark, sizeof l.mark, "%s", mark_of(p->no));
-    snprintf(l.name, sizeof l.name, "%s", p->r->user);
+    snprintf(l.name, sizeof l.name, "%.*s", WL_NAME - 1, p->r->user);
     if (bad || !l.mark[0] || L.n >= WL_MAX || (!p->no && strcmp(whose, p->r->id))) { fail(p, "cancelled"); return; }      /* another vault took its place meanwhile */
     L.l[L.n++] = l;
     if (links_write()) { unsigned no = p->no; fail(p, "failed"); if (!links()) say_of(no); return; }
