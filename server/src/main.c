@@ -36,6 +36,7 @@
 #include "disk/disk.h"
 #include "backup/backup.h"
 #include "backup/bkclisrv.h"
+#include "ui/js_backup.h"
 #include "cloud/cloud.h"
 #include "ui/js_cloud.h"
 #include "fsasync.h"
@@ -4407,6 +4408,7 @@ int main(int argc, char **argv) {
     /* Backups: a thread running as the user, nice 19 and idle I/O (backup/backup.c) */
     if (ok && !s.greeter && getenv("HOME") && session_user) backup_start(getenv("HOME"), session_user);
     bkclisrv_set_who(backup_who);
+    js_backup_set_who(backup_who);
     /* the lordos-backup command asks this session (backup/bkclisrv.c): $XDG_RUNTIME_DIR/lordos-backup.sock */
     if (ok && !s.greeter && backup_fd() >= 0 && bkclisrv_start()) fprintf(stderr, "lord-server: no channel for the lordos-backup command\n");
     /* Cloud: rclone rcd on a Unix socket, started when there is an account (cloud/cloud.c, docs/CLOUD.md) */

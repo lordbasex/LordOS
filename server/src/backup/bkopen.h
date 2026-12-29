@@ -20,6 +20,10 @@
 #define BKO_OPEN_S 600.0                /* open that long after its last use */
 #endif
 
+#ifndef BKO_TOLD_S
+#define BKO_TOLD_S 15.0                 /* opened from a terminal, and the person can't be told: they close by themselves */
+#endif
+
 void  bko_start(const char *home, const char *computer, void (*news)(void));
 void  bko_lock(void);                   /* everything that is open, and a question that is going on */
 /* [{ "id", "n", "mode", "made", "mine", "ways": [{ "kind", "pin", "name", "added" }], "computers": [{ "name", "added", "this" }], "open": seconds left or 0 }]; new memory */
@@ -48,14 +52,20 @@ typedef struct {
     const char *set;                    /* CHANGE and OPEN: which one. JOIN: "" */
     const char *folder;                 /* a folder of a disk whose key files are looked at too, or NULL. JOIN: that one's */
     int way, with_key;                  /* REMOVE: which; MODE: with one more security key */
+    int terminal;                       /* OPEN: asked for from one. Only with a password or the recovery key, and nothing is open until bko_accept */
     const char *key_name;
     const char *proof_password, *proof_pin, *proof_recovery, *password, *pin;       /* what was typed, or NULL. Copied to locked memory at once */
 } BkoAsk;
 int   bko_ask(const BkoAsk *a);         /* its number, > 0; -1: errno EBUSY one is going on, EINVAL, ENOENT there is no such set, EIO no lord-vault. From lord-server's main thread */
 int   bko_noted(int id);                /* the new recovery key is written down: now it is saved. 0 */
 void  bko_cancel(int id);               /* nothing changes; one that is being saved goes on */
+/* One from a terminal whose st is "confirm": what it found opens the backups from now on, and bko_from_terminal is one more, both at once, so that the person is
+ * always told. -1: it was stopped or everything was locked meanwhile, and nothing is open. From lord-server's main thread, which has just looked at who is here */
+int      bko_accept(int id);
+unsigned bko_from_terminal(void);
+void     bko_told(unsigned n);          /* the person was told up to that one */
 /* { "id", "st", "left", "code", "recovery", "set" } or "null"; new memory, to be wiped by who frees it. st: work, insert, touch (left: how many more after this
- * one), recovery (shown, nothing written yet), saving, done, error (code) */
+ * one), recovery (shown, nothing written yet), confirm (bko_accept), saving, done, error (code) */
 char *bko_op_json(void);
 
 #endif

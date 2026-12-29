@@ -42,6 +42,7 @@
 #include "js_input.h"
 #include "js_fw.h"
 #include "js_backup.h"
+#include "../backup/backup.h"
 #include "js_cloud.h"
 #include "js_clean.h"
 #include "js_lan.h"
@@ -1839,9 +1840,16 @@ void js_sound_event(const char *type, const char *json) {
 /* Backups (backup/backup.c): the status changed → __lordBackup(status). */
 void js_backup_event(const char *json) {
     if (!ctx) return;
-    if (!ctx) return;
     JSValueConst arg = JS_ParseJSON(ctx, json, strlen(json), "<backup>");
-    JS_FreeValue(ctx, call_global("__lordBackup", 1, &arg));
+    JSValue r = call_global("__lordBackup", 1, &arg);
+    /* true: whatever there was to say was said. What a terminal opened closes by itself without that (backup/bkopen.h) */
+    if (JS_IsBool(r) && JS_ToBool(ctx, r) > 0 && JS_IsObject(arg)) {
+        JSValue v = JS_GetPropertyStr(ctx, arg, "fromTerminal");
+        uint32_t n = 0;
+        if (JS_IsNumber(v) && !JS_ToUint32(ctx, &n, v)) backup_keys_told(n);
+        JS_FreeValue(ctx, v);
+    }
+    JS_FreeValue(ctx, r);
     JS_FreeValue(ctx, arg);
     drain_jobs();
 }

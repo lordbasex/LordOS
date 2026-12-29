@@ -25,10 +25,11 @@
  * an object with a list of jobs are the settings of them all (config: null while they aren't known).
  *
  * How encrypted backups open (docs/BACKUP-KEYS.md, backup.h BackupKeysAsk). What is typed is a secret field's handle, never a text, and is wiped and closed
- * whatever happens; an AI agent's input can't ask any of these (docs/HANDS.md), nor can a remote viewer type into one:
+ * whatever happens; an AI agent's input can't ask any of these (docs/HANDS.md), nor can somebody who watches from afar:
  *   keysAsk({ what, change, mode, proof, set, job, dest | path, folder, way, withKey, keyName },
  *           { password, repeat, pin, proofPassword, proofPin, proofRecovery })            its number; how it goes: keysOp() at each status
- *   keysOp()                         { id, st, left, code, recovery, set } | null: a new recovery key is told only here, until keysNoted
+ *   keysOp()                         { id, st, left, code, recovery, set } | null: a new recovery key is told only here, until keysNoted, and only to who is at this
+ *                                    computer ('' and hidden: true for an agent and a viewer)
  *   keysNoted(id) / keysCancel(id) / keysLock()
  *   keysLook([path, …])              the backups on those disks: status().look
  * Errors are thrown as exceptions carrying the reason. */
@@ -317,8 +318,10 @@ static JSValue f_lock(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
 /* ---- how encrypted backups open ---- */
 
 /* the person's own call? An agent's is refused at every level */
-static int agents(void) { return hands_delivering() || hands_agent_owns_input(); }
-static JSValue refused(JSContext *c) { return js_throw_code(c, "hands.refused", NULL); }
+static int (*who_asks)(void);
+void js_backup_set_who(int (*who)(void)) { who_asks = who; }
+static int not_here(void) { return hands_delivering() || hands_agent_owns_input() ? 2 : who_asks ? who_asks() : 0; }
+static JSValue refused(JSContext *c, int who) { return js_throw_code(c, who == 1 ? "backup.keys.afar" : "hands.refused", NULL); }
 
 enum { F_PASSWORD, F_REPEAT, F_PIN, F_PROOF_PASSWORD, F_PROOF_PIN, F_PROOF_RECOVERY, NFIELDS };
 static const char *const FIELD[NFIELDS] = { "password", "repeat", "pin", "proofPassword", "proofPin", "proofRecovery" };
@@ -381,12 +384,12 @@ static JSValue f_keys_ask(JSContext *c, JSValueConst t, int argc, JSValueConst *
         k.q.with_key = JS_ToBool(c, v) > 0;
         JS_FreeValue(c, v);
     } else bad = 1;
-    int agent = agents();
-    if (bad || agent) for (int i = 0; i < k.n; i++) secfield_close(h[i]);
+    int other = not_here();
+    if (bad || other) for (int i = 0; i < k.n; i++) secfield_close(h[i]);
     else if (!k.n) k.id = backup_keys_ask(&k.q, err, sizeof err);
     else if (secfield_take_all(h, k.n, keys_use, &k)) snprintf(err, sizeof err, "backup.keys.wrong");     /* lord-server had wiped one (its five minutes, the lock) */
     for (int i = 0; i < N; i++) if (*to[i]) JS_FreeCString(c, *to[i]);
-    if (agent) return refused(c);
+    if (other) return refused(c, other);
     if (bad) return js_throw_code(c, "sys.badArgument", NULL);
     return k.id < 0 ? fail(c, err) : JS_NewInt32(c, k.id);
 }
@@ -395,6 +398,18 @@ static JSValue f_keys_op(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     char *j = backup_keys_op();
     size_t n = j ? strlen(j) : 0;
     JSValue v = j ? JS_ParseJSON(c, j, n, "<backup.keys>") : JS_NULL;
+    /* a new recovery key is only for who is at this computer: the rest is told, and that it is hidden */
+    if (JS_IsObject(v) && not_here()) {
+        JSValue rec = JS_GetPropertyStr(c, v, "recovery");
+        size_t len = 0;
+        const char *t_ = JS_ToCStringLen(c, &len, rec);
+        if (t_ && len) {
+            JS_SetPropertyStr(c, v, "recovery", JS_NewString(c, ""));
+            JS_SetPropertyStr(c, v, "hidden", JS_TRUE);
+        }
+        if (t_) JS_FreeCString(c, t_);
+        JS_FreeValue(c, rec);
+    }
     if (j) explicit_bzero(j, n);
     free(j);
     return v;
@@ -402,7 +417,8 @@ static JSValue f_keys_op(JSContext *c, JSValueConst t, int argc, JSValueConst *a
 static JSValue f_keys_noted(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     int32_t id = 0;
-    if (agents()) return refused(c);            /* that a recovery key is written down is the person's to say */
+    int other = not_here();
+    if (other) return refused(c, other);        /* that a recovery key is written down is the person's to say */
     if (argc > 0) JS_ToInt32(c, &id, argv[0]);
     return JS_NewBool(c, id > 0 && !backup_keys_noted(id));
 }
@@ -421,7 +437,8 @@ static JSValue f_keys_look(JSContext *c, JSValueConst t, int argc, JSValueConst 
     char err[256] = "";
     uint32_t len = 0;
     int n = 0, bad = argc < 1 || !JS_IsArray(c, argv[0]);
-    if (agents()) return refused(c);
+    int other = not_here();
+    if (other) return refused(c, other);
     if (!bad) { JSValue l = JS_GetPropertyStr(c, argv[0], "length"); if (JS_ToUint32(c, &len, l)) len = 0; JS_FreeValue(c, l); }
     for (uint32_t i = 0; i < len && i < MOST && !bad; i++) {
         JSValue p = JS_GetPropertyUint32(c, argv[0], i);

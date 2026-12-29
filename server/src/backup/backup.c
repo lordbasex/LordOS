@@ -250,7 +250,6 @@ enum { LS_FREE, LS_READING, LS_READY };         /* d: held while it is read, one
 /* the backups on disks that no job here writes, for whoever lost the computer that did (keysLook) */
 static struct { int busy, again, n; char *paths[LOOK_PATHS], *json; } rescue;
 static Dest *chk_of;                        /* the one whose encrypted backups are being checked; NULL: none */
-static unsigned from_terminal;              /* how many times the encrypted ones were opened from a terminal */
 static _Thread_local Dest *mine;            /* the engine's questions that don't say of which run they are (known_wrong, check_between) */
 
 /* snprintf for paths: if it does not fit, leaves the string empty and returns -1 */
@@ -2606,7 +2605,7 @@ static char *status_build(int names) {
     add_unlock(t, f);
     /* how encrypted backups open (bkopen.h): never what opens them, nor a recovery key (backup_keys_op) */
     char *sets = bko_sets_json();
-    add(t, ",\"keySets\":%s,\"fromTerminal\":%u,\"look\":", sets ? sets : "[]", from_terminal);
+    add(t, ",\"keySets\":%s,\"fromTerminal\":%u,\"look\":", sets ? sets : "[]", bko_from_terminal());
     free(sets);
     if (rescue.busy || rescue.json) add(t, "{\"busy\":%s,\"list\":%s}", tf(rescue.busy), rescue.json ? rescue.json : "[]"); else add(t, "null");
     /* and all the jobs */
@@ -3639,7 +3638,7 @@ static int look_found(const char *path, const char *folder) {
 /* its number, or -1. Where the disk's own key files are looked at is only a folder of a destination, or of what a look found: never a path that is given */
 int backup_keys_ask(const BackupKeysAsk *q, char *err, size_t n) {
     static const struct { const char *word; int what; } whats[] = { { "make", BKO_MAKE }, { "open", BKO_OPEN }, { "change", BKO_CHANGE }, { "join", BKO_JOIN } };
-    BkoAsk a = { .change = q->change, .mode = q->mode, .proof = q->proof, .set = q->set, .way = q->way, .with_key = q->with_key, .key_name = q->key_name, .proof_password = q->proof_password,
+    BkoAsk a = { .change = q->change, .mode = q->mode, .proof = q->proof, .set = q->set, .way = q->way, .with_key = q->with_key, .terminal = q->terminal, .key_name = q->key_name, .proof_password = q->proof_password,
                  .proof_pin = q->proof_pin, .proof_recovery = q->proof_recovery, .password = q->password, .pin = q->pin };
     char folder[PATH_MAX] = "", set_[33] = "";
     int bad = 0;
@@ -3674,4 +3673,5 @@ int backup_keys_ask(const BackupKeysAsk *q, char *err, size_t n) {
 int   backup_keys_noted(int id) { return bko_noted(id); }
 void  backup_keys_cancel(int id) { bko_cancel(id); }
 char *backup_keys_op(void) { return bko_op_json(); }
-void  backup_keys_told(void) { pthread_mutex_lock(&mu); from_terminal++; emit(); pthread_mutex_unlock(&mu); }
+int   backup_keys_accept(int id) { return bko_accept(id); }
+void  backup_keys_told(unsigned n) { bko_told(n); }

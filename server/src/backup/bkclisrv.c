@@ -46,7 +46,9 @@
 #define BC_DISK_MS  50000           /* what only the disk knows (list, ls, a new destination): then it failed */
 #define BC_FIRST_MS 2000            /* status: for the destination's first look; then it is said as it is, "checking" */
 
+#ifndef BC_OPEN_MS
 #define BC_OPEN_MS  6000            /* `open` goes on while its command asks how it goes */
+#endif
 
 typedef struct {
     int fd, state;                  /* 0 free, 1 reading its line, 2 writing the answer, 3 waiting for the disk */
@@ -65,10 +67,13 @@ typedef struct {
 static int lfd = -1;
 static BcPeer peers[BKCLISRV_PEERS];
 static int (*who_asks)(void);
-static int open_op;                 /* the command's question (backup_keys_ask), 0 none */
-static long long open_seen;
-static int open_end;                /* it is over, and whoever asked for it may not know yet */
-static const char *open_why;        /* … because it could no longer be */
+/* The command's opening, one at a time. Only open_turn ends it, whatever else happens to it: the words of the channel only leave what they want here. Nothing is
+ * open until open_turn has looked at who is here once more and accepts it, and what is accepted is told to the person by whoever keeps the keys (bkopen.h) */
+static struct Opening {
+    int id, going, stop;            /* backup_keys_ask's number, 0 none; it hasn't ended; its command is gone or wants no more */
+    long long seen;
+    char st[12], code[40];          /* how it goes, for the command */
+} opn, opn_was;                     /* and the one before it, which has ended: its command may not have heard yet how */
 
 void bkclisrv_set_who(int (*who)(void)) { who_asks = who; }
 
@@ -299,68 +304,66 @@ static const char *open_no(void) {
 }
 
 static int open_ask(const BcPeer *p, const BkCliReq *q, char *out, size_t n, char *err, size_t en) {
-    const char *no = p->outside ? "backup.keys.afar" : open_no();
+    const char *no = p->outside ? "backup.keys.afar" : opn.going ? "backup.busy" : open_no();
     int rec = !strcmp(q->path, "recovery");
     if (no || !q->dest[0]) { snprintf(err, en, "%s", no ? no : "backup.noSuchJob"); return -1; }
-    int id = backup_keys_ask(&(BackupKeysAsk){ .what = "open", .proof = q->path, .job = q->job, .dest = q->dest, .proof_password = rec ? NULL : q->pass, .proof_recovery = rec ? q->pass : NULL }, err, en);
+    int id = backup_keys_ask(&(BackupKeysAsk){ .what = "open", .proof = q->path, .job = q->job, .dest = q->dest, .terminal = 1, .proof_password = rec ? NULL : q->pass, .proof_recovery = rec ? q->pass : NULL }, err, en);
     if (id < 0) return -1;
-    open_op = id;
-    open_end = 0;
-    open_why = NULL;
-    open_seen = now_ms();
+    opn_was = opn;
+    memset(&opn, 0, sizeof opn);
+    opn.id = id;
+    opn.going = 1;
+    opn.seen = now_ms();
+    snprintf(opn.st, sizeof opn.st, "work");
     snprintf(out, n, "{\"id\":%d}", id);
     return 0;
 }
 
-/* While it goes on, each time round the main loop: whether it still may (what stops it also shuts what was open, and nothing is opened by one that began
- * before: bkopen.c counts the locks), and its end, which the person is told whoever asked for it is still there or not */
-static void open_watch(void) {
-    if (!open_op || open_end) return;
-    char *j = backup_keys_op(), st[16] = "";
-    int now = 0, mine = j && sscanf(j, "{\"id\":%d,\"st\":\"%15[a-z]\"", &now, st) == 2 && now == open_op;
-    if (j) explicit_bzero(j, strlen(j));
-    free(j);
-    const char *no = open_no();
-    if (!mine) { open_op = 0; return; }
-    open_end = !strcmp(st, "done") || !strcmp(st, "error");
-    if (no) {
-        open_why = no;
-        open_end = 1;
-        backup_keys_cancel(open_op);
-        backup_away();
-        fprintf(stderr, "backup: lordos-backup open: %s\n", no);
-    } else if (!strcmp(st, "done")) backup_keys_told();
+static void open_ends(const char *code) {
+    snprintf(opn.st, sizeof opn.st, "%s", code ? "error" : "done");
+    snprintf(opn.code, sizeof opn.code, "%s", code ? code : "");
+    opn.going = 0;
 }
-
-/* how it goes, and nothing else of what backup_keys_op says: a question of the app's may have a new recovery key in it */
-static int open_state(int id, char *out, size_t n) {
-    static const char *const words[] = { "work", "saving", "done", "error" };
-    if (open_op && id == open_op && open_why) {
-        snprintf(out, n, "{\"st\":\"error\",\"left\":0,\"code\":\"%s\"}", !strcmp(open_why, "hands.refused") ? "agent" : "afar");
-        open_op = 0;
-        return 0;
+/* Each time round the main loop, and before a word about it is answered */
+static void open_turn(void) {
+    if (!opn.going) return;
+    if (now_ms() - opn.seen > BC_OPEN_MS) opn.stop = 1;
+    const char *no = open_no();
+    if (no || opn.stop) {
+        backup_keys_cancel(opn.id);
+        if (no) { backup_away(); fprintf(stderr, "backup: lordos-backup open: %s\n", no); }         /* and what was open before */
+        open_ends(!no ? "cancelled" : !strcmp(no, "hands.refused") ? "agent" : "afar");
+        return;
     }
     char *j = backup_keys_op();
     size_t len = j ? strlen(j) : 0;
     JDoc d;
-    int r = -1, now = 0;
-    /* by its number, before anything of it is copied */
-    if (j && sscanf(j, "{\"id\":%d,", &now) == 1 && now == id && id == open_op && !json_parse(j, len, &d, NULL, 0)) {
-        const char *st = d.root && d.root->type == J_OBJ ? json_str(d.root, "st") : NULL, *code = st ? json_str(d.root, "code") : NULL;
-        for (size_t i = 0; st && i < sizeof words / sizeof *words; i++) {
-            if (strcmp(st, words[i])) continue;
-            size_t o = (size_t)snprintf(out, n, "{\"st\":\"%s\",\"left\":%d,\"code\":", words[i], (int)json_num(d.root, "left", 0));
-            o += json_quote(out + o, n - o, code && strlen(code) < 32 ? code : "");
-            snprintf(out + o, n - o, "}");
-            r = 0;
-            if (i >= 2) open_op = 0;            /* told how it ended */
-        }
+    int now = 0;
+    /* by its number, before anything of it is copied: a question of the app's may have a new recovery key in it */
+    if (!j || sscanf(j, "{\"id\":%d,", &now) != 1 || now != opn.id || json_parse(j, len, &d, NULL, 0)) open_ends("failed");
+    else {
+        const char *st = json_str(d.root, "st"), *code = json_str(d.root, "code");
+        if (st && !strcmp(st, "confirm")) open_ends(backup_keys_accept(opn.id) ? "cancelled" : NULL);
+        else if (!st || strcmp(st, "work")) open_ends(code && code[0] && strlen(code) < sizeof opn.code ? code : "failed");     /* (one of a terminal has no other end) */
         json_free(&d);
     }
     if (j) explicit_bzero(j, len);
     free(j);
-    if (!r) open_seen = now_ms();
-    return r;
+}
+
+static int open_state(int id, char *out, size_t n) {
+    const struct Opening *o_ = id == opn.id ? &opn : &opn_was;
+    if (!id || id != o_->id) return -1;
+    if (o_ == &opn) opn.seen = now_ms();
+#ifdef BC_MUTANT_STATE                                              /* (whoever asks how it goes ends it, before it was looked at) */
+    char *j_ = backup_keys_op();
+    if (opn.going && j_ && (strstr(j_, "\"confirm\"") || strstr(j_, "\"done\""))) open_ends(NULL);
+    free(j_);
+#endif
+    size_t o = (size_t)snprintf(out, n, "{\"st\":\"%s\",\"left\":0,\"code\":", o_->st);
+    o += json_quote(out + o, n - o, o_->code);
+    snprintf(out + o, n - o, "}");
+    return 0;
 }
 
 static void handle(BcPeer *p, BkCliReq *q) {
@@ -386,7 +389,7 @@ static void handle(BcPeer *p, BkCliReq *q) {
     case BKCLI_DELETE: r = backup_delete_at(at, q->id, err, sizeof err); break;
     case BKCLI_OPEN:   if (!(r = open_ask(p, q, small, sizeof small, err, sizeof err))) { j = strdup(small); json = 1; } break;
     case BKCLI_OPEN_STATE: if (!(j = open_state(q->op, small, sizeof small) ? NULL : strdup(small))) snprintf(err, sizeof err, "backup.keys.failed"); json = 1; break;
-    case BKCLI_OPEN_CANCEL: if (q->op == open_op) { backup_keys_cancel(open_op); open_op = 0; } break;
+    case BKCLI_OPEN_CANCEL: if (q->op == opn.id) { opn.stop = 1; open_turn(); } break;
     case BKCLI_RESTORE:
         r = backup_restore_list_at(at, q->id, q->rels, q->nrels, q->flag, q->suffix, q->path[0] ? q->path : NULL, err, sizeof err);
         break;
@@ -454,8 +457,9 @@ int bkclisrv_pollfds(struct pollfd *pf, int max) {
 
 void bkclisrv_dispatch(const struct pollfd *pf, int n) {
     if (lfd < 0) return;
-    if (open_op && now_ms() - open_seen > BC_OPEN_MS) { if (!open_end) backup_keys_cancel(open_op); open_op = 0; }     /* its command is gone */
-    open_watch();
+#ifndef BC_LATE                                                     /* (the test's: as if it ended right after this) */
+    open_turn();
+#endif
     for (int k = 0; k < n; k++) {
         if (!pf[k].revents) continue;
         if (pf[k].fd == lfd) { take_peers(); continue; }
@@ -468,7 +472,7 @@ void bkclisrv_dispatch(const struct pollfd *pf, int n) {
             break;
         }
     }
-    open_watch();
+    open_turn();
     long long now = now_ms();
     for (int i = 0; i < BKCLISRV_PEERS; i++) {
         BcPeer *p = &peers[i];
@@ -479,8 +483,8 @@ void bkclisrv_dispatch(const struct pollfd *pf, int n) {
 }
 
 int bkclisrv_timeout_ms(void) {
-    long long now = now_ms(), best = open_op ? open_seen + BC_OPEN_MS + 1 - now : -1;
-    if (open_op && best < 0) best = 0;
+    long long now = now_ms(), best = opn.going ? opn.seen + BC_OPEN_MS + 1 - now : -1;
+    if (opn.going && best < 0) best = 0;
     for (int i = 0; i < BKCLISRV_PEERS; i++) {
         if (!peers[i].state) continue;
         long long left = peers[i].deadline - now;

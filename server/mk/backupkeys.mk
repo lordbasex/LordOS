@@ -38,8 +38,9 @@ BKKEYS_SRC = tests/backup_keys_test.c tests/softfido_pair.c src/backup/bkclisrv.
              $(filter-out src/vault/fidodev.c $(BKDISK_SRC),$(VC_SRC)) src/vault/smem.c src/vault/vcrypto.c src/vault/p256.c src/vault/cbor.c
 build/backup-keys-test: $(BKKEYS_SRC) ../tests/fido-soft/softfido.c src/backup/backup.c $(wildcard src/backup/*.h) build/obj/vault/monocypher.o build/lord-vault build/lordos-backup
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=gnu11 -Wl,--wrap=fsops_allowed -o $@ $(BKKEYS_SRC) build/obj/vault/monocypher.o -lpthread -lm
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=gnu11 $(BKKEYS_DEF) -Wl,--wrap=fsops_allowed -o $@ $(BKKEYS_SRC) build/obj/vault/monocypher.o -lpthread -lm
 test: build/backup-keys-test
+BKKEYS_DEF = -DBKO_TEST -DBKO_TOLD_S=4.0 -DBC_OPEN_MS=1500
 # a destination that only restores, or is removed, from the middle of a job: its folder doesn't change any more; and everything at once
 # (tests/backup_gate_test.c; tests/run_suites.sh runs it)
 BKGATE_DEPS = $(BKKEYS_SRC) tests/backup_gate_test.c ../tests/fido-soft/softfido.c src/backup/backup.c $(wildcard src/backup/*.h) build/obj/vault/monocypher.o build/lord-vault
@@ -61,3 +62,9 @@ build/backup-gate-tsan: $(BKGATE_DEPS)
 build/backup-gate-asan: $(BKGATE_DEPS)
 	@mkdir -p build
 	$(BKGATE_CC) -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ $(BKGATE_IN)
+# who may ask how encrypted backups open, in lord.backup itself: not an agent, and not somebody who watches from afar
+build/backup-js-test: tests/backup_js_test.c src/ui/js_backup.c src/ui/js_backup.h src/backup/backup.h src/sec/json.c $(QJS_OBJ)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/backup_js_test.c src/ui/js_backup.c $(QJS_OBJ) -lm -lpthread
+	./$@ || { rm -f $@; exit 1; }
+test: build/backup-js-test

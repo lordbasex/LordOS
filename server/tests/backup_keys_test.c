@@ -34,7 +34,8 @@ static int fails, total;
 static char T[200], H[300], D[300];
 int __real_fsops_allowed(const char *p);
 int __wrap_fsops_allowed(const char *p);
-int __wrap_fsops_allowed(const char *p) { return !strncmp(p, T, strlen(T)) || __real_fsops_allowed(p); }
+static char not_files[400];              /* a folder that Files doesn't open */
+int __wrap_fsops_allowed(const char *p) { return !(not_files[0] && !strncmp(p, not_files, strlen(not_files))) && (!strncmp(p, T, strlen(T)) || __real_fsops_allowed(p)); }
 size_t vm_backup_hold(const char *rel) { (void)rel; return 0; }
 int vm_dir_active(const char *dir, int (*alive)(long pid)) { (void)dir; (void)alive; return 0; }
 
@@ -57,7 +58,17 @@ static void *plugger(void *arg) { for (;;) { pid_t q[2]; sem_wait(&want_key); ke
 int fidodev_open(const char *p) { key_no = p[12] - '0'; sem_post(&want_key); sem_wait(&have_key); return key_fd; }
 
 /* ---- what the window does ---- */
-static void on_event(const char *j) { (void)j; }
+static int deaf;                            /* the desktop can't tell the person */
+static int tellings;                        /* how many times it did */
+static void on_event(const char *j) {
+    static unsigned was;
+    const char *p = strstr(j, "\"fromTerminal\":");
+    unsigned n = p ? (unsigned)strtoul(p + 15, NULL, 10) : 0;
+    if (deaf) return;
+    if (n > was) tellings++;
+    was = n;
+    backup_keys_told(n);
+}
 static void turn(int ms) { struct pollfd p = { backup_fd(), POLLIN, 0 }; if (poll(&p, 1, ms) > 0) backup_dispatch(on_event); }
 static JDoc sd;
 static const JVal *status(void) {
@@ -448,6 +459,28 @@ static void new_computer(void) {
     snprintf(plain, sizeof plain, "%s", found_folder(a, 0, 0));
     snprintf(old, sizeof old, "%s", found_folder(b, 0, 1));
     CHECK(v2[0] && plain[0] && old[0], "the three are found: '%s' '%s' '%s'", v2, plain, old);
+    /* only where Files lets the person in: the same backups outside of that, behind a link in the home folder, and where LordOS keeps its own */
+    {
+        const char *const h = getenv("HOME");
+        fsops_init(h, "test-user");                     /* what LordOS keeps there is out, as when lord-server starts */
+        char out_[400], link_[400], own[400];
+        snprintf(out_, sizeof out_, "%s/not-the-persons", T);
+        snprintf(not_files, sizeof not_files, "%s", out_);
+        snprintf(link_, sizeof link_, "%s/disk", h);
+        snprintf(own, sizeof own, "%s/.local/share/lordos/backup/x", h);
+        free(sh("mkdir -p '%s' '%s' && cp -a '%s/" BK_DIRNAME "' '%s/' && cp -a '%s/" BK_DIRNAME "' '%s/' && ln -s '%s' '%s'", out_, own, a, out_, a, own, out_, link_));
+        const char *no[] = { out_, link_, own, "/etc", "relative", a };
+        CHECK(!backup_keys_look(no, 6, e, sizeof e) || e[0], "looked");
+        quiet_(20);
+        CHECK(!found_folder(out_, 1, 1)[0] && !found_folder(link_, 1, 1)[0] && !found_folder(own, 1, 1)[0] && !found_folder(out_, 0, 0)[0] && !found_folder(own, 0, 0)[0], "nothing is told of a folder that Files can't open");
+        const char *yes[] = { out_, link_, own, a };
+        CHECK(!backup_keys_look(yes, 4, e, sizeof e), "looked: %s", e);
+        quiet_(20);
+        CHECK(!found_folder(out_, 1, 1)[0] && !found_folder(link_, 1, 1)[0] && !found_folder(own, 1, 1)[0] && !strcmp(found_folder(a, 1, 1), v2), "and the disk beside them is: '%s' '%s' '%s' '%s', '%s'", strdup(found_folder(out_, 1, 1)), strdup(found_folder(link_, 1, 1)), strdup(found_folder(own, 1, 1)), strdup(found_folder(a, 1, 1)), v2);
+        free(sh("find '%s' '%s' '%s' -delete", link_, own, out_));
+        CHECK(!backup_keys_look(paths, 2, e, sizeof e), "the look of before: %s", e);
+        quiet_(20);
+    }
     snprintf(dir[0], sizeof dir[0], "%s/" BK_DIRNAME "/%s", a, plain);
     snprintf(dir[1], sizeof dir[1], "%s/" BK_DIRNAME "/%s", b, old);
     snprintf(dir[2], sizeof dir[2], "%s/" BK_DIRNAME "/%s", a, v2);
@@ -804,8 +837,128 @@ static void terminal(void) {
     CHECK(raw("in\t00000000\t3f0a91c2\topen\tpassword\tp\n")[0] == '1' && raw("in\t9b1d22f7\t\tnow\n")[0] == '1', "one that isn't there");
 }
 
+/* ---- 6: every order in which an opening from the terminal and what stops it can come ---- */
+static sem_t at_pt, on_pt;
+static int hold_pt;
+void bko_point(int n) { if (__atomic_load_n(&hold_pt, __ATOMIC_SEQ_CST) == n) { __atomic_store_n(&hold_pt, 0, __ATOMIC_SEQ_CST); sem_post(&at_pt); sem_wait(&on_pt); } }
+int bko_idle(void);
+/* no question of before is left: the next one that comes to the point is the one that is asked here */
+static void idle(void) { for (int k = 0; k < 1000 && !bko_idle(); k++) serve(10); CHECK(bko_idle(), "nothing of before goes on"); usleep(30000); }
+static int is_open_now(const char *sid) { return bko_is_open(sid); }
+static void orders(void) {
+    computer("one", 0);
+    CHECK(!bkclisrv_start(), "the channel");
+    char *sid = load("set"), enc[40], ask_[200], state[40], stop[40];
+    snprintf(enc, sizeof enc, "%s", taken("Personal", 0));
+    snprintf(ask_, sizeof ask_, "in\t%s\t%s\topen\tpassword\t" PW "\n", job_id("Personal"), enc);
+    enum { NOTHING, CANCEL, SILENCE, SECOND, STATE, STATE_AGENT, VIEWER, LOCK, CANCEL_STATE, NWHAT };
+    static const char *const names[] = { "nothing", "open-cancel", "its command is gone", "a second open", "open-state", "open-state, and an agent comes", "a viewer comes", "the lock", "open-cancel and open-state" };
+    for (int what = 0; what < NWHAT; what++) for (int pt = 1; pt <= 6; pt++) {              /* 6: when it has ended and nobody looked yet */
+        backup_away();
+        for (int k = 0; k < 10; k++) serve(2);
+        CHECK(!is_open_now(sid), "shut");
+        int before = (int)json_num(status(), "fromTerminal", -1), said = tellings, id = 0, times = 1;
+        idle();
+        __atomic_store_n(&hold_pt, pt == 6 ? 5 : pt, __ATOMIC_SEQ_CST);
+        char *a = raw(ask_);
+        for (int k = 0; k < 400 && strstr(a, "backup.busy"); k++) { serve(20); a = raw(ask_); }
+        CHECK(sscanf(a, "0 {\"id\":%d}", &id) == 1, "%s at %d: asked: %s", names[what], pt, a);
+        snprintf(state, sizeof state, "open-state\t%d\n", id);
+        snprintf(stop, sizeof stop, "open-cancel\t%d\n", id);
+        sem_wait(&at_pt);
+        if (pt == 6) sem_post(&on_pt), usleep(20000);
+        char last[200] = "";
+        switch (what) {
+        case CANCEL: raw(stop); break;
+        case CANCEL_STATE: raw(stop); raw(state); break;
+        case SILENCE: usleep((BC_OPEN_MS + 100) * 1000); break;
+        case SECOND: a = raw(ask_); CHECK(a[0] == '1' || pt >= 4, "one at a time: %s", a); if (a[0] == '0') { times = 2; sscanf(a, "0 {\"id\":%d}", &id); snprintf(state, sizeof state, "open-state\t%d\n", id); } break;
+        case STATE: raw(state); break;
+        case STATE_AGENT: who_types = 2; raw(state); break;
+        case VIEWER: who_types = 1; for (int k = 0; k < 5; k++) serve(2); break;
+        case LOCK: backup_away(); break;
+        }
+        if (pt != 6) sem_post(&on_pt);
+        for (int k = 0; k < 600; k++) { snprintf(last, sizeof last, "%s", raw(state)); if (!strstr(last, "work")) break; serve(10); }
+        who_types = 0;
+        for (int k = 0; k < 40; k++) serve(3);
+        int open = is_open_now(sid), n = (int)json_num(status(), "fromTerminal", -1) - before, did = strstr(last, "\"done\"") != NULL, refused = what == CANCEL || what == CANCEL_STATE || what == SILENCE || what == STATE_AGENT || what == VIEWER || what == LOCK;
+        CHECK(n == (open ? times : 0) && tellings - said == n, "%s at %d: open %d, told %d, said %d", names[what], pt, open, n, tellings - said);
+        /* (at 4 and later the turn of the loop that answers the first word may have opened them: then they are open, and told) */
+        CHECK(did == open, "%s at %d: the command hears %s, open %d", names[what], pt, last, open);
+        if (refused && pt <= 3) CHECK(!open, "%s at %d: it is shut", names[what], pt);
+        if (!refused) CHECK(open, "%s at %d: it is open: %s", names[what], pt, last);
+    }
+    /* it ends between the turn of the loop that takes a word in and the one that reads it (with BC_LATE the word is answered before anybody looked at the end) */
+    for (int what = 0; what < 4; what++) {
+        static const char *const said_as[] = { "open-state", "open-cancel", "a second open", "open-state, and an agent is there" };
+        backup_away();
+        for (int k = 0; k < 10; k++) serve(2);
+        int before = (int)json_num(status(), "fromTerminal", -1), said = tellings, id = 0;
+        idle();
+        __atomic_store_n(&hold_pt, 3, __ATOMIC_SEQ_CST);
+        char *a = raw(ask_), last[200] = "";
+        for (int k = 0; k < 400 && strstr(a, "backup.busy"); k++) { serve(20); a = raw(ask_); }
+        CHECK(sscanf(a, "0 {\"id\":%d}", &id) == 1, "%s, between: asked: %s", said_as[what], a);
+        snprintf(state, sizeof state, "open-state\t%d\n", id);
+        snprintf(stop, sizeof stop, "open-cancel\t%d\n", id);
+        sem_wait(&at_pt);
+        struct sockaddr_un to = { .sun_family = AF_UNIX };
+        snprintf(to.sun_path, sizeof to.sun_path, "%s/" BKCLI_SOCK, getenv("XDG_RUNTIME_DIR"));
+        int c = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+        CHECK(!connect(c, (struct sockaddr *)&to, sizeof to), "connected");
+        serve(5);                                                   /* taken in */
+        const char *line = what == 1 ? stop : what == 2 ? ask_ : state;
+        CHECK(send(c, line, strlen(line), MSG_NOSIGNAL) > 0, "sent");
+        sem_post(&on_pt);
+        for (int k = 0; k < 400; k++) { char *j = backup_keys_op(); int at = j && strstr(j, "\"confirm\""); free(j); if (at) break; usleep(2000); }
+        if (what == 3) who_types = 2;
+        serve(5);
+        for (int k = 0; k < 20; k++) serve(2);
+        close(c);
+        for (int k = 0; k < 600; k++) { snprintf(last, sizeof last, "%s", raw(state)); if (!strstr(last, "work")) break; serve(10); }
+        who_types = 0;
+        for (int k = 0, going = 1; going && k < 600; k++) {         /* a second one too, to its end: the next case holds the first that comes to its point */
+            char *j = backup_keys_op();
+            going = j && (strstr(j, "\"work\"") || strstr(j, "\"confirm\""));
+            free(j);
+            serve(10);
+        }
+        for (int k = 0; k < 40; k++) serve(3);
+        int open = is_open_now(sid), n = (int)json_num(status(), "fromTerminal", -1) - before;
+        /* a second one, asked after the first had ended, opens them once more and is told too */
+        CHECK((what == 2 ? open && (n == 1 || n == 2) : n == open) && tellings - said == n && (strstr(last, "\"done\"") != NULL) == open, "%s, between: open %d, told %d, said %d, the command hears %s", said_as[what], open, n, tellings - said, last);
+        CHECK(what == 1 || what == 3 || open, "%s, between: open", said_as[what]);
+        CHECK(what != 3 || !open, "%s, between: shut", said_as[what]);
+    }
+    /* nobody can be told: they close by themselves, also while something is looked at */
+    deaf = 1;
+    backup_away();
+    char *a = raw(ask_);
+    int id = 0;
+    CHECK(sscanf(a, "0 {\"id\":%d}", &id) == 1, "asked: %s", a);
+    snprintf(state, sizeof state, "open-state\t%d\n", id);
+    for (int k = 0; k < 600 && strstr(raw(state), "work"); k++) serve(10);
+    CHECK(is_open_now(sid), "open");
+    BkoUse *u = bko_use(sid, "job", "state", 1);
+    for (int k = 0; k < 20; k++) { usleep(100000); serve(1); }
+    CHECK(is_open_now(sid), "for a moment");
+    for (int k = 0; k < 40; k++) { usleep(100000); serve(1); }
+    CHECK(!is_open_now(sid) && u && *u->stop, "and then shut");
+    bko_done(u);
+    deaf = 0;
+    /* told: as long as always */
+    a = raw(ask_);
+    CHECK(sscanf(a, "0 {\"id\":%d}", &id) == 1, "asked: %s", a);
+    snprintf(state, sizeof state, "open-state\t%d\n", id);
+    for (int k = 0; k < 600 && strstr(raw(state), "work"); k++) serve(10);
+    for (int k = 0; k < 60; k++) { usleep(100000); serve(1); }
+    CHECK(is_open_now(sid), "open, and stays");
+    backup_away();
+}
+
 int main(int argc, char **argv) {
-    static void (*const parts[])(void) = { first_computer, new_computer, goes_on, first_again, terminal };
+    static void (*const parts[])(void) = { first_computer, new_computer, goes_on, first_again, terminal, orders };
     enum { N = sizeof parts / sizeof *parts };
     if (argc == 3) {
         snprintf(T, sizeof T, "%s", argv[2]);
@@ -814,6 +967,8 @@ int main(int argc, char **argv) {
         alarm(600);
         pthread_t t;
         sem_init(&want_key, 0, 0);
+        sem_init(&at_pt, 0, 0);
+        sem_init(&on_pt, 0, 0);
         sem_init(&have_key, 0, 0);
         if (pthread_create(&t, NULL, plugger, NULL)) return 2;
         bkclisrv_set_who(who);

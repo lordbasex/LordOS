@@ -5,7 +5,7 @@ import { useTheme, LockGlyph, Spinner, EmptyState, backup, t as tr } from '@lord
 import { useEffect, useState } from 'react';
 import { folderOwner, putJob, madeBy } from './model.js';
 import { needsKey } from './keysmodel.js';
-import { modeLine } from './keys.jsx';
+import { modeLine, keyErr } from './keys.jsx';
 import { Note, Box, Pick, Sheet, BigButton, Working, LinkButton, Row, Label, DriveGlyph, apart, lastWas, count, destName, thrown } from './parts.jsx';
 
 const x = (k, v) => tr(`backup.keys.rescue.${k}`, v);
@@ -19,7 +19,7 @@ export function RescueSheet({ st, cfg, vols, home, area, covered, onPick, onKeys
   const [on, setOn] = useState(null);
   const [err, setErr] = useState('');
   const places = [...vols.filter((v) => v.external || v.removable || /^\/(run\/)?media\//.test(v.path)).map((v) => v.path), ...more];
-  useEffect(() => { try { backup.keys.look(places); } catch (e) { setErr(thrown(e)); } }, [places.join('\n')]);
+  useEffect(() => { try { backup.keys.look(places); } catch (e) { setErr(keyErr(String(e?.message || e).replace(/^backup\.keys\./, '')) || thrown(e)); } }, [places.join('\n')]);
   const look = st?.look, list = look?.list || [], busy = !look || look.busy;
   const chosen = list.find((f) => `${f.path}|${f.folder}` === on) || (list.length === 1 ? list[0] : null);
   // the job that shows them in Restore. It copies nothing: by hand, and not of this computer yet

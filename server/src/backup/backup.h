@@ -97,6 +97,7 @@ typedef struct {
     const char *job, *dest;                               /* whose disk: open and join */
     const char *path, *folder;                            /* or a folder that backup_keys_look found */
     int way, with_key;
+    int terminal;                                         /* open: from lordos-backup. Nothing is open until backup_keys_accept */
     const char *password, *pin, *proof_password, *proof_pin, *proof_recovery;
 } BackupKeysAsk;
 int   backup_keys_ask(const BackupKeysAsk *q, char *err, size_t n);     /* its number, or -1 */
@@ -104,7 +105,8 @@ int   backup_keys_look(const char *const *paths, int n, char *err, size_t en);  
 int   backup_keys_noted(int id);
 void  backup_keys_cancel(int id);
 char *backup_keys_op(void);                               /* it may have a new recovery key: whoever frees it wipes it, and it goes nowhere else */
-void  backup_keys_told(void);                             /* they were opened from a terminal (bkclisrv.c): the person is told on the screen ("fromTerminal" goes up) */
+int   backup_keys_accept(int id);                         /* one from a terminal, at "confirm": they are open, and "fromTerminal" goes up with it, which tells the person. 0 */
+void  backup_keys_told(unsigned n);                       /* the theme says that it told the person of the opening number n (js_backup_event). Without that they close in BKO_TOLD_S */
 void  backup_away(void);                                  /* the screen locks, the user is switched or the computer sleeps: what opens them is wiped */
 
 int   backup_snapshot_path_at(const BkAt *at, const char *id, char *out, size_t n, char *err, size_t en);    /* -1 with err empty: no such backup */

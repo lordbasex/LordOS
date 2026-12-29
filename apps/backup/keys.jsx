@@ -23,6 +23,9 @@ export function useKeyOp(st) {
   const step = id ? K.opStep(op, id) : 'none';
   const now = useRef({});
   now.current = { id, step };
+  // a new recovery key isn't told while somebody watches from afar or an agent is at work, and nothing says when that ends
+  const hidden = !!op?.hidden;
+  useEffect(() => { if (!hidden) return undefined; const t = setInterval(() => again((n) => n + 1), 700); return () => clearInterval(t); }, [hidden]);
   // the sheet goes: what was asked goes with it, unless it is being saved
   useEffect(() => () => { const { id: i, step: s } = now.current; if (i && !['done', 'error', 'saving'].includes(s)) try { backup.keys.cancel(i); } catch (e) { /* it ended */ } }, []);
   return {
@@ -70,6 +73,7 @@ function BackupKey({ e, both, onSubmit, autoFocus }) {
     looking: s('looking'), insert: s('insert'), insertWhy: s('insertWhy'), other: s('other'), otherWhy: s('otherWhy'), here: s('here'), pin: tr('safes.cfg.pin.field'), pinWhy: x('pinWhy'), pinMaybe: x('pinMaybe'),
     optional: tr('passwords.fido.pinOptional'), touch: s('touch'), bare: s('bare'), bareWhy: x(both ? 'bareBoth' : 'bareWhy'), bareMust: tr('safes.err.no-pin-set'), noPinModel: s('noPinModel'), set: s('set'), recommended: s('recommended'),
     without: s('without'), withoutOn: s('withoutOn'), back: tr('backup.cancel'), fresh: tr('safes.cfg.keyPin.new'), again: tr('safes.cfg.keyPin.again'), every: tr('safes.cfg.keyPin.every'), save: s('save'), saving: tr('safes.cfg.working'),
+    locked: x('err.pin-locked'), lockedWhy: () => null,        // (one sentence says it all here)
     given: s('given'), error: (code, tries) => (code === 'pins-differ' ? tr('safes.cfg.keyPin.differ') : safeParts.errText(code, tries)),
   };
   const plain = (
@@ -121,7 +125,7 @@ function ModeCards({ value, onChange, area, was }) {
 }
 
 // The new recovery key, until one of its groups was typed back. Nothing is saved before. It is the sheet's pinned part: whole, and with its field, in the smallest window
-const Recovery = ({ op, onOk, onEnter }) => <RecoveryKeyView code={op.recovery} onOk={onOk} onEnter={onEnter} texts={{ type: (n) => tr('safes.recovery.type', { n }), wrong: tr('safes.recovery.notIt') }} />;
+const Recovery = ({ op, onOk, onEnter }) => op.hidden ? <Problem>{x('err.afar')}</Problem> : <RecoveryKeyView code={op.recovery} onOk={onOk} onEnter={onEnter} texts={{ type: (n) => tr('safes.recovery.type', { n }), wrong: tr('safes.recovery.notIt') }} />;
 
 // ---- the sheets ----
 // what: 'make' | 'open' | 'join' | 'add' | 'remove' | 'password' | 'mode' | 'recovery'. s: the set (none to make one; the disk's to open another computer's).

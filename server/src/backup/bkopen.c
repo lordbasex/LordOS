@@ -47,14 +47,14 @@ static void unlocked(void *v) {
     munmap(p, all);
 }
 
-typedef struct { volatile int stop; int refs, n; double until; uint8_t k[KEYS_MAX][32]; } Keys;
-typedef struct { int used, mine; char hex[33]; BkfMine m; Keys *keys; } Set;
+typedef struct { volatile int stop; int refs, n; unsigned untold; double until; uint8_t k[KEYS_MAX][32]; } Keys;
+typedef struct { int used, mine; char hex[33]; BkfMine m; Keys *keys; } Set;          /* neither mine nor open: one that waits (Op.wait) */
 typedef struct { BkoUse u; Keys *keys; uint8_t seed[32], signers[BKF_SIGNERS][32]; } Use;
 
 /* what was typed, in locked memory */
 typedef struct { char proof_password[TEXT_MAX], proof_pin[TEXT_MAX], proof_recovery[TEXT_MAX], password[TEXT_MAX], pin[TEXT_MAX]; char req[BKF_MAX * 2 + TEXT_MAX * 14]; } Typed;
 typedef struct Op {
-    int id, what, way, with_key;
+    int id, what, way, with_key, terminal;
     unsigned locks;
     char change[12], mode[12], proof[12], set[33], folder[4096], key_name[BKF_NAME];
     Typed *t;
@@ -66,6 +66,8 @@ typedef struct Op {
     int left;
     char recovery[48], done_set[33];
     int ready;                          /* m is what is to be saved, once the recovery key is noted */
+    int opened;                         /* its keys were kept: there is nothing left to stop */
+    Keys *wait;                         /* TERMINAL: what would open done_set. It opens nothing until bko_accept */
     BkfMine m;
 } Op;
 
@@ -74,6 +76,7 @@ static pthread_cond_t cv;
 static Set sets[BKO_SETS];
 static Op *op;                          /* the one there is, or the last one */
 static int op_no, running, top = -1, timing;
+static unsigned from_terminal;          /* how many times something was opened from one (bko_accept) */
 static unsigned locks;                  /* how many times everything was locked: what was asked before the last one opens nothing */
 static char computer[BKF_NAME];
 static void (*news)(void);
@@ -110,7 +113,8 @@ static void *timer(void *arg) {
             Keys *k = sets[i].used ? sets[i].keys : NULL;
             if (!k) continue;
             any = 1;
-            if (k->refs > 1) continue;                              /* in use: its end says it (bko_done) */
+            if (k->refs > 1 && !k->untold) continue;                /* in use: its end says it (bko_done) */
+            if (k->until <= now && k->untold) fprintf(stderr, "backup: opened from a terminal, and nobody could be told: closed\n");
             if (k->until <= now) { set_close(&sets[i]); closed = 1; }
             else if (!first || k->until < first) first = k->until;
         }
@@ -141,9 +145,17 @@ static int thread_go(void *(*fn)(void *), void *arg) {
     return r ? -1 : 0;
 }
 
-/* these are what opens s from now on (k is taken), unless everything was locked since it was asked */
-static void set_open(Set *s, Keys *k, unsigned asked) {
-    if (asked != locks) { unlocked(k); return; }
+#ifdef BKO_TEST
+int bko_idle(void);
+int bko_idle(void) { pthread_mutex_lock(&mu); int r = !running; pthread_mutex_unlock(&mu); return r; }
+void bko_point(int n);                                              /* the test's: a question's thread waits there while something else happens */
+#else
+#define bko_point(n) ((void)0)
+#endif
+/* one of a disk that nothing opens: nothing of it stays */
+static void set_drop(Set *s) { if (s && s->used && !s->mine && !s->keys) { bkf_mine_free(&s->m); s->used = 0; } }
+/* these are what opens s from now on (k is taken) */
+static void set_keep(Set *s, Keys *k) {
     int was = s->mine;
     s->mine = 1;                                                    /* (not to be forgotten by the closing of the ones before) */
     set_close(s);
@@ -154,6 +166,16 @@ static void set_open(Set *s, Keys *k, unsigned asked) {
     if (!timing) timing = !thread_go(timer, NULL);
     if (!timing) set_close(s);                                      /* nobody would close them: they aren't kept */
     pthread_cond_broadcast(&cv);
+}
+/* The only place where what an operation found opens something, or is kept for it (k is taken). Not when it was stopped, or everything was locked, since it
+ * was asked. One that was asked for from a terminal waits here for bko_accept, which also counts it: so nothing is open that the person isn't told of */
+static void set_open(Set *s, Keys *k, Op *o) {
+    if (o->cancelled || o->locks != locks) { unlocked(k); set_drop(s); return; }
+#ifndef BKO_MUTANT_KEEP                                             /* (they are kept by who found them, and stopping comes too late) */
+    if (o->terminal) { unlocked(o->wait); o->wait = k; snprintf(o->done_set, 33, "%s", s->hex); return; }
+#endif
+    set_keep(s, k);
+    o->opened = 1;
 }
 
 void bko_lock(void) {
@@ -207,7 +229,7 @@ void bko_done(BkoUse *b) {
     if (!u) return;
     pthread_mutex_lock(&mu);
     if (u->keys) {
-        u->keys->until = now_s() + BKO_OPEN_S;                      /* the time is from the last use */
+        if (!u->keys->untold) u->keys->until = now_s() + BKO_OPEN_S;        /* the time is from the last use */
         keys_let(u->keys);
         pthread_cond_broadcast(&cv);
     }
@@ -470,7 +492,7 @@ static int among(const Keys *k, const uint8_t pub[32]) {
 }
 
 /* m is this computer's copy from now on, on its disk and here. keys: what opens it, or NULL to leave what there is as it is */
-static const char *save(BkfMine *m, Keys *keys, unsigned asked) {
+static const char *save(BkfMine *m, Keys *keys, Op *o) {
     char hex[33];
     bkf_hex(m->s.set, hex);
     if (top < 0 || bkf_mine_save(top, m)) {
@@ -486,7 +508,7 @@ static const char *save(BkfMine *m, Keys *keys, unsigned asked) {
         s->m = *m;
         memset(m, 0, sizeof *m);
         s->mine = 1;
-        if (keys) set_open(s, keys, asked);
+        if (keys) set_open(s, keys, o);
     } else unlocked(keys);
     pthread_mutex_unlock(&mu);
     return s ? NULL : "full";
@@ -532,13 +554,13 @@ static const char *do_open(Op *o) {
             bkf_hex(v[i].set, hex);
             if (have) { t = m; memset(&m, 0, sizeof m); memcpy(was, t.s.sha, 32); }
             if (learn(d.root, v[i].text, &t)) no = "failed";
-            else if (have) { if (!remember(&t, was)) no = save(&t, k, o->locks); else { unlocked(k); no = "failed"; } }
+            else if (have) { if (!remember(&t, was)) no = save(&t, k, o); else { unlocked(k); no = "failed"; } }
             else {
                 pthread_mutex_lock(&mu);
                 Set *s = set_of(hex);
                 if (!s) s = set_new(hex);
                 if (s && s->mine) { unlocked(k); no = "failed"; }
-                else if (s) { bkf_mine_free(&s->m); s->m = t; memset(&t, 0, sizeof t); set_open(s, k, o->locks); snprintf(o->done_set, 33, "%s", hex); }
+                else if (s) { bkf_mine_free(&s->m); s->m = t; memset(&t, 0, sizeof t); snprintf(o->done_set, 33, "%s", hex); set_open(s, k, o); }
                 else { unlocked(k); no = "full"; }
                 pthread_mutex_unlock(&mu);
             }
@@ -554,16 +576,17 @@ static const char *do_open(Op *o) {
     }
     if (have && all && next_one(why)) {
         const char *no = ask(o, "open", m.s.text, all, &d);
+        bko_point(2);
         if (!no && !among(all, m.s.pub)) { no = "failed"; json_free(&d); }
         if (!no) {
             int stale = !m.nnames;                                  /* a cut left the names unknown */
             if (learn(d.root, m.s.text, &m)) no = "failed";
             json_free(&d);
-            if (!no && stale) { no = save(&m, all, o->locks); all = NULL; }
+            if (!no && stale) { no = save(&m, all, o); all = NULL; }
             else if (!no) {
                 pthread_mutex_lock(&mu);
                 Set *s = set_of(o->set);
-                if (s) { set_open(s, all, o->locks); all = NULL; } else no = "failed";
+                if (s) { set_open(s, all, o); all = NULL; } else no = "failed";
                 pthread_mutex_unlock(&mu);
             }
         }
@@ -593,7 +616,7 @@ static const char *do_join(Op *o) {
             else if (!(why = ask(o, "change", v[0].text, NULL, &d))) {
                 if (learn(d.root, NULL, &o->m) || !among(k, o->m.s.pub) || remember(&o->m, v[0].sha)) why = "failed";
                 json_free(&d);
-                if (!why) { snprintf(o->done_set, 33, "%s", hex); why = save(&o->m, k, o->locks); k = NULL; }
+                if (!why) { snprintf(o->done_set, 33, "%s", hex); why = save(&o->m, k, o); k = NULL; }
             }
         }
     }
@@ -636,11 +659,13 @@ static const char *do_make(Op *o) {
 static void op_free(Op *o) {
     if (!o) return;
     unlocked(o->t);
+    unlocked(o->wait);
     bkf_mine_free(&o->m);
     explicit_bzero(o->recovery, sizeof o->recovery);
     free(o);
 }
 static void ends(Op *o, const char *why) {        /* (with mu held) */
+    if (o->wait) { unlocked(o->wait); o->wait = NULL; set_drop(set_of(o->done_set)); }
     o->st = why ? "error" : "done";
     snprintf(o->code, sizeof o->code, "%s", why ? why : "");
     o->saving = o->ready = 0;
@@ -649,20 +674,27 @@ static void ends(Op *o, const char *why) {        /* (with mu held) */
 }
 static void *op_main(void *arg) {
     Op *o = arg;
+    bko_point(1);
     const char *why = o->what == BKO_OPEN ? do_open(o) : o->what == BKO_JOIN ? do_join(o) : do_make(o);
     unlocked(o->t);
+    bko_point(3);
     pthread_mutex_lock(&mu);
     o->t = NULL;
     int now = !why && (o->what == BKO_CHANGE) && !o->recovery[0] && !o->cancelled;
-    if (o->cancelled) ends(o, "cancelled");
+    int wait = !why && o->wait && !o->cancelled;
+    if (o->cancelled && !o->opened) ends(o, "cancelled");
+    else if (wait) o->st = "confirm";
+    else if (!why && o->terminal && !o->opened) ends(o, "cancelled");               /* everything was locked meanwhile */
     else if (why || o->what == BKO_OPEN || o->what == BKO_JOIN) ends(o, why);
     else if (now) { o->st = "saving"; o->saving = 1; }
     else { o->st = "recovery"; o->ready = 1; }
-    if (!now) running = 0;
+    if (!now && !wait) running = 0;
     pthread_mutex_unlock(&mu);
+    bko_point(4);
     tell();
+    bko_point(5);
     if (now) {
-        why = save(&o->m, NULL, 0);
+        why = save(&o->m, NULL, NULL);
         pthread_mutex_lock(&mu);
         ends(o, why);
         running = 0;
@@ -673,7 +705,7 @@ static void *op_main(void *arg) {
 }
 static void *save_main(void *arg) {
     Op *o = arg;
-    const char *why = save(&o->m, NULL, 0);
+    const char *why = save(&o->m, NULL, NULL);
     pthread_mutex_lock(&mu);
     ends(o, why);
     running = 0;
@@ -691,13 +723,15 @@ int bko_ask(const BkoAsk *a) {
     o->what = a->what;
     o->way = a->way;
     o->with_key = a->with_key;
+    o->terminal = a->terminal;
     int m = word(o->mode, a->mode, modes), p = word(o->proof, a->proof, proofs), c = word(o->change, a->change, changes);
     snprintf(o->set, sizeof o->set, "%s", a->set ? a->set : "");
     snprintf(o->key_name, sizeof o->key_name, "%.*s", BKF_NAME - 1, a->key_name ? a->key_name : "");
     int bad = m < 0 || p < 0 || c < 0 || (a->folder && strlen(a->folder) >= sizeof o->folder) || put(o->t->proof_password, a->proof_password) || put(o->t->proof_pin, a->proof_pin) ||
               put(o->t->proof_recovery, a->proof_recovery) || put(o->t->password, a->password) || put(o->t->pin, a->pin) ||
               (o->what == BKO_MAKE ? !m : !p) || (o->what == BKO_CHANGE && (!c || !o->set[0] || (!strcmp(o->change, "mode") && !m))) || o->what < BKO_MAKE || o->what > BKO_JOIN ||
-              (o->what == BKO_JOIN && !a->folder) || (o->what == BKO_OPEN && !o->set[0] && !a->folder);
+              (o->what == BKO_JOIN && !a->folder) || (o->what == BKO_OPEN && !o->set[0] && !a->folder) ||
+              (o->terminal && (o->what != BKO_OPEN || (strcmp(o->proof, "password") && strcmp(o->proof, "recovery"))));
     if (!bad && a->folder) snprintf(o->folder, sizeof o->folder, "%s", a->folder);
     o->st = "work";
     /* from here, which is a thread that stays: lord-vault ends with the thread that started it (PR_SET_PDEATHSIG), and it holds the person's passwords too */
@@ -731,13 +765,50 @@ int bko_noted(int id) {
     if (!r) tell();
     return r;
 }
+int bko_accept(int id) {
+    pthread_mutex_lock(&mu);
+    Op *o = op && op->id == id && op->wait ? op : NULL;
+    Set *s = o ? set_of(o->done_set) : NULL;
+    int r = -1;
+    if (o) {
+        if (s && !o->cancelled && o->locks == locks) {
+            set_keep(s, o->wait);
+            o->wait = NULL;
+            if (s->used && s->keys) {
+                r = 0;
+                o->opened = 1;
+                s->keys->untold = ++from_terminal;                  /* until the window's side says that it told the person: bko_told */
+                s->keys->until = now_s() + BKO_TOLD_S;
+                pthread_cond_broadcast(&cv);
+            }
+        }
+        ends(o, r ? "cancelled" : NULL);
+        running = 0;
+    }
+    pthread_mutex_unlock(&mu);
+    if (o) tell();
+    return r;
+}
+void bko_told(unsigned n) {
+    pthread_mutex_lock(&mu);
+    for (int i = 0; i < BKO_SETS; i++) {
+        Keys *k = sets[i].used ? sets[i].keys : NULL;
+        if (!k || !k->untold || k->untold > n) continue;
+        k->untold = 0;
+        k->until = now_s() + BKO_OPEN_S;
+        pthread_cond_broadcast(&cv);
+    }
+    pthread_mutex_unlock(&mu);
+}
+unsigned bko_from_terminal(void) { pthread_mutex_lock(&mu); unsigned n = from_terminal; pthread_mutex_unlock(&mu); return n; }
 void bko_cancel(int id) {
     pthread_mutex_lock(&mu);
-    int mine = op && op->id == id && !op->saving, going = mine && running, told = 0;
+    int mine = op && op->id == id && !op->saving, waits = mine && op->wait && !strcmp(op->st, "confirm"), going = mine && running && !waits, told = 0;
     if (mine) {
         op->cancelled = 1;
         op->want = 0;
-        if (!going && op->ready) { ends(op, "cancelled"); told = 1; }
+        if (waits) running = 0;
+        if (!going && (op->ready || waits)) { ends(op, "cancelled"); told = 1; }
         pthread_cond_broadcast(&cv);
     }
     pthread_mutex_unlock(&mu);
