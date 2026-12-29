@@ -18,6 +18,12 @@
  *              "copy-of\0no"                       the listed vault the one being added turned out to be a copy of, or -1
  *              "bring\0folder"                     the file they chose just now, refused for being loose in the home, moved as it is to that
  *                                                    folder of it → a place, as BOP_VAULT_PLACE's
+ *              "cloud-accounts"                   the accounts of Settings > Cloud: their name, address and state (vault/vcloud.h)
+ *              "cloud-on\0no\0account\0object"   that vault, in step with that file of that account
+ *              "cloud-off\0no"                    not any more; the file there stays
+ *              "cloud-do\0no\0what\0which"       "now", "again", "send", "use", "join"
+ *              "cloud-fetch\0account\0object\0folder" a vault another computer sends, brought to that folder of the home. It takes a while: event "vault-came"
+ *                                                 For all of these the person has to be the one at this computer
  *   event "vaults"                                 the list changed; it carries it
  *
  * The first vault (0) keeps the channel Passwords is started with. Only the system app `passwords`, and never on an AI agent's input
@@ -26,6 +32,7 @@
 #include "broker.h"
 #include "broker_int.h"
 #include "../vault/vclient.h"
+#include "../vault/vcloud.h"
 #include "../vault/vplace.h"
 
 #include <pthread.h>
@@ -40,6 +47,8 @@
 
 static struct { unsigned no, tag; } held[BROKERSRV_CONNS][VC_OPEN_MAX];
 static atomic_int changed;
+static pthread_mutex_t came_mu = PTHREAD_MUTEX_INITIALIZER;
+static struct { int conn; char *json; } came = { .conn = -1 };      /* the vault being brought from an account: one at a time, and its answer for who asked */
 
 static int served(int conn) { const char *a = brokersrv_conn_app(conn); return conn >= 0 && conn < BROKERSRV_CONNS && a && !strcmp(a, APP) && brokersrv_conn_system(conn); }
 static void hook(void) { changed = 1; }                      /* from any thread */
@@ -53,16 +62,51 @@ static void left(int conn, unsigned no) {
     vc_app_left(no, tag);
 }
 
+/* from vcloud.c's thread */
+static void fetched(void *u, const char *json) {
+    (void)u;
+    pthread_mutex_lock(&came_mu);
+    free(came.json);
+    came.json = strdup(json);
+    if (!came.json) came.conn = -1;
+    pthread_mutex_unlock(&came_mu);
+}
+static void came_tick(void) {
+    pthread_mutex_lock(&came_mu);
+    if (came.json && (!served(came.conn) || !brokersrv_conn_event(came.conn, "vault-came", came.json, strlen(came.json)))) { free(came.json); came.json = NULL; came.conn = -1; }
+    pthread_mutex_unlock(&came_mu);
+}
+static const char *cloud(int conn, const char *const *a, int n, unsigned no) {
+    if (n == 4 && !strcmp(a[0], "cloud-on") && no != ~0u) return vcloud_on(no, a[2], a[3]);
+    if (n == 2 && !strcmp(a[0], "cloud-off") && no != ~0u) return vcloud_off(no);
+    if (n == 4 && !strcmp(a[0], "cloud-do") && no != ~0u) return vcloud_do(no, a[2], a[3]);
+    if (n == 4 && !strcmp(a[0], "cloud-fetch")) {
+        pthread_mutex_lock(&came_mu);
+        int busy = came.conn >= 0;
+        if (!busy) came.conn = conn;
+        pthread_mutex_unlock(&came_mu);
+        if (busy) return "busy";
+        vcloud_fetch(a[1], a[2], a[3], fetched, NULL);
+        return NULL;
+    }
+    return "bad-request";
+}
+
 int brokervaults_has(int conn, unsigned no, unsigned *tag) {
     int i = conn >= 0 && conn < BROKERSRV_CONNS ? place_of(conn, no) : -1;
     if (i >= 0 && tag) *tag = held[conn][i].tag;
     return i >= 0;
 }
-void brokervaults_conn_closed(int conn) { for (int i = 0; conn >= 0 && conn < BROKERSRV_CONNS && i < VC_OPEN_MAX; i++) if (held[conn][i].no) left(conn, held[conn][i].no); }
+void brokervaults_conn_closed(int conn) {
+    pthread_mutex_lock(&came_mu);
+    if (came.conn == conn && conn >= 0) came.conn = BROKERSRV_CONNS;      /* still being brought, and nobody to tell */
+    pthread_mutex_unlock(&came_mu);
+    for (int i = 0; conn >= 0 && conn < BROKERSRV_CONNS && i < VC_OPEN_MAX; i++) if (held[conn][i].no) left(conn, held[conn][i].no); }
 
 void brokervaults_tick(void) {
     static int hooked;
     if (!hooked) { hooked = 1; vc_set_vaults_hook(hook); }
+    came_tick();
     if (!changed) return;
     int any = 0;
     for (int i = 0; i < BROKERSRV_CONNS; i++) any |= served(i);
@@ -115,7 +159,10 @@ void brokervaults_handle(int conn, int fd, uint32_t reqid, const char *payload, 
     } else if (n == 6 && !strcmp(a[0], "set") && no != ~0u && (!strcmp(a[5], "0") || !strcmp(a[5], "1"))) {
         if (vplace_set(no, a[2], a[3], a[4], a[5][0] == '1')) say(fd, reqid, BST_ERROR, "bad-request"); else say(fd, reqid, BST_OK, "");
     } else if (n == 3 && !strcmp(a[0], "remove") && no != ~0u && (!strcmp(a[2], "0") || !strcmp(a[2], "1"))) {
+        char id[33] = "";
+        vplace_identity(no, id);
         const char *w = vc_vault_remove(no, a[2][0] == '1');
+        if (!w && id[0]) vcloud_off_id(id);
         if (w) say(fd, reqid, BST_ERROR, w); else { left(conn, no); say(fd, reqid, BST_OK, ""); }
     } else if (n == 3 && !strcmp(a[0], "pipe") && no != ~0u && number(a[2]) != ~0u) {
         unsigned to = number(a[2]);
@@ -123,6 +170,16 @@ void brokervaults_handle(int conn, int fd, uint32_t reqid, const char *payload, 
         char s[16];
         snprintf(s, sizeof s, "%d", r);
         if (r < 0) say(fd, reqid, BST_ERROR, "locked"); else say(fd, reqid, BST_OK, s);
+    } else if (!strncmp(a[0], "cloud-", 6)) {
+        if (!vplace_here()) { say(fd, reqid, BST_DENIED, ""); return; }
+        if (n == 1 && !strcmp(a[0], "cloud-accounts")) {
+            char *j = vcloud_accounts();
+            if (j) say(fd, reqid, BST_OK, j); else say(fd, reqid, BST_ERROR, "failed");
+            free(j);
+            return;
+        }
+        const char *w = cloud(conn, a, n, no);
+        if (w) say(fd, reqid, BST_ERROR, w); else say(fd, reqid, BST_OK, "");
     } else if (n == 1 && !strcmp(a[0], "told")) {
         vplace_told();
         say(fd, reqid, BST_OK, "");

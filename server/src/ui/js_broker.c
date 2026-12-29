@@ -166,6 +166,7 @@ static void dispatch_event(const char *buf, size_t n) {
     if (!strcmp(kind, "mail")) { js_brokermail_chunk(json, jl); return; }  /* lord-maild replies (js_brokermail.c) */
     if (!strcmp(kind, "safes")) { js_brokersafe_rows(json, jl); return; }   /* the safes' list changed (js_brokersafe.c) */
     if (!strcmp(kind, "vaults")) { js_vault_list(json, jl); return; }       /* the person's vaults (js_vault.c) */
+    if (!strcmp(kind, "vault-came")) { js_vault_came(json, jl); return; }
     if (!strcmp(kind, "vault-key")) { js_vault_key(); return; }              /* a security key came or went: nothing else is said */
     if (!strcmp(kind, "secret")) { js_brokersecret_event(json, jl); return; }   /* a secret field of this app (js_brokersecret.c) */
     if (!strcmp(kind, "keyboard")) { apply_keyboard(json, jl); return; }

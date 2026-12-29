@@ -11,8 +11,9 @@ export function createWire(log = () => {}) {
     const vault = m.vault || 0, d = m.data || {};
     if (m.kind === 'vaults') { tell({ ev: 'vaults', list: d }, 0); return; }       // lord-server's word, never a vault's
     if (m.kind === 'key') { tell({ ev: 'key' }, 0); return; }                       // a security key came or went: lord-server's word too
+    if (m.kind === 'came') { tell({ ev: 'came', place: d }, 0); return; }            // a vault brought from an account, or why not
     if (m.kind === 'evt') {
-      if (d.ev === 'vaults' || d.ev === 'key') return;
+      if (d.ev === 'vaults' || d.ev === 'key' || d.ev === 'came') return;
       tell(d, vault);
       if (d.ev === 'crash') for (const [id, w] of [...waiting]) if (w.vault === vault) { waiting.delete(id); fail(w, 'crash'); }
       return;

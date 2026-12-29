@@ -28,6 +28,8 @@
 #include "js_sys.h"
 #include "../apps.h"
 #include "../cloud/cloud.h"
+#include "../vault/vclient.h"
+#include "../vault/vcloud.h"
 #include "../cloud/cloud_kr.h"
 #include "../cloud/cloud_pure.h"
 
@@ -657,7 +659,7 @@ void js_cloud_register(JSContext *c, JSValue lord) {
 int js_cloud_start(const char *home) {
     if (js_sys_assets() && js_sys_assets()[0]) cloud_set_assets(js_sys_assets());
     int r = cloud_start(home, &cloud_keyring);
-    if (!r) cloud_kr_watch();
+    if (!r) { cloud_kr_watch(); if (!vc_start()) vcloud_init(home, vc_vaults_tell); }      /* the vaults that are in step with an account */
     return r;
 }
 

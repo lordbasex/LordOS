@@ -18,6 +18,7 @@ int   vcloud_init(const char *home, void (*changed)(void));       /* after vplac
 /* NULL, or why: "none", "lvault", "unsaved", "removed" (no such account), "name" (the object must be a .kdbx), "taken" (another vault's), "io" */
 const char *vcloud_on(unsigned no, const char *account, const char *object);
 const char *vcloud_off(unsigned no);                      /* what is in the account stays there */
+const char *vcloud_off_id(const char *vault);             /* the same, of one that has just left the list */
 /* "now": look; "again": it was deleted there; "send": ours, over the one that waits for the person; "use": that one, an older version of this vault.
  * For these two name is its "which", from the list: what they were told about, and nothing is done if another came since. "join": the file beside it
  * with that name. NULL, or "off" / "bad" */

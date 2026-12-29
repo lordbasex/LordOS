@@ -651,7 +651,7 @@ static int fido_start(Chan *c, uint32_t id, int kind, int type, int vi, const Vj
     fj.purpose = (kind == FJ_CREATE ? a == VA_CREATE || a == VA_CONVERT : kind == FJ_UNLOCK ? a >= VA_OPEN : vaults[vi].k != NULL) ? FP_KDBX : FP_PLAIN;
     if (kind == FJ_UNLOCK || kind == FJ_KEEP) {
         Vault *v = &vaults[vi];
-        if (kind == FJ_UNLOCK && vi == V_MAIN && (a == VA_OPEN || a == VA_COPY || a == VA_REKEY)) {       /* another file than the one open here, or a later one */
+        if (kind == FJ_UNLOCK && vi == V_MAIN && (a == VA_OPEN || a == VA_COPY || a == VA_REKEY || a == VA_CLOUD)) {       /* another file than the one open here, or a later one */
             VHeader open = v->h;
             int ex = v->exists, pl = v->placed;
             memset(&v->h, 0, sizeof v->h);

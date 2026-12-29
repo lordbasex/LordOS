@@ -762,6 +762,7 @@ int vc_move_pipe(unsigned from, unsigned to) {
     return bad ? -1 : n;
 }
 static void open_too(unsigned no, char *out, size_t n) { snprintf(out, n, ",\"open\":%s", (no ? vc_vault_open(no) : main_open) ? "true" : "false"); }
+void vc_vaults_tell(void) { vaults_changed(); }
 char *vc_vaults_json(void) { return vc_start() ? NULL : vplace_list_json(open_too); }
 
 const char *vc_vault_remove(unsigned no, int versions) {

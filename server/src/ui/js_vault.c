@@ -263,6 +263,8 @@ static unsigned no_arg(JSContext *c, JSValueConst o) {
     return no;
 }
 
+static char *app_came;                                  /* a vault was brought from an account, or not: its place, for the next poll */
+void js_vault_came(const char *json, size_t n) { char *t = malloc(n + 1); if (!t) return; memcpy(t, json, n); t[n] = 0; free(app_came); app_came = t; }
 static int app_key;                                     /* a security key came or went since the last poll */
 void js_vault_key(void) { app_key = 1; }
 
@@ -371,6 +373,12 @@ static JSValue fa_poll(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
         free(app_list);
         app_list = NULL;
     }
+    if (app_came) {
+        if (!JS_IsObject(v)) v = JS_NewArray(c);
+        vaultch_msg(c, v, 0, "came", 0, app_came, strlen(app_came));
+        free(app_came);
+        app_came = NULL;
+    }
     if (app_key) {
         if (!JS_IsObject(v)) v = JS_NewArray(c);
         vaultch_msg(c, v, 0, "key", 0, "{}", 2);
@@ -438,7 +446,8 @@ static JSValue fa_place(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 
 /* lord.vault.vaults('list') → { max, vaults: […] } | ('open', no) → { ok } (its requests are lord.vault.request's with { vault: no },
  * and what comes from it says vault: no) | ('left', no) | ('new', name, color, icon) → { no } | ('set', no, name, color, icon,
- * typed) | ('remove', no, versions) | ('pipe', from, to) → { no }: the number of the pipe an item goes by (vault/vmove.h) | ('lock') | ('told') → { ok }; ('same', to) | ('copy-of', no) → { no }; ('bring', folder) → a place; or
+ * typed) | ('remove', no, versions) | ('pipe', from, to) → { no }: the number of the pipe an item goes by (vault/vmove.h) | ('lock') | ('told') → { ok }; ('same', to) | ('copy-of', no) → { no }; ('bring', folder) → a place; ('cloud-accounts') → [{ id, name, address, why }]; ('cloud-on', no, account, object) |
+ * ('cloud-off', no) | ('cloud-do', no, what, which) | ('cloud-fetch', account, object, folder) → { ok }, and later { ev: 'came', … }: a place, or its error; or
  * { error }. The person's vaults, by lord-server (BOP_VAULTS, sec/brokervaults.c) */
 static JSValue fa_vaults(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
@@ -476,7 +485,7 @@ static JSValue fa_vaults(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     if (z) { memcpy(z, out, ol); z[ol] = 0; }
     free(out);
     if (r || st != BST_OK) JS_SetPropertyStr(c, o, "error", JS_NewString(c, st == BST_DENIED ? "denied" : z && *z ? z : "failed"));
-    else if (!strcmp(p, "list") || !strcmp(p, "bring")) { JS_FreeValue(c, o); o = z ? JS_ParseJSON(c, z, ol, "<vaults>") : JS_NULL; }
+    else if (!strcmp(p, "list") || !strcmp(p, "bring") || !strcmp(p, "cloud-accounts")) { JS_FreeValue(c, o); o = z ? JS_ParseJSON(c, z, ol, "<vaults>") : JS_NULL; }
     else { JS_SetPropertyStr(c, o, "ok", JS_TRUE); if (!strcmp(p, "new") || !strcmp(p, "pipe") || !strcmp(p, "same") || !strcmp(p, "copy-of")) JS_SetPropertyStr(c, o, "no", JS_NewInt32(c, z ? atoi(z) : 0)); }
     free(z);
     return o;

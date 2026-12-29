@@ -964,7 +964,7 @@ static void test_stay(void) {
 }
 static void test_ways(void) {
     uint8_t a[32], b[32];
-    char t[600], x[17];
+    char t[600];
     snprintf(ctx, sizeof ctx, "what this computer knows");
     vault_up(); unlock_old();
     ok(access(own("known"), F_OK), "nothing is remembered of a vault that a password opens: it would be a way to try them");
@@ -4057,9 +4057,200 @@ static void test_whole(void) {
     vault_lock(V);
 }
 
+/* ---- in step with a file in an account ---- two computers (pc) and what is in the account (root/cloud.kdbx); lord-server's
+ * side of it has its own test (vcloud_e2e) */
+static char cl_res[24];
+static uint8_t cl_sum[32];
+static int cl_open(const char *v) { char p[1400]; snprintf(p, sizeof p, "%.1000s/cloud.kdbx", root); return strcmp(v, vid) ? -1 : open(p, O_RDONLY | O_CLOEXEC); }
+static void cl_done(const char *v, const char *res, const uint8_t sum[32], int choose) { (void)choose; ok(!strcmp(v, vid), "of this vault"); snprintf(cl_res, sizeof cl_res, "%s", res); memcpy(cl_sum, sum, 32); }
+static void cl_event(const char *v, int w) { (void)v; (void)w; }
+static void cl_json(const char *v, char *o, size_t n) { (void)v; if (n) o[0] = 0; }
+static const VPlaceCloud cl_hooks = { cl_open, cl_done, cl_event, cl_json };
+static char *cl_path(void) { static char p[1400]; snprintf(p, sizeof p, "%.1000s/cloud.kdbx", root); return p; }
+static void cl_put(void) { sh("cp '%s' '%s'", P(FILE_), cl_path()); }
+static void pc_keep(int n) { vault_lock(V); sh("rm -rf '%s/pc%d' && mkdir '%s/pc%d' && cp -a '%s/Docs' '%s/.local' '%s/pc%d/'", root, n, root, n, home, home, root, n); }
+static void pc_use(int n) { vault_lock(V); clear(P("Docs")); clear(P(".local")); sh("cp -a '%s/pc%d/.' '%s/'", root, n, home); server_up(); vplace_set_cloud(&cl_hooks); V->exists = 0; }
+static const char *cl_go(int use) {
+    uint8_t h[32];
+    snprintf(cl_res, sizeof cl_res, "nothing");
+    kd_cloud(use);
+    sum_of(cl_path(), h);
+    if (V->unlocked) ok(!memcmp(h, cl_sum, 32) || !strcmp(cl_res, "io") || !strcmp(cl_res, "locked"), "the answer is about those bytes");
+    return cl_res;
+}
+static int in_file(const char *t) { char all[2000]; who_file(P(FILE_), all, sizeof all, NULL, NULL); return strstr(all, t) != NULL; }
+static int as_file(const char *a, const char *b) { uint8_t x[32], y[32]; sum_of(a, x); sum_of(b, y); return !memcmp(x, y, 32); }
+static int item(const char *t) { return good_(askf("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"%s\",\"f\":[]}}", t)); }
+static int cl_unlock(const char *pw) { return good_(askf("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"%s\"}", pw)); }
+/* rewritten as another program could: with other work for each guess, or without our block */
+static void cl_rewrite(const char *path, uint64_t mem, uint64_t it, int no_ways, const char *add) {
+    KdbxDoc d;
+    uint8_t c[32], *b;
+    size_t n = 0;
+    char e[64];
+    int fd = open(path, O_RDWR);
+    uint8_t *f = read_all(fd, &n);
+    kdbx_composite("old", NULL, 0, c, e, sizeof e);
+    if (kdbxw_open(&d, f, n, c, e, sizeof e)) _exit(6);
+    free(f);
+    if (mem) { d.kdf.mem_kib = mem; d.kdf.iter = it; }
+    if (no_ways) kdbxw_public_set(&d, KWAYS_ITEM, NULL, 0);
+    if (add) kdbxw_str_set(kdbxw_entry_add(kdbxw_top(&d), NULL, time(NULL)), "Title", add, 0);
+    if (kdbxw_write(&d, c, &b, &n, e, sizeof e) || ftruncate(fd, 0) || pwrite(fd, b, n, 0) != (ssize_t)n) _exit(6);
+    close(fd);
+    sm_free(b);
+    kdbxw_free(&d);
+}
+static void test_cloud(void) {
+    snprintf(ctx, sizeof ctx, "cloud");
+    vault_up(); vplace_set_cloud(&cl_hooks);
+    unlock_old();
+    ok(item("both"), "saved");
+    pc_keep(0); pc_keep(1); pc_keep(2);
+    /* the other one saved: here it is those very bytes, so there is nothing to send back */
+    pc_use(1); unlock_old(); ok(item("of one"), "there"); cl_put(); pc_keep(1);
+    pc_use(2); unlock_old();
+    ok(!strcmp(cl_go(0), "joined") && has_title("of one") && has_title("both") && as_file(P(FILE_), cl_path()), "what the other saved is here, byte for byte");
+    ok(!strcmp(cl_go(0), "joined") && as_file(P(FILE_), cl_path()), "again: nothing changes");
+    ok(!strstr(ask("{\"op\":\"status\"}"), "\"older\""), "and nothing is asked");
+    /* both saved */
+    pc_use(2); unlock_old(); ok(item("of two"), "here");
+    ok(!strcmp(cl_go(0), "joined") && has_title("of one") && has_title("of two") && in_file("of one;") && in_file("of two;") && !as_file(P(FILE_), cl_path()), "both, in the file");
+    cl_put(); pc_keep(2);
+    pc_use(1); unlock_old();
+    ok(!strcmp(cl_go(0), "joined") && in_file("of two;") && as_file(P(FILE_), cl_path()), "and the first one takes that as it is: it ends there");
+    pc_keep(1);
+    /* the same item in both */
+    char id[40];
+    pc_use(1); unlock_old(); snprintf(id, sizeof id, "%s", id_of("one"));
+    ok(good_(EDIT("typed there")), "there"); cl_put(); vault_lock(V);
+    pc_use(2); unlock_old(); ok(good_(EDIT("typed here")), "here");
+    ok(!strcmp(cl_go(0), "joined") && V->k->ncf == 1 && strstr(ask("{\"op\":\"merge-list\"}"), id), "it is asked, as with a change made by another program");
+    ok(good_(askf("{\"op\":\"get\",\"id\":\"%s\",\"hist\":true,\"reveal\":true}", id)) && strstr(last, "typed here") && strstr(last, "typed there"), "and both values are kept");
+    /* an earlier one */
+    pc_use(0); unlock_old(); cl_put(); ok(item("later"), "saved after");
+    ok(!strcmp(cl_go(0), "older") && has_title("later") && in_file("later;"), "an earlier version isn't taken");
+    ok(!strcmp(cl_go(1), "joined") && !has_title("later") && as_file(P(FILE_), cl_path()), "with their yes it is");
+    ok(strstr(ask("{\"op\":\"status\"}"), "\"older\":true") || V->k->older, "the later one is apart, and told");
+    ok(!strcmp(cl_go(0), "io"), "until that is settled nothing else is taken");
+    ok(good_(ask("{\"op\":\"place-back\"}")) || !has_title("later"), "and can come back");
+    /* what isn't this vault */
+    pc_use(1); unlock_old(); uint8_t h[32], h2[32]; sum_of(P(FILE_), h);
+    other_file(cl_path(), "0123456789abcdef0123456789abcdef", "stranger", 0);
+    ok(!strcmp(cl_go(0), "other") && !strcmp(cl_go(1), "other") && !has_title("stranger"), "another vault, that the same password opens");
+    sh("head -c 3000 /dev/urandom > '%s'", cl_path());
+    ok(!strcmp(cl_go(0), "damaged") && !strcmp(cl_go(1), "damaged"), "not a vault");
+    sh("head -c 900 '%s' > '%s'", P(FILE_), cl_path());
+    ok(!strcmp(cl_go(0), "damaged"), "cut short");
+    sh(": > '%s'", cl_path());
+    ok(!strcmp(cl_go(0), "damaged") || !strcmp(cl_res, "io"), "empty");
+    unlink(cl_path());
+    ok(!strcmp(cl_go(0), "io"), "nothing there any more");
+    /* a file that asks for more than this one: nobody asked for minutes */
+    KdbxKdf mine = V->k->d.kdf;
+    sum_of(P(FILE_), h2);
+    ok(!memcmp(h, h2, 32) && !V->k->behind, "and the vault wasn't touched");
+    /* not as well closed */
+    cl_put(); cl_rewrite(cl_path(), 8, 1, 0, NULL);
+    ok(!strcmp(cl_go(0), "weaker") && !memcmp((sum_of(P(FILE_), h2), h2), h, 32), "easier to guess, and nothing new: ours stays as it is");
+    cl_rewrite(cl_path(), 8, 1, 0, "with little work");
+    ok(!strcmp(cl_go(0), "joined") && in_file("with little work;") && V->k->d.kdf.mem_kib == mine.mem_kib && V->k->d.kdf.iter == mine.iter, "with something new: that comes, and the work for each guess doesn't go down");
+    KdbxKdf now; size_t n = 0; int fd = open(P(FILE_), O_RDONLY); uint8_t *f = read_all(fd, &n); close(fd);
+    ok(!kdbxw_kdf_of(f, n, &now) && now.mem_kib == mine.mem_kib && now.iter == mine.iter, "in the file too"); free(f);
+    cl_put(); cl_rewrite(cl_path(), 0, 0, 1, "without the block");
+    ok(!strcmp(cl_go(0), "joined") && has_title("without the block") && V->k->o->w.n == 3 && who_file(P(FILE_), NULL, 0, NULL, NULL) == (OLD_PW | KEY_A | KEY_B | REC_OLD), "a program that dropped the block of keys: they are all still there");
+    /* no identity yet */
+    vault_up(); vplace_set_cloud(&cl_hooks);
+    /* locked */
+    ok(!strcmp(cl_go(0), "locked"), "locked: nothing is opened");
+    vault_lock(V);
+}
+/* keys taken off or added on one computer, and passwords changed there or here */
+static void test_cloud_ways(void) {
+    snprintf(ctx, sizeof ctx, "cloud, ways");
+    for (int side = 0; side < 2; side++) {                   /* 1: it was here that the key was taken off, and the other one saved after */
+        vault_up(); vplace_set_cloud(&cl_hooks); unlock_old(); pc_keep(0); pc_keep(1);
+        pc_use(1); p_prove(); find_slot(1);
+        askf("{\"op\":\"prepare\",\"what\":\"change\",\"slot\":\"%s\"}", slotA); touch(2);
+        ok(good_(askf("{\"op\":\"slot-del\",\"slot\":\"%s\"}", slotA)), "a key is taken off");
+        int without = who_file(P(FILE_), NULL, 0, NULL, NULL);
+        ok(!(without & KEY_A) && (without & KEY_B), "it doesn't open any more");
+        ok(item("without"), "saved"); 
+        char now[200] = ""; field(ask("{\"op\":\"status\"}"), "recovery", now, sizeof now);
+        if (!side) { cl_put(); pc_use(0); unlock_old(); ok(item("with"), "the other one saves"); }
+        else { pc_keep(1); pc_use(0); unlock_old(); ok(item("with"), "the other one saves"); cl_put(); pc_use(1); ok(cl_unlock("old"), "here again"); }
+        cl_go(0);
+        printf("side %d: %s %s\n", side, cl_res, who_s(who_file(P(FILE_), NULL, 0, NULL, NULL)));
+        ok(!strcmp(cl_res, "joined") && has_title("with") && has_title("without"), "all of both");
+        ok(!(who_file(P(FILE_), NULL, 0, NULL, NULL) & KEY_A) && V->k->o->w.n == 2, "and the key that was taken off doesn't come back");
+    }
+    /* the password: changed there, or here, or on both */
+    for (int k = 0; k < 6; k++) {
+        const char *stay = k & 1 ? "there" : "here";
+        int both = k / 2;                                    /* 0: changed there; 1: changed here; 2: on both */
+        snprintf(ctx, sizeof ctx, "cloud, password %d, stays %s", both, stay);
+        vault_up(); vplace_set_cloud(&cl_hooks); unlock_old(); pc_keep(0); unlock_old();
+        if (both != 1) {
+            ask("{\"op\":\"prepare\",\"what\":\"change\"}"); touch(1); touch(2);
+            ok(good_(ask("{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"new\"}")), "changed there");
+        }
+        ok(item("there"), "saved there"); cl_put();
+        pc_use(0); unlock_old();
+        if (both) {
+            ask("{\"op\":\"prepare\",\"what\":\"change\"}"); touch(1); touch(2);
+            ok(good_(askf("{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"%s\"}", both == 1 ? "new" : "newer")), "changed here");
+        }
+        ok(item("here"), "saved here");
+        cl_go(0);
+        printf("password %d: %s\n", both, cl_res);
+        if (both == 1) { ok(!strcmp(cl_res, "joined") && has_title("there") && has_title("here") && opens_now() != 0, "the one of before opens it: joined, as ours"); continue; }
+        ok(!strcmp(cl_res, "key") && !has_title("there"), "it doesn't open: it is asked");
+        ok(bad_(askf("{\"op\":\"cloud-stay\",\"stay\":\"%s\"}", stay), "bad-request"), "nothing without the password");
+        ask("{\"op\":\"prepare\",\"what\":\"cloud\"}");
+        ok(bad_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"wrong\"}"), "bad-key"), "a wrong one");
+        if (!strstr(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}"), "\"choose\":true")) {
+            ok(bad_(last, "ways-ask"), "somebody changed its password: was it them?");
+            char mark[80]; field(ask("{\"op\":\"status\"}"), "lessMark", mark, sizeof mark);
+            askf("{\"op\":\"prepare\",\"what\":\"cloud\",\"sure\":\"%s\"}", mark);
+            ok(strstr(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"new\"}"), "\"choose\":true"), "typed");
+        }
+        ok(!has_title("there") && !in_file("there;"), "and nothing is done yet");
+        ok(good_(askf("{\"op\":\"cloud-stay\",\"stay\":\"%s\"}", stay)) && !strcmp(cl_res, "joined"), "chosen");
+        ok(has_title("there") && has_title("here"), "all of both");
+        vault_lock(V);
+        const char *stays = k & 1 ? "new" : both ? "newer" : "old", *goes = k & 1 ? (both ? "newer" : "old") : "new";
+        ok(!cl_unlock(goes) && cl_unlock(stays) && has_title("there") && has_title("here"), "one opens it from now on, and it is the one chosen");
+    }
+    vault_lock(V);
+}
+/* it fails, or the disk goes, at every step: what is here is never lost, and the next time it goes in */
+static void test_cloud_fail(void) {
+    vault_up(); vplace_set_cloud(&cl_hooks); unlock_old(); pc_keep(0); unlock_old(); ok(item("of one"), "there"); cl_put();
+    for (int c = 0; c < 2; c++) for (pmode = 1; pmode <= 2; pmode++) for (int n = 1; n < 80; n++) {
+        snprintf(ctx, sizeof ctx, "cloud, %s, %s %d", c ? "both saved" : "clean", pmode == 1 ? "the disk goes at" : "fails", n);
+        pc_use(0); unlock_old();
+        if (c) ok(item("of two"), "here");
+        count = 0; at = n; pcount = 0; pat = n;
+        if (pmode == 1) vplace_step = place_fail; else vkdbx_step = step_fail;
+        cl_go(0);
+        vkdbx_step = NULL; vplace_step = NULL;
+        int reached = pmode == 1 ? pcount >= n : count >= n;
+        if (!access(P("Docs-away"), F_OK)) rename(P("Docs-away"), P("Docs"));
+        kd_place_event("place-state", "ok");
+        ok(V->unlocked && (!c || has_title("of two")) && has_title("one"), "what was here is here");
+        ok(strcmp(cl_res, "joined") || (has_title("of one") && (in_file("of one;") || V->k->waiting)), "it says joined only when it is");
+        for (int i = 0; i < 3 && strcmp(cl_go(0), "joined"); i++) kd_place_event("place-changed", "");
+        ok(!strcmp(cl_res, "joined") && has_title("of one") && in_file("of one;") && (!c || in_file("of two;")), "and the next time it goes in");
+        vault_lock(V);
+        ok(good_(unlock_old()) && has_title("of one") && (!c || has_title("of two")), "opened again");
+        if (!reached) break;
+    }
+    vault_lock(V);
+}
+
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "both", "ways", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "move", "whole", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3", "lv-outside", "key" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "both", "ways", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "move", "whole", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3", "lv-outside", "key", "cloud", "cloud-ways", "cloud-fail" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -4110,6 +4301,9 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "move")) test_move();
     if (!strcmp(argv[1], "whole")) test_whole();
     if (!strcmp(argv[1], "same-name")) test_same_name();
+    if (!strcmp(argv[1], "cloud")) test_cloud();
+    if (!strcmp(argv[1], "cloud-ways")) test_cloud_ways();
+    if (!strcmp(argv[1], "cloud-fail")) test_cloud_fail();
     if (!strcmp(argv[1], "lv-outside")) { test_lv_outside(); test_key_off_outside(0); test_key_off_outside(1); }
     if (!strncmp(argv[1], "lvault", 6)) test_lvault(argc > 2 ? atoi(argv[2]) : argv[1][6] ? argv[1][6] - '0' : 1, argc > 3 ? atoi(argv[3]) : 60);
     vault_lock(V);

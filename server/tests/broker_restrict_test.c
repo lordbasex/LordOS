@@ -20,6 +20,7 @@
 #include "errcode.h"
 #include "fsops.h"
 #include "vault/vplace.h"
+#include "sec/brokervaults.h"
 #include "vault/vclient.h"
 #include "pkg/crypto.h"
 #include <errno.h>
@@ -82,6 +83,15 @@ void vc_set_vaults_hook(void (*fn)(void)) { v_hook = fn; }
 static int v_piped = -1;
 int vc_move_pipe(unsigned from, unsigned to) { if (from == to) return -1; v_piped = (int)(from * 10 + to); return 77; }
 const char *vc_vault_remove(unsigned no, int versions) { if (!no) return "main"; v_removed = (int)no * 10 + versions; return NULL; }
+/* vault/vcloud.c, tested by build/vcloud-e2e */
+static char v_cloud[200];
+static void (*v_came)(void *, const char *);
+const char *vcloud_on(unsigned no, const char *a, const char *o) { snprintf(v_cloud, sizeof v_cloud, "on %u %s %s", no, a, o); return !strcmp(a, "gone") ? "removed" : NULL; }
+const char *vcloud_off(unsigned no) { snprintf(v_cloud, sizeof v_cloud, "off %u", no); return NULL; }
+const char *vcloud_off_id(const char *id) { (void)id; return "off"; }
+const char *vcloud_do(unsigned no, const char *w, const char *x) { snprintf(v_cloud, sizeof v_cloud, "do %u %s %s", no, w, x); return NULL; }
+char *vcloud_accounts(void) { return strdup("[{\"id\":\"a\",\"address\":\"secret@example.test\"}]"); }
+void vcloud_fetch(const char *a, const char *o, const char *f, void (*done)(void *, const char *), void *u) { (void)u; snprintf(v_cloud, sizeof v_cloud, "fetch %s %s %s", a, o, f); v_came = done; }
 char *vc_vaults_json(void) { return strdup("{\"max\":16,\"vaults\":[{\"no\":0,\"title\":\"Secret name\"}]}"); }
 void brokerkr_handle(int conn, int fd, uint32_t reqid, const char *app, char *payload, uint32_t len) { (void)conn; (void)fd; (void)reqid; (void)app; (void)payload; (void)len; }
 int brokerkr_resolve(uint32_t prompt, int allow) { (void)prompt; (void)allow; return 0; }
@@ -736,6 +746,8 @@ int main(void) {
         int old_app = app_end, old_srv = srv_end, pv[2];
         #define V(s) call(BOP_VAULTS, s, sizeof(s) - 1)
         check(V("list") && got_status == BST_DENIED && !strstr(got, "Secret"), "vaults: another app gets no name");
+        vplace_set_alone(1);
+        check(V("cloud-accounts") && got_status == BST_DENIED && !strstr(got, "secret@") && V("cloud-on\0" "0\0" "a\0" "Passwords/v.kdbx") && got_status == BST_DENIED && !v_cloud[0], "vaults: nor an account, nor sends one anywhere");
         check(V("open\0" "1") && got_status == BST_DENIED && got_fd < 0 && !v_tag, "vaults: nor a channel");
         if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, pv)) { perror("socketpair"); return 1; }
         app_end = pv[0]; srv_end = pv[1];
@@ -776,7 +788,25 @@ int main(void) {
         check(V("open\0" "0") && got_status == BST_ERROR && got_fd < 0, "vaults: the first one's isn't given here");
         check(V("open\0" "01") && got_status == BST_ERROR && V("open\0" "1x") && got_status == BST_ERROR && V("open\0") && got_status == BST_ERROR, "vaults: a number, or nothing");
         check(V("read\0" "1") && got_status == BST_ERROR && V("open\0" "1\0" "/etc") && got_status == BST_ERROR && V("") && got_status == BST_ERROR, "vaults: nothing else can be asked");
+        /* in step with an account (V5) */
+        check(V("cloud-accounts") && got_status == BST_OK && strstr(got, "secret@example.test"), "vaults: Passwords gets the accounts, to choose");
+        check(V("cloud-on\0" "1\0" "a\0" "Passwords/v.kdbx") && got_status == BST_OK && !strcmp(v_cloud, "on 1 a Passwords/v.kdbx"), "vaults: one goes to the account the person chose");
+        check(V("cloud-on\0" "1\0" "gone\0" "v.kdbx") && got_status == BST_ERROR && !strcmp(got, "removed"), "vaults: or why not");
+        check(V("cloud-do\0" "1\0" "send\0" "ab") && got_status == BST_OK && !strcmp(v_cloud, "do 1 send ab") && V("cloud-off\0" "1") && got_status == BST_OK && !strcmp(v_cloud, "off 1"), "vaults: and what they answer");
+        check(V("cloud-fetch\0" "a\0" "v.kdbx\0" "Passwords") && got_status == BST_OK && !strcmp(v_cloud, "fetch a v.kdbx Passwords"), "vaults: one that another computer sends");
+        check(V("cloud-fetch\0" "a\0" "w.kdbx\0" "Passwords") && got_status == BST_ERROR && !strcmp(got, "busy") && !app_event("vault-came"), "vaults: one at a time, and nothing is said until it comes");
+        if (v_came) v_came(NULL, "{\"to\":7}");
+        brokervaults_tick();
+        check(app_event("vault-came"), "vaults: then it is told");
+        v_cloud[0] = 0;
+        check(V("cloud-x\0" "1") && got_status == BST_ERROR && V("cloud-on\0" "1\0" "a") && got_status == BST_ERROR && V("cloud-off\0" "x") && got_status == BST_ERROR && !v_cloud[0], "vaults: nothing else, nor half asked");
+        #define CLOUD_NONE (V("cloud-accounts") && got_status == BST_DENIED && !strstr(got, "secret@") && V("cloud-on\0" "1\0" "a\0" "v.kdbx") && got_status == BST_DENIED && V("cloud-off\0" "1") && got_status == BST_DENIED \
+            && V("cloud-do\0" "1\0" "use\0" "ab") && got_status == BST_DENIED && V("cloud-fetch\0" "a\0" "v.kdbx\0" "P") && got_status == BST_DENIED && !v_cloud[0])
+        vplace_set_alone(0);
+        check(CLOUD_NONE, "vaults: none of it while a remote viewer is here");
+        vplace_set_alone(1);
         agent_owns = 1;
+        check(CLOUD_NONE, "vaults: nor to an agent");
         v_tag = 40;
         check(V("list") && got_status == BST_DENIED && !strstr(got, "Secret"), "vaults: an AI agent's input gets no name");
         check(V("open\0" "2") && got_status == BST_DENIED && got_fd < 0 && v_tag == 40, "vaults: nor a channel");

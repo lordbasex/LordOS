@@ -52,6 +52,7 @@ int   vc_fido_state_of(unsigned no, char *name, size_t n);       /* how many sec
  * here. Its number, or -1: one of them isn't open */
 int   vc_move_pipe(unsigned from, unsigned to);
 int   vc_vault_open(unsigned no);                        /* another vault: is it unlocked */
+void  vc_vaults_tell(void);                              /* something of the list changed (vcloud.c); from any thread */
 char *vc_vaults_json(void);                              /* the list (vplace_list_json), with "open" for the others; malloc */
 const char *vc_vault_remove(unsigned no, int versions);  /* out of the list: NULL, or why not */
 void  vc_set_vaults_hook(void (*fn)(void));              /* the list, or something in it, changed. From any thread */

@@ -422,6 +422,9 @@ static void forget(const char *id) {
 const char *vcloud_off(unsigned no) {
     char id[33] = "";
     vplace_identity(no, id);
+    return vcloud_off_id(id);
+}
+const char *vcloud_off_id(const char *id) {
     pthread_mutex_lock(&mu);
     Vc *v = id[0] ? of(id) : NULL;
     if (v) { v->stop = 1; pthread_cond_broadcast(&cv); }

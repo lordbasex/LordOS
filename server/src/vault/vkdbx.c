@@ -1156,6 +1156,9 @@ int vp_source(Vault *v, int *fd, int *kdbx, char *err, size_t errn) {
     if (a == VA_OPEN) {
         if (rpc_to("check", arm->to, NULL, fd, rep, sizeof rep, err, errn)) return -1;
         v->placed = 1;
+    } else if (a == VA_CLOUD) {                              /* the one in the account: its keys, for the one that is touched */
+        if (rpc("{\"op\":\"read\",\"cloud\":true}", fd, rep, sizeof rep, err, errn)) return -1;
+        v->placed = 1;
     } else if (v == &vaults[V_MAIN] && vp_where()) {
         if (rpc(a == VA_COPY ? (arm->later ? "{\"op\":\"read\",\"kept\":true,\"later\":true}" : "{\"op\":\"read\",\"kept\":true}") : "{\"op\":\"read\"}", fd, rep, sizeof rep, err, errn)) return -1;
         v->placed = 1;

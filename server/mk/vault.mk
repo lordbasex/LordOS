@@ -134,6 +134,9 @@ build/vcloud-test: tests/vcloud_test.c $(VCLOUDP_SRC) $(CLOUD_CORE_SRC) src/vaul
 # …and the rest of it: its threads, its record and the files on their way, against a pretend rclone service. With a real one (its accounts are folders):
 # ./build/vcloud-e2e --rclone <program>
 test: build/vcloud-e2e
+VCLOUD_OBJ := build/obj/vault/vcloud.o build/obj/vault/vcloudp.o build/obj/cloud/cloud_object.o
+$(VCLOUD_OBJ): $(wildcard src/vault/vcloud.h src/vault/vcloudp.h src/vault/vplace.h src/cloud/*.h)
+build/lord-server: $(VCLOUD_OBJ)
 VCLOUD_SRC := src/vault/vcloud.c $(filter-out src/pkg/crypto.c,$(VCLOUDP_SRC)) $(filter-out $(CLOUD_CORE_SRC),$(VPLACE_SRC)) $(CLOUD_CORE_SRC)
 build/vcloud-e2e: tests/vcloud_e2e.c tests/test_home.h $(VCLOUD_SRC) src/vault/vcloudp.h src/vault/vcloud.h src/vault/vplace.h $(wildcard src/cloud/*.h)
 	@mkdir -p build
