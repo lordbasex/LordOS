@@ -910,7 +910,7 @@ Sources, read on 2026-12-28 and 2026-12-29:
 
 On 29 December 2026, in QEMU with 2 CPUs, a Core 2 Duo processor model and Debian's `ovmf-ia32`. How many starts reach the desktop is counted above
 ("Starts that stop"); this table is about what is installed, each case tried once or a few times. The ISO was made from 0.8.10.3-beta's system with
-the new installer, menu and loaders in it, not with a whole `build.sh`, which is still to be done.
+the new installer, menu and loaders in it; the next part has what was repeated with an ISO from a whole `build.sh`.
 
 | | 32-bit UEFI | 64-bit UEFI | BIOS |
 |---|---|---|---|
@@ -959,8 +959,17 @@ beside another system, configuring both packages again also brought the option b
 - **Automatic:** `build/install-plan-test` (the commands on both kinds of EFI, the kernel's option, the refusals), `build/grubmeta-test`,
   `build/efifallback-test`, `build/pkg-test` (the package engine's rules, on both firmwares), `build/autoinstall-test`,
   `server/tests/installer_disk_model_test.mjs`, and `server/tests/pkg_local_ia32_test.sh` (the real action for a `.deb` file, with a pretend `dpkg`). Each new rule was broken on purpose, and a test noticed every time.
-- **Not run end to end:** no ISO has come out of a whole `build.sh` with this. The package engine's rules have only their tests; in the virtual machine the
-  updates were done with `dpkg`.
+- **An ISO from a whole `build.sh`** (29 December 2026, commit 1bd15a985, unsigned and not published; used without changing a byte of it, 2 CPUs and 3 GB):
+  - `tools/iso/check-loaders.sh` passes on it.
+  - As a USB stick its first menu entry reached the desktop with a 32-bit UEFI, a 64-bit UEFI and BIOS. Its own Terminal showed `efi=noruntime` in `/proc/cmdline` on the first alone.
+  - Its unattended entry installed on an empty disk on the three, turned the machine off, and each disk then started alone, with empty firmware variables, to the first-start
+    screen. The packages, loaders and options on each disk are the table's.
+  - With a 32-bit UEFI, beside another system: installed and started, with `EFI/APPLE` as it was. With another system's `EFI/BOOT`: refused, and the whole disk had the same SHA-256.
+  - Counted starts with a 32-bit UEFI, on an overloaded computer: 12 of 12 live reached the desktop (19 to 69 s), and all 12 installed ones started, none with a panic. Of those,
+    10 were at the desktop in 150 s, one in 234 s, and one showed the sign-in screen instead of signing in by itself: its session took more than the 20 seconds that
+    `lord-sessiond` waits for it. The longer counts of "Starts that stop" are the hand-made ISO's and weren't repeated.
+  - After that commit the installer changed once more, in two sentences of the wizard: that was seen with its packages put in a live system, not in this ISO.
+- **Not run end to end:** the package engine's rules have only their tests; in the virtual machine the updates were done with `dpkg`.
 - **On the wizard's screen** (29 December 2026, a virtual machine with a 32-bit UEFI, in Spanish): beside another system whose files are in `EFI/BOOT`, the
   Summary shows the refusal, Install stays off, and the disk's partitions and those files were as before. The Disk step and the list of changes of Advanced
   say nothing of the boot order there.

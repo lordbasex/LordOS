@@ -265,8 +265,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Any other computer installs as before.** The boot step's commands of before and now were run under the same recorder in 13 cases of a
     64-bit EFI, and are the same; the BIOS ones didn't change. The summary's list of writes was also equal in 216 cases, but it doesn't
     show those commands, so it says little.
-  - **No whole `build.sh` has been run with this yet:** the ISO tested was 0.8.10.3's with the new parts put in. The builder now checks the
-    finished ISO's loaders, and that the one of 64-bit Macs is the same as always, and that the menu sets the option only for a 32-bit EFI (`tools/iso/check-loaders.sh`).
+  - **An ISO from a whole `build.sh`** (a test one, unsigned) starts, installs by itself and starts from its disk with a 32-bit UEFI, a 64-bit UEFI and BIOS, in virtual
+    machines. The builder now checks the finished ISO's loaders, and that the one of 64-bit Macs is the same as always, and that the menu sets the option only for a 32-bit EFI (`tools/iso/check-loaders.sh`).
   - **The ISO grows by about 4.8 MB** (0.3 %). To build it, `grub-efi-ia32-bin` is needed.
   - `lordos-issue` says "firmware: UEFI, 32-bit" on them.
 - **The installer warns before it turns off the Touch Bar and the camera of four laptops.** On MacBookPro13,2, 13,3, 14,2 and 14,3 the Touch
