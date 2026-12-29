@@ -60,6 +60,7 @@
   "defaults.automaticPlain": "تلقائي",
   "defaults.cat.browser": "متصفح الويب",
   "defaults.cat.calendar": "التقويم",
+  "defaults.cat.vault": "كلمات السر",
   "defaults.cat.images": "الصور",
   "defaults.cat.mail": "البريد الإلكتروني",
   "defaults.cat.music": "الموسيقى",

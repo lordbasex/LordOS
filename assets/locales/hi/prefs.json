@@ -60,6 +60,7 @@
   "defaults.automaticPlain": "स्वचालित",
   "defaults.cat.browser": "वेब ब्राउज़र",
   "defaults.cat.calendar": "कैलेंडर",
+  "defaults.cat.vault": "पासवर्ड",
   "defaults.cat.images": "छवियाँ",
   "defaults.cat.mail": "ईमेल",
   "defaults.cat.music": "संगीत",

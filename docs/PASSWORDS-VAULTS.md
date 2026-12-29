@@ -1,7 +1,7 @@
 # Passwords: several vaults (design)
 
 Asked by the maintainer on 2026-12-28, for 0.8.10.6, and approved by him the same day (section 11, V1 to V6; several open at
-once). **In development**: what is built, and what isn't, is in section 14.
+once; V7, later that day). **In development**: what is built, and what isn't, is in section 14.
 
 In the maintainer's words: several vaults, `.kdbx` files, "my main personal one, another for work, or simply a single one"; a
 button for each when Passwords starts, so each needs a name; with one, everything looks as it does now; **each vault is
@@ -397,6 +397,7 @@ clock and *Lock All*.
 | **V4** | An item goes from one `lord-vault` to another through a pipe, by the person's press | moving | yes |
 | **V5** | A copy in one of the person's accounts, both ways | section 8 | yes, in a stage of its own |
 | **V6** | Terminal and apps fill from any open vault, and save in the one chosen | section 6 | yes |
+| **V7** | A `.kdbx` opened from outside Passwords (a double click, *Open With*, `xdg-open`) brings up a question there | section 14 | yes |
 
 **The text for `AGENTS.md`** (nothing goes in before the maintainer's yes):
 
@@ -428,6 +429,13 @@ clock and *Lock All*.
 >     path.
 >   - **V6:** the Terminal's bars and `AutofillButton` list matches of the open vaults, without secrets, with the vault's
 >     name; filling and saving are what they are today. A locked vault is neither opened nor mentioned.
+>   - **V7:** besides K2's dialog, a file may be offered to Passwords by opening it while Passwords is the default app for `.kdbx`.
+>     One native call of the shell, `lord.vault.offer(path)`, not available to isolated or Linux apps: `lord-server` applies K2's
+>     checks of place, compares with the list by device and inode, and reads at most its first 12 bytes. Passwords gets the file's
+>     name and folder as text and a one-use token (15 minutes), or the number of the listed vault; never a path. It only brings up a
+>     question: contents are read, and the file enters the list, only after the person answers there and its own password, key file or
+>     security key opened it. Nothing is written in it. The call and the answer are in `hands_native_guard` and refused on a remote
+>     viewer's input. No name or path goes to a log.
 
 **No new power for:** `lord-vault` (it still gets bytes and descriptors, and has no network), root, rclone's service (it runs
 as the person, and it is only told of our own folder), other apps.
@@ -565,3 +573,28 @@ half and no more: the other gives up in time, and with everything locked in the 
 memory run out at the allocations along the way and the disk fail at each step, and gives it 400 spoiled parcels. The part `whole` moves
 14 items made as another program would, each with something Passwords doesn't show, to a `.kdbx` and to an `.lvault`; gives parcels
 that ask for another derivation; and opens another file in the middle of a transfer.
+
+**A `.kdbx` opened from outside** (V7, `feat/vault-open`).
+
+| Piece | Where |
+|---|---|
+| What the file is: listed, one that could be added, or why not | `vplace_offer` (`vplace.c`), `lord.vault.offer` (`js_vault.c`) |
+| Who asks for it | `sdk/vaultopen.js`, from Files, the desktop, Spotlight and `openFileWithApps` (`xdg-open`, other apps, Hands) |
+| The question | `AddVault` with that file (`Vaults.jsx`); with no vault yet, the welcome screen (`Lock.jsx`) |
+| The row in Settings → Default Apps | `sdk/defaults.js`; for Linux apps, `packaging/desktop/open/lordos-passwords.desktop` |
+
+- **It only asks.** The app gets the name, the folder as text and a token. Reading the file's contents (`check`) with that token is
+  refused while somebody watches or controls the screen from another computer, or an agent is acting; a file chosen in the dialog
+  isn't affected. The call itself refuses an agent, and with a viewer it says only that.
+- **One question at a time.** Another file waits for its turn (five at most), and the same one twice is one question. Cancel leaves
+  nothing in the list.
+- **A name that another vault has** isn't taken here: the one offered is the file's, with a number if it is in use. The names on the
+  screen lose control characters and the marks that change the direction of the text.
+- **The answers that aren't a question:** it is gone, empty, too big, not a `.kdbx`, KeePass 1's `.kdb`, in the cloud, on the network, in the Trash,
+  in a safe, in a hidden, shared or temporary folder, loose in the home, or the list is full. A loose one isn't moved from here: only
+  one chosen in the dialog is, because another file may arrive while the person answers.
+- **Another program chosen** in Settings opens the file as any other, and Passwords isn't told. One that is only installed doesn't
+  take it: *Automatic* is Passwords.
+
+**Its tests.** `build/vplaces-test` (each answer, nothing written or dated, a viewer), `tests/defaults_opener_test.mjs` (the path isn't given; an
+agent; the default changed and back), `tests/passwords_vaults_scene` (31 to 34) and `tests/settings_defaults_scene`.

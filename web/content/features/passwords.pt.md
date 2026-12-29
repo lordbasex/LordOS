@@ -73,6 +73,7 @@ Um seu, um do trabalho, um da família: cada um é um arquivo próprio, com sua 
 - **O nome, a cor e o ícone** são escolhidos em *Ajustes dos cofres…*, no menu acima da busca. Com o cofre aberto, vão no arquivo dele: os outros programas mostram o nome e os seus outros computadores acompanham. Só adicionar um cofre ou olhar para ele não grava nada.
 - **Separados também por dentro.** Cada cofre aberto é um processo próprio que não alcança a pasta de outro nem o chaveiro da sessão.
 - **Remover um da lista nunca apaga o arquivo dele.**
+- **Clique duas vezes em um `.kdbx`** e o Senhas abre: com esse cofre se ele já está na lista, ou perguntando se você quer adicioná-lo e com que nome. Adicioná-lo não muda nada no arquivo. Em Ajustes → Apps padrão você pode dar esses arquivos a outro programa.
 - **Mova um item para outro cofre,** ou copie, com os anexos, o histórico, os códigos de uso único e as chaves de acesso. Ele sai do primeiro só depois que o outro o salvou e leu de novo: um corte no meio pode deixá-lo nos dois, nunca em nenhum.
 
 Ainda não foi testada uma chave de segurança real em dois cofres.

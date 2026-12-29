@@ -22,6 +22,8 @@ import { logOut } from './sessionrestore.jsx';
 import { dndActive, notifyPrefs } from './notify.js';
 import { TextInput, focusToken, restoreFocus } from './components.jsx';
 import { safeGate } from './insafe.js';
+import { openFileWithApps } from './sysopen.js';
+import { isVaultFile } from './vaultopen.js';
 import * as fs from './fs.js';
 import { appDenied, settingsPageDenied, appPersonOnlyWhy, settingsPageWhy } from './handsdeny.js';
 
@@ -215,6 +217,7 @@ function openFile(f) {
   const rel = f.path;
   if (f.dir) wm.open('files', { new: true, args: { path: rel } });
   else if (TEXT.test(f.name) && getApp('editor')) wm.open('editor', { args: { path: rel } });
+  else if (isVaultFile(f.name)) openFileWithApps(rel, f.name);      // asks in Passwords, or the app chosen for them
   else revealFile(f);
 }
 function revealFile(f) {

@@ -8,7 +8,7 @@
 import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, Segmented, Dropdown, print, fs, useNarrow, t } from '@lordos/sdk';
 import * as React from 'react';
 import { useEffect, useState } from 'react';
-import { app, req, reqSecret, reqOf, reqSecretOf, PLAIN, refreshStatus, errorText, toast, appMode, placesOk, askPlace, attachKey, curVault, vsheet } from './api.js';
+import { app, req, reqSecret, reqOf, reqSecretOf, PLAIN, refreshStatus, errorText, toast, appMode, placesOk, askPlace, attachKey, curVault, vsheet, nextOffer } from './api.js';
 import { vaultNames } from './templates.js';
 import { PlaceChoice, useSuggested } from './VaultFile.jsx';
 import { StrengthBar, Hint, Warning, FilePicker, Label, Check, RED, fileReq, fileName } from './ui.jsx';
@@ -218,7 +218,8 @@ export function CreateView() {
   const [recovery, setRecovery] = useState(null);
   const places = placesOk();
   const [place, setPlace, placeErr] = useSuggested(places);
-  const [open, setOpen] = useState(null);         // a file the person already has
+  const [picked, setOpen] = useState(null);       // a file the person already has
+  const offer = st.offers[0]?.token ? st.offers[0] : null, open = picked || offer;      // …or one that was opened from outside
   // how strong it is: lord-vault's estimate. For a secret field the session asks it from the field and only the
   // numbers come here (pw.strength()); for an ordinary one the text goes in the request, as before
   useEffect(() => {
@@ -232,9 +233,9 @@ export function CreateView() {
   if (open) {
     return (
       <Shell>
-        <Head pic={<Padlock size={64} />} title={open.name} sub={`${open.folder}\n${t('passwords.file.flatpakHint')}`} />
-        <UnlockForm prep={{ what: 'open', to: open.token, leave: true, names: vaultNames() }} methods={['password', 'passkey', 'keyfile', 'fido', 'recovery']} button={t('passwords.file.open')} />
-        <Button label={t('passwords.cancel')} onClick={() => setOpen(null)} />
+        <Head pic={<Padlock size={64} />} title={picked ? open.name : t('passwords.vaults.offerTitle')} sub={`${picked ? '' : `${open.name}\n`}${open.folder}\n${picked ? '' : `${t('passwords.vaults.openHint')}\n`}${t('passwords.file.flatpakHint')}`} />
+        <UnlockForm key={open.token} prep={{ what: 'open', to: open.token, leave: true, names: vaultNames() }} methods={['password', 'passkey', 'keyfile', 'fido', 'recovery']} button={t(picked ? 'passwords.file.open' : 'passwords.vaults.offerAdd')} />
+        <Button label={t('passwords.cancel')} onClick={() => { if (picked) setOpen(null); else nextOffer(); }} />
       </Shell>
     );
   }

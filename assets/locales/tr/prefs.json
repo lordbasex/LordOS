@@ -60,6 +60,7 @@
   "defaults.automaticPlain": "Otomatik",
   "defaults.cat.browser": "Web tarayıcısı",
   "defaults.cat.calendar": "Takvim",
+  "defaults.cat.vault": "Parolalar",
   "defaults.cat.images": "Resimler",
   "defaults.cat.mail": "E-posta",
   "defaults.cat.music": "Müzik",

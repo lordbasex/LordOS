@@ -10,7 +10,7 @@ import {
   hasTextFocus, direction, wm, t, vaultAvailable, ContextMenu, useSidebar, useNarrow, SidebarToggle, SidebarOverlay, safesListed, useSafeRows, SafeGlyph,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { app, req, refreshStatus, wireEvents, reload, reloadLogin, keepCopy, toast, errorText, start, several, curVault, vaultsOk, vsheet, lockAll } from './api.js';
+import { app, req, refreshStatus, wireEvents, reload, reloadLogin, keepCopy, toast, errorText, start, several, curVault, vaultsOk, vsheet, offered, lockAll } from './api.js';
 import { allCategories, builtinById, catName } from './templates.js';
 import { CatIcon, EntryIcon, Overlays } from './ui.jsx';
 import { Glyph } from './glyphs.jsx';
@@ -202,6 +202,7 @@ function Passwords() {
   // protected: the protected fill in screenshots, recordings, the remote desktop and thumbnails
   useEffect(() => { if (win?.id) wm.setProtected(win.id, true); }, [win?.id]);
   useEffect(() => { wireEvents(); start(); }, []);
+  useEffect(() => { offered(win?.args?.offer); }, [win?.args?.offer?.nonce]);      // a file opened from outside: it is asked about (Vaults.jsx)
   useEffect(() => {
     if (st.phase !== 'unlocked') return;
     req('report').then((r) => setIssues(r.weak.length + r.reused.reduce((a, g) => a + g.length, 0) + r.old.length)).catch(() => {});

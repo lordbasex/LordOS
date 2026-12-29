@@ -518,7 +518,8 @@ it from LordOS would make dpkg ask about it on every package update (or drop the
 
 ![Default Apps](settings-default-apps-dark.png)
 
-Browser, mail, music, video, images, PDF, text editor, terminal and calendar. Candidates are LordOS's own apps
+Browser, mail, music, video, images, PDF, text editor, terminal, calendar and Passwords (`.kdbx`, 0.8.10.6: opening one only asks
+whether to add it, docs/PASSWORDS-VAULTS.md V7). Candidates are LordOS's own apps
 and the Linux apps whose `.desktop` `MimeType` covers the category (terminals: `Categories` with
 `TerminalEmulator`; calendar (0.8.8.6, issue #58): `text/calendar` itself, not `text/*`). The calendar is the
 app a day in the clock's panel opens, in both themes (`sdk/sysopen.js` `openCalendarApp`): LordOS Calendar on

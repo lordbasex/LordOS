@@ -60,6 +60,7 @@
   "defaults.automaticPlain": "อัตโนมัติ",
   "defaults.cat.browser": "เว็บเบราว์เซอร์",
   "defaults.cat.calendar": "ปฏิทิน",
+  "defaults.cat.vault": "รหัสผ่าน",
   "defaults.cat.images": "รูปภาพ",
   "defaults.cat.mail": "อีเมล",
   "defaults.cat.music": "เพลง",

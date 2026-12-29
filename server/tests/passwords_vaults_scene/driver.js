@@ -7,6 +7,7 @@
 //  18 converting it
 //  25 an item to another vault   26 opening it there       27 it asks for less           28 it waits for its file
 //  30 what its format can't hold
+//  31 a file opened from outside   32 the next one, which is damaged   33 narrow, with a long name   34 with no vault yet
 // The wide window first; the ones that change with a narrow one again as 21…
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk'), rt = globalThis.__lordos.require('@lordos/runtime');
@@ -218,6 +219,55 @@
     await press(P('file.openDots'));
     await wait('the same file: the one listed', () => !has(W('how.open')) && has('Work mail'));
     V.same = undefined;
+    // a .kdbx opened from outside (docs/PASSWORDS-VAULTS.md V7), as sdk/vaultopen.js gives it
+    let nonce = 100;
+    const offer = (o) => sdk.wm.open('passwords', { args: { offer: { nonce: ++nonce, ...o } } });
+    const file = { token: 71, name: 'Old passwords.kdbx', folder: '~/Documents/Keys', removable: false };
+    V.calls.length = 0; V.reqs.length = 0;
+    offer(file);
+    await wait('a file opened from outside is asked about: its name, where it is, that it stays there', () => has(W('offerTitle')) && has('Old passwords.kdbx') && has('~/Documents/Keys') && has(W('openHint')) && has(W('offerAdd')) && has('Old passwords'));
+    step('nothing to choose but that file, and nothing done yet', !has(W('how.open')) && !has(P('file.chooseFolder')) && !called('new') && !V.reqs.some((q) => ['prepare', 'unlock', 'place-check'].includes(q.op)));
+    await shot(31, 'a file from outside');
+    offer(file);
+    offer({ why: 'notvault', name: 'Damaged\u202exbdk.kdbx' });
+    await wait('another one waits for its turn', () => has(W('offerTitle')) && !has(W('offer_notvault')));
+    click(ids('Old passwords').pop(), 20);
+    await key(107, 'End');
+    for (let i = 0; i < 9; i++) await key(14, 'Backspace');
+    await type(W('name'), 'Work');
+    await type(W('filePassword'), 'demo-demo-1');
+    await press(W('offerAdd'));
+    await wait('a name that another one has isn’t taken', () => has(W('offerName')) && !called('new'));
+    await press(P('cancel'));
+    await wait('Cancel: not added; the same file twice was one question; then the next, whose name can’t reorder anything', () => has(W('offer_notvault')) && has('Damagedxbdk.kdbx') && !called('new'));
+    await shot(32, 'a damaged one');
+    await press(P('close'));
+    await wait('and no more', () => !has(W('offer_notvault')) && !has(W('offerTitle')) && has('Work mail'));
+    for (const why of ['gone', 'empty', 'kdb1', 'cloud', 'home', 'big', 'remote']) {
+      offer({ why, name: `${why}.kdbx` });
+      await wait(`one that can’t be: ${why}`, () => has(`${why}.kdbx`) && has(P('close')) && !has(W('offerAdd')));
+      await press(P('close'));
+    }
+    offer({ listed: 0 });
+    await wait('one that is listed: that vault, with no question', () => !has(W('offerTitle')) && (has('Demo Bank') || has(W('openIt', { name: W('first') }))));
+    offer({ listed: 1 });
+    await wait('and back to Work', () => has('Work mail') || has(W('openIt', { name: 'Work' })));
+    offer(file);
+    await type(W('filePassword'), 'demo-demo-1');
+    V.answers.prepare = () => ({ ok: true });
+    await press(W('offerAdd'));
+    await wait('added with its own password, by its name', () => { const v = V.vaults.find((x) => x.title === 'Old passwords'); return v && v.open && called('new') && !has(W('offerTitle')); });
+    await frame(480);
+    offer({ ...file, token: 72, name: `${'A very long name for a file of passwords '.repeat(3)}.kdbx`, folder: `~/Documents/${'Folder '.repeat(12)}` });
+    await wait('narrow, with a long name', () => has(W('offerTitle')));
+    await shot(33, 'narrow: a file from outside');
+    inWindow('narrow: the question is inside the window');
+    await press(P('cancel'));
+    await frame(1080);
+    V.vaults = V.vaults.filter((v) => v.title !== 'Old passwords');
+    V.changed();
+    await again();
+    if (has(W('openIt', { name: 'Work' }))) { await type(P('unlock.password'), 'demo-demo-1'); await press(W('openIt', { name: 'Work' })); }
     // an item to another vault (docs/PASSWORDS-VAULTS.md 6)
     const fam = V.vaults.find((v) => v.title === 'Family'), wk = V.vaults[1], names = (v) => v.items.map((e) => e.title).join();
     fam.more = { slots: slotsOf('password') };
@@ -281,5 +331,14 @@
     await wait('one vault again, locked: as always', () => has(P('unlock.title')) && !has(W('all')) && !all().includes(W('choose')));
     inWindow('narrow: with one vault too');
     await shot(24, 'narrow: one vault, locked');
+    // none yet: the same question fits the welcome screen
+    await frame(1080);
+    V.answers.status = () => ({ ok: true, main: { exists: false, unlocked: false, places: true, slots: [] }, login: { exists: true, unlocked: true, slots: [] } });
+    await again();
+    offer({ ...file, token: 73 });
+    await wait('with no vault yet, the welcome screen asks', () => has(W('offerTitle')) && has(W('offerAdd')) && all().some((x) => x.includes('Old passwords.kdbx') && x.includes(W('openHint'))));
+    await shot(34, 'with no vault yet');
+    await press(P('cancel'));
+    await wait('Cancel: the welcome screen as always', () => !has(W('offerTitle')) && !has(W('offerAdd')));
   })().catch((e) => log(`error missing (${e && e.message})`)).then(() => log('done'));
 })();

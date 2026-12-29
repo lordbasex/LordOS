@@ -24,6 +24,7 @@ export const app = createStore({
   vaults: [],                // the list: { no, title, color, icon, state, open, used, file, folder, disk… }
   order: [],                 // their numbers as they were ordered when the window opened
   view: null,                // 'choose': the start, one button for each
+  offers: [],                // files opened from outside, waiting for the person's answer (offered)
   vsheet: null,              // { kind: 'add' | 'vaults' | 'remove'… }
   want: null,                // the sheet to open when the vault is: 'settings', 'import'
 });
@@ -297,6 +298,15 @@ export async function start() {
 export const choose = () => app.set((s) => ({ ...s, view: 'choose', want: null }));
 export const ordered = (s = app.get()) => [...s.vaults].sort((a, b) => { const i = (v) => { const k = s.order.indexOf(v.no); return k < 0 ? 99 : k; }; return i(a) - i(b) || a.no - b.no; });
 export function lockAll() { try { vaultCall('lock'); } catch (e) { req('lock').catch(() => {}); } if (several()) choose(); }
+// A .kdbx opened from outside Passwords (sdk/vaultopen.js): what lord-server says it is. One question at a time; the same file twice is
+// one question. A file's name is somebody else's text: bounded, and without what could reorder it
+const shown = (s, n) => [...String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g, '')].slice(0, n).join('');
+export function offered(o) {
+  if (!o || typeof o !== 'object') return;
+  const q = { listed: Number.isInteger(o.listed) ? o.listed : -1, token: o.token || 0, why: o.token ? '' : String(o.why || ''), name: shown(o.name, 120), folder: shown(o.folder, 300), removable: !!o.removable, key: o.nonce };
+  app.set((s) => (s.offers.length >= 5 || s.offers.some((x) => x.key === q.key || (x.listed < 0 && x.name === q.name && x.folder === q.folder && x.why === q.why)) ? s : { ...s, offers: [...s.offers, q] }));
+}
+export const nextOffer = () => app.set((s) => ({ ...s, offers: s.offers.slice(1) }));
 export const vsheet = (kind, arg) => app.set((s) => ({ ...s, vsheet: kind ? { kind, ...arg } : null }));
 
 // Mensaje legible para un código de error de lord-vault

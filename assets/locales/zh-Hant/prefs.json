@@ -60,6 +60,7 @@
   "defaults.automaticPlain": "自動",
   "defaults.cat.browser": "網頁瀏覽器",
   "defaults.cat.calendar": "行事曆",
+  "defaults.cat.vault": "密碼",
   "defaults.cat.images": "圖片",
   "defaults.cat.mail": "電子郵件",
   "defaults.cat.music": "音樂",

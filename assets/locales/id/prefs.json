@@ -60,6 +60,7 @@
   "defaults.automaticPlain": "Otomatis",
   "defaults.cat.browser": "Peramban web",
   "defaults.cat.calendar": "Kalender",
+  "defaults.cat.vault": "Kata Sandi",
   "defaults.cat.images": "Gambar",
   "defaults.cat.mail": "Surel",
   "defaults.cat.music": "Musik",

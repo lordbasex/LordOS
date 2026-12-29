@@ -78,6 +78,8 @@ unsigned vplace_candidate(const char *path, int existing, const char **why, char
  * the person answers. One of: {"listed":n}; {"token":…,"name":…,"folder":…,…} as vplace_candidate, for a file that begins as a .kdbx in
  * a place one can be; or {"why":code,"name":…}. No more than its first 12 bytes are read, nothing is written and nothing is logged. */
 void vplace_offer(const char *path, char *json, size_t jn);
+/* whether the person is alone at this computer: the answer about a file offered is only taken then. From any thread */
+void vplace_set_alone(int (*fn)(void));
 /* <home>/<folder>/<name>: the suggested place. Both are plain names; the folder is made when it is used. */
 unsigned vplace_bring(const char *folder, const char **why, char *json, size_t jn);    /* the last file refused for being loose in the home, moved to that folder of it */
 unsigned vplace_suggested(const char *folder, const char *name, const char **why, char *json, size_t jn);

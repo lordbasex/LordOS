@@ -45,6 +45,7 @@ const APPS = [
     'text/x-c', 'text/x-script.python'] },
   { id: 'calendar', icon: 'x-office-calendar', mimes: ['text/calendar'] },
   { id: 'contacts', icon: 'x-office-address-book', mimes: ['text/vcard', 'text/x-vcard'] },
+  { id: 'passwords', icon: 'dialog-password', mimes: ['application/x-keepass2'] },      // a .kdbx: it only asks (sdk/vaultopen.js)
 ];
 
 // the freedesktop locale names for ours (both spellings for Chinese, as packaging/desktop/lordos-testbench.desktop)

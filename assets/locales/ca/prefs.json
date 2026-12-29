@@ -60,6 +60,7 @@
   "defaults.automaticPlain": "Automàtic",
   "defaults.cat.browser": "Navegador web",
   "defaults.cat.calendar": "Calendari",
+  "defaults.cat.vault": "Contrasenyes",
   "defaults.cat.images": "Imatges",
   "defaults.cat.mail": "Correu electrònic",
   "defaults.cat.music": "Música",

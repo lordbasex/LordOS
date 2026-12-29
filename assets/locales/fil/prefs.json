@@ -60,6 +60,7 @@
   "defaults.automaticPlain": "Awtomatiko",
   "defaults.cat.browser": "Web browser",
   "defaults.cat.calendar": "Kalendaryo",
+  "defaults.cat.vault": "Mga Password",
   "defaults.cat.images": "Mga Larawan",
   "defaults.cat.mail": "Email",
   "defaults.cat.music": "Musika",

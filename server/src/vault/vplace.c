@@ -95,7 +95,7 @@ static pthread_mutex_t lmu = PTHREAD_MUTEX_INITIALIZER;
 static char list_home[PATH_MAX];                                 /* whose it is: read once for each home */
 static void (*list_fn)(void);
 
-typedef struct { unsigned token; int existing, made, suggested; time_t at; char path[PATH_MAX]; uint8_t sha[32]; } Cand;
+typedef struct { unsigned token; int existing, made, suggested, offered; time_t at; char path[PATH_MAX]; uint8_t sha[32]; } Cand;
 static Cand cands[6];
 static pthread_mutex_t cmu = PTHREAD_MUTEX_INITIALIZER;            /* cands alone: the desktop adds one while the thread waits for a disk */
 
@@ -580,6 +580,7 @@ unsigned vplace_suggested(const char *folder, const char *name, const char **why
 }
 
 /* a copy of the place with this number; cand_put writes back what a request changed (token 0: it was used) */
+static int (*alone_fn)(void);                              /* vplace_set_alone */
 static int cand_get(double token, Cand *out) {
     int hit = 0;
     pthread_mutex_lock(&cmu);
@@ -1333,6 +1334,7 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         answer(rep, rn, why);
         return;
     }
+    if (!strcmp(op, "check") && c && c->offered && alone_fn && !alone_fn()) { answer(rep, rn, "remote"); return; }       /* a file opened from outside: only the person, here */
     if (!strcmp(op, "check")) {                              /* the chosen file's bytes, from the disk */
         int dfd = c && (c->existing || c->made) ? open_parent(c->path) : -1, fd = dfd >= 0 ? open_file(dfd, base_of(c->path)) : -1;
         if (dfd >= 0) close(dfd);
@@ -1661,6 +1663,7 @@ char *vplace_list_json(void (*more)(unsigned no, char *out, size_t n)) {
     return b;
 }
 
+void vplace_set_alone(int (*fn)(void)) { alone_fn = fn; }
 /* what it is, by its first bytes: NULL when it begins as a .kdbx */
 static const char *begins(const char *path) {
     uint8_t b[12];
@@ -1685,13 +1688,16 @@ void vplace_offer(const char *path, char *json, size_t jn) {
         int n = listed(real, NULL, 0, NULL, VPLACE_NONE);
         pthread_mutex_unlock(&lmu);
         if (n >= 0) { snprintf(json, jn, "{\"listed\":%d}", n); return; }
-        /* the place first: a file that is only in the cloud isn't brought here to look at it. One loose in the home is told so, and can be moved */
+        /* the place first: a file that is only in the cloud isn't brought here to look at it */
         unsigned w = 0;
         char to[PATH_MAX];
         why = vplace_check(real, 1, to, sizeof to, &w);
         const char *is = !why || !strcmp(why, "home") ? begins(real) : NULL;
         if (is) why = is;
-        else if (vplace_candidate(real, 1, &why, json, jn)) return;
+        else if (!why) {                                     /* one loose in the home is only told so: vplace_bring is for the one chosen in the dialog */
+            unsigned t = vplace_candidate(real, 1, &why, json, jn);
+            if (t) { pthread_mutex_lock(&cmu); for (int i = 0; i < 6; i++) if (cands[i].token == t) cands[i].offered = 1; pthread_mutex_unlock(&cmu); return; }
+        }
     }
     jstr(nm, sizeof nm, path && path_ok(path) ? base_of(path) : "");
     snprintf(json, jn, "{\"why\":\"%s\",\"name\":\"%s\"}", why ? why : "io", nm);

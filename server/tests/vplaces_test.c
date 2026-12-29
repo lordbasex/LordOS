@@ -544,6 +544,7 @@ static void test_fds(void) {
 /* a file opened from outside Passwords (V7): told what it is, and nothing else happens */
 static int refused(const char *rel, const char *why, const char *name) { char w[300]; snprintf(w, sizeof w, "{\"why\":\"%s\",\"name\":\"%s\"}", why, name); return !strcmp(offered(rel), w); }
 static char *tree(void) { static char b[2][60000]; static int i; i ^= 1; char c[PATH_MAX + 200]; snprintf(c, sizeof c, "cd '%s' && find . -printf '%%p %%s %%T@ %%i %%m\\n' | sort", home); FILE *f = popen(c, "r"); size_t n = f ? fread(b[i], 1, sizeof b[i] - 1, f) : 0; if (f) pclose(f); b[i][n] = 0; return b[i]; }
+static int nobody_(void) { return 0; }
 static void test_offer(void) {
     static const char OLD[] = "\x03\xd9\xa2\x9a\x65\xfb\x4b\xb5 KeePass 1", OTHER[] = "\x03\xd9\xa2\x9a\x66\xfb\x4b\xb5 what";
     one();
@@ -568,6 +569,24 @@ static void test_offer(void) {
     vplace_offer("relative.kdbx", rep, sizeof rep); ok(strstr(rep, "\"why\":\"name\"") != NULL, "a path that isn't one");
     ok(!strcmp(was, tree()), "nothing was written, nor any date changed");
     free(was);
+    /* one loose in the home, chosen in the dialog, is the one that is moved, though another is opened meanwhile */
+    vault("other.kdbx", "o");
+    char bj[1024];
+    const char *bw = NULL;
+    ok(!cand("loose.kdbx") && refused("other.kdbx", "home", "other.kdbx") && vplace_bring("Brought", &bw, bj, sizeof bj) && strstr(bj, "loose.kdbx"), "another loose file opened meanwhile isn't the one moved");
+    ok(!access(P("other.kdbx"), F_OK) && !access(P("Brought/loose.kdbx"), F_OK), "that one stays where it was");
+    /* the answer: only the person's, at this computer. A file they chose in the dialog has nothing to do with it */
+    r = offered("Work/T.kdbx");
+    char j[200];
+    snprintf(j, sizeof j, "{\"op\":\"check\",\"to\":%u}", sscanf(r, "{\"token\":%u", &t) == 1 ? t : 0);
+    vplace_set_alone(nobody_);
+    ok(err(ask(j), "remote") && out < 0, "with a remote viewer, or an agent: its contents aren't read");
+    unsigned d = cand("Work/T.kdbx");
+    char q[200];
+    snprintf(q, sizeof q, "{\"op\":\"check\",\"to\":%u}", d);
+    ok(good(ask(q)), "one chosen in the dialog, as always");
+    vplace_set_alone(NULL);
+    ok(good(ask(j)) && out >= 0, "and with the person alone, yes");
 }
 
 int main(void) {

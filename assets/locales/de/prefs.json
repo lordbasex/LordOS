@@ -60,6 +60,7 @@
   "defaults.automaticPlain": "Automatisch",
   "defaults.cat.browser": "Webbrowser",
   "defaults.cat.calendar": "Kalender",
+  "defaults.cat.vault": "Passwörter",
   "defaults.cat.images": "Bilder",
   "defaults.cat.mail": "E-Mail",
   "defaults.cat.music": "Musik",
