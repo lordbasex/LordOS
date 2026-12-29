@@ -18,7 +18,7 @@ export const FORMAT = 'lordos-hwreport';
 export const REPO_URL = 'https://github.com/lordbasex/LordOS';
 export const ISSUE_TEMPLATE = 'hardware-report.yml';
 export const TITLE_MAX = 100;
-export const SUMMARY_MAX = 600;
+export const SUMMARY_MAX = 800;
 
 // ---- picking fields by the schema ----
 
@@ -210,7 +210,7 @@ export function summaryRows(rep) {
     ['seen by the person', seenRows(rep && rep.seenByPerson).map(([id, a]) => `${id}=${a}`).join(' ')],
     ['toolkits', toolkitRows(rep && rep.toolkits).map((r) => `${r.id}=${r.fatal ? r.fatal : r.score == null ? '-' : `${Math.floor(r.score)}%`}`).join(' ')],
   ];
-  return rows.map(([k, v]) => [k, oneLine(v, 120)]).filter(([, v]) => v);
+  return rows.map(([k, v]) => [k, oneLine(v, k === 'compat' ? 240 : 120)]).filter(([, v]) => v);
 }
 
 export function issueTitle(rep) {

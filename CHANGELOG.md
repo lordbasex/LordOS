@@ -414,6 +414,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   them; "Works" there means that the system has a driver on it. A Wi-Fi card with no driver was shown as "Not present" and is now "Not available", with the reason. The shared report also has how many times the
   computer slept and woke since it started, which optional driver packages are installed, and whether its UEFI firmware is of 32 or 64 bits: counts, yes or no, and a closed list, never a name.
   The reports sent by older versions are still valid.
+- **Share on GitHub asks what you saw and heard**, before its preview: whether the speakers and headphones sound, the microphone hears you, the camera shows a picture, the keyboard's light and the
+  touch bar work, and it woke up well after sleeping. It asks only about what the computer has or may have, on any computer. It is optional: everything starts at "Didn't try" and Skip leaves it all
+  out. The answers go in the report apart from what was detected, and the preview shows them before anything is saved or opened. An AI agent can't answer them.
 - **Drivers that Debian doesn't have for some Intel laptops and all-in-ones of 2013 to 2019** (docs/MAC-DRIVERS.md has the models).
   Nobody has tested them on one of those computers yet.
   - `lordos-mac-audio`: sound on 11 models (CS8409 chip), from the snd_hda_macbookpro project. It is built only for kernels whose

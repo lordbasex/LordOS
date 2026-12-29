@@ -139,6 +139,10 @@ eq('a bench of another version is left out', buildShareReport({ report: raw, ben
   ok('the summary too', summaryText(rep).includes('seen by the person: speakers=yes camera=no') && !summaryText(built).includes('seen by'));
   const all = Object.fromEntries(QUESTIONS.map((q) => [q, 'yes']));
   ok('every answer fits in the summary\'s line', !summaryText(buildShareReport({ ...base, seen: all })).includes('…') && summaryText(buildShareReport({ ...base, seen: all })).includes('wake=yes'));
+  { // a laptop with every row and every answer: nothing of the summary is cut, and the link stays short
+    const full = buildShareReport({ ...base, seen: all, compat: compatibility({ ...raw, audio: ['x'], parts: { cameras: 1, touchpad: true, keyboardLight: true, touchBar: false, wakes: 1, packages: [] } }) });
+    ok('the summary is whole with every row and answer', summaryText(full).includes('touchBar=no') && summaryText(full).includes('wake=yes') && !summaryText(full).includes('…') && issueUrl(full).length < 2000, `${summaryText(full).length} ${issueUrl(full).length}`);
+  }
   const pg = (seen) => sharePage({ text: { seenHead: 'What you saw' }, rows: [], seen, url: 'https://x', jsonName: 'r.json' });
   ok('the page has them in a card of their own', pg([['Sound?', '<b>']]).includes('What you saw') && pg([['Sound?', '<b>']]).includes('<td>&lt;b&gt;</td>') && !pg([]).includes('What you saw'));
 }

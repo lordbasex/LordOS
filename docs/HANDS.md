@@ -603,6 +603,8 @@ the other:
   device is, so every new rule is the person's). In **Settings → Sound**: the input level meter and a microphone's
   wave (`lord.sound.meter`, `lord.sound.spectrum` of a source) are capture streams, so an agent that opens the page
   sees a still meter.
+- **What the person saw and heard** (System Information → Report → Share on GitHub, since 0.8.10.6): the questions are `'never'`, and an agent's
+  input that reached one anyway answers nothing (`apps/sysinfo/index.jsx`). Back, Skip, Continue and the rest of that window stay as they were: none gives an answer.
 - **Android's microphone** (Settings → Android → Privacy, since 0.8.10.3): the switch is `'never'` (not only final
   on a person-only page, which `full` reaches), and `setAndroidMic` (`sdk/androidsys.js`) refuses an agent's input,
   as `person-only`, before it asks root anything (Claude Security F1, 2026-12-21). The choice itself is root's, as

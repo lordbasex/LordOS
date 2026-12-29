@@ -917,7 +917,8 @@ composed per frame, what slows V3D under an all-core load, optionally a 1000 Hz 
   workflow's comment and a `boot:<class>` label show it; a copy to memory on an installed system, or a link speed on
   anything but USB, is flagged as implausible. System Information shows it in Software (*Started from*) and
   `lordos-sysreport report` in the Overview (*Started*). VM 116 (ext4 on a SCSI disk) reports `internal`.
-- **Share on GitHub** (Report → *Share on GitHub…*, `apps/sysinfo/share.js`): a preview of the summary and of the
+- **Share on GitHub** (Report → *Share on GitHub…*, `apps/sysinfo/share.js`): from 0.8.10.6, optional questions
+  about what the person saw and heard (`apps/sysinfo/answers.js`, `HARDWARE-REPORT.md`); a preview of the summary and of the
   exact JSON first, then on every click (nothing remembered) the app writes `lordos-hwreport-<date>.json` and
   `.html` to Documents (never over an existing file) and opens the page with `lord.apps.launchWith('', path)`. The
   page is self-contained (no scripts, a CSP of `default-src 'none'`, light and dark, right to left for RTL

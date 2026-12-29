@@ -764,9 +764,6 @@ function SharePreview({ r, seen, onBack }) {
     <View style={{ padding: spacing.xl, gap: spacing.m }}>
       <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('sysinfo.share.title')}</Text>
       <Text style={{ fontSize: typeScale.callout, color: t.textDim, textAlign: 'start', lineHeight: 1.4 }}>{tr('sysinfo.share.intro')}</Text>
-      <GroupBox footer={[rep.live ? tr('sysinfo.share.live') : '', rep.bench || rep.desktop ? tr('sysinfo.share.withBench') : tr('sysinfo.share.noBench')].filter(Boolean).join(' ')}>
-        {rows.map(([k, v]) => <Row key={k} label={k} value={v} />)}
-      </GroupBox>
       {said.length ? (
         <GroupBox title={tr('sysinfo.seen.head')}>
           {said.map(([q, a]) => (
@@ -777,6 +774,9 @@ function SharePreview({ r, seen, onBack }) {
           ))}
         </GroupBox>
       ) : null}
+      <GroupBox footer={[rep.live ? tr('sysinfo.share.live') : '', rep.bench || rep.desktop ? tr('sysinfo.share.withBench') : tr('sysinfo.share.noBench')].filter(Boolean).join(' ')}>
+        {rows.map(([k, v]) => <Row key={k} label={k} value={v} />)}
+      </GroupBox>
       <View style={{ gap: 4 }}>
         <Checkbox checked={withToolkits} label={tr('sysinfo.share.toolkits.include')} onChange={(v) => { setWithToolkits(v); setMsg(null); }} />
         <Text style={{ fontSize: typeScale.callout, color: tk.error ? '#ff453a' : t.textDim, textAlign: 'start', lineHeight: 1.4, paddingStart: 20 }}>

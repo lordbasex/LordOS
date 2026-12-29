@@ -51,7 +51,8 @@
     await click(t('sysinfo.seen.no'), 3);
     await shot('answered');
     await click(t('sysinfo.seen.continue'));
-    step('the preview has the answers', nodes(t('sysinfo.seen.head')).length === 1 && nodes(Q[0].replace(/.*/, t(Q[0]))).length === 1);
+    const w = win(), low = Math.max(...nodes(t('sysinfo.seen.head')).concat(nodes(t(Q[3]))).map((id) => box(id)[1] + box(id)[3]));
+    step('the preview has the answers, in sight', nodes(t(Q[0])).length === 1 && nodes(t(Q[3])).length === 1 && !nodes(t(Q[6])).length && low < w.y + (w.h ?? w.height), `${Math.round(low)}`);
     await shot('preview');
     await click(t('sysinfo.share.back'));
     sdk.wm.resize(win().id, 480, 600); sdk.wm.center(win().id);
