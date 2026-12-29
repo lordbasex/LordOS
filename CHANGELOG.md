@@ -58,6 +58,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### In development
 
+- **The installer warns before it turns off the Touch Bar and the camera of four laptops.** On MacBookPro13,2, 13,3, 14,2 and 14,3 the Touch
+  Bar (with Escape and F1 to F12), the camera and the light sensor start from files on the disk's EFI partition. "Erase the disk" deleted it
+  without a word, and they stopped working until the system the computer came with was installed again and started once.
+  - **In the installer:** a warning says what stops, how to get it back and how to avoid it, with a button to "Beside what is there" when the disk
+    has room, and how to make room when it doesn't. Going on needs a tick of its own. In Advanced it shows only when that partition would be deleted
+    or formatted. In every language.
+  - **On another disk** (a USB one, or one with no EFI partition) it asks too, but says that those files are on the computer's own disk and that this
+    one isn't expected to hold them.
+  - **The root side checks it too** (`install.appleEfiNotAcknowledged`): without that acknowledgement nothing is written.
+  - **Unattended installs** on those laptops need `erase_apple_efi = yes` (docs/UNATTENDED.md); without it they stop and say why.
+  - Installing beside another system asks for nothing new, and any other computer installs exactly as before.
+  - Not tested on a real one of these laptops yet: tests with a made-up computer name, also in a virtual machine (docs/ISO.md).
 - **Backups: several jobs, each with several disks (#200; stage 1 of docs/BACKUP-JOBS.md).** In development for 0.8.10.6.
   - A **job** says what is copied: your whole home folder, or the folders and files of it you choose. *Personal* is the one you had: same disk,
     same schedule, same folder, and nothing is copied again. Up to 16.

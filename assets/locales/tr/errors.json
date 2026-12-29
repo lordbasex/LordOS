@@ -1159,5 +1159,6 @@
   "fileshare.networkUnknown": "Klasör paylaşımı burada açılamaz: yönlendirici bulunamadı, bu yüzden bu ağ sonra tanınamaz.",
   "fileshare.placeShared": "Bu klasör başka bilgisayarlara açık (Ayarlar → Paylaşım). Paylaşılmayan bir klasör seçin.",
   "fileshare.networkChanged": "Bu bilgisayar artık gösterilenden farklı bir ağda. Adına bakıp yeniden deneyin.",
-  "termconf.shared": "Terminal yapılandırma dosyası başka bilgisayarlara açık bir klasördeydi (Ayarlar → Paylaşım). Terminal, varsayılan yerdeki kendi kopyasına döndü."
+  "termconf.shared": "Terminal yapılandırma dosyası başka bilgisayarlara açık bir klasördeydi (Ayarlar → Paylaşım). Terminal, varsayılan yerdeki kendi kopyasına döndü.",
+  "install.appleEfiNotAcknowledged": "Bu bilgisayarın Touch Bar’ı, kamerası ve ışık sensörü kendi diskinin EFI bölümündeki dosyalarla başlar. Disk adımına dönün, uyarıyı okuyun ve devam etmek için işaretleyin. Hiçbir şey değiştirilmedi"
 }

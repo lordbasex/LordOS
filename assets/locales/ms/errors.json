@@ -1158,5 +1158,6 @@
   "fileshare.networkUnknown": "Perkongsian folder tidak boleh dihidupkan di sini: tiada penghala ditemui, jadi rangkaian ini tidak dapat dikenali kemudian.",
   "fileshare.placeShared": "Folder itu terbuka kepada komputer lain (Tetapan → Perkongsian). Pilih yang tidak dikongsi.",
   "fileshare.networkChanged": "Komputer ini kini berada pada rangkaian lain, bukan yang ditunjukkan. Semak namanya dan cuba lagi.",
-  "termconf.shared": "Fail konfigurasi Terminal berada dalam folder yang terbuka kepada komputer lain (Tetapan → Perkongsian). Terminal telah kembali kepada salinannya sendiri, di tempat lalai."
+  "termconf.shared": "Fail konfigurasi Terminal berada dalam folder yang terbuka kepada komputer lain (Tetapan → Perkongsian). Terminal telah kembali kepada salinannya sendiri, di tempat lalai.",
+  "install.appleEfiNotAcknowledged": "Touch Bar, kamera dan penderia cahaya komputer ini bermula dengan fail pada partition EFI cakeranya sendiri. Kembali ke Cakera, baca amaran itu dan tandakannya untuk meneruskan. Tiada apa yang diubah"
 }

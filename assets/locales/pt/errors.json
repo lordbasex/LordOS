@@ -1159,5 +1159,6 @@
   "fileshare.networkUnknown": "O compartilhamento de pastas não pode ser ativado aqui: nenhum roteador foi encontrado, então esta rede não poderia ser reconhecida depois.",
   "fileshare.placeShared": "Essa pasta está aberta a outros computadores (Ajustes → Compartilhar). Escolha uma que não esteja compartilhada.",
   "fileshare.networkChanged": "Este computador agora está em outra rede, não na que aparecia. Veja o nome dela e tente de novo.",
-  "termconf.shared": "O arquivo de configuração do Terminal estava em uma pasta aberta a outros computadores (Ajustes → Compartilhar). O Terminal voltou à própria cópia, no lugar padrão."
+  "termconf.shared": "O arquivo de configuração do Terminal estava em uma pasta aberta a outros computadores (Ajustes → Compartilhar). O Terminal voltou à própria cópia, no lugar padrão.",
+  "install.appleEfiNotAcknowledged": "A Touch Bar, a câmera e o sensor de luz deste computador iniciam com arquivos da partição EFI do próprio disco dele. Volte a Disco, leia o aviso e marque-o para continuar. Nada foi alterado"
 }

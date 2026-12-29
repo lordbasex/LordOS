@@ -61,3 +61,45 @@ export const allAcked = (disk, state) => warningsFor(disk).every((w) => isAcked(
 
 // The plan's `acks`: exactly the disk's warnings, in order, once all are ticked; null while one isn't.
 export const acksForPlan = (disk, state) => (allAcked(disk, state) ? warningsFor(disk).map((w) => w.id) : null);
+
+// ---- a MacBook Pro with a T1 chip (server/src/install/t1mac.h) ----
+// install-disks sends `appleEfi: true` on those computers only. Their Touch Bar, camera and light sensor start from files
+// on the EFI partition, so a plan that erases one (the whole disk, or that partition deleted or formatted in the
+// Advanced editor) has a warning and a tick of its own; install-run refuses it without `eraseAppleEfi`.
+// `erased`: the names of the partitions the manual plan erases (manualmodel.js review().typed).
+
+// The EFI partitions the choice erases, or null when nothing has to be asked. [] = the whole disk.
+export function efiErased(disk, mode, erased = []) {
+  if (disk?.appleEfi !== true) return null;
+  if (mode === 'erase') return [];
+  if (mode !== 'manual') return null;
+  const hit = (disk.parts || []).filter((p) => p.esp && erased.includes(p.name)).map((p) => p.name);
+  return hit.length ? hit : null;
+}
+
+const fsOf = (p) => p.fs || p.fstype || '';
+
+// Those files are on the computer's own disk. Is this one not expected to hold them: a USB disk, or a table that could be
+// read (tableTag) without an EFI partition, nor a FAT one that could be it with another type? The tick is asked all the
+// same; what the text may say changes. When it can't be told, false: the disk may be that one. The unattended install
+// decides it alike (server/src/install/autoinstall.c t1_why).
+export function efiElsewhere(disk) {
+  if (disk?.transport === 'usb') return true;
+  return !!disk?.tableTag && disk.esp === false && !(disk.parts || []).some((p) => p.esp || fsOf(p) === 'vfat');
+}
+
+// Is making room beside that computer's own system what to explain: its disk, no room, and a partition of its system there,
+// which only that system can shrink?
+export const macRoom = (disk) => disk?.appleEfi === true && !efiElsewhere(disk) && disk.freeWhy === 'install.free.noRoom'
+  && (disk.parts || []).some((p) => ['apfs', 'hfsplus'].includes(fsOf(p)));
+
+// What a tick answers to: this disk as it was read, this mode and these partitions. Any other choice asks again.
+export function efiKey(disk, mode, erased) {
+  const hit = efiErased(disk, mode, erased);
+  return hit ? `${disk.name}|${disk.tableTag || ''}|${mode}|${hit.join(',')}` : '';
+}
+
+export const efiAcked = (disk, mode, erased, ack) => { const k = efiKey(disk, mode, erased); return !k || ack === k; };
+
+// The plan's field: absent when nothing is asked, so the plan of any other computer is what it always was.
+export const efiField = (disk, mode, erased, ack) => (efiKey(disk, mode, erased) && efiAcked(disk, mode, erased, ack) ? { eraseAppleEfi: true } : {});

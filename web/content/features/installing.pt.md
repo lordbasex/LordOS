@@ -28,6 +28,12 @@ Desde a 0.8.10.1, um **disco em branco** (um disco novo, ou o de uma máquina vi
 
 Também desde a 0.8.10.1 são aceitos os discos particionados com **cfdisk, fdisk ou sfdisk** (GitHub [#361](https://github.com/lordbasex/LordOS/issues/361)): antes eram recusados com "a tabela de partições tem problemas". Em todo o resto a verificação é igualmente rigorosa, e quando uma tabela realmente não está sã o instalador agora diz qual verificação falhou: o disco não pode ser lido, um cabeçalho está danificado, o disco foi aumentado depois de particionado, e assim por diante. Uma partição FAT que ficou com o tipo "Linux filesystem" (o padrão do cfdisk) é apontada como o problema: mude o tipo dela para **EFI System** na sua ferramenta de partições e abra o instalador de novo.
 
+## MacBook Pro com Touch Bar (em desenvolvimento)
+
+Em quatro modelos (MacBookPro13,2, 13,3, 14,2 e 14,3, de 2016 e 2017), a Touch Bar, com a tecla Escape e as teclas F1 a F12, a câmera e o sensor de luz iniciam com arquivos guardados numa pequena parte do disco, a partição EFI. Se uma instalação a apagar, eles param de funcionar até que o macOS seja instalado de novo e iniciado uma vez.
+
+Na próxima versão, o instalador avisa isso antes de apagar qualquer coisa nesses computadores, oferece primeiro **Ao lado do que existe**, que não mexe nessa partição, e só continua depois de uma confirmação própria. Ainda não foi testado num desses computadores de verdade, então faça um backup antes.
+
 ## Windows no mesmo disco
 
 Antes de você escolher, o instalador lê o disco, sem escrever nele, e avisa sobre o que poderia custar dados ou impedir o Windows de iniciar:
@@ -62,3 +68,4 @@ As mesmas opções funcionam sem ninguém no teclado, a partir de um arquivo `lo
 - O Btrfs é instalado sem subvolumes, e ainda não há criptografia do sistema instalado.
 - O redimensionamento do Discos é uma primeira fase: só discos GPT (MBR está planejado), só o fim de uma partição se move, XFS não pode diminuir e FAT não é redimensionado.
 - Por enquanto o Secure Boot precisa estar desligado.
+- O aviso para os MacBook Pro com Touch Bar está em desenvolvimento: ainda não está em nenhuma versão lançada e não foi testado num de verdade.

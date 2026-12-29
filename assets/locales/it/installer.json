@@ -244,5 +244,16 @@
   "adv.noResize": "Per cambiare la dimensione di una partizione esistente, apri {app}, riducila o ingrandiscila lì, poi torna qui e premi {refresh}.",
   "disk.makeRoom": "Per fare spazio, riduci una partizione in {app}, poi torna qui e premi {refresh}.",
   "adv.openDisks": "Apri {app}",
-  "adv.refresh": "Aggiorna"
+  "adv.refresh": "Aggiorna",
+  "t1.title": "La Touch Bar e la fotocamera di questo {mac} smetterebbero di funzionare",
+  "t1.why": "Su questo {mac} la Touch Bar (con il tasto Esc e i tasti da F1 a F12), la fotocamera e il sensore di luce si avviano solo con file conservati in una piccola parte del disco, la partizione EFI. La tua scelta la cancella.",
+  "t1.back": "Per riaverli bisognerebbe installare di nuovo {macos} e avviarlo una volta, e questo può cancellare LordOS.",
+  "t1.keepFree": "Perché continuino a funzionare, scegli “{option}”: usa lo spazio libero e non tocca quella partizione.",
+  "t1.noFree": "Perché continuino a funzionare, prima fai spazio come spiegato sopra, poi scegli «{option}».",
+  "t1.room": "LordOS non può ancora stare accanto a {macos}: servono almeno 8 GB senza partizioni, meglio circa {size}. Per fare spazio, avvia {macos}, riduci la sua partizione e riapri questo programma di installazione.",
+  "t1.otherTitle": "La Touch Bar e la fotocamera di questo {mac} dipendono dal suo disco",
+  "t1.otherWhy": "Su questo {mac} la Touch Bar (con il tasto Esc e i tasti da F1 a F12), la fotocamera e il sensore di luce si avviano solo con file conservati sul disco proprio del {mac}. Il disco scelto non dovrebbe contenerli, quindi installare qui non dovrebbe avere effetti su di loro.",
+  "t1.otherToggle": "Ho capito che quei file sono sul disco proprio del {mac} e che questo disco non dovrebbe contenerli.",
+  "t1.keepManual": "Perché continuino a funzionare, non eliminare né formattare {part}.",
+  "t1.toggle": "Ho capito che la Touch Bar, la fotocamera e il sensore di luce smetteranno di funzionare finché {macos} non verrà installato di nuovo."
 }
