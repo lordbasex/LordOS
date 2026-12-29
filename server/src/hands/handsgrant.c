@@ -24,7 +24,7 @@ static struct {
     HandsGrant want;
     double asked_at;
     unsigned applied;                   /* how many times the grant in force changed (handsgrant_applied) */
-} S = { .g = { 0, { HANDS_L_APPROVE, HANDS_L_APPROVE, HANDS_L_READONLY }, 0 } };
+} S = { .g = { 0, { HANDS_L_APPROVE, HANDS_L_APPROVE, HANDS_L_READONLY }, 0, { 0, 0 }, 0, { { 0, 0, "" } } } };
 
 /* no grant yet: off, every ceiling `approve` but Alma's, which is `readonly` (approved 2026-12-03: what a new grant
  * starts from; a ceiling the person already has in a stored grant is never changed here), Alma not let in */
@@ -33,8 +33,20 @@ static void defaults(void) {
     for (int i = 0; i < 3; i++) S.g.level[i] = HANDS_L_APPROVE;
     S.g.level[HANDS_K_ALMA] = HANDS_L_READONLY;
     S.g.alma = 0;
+    S.g.android[0] = S.g.android[1] = 0;
+    S.g.napps = 0;
     S.has_hash = 0;
     explicit_bzero(S.hash, sizeof S.hash);
+}
+
+/* the whole file at most: its lines, and every app with the longest name */
+#define GRANT_TEXT_MAX (512 + HDR_ALWAYS * (HDR_PKG_MAX + 24))
+
+/* the apps of g, but for a kind whose Android switch is off in it (or everything, when it is off) */
+static void apps_keep(HandsGrant *g, const HandsGrant *from) {
+    int n = 0;
+    for (int i = 0; i < from->napps; i++) if (g->on && g->android[from->app[i].kind]) g->app[n++] = from->app[i];
+    g->napps = n;
 }
 
 static int dir_of(char *out, size_t n) {
@@ -102,6 +114,22 @@ static int spit(const char *dir, const char *name, const char *text) {
 static size_t grant_text(const HandsGrant *g, const uint8_t *hash, char *out, size_t n) {
     char hex[65] = "-";
     if (hash) tohex(hash, 32, hex);
+    int w = snprintf(out, n, "lordos-hands-grant 3\non=%d\nother=%s\nclaude=%s\nalma=%s\nalma-use=%d\nandroid-other=%d\nandroid-claude=%d\ntoken=%s\n",
+                     g->on ? 1 : 0, hands_level_word(g->level[0]), hands_level_word(g->level[1]), hands_level_word(g->level[2]), g->alma ? 1 : 0,
+                     g->android[HANDS_K_OTHER] ? 1 : 0, g->android[HANDS_K_CLAUDE] ? 1 : 0, hex);
+    if (w <= 0 || (size_t)w >= n) return 0;
+    size_t k = (size_t)w;
+    for (int i = 0; i < g->napps; i++) {
+        w = snprintf(out + k, n - k, "app=%s %s %s\n", hands_kind_word(g->app[i].kind), g->app[i].ask ? "ask" : "free", g->app[i].pkg);
+        if (w <= 0 || (size_t)w >= n - k) return 0;
+        k += (size_t)w;
+    }
+    return k;
+}
+/* the same for the file's second form (before "Use Android apps", 2026-12-25): read, never written */
+static size_t grant_text_v2(const HandsGrant *g, const uint8_t *hash, char *out, size_t n) {
+    char hex[65] = "-";
+    if (hash) tohex(hash, 32, hex);
     int w = snprintf(out, n, "lordos-hands-grant 2\non=%d\nother=%s\nclaude=%s\nalma=%s\nalma-use=%d\ntoken=%s\n", g->on ? 1 : 0,
                      hands_level_word(g->level[0]), hands_level_word(g->level[1]), hands_level_word(g->level[2]), g->alma ? 1 : 0, hex);
     return w > 0 && (size_t)w < n ? (size_t)w : 0;
@@ -115,35 +143,65 @@ static size_t grant_text_v1(const HandsGrant *g, const uint8_t *hash, char *out,
     return w > 0 && (size_t)w < n ? (size_t)w : 0;
 }
 
-/* the grant file: exactly these seven lines, in this order; anything else is "off" (fail closed)
- *   lordos-hands-grant 2 / on=0|1 / other=<level> / claude=<level> / alma=<level> / alma-use=0|1 /
- *   token=<64 hex of the SHA-256>|-
+/* the "app=<other|claude> <ask|free> <package>" lines at the end of a version 3 file: 0, or -1 (then the file is "off") */
+static int load_apps(const char *p, HandsGrant *g) {
+    g->napps = 0;
+    while (*p) {
+        const char *e = strchr(p, '\n');
+        char line[HDR_PKG_MAX + 32], kind[8], ask[8];
+        HandsDroidAlways a = { 0, 0, "" };
+        if (!e || (size_t)(e - p) >= sizeof line || g->napps >= HDR_ALWAYS) return -1;
+        memcpy(line, p, (size_t)(e - p));
+        line[e - p] = 0;
+        if (sscanf(line, "app=%7[a-z] %7[a-z] %200s", kind, ask, a.pkg) != 3 || !hdr_pkg_ok(a.pkg)) return -1;
+        a.kind = !strcmp(kind, "claude") ? HANDS_K_CLAUDE : !strcmp(kind, "other") ? HANDS_K_OTHER : -1;
+        a.ask = !strcmp(ask, "ask") ? 1 : !strcmp(ask, "free") ? 0 : -1;
+        if (a.kind < 0 || a.ask < 0 || !g->on || !g->android[a.kind]) return -1;
+        g->app[g->napps++] = a;
+        p = e + 1;
+    }
+    return 0;
+}
+
+/* the grant file: exactly these nine lines, in this order, then the apps; anything else is "off" (fail closed)
+ *   lordos-hands-grant 3 / on=0|1 / other=<level> / claude=<level> / alma=<level> / alma-use=0|1 /
+ *   android-other=0|1 / android-claude=0|1 / token=<64 hex of the SHA-256>|- / app=<other|claude> <ask|free> <package> …
+ * A file of version 2 (without the Android lines, as written before 2026-12-25) is still taken, strictly in its own
+ * form, "Use Android apps" off for everyone. So is one of version 1:
  * A file of version 1 (the six lines without alma-use, as written before 2026-12-03) is still taken, strictly in its
  * own form: the switch and the ceilings as they were, "Let Alma use this computer" off. It is written again as
- * version 2 at the person's next confirmed change. */
+ * version 3 at the person's next confirmed change. */
 static void load(void) {
     defaults();
-    char dir[PATH_MAX], p[PATH_MAX + 16], buf[512];
+    char dir[PATH_MAX], p[PATH_MAX + 16], buf[GRANT_TEXT_MAX];
     if (dir_of(dir, sizeof dir)) return;
     snprintf(p, sizeof p, "%s/grant", dir);
     if (slurp(p, buf, sizeof buf) <= 0) return;
     char lv[3][16], tok[80];
-    int on = -1, use = 0, v1 = 0;
-    if (sscanf(buf, "lordos-hands-grant 2\non=%d\nother=%15[a-z]\nclaude=%15[a-z]\nalma=%15[a-z]\nalma-use=%d\ntoken=%79[0-9a-f-]\n", &on, lv[0], lv[1], lv[2], &use, tok) != 6) {
-        use = 0;
-        v1 = 1;
-        if (sscanf(buf, "lordos-hands-grant 1\non=%d\nother=%15[a-z]\nclaude=%15[a-z]\nalma=%15[a-z]\ntoken=%79[0-9a-f-]\n", &on, lv[0], lv[1], lv[2], tok) != 5) return;
-    }
-    HandsGrant g = { on == 1, { hands_level_of(lv[0]), hands_level_of(lv[1]), hands_level_of(lv[2]) }, use == 1 };
-    if ((on != 0 && on != 1) || (use != 0 && use != 1) || !g.level[0] || !g.level[1] || !g.level[2]) return;
+    int on = -1, use = 0, ver = 3, ao = 0, ac = 0, used = 0;
+#define LV3 lv[0], lv[1], lv[2]
+    if (!strncmp(buf, "lordos-hands-grant 1\n", 21)) {
+        ver = 1;
+        if (sscanf(buf, "lordos-hands-grant 1\non=%d\nother=%15[a-z]\nclaude=%15[a-z]\nalma=%15[a-z]\ntoken=%79[0-9a-f-]\n", &on, LV3, tok) != 5) return;
+    } else if (!strncmp(buf, "lordos-hands-grant 2\n", 21)) {
+        ver = 2;
+        if (sscanf(buf, "lordos-hands-grant 2\non=%d\nother=%15[a-z]\nclaude=%15[a-z]\nalma=%15[a-z]\nalma-use=%d\ntoken=%79[0-9a-f-]\n", &on, LV3, &use, tok) != 6) return;
+    } else if (sscanf(buf, "lordos-hands-grant 3\non=%d\nother=%15[a-z]\nclaude=%15[a-z]\nalma=%15[a-z]\nalma-use=%d\nandroid-other=%d\nandroid-claude=%d\n"
+                      "token=%79[0-9a-f-]%n", &on, LV3, &use, &ao, &ac, tok, &used) != 8 || buf[used++] != '\n') return;
+#undef LV3
+    HandsGrant g = { on == 1, { hands_level_of(lv[0]), hands_level_of(lv[1]), hands_level_of(lv[2]) }, use == 1, { 0, 0 }, 0, { { 0, 0, "" } } };
+    g.android[HANDS_K_OTHER] = ao == 1;
+    g.android[HANDS_K_CLAUDE] = ac == 1;
+    if ((on != 0 && on != 1) || (use != 0 && use != 1) || (ao != 0 && ao != 1) || (ac != 0 && ac != 1) || !g.level[0] || !g.level[1] || !g.level[2]) return;
+    if (ver == 3 && load_apps(buf + used, &g)) return;
     uint8_t h[32];
     int has = !unhex(tok, h, 32);
     if (!has && strcmp(tok, "-")) return;
     if (g.on && !has) return;                   /* on without a token was never written by us */
     /* strictly: the file must be, byte for byte, what store() writes for these values (sscanf alone forgives spaces,
      * signs and blank lines) */
-    char again[256];
-    if (!(v1 ? grant_text_v1 : grant_text)(&g, has ? h : NULL, again, sizeof again) || strcmp(again, buf)) return;
+    static char again[GRANT_TEXT_MAX];
+    if (!(ver == 1 ? grant_text_v1 : ver == 2 ? grant_text_v2 : grant_text)(&g, has ? h : NULL, again, sizeof again) || strcmp(again, buf)) return;
     S.g = g;
     S.has_hash = has && g.on;
     if (S.has_hash) memcpy(S.hash, h, 32);
@@ -185,7 +243,9 @@ int handsgrant_ask(const HandsGrant *w) {
     HandsGrant want = *w;
     want.on = w->on ? 1 : 0;
     want.alma = w->alma ? 1 : 0;
-    if (want.on == S.g.on && want.alma == S.g.alma && !memcmp(want.level, S.g.level, sizeof want.level)) return -3;
+    for (int i = 0; i < 2; i++) want.android[i] = w->android[i] ? 1 : 0;
+    want.napps = 0;
+    if (want.on == S.g.on && want.alma == S.g.alma && !memcmp(want.android, S.g.android, sizeof want.android) && !memcmp(want.level, S.g.level, sizeof want.level)) return -3;
     S.want = want;
     S.pending = 1;
     S.gen++;
@@ -206,7 +266,8 @@ int handsgrant_pending(HandsGrant *want, int *left_s) {
 }
 
 static int store(const HandsGrant *g, const uint8_t *hash) {
-    char dir[PATH_MAX], text[256];
+    static char text[GRANT_TEXT_MAX];
+    char dir[PATH_MAX];
     if (dir_of(dir, sizeof dir) || mkdirs(dir) || !grant_text(g, hash, text, sizeof text)) return -1;
     return spit(dir, "grant", text);
 }
@@ -221,8 +282,10 @@ int handsgrant_lower(const HandsGrant *w) {
     g.alma = w->alma ? 1 : 0;
     if (g.on && !S.g.on) return -1;
     if (g.alma && !S.g.alma) return -1;         /* letting Alma in is never a lowering */
+    for (int i = 0; i < 2; i++) { g.android[i] = w->android[i] ? 1 : 0; if (g.android[i] && !S.g.android[i]) return -1; }
+    apps_keep(&g, &S.g);
     for (int i = 0; i < 3; i++) if (g.level[i] < HANDS_L_READONLY || g.level[i] > S.g.level[i]) return -1;
-    if (g.on == S.g.on && g.alma == S.g.alma && !memcmp(g.level, S.g.level, sizeof g.level)) return 0;
+    if (g.on == S.g.on && g.alma == S.g.alma && !memcmp(g.android, S.g.android, sizeof g.android) && !memcmp(g.level, S.g.level, sizeof g.level)) return 0;
     S.pending = 0;
     if (store(&g, g.on && S.has_hash ? S.hash : NULL)) return -2;
     if (!g.on) {
@@ -242,6 +305,7 @@ int handsgrant_verified(unsigned gen) {
     if (!handsgrant_pending(NULL, NULL) || !S.loaded || !gen || gen != S.gen) return 0;
     S.pending = 0;
     HandsGrant g = S.want;
+    apps_keep(&g, &S.g);
     char dir[PATH_MAX], p[PATH_MAX + 16];
     if (dir_of(dir, sizeof dir) || mkdirs(dir)) return -1;
     snprintf(p, sizeof p, "%s/token", dir);
@@ -269,6 +333,41 @@ int handsgrant_verified(unsigned gen) {
     S.applied++;
     if (S.h->apply) S.h->apply(&S.g, 1);
     return 1;
+}
+
+static int app_store(HandsGrant *g) {
+    if (store(g, S.has_hash ? S.hash : NULL)) return -1;
+    S.g = *g;
+    if (S.h->apply) S.h->apply(&S.g, 0);
+    return 0;
+}
+int handsgrant_app_add(int kind, const char *pkg, int ask) {
+    ensure();
+    if (!S.loaded || !S.g.on || !handsgrant_lockable() || (kind != HANDS_K_OTHER && kind != HANDS_K_CLAUDE) || !S.g.android[kind] || !hdr_pkg_ok(pkg) ||
+        hdr_class(pkg) == HDR_PERSON) return -1;
+    static HandsGrant g;
+    g = S.g;
+    int i = 0;
+    while (i < g.napps && (g.app[i].kind != kind || strcmp(g.app[i].pkg, pkg))) i++;
+    if (i >= HDR_ALWAYS) return -1;
+    if (i == g.napps) g.napps++;
+    g.app[i].kind = kind;
+    g.app[i].ask = !!ask;
+    snprintf(g.app[i].pkg, sizeof g.app[i].pkg, "%s", pkg);
+    return app_store(&g);
+}
+int handsgrant_app_drop(int kind, const char *pkg) {
+    ensure();
+    if (!S.loaded || !pkg) return -1;
+    static HandsGrant g;
+    g = S.g;
+    for (int i = 0; i < g.napps; i++)
+        if (g.app[i].kind == kind && !strcmp(g.app[i].pkg, pkg)) {
+            memmove(&g.app[i], &g.app[i + 1], sizeof g.app[0] * (size_t)(g.napps - i - 1));
+            g.napps--;
+            return app_store(&g);
+        }
+    return -1;
 }
 
 int handsgrant_token_ok(const char *hex) {

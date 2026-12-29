@@ -563,7 +563,7 @@ Where it knows from (`sdk/capturemodel.js`, `sdk/capturestatus.jsx`, `server/tes
 | `lord.media` in native apps (`sdk/media.js` → `markDeviceUse`) | — | per app, with a preview | per app |
 | The broker, for isolated `.lpk` apps (`device` events) | — | per app | per app |
 | The PipeWire guard (`server/src/sec/pwguard.c`, hw event `capture-use`) | a stream linked to a shared screen | a stream linked to a camera | a stream linked to a microphone |
-| A camera opened directly (`server/src/hw/camuse.c`, hw event `camera-use`; since 0.8.9.6.2) | — | a process holding a `/dev/video*` device: a web app's web process, a V4L2 Linux app | — |
+| A camera opened directly (`server/src/hw/camuse.c`, hw event `camera-use`; since 0.8.9.6.2, looked up off the drawing thread since 0.8.10.6) | — | a process holding a `/dev/video*` device: a web app's web process, a V4L2 Linux app | — |
 
 The PipeWire guard follows every link from a capture node (a microphone, a camera, lord-screencast's screen) into a
 capture stream, and names the stream's owner as it does for the restrictions: the PID's cgroup and the launcher's scope,
@@ -588,6 +588,10 @@ sandbox counts too; no privileges, no device opened) and 300 ms after a change, 
 the session user's processes with an fd on a video4linux device (`camera_scan_holders`; never lord-server itself or its
 own helpers, already shown under their app), named by their cgroup as above. The row has no Turn off: nothing in LordOS
 stands between such a program and the device, apart from the firewall's device rules.
+
+Android's apps (in development; docs/ANDROID-CAMERA.md): the camera reaches them through lord-media, so the row "Android apps"
+comes from lord-server's own hw event `android-camera` and is there exactly while the real camera is open for them. It has a
+Turn off. Which Android app it is LordOS doesn't know.
 
 When there is no verified app, the indicator (and only the indicator: never the restrictions, the portals' gates or the
 restore token) still names it from what the kernel says (`sec/appid.h`, "only to show it"; since 2026-11-22):

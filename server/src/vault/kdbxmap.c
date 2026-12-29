@@ -77,7 +77,7 @@ static int idx_walk(Idx *x, XNode *g) {
 }
 static int idx_make(Idx *x, const KdbxDoc *d) {
     memset(x, 0, sizeof *x);
-    if (idx_walk(x, kdbxw_top(d))) { sm_free(x->v); return -1; }
+    if (idx_walk(x, kdbxw_top(d))) { sm_free(x->v); memset(x, 0, sizeof *x); return -1; }
     if (x->n) qsort(x->v, (size_t)x->n, sizeof *x->v, idx_cmp);
     return 0;
 }
@@ -2162,7 +2162,7 @@ static int merge_meta(Mg *g) {
     }
     /* What another program put in the file and theirs hasn't seen. If they had, they took it away */
     if (!(g->base && g->sure)) {
-        for (int i = 0; i < mo->nkids; i++) {
+        for (int i = 0; mo && i < mo->nkids; i++) {
             if (one_of(mo->kids[i]->name, not_these) || !says(mo->kids[i]) || xml_child(mt, mo->kids[i]->name)) continue;
             if (!kdbxw_copy_into(g->t, mt, g->o, mo->kids[i])) return -1;
             g->out->touched = 1;
@@ -2224,6 +2224,7 @@ static int merge_end(Mg *g) {
 }
 
 static int kmap_merge_all(Mg *g) {
+    if (!kdbxw_meta(g->t) && kdbxw_child_set(g->t->root, "Meta", "")) return -1;       /* one that is missing is an empty one */
     if (idx_make(&g->xt, g->t) || idx_make(&g->xo, g->o) || ksnap_take(&g->st, g->t) || ksnap_take(&g->so, g->o)) return -1;
     g->bt = bin_group(g->t, &g->xt);
     g->bo = bin_group(g->o, &g->xo);

@@ -22,6 +22,9 @@
 //   whenAndroidReady()          resolves 'ready', 'stopped' or 'timeout' (androidsysmodel.js launchWait): when an app may
 //                               be launched
 //   stopAndroid() / setAndroidMic(on) / restartAndroid()
+//   androidAdbReady(onStep) / setAndroidAdb(handle)   Debugging (adb) (docs/ANDROID-ADB.md): Debian's adb package installed
+//                               when it is missing and Android started or thawed ('install' | 'start' to onStep), then
+//                               on with the password in a secret field, or off with handle 0. The person's only
 //   syncAndroidNow() / androidSyncs()   lord.android.sync now / when the asks that reached lord-droid-wm were made
 //   setAndroidBeforeStop(fn)    fn() → a promise Android's stop waits for, at most STOP_HOLD_MS (the Store's new entries)
 //   setAndroidMicrog(on)        android-microg on|off: the person's microG choice, saved root-side (M7; microg.js runs
@@ -38,7 +41,7 @@
 //   androidGpuPlan() / setAndroidGpu(choice) / retryAndroidGpu()   the graphics card Android draws on: what the next start
 //                               gives it, the person's choice ('card' | 'cpu'), and a card that failed tried again
 //                               (androidgpumodel.js, docs/ANDROID-GPU.md)
-//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], microgPush, gpu, gpuFailed, gpuTry, gamepads, gamepadSwap }
+//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], microgPush, gpu, gpuFailed, gpuTry, gamepads, gamepadSwap, camera }
 //   carryMicChoice()            hands an older version's saved microphone choice (settings migration 12) to root once
 //                               (android-mic on), at the desktop's start
 //   startAndroidSys()           the lifecycle (windows → freeze → stop) and the menu bar item (androidstatus.jsx)
@@ -48,7 +51,7 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings, saveSettingsNow, takeAndroidMicCarry } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, gamepadSwapList, gamepadSwapped, backgroundList, isAndroidWindowId, sharedNotice, androidNetOf, computerOnline, netNotice, netRow, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer, androidRoom, androidSizeOf, androidRemoveNames, androidEntriesShown, ANDROID_IMAGE_PACKAGE, REMOVE_PKG_TRIES, REMOVE_PKG_WAIT_MS, pkgBusyCode, settingsPushAllowed, SETTINGS_SETTLE_MS } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, gamepadSwapList, gamepadSwapped, backgroundList, isAndroidWindowId, sharedNotice, volumeNotice, androidVolumeOf, volumeMoving, androidNetOf, computerOnline, netNotice, netRow, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer, androidRoom, androidSizeOf, androidRemoveNames, androidEntriesShown, ANDROID_IMAGE_PACKAGE, REMOVE_PKG_TRIES, REMOVE_PKG_WAIT_MS, pkgBusyCode, settingsPushAllowed, SETTINGS_SETTLE_MS } from './androidsysmodel.js';
 import { androidRenderOk, androidGpuChoice, gpuMark, gpuPlan, gpuTryNext, gpuWatch, gpuWatchStart, gpuRefused } from './androidgpumodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
 import { androidEntries } from './androidentries.js';
@@ -59,9 +62,10 @@ import { t } from './i18n.js';
 import { codeError } from './errors.js';
 import { firewall } from './monitor.js';
 import { refuseAgentInput } from './handsdeny.js';
+import { cameraName } from './androidcammodel.js';
 
 export const ANDROID_PACKAGE = 'lordos-bridge-android';
-const EMPTY = { known: false, offered: false, installed: false, images: false, data: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', net: '', ready: false, androidBusy: '', microg: false, microgSupported: false, version: null, render: '', gpu: null, imageId: '', busy: null, error: null };
+const EMPTY = { known: false, offered: false, installed: false, images: false, data: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', volume: '', volumeSupported: false, volumeWanted: false, net: '', ready: false, androidBusy: '', microg: false, microgSupported: false, adb: false, adbSupported: false, version: null, render: '', gpu: null, imageId: '', busy: null, error: null };
 export const androidSys = createStore({ ...EMPTY });
 
 const native = () => (typeof lord !== 'undefined' && lord.android && typeof lord.android.state === 'function' ? lord.android : null);
@@ -89,9 +93,12 @@ export function refreshAndroidSys() {
   const cur = androidSys.get();
   const next = { ...cur, known: read, offered: !!st.installed || storeOffered(), installed: !!st.installed, images: !!st.images, data: st.data === true, running: !!st.running, frozen: !!st.frozen,
     memoryMiB: Number(st.memoryMiB) || 0, tasks: Number(st.tasks) || 0, shared: typeof st.shared === 'string' ? st.shared : '', net: androidNetOf(st.net),
+    volume: st.running ? androidVolumeOf(st.volume) : '', volumeSupported: st.volumeSupported === true, volumeWanted: st.volumeWanted === true,
     // the launcher is up (never frozen before), and what Android itself says it is busy with (lord-droid's busy=)
     ready: st.ready === true, androidBusy: st.busy === 'install' ? 'install' : '',
     microg: st.microg === true, microgSupported: st.microgSupported === true, mic: st.mic === true,
+    // debugging with adb is on now (never saved), and this lord-droid has it
+    adb: st.adb === true, adbSupported: st.adbSupported === true,
     // the card it draws on ('' the processor), the one a start could be given, the installed images' stamp (js_droidsys.c)
     render: androidRenderOk(st.render) ? st.render : '', systemUi: Number(st.systemUi) || 0, refused: Number(st.refused) || 0, gpu: st.gpu && typeof st.gpu === 'object' ? st.gpu : null, imageId: typeof st.imageId === 'string' ? st.imageId : '',
     // the last launched app closed as it opened (lord-droid-wm's launch_failed=, C-1): { pkg, at } (at: unix seconds)
@@ -103,6 +110,9 @@ export function refreshAndroidSys() {
   // ~/Android stopped being shared (lord-droid refused or undid the bind, its sweep failed closed): told once
   const sn = sharedNotice(cur.shared, next.shared);
   if (sn) notify({ app: 'settings', title: t(sn.title || 'android.shared.title'), body: t(sn.key), sticky: !sn.calm });
+  // the folders its apps save in aren't ~/Android's this time (androidsysmodel.js volumeNotice): told once per reason
+  const vn = volumeNotice(cur.volume, next.volume, next.shared);
+  if (vn) notify({ app: 'settings', title: t(vn.title), body: t(vn.key), sticky: true });
   // Android has no network (its network process ended): told once per run, with what to do. The computer and the firewall
   // are asked only then
   const off = next.running && next.net === 'off';
@@ -120,10 +130,12 @@ export function refreshAndroidSys() {
 
 export function androidPrefs(s = settings.get()) {
   const a = (s && s.android) || {};
-  // the microphone choice is root's (android-mic, X28; lord.android.state().mic), never a setting
+  // the microphone choice is root's (android-mic, X28; lord.android.state().mic), never a setting; so is whether apps
+  // save in ~/Android (android-volume; volumeWanted)
   return { idleMinutes: idleMinutesOf(a.idleMinutes), background: backgroundList(a.background), stopOnClose: backgroundList(a.stopOnClose),
     microgPush: a.microgPush === true, gpu: androidGpuChoice(a.gpu), gpuFailed: gpuMark(a.gpuFailed), gpuTry: gpuMark(a.gpuTry),
     gamepadSwap: gamepadSwapList(a.gamepadSwap),
+    camera: cameraName(a.camera),                    // which of the computer's cameras Android gets, '' the first (androidcam.js)
     gamepads: a.gamepads !== false };             // game controllers: on unless the person turned them off
 }
 export function setAndroidPrefs(patch) {
@@ -305,6 +317,8 @@ function gpuBegin(plan, adopted) {
 }
 function gpuTick(g) {
   if (gw !== g || !g.w || g.step === 'back') return;
+  // the person's files are being moved first (volume=moving): Android hasn't begun to start, nothing to judge yet
+  if (volumeMoving(refreshAndroidSys().volume) !== null) { g.w = gpuWatchStart(Date.now(), g.step === 'card' ? g.plan.render : undefined, g.refused); return; }
   const r = gpuWatch(g.w, refreshAndroidSys(), Date.now());
   g.w = r.w;
   if (r.verdict === 'wait') return;
@@ -364,7 +378,7 @@ async function gpuBack(g) {
 // or the shell is answering a call made for one (Hands' open_app and open_path run their launch inside agentTurn)
 let agentTurns = 0;
 export function agentTurn(fn) { agentTurns++; try { return fn(); } finally { agentTurns--; } }
-const agentInput = () => { if (agentTurns > 0) return true; try { return typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && lord.hands.injecting() === true; } catch (e) { return false; } };
+export const agentInput = () => { if (agentTurns > 0) return true; try { return typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && lord.hands.injecting() === true; } catch (e) { return false; } };
 // whether the input being handled now is an AI agent's (a launch's watcher remembers it: a pause met later is woken
 // only for the person's own launch, since waking Android is an administrator action refused to an agent)
 export const androidLaunchByAgent = () => agentInput();
@@ -473,6 +487,31 @@ export function setAndroidMic(on) {
   return admin.run('android-mic', on ? 'on' : 'off').finally(refreshAndroidSys);
 }
 
+// the person's "Save in ~/Android" switch (Settings → Android, handsDeny 'never'): what apps save there is
+// readable by every Android app allowed to see files, so never an AI agent's input. The choice is root's
+// (android-volume saves it and android-start reads it itself), so no setting and no start argument turns it back on. For
+// the next start; no file is moved or deleted by the switch.
+export function setAndroidVolume(on) {
+  if (agentInput()) return Promise.reject(codeError(refuseAgentInput('person-only')));
+  return admin.run('android-volume', on ? 'on' : 'off').finally(refreshAndroidSys);
+}
+
+// Debugging with adb (docs/ANDROID-ADB.md): never an AI agent's, at any Hands level. Everything that can take a while or
+// fail comes before the password is asked for. While it is on Android isn't paused or stopped for being idle (the tick).
+export async function androidAdbReady(onStep = () => {}) {
+  if (agentInput()) throw codeError(refuseAgentInput('person-only'));
+  if (!lord.pkg.info('adb')?.installed) { onStep('install'); await admin.run('pkg-install', 'adb'); }
+  onStep('start');
+  await ensureAndroid();
+  if (await whenAndroidReady() !== 'ready') throw codeError('android.notRunning');
+}
+export function setAndroidAdb(handle) {
+  if (agentInput()) return Promise.reject(codeError(refuseAgentInput('person-only')));
+  let id = 0;
+  try { id = handle ? lord.android.adbOn(handle) : lord.android.adbOff(); } catch (e) { return Promise.reject(e); }
+  return admin.sent(id, 'android-adb').finally(refreshAndroidSys);
+}
+
 // X28 (2026-12-21): a microphone choice an older version saved in settings.android.mic is handed to root once, at the
 // desktop's start: android-mic on. settings.js migration 12 removed it from the settings and remembers it only for this
 // session (takeAndroidMicCarry, taken here once), so nothing in the settings can turn the microphone on later; if the ask
@@ -552,6 +591,8 @@ export async function removeAndroid(all, { wait: pause = wait } = {}) {
       const names = androidRemoveNames((n) => planOf({ remove: n }).ok === true, ANDROID_PACKAGE);
       if (names.length) await removePackages(names, pause);
     }
+    // the next Android starts without the camera, as without the microphone (root's choice, cleared by android-remove)
+    try { lord.perms.set('android', 'camera', 'ask'); } catch (e) { /* no Android, no camera */ }
     life = initial();
     busy(null);
   } catch (e) { busy(null, e); throw e; } finally { refreshAndroidSys(); }
@@ -594,7 +635,7 @@ export function startAndroidSys(registerItem) {
     if (s.running || life.phase !== 'stopped') {
       life = step(life, { type: 'sync', running: s.running, frozen: s.frozen, ready: s.ready, now }).state;
       const p = androidPrefs();
-      apply({ type: 'tick', now, idleMinutes: p.idleMinutes, background: keepsAndroidRunning(p, s.microg), busy: !!s.androidBusy || jobsBusyNow() });
+      apply({ type: 'tick', now, idleMinutes: p.idleMinutes, background: keepsAndroidRunning(p, s.microg) || s.adb, busy: !!s.androidBusy || volumeMoving(s.volume) !== null || jobsBusyNow() });
     }
     follow(s);
     gpuLate(s);

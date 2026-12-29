@@ -12,7 +12,7 @@
 // the one chosen three tiles (takes up, frees if deleted, shared) and what it's made of.
 import { View, Text, ScrollView, ConfirmDialog, Toggle, useAppWindow, wm, fs, admin, useNarrow, t as tr } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
-import { storageRows, storageBar, stateView, systemOf, oldSnapshots, unusedImages } from './model.js';
+import { storageRows, storageBar, stateView, systemOf, oldSnapshots, unusedImages, snapEndKey } from './model.js';
 import { usePal, has, bytes, Btn, Sheet, OsMark } from './ui.jsx';
 import { Sym, Round, Pill } from './kit.jsx';
 import { readMeta } from './meta.js';
@@ -76,7 +76,7 @@ export function Storage() {
       }
       if (busy?.what === 'snaps') {
         // the old snapshots, one lord-vm job each, in order; a refusal stops the rest
-        if (!r.ok) { setBusy(null); load(); setMsg({ ok: false, text: errOf(r.out) }); return; }
+        if (!r.ok) { const how = snapEndKey(r.exit, 'delete'); setBusy(null); load(); setMsg({ ok: false, text: how ? tr(how) : errOf(r.out) }); return; }
         const [next, ...rest] = busy.left;
         if (next) { const job = lord.vm.snapDelete(busy.dir, next); if (job) { setBusy({ ...busy, job, left: rest }); return; } }
         setBusy(null); load();

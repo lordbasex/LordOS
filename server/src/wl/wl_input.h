@@ -53,7 +53,13 @@ void wl_input_wheel120(int v120, int h120);
 struct wl_display  *wl__display(void);
 struct wl_resource *wl__pointer_focus(void);          /* wl_surface under the pointer, or NULL */
 struct wl_list     *wl__pointers(void);
+/* Before the first event of anything that goes to a client: 1 when it may go (what: droid/droidagent.h DROIDAGENT_*). Always
+ * for a client that isn't Android; to Android an AI agent's input may not go while it has the camera or the microphone.
+ * Every sender of input in src/wl calls it (tests/wl_input_gate_test.mjs). */
+int  wl__input(struct wl_client *c, int what);
 struct wl_resource *wl__surface_at(float x, float y, float *lx, float *ly);
+int                 wl__surf_id(struct wl_resource *surface);   /* the surface's id, 0 none */
+void                wl__touch_click(int surf, uint32_t serial);  /* a finger let go of that surface (droidlink.h) */
 float               wl__client_scale(struct wl_client *c);   /* Xwayland's X pixels per logical one, 1 for others */
 void                wl__note_real_input(struct wl_client *c, uint32_t serial);   /* a real press (touch down): for the clipboard rule */
 

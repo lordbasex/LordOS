@@ -27,6 +27,7 @@
 #include <string.h>
 #include <time.h>
 
+extern long sm_test_fail;          /* import_smem_shim.c: the allocation that fails */
 #define T0 1798000000
 static const uint8_t COMP[32] = { 9 };
 static int fails, total, loud;
@@ -349,6 +350,78 @@ static void cases(void) {
     end(&w);
 }
 
+/* ---- what a program may leave out ---- */
+
+static void leave_out(XNode *n, const char *what, int groups) {      /* groups: only from groups */
+    for (int i = n->nkids - 1; i >= 0; i--) {
+        XNode *k = n->kids[i];
+        if (!strcmp(k->name, what) && (!groups || !strcmp(n->name, "Group"))) kdbxw_drop(k); else leave_out(k, what, groups);
+    }
+}
+/* Nothing but the root group is needed for a file to open. So with each of the others missing in ours, in theirs or in both, in the tree
+ * or in a file that is read: the two are merged, what each side typed is there, and it goes on working. */
+static void left_out(void) {
+    static const char *const what[] = { "Meta", "CustomData", "History", "Times", "DeletedObjects", "Binaries", "Binary", "CustomIcons", "AutoType", "Tags", "IconID", "Name", "UUID",
+        "RecycleBinUUID", "HistoryMaxItems", "LastModificationTime", "LocationChanged", "Value" };
+    for (size_t i = 0; i < sizeof what / sizeof *what; i++) for (int side = 1; side < 4; side++) for (int how = 0; how < 8; how++) {
+        Two w;
+        KdbxDoc d;
+        KSnap s;
+        int file = how & 1, known = how & 2, bin = how & 4, groups = !strcmp(what[i], "UUID"), empty = !strcmp(what[i], "Value");
+        start(&w);
+        for (int k = 0; k < 2; k++) {
+            KdbxDoc *x = k ? &w.t : &w.o;
+            lord_new(x, 5 + k, "cards", k ? "theirs too" : "ours too", T0 + 3);
+            lord(x, 3, ED_ATT, k ? "their file" : "our file", T0 + 4);
+            if (bin) lord(x, 3, ED_TRASH, "", T0 + 5);
+            other(x, 1 + k, "AutoType", "x", T0 + 6);
+            lord(x, 1 + k, ED_PASSWORD, k ? "theirs" : "ours", T0 + 7);
+            if (bin && k) lord(x, 3, ED_DELETE, "", T0 + 8);
+            if (side & (1 << k)) leave_out(x->root, what[i], groups);
+            if (file) { copy_doc(x, &d); kdbxw_free(x); *x = d; }
+        }
+        int fine = !merge(&w, known ? &w.b : NULL) && (empty || (holds(&w.t, 1, "ours") && holds(&w.t, 2, "theirs") && holds(&w.t, 5, "ours too") && holds(&w.t, 6, "theirs too")));
+        if (!fine) printf("  without %s: side %d, how %d\n", what[i], side, how);
+        ok(fine, "merged, with what each side typed");
+        copy_doc(&w.t, &d);                                  /* it is saved, opened again, changed, and merged with the one of before */
+        lord(&d, 2, ED_PASSWORD, "later", T0 + 20);
+        if (empty && !kdbxw_str(entry(&d, 2), "Password", NULL)[0]) kdbxw_str_set(entry(&d, 2), "Password", "later", 1);      /* it has no such field any more */
+        if (!eq(val(&d, 2), "later")) printf("  later, without %s: side %d, how %d\n", what[i], side, how);
+        ok(eq(val(&d, 2), "later") && kdbxw_meta(&d) && !kmap_rev_new(&d) && !ksnap_take(&s, &d) && s.rev[0], "it is changed and marked");
+        kmerge_free(&w.r);
+        ok(!kmap_merge(&d, &w.t, &s, NULL, 0, T0 + 9500, &w.r) && holds(&d, 2, "later"), "and merged again");
+        ksnap_free(&s);
+        kdbxw_free(&d);
+        end(&w);
+    }
+}
+
+/* no memory, at each step. Enough items for the lists to have to grow */
+static void no_memory(void) {
+    Two w;
+    KdbxDoc t;
+    int i, step = 1;
+    start(&w);
+    for (int n = 10; n < 90; n++) { uint8_t u[16]; uuid_n(n, u); kdbxw_str_set(kdbxw_entry_add(kdbxw_top(&w.o), u, T0), "Password", "v", 1); }
+    lord(&w.o, 1, ED_PASSWORD, "ours", T0 + 5);
+    lord(&w.t, 1, ED_PASSWORD, "theirs", T0 + 6);
+    copy_doc(&w.o, &t);
+    kdbxw_free(&w.t);
+    w.t = t;
+    for (i = 1; ; i += step) {
+        copy_doc(&w.t, &t);
+        sm_test_fail = i;
+        int r = kmap_merge(&t, &w.o, i & 1 ? &w.b : NULL, NULL, 0, T0 + 9000, &w.r), ran = sm_test_fail > 0;
+        sm_test_fail = 0;
+        kdbxw_free(&t);
+        if (ran) { ok(!r, "with all it needs"); kmerge_free(&w.r); break; }
+        if (!r || w.r.v) { ok(0, "no memory, and it says it went well"); break; }
+        if (i > 200) step = 37;                              /* what comes first, one by one */
+    }
+    ok(i > 100, "many steps");
+    end(&w);
+}
+
 /* ---- stories ---- */
 
 static unsigned long long sd;
@@ -637,7 +710,7 @@ int main(int argc, char **argv) {
     int n = argc > 1 ? atoi(argv[1]) : 1500, first = argc > 2 ? atoi(argv[2]) : 1, bad = 0;
     setvbuf(stdout, NULL, _IOLBF, 0);
     loud = n == 1;
-    if (!loud) cases();
+    if (!loud) { cases(); left_out(); no_memory(); }
     printf("kdbxmerge-test: the cases, %d/%d\n", total - fails, total);
     for (int i = 0; i < n; i++) bad += !story(first + i);
     ok(again * 500 <= n || n < 500, "few are in the Trash again");

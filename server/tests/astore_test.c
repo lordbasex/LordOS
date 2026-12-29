@@ -154,7 +154,7 @@ static void pure(void) {
     }
     /* lord.admin.request (js_sys.c) never sends the Store's actions nor user-verify for JavaScript */
     CHECK(admin_js_refused("android-app-install") && admin_js_refused("android-app-remove") && admin_js_refused("user-verify") &&
-          !admin_js_refused("android-start") && !admin_js_refused("android-app-install2") && !admin_js_refused("android-app") &&
+          admin_js_refused("android-adb") && !admin_js_refused("android-adb2") && !admin_js_refused("android-start") && !admin_js_refused("android-app-install2") && !admin_js_refused("android-app") &&
           !admin_js_refused(""), "lord.admin.request refuses android-app-install, android-app-remove and user-verify");
     CHECK(as_pkg_ok("org.example.hello") && !as_pkg_ok("hello") && !as_pkg_ok("a..b") && !as_pkg_ok("../x.y") && !as_pkg_ok(""), "packages");
     char p[300];

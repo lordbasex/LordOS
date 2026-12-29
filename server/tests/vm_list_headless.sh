@@ -2,8 +2,8 @@
 # vm_list_headless.sh — lord.vm.list() and lord-server's events for the shell over a throwaway library in a headless
 # lord-server (docs/VIRTUALIZATION.md, "The list's cache" and "The shell and the machines"): N machine folders under a
 # temporary HOME (UEFI ones on this computer's OVMF code, two pairs whose ids start with letters that once shared a
-# firmware cache slot, and BIOS ones), nothing running. tests/vm_list_scene.js times a cold list and 200 cached ones (each
-# under 1 ms); then this script renames one machine and adds another (the next list must show both, after
+# firmware cache slot, and BIOS ones), nothing running. tests/vm_list_scene.js times a cold list and 200 cached ones (their
+# median under 1 ms, or no more than parsing the same text on a slow computer); then this script renames one machine and adds another (the next list must show both, after
 # __lordVm('library')), runs a stand-in "lord-vm" (a copy of sleep) and writes a run.json naming it (__lordVm('state')
 # must say that machine is active), and kills it (another state event, none active: lord-server's pidfd saw it). No
 # "stall: … call vm.list" line may reach the log, except one for the cold first read (its own margin). Exit 77 when

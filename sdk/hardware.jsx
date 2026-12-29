@@ -66,6 +66,7 @@ import { mkdir as fsMkdir, stat as fsStat } from './fs.js';
 import { linuxCapture, studioUse, cameraUse } from './privacy.js';
 import { studioUseOf } from './studiomodel.js';
 import { cameraUseOf } from './capturemodel.js';
+import { androidCameraEvent, androidMicAgent } from './androidcam.js';
 import { camerasChanged } from './cameras.js';
 import { displayCanTurnOff, confirmWith, confirmWithout } from './displaylayout.js';
 import { startFlatpakLent, flatpakLentEvent } from './flatpaklent.js';
@@ -975,6 +976,8 @@ globalThis.__lordHw = (kind, data) => {
     case 'capture-use': linuxCapture.set(captureUseList(data)); break;
     case 'studio-use': studioUse.set(studioUseOf(data)); break;          // LordOS Studio's camera device (capturestatus.jsx)
     case 'camera-use': cameraUse.set(cameraUseOf(data)); break;          // a camera opened directly: a web app (capturestatus.jsx)
+    case 'android-camera': androidCameraEvent(data); break;              // the camera for Android apps (androidcam.js)
+    case 'android-mic-agent': androidMicAgent(); break;                   // a recording an AI agent set off is muted
     case 'webapps-ask': case 'webapps-ask-gone': webAskEvent(kind, data); break;
     case 'webapps-badge': webBadgeEvent(data); break;
     case 'webapps-menu': case 'webapps-menu-gone': webMenuEvent(kind, data); break;

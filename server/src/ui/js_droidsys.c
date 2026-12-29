@@ -15,6 +15,10 @@
  *                 while Android runs), or "" (stopped, or not told)
  *     launchFailed  { pkg, at } when lord-droid-wm saw the last launched app close as it opened (its state file's
  *                 launch_failed=<package> <unix seconds>, droida_launchfail_parse), else null; only while running
+ *     volume      whether the folders Android apps save in are the ones of ~/Android (droida_volume): "on", "moving <percent>",
+ *                 "off <why>", or "" (stopped, an older lord-droid); volumeSupported: the installed lord-droid can do it
+ *     volumeWanted  the person's choice, on unless root keeps their "off" (/var/lib/lordos/android/.<uid>.volume-off,
+ *                 written only by the admin helper's android-volume; read here, never written)
  *     net         whether Android has its network: "on", "starting", "off" (its network process ended: none until the
  *                 next start), or "" (stopped, or an older lord-droid)
  *     microgSupported  the installed lord-droid can run microG's switch (its "lord-droid-caps:" line)
@@ -26,6 +30,8 @@
  *                 by the admin helper's android-microg, M7; read here, never written)
  *     mic         the person's saved microphone choice is on (root's /var/lib/lordos/android/.<uid>.mic, written
  *                 only by the admin helper's android-mic, X28, 2026-12-21; read here, never written)
+ *     adb         debugging with adb is on (lord-droid's state file adb=on, docs/ANDROID-ADB.md); adbSupported: the
+ *                 installed lord-droid has it (its capability word "adb")
  *     render      the render node the running Android draws on ("renderD129", lord-droid's state file render=), "" when it
  *                 draws with the processor or is stopped
  *     systemUi    the process id of Android's System UI while it draws on a card (0 otherwise, or none): one that keeps
@@ -37,6 +43,11 @@
  *     imageId     the installed images' stamp (sizes and dates of system.img and vendor.img), "" without images: what a
  *                 card that didn't work is remembered with (sdk/androidgpumodel.js)
  *
+ *   lord.android.adbOn(handle) → the admin request's id, or 0   android-adb "on" with the password in a secret field
+ *                 (docs/TEXT-INPUT-SECRET.md), which is read here and closed whatever the answer; lord.android.adbOff() the
+ *                 same without one. Both throw hands.refused for an AI agent's input; lord.admin.request refuses the
+ *                 action (adminjs.h). The answer comes as any admin action's: admin.sent(id, 'android-adb')
+ *
  * Starting, stopping, freezing and the removal are the admin helper's closed android-* actions
  * (droid/droid_admin.h), asked through lord.admin.request like every other one; the images are the lordos-android-image
  * package's files, installed by the package engine (docs/ANDROID-IMAGE-PACKAGE.md). The object is shared with the other
@@ -47,8 +58,14 @@
 #include "js_droidsys.h"
 #include "../droid/droid_admin.h"
 #include "../droid/droid_gpu.h"
+#include "../fsops.h"
+#include "../admin.h"
 #include "../gpu/gpu.h"
 #include "../wl/wl.h"
+#include "../hands/hands.h"
+#include "../secret/secfield.h"
+#include "js.h"
+#include "js_err.h"
 
 #include <fcntl.h>
 #include <stdio.h>
@@ -93,7 +110,44 @@ static int microg_supported(void) {
     return known;
 }
 
+/* the installed lord-droid can make the folders Android apps save in the ones of ~/Android (its caps word), read again only
+ * when the program changes */
+static int volume_supported(void) {
+    static struct stat seen;
+    static int known;
+    struct stat st;
+    if (lstat(DROIDA_PROG, &st)) return 0;
+    if (st.st_ino != seen.st_ino || st.st_dev != seen.st_dev || st.st_size != seen.st_size || st.st_mtim.tv_sec != seen.st_mtim.tv_sec ||
+        st.st_mtim.tv_nsec != seen.st_mtim.tv_nsec) {
+        known = droida_prog_cap(DROIDA_PROG, DROIDA_VOLUME_WORD);
+        seen = st;
+    }
+    return known;
+}
+
+/* fsops_set_pinned: a folder Android apps are saving in now, or that is being filled before Android starts, is not renamed,
+ * moved or deleted: Android's bind would follow it into the Trash, and what is saved next with it */
+static int volume_pinned(const char *real) {
+    char v[24];
+    const char *h = getenv("HOME");
+    return droida_volume_path(h, real) && droida_running(getuid(), NULL) &&
+           droida_volume_held(droida_volume(getuid(), v), volume_supported() && droida_volume_wanted(getuid()));
+}
+
 static int regular(const char *p) { struct stat st; return !stat(p, &st) && S_ISREG(st.st_mode) && st.st_size > 0; }
+
+/* whether the installed lord-droid has adb-on/adb-off, kept until the program changes */
+static int adb_supported(void) {
+    static struct stat seen;
+    static int known = -1;
+    struct stat st;
+    if (lstat(DROIDA_PROG, &st) || !S_ISREG(st.st_mode)) return 0;
+    if (known >= 0 && st.st_ino == seen.st_ino && st.st_dev == seen.st_dev && st.st_size == seen.st_size &&
+        st.st_mtim.tv_sec == seen.st_mtim.tv_sec && st.st_mtim.tv_nsec == seen.st_mtim.tv_nsec) return known;
+    known = droida_prog_cap(DROIDA_PROG, DROIDA_ADB_WORD);
+    seen = st;
+    return known;
+}
 
 static JSValue gpu_offer(JSContext *c) {
     GpuInfo gi;
@@ -161,6 +215,13 @@ static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     char net[16] = "";
     if (running) droida_net(uid, net);
     JS_SetPropertyStr(c, o, "net", JS_NewString(c, net));
+    JS_SetPropertyStr(c, o, "adb", JS_NewBool(c, running && droida_adb(uid)));
+    JS_SetPropertyStr(c, o, "adbSupported", JS_NewBool(c, adb_supported()));
+    char volume[24] = "";
+    if (running) droida_volume(uid, volume);
+    JS_SetPropertyStr(c, o, "volume", JS_NewString(c, volume));
+    JS_SetPropertyStr(c, o, "volumeWanted", JS_NewBool(c, droida_volume_wanted(uid)));
+    JS_SetPropertyStr(c, o, "volumeSupported", JS_NewBool(c, volume_supported()));
     char render[16] = "", id[128] = "";
     if (running) droida_render(uid, render);
     JS_SetPropertyStr(c, o, "render", JS_NewString(c, render));
@@ -181,11 +242,42 @@ static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     return o;
 }
 
+static void adb_send(const char *text, size_t bytes, void *ctx) {
+    char msg[3 + 256];
+    *(int *)ctx = 0;
+    if (!bytes || bytes > 256) return;
+    memcpy(msg, "on\n", 3);
+    memcpy(msg + 3, text, bytes);
+    *(int *)ctx = admin_send("android-adb", msg, 3 + bytes);
+    explicit_bzero(msg, sizeof msg);
+}
+static JSValue f_adb_on(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t h = 0;
+    if (argc > 0) JS_ToInt32(c, &h, argv[0]);
+    if (hands_delivering() || hands_agent_owns_input()) {
+        if (h > 0) secfield_close(h);
+        return js_throw_code(c, "hands.refused", NULL);
+    }
+    int id = 0;
+    if (h > 0) secfield_take(h, adb_send, &id);         /* the field is wiped and closed when this returns */
+    return JS_NewInt32(c, id > 0 ? id : 0);
+}
+static JSValue f_adb_off(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
+    int id = admin_send("android-adb", "off", 3);
+    return JS_NewInt32(c, id > 0 ? id : 0);
+}
+
 static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("state", 0, f_state),
+    JS_CFUNC_DEF("adbOn", 1, f_adb_on),
+    JS_CFUNC_DEF("adbOff", 0, f_adb_off),
 };
 
 void js_droidsys_register(JSContext *c, JSValue lord) {
+    fsops_set_pinned(volume_pinned);
     JSValue o = JS_GetPropertyStr(c, lord, "android");
     if (!JS_IsObject(o)) {
         JS_FreeValue(c, o);

@@ -10,13 +10,14 @@
 #include <stdint.h>
 
 enum { SAFE_EMPTY, SAFE_LIVE, SAFE_DEAD };      /* no table yet; the cipher's; only `error`: its key is gone, a program still has a file */
-typedef struct { SafeId id; int gen, state, opened; unsigned minor; uint64_t sectors; char name[96]; } SafeMap;
+typedef struct { SafeId id; int gen, state, opened, ro; unsigned major, minor; uint64_t sectors; char name[96]; } SafeMap;
 #define SAFE_MAPS_MAX (SAFE_OPEN_MAX * (SAFE_GEN_MAX + 1) * 2)
 
 /* What closing asks of the system, one call each (tests/safe_admin_test.c puts a pretend kernel behind it). 0 or -errno */
 typedef struct {
     int (*lock)(unsigned uid);                                          /* one safe-open or safe-close of that person sets up at a time: fd */
     int (*list)(unsigned uid, SafeMap *m, int max);                     /* that user's mappings: how many, or -errno */
+    void (*sweep_in)(unsigned uid);                                     /* that user's inner mappings nobody holds go (safe_grow.c) */
     int (*dm_status)(const char *name);                                 /* 0 there, -ENXIO not */
     int (*dm_remove)(const char *name, int deferred);
     int (*dm_load_error)(const char *name, uint64_t sectors);           /* the `error` target alone: no key, no data */
@@ -34,6 +35,8 @@ typedef struct {
     void (*let_go)(int hold, const char *name, int gone);
     void (*close)(int fd);
     void (*nap)(int ms);
+    int (*disk_gone)(const SafeId *id);                                 /* 1 the disk its file is on isn't there any more, seen by root itself */
+    int (*no_limit)(unsigned maj, unsigned min);                        /* what waits to be written to that mapping has no limit of its own any more */
 } SafeEndSys;
 extern const SafeEndSys *safe_end_sys;
 
@@ -61,7 +64,7 @@ int  safe_live(unsigned uid, const SafeId *id, SafeMap *m);
 
 /* shared with safe_admin.c: one device-mapper ioctl; buf begins with struct dm_ioctl */
 int  safe_dm_call(unsigned long req, const char *name, const char *uuid, uint32_t flags, void *buf, size_t n);
-int  safe_dm_load(const char *name, uint64_t sectors, const char *type, const char *params, int secret);
+int  safe_dm_load(const char *name, uint64_t sectors, const char *type, const char *params, uint32_t flags);
 int  safe_in_safe(unsigned maj, unsigned min);
 int  safe_sysline(const char *path, char *out, size_t n);
 int  safe_mono_ms(void);

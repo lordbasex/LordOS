@@ -11,7 +11,7 @@ import { kindOf } from '../../sdk/filekinds.js';
 import { extractEntry } from '../../apps/files/archive.js';
 import * as S from '../../sdk/safe.js';
 import { notifications, dismissNotification } from '../../sdk/notify.js';
-import { SafeSheets, SafePrompt } from '../../sdk/safesheets.jsx';
+import { SafeSheets, SafePrompt, safeMenu } from '../../sdk/safesheets.jsx';
 import { createSafeStandin } from './safes_scene/standin.js';
 import { SafesView } from '../../apps/passwords/Safes.jsx';
 import Files from '../../apps/files/index.jsx';
@@ -72,8 +72,8 @@ const { safe, control } = createSafeStandin({ say: (id, what, json) => globalThi
   files: { exists: (p) => files.has(p), isSafe: (p) => files.has(p), write: (p) => { files.add(p); written.push(p); }, folder: () => {} } });
 control.set({ speed: 0, touchMs: null });
 const asked = [];
-lord.safe = Object.fromEntries(Object.keys(safe).map((k) => [k, (...a) => { asked.push([k, ...a]); return safe[k](...a); }]));
-check('the stand-in has every native of the contract and no other', JSON.stringify(Object.keys(safe).sort()) === JSON.stringify(Object.keys(S.CALLS).sort()));
+lord.safe = Object.fromEntries(Object.keys(safe).map((k) => [k, typeof safe[k] !== 'function' ? safe[k] : (...a) => { asked.push([k, ...a]); return safe[k](...a); }]));
+check('the stand-in has every native of the contract and no other', JSON.stringify(Object.keys(safe).filter((k) => k !== 'grows').sort()) === JSON.stringify(Object.keys(S.CALLS).sort()));
 check('now there are safes', S.safesAvailable());
 { const one = lord.safe.setClosing; delete lord.safe.setClosing; check('one native missing: no safes at all', !S.safesAvailable()); lord.safe.setClosing = one; }
 control.add(DOC, { length: 12, key: 'YubiKey 5C NFC' });
@@ -175,9 +175,122 @@ check('it closed by itself: the window leaves the folder that is gone', !shown()
   slow = false; host = { total: 900 * GB, free: 400 * GB }; sizes = { size: 4 * GB, disk: 4 * GB };
   await S.safes.close(DOC); await flush(); await S.measureSafe(DOC); await flush(); await flush();
   check('closed on a disk that takes its whole size: no bar is made up', S.safeSpaces.get()[DOC]?.part === null && !has(/safes\.space\.percent/), JSON.stringify([S.safeSpaces.get()[DOC], shown().slice(-12)]));
+  // one that grows: its maximum is read from its header when somebody looks at it, once for that file
+  sizes = { size: 3 * GB, disk: 2 * GB };
+  asked.length = 0;
+  control.add(DOC, { length: 12, key: 'YubiKey 5C NFC', size: 100 * GB, used: 2 * GB });
+  await S.measureSafe(DOC); await flush();
+  check('not asked for a list nobody looks at', !asked.some((a) => a[0] === 'info') && S.safeSpaces.get()[DOC].max === 3 * GB);
+  await S.measureSafe(DOC, true); await flush(); await S.measureSafe(DOC, true); await flush();
+  const grown = S.safeSpaces.get()[DOC];
+  check('its maximum, from its header, asked once', grown.used === 2 * GB && grown.max === 100 * GB && asked.filter((a) => a[0] === 'info').length === 1, JSON.stringify([grown, asked]));
+  agent = true; sizes = { size: 4 * GB, disk: 2 * GB }; refused.length = 0;
+  await S.measureSafe(DOC, true); await flush();
+  check('while an agent is at work nothing is said to it', refused.length === 0);
+  agent = false;
   check('nothing of it is in the settings', !JSON.stringify(settings.get().safes).includes('used'));
   lord.fs = disk0;
   S.safesState.set({}); mount(h('view', { style: {} })); await flush();
+}
+
+// ---- 4c. made smaller: a new one beside it, and the old one as it was ----
+{
+  const row = { kind: 'smaller', path: DOC };
+  let made = '';
+  const Sheet = () => { const [ask, onAsk] = React.useState(row); return h(SafeSheets, { ask, onAsk, onMade: (p) => { made = p; }, onOpened: () => {}, onClosed: () => {} }); };
+  check('the menu has it only for one that is closed', safeMenu(DOC, false, {}).some((m) => m.label === 'safes.menu.smaller' && m.handsDeny === 'never') && !safeMenu(DOC, true, {}).some((m) => m.label === 'safes.menu.smaller'));
+  control.set({ shrinkMs: 0 });
+  mount(h('view', { style: {} })); await flush(); mount(h(Sheet)); await flush(); await flush();
+  check('it says what it does, and how it is now', shown().some((x) => String(x).startsWith('safes.smaller.how')) && shown().some((x) => String(x).startsWith('safes.smaller.now')), JSON.stringify(shown()));
+  await type(12); asked.length = 0;
+  await click('safes.smaller.go');
+  for (let i = 0; i < 60 && !made; i++) await flush();
+  await flush();
+  const call = asked.find((a) => a[0] === 'shrink');
+  check('asked with the new name and a handle', call && call[1] === DOC && JSON.parse(call[2]).to === `${HOME}/safes.smaller.name.safe` && Number.isInteger(call[3].password), JSON.stringify(call));
+  check('it is made, and says that the old one stays', made.endsWith('.safe') && shown().some((x) => String(x).startsWith('safes.smaller.done')) && shown().some((x) => String(x).startsWith('safes.smaller.keep')), JSON.stringify(shown().slice(-8)));
+  check('and is known, closed', S.knownSafes().includes(made) && !S.safesState.get()[made]);
+  agent = true; check('an agent can\'t ask for it', await code(S.safes.shrink(DOC, { way: 'password', to: `${HOME}/x.safe` }, {})) === 'refused'); agent = false;
+  check('nor with a password as a text', await code(S.safes.shrink(DOC, { way: 'password', to: `${HOME}/x.safe` }, { password: 'secreto 123' })) === 'TypeError');
+  // closed with a lot of free space in its file: said once for that safe, and its button opens the sheet
+  const GB = 1024 ** 3, before = lord.fs, off = notifications.subscribe(() => {});
+  const told = () => notifications.get().filter((n) => n.title.startsWith('safes.smaller.offer'));
+  lord.fs = new Proxy(before, { get: (o, k) => (k === 'statAsync' ? (p) => { const req = 7e8 + Math.floor(Math.random() * 1e6); setImmediate(() => globalThis.__lordFsReply(req, { stat: { ...o.stat(p), size: 9 * GB, disk: 4 * GB } })); return req; } : o[k]) });
+  const cycle = async (spare) => { control.set({ spare }); await S.safes.open(DOC, { way: 'password' }, { password: field(12) }); await S.safes.close(DOC); await flush(); await flush(); };
+  await cycle(0.4 * GB); check('a little: nothing is said', !told().length);
+  await cycle(5 * GB); check('a lot: said', told().length === 1, JSON.stringify(notifications.get().map((n) => n.title)));
+  agent = true; told()[0].actions[0].run(); check('its button isn\'t for an agent', S.safeAsked.get() === null); agent = false;
+  told()[0].actions[0].run(); check('its button opens the sheet, and nothing is done yet', S.safeAsked.get()?.kind === 'smaller' && S.safeAsked.get().path === DOC); S.safeAsked.set(null);
+  await cycle(5 * GB); check('once, whatever they did', told().length === 1);
+  control.set({ spare: 0 }); lord.fs = before; if (typeof off === 'function') off();
+  settings.set({ safes: { known: [DOC] } }); files.delete(made);
+  mount(h('view', { style: {} })); await flush();
+}
+
+// ---- 4d. a damaged one: its files copied out, and what stays is said until the person says what to do with it ----
+{
+  let ask = { kind: 'open', path: DOC }, set = null;
+  const Sheet = () => { const [a, onAsk] = React.useState(ask); set = onAsk; ask = a; return h(SafeSheets, { ask: a, onAsk, onMade: () => {}, onOpened: () => {}, onClosed: () => {} }); };
+  const has = (k) => shown().some((x) => String(x).startsWith(k));
+  const settle = async (k) => { for (let i = 0; i < 80 && !has(k); i++) await flush(); await flush(); };
+  const last = (name) => asked.filter((a) => a[0] === name).pop();
+  control.set({ damaged: [DOC], shrinkMs: 0 });
+  mount(h('view', { style: {} })); await flush(); mount(h(Sheet)); await flush(); await flush();
+  check('before trying, no word of a rescue', !has('safes.rescue.ask'));
+  await type(12); await click('files.menu.open'); await settle('safes.rescue.ask');
+  check('a check that gave it up: it offers its files', has('safes.err.check') && has('safes.rescue.ask'), JSON.stringify(shown()));
+  await click('safes.rescue.ask'); await flush(); await flush();
+  check('the sheet says that they won\'t be encrypted there', ask.kind === 'rescue' && has('safes.rescue.why'), JSON.stringify(shown()));
+  asked.length = 0; await type(12); await click('safes.rescue.go'); await settle('safes.rescue.done');
+  check('asked with a new folder and a handle, and nothing said yes to', last('rescue') && JSON.parse(last('rescue')[2]).to.startsWith(HOME) && JSON.parse(last('rescue')[2]).cloud === false && JSON.parse(last('rescue')[2]).unknown === false && Number.isInteger(last('rescue')[3].password), JSON.stringify(last('rescue')));
+  check('how many came out, how many not, that some may be damaged, and that they aren\'t encrypted', ['safes.rescue.files', 'safes.rescue.unread', 'safes.rescue.doubt', 'safes.rescue.plain', 'safes.rescue.delete'].every(has) && shown().some((x) => String(x).includes('1221') || String(x).includes('1,221')), JSON.stringify(shown()));
+  check('it isn\'t open', !S.safesState.get()[DOC] || S.safesState.get()[DOC].state === 'error');
+  asked.length = 0; await click('safes.rescue.delete'); await flush(); await flush(); await flush();
+  check('deleted when they ask for it', !!last('dropRescued') && !lord.safe.rescued().length && ask === null, JSON.stringify(asked));
+  // lord-server says where it can't go, whatever this side thought
+  for (const [o, code_] of [[{ remote: true }, 'cloud'], [{ shares: 'unknown' }, 'unknown']]) {
+    control.set({ remote: false, shares: [], ...o }); set({ kind: 'rescue', path: DOC }); await flush(); await flush(); await flush();
+    await type(12); await click('safes.rescue.go'); await settle(`safes.rescue.${code_}`);
+    check(`${code_}: it asks`, has(`safes.rescue.${code_}`) && !has('safes.rescue.done'), JSON.stringify(shown()));
+    await type(12); asked.length = 0; await click('safes.rescue.go'); await flush();
+    check(`${code_}: and nothing goes there without a yes`, !last('rescue'));
+    await click(`safes.rescue.${code_}`); await click('safes.rescue.go'); await settle('safes.rescue.done');
+    check(`${code_}: with it, it does`, last('rescue') && JSON.parse(last('rescue')[2])[code_] === true && has('safes.rescue.done'), JSON.stringify(last('rescue')));
+    await click('files.close'); await flush();
+    check(`${code_}: closed, they are the person's`, !!last('keepRescued') && !lord.safe.rescued().length);
+  }
+  control.set({ shares: [HOME], remote: false }); set({ kind: 'rescue', path: DOC }); await flush(); await flush(); await type(12); await click('safes.rescue.go'); await settle('safes.err.shared');
+  check('a shared folder: no, and no box to say yes', has('safes.err.shared') && !has('safes.rescue.unknown') && !has('safes.rescue.done'), JSON.stringify(shown()));
+  // it stopped before the end: kept, and said
+  control.set({ shares: [], rescue: { how: 'space', files: 7 } }); set(null); await flush(); set({ kind: 'rescue', path: DOC }); await flush(); await flush(); await type(12); await click('safes.rescue.go'); await settle('safes.rescue.done');
+  check('the disk filled up: said, with what there is', has('safes.rescue.space'), JSON.stringify(shown()));
+  // Cancel takes what had come out with it; the window closing, whoever closes it, keeps it and says where it is
+  const until = async (f) => { for (let i = 0; i < 200 && !f(); i++) await flush(); };
+  const start = async () => { set(null); await flush(); for (const x of lord.safe.rescued()) S.safes.keepRescued(x.path); control.set({ speed: 0, rescue: null }); set({ kind: 'rescue', path: DOC }); await flush(); await flush(); await type(12); asked.length = 0; control.set({ speed: 1, shrinkMs: 3000 }); await click('safes.rescue.go'); await until(() => shown().some((x) => String(x).startsWith('safes.rescue.checking'))); await new Promise((r) => setTimeout(r, 500)); };
+  const news = () => notifications.get().filter((n) => n.title.startsWith('safes.rescue.found')).length;
+  await start(); await click('files.cancel'); await flush(); await flush();
+  check('Cancel: asked to delete it, and nothing is left', !!last('cancelRescue') && !lord.safe.rescued().length, JSON.stringify(asked.map((a) => a[0])));
+  let before_ = news();
+  await start(); set(null); await until(() => news() > before_);
+  check('the window closes: only stopped, what came out stays, and it is said', !!last('cancel') && !last('cancelRescue') && lord.safe.rescued().length === 1 && news() === before_ + 1, JSON.stringify([asked.map((a) => a[0]), news()]));
+  before_ = news();
+  await start(); agent = true; await click('files.cancel'); await flush(); await flush(); agent = false;
+  check('an agent that gets to press it can only stop it', !last('cancelRescue') && lord.safe.rescued().length === 1, JSON.stringify(asked.map((a) => a[0])));
+  control.set({ speed: 0, shrinkMs: 0, rescue: { how: 'space', files: 7 } }); for (const x of lord.safe.rescued()) S.safes.keepRescued(x.path);
+  for (const n of notifications.get().filter((x) => x.title.startsWith('safes.rescue.found'))) dismissNotification(n.id);
+  set(null); await flush(); set({ kind: 'rescue', path: DOC }); await flush(); await flush(); await type(12); await click('safes.rescue.go'); await settle('safes.rescue.done');
+  // the session ends with that on the screen: told at the next one
+  set(null); await flush();
+  const told = () => notifications.get().filter((n) => n.title.startsWith('safes.rescue.found'));
+  S.tellRescued(); await flush();
+  check('the next session tells it, and it stays', told().length === 1 && told()[0].sticky && told()[0].actions.length === 2, JSON.stringify(notifications.get().map((n) => n.title)));
+  agent = true; told()[0].actions.forEach((a) => a.run()); await flush(); check('its buttons aren\'t for an agent', lord.safe.rescued().length === 1); agent = false;
+  told()[0].actions.find((a) => a.id === 'delete').run(); await flush(); await flush(); await flush();
+  check('deleted from there', !lord.safe.rescued().length);
+  agent = true;
+  check('nor can one ask for a rescue, or delete', await code(S.safes.rescue(DOC, { way: 'password', to: `${HOME}/x` }, {})) === 'refused' && await code(S.safes.dropRescued(`${HOME}/x`)) === 'refused');
+  agent = false; control.set({ damaged: [], rescue: null }); S.safes.settle(DOC);
+  mount(h('view', { style: {} })); await flush();
 }
 
 // ---- 5. a new safe, without this computer's keyboard and with it ----
@@ -444,8 +557,40 @@ room('waiting');
 check('waiting: it takes its place, and stays', JSON.stringify(notices()) === '[["safes.room.wait.title",true]]', JSON.stringify(notices()));
 room('goes');
 check('and it goes on', JSON.stringify(notices()) === '[["safes.room.goes.title",false]]', JSON.stringify(notices()));
+room('broken');
+check('its disk has errors: said, and it stays', JSON.stringify(notices()) === '[["safes.room.broken.title",true]]', JSON.stringify(notices()));
+room('nolimit');
+check('a kernel that can\'t hold back who writes: said as it opens', JSON.stringify(notices()) === '[["safes.room.nolimit.title",true]]', JSON.stringify(notices()));
 room('waiting'); room('closed');
 check('closed: nothing left on the screen', !notices().length, JSON.stringify(notices()));
+// its disk was pulled out: it closes by itself, and that is said by its name, once; with a program in it, that nothing more is saved there
+{
+  const about = (k) => notifications.get().filter((n) => String(n.title).startsWith(k));
+  const by = [{ app: 'Writer', file: 'secret.odt' }];
+  const was = about('safes.left.title').length;
+  globalThis.__lordSafe(0, 'left', JSON.stringify({ path: DOC, why: 'gone', by }));
+  const left = about('safes.left.title');
+  check('in use when its disk goes: said, without the file', left.length === was + 1 && left.some((n) => String(n.body).includes('safes.left.gone')) && !JSON.stringify(left).includes('secret.odt'), JSON.stringify(left));
+  room('broken'); room('closed');
+  check('closed for another reason: not said', !about('safes.gone.title').length);
+  room('broken'); globalThis.__lordSafe(0, 'closed', JSON.stringify({ path: DOC, why: 'gone' }));
+  const told = about('safes.gone.title');
+  check('closed because its disk is gone: said once, and it stays', told.length === 1 && told[0].sticky && told[0].body === 'safes.gone.body' && !notices().length, JSON.stringify(told));
+}
+// it grows and programs wait: said only when it is long enough to be noticed, once for several waits, and gone a while after the last
+{
+  const later = (ms) => new Promise((r) => setTimeout(r, ms)), GROWS = '[["safes.room.grows.title",true]]', now = () => JSON.stringify(notices());
+  room('growing'); await later(600); room('grown'); await later(1300);
+  check('a short wait: nothing is said', now() === '[]', now());
+  room('growing'); await later(1700);
+  check('a long one: said, and it stays', now() === GROWS, now());
+  room('grown'); await later(1000); room('growing'); await later(200); room('grown'); await later(1000);
+  check('several waits: one notice', now() === GROWS, now());
+  await later(3500);
+  check('a while after the last: gone', now() === '[]', now());
+  room('growing'); await later(1700); room('closed');
+  check('closed meanwhile: gone', now() === '[]', now());
+}
 
 // what is looked at inside an archive goes to the archive's own disk when that is a safe, by any link (the scan's F1); and once one has been open, an archive
 // that nobody can say is outside isn't taken out by itself
@@ -499,6 +644,40 @@ check('closed: nothing left on the screen', !notices().length, JSON.stringify(no
   check('one with no mark opens as always', !String(await open1(`${HOME}/mine.zip`, 'x.pdf')).startsWith('ERR'));
   lord.fs.stat = st0;
   Object.assign(lord.safe, { seen: sn, wasOpen: was, outside: out, mountOf: mo });
+}
+
+// ---- a lord-server that doesn't make safes that grow (safe.h SAFE_GROWS): nothing of it is offered, and the rest is as it was ----
+{
+  const GB = 1024 ** 3, before = lord.fs, labels = () => safeMenu(DOC, false, {}).map((m) => m.label), told = () => notifications.get().filter((n) => n.title.startsWith('safes.smaller.offer'));
+  const Sheet = () => h(SafeSheets, { ask: { kind: 'smaller', path: DOC }, onAsk: () => {}, onMade: () => {}, onOpened: () => {}, onClosed: () => {} });
+  mount(h('view', { style: {} })); await flush();
+  lord.fs = new Proxy(before, { get: (o, k) => (k === 'statAsync' ? (p) => { const req = 7e8 + Math.floor(Math.random() * 1e6); setImmediate(() => globalThis.__lordFsReply(req, { stat: { ...o.stat(p), size: 9 * GB, disk: 4 * GB } })); return req; } : o[k]) });
+  for (const on of [false, true]) {
+    lord.safe.grows = on;
+    for (const n of told()) dismissNotification(n.id);
+    settings.set({ safes: { known: [DOC] } }); control.add(DOC, { length: 12 }); control.set({ spare: 5 * GB });
+    await S.safes.open(DOC, { way: 'password' }, { password: field(12) }); await S.safes.close(DOC); await flush(); await flush();
+    check(`safes that grow ${on ? 'on' : 'off'}: closing one with a lot free offers ${on ? 'a smaller copy' : 'nothing'}`, told().length === (on ? 1 : 0) && S.offered().includes(DOC) === on, JSON.stringify(told()));
+    check(`safes that grow ${on ? 'on' : 'off'}: its menu`, JSON.stringify(labels()) === JSON.stringify(['safes.menu.ways', 'safes.menu.closing', ...(on ? ['safes.menu.smaller'] : [])]), JSON.stringify(labels()));
+    const from = Math.max(0, ...texts.keys());
+    mount(h(Sheet)); await flush(); await flush();
+    check(`safes that grow ${on ? 'on' : 'off'}: its sheet`, [...texts].some(([id, x]) => id > from && String(x).startsWith('safes.smaller')) === on);
+    mount(h('view', { style: {} })); await flush();
+  }
+  lord.safe.grows = undefined; check('one that doesn\'t say is one that doesn\'t', labels().length === 2);
+  lord.safe.grows = true; control.set({ spare: 0 }); lord.fs = before;
+}
+// what New Safe says of the size on a disk whose files can't have holes: the whole of it, unless its file is made to grow (safe.h SAFE_GROWS)
+{
+  const before = lord.fs, was = ask;
+  lord.fs = new Proxy(before, { get: (o, k) => (k === 'volumes' ? () => [{ path: HOME, name: 'stick', fs: 'exfat', total: 1e12, free: 9e11 }] : o[k]) });
+  for (const on of [false, true]) {
+    lord.safe.grows = on;
+    ask = null; sheets(); await flush(); ask = { kind: 'new', dir: HOME }; sheets(); await flush();
+    const last = shown().filter((x) => /^safes\.new\.(whole|grows)/.test(String(x))).pop();       // (what was drawn before is in there too)
+    check(`on exFAT, safes that grow ${on ? 'on' : 'off'}: what its size takes`, String(last).startsWith(on ? 'safes.new.grows' : 'safes.new.whole'), String(last));
+  }
+  lord.fs = before; ask = null; sheets(); await flush(); ask = was; sheets(); await flush();
 }
 
 // in the isolated app: only rows and ask, and nothing of the desktop's natives

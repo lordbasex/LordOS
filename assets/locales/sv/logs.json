@@ -90,6 +90,7 @@
   "hands.res.error": "Fel",
   "hands.ap.asked": "Krävde godkännande",
   "hands.ap.yes": "Godkänt av dig",
+  "hands.ap.app": "App tillåten av dig",
   "hands.ap.no": "Inte godkänt",
   "hands.ap.timeout": "Inget svar i tid",
   "hands.ap.stopped": "Stoppat under väntan",

@@ -6,7 +6,7 @@
 // when going back to it) and a note of the person's own (snapshots/<tag>.note, lord.vm.snapNote).
 import { View, Text, Image, TextInput, TextArea, ScrollView, Toggle, useAppWindow, useWindowHeight, wm, fs, formatDate, formatTime, t as tr } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
-import { stateView, snapName, snapSize, thumbSrc } from './model.js';
+import { stateView, snapName, snapSize, snapEndKey, snapProgress, thumbSrc } from './model.js';
 import { usePal, has, bytes, Btn, Sheet, markColors } from './ui.jsx';
 import { readMeta } from './meta.js';
 import { openMachine } from './library.jsx';
@@ -53,6 +53,7 @@ export function Snapshots({ dir, name: name0 }) {
   const [first, setFirst] = useState(true);
   const [del, setDel] = useState(null);
   const [busy, setBusy] = useState(null);           // { job, what, then }
+  const [slow, setSlow] = useState(null);           // what a job that takes long says of itself (snapProgress)
   const [msg, setMsg] = useState(null);
   const [cloning, setCloning] = useState(null);
   const [noting, setNoting] = useState(null);       // { tag, text }: a note being written
@@ -73,8 +74,10 @@ export function Snapshots({ dir, name: name0 }) {
     if (!busy) return undefined;
     const timer = setInterval(() => {
       const r = lord.vm.job(busy.job);
-      if (!r || !r.done) return;
+      if (!r) return;
+      if (!r.done) { const w = snapProgress(r.out); setSlow((x) => (x?.key === w?.key && x?.s === w?.s ? x : w)); return; }
       const b = busy;
+      setSlow(null);
       setBusy(null);
       load();
       if (r.ok) {
@@ -83,7 +86,8 @@ export function Snapshots({ dir, name: name0 }) {
       }
       // a snapshot with memory, and the machine off: it starts from there instead
       if (b.what === 'revert' && r.exit === 4) { openMachine({ ...m, dir }, { loadvm: b.tag }); setMsg({ ok: true, text: tr('machines.snap.startingFrom') }); return; }
-      setMsg({ ok: false, text: errOf(r.out) || tr('machines.cfg.refused') });
+      const how = snapEndKey(r.exit, b.what);
+      setMsg({ ok: false, text: how ? tr(how) : errOf(r.out) || tr('machines.cfg.refused') });
     }, 400);
     return () => clearInterval(timer);
   }, [busy]);
@@ -172,7 +176,7 @@ export function Snapshots({ dir, name: name0 }) {
       ) : null}
       {cur && !cur.memory && v.active ? <Text style={{ fontSize: 12, color: p.dim, textAlign: 'start' }}>{tr('machines.snap.offOnly')}</Text> : null}
       {msg ? <Text style={{ fontSize: 13, color: msg.ok ? p.dim : '#ff453a', textAlign: 'start' }}>{msg.text}</Text> : null}
-      {busy ? <Text style={{ fontSize: 13, color: p.dim, textAlign: 'start' }}>{tr(`machines.snap.busy.${busy.what}`)}</Text> : null}
+      {busy ? <Text style={{ fontSize: 13, color: p.dim, textAlign: 'start' }}>{tr(`machines.snap.busy.${busy.what}`)}{slow ? ` ${tr(slow.key, { s: slow.s })}` : ''}</Text> : null}
       <Text style={{ fontSize: 12, color: p.dim, textAlign: 'start' }}>{list.length >= lim.warn ? tr('machines.snap.many', { n: lim.warn }) : tr('machines.snap.notBackup')}</Text>
 
       {taking !== null ? (

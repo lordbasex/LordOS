@@ -90,6 +90,7 @@
   "hands.res.error": "Hata",
   "hands.ap.asked": "Onay gerekti",
   "hands.ap.yes": "Siz onayladınız",
+  "hands.ap.app": "Uygulamaya siz izin verdiniz",
   "hands.ap.no": "Onaylanmadı",
   "hands.ap.timeout": "Zamanında yanıt gelmedi",
   "hands.ap.stopped": "Beklerken durduruldu",

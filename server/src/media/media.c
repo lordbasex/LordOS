@@ -28,6 +28,8 @@
 #include "../sec/json.h"
 #include "streamurl.h"
 #include "mstudio.h"
+#include "mdroidcam.h"
+#include "droidcamhub.h"
 #include "../stt/dictate.h"
 #include "../vm/vmpixel.h"
 
@@ -753,6 +755,7 @@ static void on_src_msg(MediaSrc *s, const MediaMsg *m, int *fds) {
         break;
     case MM_STUDIO_READERS:
         if (s->studio == STUDIO_SRC_HUB) mstudio_readers(s->id, m->v[0], m->v[1], m->v[2]);
+        else if (s->studio == DROIDCAM_SRC) mdroidcam_readers(s->id, m->v);
         break;
     case MM_STATS:
         memcpy(s->stats, m->v, sizeof s->stats);
@@ -1028,11 +1031,14 @@ void media_reap(void) {
     if (workers[0].deadline || workers[1].deadline) worker_overdue(now_ms());
     if (nzombies) reap();
     mstudio_tick();                             /* LordOS Studio's loopback: its lord-studio, the camera, the readers */
+    mdroidcam_tick();                           /* the camera for Android apps: its writer, the camera, the readers */
     dictate_tick();                             /* a dictation's microphone into its buffer (stt/dictate.c) */
 }
 double media_reap_timeout(void) {
     double d = nzombies ? 100 : -1, t = now_ms();
     double st = mstudio_timeout();
+    if (st >= 0 && (d < 0 || st < d)) d = st;
+    st = mdroidcam_timeout();
     if (st >= 0 && (d < 0 || st < d)) d = st;
     double dt = dictate_timeout();
     if (dt >= 0 && (d < 0 || dt < d)) d = dt;
@@ -1180,8 +1186,9 @@ static size_t scan_cameras(char *json, size_t n, size_t o, int *any) {
         memset(&cap, 0, sizeof cap);
         if (ioctl(fd, VIDIOC_QUERYCAP, &cap) == 0) {
             uint32_t caps = (cap.capabilities & V4L2_CAP_DEVICE_CAPS) ? cap.device_caps : cap.capabilities;
-            /* LordOS Studio's own loopback is its "studio" entry, never a real camera */
-            if ((caps & V4L2_CAP_VIDEO_CAPTURE) && (caps & V4L2_CAP_STREAMING) && !mstudio_is_loopback_card((const char *)cap.card)) {
+            /* LordOS Studio's own loopback is its "studio" entry, never a real camera; Android's are what Android reads */
+            if ((caps & V4L2_CAP_VIDEO_CAPTURE) && (caps & V4L2_CAP_STREAMING) && !mstudio_is_loopback_card((const char *)cap.card) &&
+                !droidcam_card_is_android((const char *)cap.card)) {
                 char name[80], bus[80];
                 media_json_str(name, sizeof name, (const char *)cap.card);
                 media_json_str(bus, sizeof bus, (const char *)cap.bus_info);

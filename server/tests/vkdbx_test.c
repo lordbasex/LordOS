@@ -1191,7 +1191,7 @@ static void machine_save(const char *path, const char *id, const char *title) {
     kdbx_composite("old", NULL, 0, c, e, sizeof e);
     if (kdbxw_open(&d, f, n, c, e, sizeof e)) _exit(6);
     free(f);
-    kdbxw_custom_set(kdbxw_meta(&d), M_VAULT, id);
+    if (id) kdbxw_custom_set(kdbxw_meta(&d), M_VAULT, id);
     kdbxw_str_set(kdbxw_entry_add(kdbxw_top(&d), NULL, time(NULL)), "Title", title, 0);
     if (kdbxw_write(&d, c, &b, &n, e, sizeof e) || ftruncate(fd, 0) || pwrite(fd, b, n, 0) != (ssize_t)n) _exit(6);
     close(fd);
@@ -2302,9 +2302,58 @@ static void test_clean(void) {
     vault_lock(V);
 }
 
+/* Another program's file that has nothing but its groups and entries: no Meta, no list of what was deleted, no history */
+static void bare_save(const char *path, const char *title) {
+    KdbxDoc d;
+    uint8_t c[32], *b;
+    size_t n = 0;
+    char e[64];
+    int fd = open(path, O_RDWR);
+    uint8_t *f = read_all(fd, &n);
+    kdbx_composite("old", NULL, 0, c, e, sizeof e);
+    if (kdbxw_open(&d, f, n, c, e, sizeof e)) _exit(6);
+    free(f);
+    if (title) kdbxw_str_set(kdbxw_entry_add(kdbxw_top(&d), NULL, time(NULL)), "Title", title, 0);
+    kdbxw_drop(kdbxw_meta(&d));
+    XNode *r = xml_child(d.root, "Root");
+    kdbxw_drop(xml_child(r, "DeletedObjects"));
+    for (int i = 0; i < kdbxw_top(&d)->nkids; i++) kdbxw_drop(xml_child(kdbxw_top(&d)->kids[i], "History"));
+    if (kdbxw_write(&d, c, &b, &n, e, sizeof e) || ftruncate(fd, 0) || pwrite(fd, b, n, 0) != (ssize_t)n) _exit(6);
+    close(fd);
+    sm_free(b);
+    kdbxw_free(&d);
+}
+/* opened, changed outside, merged, locked and opened again: with ours like that, theirs, or both; open or locked; with changes of
+ * ours in the file, waiting for it, or none */
+static void test_bare(void) {
+    const char *f = P("Docs/i.kdbx");
+    char path[PATH_MAX + 64];
+    snprintf(path, sizeof path, "%s", f);
+    for (int who = 1; who < 4; who++) for (int ours = 0; ours < 3; ours++) for (int locked = 0; locked < 2; locked++) {
+        char t[600];
+        snprintf(ctx, sizeof ctx, "a file without Meta: who %d, ours %d, locked %d", who, ours, locked);
+        vault_up();
+        other_file(path, NULL, "t0", 0);
+        if (who & 1) bare_save(path, NULL);
+        ok(open_other(path) && has_title("t0"), "it opens");
+        if (ours == 1) ok(save_t("ours") && !V->k->waiting, "a change is saved");
+        if (ours == 2) { rename(P("Docs"), P("Docs-away")); ok(save_t("ours") && V->k->waiting, "a change waits"); }
+        if (locked) vault_lock(V);
+        if (ours == 2) rename(P("Docs-away"), P("Docs"));
+        if (who & 2) bare_save(path, "theirs"); else machine_save(path, NULL, "theirs");
+        if (!locked) kd_place_event("place-changed", "");
+        for (int turn = 0; turn < 2; turn++) {
+            if (locked || turn) { vault_lock(V); ok(good_(unlock_old()), "it opens again"); }
+            ok(has_title("t0") && has_title("theirs") && (!ours || has_title("ours")), "with what each side wrote");
+        }
+        ok(save_t("later") && !V->k->waiting && who_file(path, t, sizeof t, NULL, NULL) && strstr(t, "t0;") && strstr(t, "theirs;") && strstr(t, "later;") && (!ours || strstr(t, "ours;")), "and so has the file");
+        vault_lock(V);
+    }
+}
+
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -2344,6 +2393,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "stranger")) test_stranger();
     if (!strcmp(argv[1], "adopt")) test_adopt();
     if (!strcmp(argv[1], "clean")) test_clean();
+    if (!strcmp(argv[1], "bare")) test_bare();
     if (!strncmp(argv[1], "lvault", 6)) test_lvault(argc > 2 ? atoi(argv[2]) : argv[1][6] ? argv[1][6] - '0' : 1, argc > 3 ? atoi(argv[3]) : 60);
     vault_lock(V);
     free(theirs);
