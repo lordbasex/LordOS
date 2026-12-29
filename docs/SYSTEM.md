@@ -750,7 +750,7 @@ locked, 5 no session. `--json` prints `lord.backup`'s own objects (`status` adds
 name); without them it is the first job's first destination, as before. A name that could be more than one is refused, never guessed. Encrypted backups of the new kind
 ([BACKUP-KEYS.md](BACKUP-KEYS.md)) are opened with `unlock`: the password, or with `--recovery` the recovery key, typed on a terminal and nowhere else (no `--passphrase-stdin`). Those
 that open with a security key are opened in the window, and the command says so. It is refused over SSH, with the screen locked, and while somebody watches from afar or an
-agent works; if the desktop can't tell the person, they close within 15 seconds. The command never makes, changes or deletes a job, a destination or how a backup opens, and
+agent works; the person sees a notice each time, with a button that locks them. The command never makes, changes or deletes a job, a destination or how a backup opens, and
 never shows a recovery key.
 
 The channel (`server/src/backup/bkcli.h`, `bkclisrv.c`; AGENTS.md "The lordos-backup command's session channel"):

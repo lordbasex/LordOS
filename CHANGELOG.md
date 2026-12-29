@@ -98,7 +98,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Whoever has the disk can't add files to a restore.** Every backup is signed by the computer that made it, and what isn't signed by one of yours is never restored.
   - What opens them is wiped 10 minutes after the last use, with *Lock*, when the screen locks, on sleep and at the end of the session.
   - The files are in the public `age` format, which Debian has a program for.
-  - **`lordos-backup`** has `jobs`, `now --all`, and `--job` and `--dest`; `unlock` opens the new kind with a password or the recovery key typed on a terminal, never with a security key; if the desktop can't tell the person, they close within 15 seconds.
+  - **`lordos-backup`** has `jobs`, `now --all`, and `--job` and `--dest`; `unlock` opens the new kind with a password or the recovery key typed on a terminal, never with a security key, and the person sees a notice each time.
   - The power was cut at every moment of nine backups on ext4, Btrfs and exFAT, in a virtual machine: what was said to be done is always there and whole. On exFAT the disk itself may
     take no more backups after a cut in the middle of one. It is rare (12 of 392 disks cut on purpose), Backups says it where the disk is picked, and when it happens it says what to do: not to format it,
     to plug it in again, and else another folder of that disk or another one.

@@ -227,6 +227,7 @@ static char *print_of(const char *dir) {
 }
 #define SAME(was, dir, ...) do { char *n_ = print_of(dir); CHECK(!strcmp(was, n_), __VA_ARGS__); free(n_); } while (0)
 
+static const char *user_ = "ana";
 static void computer(const char *name, int fresh) {
     char p[400];
     snprintf(H, sizeof H, "%s/%s", T, name);
@@ -236,7 +237,7 @@ static void computer(const char *name, int fresh) {
     unsetenv("XDG_DATA_HOME");
     unsetenv("DBUS_SESSION_BUS_ADDRESS");
     if (fresh) { snprintf(p, sizeof p, "%s/.config", H); mkdir(p, 0700); snprintf(p, sizeof p, "%s/.config/lordos", H); mkdir(p, 0700); }
-    CHECK(!backup_start(H, "ana"), "Backups started");
+    CHECK(!backup_start(H, user_), "Backups started");
     pthread_mutex_lock(&mu);
     started_at -= 1000;                     /* (nothing is made by itself in the first five minutes) */
     pthread_mutex_unlock(&mu);
@@ -957,9 +958,31 @@ static void orders(void) {
     backup_away();
 }
 
+/* backup-keys-test leave HOME DISK USER: that home's backups go to that disk and open with a password, and there is one (tests/backup_notice_e2e.py, which goes on with the real lord-server) */
+static int leave(const char *home, const char *disk, const char *user) {
+    char *jobs;
+    const char *no;
+    snprintf(T, sizeof T, "%.*s", (int)(strrchr(home, '/') - home), home);
+    snprintf(D, sizeof D, "%s", disk);
+    user_ = user;
+    computer(strrchr(home, '/') + 1, 1);
+    put("carta.txt", SECRET, 0);
+    ASK("recovery", .what = "make", .mode = "password", .password = PW);
+    CHECK(!backup_keys_noted(op_no) && !strcmp(wait_op(), "done"), "the set is made");
+    if (asprintf(&jobs, "[{\"name\":\"Personal\",\"icon\":\"home\",\"sources\":[\"\"],\"exclude\":[],\"dests\":[{\"path\":\"%s\",\"include\":null,\"interval\":\"manual\",\"at\":null,\"encrypt\":true,\"keys\":\"%s\"}]}]", D, setid) < 0) return 2;
+    CHECK(!*(no = set_jobs(jobs)), "the job: %s", no);
+    char id[40];
+    snprintf(id, sizeof id, "%s", taken("Personal", 0));
+    CHECK(id[0] && !*(no = run_at("Personal", id)), "a backup: %s", id[0] ? no : why_not);
+    printf("%d checks, %d failed\n", total, fails);
+    fflush(stdout);
+    _exit(fails != 0);
+}
+
 int main(int argc, char **argv) {
     static void (*const parts[])(void) = { first_computer, new_computer, goes_on, first_again, terminal, orders };
     enum { N = sizeof parts / sizeof *parts };
+    if (argc == 5 && !strcmp(argv[1], "leave")) return leave(argv[2], argv[3], argv[4]);
     if (argc == 3) {
         snprintf(T, sizeof T, "%s", argv[2]);
         snprintf(D, sizeof D, "%s/disk", T);

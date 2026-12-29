@@ -192,6 +192,11 @@ eq('one of them stopped: the rest is told', session([made([OK], [OK]), ask({ all
     eq(`${name}: a locked one is told once`, count(session([o({}), o({}, 'locked'), o({}), o({}, 'locked')].map(f))), 1);
   }
 }
+{ const from = (n) => { const c = made([OK]); return { ...c, status: { ...c.status, fromTerminal: n } }; }, said = `${cat.en['backup.notify.terminalTitle']} / ${cat.en['backup.notify.terminalBody']}`;
+  eq('opened from a terminal: told each time, and not what was before this session', session([from(3), from(3), from(4), from(4), from(5)]), ['', '', said, '', said]);
+  const still = from(2); still.status.keySets = [{ id: 'x', open: 500 }];
+  eq('the desktop starts again while they are open: told', session([still, still]), [said, '']);
+  eq('an older lord-server says nothing of it', count(session([made([OK]), made([OK])])), 0); }
 eq('damaged settings: told once', count(session([cases.damaged, cases.damaged])), 1);
 
 console.log(`backup-jobs-model-test: ${ok} checks${process.exitCode ? ', FAILED' : ', ok'}`);

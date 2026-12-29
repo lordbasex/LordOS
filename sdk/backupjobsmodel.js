@@ -289,6 +289,11 @@ export function noticeStep(m0, prev, st, { config = null, now = Date.now() / 100
       }
     }
   }
+  // somebody opened the encrypted ones with lordos-backup: said each time, for it may not have been this person
+  const opened = num(st.fromTerminal);
+  const isOpen = (Array.isArray(st.keySets) ? st.keySets : []).some((s) => num(s.open) > 0);
+  if (m0.fromTerminal === undefined ? opened && isOpen : opened > m0.fromTerminal) notices.push({ kind: 'opened', title: { key: 'backup.notify.terminalTitle' }, body: { key: 'backup.notify.terminalBody' } });
+  m.fromTerminal = opened;
   if (hasJobs(st) && settingsLine(st) && !m.settings) { m.settings = true; notices.push({ kind: 'settings', title: { key: 'backup.title' }, body: settingsLine(st) }); }
   return { memory: m, notices };
 }

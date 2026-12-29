@@ -5,6 +5,7 @@
 //                       sound: true, sticky: false, timeout: 6000, whole: false })      whole: the banner shows a long body from the start
 //   notify({ …, ask: true, check: { label, on, onChange } })   a question of the desktop that runs out by itself (a safe about to close). It is always shown, also under Do Not Disturb, and
 //                       alone, not grouped; only its buttons answer it, and whoever asked takes it away. It isn't kept in the history: an old one can't be answered. check: a box above the buttons
+//   warnPerson('backup-opened', { title, body, actions })       a security warning of LordOS's own, from the closed list WARNINGS below; only the SDK's own files import it
 //   dismissNotification(id)
 //   updateNotification(id, { title, body, actions, defaultAction, progress, sticky }, { reshow })   a running job's notification
 //   useNotifications() → the banners on screen; notifyHistory (store) → this session's notifications
@@ -92,24 +93,39 @@ function fwNotifyBlocked(app) {
 const progressOf = (p) => (typeof p === 'number' && Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : null);
 
 const checkOf = (c) => (c && typeof c.onChange === 'function' ? { label: String(c.label || ''), on: !!c.on, onChange: c.onChange } : null);
-// the newest ones, and every question: it is waiting for its answer
-const fit = (l) => { let k = 0; return l.filter((x) => x.ask || k++ < MAX_SHOWN); };
+// the newest ones, and every question and warning: a question is waiting for its answer, and a warning isn't pushed out by what an app sends
+const fit = (l) => { let k = 0; return l.filter((x) => x.ask || x.warning || k++ < MAX_SHOWN); };
 
-export function notify({ app = '', title = '', body = '', actions = [], defaultAction = null, sound: withSound = true, sticky = false, timeout = 6000, onClose, label = '', icon = null, progress = null, whole = false, ask = false, check = null } = {}) {
+// Security warnings of LordOS's own: something was opened or lent, and it may not have been this person. They are shown under Do Not Disturb and with the notifications of their app, or of
+// all of them, turned off (without a sound then), alone, and they stay in the centre. The list is closed and this is not an option of notify(), so no app, package or theme can ask for it.
+// warnPerson: the notification's id, or 0 when there is nothing on the screen that shows it: whoever asks then does without
+export const WARNINGS = Object.freeze({ 'backup-opened': 'backup' });
+let banners = 0;                                // how many <NotificationBanner> are mounted: none when the shell isn't there yet, or broke
+export function warnPerson(kind, { title, body, actions } = {}) {
+  const app = Object.hasOwn(WARNINGS, kind) ? WARNINGS[kind] : null;
+  if (!app) throw new Error('notify: not one of the warnings');
+  if (!banners) return 0;
+  const id = deliver({ app, title, body, actions, timeout: 15000 }, true);
+  return notifications.get().some((x) => x.id === id) ? id : 0;
+}
+
+export const notify = (n) => deliver(n, false);
+function deliver({ app = '', title = '', body = '', actions = [], defaultAction = null, sound: withSound = true, sticky = false, timeout = 6000, onClose, label = '', icon = null, progress = null, whole = false, ask = false, check = null } = {}, warning) {
   app = String(app);
   const ap = appNotifyPrefs(app);
   remember(app);
-  if (!ask && (!ap.allow || fwNotifyBlocked(app))) return 0;          // not delivered at all
+  const off = !ap.allow || fwNotifyBlocked(app), still = dndActive();
+  if (!ask && !warning && off) return 0;                              // not delivered at all
   const id = seq++;
   const n = { id, app, label: String(label), Icon: typeof icon === 'function' ? icon : null, title: String(title), body: String(body), actions: Array.isArray(actions) ? actions.slice(0, 3) : [],
     defaultAction: defaultAction && typeof defaultAction.run === 'function' ? defaultAction : null,
-    sticky: !!sticky || !!ask || ap.style === 'alert', ask: !!ask, check: checkOf(check), time: Date.now(), onClose, progress: progressOf(progress), timeout, whole: !!whole };
+    sticky: !!sticky || !!ask || ap.style === 'alert', ask: !!ask, warning, check: checkOf(check), time: Date.now(), onClose, progress: progressOf(progress), timeout, whole: !!whole };
   if (!ask) notifyHistory.set((l) => [{ id, app: n.app, label: n.label, Icon: n.Icon, title: n.title, body: n.body, time: n.time, actions: n.actions, defaultAction: n.defaultAction, progress: n.progress }, ...l].slice(0, HISTORY));
   // Do Not Disturb or "no banner": kept in the history only, without a sound
-  if (!ask && (dndActive() || ap.style === 'none')) return id;
+  if (!ask && !warning && (still || ap.style === 'none')) return id;
   notifications.set((l) => fit([n, ...l]));
   const tone = toneOf(ap.sound);
-  if (withSound && tone && !(ask && dndActive())) sound.play(tone);
+  if (withSound && tone && !(ask && still) && !(warning && (still || off || ap.style === 'none'))) sound.play(tone);
   // its time is up: the banner goes, the notification stays in the centre with its buttons ('expired', not 'closed')
   if (!n.sticky) timers.set(id, setTimeout(() => dismissNotification(id, 'expired'), Math.max(1500, timeout)));
   return id;
@@ -232,6 +248,7 @@ function Banner({ n, th }) {
 
 export function NotificationBanner() {
   const list = useNotifications();
+  useEffect(() => { banners++; return () => { banners--; }; }, []);
   // drawn outside the theme's provider: follow the user's light/dark setting
   const base = useTheme(), mode = useStore(settings, (x) => x.mode);
   const th = mode === 'light' ? { ...base, mode: 'light', windowBg: '#f6f6f8', text: '#1d1d1f', textDim: 'rgba(60,60,67,0.62)',
@@ -256,7 +273,7 @@ function grouped(list) {
   if (notifyPrefs().grouping === 'off') return list;
   const out = [], seen = new Map();
   for (const n of list) {
-    if (n.ask) { out.push({ ...n, more: 0 }); continue; }
+    if (n.ask || n.warning) { out.push({ ...n, more: 0 }); continue; }
     const k = n.app || n.label;
     if (seen.has(k)) { seen.get(k).more++; continue; }
     const g = { ...n, more: 0 };

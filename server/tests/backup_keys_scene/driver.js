@@ -208,6 +208,12 @@
     b.set('3f0a91c2', { state: 'failed', last: { ...l, when: l.when + 60, ok: 0, error: 'backup.destUnwritable errno=EIO' } }); await sleep(400); await shot('the disk takes no more');
     step('and what to do', [...P.texts.values()].some((x) => bare(x).endsWith(t('backup.card.noMore'))));
   };
+  // opened with lordos-backup (the end of the flows above, for its notice stays over the window)
+  flows.terminal = async () => {
+    b.keyed('two'); b.patch({ fromTerminal: 0 }); await sleep(400);
+    b.patch({ fromTerminal: 1, keySets: b.st.keySets.map((s) => ({ ...s, open: 600 })) }); await until(t('backup.notify.terminalTitle')); await sleep(900); await shot('opened from the Terminal');
+    await click(t('backup.notify.terminalLock')); step('its button shuts them', b.st.keySets.every((s) => !s.open), JSON.stringify(b.st.keySets)); await sleep(500);
+  };
   (async () => {
     await sleep(2500);
     b.plug(sdk); b.load('one'); sdk.wm.open('backup');

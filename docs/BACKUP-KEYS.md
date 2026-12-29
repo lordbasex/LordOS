@@ -222,10 +222,12 @@ watches from afar, and to anybody while the session is locked; `keysOp` tells th
 ask for a touch that they would give believing that it is for something else, so that is done in the window. It is refused while the session is locked, somebody
 watches from afar or an agent works; to a program that isn't of this session (its control group is looked at through its pidfd), so over SSH; and while another
 one goes on. All of it is looked at again until the moment they open, and nothing is open before `lord-server` accepts it in its main loop, in the same step that counts it for the
-notice. If the desktop can't tell the person, they close within 15 seconds.
+notice. The person sees "Backups were opened from the Terminal", with a button that locks them; if the desktop can't show it, they close within 15 seconds. It is a security warning
+of LordOS's own (`warnPerson` in `sdk/notify.js`, a closed list): it is shown under Do Not Disturb and with Backups' notifications, or all of them, turned off, then without a sound, and it stays in the
+centre. Backups counts it as said only when it was on the screen.
 
 A `tmux` that was started on the desktop and is attached over SSH looks like the desktop's: its programs are of this session. Whoever is there, with the
-password, can open the backups that way.
+password, can open the backups that way, and the notice is the only sign.
 
 ## 7. A disk that is only for restoring
 

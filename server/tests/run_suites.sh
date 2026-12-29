@@ -1239,6 +1239,9 @@ EOF
     # (0.8.8.8) Settings → Notifications → Sound: Default, None or one of LordOS's sounds (sdk/notifytones.js)
     if have node; then run "notify-tones-test (sdk/notifytones.js)" node tests/notify_tones_test.mjs
     else skip "notify-tones-test" "node"; fi
+    # a security warning of LordOS's own is shown whatever is turned off, and only when it was shown does Backups say that the person knows (sdk/notify.js, sdk/backup.js)
+    if have node && [ -d ../node_modules/esbuild ]; then run "notify-warning-test (sdk/notify.js, sdk/backup.js)" node tests/notify_warning_test.mjs
+    else skip "notify-warning-test" "node and npm install"; fi
     # glibc region names: what the installer and Settings send for every UTF-8 region (sdk/localename.js)
     if have node; then run "localename-test (sdk/localename.js)" node tests/localename_test.mjs
     else skip "localename-test" "node"; fi

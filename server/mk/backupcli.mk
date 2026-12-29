@@ -20,7 +20,9 @@ build/bkcli-test: tests/bkcli_test.c src/backup/bkcli.c src/backup/bkcli.h src/b
 
 # end to end (tests/backup_cli_e2e.py): a headless lord-server-test in its own user and mount namespaces (an empty
 # folder over the real home, a tmpfs over the runtime folder, a tmpfs disk as the destination), driven only by the
-# command: status, now --wait, list, ls, restore of two paths --wait, restore --replace, delete
+# command: status, now --wait, list, ls, restore of two paths --wait, restore --replace, delete. And tests/backup_notice_e2e.py: what the command
+# opens stays open only when the desktop showed the notice (it needs the default theme's bundle: npm run build)
 .PHONY: e2e-backup-cli
-e2e-backup-cli: build/lord-server-test build/lordos-backup
+e2e-backup-cli: build/lord-server-test build/lordos-backup build/backup-keys-test
 	python3 tests/backup_cli_e2e.py
+	python3 tests/backup_notice_e2e.py || [ $$? = 77 ]

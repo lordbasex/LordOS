@@ -40,7 +40,7 @@
 // user is notified with notify(), even with the app closed: once for each destination and cause, not at each try
 // (backupjobsmodel.js noticeStep).
 import { createStore, useStore } from './store.js';
-import { notify } from './notify.js';
+import { notify, warnPerson } from './notify.js';
 import { t, formatDate, formatTime, formatNumber } from './i18n.js';
 import { errorText } from './errors.js';
 import { formatBytes } from './system.js';
@@ -99,24 +99,31 @@ export function backupSay(x) {
   return 'bytes' in x ? formatBytes(x.bytes) : '';
 }
 
+const warned = (n, actions) => { try { return warnPerson('backup-opened', { title: backupSay(n.title), body: backupSay(n.body), actions }); } catch (e) { console.log(`backup: ${e}`); return 0; } };
+// whether the person was told of everything that has to be told
 function changed(prev, st) {
-  if (!st) return;
+  if (!st) return false;
   const open = [{ id: 'open', label: t('backup.notify.open'), run: () => wm.open('backup') }];
+  const shut = [{ id: 'lock', label: t('backup.notify.terminalLock'), run: () => backup.keys.lock() }];
   const step = noticeStep(memory, prev, st, { config: jobSettings(st), now: seconds() });
-  memory = step.memory;
-  for (const n of step.notices) notify({ app: 'backup', title: backupSay(n.title), body: backupSay(n.body), actions: open, ...(n.sound === false ? { sound: false } : null) });
+  const told = !step.notices.some((n) => n.kind === 'opened') || !!warned(step.notices.find((n) => n.kind === 'opened'), shut);
+  memory = told ? step.memory : { ...step.memory, fromTerminal: memory.fromTerminal };       // not told: it is said the next time
+  for (const n of step.notices) if (n.kind !== 'opened') notify({ app: 'backup', title: backupSay(n.title), body: backupSay(n.body), actions: open, ...(n.sound === false ? { sound: false } : null) });
   if (restoring && st.restore && st.restore.done && !(prev && prev.restore && prev.restore.done)) {
     restoring = false;
     notify({ app: 'backup', title: t(st.restore.ok ? 'backup.notify.restoredTitle' : 'backup.notify.restoreFailTitle'),
       body: t('backup.notify.restoredBody', { count: st.restore.files, both: st.restore.keptBoth }), actions: open, sound: false });
   }
+  return told;
 }
 
 globalThis.__lordBackup = (st) => {
   const prev = backupStatus.get();
   // first what is remembered (since when a backup is late), then the item draws it
-  try { changed(prev, st); } catch (e) { console.log(`backup: ${e}`); }
+  let told = false;
+  try { told = changed(prev, st); } catch (e) { console.log(`backup: ${e}`); }
   backupStatus.set(st);
+  return told;                  // lord-server shuts what a terminal opened when nobody could be told (backup/bkopen.h)
 };
 
 export const backup = {
