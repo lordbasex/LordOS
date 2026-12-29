@@ -592,7 +592,7 @@ that ask for another derivation; and opens another file in the middle of a trans
   proposed for it, which can be changed in the list.
 - **A name that another vault has** isn't taken here: the one offered is the file's, with a number if it is in use. The names on the
   screen lose control characters and the marks that change the direction of the text.
-- **The answers that aren't a question:** it is gone, empty, too big, not a `.kdbx`, KeePass 1's `.kdb`, in the cloud, on the network, in the Trash,
+- **The answers that aren't a question:** it is gone, empty, too big, not a `.kdbx`, the older `.kdb` (KeePass 1), in the cloud, on the network, in the Trash,
   in a safe, in a hidden, shared or temporary folder, loose in the home, or the list is full. A loose one isn't moved from here: only
   one chosen in the dialog is, because another file may arrive while the person answers.
 - **Another program chosen** in Settings opens the file as any other, and Passwords isn't told. One that is only installed doesn't

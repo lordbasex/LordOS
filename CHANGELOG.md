@@ -99,9 +99,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - A real security key in two vaults hasn't been tried.
 - **A double click on a `.kdbx` opens it in Passwords.** From Files, the desktop, a search, *Open With* or a Linux program. If that vault is
   in the list, it comes to the front. If not, Passwords asks whether to add it, with a name (the file's, to begin with), where it is,
-  and that adding it changes nothing in it. It is added only when its own password or key opens it. An empty or damaged file, one of KeePass 1
-  (`.kdb`) or one in a place a vault can't be in says why.
-  - **Settings → Default Apps → Passwords** chooses what opens these files: Passwords, also with KeePassXC installed, or that one.
+  and that adding it changes nothing in it. It is added only when its own password or key opens it. An empty or damaged file, one in the older
+  `.kdb` format or one in a place a vault can't be in says why.
+  - **Settings → Default Apps → Passwords** chooses what opens these files: Passwords, also with another password manager installed, or that one.
   - Opening a file only asks. A program, an AI agent or someone who sees the screen from another computer can't answer, and
     Passwords never gets the file's path.
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice

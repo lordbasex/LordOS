@@ -31,6 +31,15 @@ export const ERROR_TEXTS = Object.freeze({
   copy: 'passwords.vaults.failed',
   'place-big': 'passwords.err.too-big',
   'place-io': 'passwords.file.err.io',
+  // a file opened from outside (vplace_offer)
+  'place-empty': 'passwords.vaults.offer_empty',
+  'place-notvault': 'passwords.vaults.offer_notvault',
+  'place-kdb1': 'passwords.vaults.offer_kdb1',
+  'place-remote': 'passwords.vaults.offer_remote',
+  notvault: 'passwords.vaults.offer_notvault',
+  kdb1: 'passwords.vaults.offer_kdb1',
+  remote: 'passwords.vaults.offer_remote',
+  'place-full': 'passwords.vaults.full',
   'ways-renew': 'passwords.file.waysStale',
   'other-key': 'passwords.file.err.ways-stale',              // the file's password is another one now
   prepare: 'passwords.file.err.prove',                       // what was shown is too old, or was for something else

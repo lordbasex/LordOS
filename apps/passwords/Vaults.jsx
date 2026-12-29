@@ -469,10 +469,9 @@ export function RemoveVault({ no, onClose }) {
 
 // a file opened from outside that isn't added, and why
 function OfferNo({ o, why, onClose }) {
-  const own = ['empty', 'notvault', 'kdb1', 'remote'].includes(why);
   return (
     <Sheet title={o.name || V('offerTitle')} onClose={onClose} width={440} footer={[<Button key="c" primary label={t('passwords.close')} onClick={onClose} />]}>
-      <Hint>{own ? V(`offer_${why}`) : why === 'full' ? V('full') : errorText(`place-${why}`)}</Hint>
+      <Hint>{errorText(`place-${why}`)}</Hint>
     </Sheet>
   );
 }
