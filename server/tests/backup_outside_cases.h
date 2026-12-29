@@ -15,8 +15,8 @@ size_t vm_backup_hold(const char *rel) { size_t n = strlen(rel), t = strlen(".lo
 int vm_dir_active(const char *dir, int (*alive)(long pid)) { char p[PATH_MAX]; (void)alive; snprintf(p, sizeof p, "%s/on", dir); return !access(p, F_OK); }
 
 /* ---- the file systems: "u3" was made in folder 3. in: where it is now, or -1 */
-static volatile int in[NDISKS] = { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
-static const char *volatile refuse_[NDISKS];
+static _Atomic int in[NDISKS] = { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
+static const char *_Atomic refuse_[NDISKS];
 static int persons;
 int bkp_person(const char *h, const char *u) { persons += !strcmp(h, H) && !strcmp(u, "ana"); return 0; }
 int bkp_choose(const char *path, int dest, BkpPlace *out, char *e, size_t n) {
