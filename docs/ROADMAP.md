@@ -1192,6 +1192,11 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
   author, Signed, Unsigned), how a person is warned, whether app makers get a developer mode to install their own
   unsigned build, the signed app repository, and the claims on the site and in the paper.
 
+- [ ] **Signing in with a security key** (approved by the maintainer on 2026-12-28 with its design, [LOGIN-KEY.md](LOGIN-KEY.md); the version
+  after 0.8.10.6; nothing built). In Settings → Users, each account chooses: password, password **and** key, or password **or** key with its
+  PIN. For the login and lock screens and the text consoles, with several keys and a recovery code. "And" doesn't ship before the remote
+  desktop, PAM and packaging parts, or a text console would go around it.
+
 - [ ] **Encrypt this computer from the installer** (asked for by the maintainer on 2026-12-28; after 0.8.10.6, no release
   assigned, nothing built). On "Erase the disk", **Encrypt this disk**: off at first, with a password and a recovery key,
   LUKS2, the same format as the safes. The design, its limits and the order of the work are in
