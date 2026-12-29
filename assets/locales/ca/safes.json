@@ -153,6 +153,7 @@
   "err.other-key": "Aquesta clau de seguretat no obre aquesta caixa forta.",
   "err.pin": "El PIN de la clau de seguretat no és correcte.",
   "err.pin-needed": "Aquesta clau de seguretat té un PIN. Escriu-lo i torna-ho a provar.",
+  "err.pin-unset": "Aquesta clau de seguretat encara no té cap PIN. Deixa el PIN en blanc o posa primer un PIN a la clau.",
   "err.pin-locked": "La clau de seguretat s’ha bloquejat després de massa PIN incorrectes. Obre la caixa forta d’una altra manera.",
   "err.no-key": "No hi ha cap clau de seguretat connectada.",
   "err.no-touch": "No s’ha tocat la clau de seguretat a temps. Torna-ho a provar.",

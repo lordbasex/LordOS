@@ -356,8 +356,9 @@ static void test_ctaphid(void) {
     cbw_uint(&w, 5); cbw_uint(&w, 1200);
     cbw_uint(&w, 6); cbw_array(&w, 1); cbw_uint(&w, 1);
     info_len = w.n;
-    for (int round = 0; round < 2; round++) {
-        dev_cbor_caps = round == 0 ? 0x04 : 0x00;
+    for (int round = 0; round < 3; round++) {
+        dev_cbor_caps = round != 1 ? 0x04 : 0x00;
+        if (round == 2) { uint8_t *o = memmem(info_cbor, info_len, "clientPin", 9); if (o) o[9] = 0xf4; }     /* it has no PIN yet */
         int sv[2];
         socketpair(AF_UNIX, SOCK_SEQPACKET, 0, sv);
         pthread_t th;
@@ -374,6 +375,12 @@ static void test_ctaphid(void) {
             size_t bl = 0;
             rc = ctaphid_command(sv[0], 0xc1, echo, sizeof echo, back, sizeof back, &bl, 2000);
             check(rc == 0 && bl == 200 && !memcmp(echo, back, 200), "CTAPHID: 200-byte raw command (round trip)");
+        } else if (round == 2) {
+            uint8_t cred[FIDO_CRED_MAX], salt[32] = { 0 }, out[32];
+            size_t cl = 0;
+            check(rc == 0 && info.client_pin == 0, "CTAPHID: a key without a PIN");
+            check(fido_make_credential(sv[0], FIDO_RP_ID, "1234", cred, &cl, 1000, NULL, NULL) == FIDO_ERR_PIN_UNSET, "a PIN for a key that has none isn't a wrong one, and makes nothing");
+            check(fido_hmac_secret(sv[0], FIDO_RP_ID, "1234", cred, 8, salt, out, 1000, NULL, NULL) == FIDO_ERR_PIN_UNSET && !strcmp(fido_strerror(FIDO_ERR_PIN_UNSET), "pin-unset"), "nor opens");
         } else {
             check(rc == 0 && info.hmac_secret == 0, "CTAPHID: U2F-only key → no hmac-secret");
             uint8_t cred[8] = { 1 }, salt[32] = { 0 }, out[32];
@@ -409,6 +416,10 @@ static void test_desc(void) {
     check(!fidodev_desc_is_fido(d, n), "HID: truncated");
     n = unhex("06d0f10902a101c0", d);                        /* another usage on the same page */
     check(!fidodev_desc_is_fido(d, n), "HID: FIDO page with another usage");
+    static const char *const at[][2] = { { "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-4/1-4.2/1-4.2:1.1/0003:1050:0407.0005/hidraw/hidraw7", "1-4.2" },
+        { "/sys/devices/pci0000:00/0000:00:14.0/usb2/2-10/2-10:1.0/0003:1050:0407.0006/hidraw/hidraw0", "2-10" }, { "/sys/devices/virtual/misc/uhid/0003:0000:0000.0009/hidraw/hidraw3", "" },
+        { "/sys/devices/x/1-4:1.0x/hidraw", "" }, { "/sys/devices/x/14:1.0/hidraw", "" }, { "/sys/devices/x/1-1111111111111111111111111111111111111111111111111111111:1.0/hidraw", "" }, { "", "" }, { "////", "" } };
+    for (size_t i = 0; i < sizeof at / sizeof *at; i++) { char p[48]; fidodev_port_of(at[i][0], p, sizeof p); check(!strcmp(p, at[i][1]), at[i][0]); }
     check(fidodev_open("/etc/passwd") == -1 && fidodev_open("/dev/hidraw../x") == -1, "fidodev_open: paths that are not hidraw");
 }
 

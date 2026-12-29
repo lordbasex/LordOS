@@ -107,6 +107,8 @@ int main(void) {
     CHECK(parse("change@/devices/LNXSYSTM:00/BAT0/power_supply/BAT0|ACTION=change|SUBSYSTEM=power_supply|POWER_SUPPLY_CAPACITY=50") == UEV_POWER, "power_supply");
     CHECK(parse("change@/devices/pci0000:00/0000:00:02.0/drm/card0/card0-eDP-1/intel_backlight|ACTION=change|SUBSYSTEM=backlight") == UEV_BACKLIGHT, "backlight (its path names card0, it still counts)");
     CHECK(parse("add@/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/video4linux/video0|ACTION=add|SUBSYSTEM=video4linux|DEVNAME=video0") == UEV_VIDEO, "video4linux (a webcam plugged in)");
+    CHECK(parse("remove@/devices/pci0000:00/0000:00:14.0/usb1/1-4/1-4.2/1-4.2:1.1/0003:1050:0407.0005/hidraw/hidraw7|ACTION=remove|SUBSYSTEM=hidraw|DEVNAME=hidraw7") == UEV_HIDRAW, "hidraw (a security key taken out)");
+    CHECK(uevent_displays(UEV_HIDRAW) == UEV_DISPLAYS_NONE, "which isn't the displays' business");
     CHECK(parse("add@/devices/virtual/net/lo|ACTION=add|SUBSYSTEM=net") == 0, "net");
     CHECK(parse("add@/devices/virtual/mdev|ACTION=add|SUBSYSTEM=mdev") == 0, "mdev");
     CHECK(parse("libudev|SUBSYSTEM=drm|DEVNAME=dri/card1") == 0, "udev's own message (no '@')");

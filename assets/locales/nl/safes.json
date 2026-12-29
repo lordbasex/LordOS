@@ -153,6 +153,7 @@
   "err.other-key": "Deze beveiligingssleutel opent deze kluis niet.",
   "err.pin": "De pincode van de beveiligingssleutel is onjuist.",
   "err.pin-needed": "Deze beveiligingssleutel heeft een pincode. Typ die en probeer het opnieuw.",
+  "err.pin-unset": "Deze beveiligingssleutel heeft nog geen pincode. Laat de pincode leeg of stel eerst een pincode in op de sleutel.",
   "err.pin-locked": "De beveiligingssleutel is geblokkeerd na te veel onjuiste pincodes. Open de kluis op een andere manier.",
   "err.no-key": "Er is geen beveiligingssleutel aangesloten.",
   "err.no-touch": "De beveiligingssleutel is niet op tijd aangeraakt. Probeer het opnieuw.",

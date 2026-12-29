@@ -3,12 +3,16 @@
  * no protege nada (la clave maestra vive en la memoria de este proceso) y firma con una firma
  * falsa (nuestro cliente no verifica firmas). Necesita root (crear un dispositivo uhid).
  *
- *   sudo build/softfido [--pin 1234] [--touches 3] [--seed hex32]
+ *   sudo build/softfido [--pin 1234] [--touches 3] [--seed hex32] [--one-secret] [--always-uv] [--bio] [--cred-len N] [--retries N]
  *
  * Crea un dispositivo HID «LordOS Soft FIDO2» (página 0xF1D0) que aparece como /dev/hidrawN.
  * Habla CTAPHID (INIT, PING, CBOR, CANCEL, KEEPALIVE, ERROR) y CTAP2: getInfo, clientPIN
- * (getRetries, getKeyAgreement, setPIN, getPinToken; protocolo 1), makeCredential y
- * getAssertion con hmac-secret (como CTAP 2.0: un solo CredRandom por credencial).
+ * (getRetries, getKeyAgreement, setPIN, changePIN, getPinToken; protocolo 1), makeCredential y
+ * getAssertion con hmac-secret.
+ * As a real key of CTAP 2.1 (its section 12.5), each credential has two secrets: one for answers in which the key verified
+ * the person (the PIN, or --bio, a fingerprint of its own) and another for those by a touch alone. --one-secret: the same for both, as CTAP
+ * 2.0 allowed. --always-uv: set to always ask for its PIN, so a request without one is refused (6.1.2 and 6.2.2, step 5). --cred-len: how
+ * long its credential ids are, from 72 to 255. Three wrong PINs in a row and it answers nothing about the PIN until it is started again, as unplugged.
  * El toque se simula mandando KEEPALIVE «UPNEEDED» --touches veces cada 100 ms.
  * Comando del fabricante 0xC1 (pruebas): dato 0 = normal, 1 = nunca tocan (hasta CANCEL o 30 s),
  * 2 = el usuario rechaza (OPERATION_DENIED). */
@@ -41,6 +45,7 @@ static volatile sig_atomic_t quit;
 static uint8_t master[32], aaguid[16] = { 0x4c, 0x6f, 0x72, 0x64, 0x4f, 0x53, 0x2d, 0x53, 0x6f, 0x66, 0x74, 0x46, 0x49, 0x44, 0x4f, 0x32 };
 static uint8_t ka_priv[32], ka_x[32], ka_y[32], pin_token[32];
 static char pin[64];
+static int one_secret, always_uv, bio, no_silent, no_info, cred_len = 72, wrong_in_a_row;
 static int pin_set, retries = 8, touches = 3, mode;   /* mode: 0 normal, 1 sin toque, 2 rechazar */
 static uint32_t next_cid = 1;
 static unsigned counter;
@@ -141,12 +146,14 @@ static void do_get_info(uint32_t cid) {
     CbW w;
     cbw_init(&w, b, sizeof b);
     cbw_map(&w, 6);
-    cbw_uint(&w, 1); cbw_array(&w, 1); cbw_text(&w, "FIDO_2_0");
+    cbw_uint(&w, 1); cbw_array(&w, one_secret ? 1 : 2); cbw_text(&w, "FIDO_2_0"); if (!one_secret) cbw_text(&w, "FIDO_2_1");
     cbw_uint(&w, 2); cbw_array(&w, 1); cbw_text(&w, "hmac-secret");
     cbw_uint(&w, 3); cbw_bytes(&w, aaguid, 16);
-    cbw_uint(&w, 4); cbw_map(&w, 3);
+    cbw_uint(&w, 4); cbw_map(&w, 3 + bio + (one_secret ? 0 : 1));
     cbw_text(&w, "rk"); cbw_bool(&w, 0);
     cbw_text(&w, "up"); cbw_bool(&w, 1);
+    if (bio) { cbw_text(&w, "uv"); cbw_bool(&w, 1); }
+    if (!one_secret) { cbw_text(&w, "alwaysUv"); cbw_bool(&w, always_uv); }
     cbw_text(&w, "clientPin"); cbw_bool(&w, pin_set);
     cbw_uint(&w, 5); cbw_uint(&w, 1200);
     cbw_uint(&w, 6); cbw_array(&w, 1); cbw_uint(&w, 1);
@@ -160,7 +167,7 @@ static void do_client_pin(uint32_t cid, const Cb *c) {
     CbW w;
     cbw_init(&w, b, sizeof b);
     if (sub == 1) {                                   /* getRetries */
-        cbw_map(&w, 1); cbw_uint(&w, 3); cbw_uint(&w, (uint64_t)retries);
+        cbw_map(&w, 2); cbw_uint(&w, 3); cbw_uint(&w, (uint64_t)retries); cbw_uint(&w, 4); cbw_bool(&w, wrong_in_a_row >= 3);
         ctap_reply(cid, 0, b, w.n);
     } else if (sub == 2) {                            /* getKeyAgreement */
         cbw_map(&w, 1); cbw_uint(&w, 1); cose(&w, ka_x, ka_y, -25);
@@ -179,21 +186,41 @@ static void do_client_pin(uint32_t cid, const Cb *c) {
         pin_set = 1; retries = 8;
         fprintf(stderr, "softfido: PIN puesto\n");
         ctap_reply(cid, 0, NULL, 0);
-    } else if (sub == 5) {                            /* getPINToken */
+    } else if (sub == 5 || sub == 4) {                /* getPINToken; changePIN: the old one is checked the same way */
         uint8_t shared[32], h[32], dec[16];
-        int ka = cb_map_int(c, 0, 3), he = cb_map_int(c, 0, 6);
+        int ka = cb_map_int(c, 0, 3), he = cb_map_int(c, 0, 6), au = cb_map_int(c, 0, 4), ne = cb_map_int(c, 0, 5);
         if (!pin_set) { ctap_reply(cid, 0x35, NULL, 0); return; }
         if (retries <= 0) { ctap_reply(cid, 0x32, NULL, 0); return; }
+        if (wrong_in_a_row >= 3) { ctap_reply(cid, 0x34, NULL, 0); return; }
         if (shared_from(c, ka, shared) || cb_type(c, he) != CB_BYTES || c->it[he].len != 16) { ctap_reply(cid, 0x14, NULL, 0); return; }
+        if (sub == 4) {                               /* pinAuth = HMAC(shared, newPinEnc || pinHashEnc) */
+            uint8_t all[80], mac[32];
+            if (cb_type(c, ne) != CB_BYTES || c->it[ne].len != 64 || cb_type(c, au) != CB_BYTES || c->it[au].len != 16) { ctap_reply(cid, 0x14, NULL, 0); return; }
+            memcpy(all, c->it[ne].ptr, 64); memcpy(all + 64, c->it[he].ptr, 16);
+            hmac_sha256(shared, 32, all, 80, mac);
+            if (memcmp(mac, c->it[au].ptr, 16)) { ctap_reply(cid, 0x33, NULL, 0); return; }
+        }
         aes_iv0(shared, c->it[he].ptr, dec, 16, 0);
         sha256(pin, strlen(pin), h);
         if (memcmp(dec, h, 16)) {
             retries--;
+            wrong_in_a_row++;
             new_key_agreement();
-            ctap_reply(cid, retries <= 0 ? 0x32 : 0x31, NULL, 0);
+            ctap_reply(cid, retries <= 0 ? 0x32 : wrong_in_a_row >= 3 ? 0x34 : 0x31, NULL, 0);
             return;
         }
         retries = 8;
+        wrong_in_a_row = 0;
+        if (sub == 4) {
+            uint8_t np[64];
+            aes_iv0(shared, c->it[ne].ptr, np, 64, 0);
+            size_t l = strnlen((char *)np, 64);
+            if (l < 4 || l > 63) { ctap_reply(cid, 0x37, NULL, 0); return; }
+            memcpy(pin, np, l); pin[l] = 0;
+            vc_random(pin_token, 32);
+            ctap_reply(cid, 0, NULL, 0);
+            return;
+        }
         uint8_t enc[32];
         aes_iv0(shared, pin_token, enc, 32, 1);
         cbw_map(&w, 1); cbw_uint(&w, 2); cbw_bytes(&w, enc, 32);
@@ -202,12 +229,12 @@ static void do_client_pin(uint32_t cid, const Cb *c) {
 }
 
 /* credencial = nonce(24) || XChaCha20-Poly1305(master, CredRandom(32), ad = rpIdHash) || mac(16) */
-static void make_cred_id(const uint8_t rph[32], const uint8_t credrandom[32], uint8_t id[72]) {
-    vc_random(id, 24);
+static void make_cred_id(const uint8_t rph[32], const uint8_t credrandom[32], uint8_t id[255]) {
+    vc_random(id, 255);                               /* what is over 72 is only there to be long */
     crypto_aead_lock(id + 24, id + 56, master, id, rph, 32, credrandom, 32);
 }
 static int open_cred_id(const uint8_t rph[32], const uint8_t *id, size_t n, uint8_t credrandom[32]) {
-    if (n != 72) return -1;
+    if (n != (size_t)cred_len) return -1;
     return crypto_aead_unlock(credrandom, id + 56, master, id, rph, 32, id + 24, 32);
 }
 
@@ -215,22 +242,22 @@ static int open_cred_id(const uint8_t rph[32], const uint8_t *id, size_t n, uint
 static void finish_make(uint32_t cid, const Cb *c) {
     int rp = cb_map_int(c, 0, 2), id = cb_map_text(c, rp, "id");
     if (cb_type(c, id) != CB_TEXT) { ctap_reply(cid, 0x14, NULL, 0); return; }
-    uint8_t rph[32], cr[32], credid[72], px[32], py[32], priv[32];
+    uint8_t rph[32], cr[32], credid[255], px[32], py[32], priv[32];
     sha256(c->it[id].ptr, c->it[id].len, rph);
     int ext = cb_map_int(c, 0, 6);
     int want_hmac = cb_type(c, cb_map_text(c, ext, "hmac-secret")) == CB_TRUE;
     vc_random(cr, 32);
     make_cred_id(rph, cr, credid);
     p256_keypair(priv, px, py);
-    uint8_t ad[512];
+    uint8_t ad[768];
     size_t n = 0;
     memcpy(ad, rph, 32); n = 32;
-    ad[n++] = (uint8_t)(0x01 | 0x40 | (want_hmac ? 0x80 : 0) | (cb_map_int(c, 0, 8) >= 0 ? 0x04 : 0));
+    ad[n++] = (uint8_t)(0x01 | 0x40 | (want_hmac ? 0x80 : 0) | (bio || cb_map_int(c, 0, 8) >= 0 ? 0x04 : 0));
     counter++;
     ad[n++] = (uint8_t)(counter >> 24); ad[n++] = (uint8_t)(counter >> 16); ad[n++] = (uint8_t)(counter >> 8); ad[n++] = (uint8_t)counter;
     memcpy(ad + n, aaguid, 16); n += 16;
-    ad[n++] = 0; ad[n++] = 72;
-    memcpy(ad + n, credid, 72); n += 72;
+    ad[n++] = 0; ad[n++] = (uint8_t)cred_len;
+    memcpy(ad + n, credid, (size_t)cred_len); n += (size_t)cred_len;
     CbW w;
     cbw_init(&w, ad + n, sizeof ad - n);
     cose(&w, px, py, -7);
@@ -258,9 +285,11 @@ static void finish_assert(uint32_t cid, const Cb *c, const uint8_t rph[32], cons
         if (memcmp(mac, c->it[sa].ptr, 16)) { ctap_reply(cid, 0x14, NULL, 0); return; }   /* saltAuth mal */
         size_t sl = c->it[se].len;
         aes_iv0(shared, c->it[se].ptr, salt, sl, 0);
-        uint8_t plain[64];
-        hmac_sha256(cr, 32, salt, 32, plain);
-        if (sl == 64) hmac_sha256(cr, 32, salt + 32, 32, plain + 32);
+        uint8_t plain[64], one[32];                   /* CredRandomWithUV or CredRandomWithoutUV, by the answer's uv bit */
+        if (one_secret) memcpy(one, cr, 32);
+        else hmac_sha256(cr, 32, (const uint8_t *)(uv ? "with uv" : "without uv"), uv ? 7 : 10, one);
+        hmac_sha256(one, 32, salt, 32, plain);
+        if (sl == 64) hmac_sha256(one, 32, salt + 32, 32, plain + 32);
         aes_iv0(shared, plain, out, sl, 1);
         outn = sl;
     }
@@ -320,7 +349,7 @@ static void do_make(uint32_t cid, const Cb *c) {
         if (cb_int(c, cb_map_text(c, cb_at(c, params, k), "alg"), &alg) == 0 && alg == -7) es256 = 1;
     }
     if (!es256) { ctap_reply(cid, 0x26, NULL, 0); return; }
-    if (pin_set && auth < 0) { ctap_reply(cid, 0x36, NULL, 0); return; }
+    if ((pin_set || always_uv) && !bio && auth < 0) { ctap_reply(cid, 0x36, NULL, 0); return; }
     if (auth >= 0) { int e = check_pin_auth(c, auth, c->it[cdh].ptr); if (e) { ctap_reply(cid, (uint8_t)e, NULL, 0); return; } }
     int st = wait_touch(cid);
     if (st) { ctap_reply(cid, (uint8_t)st, NULL, 0); return; }
@@ -330,6 +359,11 @@ static void do_make(uint32_t cid, const Cb *c) {
 static void do_assert(uint32_t cid, const Cb *c) {
     int rp = cb_map_int(c, 0, 1), cdh = cb_map_int(c, 0, 2), al = cb_map_int(c, 0, 3), auth = cb_map_int(c, 0, 6);
     if (cb_type(c, rp) != CB_TEXT || cb_type(c, cdh) != CB_BYTES || c->it[cdh].len != 32) { ctap_reply(cid, 0x14, NULL, 0); return; }
+    /* "up": false asks only whether it has one of these credentials: no touch, no PIN (CTAP 2.1, 6.1.2), and nothing secret with it */
+    const int silent = cb_type(c, cb_map_text(c, cb_map_int(c, 0, 5), "up")) == CB_FALSE;
+    if (silent && no_silent) { ctap_reply(cid, 0x2c, NULL, 0); return; }
+    if (silent && cb_map_int(c, 0, 4) >= 0) { ctap_reply(cid, 0x2b, NULL, 0); return; }
+    if (always_uv && !bio && auth < 0 && !silent) { ctap_reply(cid, 0x36, NULL, 0); return; }       /* before it looks at the credentials */
     uint8_t rph[32], cr[32];
     sha256(c->it[rp].ptr, c->it[rp].len, rph);
     int found = -1;
@@ -338,9 +372,9 @@ static void do_assert(uint32_t cid, const Cb *c) {
         if (cb_type(c, id) == CB_BYTES && open_cred_id(rph, c->it[id].ptr, c->it[id].len, cr) == 0) found = id;
     }
     if (found < 0) { ctap_reply(cid, 0x2e, NULL, 0); return; }
-    int uv = 0;
+    int uv = bio && always_uv;                                 /* it asks for the finger by itself */
     if (auth >= 0) { int e = check_pin_auth(c, auth, c->it[cdh].ptr); if (e) { ctap_reply(cid, (uint8_t)e, NULL, 0); return; } uv = 1; }
-    int st = wait_touch(cid);
+    int st = silent ? 0 : wait_touch(cid);
     if (st) { ctap_reply(cid, (uint8_t)st, NULL, 0); return; }
     finish_assert(cid, c, rph, cr, c->it[found].ptr, c->it[found].len, uv);
 }
@@ -366,7 +400,7 @@ static void handle_msg(uint32_t cid, uint8_t cmd, const uint8_t *d, size_t n) {
     if (n > 1 && cb_parse(&c, d + 1, n - 1, it, 256, 0)) { ctap_reply(cid, 0x12, NULL, 0); return; }   /* INVALID_CBOR */
     if (n == 1) { c.it = it; c.n = 0; }
     switch (d[0]) {
-    case 0x04: do_get_info(cid); break;
+    case 0x04: if (no_info) ctap_reply(cid, 0x7f, NULL, 0); else do_get_info(cid); break;
     case 0x06: do_client_pin(cid, &c); break;
     case 0x01: do_make(cid, &c); break;
     case 0x02: do_assert(cid, &c); break;
@@ -448,7 +482,14 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--seed") && i + 1 < argc) {
             const char *h = argv[++i];
             for (int k = 0; k < 32 && h[2 * k] && h[2 * k + 1]; k++) { unsigned v; sscanf(h + 2 * k, "%2x", &v); master[k] = (uint8_t)v; }
-        } else { fprintf(stderr, "uso: softfido [--pin PIN] [--touches N] [--seed hex32]\n"); return 2; }
+        } else if (!strcmp(argv[i], "--one-secret")) one_secret = 1;
+        else if (!strcmp(argv[i], "--always-uv")) always_uv = 1;
+        else if (!strcmp(argv[i], "--bio")) bio = 1;
+        else if (!strcmp(argv[i], "--no-info")) no_info = 1;           /* one that fails when it is asked what it is */
+        else if (!strcmp(argv[i], "--no-silent")) no_silent = 1;       /* an older one, which says no to "up": false */
+        else if (!strcmp(argv[i], "--retries") && i + 1 < argc) retries = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--cred-len") && i + 1 < argc) { cred_len = atoi(argv[++i]); if (cred_len < 72 || cred_len > 255) return 2; }
+        else { fprintf(stderr, "uso: softfido [--pin PIN] [--touches N] [--seed hex32]\n"); return 2; }
     }
     vc_random(pin_token, 32);
     new_key_agreement();

@@ -153,6 +153,7 @@
   "err.other-key": "Dieser Sicherheitsschlüssel öffnet diesen Tresor nicht.",
   "err.pin": "Die PIN des Sicherheitsschlüssels ist falsch.",
   "err.pin-needed": "Dieser Sicherheitsschlüssel hat eine PIN. Gib sie ein und versuche es erneut.",
+  "err.pin-unset": "Dieser Sicherheitsschlüssel hat noch keine PIN. Lass das PIN-Feld leer oder richte zuerst eine PIN auf dem Schlüssel ein.",
   "err.pin-locked": "Der Sicherheitsschlüssel hat sich nach zu vielen falschen PINs gesperrt. Öffne den Tresor auf einem anderen Weg.",
   "err.no-key": "Es ist kein Sicherheitsschlüssel eingesteckt.",
   "err.no-touch": "Der Sicherheitsschlüssel wurde nicht rechtzeitig berührt. Versuche es erneut.",
