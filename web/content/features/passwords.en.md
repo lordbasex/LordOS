@@ -86,7 +86,7 @@ An extension of LordOS's own fills, saves and updates your logins in Chromium, G
 - the first time for each account on each site, and again after the vault locks, LordOS asks you in its own window, which no page can cover;
 - the browser gets that one login. Not the list, not the vault, and before your yes not even whether you have an account there;
 - a site made to look like yours gets nothing, and only https pages are filled;
-- with several vaults, you choose which ones a browser may use, and LordOS says which one each account is in. The browser isn't told that there are several;
+- with several vaults, each browser uses one: you choose it when you link it, and to change it you unlink it and link it again. The browser isn't told that there are several;
 - the vault opens where it always did, with your password or your security key. The browser sees neither.
 
 A program running as you that reads your browser's own files can still ask as that browser. "Ask on every fill" shows you a question each time.

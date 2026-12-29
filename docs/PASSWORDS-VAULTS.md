@@ -164,7 +164,7 @@ only where the things of the system that have no other place are:
 | Terminal and apps that **fill** (`AutofillButton`, the Terminal's bar) | What fits in any vault that is **open**, each row with its vault's name. A locked one isn't opened or mentioned |
 | Terminal and apps that **save** | The bar says the vault and lets it be changed among the open ones. It starts with the last one used for that, and with the principal the first time |
 | One-time codes, SSH items | The vault the item is in. They are filled as above |
-| Browser extension ([PASSWORDS-BROWSER.md](PASSWORDS-BROWSER.md#several-vaults)) | The person ticks which vaults a browser may use, the principal only at first; it gets what fits only from the ones that are open, and only while the principal is; saving asks in which. The names are drawn by `lord-server`, and the browser never gets them |
+| Browser extension ([PASSWORDS-BROWSER.md](PASSWORDS-BROWSER.md#one-browser-one-vault)) | One vault for each browser, chosen while linking it and never changed; it gets and saves only there, and only while that one is open. The names are drawn by `lord-server`, and the browser never gets them |
 | Hands, Alma, `lordos-mcp`, the remote desktop's helpers | **None, as today.** Not the names either |
 
 Until a stage extends it, everything outside of Passwords goes on using the principal, with the code there is.

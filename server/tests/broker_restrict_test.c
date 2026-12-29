@@ -81,6 +81,11 @@ static int v_piped = -1;
 int vc_move_pipe(unsigned from, unsigned to) { if (from == to) return -1; v_piped = (int)(from * 10 + to); return 77; }
 const char *vc_vault_remove(unsigned no, int versions) { if (!no) return "main"; v_removed = (int)no * 10 + versions; return NULL; }
 char *vc_vaults_json(void) { return strdup("{\"max\":16,\"vaults\":[{\"no\":0,\"title\":\"Secret name\"}]}"); }
+/* the browsers and the vault of each (webpw/webpw.c, tested by build/webpw-e2e) */
+static int l_bad, l_unlinked, l_named;
+char *webpw_links(void) { return l_bad ? NULL : strdup("{\"links\":[{\"id\":\"b1\",\"name\":\"Secret browser\"}]}"); }
+int webpw_unlink(const char *id) { if (l_bad || strcmp(id, "b1")) return -1; l_unlinked++; return 0; }
+int webpw_rename(const char *id, const char *name) { if (l_bad || strcmp(id, "b1") || strcmp(name, "Mine")) return -1; l_named++; return 0; }
 void brokerkr_handle(int conn, int fd, uint32_t reqid, const char *app, char *payload, uint32_t len) { (void)conn; (void)fd; (void)reqid; (void)app; (void)payload; (void)len; }
 int brokerkr_resolve(uint32_t prompt, int allow) { (void)prompt; (void)allow; return 0; }
 void brokerkr_conn_closed(int conn) { (void)conn; }
@@ -735,6 +740,7 @@ int main(void) {
         #define V(s) call(BOP_VAULTS, s, sizeof(s) - 1)
         check(V("list") && got_status == BST_DENIED && !strstr(got, "Secret"), "vaults: another app gets no name");
         check(V("open\0" "1") && got_status == BST_DENIED && got_fd < 0 && !v_tag, "vaults: nor a channel");
+        check(V("links") && got_status == BST_DENIED && !strstr(got, "Secret") && V("unlink\0" "b1") && got_status == BST_DENIED && V("rename\0" "b1\0" "Mine") && got_status == BST_DENIED && !l_unlinked && !l_named, "browsers: another app sees none and changes none");
         if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, pv)) { perror("socketpair"); return 1; }
         app_end = pv[0]; srv_end = pv[1];
         brokersrv_add(srv_end, "passwords", 4344);
@@ -757,8 +763,15 @@ int main(void) {
         check(V("open\0" "0") && got_status == BST_ERROR && got_fd < 0, "vaults: the first one's isn't given here");
         check(V("open\0" "01") && got_status == BST_ERROR && V("open\0" "1x") && got_status == BST_ERROR && V("open\0") && got_status == BST_ERROR, "vaults: a number, or nothing");
         check(V("read\0" "1") && got_status == BST_ERROR && V("open\0" "1\0" "/etc") && got_status == BST_ERROR && V("") && got_status == BST_ERROR, "vaults: nothing else can be asked");
+        check(V("links") && got_status == BST_OK && strstr(got, "Secret browser"), "browsers: Passwords gets them");
+        check(V("rename\0" "b1\0" "Mine") && got_status == BST_OK && l_named == 1 && V("rename\0" "b1") && got_status == BST_ERROR && V("rename\0" "b2\0" "Mine") && got_status == BST_ERROR && l_named == 1, "browsers: a new name, for one that is there");
+        check(V("unlink\0" "b2") && got_status == BST_ERROR && V("unlink") && got_status == BST_ERROR && V("unlink\0" "b1\0" "b2") && got_status == BST_ERROR && !l_unlinked, "browsers: one that isn't unlinked is never said to be");
+        l_bad = 1;
+        check(V("links") && got_status == BST_ERROR && V("unlink\0" "b1") && got_status == BST_ERROR && V("rename\0" "b1\0" "Mine") && got_status == BST_ERROR, "browsers: a list that can't be read is an error, never an empty one");
+        l_bad = 0;
         agent_owns = 1;
         v_tag = 40;
+        check(V("links") && got_status == BST_DENIED && !strstr(got, "Secret") && V("unlink\0" "b1") && got_status == BST_DENIED && V("rename\0" "b1\0" "Mine") && got_status == BST_DENIED && !l_unlinked && l_named == 1, "browsers: nothing for an AI agent's input");
         check(V("list") && got_status == BST_DENIED && !strstr(got, "Secret"), "vaults: an AI agent's input gets no name");
         check(V("open\0" "2") && got_status == BST_DENIED && got_fd < 0 && v_tag == 40, "vaults: nor a channel");
         check(V("remove\0" "2\0" "1") && got_status == BST_DENIED && !v_removed && V("lock") && got_status == BST_DENIED && !v_locked, "vaults: nor changes the list");
@@ -767,6 +780,7 @@ int main(void) {
         agent_owns = 0;
         check(call(BOP_VAULT_FIDO, "1", 1) && got_status != BST_OK, "vaults: closed, the key isn't its any more");
         check(V("remove\0" "2\0" "1") && got_status == BST_OK && v_removed == 21 && V("remove\0" "0\0" "0") && got_status == BST_ERROR && !strcmp(got, "main"), "vaults: one is taken out, never the first");
+        check(V("unlink\0" "b1") && got_status == BST_OK && l_unlinked == 1, "browsers: and unlinked");
         check(V("lock") && got_status == BST_OK && v_locked == 1, "vaults: all of them are locked");
         close(pv[0]);
         app_end = old_app; srv_end = old_srv;

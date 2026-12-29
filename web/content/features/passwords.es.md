@@ -86,7 +86,7 @@ Una extensión propia de LordOS completa, guarda y actualiza tus cuentas en Chro
 - la primera vez por cada cuenta en cada sitio, y de nuevo cuando la bóveda se bloquea, LordOS te pregunta en una ventana propia que ninguna página puede tapar;
 - el navegador recibe esa única cuenta. Ni la lista, ni la bóveda, y antes de tu sí, ni siquiera si tenés una cuenta ahí;
 - un sitio hecho para parecerse al tuyo no recibe nada, y solo se completan páginas https;
-- con varias bóvedas, elegís cuáles puede usar un navegador, y LordOS dice en cuál está cada cuenta. Al navegador no se le cuenta que hay varias;
+- con varias bóvedas, cada navegador usa una sola: la elegís al vincularlo, y para cambiarla lo desvinculás y lo vinculás de nuevo. Al navegador no se le cuenta que hay varias;
 - la bóveda se abre donde siempre, con tu contraseña o tu llave de seguridad. El navegador no ve ninguna de las dos.
 
 Un programa que corre con tu usuario y lee los archivos de tu navegador todavía puede pedir como si fuera ese navegador. "Preguntar en cada uso" te muestra una pregunta cada vez.
