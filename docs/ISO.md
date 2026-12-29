@@ -855,6 +855,10 @@ LordOS went into the free space with `EFI/LordOS/grubia32.efi`, the marked copy 
 other partition's bytes and `EFI/APPLE` stayed the same. With empty firmware variables it starts through the marked copy, to the
 desktop. The video choice was corrected after that install; the same setting was then put on that disk by hand, and it started again.
 
+**`EFI/BOOT` already there** (the same kind of disk, the corrected installer, unattended, a dry run and then the real install). With another system's
+`BOOTIA32.EFI`: the dry run and the install both print the warning, and that file stayed the same, byte for byte. With an earlier LordOS's marked copy: no warning, and it
+became the new loader, with the marker brought up to date. Both installs ended well with `grub-efi-ia32` and the firmware entry; the two disks weren't started afterwards.
+
 - **Other computers, what was compared:** the boot step's real commands. The installer's lines of before this change and today's ran under the
   same test recorder in 13 cases of a 64-bit EFI and one of BIOS (whole disk, free space, manual keeping and formatting the EFI partition, `EFI/BOOT` there or not, a failing
   `grub-install`, `grub-mkconfig`, copy or `efibootmgr`): the same programs, arguments, answers for GRUB's package, messages and errors. `build/install-plan-test`
@@ -864,9 +868,8 @@ desktop. The video choice was corrected after that install; the same setting was
 - **Automatic:** `build/install-plan-test` (the commands on both kinds of EFI, the refusal, the warnings), `build/grubmeta-test`,
   `build/efifallback-test`, `build/pkg-test` (the package engine's rules, on both firmwares), `build/autoinstall-test`,
   `server/tests/installer_disk_model_test.mjs`, and `server/tests/pkg_local_ia32_test.sh` (the real action for a `.deb` file, with a pretend `dpkg`). Each new rule was broken on purpose, and a test noticed every time.
-- **Not run end to end:** no ISO has come out of a whole `build.sh` with this. The package engine's rules have only those tests; in the virtual machine the
-  updates were done with `dpkg`. The runs in the table were made before the last corrections (an `EFI/BOOT` that already exists, the warnings,
-  the updates that wait).
+- **Not run end to end:** no ISO has come out of a whole `build.sh` with this. The package engine's rules have only their tests; in the virtual machine the
+  updates were done with `dpkg`. The wizard's warning was tested as a model and in its bundle, not seen on a screen.
 - **Only a real one can tell:** whether its firmware shows the stick and then starts the installed disk by itself, whether its graphics card gives a picture when started through EFI, its Wi-Fi, sound,
   camera, trackpad and sleep, and whether it really is as slow as expected.
 
