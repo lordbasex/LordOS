@@ -291,6 +291,7 @@
   "fs.outsideHome": "Aquesta ubicació és fora de la carpeta personal o no és vàlida",
   "fs.nameTooLong": "El nom és massa llarg (màx. {max} bytes; les lletres accentuades i no llatines ocupen de 2 a 4 cadascuna)",
   "fs.protected": "Aquesta carpeta està protegida",
+  "fs.protectedBrowser": "Aquesta carpeta indica a un navegador quins programes i extensions ha d’iniciar; per això no es pot moure, canviar de nom ni posar a la Paperera. El que sí que es pot moure és el perfil del navegador, a dins: «firefox» per al Firefox, «Default» per als altres.",
   "fs.systemFolder": "Fitxers no mostra les carpetes internes del sistema (/proc, /sys, /dev i /run)",
   "fs.tooLarge": "El fitxer és massa gran (màx. {max})",
   "fs.tooManyCopies": "Hi ha massa còpies en curs; torna-ho a provar quan n’acabi una",

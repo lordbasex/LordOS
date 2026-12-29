@@ -291,6 +291,7 @@
   "fs.outsideHome": "Vị trí đó nằm ngoài thư mục nhà của bạn hoặc không hợp lệ",
   "fs.nameTooLong": "Tên quá dài (tối đa {max} byte; chữ có dấu và chữ không phải Latin chiếm 2 đến 4 byte mỗi chữ)",
   "fs.protected": "Thư mục đó được bảo vệ",
+  "fs.protectedBrowser": "Thư mục này cho trình duyệt biết cần khởi động những chương trình và tiện ích nào, nên không thể di chuyển, đổi tên hoặc chuyển vào Thùng rác. Có thể di chuyển hồ sơ của trình duyệt ở bên trong: “firefox” với Firefox, “Default” với các trình duyệt khác.",
   "fs.systemFolder": "Tệp không hiển thị các thư mục nội bộ của hệ thống (/proc, /sys, /dev và /run)",
   "fs.tooLarge": "Tệp quá lớn (tối đa {max})",
   "fs.tooManyCopies": "Có quá nhiều lượt sao chép đang thực hiện; hãy thử lại khi một lượt hoàn tất",

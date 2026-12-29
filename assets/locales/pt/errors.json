@@ -291,6 +291,7 @@
   "fs.outsideHome": "Esse local está fora da sua pasta pessoal ou não é válido",
   "fs.nameTooLong": "O nome é longo demais (máx. {max} bytes; letras acentuadas e não latinas ocupam de 2 a 4 cada)",
   "fs.protected": "Essa pasta é protegida",
+  "fs.protectedBrowser": "Esta pasta diz a um navegador quais programas e extensões iniciar, por isso não pode ser movida, renomeada nem enviada para o Lixo. O que pode ser movido é o perfil do navegador, dentro dela: “firefox” para o Firefox, “Default” para os outros.",
   "fs.systemFolder": "O Arquivos não mostra as pastas internas do sistema (/proc, /sys, /dev e /run)",
   "fs.tooLarge": "O arquivo é grande demais (máx. {max})",
   "fs.tooManyCopies": "Há cópias demais em andamento; tente de novo quando uma terminar",

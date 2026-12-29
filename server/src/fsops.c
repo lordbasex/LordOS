@@ -676,7 +676,7 @@ int fsops_protected_resolved(const char *real) {
 }
 
 /* Is a protected path strictly below real? (Cleaner's rule table: a rule's root must not hold one.) */
-int fsops_protected_below(const char *real) {
+static int below(const char *real, int browsers) {
     if (hands_real[0] && strcmp(hands_real, real) && fsprotect_under(hands_real, real)) return 1;   /* Hands' action log, by its real path */
     if (fsops_vault_holds(real)) return 1;
     for (int i = 0; i < FSOPS_PF_COUNT; i++)
@@ -684,9 +684,20 @@ int fsops_protected_below(const char *real) {
     for (int i = 0; fsprotect_paths[i]; i++) {
         char p[PATH_MAX + 64];
         pathf(p, sizeof p, "%s%s", home, fsprotect_paths[i]);
-        if (strcmp(p, real) && fsprotect_under(p, real)) return 1;
+        if (strcmp(p, real) && fsprotect_under(p, real) && (browsers || !fsprotect_browser(fsprotect_paths[i]))) return 1;
     }
     return 0;
+}
+int fsops_protected_below(const char *real) { return below(real, 1); }
+/* for what isn't moved because of what it holds (from or to, as they are refused): when that is only what a browser starts, it is said */
+static const char *holds_code(const char *from, const char *to) {
+    const char *r[2] = { from, to };
+    int browser = 0;
+    for (int i = 0; i < 2; i++) {
+        if (r[i] && (fsops_protected(r[i]) || fsops_vault(r[i]) || below(r[i], 0))) return "fs.protected";
+        if (r[i] && below(r[i], 1)) browser = 1;
+    }
+    return browser ? "fs.protectedBrowser" : "fs.protected";
 }
 
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
@@ -726,7 +737,7 @@ int fsops_rename(const char *from, const char *to, char *err, size_t errlen) { r
 int fsops_rename_at(int fromfd, const char *from, const char *real_from, int tofd, const char *to, const char *real_to, char *err, size_t errlen) {
     if (held(real_from, err, errlen) || stays(real_from, err, errlen)) return -1;
     if (fsops_protected(real_from) || fsops_protected(real_to) || fsops_protected_below(real_from) || fsops_protected_below(real_to)) {
-        seterr(err, errlen, "fs.protected");
+        seterr(err, errlen, holds_code(real_from, real_to));
         return -1;
     }
     if (!renameat2(fromfd, from, tofd, to, RENAME_NOREPLACE)) return 0;
@@ -1503,7 +1514,7 @@ static void *job_main(void *arg) {
 int fsjob_start(const char *src, const char *dst, int move, char *err, size_t errlen) {
     struct stat st;
     if (held(src, err, errlen) || (move && stays(src, err, errlen))) return -1;         /* a copy too: of a disk in use it may be broken */
-    if ((move && fsops_protected_below(src)) || fsops_protected_below(dst) || (move && fsops_vault(src)) || fsops_vault(dst)) { seterr(err, errlen, "fs.protected"); return -1; }
+    if ((move && fsops_protected_below(src)) || fsops_protected_below(dst) || (move && fsops_vault(src)) || fsops_vault(dst)) { seterr(err, errlen, holds_code(move ? src : NULL, dst)); return -1; }
     /* a Cloud account or a network share (from the mount table, without touching the paths): the lstat calls go to
      * the job's thread (job_main), so a missing name's lookup never waits on the server here */
     int src_remote = fsops_remote_path(src), dst_remote = fsops_remote_path(dst), remote = src_remote || dst_remote;
@@ -1618,7 +1629,7 @@ static void url_decode(const char *s, char *out, size_t n) {
  * .trashinfo and for choosing the trash. dest (optional) gets the item's path inside the Trash. On
  * failure errno says why. */
 static int trash_put(int dirfd, const char *from, const char *real, char *destout, size_t destn, char *err, size_t errlen) {
-    if (fsops_protected_below(real) || fsops_vault(real)) { seterr(err, errlen, "fs.protected"); errno = EPERM; return -1; }
+    if (fsops_protected_below(real) || fsops_vault(real)) { seterr(err, errlen, holds_code(real, NULL)); errno = EPERM; return -1; }
     if (stays(real, err, errlen)) return -1;
     char dir[PATH_MAX], top[PATH_MAX];
     int rel;
@@ -1677,7 +1688,7 @@ static int move_free(int fromfd, const char *from, int tofd, const char *to);
 int fsops_replace_at(int fromfd, const char *from, const char *real_from, int tofd, const char *to, const char *real_to, char *err, size_t errlen) {
     if (held(real_from, err, errlen) || held(real_to, err, errlen)) return -1;
     if (fsops_protected(real_from) || fsops_protected(real_to) || fsops_protected_below(real_from) || fsops_protected_below(real_to)) {
-        seterr(err, errlen, "fs.protected");
+        seterr(err, errlen, holds_code(real_from, real_to));
         return -1;
     }
     struct stat a, b;
@@ -1848,7 +1859,7 @@ int fstrash_restore(const char *id, char *err, size_t errlen) {
     if (!realpath(parent[0] ? parent : "/", rparent) || !fsops_allowed(rparent)) { seterr(err, errlen, "fs.trashOriginGone"); return -1; }
     char dest[PATH_MAX * 2];
     pathf(dest, sizeof dest, "%s/%s", rparent, sl + 1);
-    if (fsops_protected(dest) || fsops_protected_below(dest)) { seterr(err, errlen, "fs.protected"); return -1; }
+    if (fsops_protected(dest) || fsops_protected_below(dest)) { seterr(err, errlen, holds_code(dest, NULL)); return -1; }
     struct stat st;
     if (!lstat(dest, &st)) { seterr(err, errlen, "fs.trashRestoreExists"); return -1; }
     const char *wait = waiting_code(dest);

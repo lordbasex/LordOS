@@ -291,6 +291,7 @@
   "fs.outsideHome": "Sijainti on kotikansiosi ulkopuolella tai ei ole kelvollinen",
   "fs.nameTooLong": "Nimi on liian pitkä (enintään {max} tavua; tarkkeelliset ja muut kuin latinalaiset kirjaimet vievät 2–4 kukin)",
   "fs.protected": "Kansio on suojattu",
+  "fs.protectedBrowser": "Tämä kansio kertoo selaimelle, mitkä ohjelmat ja laajennukset se käynnistää, joten sitä ei voi siirtää, nimetä uudelleen eikä laittaa roskakoriin. Sen sisällä olevan selaimen profiilin voi siirtää: Firefoxilla ”firefox”, muilla ”Default”.",
   "fs.systemFolder": "Tiedostot ei näytä järjestelmän sisäisiä kansioita (/proc, /sys, /dev ja /run)",
   "fs.tooLarge": "Tiedosto on liian suuri (enint. {max})",
   "fs.tooManyCopies": "Liian monta kopiointia käynnissä; yritä uudelleen, kun jokin valmistuu",

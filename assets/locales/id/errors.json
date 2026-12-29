@@ -291,6 +291,7 @@
   "fs.outsideHome": "Lokasi itu berada di luar folder rumah Anda atau tidak valid",
   "fs.nameTooLong": "Nama terlalu panjang (maks. {max} byte; huruf beraksen dan non-Latin masing-masing memakai 2 sampai 4)",
   "fs.protected": "Folder itu dilindungi",
+  "fs.protectedBrowser": "Folder ini memberi tahu browser program dan ekstensi mana yang harus dijalankan, jadi tidak dapat dipindahkan, diganti namanya, atau dimasukkan ke Sampah. Yang dapat dipindahkan adalah profil browser di dalamnya: “firefox” untuk Firefox, “Default” untuk yang lain.",
   "fs.systemFolder": "Berkas tidak menampilkan folder internal sistem (/proc, /sys, /dev, dan /run)",
   "fs.tooLarge": "Berkas terlalu besar (maks. {max})",
   "fs.tooManyCopies": "Terlalu banyak penyalinan yang sedang berjalan; coba lagi saat salah satunya selesai",

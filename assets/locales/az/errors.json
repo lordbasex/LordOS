@@ -291,6 +291,7 @@
   "fs.outsideHome": "Bu yer ev qovluğunuzdan kənardadır və ya yararsızdır",
   "fs.nameTooLong": "Ad çox uzundur (maks. {max} bayt; diakritikli və qeyri-latın hərfləri hər biri 2-4 bayt tutur)",
   "fs.protected": "Bu qovluq qorunur",
+  "fs.protectedBrowser": "Bu qovluq brauzerə hansı proqramları və genişlənmələri işə salacağını bildirir, ona görə də köçürülə, adı dəyişdirilə və ya Zibil qutusuna atıla bilməz. Köçürülə bilən brauzerin içəridəki profilidir: Firefox üçün “firefox”, digərləri üçün “Default”.",
   "fs.systemFolder": "Fayllar sistemin daxili qovluqlarını (/proc, /sys, /dev və /run) göstərmir",
   "fs.tooLarge": "Fayl çox böyükdür (maks. {max})",
   "fs.tooManyCopies": "Həddindən çox kopyalama icra olunur; biri bitəndə yenidən cəhd edin",

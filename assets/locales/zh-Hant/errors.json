@@ -291,6 +291,7 @@
   "fs.outsideHome": "該位置不在你的個人資料夾內，或無效",
   "fs.nameTooLong": "名稱太長（最多 {max} 位元組；中文等非拉丁字元每個佔 2 到 4 位元組）",
   "fs.protected": "該資料夾受保護",
+  "fs.protectedBrowser": "該資料夾告訴瀏覽器要啟動哪些程式和延伸功能，因此不能移動、重新命名或丟到垃圾桶。可以移動的是其中的瀏覽器設定檔：Firefox 為「firefox」，其他瀏覽器為「Default」。",
   "fs.systemFolder": "「檔案」不會顯示系統的內部資料夾（/proc、/sys、/dev 與 /run）",
   "fs.tooLarge": "檔案太大（上限 {max}）",
   "fs.tooManyCopies": "進行中的拷貝太多；請在其中一個完成後再試",

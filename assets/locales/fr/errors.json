@@ -291,6 +291,7 @@
   "fs.outsideHome": "Cet emplacement est en dehors de votre dossier personnel ou n’est pas valide",
   "fs.nameTooLong": "Le nom est trop long (max. {max} octets ; les lettres accentuées et non latines en prennent 2 à 4 chacune)",
   "fs.protected": "Ce dossier est protégé",
+  "fs.protectedBrowser": "Ce dossier indique à un navigateur quels programmes et extensions démarrer : il ne peut donc pas être déplacé, renommé ni mis à la Corbeille. Ce qui peut être déplacé est le profil du navigateur, à l’intérieur : « firefox » pour Firefox, « Default » pour les autres.",
   "fs.systemFolder": "Fichiers n’affiche pas les dossiers internes du système (/proc, /sys, /dev et /run)",
   "fs.tooLarge": "Le fichier est trop volumineux (max. {max})",
   "fs.tooManyCopies": "Trop de copies en cours ; réessayez lorsque l’une d’elles sera terminée",

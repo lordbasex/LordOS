@@ -291,6 +291,7 @@
   "fs.outsideHome": "Ši vieta yra už jūsų namų aplanko ribų arba netinkama",
   "fs.nameTooLong": "Pavadinimas per ilgas (daugiausia {max} baitų; raidės su diakritiniais ženklais ir nelotyniškos užima po 2–4)",
   "fs.protected": "Šis aplankas apsaugotas",
+  "fs.protectedBrowser": "Šis aplankas nurodo naršyklei, kurias programas ir plėtinius paleisti, todėl jo negalima perkelti, pervadinti ar mesti į šiukšlinę. Perkelti galima jame esantį naršyklės profilį: „Firefox“ – „firefox“, kitų – „Default“.",
   "fs.systemFolder": "Failai nerodo vidinių sistemos aplankų (/proc, /sys, /dev ir /run)",
   "fs.tooLarge": "Failas per didelis (daugiausia {max})",
   "fs.tooManyCopies": "Vyksta per daug kopijavimų; bandykite dar kartą, kai vienas baigsis",

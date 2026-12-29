@@ -291,6 +291,7 @@
   "fs.outsideHome": "To miejsce jest poza katalogiem domowym lub jest nieprawidłowe",
   "fs.nameTooLong": "Nazwa jest za długa (maks. {max} bajtów; litery z ogonkami i niełacińskie zajmują po 2 do 4)",
   "fs.protected": "Ten folder jest chroniony",
+  "fs.protectedBrowser": "Ten folder mówi przeglądarce, które programy i rozszerzenia uruchamiać, dlatego nie można go przenieść, zmienić mu nazwy ani umieścić w Koszu. Można przenieść profil przeglądarki, który jest w środku: „firefox” dla Firefoksa, „Default” dla pozostałych.",
   "fs.systemFolder": "Pliki nie pokazują wewnętrznych folderów systemu (/proc, /sys, /dev i /run)",
   "fs.tooLarge": "Plik jest za duży (maks. {max})",
   "fs.tooManyCopies": "Zbyt wiele kopiowań w toku; spróbuj ponownie, gdy któreś się zakończy",

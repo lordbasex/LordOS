@@ -1157,7 +1157,7 @@ build/lordlog-test: tests/lordlog_test.c src/lordlog.c src/lordlog.h
 	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
 	    -o $@ tests/lordlog_test.c src/lordlog.c
 	./$@ || { rm -f $@; exit 1; }
-build/fsops-test: tests/fsops_test.c src/fsops.c src/fsops.h
+build/fsops-test: tests/fsops_test.c src/fsops.c src/fsops.h src/fsprotect.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFSOPS_TEST -o $@ tests/fsops_test.c src/fsops.c -lpthread
 # lord.fs's Async calls (Files on Cloud and network folders): a slow file system never holds the caller (0.8.8.7)
 # settings.json and the clipboard's stores saved off the interface's thread (GitHub #250)

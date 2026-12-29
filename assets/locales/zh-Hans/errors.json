@@ -291,6 +291,7 @@
   "fs.outsideHome": "该位置在你的个人文件夹之外或无效",
   "fs.nameTooLong": "名称太长（最多 {max} 字节；中文等非拉丁字符每个占 2 到 4 字节）",
   "fs.protected": "该文件夹受保护",
+  "fs.protectedBrowser": "该文件夹告诉浏览器要启动哪些程序和扩展，因此不能移动、重新命名或移到废纸篓。可以移动的是其中的浏览器个人资料：Firefox 为“firefox”，其他浏览器为“Default”。",
   "fs.systemFolder": "“文件”不显示系统的内部文件夹（/proc、/sys、/dev 和 /run）",
   "fs.tooLarge": "文件太大（最大 {max}）",
   "fs.tooManyCopies": "进行中的复制太多；请在其中一个完成后再试",

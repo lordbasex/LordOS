@@ -988,9 +988,10 @@ static void vault_placed(void) {
     /* the person's folders where a browser finds what it installs or starts: read as any other, never written, nor put there with their parent */
     {
         static const char *const f[] = { ".config/chromium/External Extensions", ".config/chromium/NativeMessagingHosts", ".config/google-chrome/NativeMessagingHosts", ".config/google-chrome-beta/NativeMessagingHosts",
-                                         ".config/google-chrome-unstable/NativeMessagingHosts", ".mozilla/native-messaging-hosts", ".mozilla/extensions", ".mozilla/pkcs11-modules" };
+                                         ".config/google-chrome-unstable/NativeMessagingHosts", ".mozilla/native-messaging-hosts", ".mozilla/extensions", ".mozilla/pkcs11-modules",
+                                         ".config/BraveSoftware/Brave-Browser/NativeMessagingHosts", ".config/microsoft-edge/NativeMessagingHosts", ".config/vivaldi/NativeMessagingHosts" };
         char d[600], j[700], own[600], up[600];
-        put("own.json", "{}"); path(own, "own.json"); path(up, ".config"); mkdir(up, 0700);
+        put("own.json", "{}"); path(own, "own.json"); path(up, ".config"); mkdir(up, 0700); path(up, ".config/BraveSoftware"); mkdir(up, 0700);
         for (size_t i = 0; i < sizeof f / sizeof *f; i++) {
             /* not there yet: a folder made by hand with it inside doesn't arrive */
             path(d, f[i]); snprintf(up, sizeof up, "%s", d); *strrchr(up, '/') = 0;
@@ -1009,13 +1010,26 @@ static void vault_placed(void) {
             CHECK(fsops_rename(j, own, err, sizeof err) == -1 && fstrash_put(up, err, sizeof err) == -1 && fsops_rename(d, b, err, sizeof err) == -1 && fsops_rename(up, b, err, sizeof err) == -1 && !access(j, F_OK));
             snprintf(j, sizeof j, "%s/Default", up);                    /* the rest of the browser's folder is as it was */
             CHECK(!fsops_protected(j) && !fsops_protected_below(j));
+            /* why its folder stays where it is: a reason of its own, whichever way it was asked for */
+            CHECK(fstrash_put(up, err, sizeof err) == -1 && !strcmp(err, "fs.protectedBrowser"));
+            CHECK(fsops_rename(up, b, err, sizeof err) == -1 && !strcmp(err, "fs.protectedBrowser"));
+            CHECK(fsjob_start(up, b, 1, err, sizeof err) == -1 && !strcmp(err, "fs.protectedBrowser") && !exists("made"));
+        }
+        path(up, ".config/BraveSoftware"); CHECK(fstrash_put(up, err, sizeof err) == -1 && !strcmp(err, "fs.protectedBrowser"));
+        path(up, ".config"); CHECK(fstrash_put(up, err, sizeof err) == -1 && !strcmp(err, "fs.protected"));       /* it holds more than a browser's */
+        /* and what that message says can be moved: the profile, to the Trash and by its name */
+        static const char *const prof[] = { ".mozilla/firefox", ".config/chromium/Default", ".config/google-chrome/Default", ".config/BraveSoftware/Brave-Browser/Default" };
+        for (size_t i = 0; i < sizeof prof / sizeof *prof; i++) {
+            path(d, prof[i]); mkdir(d, 0700); path(b, "profile-kept");
+            CHECK(!fsops_rename(d, b, err, sizeof err) && !fsops_rename(b, d, err, sizeof err) && !fstrash_put(d, err, sizeof err) && !exists(prof[i]));
         }
         unlink(own);
     }
     /* not moved, trashed nor renamed, nor what holds it */
     path(b, "vmoved");
     CHECK(fsjob_start(v, b, 1, err, sizeof err) == -1 || exists("keep/in/v.kdbx"));
-    path(a, "keep"); CHECK(fsjob_start(a, b, 1, err, sizeof err) == -1 && fstrash_put(a, err, sizeof err) == -1 && fstrash_put(v, err, sizeof err) == -1 && fsops_rename(a, b, err, sizeof err) == -1 && fsops_rename(v, b, err, sizeof err) == -1);
+    path(a, "keep"); CHECK(fsjob_start(a, b, 1, err, sizeof err) == -1 && fstrash_put(a, err, sizeof err) == -1 && fstrash_put(v, err, sizeof err) == -1 && fsops_rename(a, b, err, sizeof err) == -1 && fsops_rename(v, b, err, sizeof err) == -1 && !strcmp(err, "fs.protected"));
+    CHECK(fstrash_put(a, err, sizeof err) == -1 && !strcmp(err, "fs.protected") && fsjob_start(v, b, 1, err, sizeof err) == -1 && !strcmp(err, "fs.protected"));       /* a vault, not a browser's */
     CHECK(exists("keep/in/v.kdbx") && !exists("vmoved"));
     /* what a Flatpak app doesn't see: the folder, so nothing in it can push the vault out of what is closed */
     {

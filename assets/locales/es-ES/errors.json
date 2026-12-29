@@ -291,6 +291,7 @@
   "fs.outsideHome": "Ese lugar está fuera de tu carpeta personal o no es válido",
   "fs.nameTooLong": "El nombre es demasiado largo (máx. {max} bytes; las letras con tilde y no latinas ocupan de 2 a 4 cada una)",
   "fs.protected": "Esa carpeta está protegida",
+  "fs.protectedBrowser": "Esta carpeta le dice a un navegador qué programas y extensiones iniciar, por eso no se puede mover, renombrar ni mandar a la Papelera. Lo que sí puedes mover es el perfil del navegador, en su interior: «firefox» para Firefox, «Default» para los demás.",
   "fs.systemFolder": "Archivos no muestra las carpetas internas del sistema (/proc, /sys, /dev y /run)",
   "fs.tooLarge": "El archivo es demasiado grande (máx. {max})",
   "fs.tooManyCopies": "Hay demasiadas copias en curso; prueba de nuevo cuando termine una",

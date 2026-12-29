@@ -291,6 +291,7 @@
   "fs.outsideHome": "Lokasi itu berada di luar folder rumah anda atau tidak sah",
   "fs.nameTooLong": "Nama terlalu panjang (maks. {max} bait; huruf beraksen dan bukan Latin mengambil 2 hingga 4 setiap satu)",
   "fs.protected": "Folder itu dilindungi",
+  "fs.protectedBrowser": "Folder ini memberitahu pelayar program dan sambungan mana yang perlu dimulakan, jadi ia tidak boleh dialihkan, dinamakan semula atau dimasukkan ke Tong Sampah. Yang boleh dialihkan ialah profil pelayar di dalamnya: “firefox” untuk Firefox, “Default” untuk yang lain.",
   "fs.systemFolder": "Fail tidak menunjukkan folder dalaman sistem (/proc, /sys, /dev dan /run)",
   "fs.tooLarge": "Fail terlalu besar (maks. {max})",
   "fs.tooManyCopies": "Terlalu banyak penyalinan sedang berjalan; cuba lagi apabila satu selesai",

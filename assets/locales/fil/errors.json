@@ -291,6 +291,7 @@
   "fs.outsideHome": "Nasa labas ng iyong home folder ang lokasyong iyan o hindi ito wasto",
   "fs.nameTooLong": "Masyadong mahaba ang pangalan (max. {max} byte; ang mga titik na may tuldik at hindi Latin ay tig-2 hanggang 4)",
   "fs.protected": "Protektado ang folder na iyan",
+  "fs.protectedBrowser": "Sinasabi ng folder na ito sa browser kung aling mga program at extension ang bubuksan, kaya hindi ito puwedeng ilipat, palitan ng pangalan, o ilagay sa Basurahan. Ang puwedeng ilipat ay ang profile ng browser sa loob nito: “firefox” para sa Firefox, “Default” para sa iba.",
   "fs.systemFolder": "Hindi ipinapakita ng Mga File ang mga internal na folder ng system (/proc, /sys, /dev at /run)",
   "fs.tooLarge": "Masyadong malaki ang file (max. {max})",
   "fs.tooManyCopies": "Masyadong maraming pagkopya ang isinasagawa; subukan ulit kapag natapos ang isa",

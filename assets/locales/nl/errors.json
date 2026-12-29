@@ -291,6 +291,7 @@
   "fs.outsideHome": "Die locatie ligt buiten je thuismap of is ongeldig",
   "fs.nameTooLong": "De naam is te lang (max. {max} bytes; letters met accenten en niet-Latijnse letters nemen er elk 2 tot 4)",
   "fs.protected": "Die map is beschermd",
+  "fs.protectedBrowser": "Deze map vertelt een browser welke programma’s en extensies hij moet starten. Daarom kan de map niet worden verplaatst, hernoemd of in de prullenmand gelegd. Wat je wel kunt verplaatsen is het profiel van de browser, erin: ‘firefox’ voor Firefox, ‘Default’ voor de andere.",
   "fs.systemFolder": "Bestanden toont de interne mappen van het systeem niet (/proc, /sys, /dev en /run)",
   "fs.tooLarge": "Het bestand is te groot (max. {max})",
   "fs.tooManyCopies": "Te veel kopieën bezig; probeer het opnieuw als er een klaar is",

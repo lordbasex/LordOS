@@ -291,6 +291,7 @@
   "fs.outsideHome": "Bu konum ana klasörünüzün dışında ya da geçerli değil",
   "fs.nameTooLong": "Ad çok uzun (en fazla {max} bayt; aksanlı ve Latin olmayan harflerin her biri 2 ila 4 bayt kaplar)",
   "fs.protected": "Bu klasör korumalı",
+  "fs.protectedBrowser": "Bu klasör bir tarayıcıya hangi programları ve uzantıları başlatacağını söyler; bu yüzden taşınamaz, yeniden adlandırılamaz ve Çöp Kutusuna atılamaz. İçindeki tarayıcı profili taşınabilir: Firefox için “firefox”, diğerleri için “Default”.",
   "fs.systemFolder": "Dosyalar, sistemin iç klasörlerini (/proc, /sys, /dev ve /run) göstermez",
   "fs.tooLarge": "Dosya çok büyük (en fazla {max})",
   "fs.tooManyCopies": "Devam eden çok fazla kopyalama var; biri bitince yeniden deneyin",

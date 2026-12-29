@@ -291,6 +291,7 @@
   "fs.outsideHome": "Ez a hely a saját mappáján kívül esik, vagy érvénytelen",
   "fs.nameTooLong": "A név túl hosszú (max. {max} bájt; az ékezetes és nem latin betűk 2–4 bájtot foglalnak)",
   "fs.protected": "Ez a mappa védett",
+  "fs.protectedBrowser": "Ez a mappa mondja meg egy böngészőnek, hogy mely programokat és bővítményeket indítsa el, ezért nem helyezhető át, nem nevezhető át, és nem tehető a Kukába. A böngésző benne lévő profilja áthelyezhető: a Firefoxnál „firefox”, a többinél „Default”.",
   "fs.systemFolder": "A Fájlok nem jeleníti meg a rendszer belső mappáit (/proc, /sys, /dev és /run)",
   "fs.tooLarge": "A fájl túl nagy (max. {max})",
   "fs.tooManyCopies": "Túl sok másolás van folyamatban; próbálja újra, amikor egy befejeződik",

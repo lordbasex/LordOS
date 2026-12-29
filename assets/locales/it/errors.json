@@ -291,6 +291,7 @@
   "fs.outsideHome": "Quella posizione è fuori dalla tua cartella home o non è valida",
   "fs.nameTooLong": "Il nome è troppo lungo (max. {max} byte; le lettere accentate e non latine ne occupano da 2 a 4 ciascuna)",
   "fs.protected": "Quella cartella è protetta",
+  "fs.protectedBrowser": "Questa cartella dice a un browser quali programmi ed estensioni avviare, perciò non può essere spostata, rinominata o messa nel Cestino. Si può spostare il profilo del browser che c’è dentro: “firefox” per Firefox, “Default” per gli altri.",
   "fs.systemFolder": "File non mostra le cartelle interne del sistema (/proc, /sys, /dev e /run)",
   "fs.tooLarge": "Il file è troppo grande (max. {max})",
   "fs.tooManyCopies": "Troppe copie in corso; riprova quando una termina",

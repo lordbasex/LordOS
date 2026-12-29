@@ -70,10 +70,18 @@ static const char *const fsprotect_paths[] = { "/.local/share/applications", "/.
                                            "/.config/google-chrome/NativeMessagingHosts",
                                            "/.config/google-chrome-beta/NativeMessagingHosts",
                                            "/.config/google-chrome-unstable/NativeMessagingHosts",
+                                           "/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts",   /* the same file starts a program in these too, though they have no connector of ours */
+                                           "/.config/microsoft-edge/NativeMessagingHosts",
+                                           "/.config/vivaldi/NativeMessagingHosts",
                                            "/.mozilla/native-messaging-hosts",   /* Firefox's, also when its profiles are in ~/.config/mozilla */
                                            "/.mozilla/extensions",
                                            "/.mozilla/pkcs11-modules",   /* libraries it loads */
                                            NULL };
+
+/* one of those of a browser: whoever moves the folder it is in is told why not, and what can be moved (fs.protectedBrowser) */
+static inline int fsprotect_browser(const char *p) {
+    return !strncmp(p, "/.mozilla/", 10) || strstr(p, "/NativeMessagingHosts") || strstr(p, "/External Extensions");
+}
 
 /* p with its longest existing prefix resolved and the rest added back as written: a protected file that doesn't exist
  * yet is still where its folder really is (~/.config a link elsewhere, terminal.json not written yet). 0, or -1. */

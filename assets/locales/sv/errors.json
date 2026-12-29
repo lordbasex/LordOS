@@ -291,6 +291,7 @@
   "fs.outsideHome": "Den platsen ligger utanför din hemmapp eller är inte giltig",
   "fs.nameTooLong": "Namnet är för långt (max. {max} byte; bokstäver med accent och icke-latinska tar 2 till 4 var)",
   "fs.protected": "Den mappen är skyddad",
+  "fs.protectedBrowser": "Den här mappen talar om för en webbläsare vilka program och tillägg den ska starta, så den kan inte flyttas, byta namn eller läggas i papperskorgen. Det som kan flyttas är webbläsarens profil inuti: ”firefox” för Firefox, ”Default” för de andra.",
   "fs.systemFolder": "Filer visar inte systemets interna mappar (/proc, /sys, /dev och /run)",
   "fs.tooLarge": "Filen är för stor (max. {max})",
   "fs.tooManyCopies": "För många kopieringar pågår; försök igen när en är klar",
