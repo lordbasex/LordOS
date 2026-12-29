@@ -20,6 +20,7 @@
 // (0.8.10.3) It also fails on a key put together in the code (tr(`ns.part.${x}`)) that no English key can match, on an
 // item of the menu bar with no name (sdk/menubarmodel.js barItemKey), which showed a raw key in Settings, and on a text of
 // es-ES that is no longer es's converted (tools/es-es/convert.mjs).
+// (0.8.10.6) And on a key that t() doesn't get where it is written (a condition, a table), when English has others beside it.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,7 +58,8 @@ const vars = (v) => [...new Set((typeof v === 'object' ? Object.values(v).join('
 // keys used in the code
 // (tOptional has a fallback of its own, so it never shows a key.) templates: the ones put together, as the text between the ${…}: "settings.dock.menubar.${id}" → ['settings.dock.menubar.', '']
 // barItems: the ids registered with registerStatusItem('id', …)
-const templates = new Map(), barItems = new Map();
+// loose: every other '…' that looks like a key ({ ok: 'shell.x.done' }, a ? 'shell.x.a' : 'shell.x.b'), which t() gets later
+const templates = new Map(), barItems = new Map(), loose = new Map();
 function usedKeys() {
   const out = new Map();
   const walk = (d) => {
@@ -70,6 +72,7 @@ function usedKeys() {
       for (const m of src.matchAll(/\b(?:t|T|tr)\(\s*`([a-z][\w-]*\.(?:[^`$]|\$\{(?:[^{}`]|\{[^{}]*\})*\})*)`/g)) {
         if (m[1].includes('${')) templates.set(m[1], path.relative(root, p));
       }
+      for (const m of src.matchAll(/(['"`])([a-z][\w-]*(?:\.[\w-]+)+)\1/g)) loose.set(m[2], path.relative(root, p));
       for (const m of src.matchAll(/\bregisterStatusItem\(\s*'([\w-]+)'/g)) barItems.set(m[1], path.relative(root, p));
     }
   };
@@ -81,6 +84,10 @@ const ref = flat(loadLang(REF).cats);
 let bad = 0;
 for (const [k, file] of usedKeys()) if (!(k in ref)) { console.log(`✗ ${k} (used in ${file}) is not in ${REF}`); bad++; }
 const refKeys = Object.keys(ref);
+// a key in a condition or a table: reported when English has others beside it (the same words up to
+// the last dot), so that a file's name or an error's code isn't taken for one. The beginning of others is no key either
+const beside = new Set(refKeys.map((k) => k.slice(0, k.lastIndexOf('.') + 1)).filter((k) => k.split('.').length > 2));
+for (const [k, file] of loose) if (!(k in ref) && beside.has(k.slice(0, k.lastIndexOf('.') + 1)) && !refKeys.some((r) => r.startsWith(`${k}.`))) { console.log(`✗ '${k}' (in ${file}) is not in ${REF}`); bad++; }
 for (const [tpl, file] of templates) {
   const re = new RegExp(`^${tpl.split(/\$\{(?:[^{}]|\{[^{}]*\})*\}/).map((x) => x.replace(/[.*+?^()|[\]\\{}$]/g, '\\$&')).join('.+')}$`);
   if (!refKeys.some((k) => re.test(k))) { console.log(`✗ \`${tpl}\` (used in ${file}) matches no key of ${REF}`); bad++; }

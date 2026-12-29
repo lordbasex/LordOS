@@ -148,6 +148,7 @@
   },
   "phase.configure": "beállítás",
   "phase.download": "letöltés",
+  "phase.driver": "illesztőprogram előkészítése, ami több percig is eltarthat",
   "phase.index": "index készítése",
   "phase.lists": "listák letöltése",
   "phase.remove": "eltávolítás",

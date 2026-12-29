@@ -213,5 +213,9 @@
   "users.shareLeftovers": "Sisa berbagi folder dari akun {name} sebelumnya tidak dapat dihapus, jadi berbagi folder dimatikan",
   "fileshare.onWifi": "Berbagi folder aktif: {name}",
   "fileshare.onWired": "Berbagi folder aktif: jaringan kabel",
-  "fileshare.onBoth": "Berbagi folder aktif: {name}, jaringan kabel"
+  "fileshare.onBoth": "Berbagi folder aktif: {name}, jaringan kabel",
+  "macwifi.planFailed": "Driver tidak dapat dipasang dengan paket-paket ini: {reason}",
+  "macwifi.ready": "Driver Wi-Fi terpasang dan digunakan",
+  "macwifi.restart": "Driver Wi-Fi terpasang; akan digunakan setelah dimulai ulang",
+  "install.macWifiWarning": "Driver Wi-Fi Broadcom tidak dapat dimasukkan ke sistem baru; Anda bisa memasangnya dari Toko"
 }

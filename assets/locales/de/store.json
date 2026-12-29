@@ -148,6 +148,7 @@
   },
   "phase.configure": "wird konfiguriert",
   "phase.download": "wird geladen",
+  "phase.driver": "ein Treiber wird vorbereitet, das kann einige Minuten dauern",
   "phase.index": "Index wird erstellt",
   "phase.lists": "Listen werden geladen",
   "phase.remove": "wird entfernt",

@@ -809,7 +809,9 @@ Not tested: **Create account**, the reboot after it and the login screen on VMwa
 - **GPU:** Mesa (radeonsi, iris, nouveau, llvmpipe and RADV/ANV/NVK for Vulkan), `libgbm1`,
   `libegl1`, `libgles2`, `firmware-amd-graphics` and `firmware-misc-nonfree`. To test it:
   `glmark2-es2-wayland`, `eglinfo`/`glxinfo` (mesa-utils) and `vulkaninfo`.
-- **Wi-Fi:** wpa_supplicant and Intel (iwlwifi), Realtek and Atheros firmware.
+- **Wi-Fi:** wpa_supplicant and Intel (iwlwifi), Realtek and Atheros firmware. In development, on amd64: Broadcom's own driver for
+  the Macs that need it, stored in `/usr/lib/lordos/mac-wifi` and not installed ([PACKAGES.md](PACKAGES.md), "Broadcom Wi-Fi on
+  Macs"). `build.sh` fails if the headers of the ISO's own kernel aren't among the stored packages.
 - **Fonts:** Noto (core, CJK, emoji) and DejaVu; the rest of what M5b needs: libthai-data, skkdic
   and rime-data-pinyin-simp.
 - **Disk installer:** `gdisk` (sgdisk), `dosfstools`, `e2fsprogs`, `squashfs-tools`, `util-linux`, `grub-common`,

@@ -148,6 +148,7 @@
   },
   "phase.configure": "configuration",
   "phase.download": "téléchargement",
+  "phase.driver": "préparation d’un pilote, ce qui peut prendre plusieurs minutes",
   "phase.index": "création de l’index",
   "phase.lists": "téléchargement des listes",
   "phase.remove": "suppression",

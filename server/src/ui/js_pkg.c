@@ -412,7 +412,7 @@ static JSValue f_plan(JSContext *c, JSValueConst this_val, int argc, JSValueCons
     for (int i = 0; i < ni; i++) ip[i] = ins[i];
     for (int i = 0; i < nr; i++) rp[i] = rem[i];
     PlanOpts po = { opt_bool(c, o, "recommends"), opt_bool(c, o, "allowRemove"), opt_bool(c, o, "cascade"), opt_bool(c, o, "upgrade"),
-                    nr > 0 && !opt_bool(c, o, "keepOrphans"), (const char *const *)autos, nautos };
+                    nr > 0 && !opt_bool(c, o, "keepOrphans"), (const char *const *)autos, nautos, NULL, 0, NULL };
     Plan p;
     plan_make(&X, &ST, ip, ni, rp, nr, &po, &p);
     JS_SetPropertyStr(c, r, "ok", JS_NewBool(c, p.ok));

@@ -148,6 +148,7 @@
   },
   "phase.configure": "määritetään",
   "phase.download": "ladataan",
+  "phase.driver": "valmistellaan ajuria, mikä voi kestää useita minuutteja",
   "phase.index": "rakennetaan hakemistoa",
   "phase.lists": "ladataan luetteloita",
   "phase.remove": "poistetaan",

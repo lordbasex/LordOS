@@ -148,6 +148,7 @@
   },
   "phase.configure": "s’està configurant",
   "phase.download": "s’està baixant",
+  "phase.driver": "s’està preparant un controlador, cosa que pot trigar uns minuts",
   "phase.index": "s’està creant l’índex",
   "phase.lists": "s’estan baixant les llistes",
   "phase.remove": "s’està suprimint",

@@ -56,9 +56,11 @@ if [ -d "$in" ]; then out=${2:-sources.tsv}; else out=${2:-$(dirname "$in")/$nam
 
 tmp=$(mktemp -d "${TMPDIR:-/var/tmp}/image-sources.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT INT TERM
-mkdir -p "$tmp/root/var/lib/dpkg" "$tmp/root/etc/apt/preferences.d"
-# the files read from an image: the dpkg database and the Raspberry Pi archive's pins
-FILES="var/lib/dpkg/status etc/apt/preferences.d/raspberrypi"
+STORE=usr/lib/lordos/mac-wifi/store/Packages
+mkdir -p "$tmp/root/var/lib/dpkg" "$tmp/root/etc/apt/preferences.d" "$tmp/root/${STORE%/*}"
+# the files read from an image: the dpkg database, the Raspberry Pi archive's pins, and the packages the live image stores
+# without installing them (Broadcom's driver for Macs and what builds it, tools/iso/mac-wifi-store.sh)
+FILES="var/lib/dpkg/status etc/apt/preferences.d/raspberrypi $STORE"
 
 # a disk image: the system partition's offset in bytes (the largest Linux partition, MBR or GPT)
 part_offset() {
@@ -198,6 +200,11 @@ cp "$R/var/lib/dpkg/status" "$tmp/admin/status"
 dpkg-query --admindir="$tmp/admin" -W \
     -f='${db:Status-Abbrev}\t${source:Package}\t${source:Version}\t${Package}\t${Version}\t${Architecture}\t${Maintainer}\n' \
     > "$tmp/packages.tsv"
+# stored packages count as well: "Source: name (version)" only when it differs from the binary's
+[ ! -s "$R/$STORE" ] || awk -F': ' '
+    /^Package: /{p=$2} /^Version: /{v=substr($0,10)} /^Architecture: /{a=$2} /^Maintainer: /{m=substr($0,13)} /^Source: /{s=$2}
+    /^$/{ if(p!=""){ sn=s; sv=v; if(match(s,/ \(.*\)$/)){ sn=substr(s,1,RSTART-1); sv=substr(s,RSTART+2,RLENGTH-3) } if(sn=="")sn=p
+          print "ii \t" sn "\t" sv "\t" p "\t" v "\t" a "\t" m } p=v=a=m=s="" }' "$R/$STORE" >> "$tmp/packages.tsv"
 
 channel=$(sed -n 's/.*"channel": *"\([^"]*\)".*/\1/p' "$repo/package.json" 2>/dev/null | head -n 1)
 IS_ROOT=$R IS_TMP=$tmp IS_OUT=$out IS_INPUT=$base IS_REPO=$repo IS_CHANNEL=$channel \

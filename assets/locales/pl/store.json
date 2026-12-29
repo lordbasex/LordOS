@@ -152,6 +152,7 @@
   },
   "phase.configure": "konfigurowanie",
   "phase.download": "pobieranie",
+  "phase.driver": "przygotowywanie sterownika, co może potrwać kilka minut",
   "phase.index": "budowanie indeksu",
   "phase.lists": "pobieranie list",
   "phase.remove": "usuwanie",

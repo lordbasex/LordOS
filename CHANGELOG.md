@@ -43,6 +43,32 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - The pointer on the other monitor doesn't bring it any more. Being anywhere past that edge counted as touching it, so the Dock came out over the full-screen window.
   - In the Flow and Cube styles (Cube's row of apps did it with a monitor below). Classic, Luna and Workspaces, and the menu bars, were right already.
     Tested on two virtual monitors, not yet on real ones.
+- **A newer kernel no longer stops updates on a computer with LordOS Studio's camera.** The camera that Linux apps see uses Debian's
+  `v4l2loopback-dkms`, which is built again for each kernel. Debian 13's version builds up to Linux 6.15 but not on 6.16 or later. Installing
+  Debian's backports kernel (7.3 now) ended half done, and then no update could be installed. This affected every version of
+  `lordos-studio-camera` until 0.8.10.5, only with a kernel from backports.
+  - Now LordOS builds the driver just before Debian's own step, and one that fails is left out of that kernel, so the update goes on.
+    Debian's package isn't changed, and no kernel is ruled out beforehand: what builds today still does.
+  - A computer already stopped halfway finishes the kernel's installation with this update.
+  - The same for `apfs-dkms` (disks in APFS). While one is built, a terminal and the Store say so, and each step of an update that builds
+    them spends an hour on it at most.
+  - One that couldn't be built for another reason (a full disk, no memory, a power cut) isn't given up: it is tried again with the next
+    LordOS update and when its package is installed again, up to three times with the same versions. LordOS says which of the two it was.
+  - It uses only kernel and driver files that belong to the system, never those of a kernel installed from somebody's own folder; when it
+    doesn't prepare a driver for that reason, it says so.
+  - LordOS says what stops working and which kernel to choose in the boot menu to keep it, before the restart. The same notice covers
+    Wi-Fi with Broadcom's driver and disks in APFS, whose drivers are built the same way.
+  - Tested in a Debian 13 system with dkms 3.2.2 and the kernels 6.12.122 and 7.3.8: installing, updating from 0.8.10.5, the driver's
+    newer version, removing. With the headers of 6.13, 6.14 and 6.15 it was only built: the camera's builds on the three, the others up to 6.14. Tests: `tests/dkms_try_test.sh`, `tests/studio_package_test.sh`, `build/dkmsinfo-test`,
+    `tests/driver_kernels_test.mjs`.
+
+- **Cleaning up packages no longer removes the previous kernel, or the one in use.** After an update brought a new kernel, removing any
+  program in the Store, or "remove what is no longer needed", could also take away the kernel in use and the one before it: they came as
+  parts of another package and nothing asked for them any more. Now the one in use and the two newest versions always stay, as in Debian's
+  own tools, each with the flavours it has (real time, cloud); older ones still go, and a kernel removed by its name goes too. When the one
+  in use lacks a driver that LordOS builds, the newest kernel that has it stays as well. In a small `/boot` of its own that wouldn't have
+  room for the next version even without the older ones, the previous one goes too. Removing `linux-headers-amd64` takes the kernels'
+  headers with it. Test: `build/pkg-test`.
 - **Half a second after a window opens, what moves no longer skips frames.** A video or an animation could stop for an instant then, more on a slow
   computer: a frame came 47 ms late in one of eight tries on a test computer. LordOS was noting down where the window was and what was open, and told
   some 90 parts of the desktop (the menus, the cube, the keyboard, the widgets…) that the settings had changed, though none of them shows either. Now they aren't told.
@@ -155,6 +181,29 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### In development
 
+- **Wi-Fi with Broadcom's own driver, on the computers that need it.** Forty-seven models from 2007 to 2015 with a BCM4321, BCM4322,
+  BCM4331 or BCM4360 card have no Wi-Fi in LordOS as it is installed. LordOS recognises them and asks, once: the driver is closed, its last
+  version is from 2015, and it has two security flaws from 2019 (CVE-2019-9501 and CVE-2019-9502) with no fix that we found. "Not Now"
+  is the default. The Store keeps the card to install it later or remove it.
+  - **Without Internet:** the PC ISO carries the driver and what builds it, about 78 MB, stored and not installed. No other computer
+    gets it, not even stored: the installer deletes it there.
+  - **It never replaces a driver that works:** the exact model and its card must both be in the list.
+  - If it can't be installed, LordOS says why (no Internet, no room, another program installing, no driver for this version of Linux) and
+    what was undone: what it brought is removed again, and a package that had to be updated stays updated.
+  - The Store's card says what is so for the version of Linux in use: a restart is missing, which version to start instead, or that it
+    can be prepared again. When Debian no longer has what that version needs, it says to update and restart first.
+  - Only the person can answer, with this computer's own keyboard or mouse: neither an AI agent nor somebody connected from another
+    computer. While somebody is connected, or the screen is shared, it waits.
+  - "Prepare Driver", for a version of Linux it wasn't built for, never touches the driver of the other versions. If a package has to be
+    installed for that, or the driver's own installation was cut short and has to be finished, it asks first and says what is installed. Without that
+    question root installs nothing: the button then sends another word, which only builds.
+  - After a power cut in the middle of the installation, the next try goes on from what is there, without Internet when nothing is missing. If
+    it can't be built in the end, the driver is taken out, with what that try brought: the packages of the one that was cut may be in use for
+    something else by then, so they stay and that is said. A package that was there before, or that somebody installs meanwhile, is never
+    taken out.
+  - Installing LordOS on the disk takes the driver along.
+  - *Not tried on a real computer of the list yet.* Tests: `build/macwifi-test` (112 models), `build/macwifi-act-test`,
+    `build/macwifi-carry-test`, `tests/macwifi_model_test.mjs`, `tests/mac_wifi_scene`. See docs/PACKAGES.md.
 - **Each app's microphone and camera, chosen in its Settings window.** Voice Recorder had one; Camera, Screenshots and LordOS Studio
   have one too now, all with the same piece (`sdk/sourcepicker.jsx`, its rules in `sdk/sourcemodel.js`), and Personal Voice shows it in
   its sheet. The first entry is the automatic one and says what it is now: "The system's (now: …)", "Automatic (now: …)".

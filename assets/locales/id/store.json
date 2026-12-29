@@ -146,6 +146,7 @@
   },
   "phase.configure": "mengonfigurasi",
   "phase.download": "mengunduh",
+  "phase.driver": "menyiapkan driver, yang bisa memakan waktu beberapa menit",
   "phase.index": "membangun indeks",
   "phase.lists": "mengunduh daftar",
   "phase.remove": "menghapus",

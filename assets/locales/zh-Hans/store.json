@@ -146,6 +146,7 @@
   },
   "phase.configure": "正在配置",
   "phase.download": "正在下载",
+  "phase.driver": "正在准备驱动程序，可能需要几分钟",
   "phase.index": "正在构建索引",
   "phase.lists": "正在下载列表",
   "phase.remove": "正在移除",

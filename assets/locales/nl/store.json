@@ -148,6 +148,7 @@
   },
   "phase.configure": "configureren",
   "phase.download": "downloaden",
+  "phase.driver": "een stuurprogramma voorbereiden, dit kan enkele minuten duren",
   "phase.index": "index opbouwen",
   "phase.lists": "lijsten downloaden",
   "phase.remove": "verwijderen",

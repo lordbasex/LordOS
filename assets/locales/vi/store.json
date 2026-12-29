@@ -146,6 +146,7 @@
   },
   "phase.configure": "đang cấu hình",
   "phase.download": "đang tải về",
+  "phase.driver": "đang chuẩn bị một trình điều khiển, có thể mất vài phút",
   "phase.index": "đang tạo chỉ mục",
   "phase.lists": "đang tải danh sách",
   "phase.remove": "đang gỡ",

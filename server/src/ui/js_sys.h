@@ -9,6 +9,9 @@ void js_sys_register(JSContext *c, JSValue lord);
 /* Process of an isolated app: only lord.text and lord.image (drawing and text direction). */
 void js_sys_register_app(JSContext *c, JSValue lord);
 void js_sys_set_greeter(int on);             /* login screen theme: lord.greeter */
+/* Is somebody else at this desktop, connected from another computer or through the screen-sharing API? What only the person at
+ * this computer may do waits until they aren't; without an answer it is refused too. */
+void js_sys_set_watched(int (*fn)(void));
 /* Hands' QA desktop (--hands-qa): "Alex Demo", login "demo", host "demo-pc" in lord.system.info and lord.users */
 void js_sys_set_demo_identity(int on);
 int  js_sys_demo_identity(void);

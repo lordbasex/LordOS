@@ -148,6 +148,7 @@
   },
   "phase.configure": "kino-configure",
   "phase.download": "dina-download",
+  "phase.driver": "inihahanda ang isang driver, na maaaring tumagal nang ilang minuto",
   "phase.index": "binubuo ang index",
   "phase.lists": "dina-download ang mga listahan",
   "phase.remove": "inaalis",
