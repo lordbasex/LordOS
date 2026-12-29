@@ -1889,6 +1889,14 @@ static int sealed_ready(const Dest *d, int fd, char *err, size_t n) {
     }
     return 0;
 }
+/* (with mu held, and as it ends) it failed before copying anything: the next session has to know it too */
+static void failed_early(Dest *d, const char *why) {
+    failed(d, why);
+    pthread_mutex_unlock(&mu);              /* d isn't used from here on */
+    state_save();
+    emit();
+    pthread_mutex_lock(&mu);
+}
 
 /* with the mutex held, right after a look (run_look). asked: the turn it had, for when it steps aside */
 static void do_snapshot(Dest *d, long asked) {
@@ -1898,7 +1906,7 @@ static void do_snapshot(Dest *d, long asked) {
         emit();
         return;
     }
-    if (d->disk.why || d->disk.doubt) { failed(d, d->disk.why ? d->disk.why : "backup.encUnreadable"); emit(); return; }
+    if (d->disk.why || d->disk.doubt) { failed_early(d, d->disk.why ? d->disk.why : "backup.encUnreadable"); return; }
     int how = may_write(d);
     if (how == RUN_RESTORES) { failed(d, restores_why(d)); emit(); return; }
     if (how == RUN_LOCKED) { d->state = S_LOCKED; d->asked = asked ? asked : ++ask_no; emit(); return; }      /* it waits for the passphrase */
@@ -1915,8 +1923,7 @@ static void do_snapshot(Dest *d, long asked) {
         rels_free(incl, nmarks);
         rels_free(excl, nexcl);
         free(strict);
-        failed(d, out ? "backup.allExcluded" : what ? "backup.sourceMissing" : "sys.unknown");
-        emit();
+        failed_early(d, out ? "backup.allExcluded" : what ? "backup.sourceMissing" : "sys.unknown");
         return;
     }
     /* whose folder it is: another job's, when it goes on with that one's backups */
@@ -1940,8 +1947,7 @@ static void do_snapshot(Dest *d, long asked) {
         rels_free(incl, nmarks);
         rels_free(excl, nexcl);
         free(strict);
-        failed(d, "sys.unknown");
-        emit();
+        failed_early(d, "sys.unknown");
         return;
     }
     run->sealed = use ? &use->k : NULL;
@@ -2063,8 +2069,9 @@ static void do_snapshot(Dest *d, long asked) {
     int tell = !d->gone && (remember(d) || r < 0 || nbad);
     unsigned long long c[5] = { run->files, run->copied, run->copied_bytes >> 20, run->linked, run->errors };
     work_end();                             /* the last use of d */
-    emit();
     pthread_mutex_unlock(&mu);
+    if (tell) state_save();                 /* before anybody is told: lord-server ends with what was queued written (bgsave_flush) */
+    emit();
     /* the log is a file on a disk too: without mu. Its level comes from its words (lordlog_level): "errors" only when
      * there were some */
     char errs[48] = "";
@@ -2072,7 +2079,6 @@ static void do_snapshot(Dest *d, long asked) {
     fprintf(stderr, "backup: %s in %.1f s: %llu files, %llu copied (%llu MB), %llu linked%s%s%s\n",
             r == 0 && nbad ? "done without all of its sources" : r == 0 ? "done" : stopped ? "interrupted" : r > 0 ? "stepped aside" : "failed", secs, c[0], c[1], c[2], c[3], errs,
             r < 0 || (!r && nbad) ? ": " : "", r < 0 || (!r && nbad) ? why : "");
-    if (tell) state_save();
     pthread_mutex_lock(&mu);
 }
 
