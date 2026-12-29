@@ -39,7 +39,7 @@
   const PHASES = [
     ['count', `6 ${HOME} lstat open`, (p) => p.phase === 'count' && p.totalFiles > 60, 'counting'],
     ['copy', `12 ${DISK} link`, (p) => p.phase === 'copy' && p.files > 60, null],
-    ['large', `120 ${DISK} write`, (p) => p.phase === 'copy' && p.file.includes('video.mov') && p.bytes > 12e6, null],
+    ['large', `400 ${DISK} write`, (p) => p.phase === 'copy' && p.file.includes('video.mov') && p.bytes > 12e6, null],
     ['clean', `12 ${DISK} unlink`, (p) => p.phase === 'clean', 'cleaning'],
     ['save', `6000 ${DISK} syncfs`, (p) => p.phase === 'save', 'saving'],
   ];
@@ -106,7 +106,7 @@
           if (how === 'command') step('save, command: it says so', /\d+ ms: \S+… .{20}/.test(said), said);
           await until(over, 12000);
         } else {
-          if (how === 'window' && phase === 'large') { await sleep(20); await shot('stopping'); }
+          if (how === 'window' && phase === 'large') { await sleep(80); await shot('stopping'); }
           await until(over, 12000);
           took = Date.now() - t1;
           step(`${phase}, ${how}: stopped`, took < 1000 || how === 'command', `${how === 'command' ? said : `${took} ms`}`);
