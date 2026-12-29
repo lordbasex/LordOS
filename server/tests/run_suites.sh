@@ -629,7 +629,7 @@ EOF
     # Machines: lord.vm.list's cache and lord-server's events for the shell over a throwaway library (no machine runs)
     sh tests/vm_list_headless.sh >"$T/out" 2>&1
     case $? in
-        0) ok "vm-list-cache (tests/vm_list_headless.sh: cached under 1 ms, a change seen, state events for a start and a lord-vm gone)" ;;
+        0) ok "vm-list-cache (tests/vm_list_headless.sh: cached under 1 ms or as fast as its parse, a change seen, state events for a start and a lord-vm gone)" ;;
         77) skip "vm-list-cache" "build/lord-server and OVMF (make, ovmf)" ;;
         *) bad "vm-list-cache (tests/vm_list_headless.sh)"; cat "$T/out" ;;
     esac
