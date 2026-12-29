@@ -169,15 +169,21 @@ int vlist_settle(VList *l, const VPlaceIs *now, const VPlaceIs *old, const char 
     /* its own file, with an identity that nobody has: another computer gave it one, or the list wasn't written when it got it */
     if (now->path[0] && !strcmp(p->path, now->path)) in = 0;
     if (!in && !theirs) { take(p, now); return VLS_RIGHT; }
+    /* converted by the version of before: what "place" keeps as the old one is the principal the list knows. The new file may have the name of one
+     * of the list that isn't there any more, whose file was moved or deleted: that one leaves the list, and it is added again when its file is found.
+     * If it has that one's identity it isn't a conversion: it is that one, opened */
+    if (old->path[0] && !theirs && (in < 0 || (now->vault[0] && l->v[in].vault[0]))) {
+        VPlaceIs o = *old;
+        if (!strcmp(o.path, def)) o.path = "";
+        if (same(p, &o)) {
+            take(p, now);
+            if (in > 0) { if (l->save == l->v[in].no) l->save = 0; vlist_drop(l, l->v[in].no); }
+            return VLS_RIGHT;
+        }
+    }
     /* the file of one of the list, and the identity of another, or of nobody: never two with one file (that isn't a list, whole()). Who it is, is
      * looked at when it is opened (vplace.c whose_ok) */
     if (in >= 0 && in != theirs) { *other = in ? in : theirs; return VLS_BACK; }
-    /* converted by the version of before: what "place" keeps as the old one is the principal the list knows */
-    if (old->path[0]) {
-        VPlaceIs o = *old;
-        if (!strcmp(o.path, def)) o.path = "";
-        if (same(p, &o)) { take(p, now); return VLS_RIGHT; }
-    }
     if (!now->path[0] || strcmp(now->kind, "kdbx")) {        /* a .lvault: it can only be the principal. The one that was goes on in the list */
         VItem was = *p;
         take(p, now);

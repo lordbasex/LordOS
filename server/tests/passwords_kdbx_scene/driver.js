@@ -98,6 +98,15 @@
     await sleep(400);
     step('a copy is joined only after choosing it', asked('place-join')?.to > 40);
     await wait('and it says so', () => has(F('joined')));
+    // changes kept of a file that never said who it is, with this one's origin; and others of a vault that has nothing to do with it
+    await say({ ...kdbx(), unlocked: false });
+    const from = 'fedcba9876543210fedcba9876543210', when = sdk.formatDate(new Date((now - 86400) * 1000));
+    await say(kdbx({ strays: [{ name: 'Viajes.kdbx', date: now - 86400 }, { name: 'Trabajo.kdbx', date: now - 86400, kin: from }] }));
+    await wait('this vault or a copy of it: it is asked, apart from the others', () => has(F('kin', { name: 'Trabajo.kdbx', date: when })) && has(F('strays', { name: 'Viajes.kdbx', date: when })));
+    await shot('this vault, or a copy');
+    await press(F('join'));
+    await sleep(400);
+    step('yes: which, and nothing else is asked for', asked('place-join')?.kin === from && !asked('place-join').to && !asked('place-join').later);
     await say({ ...kdbx(), unlocked: false });
     await say(kdbx());
     await settings(t('passwords.set.tabUnlock'));

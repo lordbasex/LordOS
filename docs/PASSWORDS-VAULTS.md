@@ -338,7 +338,20 @@ box of *Stop Using the Cloud…*, which waits for that call to be approved there
   folder only if nothing of another vault's is in it (`vplace.c` `folders_right`, `versions_gone`; `build/vplaces-test`).
 - **What is kept of a vault is found wherever it is.** When a vault is added, or put in the principal's place with *Open Another…*, and at each start for the
   ones of the list, its `v-<identity>` is looked for in every `others/<number>/` that is nobody's in the list, as well as beside the principal's. All of them are
-  joined, none is chosen: each change that waits and each version keeps its place, with another name if two had the same (`bring`).
+  joined, none is chosen: each change that waits and each version keeps its place, with another name if two had the same (`bring`). For the versions that is so
+  until the next save, which keeps the newest four of all of them, as always.
+- **A file that doesn't say who it is.** Another program made it and LordOS never saved it, so the identity it was given is only in LordOS's folder, and the next
+  time it is added it would be another one. It is known by its root group, which is written beside what is kept (`ways`). A copy of the file has that root group
+  too, so two are never joined in silence (`vplace.c` `kin`):
+  - The file is, byte for byte, the last version that LordOS saw of it: it is that vault, with all that was kept.
+  - It isn't, and there are changes that wait: they come along, apart. A bar over the list says so: if it is that vault, *Join* puts them in; if it is another
+    copy, they are left as they are, and the bar stays while they wait (`vkdbx.c` `op_join_kin`; `build/vkdbx-test whose`).
+  - It isn't, and nothing waits: the versions stay where they were, and nothing is asked. They are found when that file is as it was.
+- **What waits of a vault that isn't in the list is told.** *Add a Vault* that is left halfway puts it back beside the principal's, and so does each start for the
+  folders of numbers that aren't in the list, if it was lost. There the bar *Changes to … were never saved* says it (`waits_told`).
+- **Another vault where the file of one of the list was** gets nothing, and gives nothing: what is kept of either stays where it is (`alien`).
+- **A conversion made by 0.8.10.5 is the principal's**, also when the new file has the name that one of the list had: that one, whose file was moved or deleted,
+  leaves the list. Added again from where it is now, it finds what was kept of it (`vlist_settle`).
 - **Leaving *Add a Vault* halfway never deletes what came along.** The folder made for it goes only if there is nothing waiting and no version in it (`holds`).
 - **Removing a vault *with its versions* needs its file within reach.** If the disk isn't there, or the file is gone, is empty or isn't a `.kdbx`, those versions may
   be the last copies: the box isn't offered, and lord-server refuses it too (`no-file`). It isn't looked at whether the file is that same vault: that
