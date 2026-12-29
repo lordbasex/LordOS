@@ -27,6 +27,10 @@
  *                       media_composed hands the remote desktop, the screen-sharing API and the recording; portal, the
  *                       Screenshot portal's still of the screen (cast_still); window N, a window (node N) shared alone.
  *                       The protected windows' test (tests/protected_headless.sh, docs/PRIVACY.md)
+ *   press PID           "ok MS": when the person's last press went to a window of that process (wl_press_ms), "ok 0": it was
+ *                       another's
+ *   agent 1|0           the presses and keys from here on are an AI agent's, as wl.c tells them (hands_injecting), until 0
+ *                       (both: tests/lastpress_headless.py)
  *   where               "ok X Y": where the person's pointer image is drawn (Hands: an agent's input never moves it,
  *                       tests/hands_e2e.py)
  *   displays N          the headless frame split into N (1 to 4) displays side by side, as N monitors: one wl_output
@@ -66,6 +70,8 @@ typedef struct {
     int  (*theme)(const char *bundle);                           /* 0 when the switch to that bundle was asked for */
     int  (*droid)(char *pkg, int n);                             /* the first Android window's `own` and package; -9: none */
     void (*viewer_button)(int button, int down);
+    double (*press)(unsigned pid);                               /* wl_press_ms */
+    void (*agent)(int on);
 } TestHooks;
 
 int  testhooks_start(const TestHooks *h);   /* after dropping privileges; 0 when the socket listens */

@@ -82,6 +82,13 @@ static void command(int fd, char *line) {
     if (n >= 3 && !strcmp(verb, "ptr") && a >= 0 && b >= 0 && a < 16384 && b < 16384) { host.pointer((int)a, (int)b); reply(fd, "ok", -1); return; }
     if (n >= 3 && !strcmp(verb, "btn") && a >= 0 && a < 8 && (b == 0 || b == 1)) { host.button((int)a, (int)b); reply(fd, "ok", -1); return; }
     if (n >= 3 && !strcmp(verb, "vbtn") && a >= 0 && a < 8 && (b == 0 || b == 1)) { host.viewer_button((int)a, (int)b); reply(fd, "ok", -1); return; }
+    if (n >= 2 && !strcmp(verb, "press") && a > 0) {
+        char r[48];
+        snprintf(r, sizeof r, "ok %.3f", host.press((unsigned)a));
+        reply(fd, r, -1);
+        return;
+    }
+    if (n >= 2 && !strcmp(verb, "agent") && (a == 0 || a == 1)) { host.agent((int)a); reply(fd, "ok", -1); return; }
     if (n >= 2 && !strcmp(verb, "wheel") && a >= -100 && a <= 100) { host.wheel((int)a); reply(fd, "ok", -1); return; }
     if (n >= 3 && !strcmp(verb, "key") && a > 0 && a < 0x300 && (b == 0 || b == 1) && host.key) {
         host.key((int)a, (int)b);

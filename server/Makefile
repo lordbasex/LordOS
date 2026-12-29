@@ -1428,6 +1428,10 @@ build/fskbd-x11: tests/fskbd_x11.c
 build/hitregion-client: tests/hitregion_client.c $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/hitregion_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
 test: build/fskbd-client build/hitregion-client
+# whose window the person's last press went to (src/wl/wl.c wl_press_ms; tests/lastpress_headless.py)
+build/lastpress-client: tests/lastpress_client.c $(CLIENT_GEN)
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/lastpress_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
+test: build/lastpress-client
 # the emoji panel over an isolated LordOS app takes the keys, and the app gets none of them (E-1; tests/emojikbd_headless.sh)
 build/emojikbd-client: tests/emojikbd_client.c $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/emojikbd_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
@@ -1750,7 +1754,7 @@ build/obj-testhooks/%.o: src/%.c $(HDR)
 	$(CC) $(CPPFLAGS) -DLORD_TEST_HOOKS $(CFLAGS) $(WARN) -std=c11 -c -o $@ $<
 build/obj-testhooks/main.o: build/gen/lord_version.h
 build/lord-server-test: build/lord-server $(TESTHOOK_OBJ)
-	$(CC) $(LDFLAGS) -o $@ $(TESTHOOK_OBJ) $(filter-out $(TESTHOOK_SWAP),$(shell cat build/lord-server.objs)) $(LDLIBS)
+	$(CC) $(LDFLAGS) -Wl,--wrap=hands_injecting -o $@ $(TESTHOOK_OBJ) $(filter-out $(TESTHOOK_SWAP),$(shell cat build/lord-server.objs)) $(LDLIBS)
 all: build/lord-server-test
 
 ifeq ($(GPU),1)
