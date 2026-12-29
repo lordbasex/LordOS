@@ -478,13 +478,15 @@
   "keyout.whichMany": {
     "other": "Tutup {count} peti besi yang anda buka dengan kunci ini?"
   },
-  "keyout.left": "Jika tiada sesiapa menjawab, ia ditutup dalam {n} s.",
-  "keyout.leftMany": "Jika tiada sesiapa menjawab, semuanya ditutup dalam {n} s.",
+  "keyout.left": "Jika tiada sesiapa menjawab, ia ditutup dalam {n} s.",
+  "keyout.leftMany": "Jika tiada sesiapa menjawab, semuanya ditutup dalam {n} s.",
   "keyout.afar": "Ia hanya boleh dijawab pada komputer ini.",
   "keyout.always": "Sentiasa buat perkara yang sama untuk peti besi ini",
   "keyout.alwaysMany": "Sentiasa buat perkara yang sama untuk semua peti besi ini",
   "keyout.close": "Tutup",
   "keyout.closeMany": "Tutup Semuanya",
   "keyout.stay": "Biarkan Terbuka",
-  "keyout.stayMany": "Biarkan Semua Terbuka"
+  "keyout.stayMany": "Biarkan Semua Terbuka",
+  "sk.noPinModel": "Kunci ini tidak boleh mempunyai PIN: modelnya tidak menyokongnya. Gunakan kunci lain.",
+  "cfg.doubtPlain": "Mungkin program lain telah mengubahnya. Jika anda tidak mengenalinya, buangnya."
 }

@@ -482,13 +482,15 @@
     "few": "Uždaryti {count} seifus, atidarytus šiuo raktu?",
     "other": "Uždaryti {count} seifų, atidarytų šiuo raktu?"
   },
-  "keyout.left": "Jei niekas neatsakys, jis užsidarys po {n} s.",
-  "keyout.leftMany": "Jei niekas neatsakys, jie užsidarys po {n} s.",
+  "keyout.left": "Jei niekas neatsakys, jis užsidarys po {n} s.",
+  "keyout.leftMany": "Jei niekas neatsakys, jie užsidarys po {n} s.",
   "keyout.afar": "Atsakyti galima tik prie šio kompiuterio.",
   "keyout.always": "Visada taip daryti su šiuo seifu",
   "keyout.alwaysMany": "Visada taip daryti su šiais seifais",
   "keyout.close": "Uždaryti",
   "keyout.closeMany": "Uždaryti juos",
   "keyout.stay": "Palikti atidarytą",
-  "keyout.stayMany": "Palikti atidarytus"
+  "keyout.stayMany": "Palikti atidarytus",
+  "sk.noPinModel": "Šis raktas negali turėti PIN: jo modelis to neleidžia. Naudokite kitą.",
+  "cfg.doubtPlain": "Galėjo pakeisti kita programa. Jei to nepažįstate, pašalinkite."
 }

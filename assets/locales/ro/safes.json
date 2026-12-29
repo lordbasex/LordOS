@@ -482,13 +482,15 @@
     "few": "Închideți cele {count} seifuri pe care le-ați deschis cu ea?",
     "other": "Închideți cele {count} de seifuri pe care le-ați deschis cu ea?"
   },
-  "keyout.left": "Dacă nu răspunde nimeni, se închide în {n} s.",
-  "keyout.leftMany": "Dacă nu răspunde nimeni, se închid în {n} s.",
+  "keyout.left": "Dacă nu răspunde nimeni, se închide în {n} s.",
+  "keyout.leftMany": "Dacă nu răspunde nimeni, se închid în {n} s.",
   "keyout.afar": "Se poate răspunde doar la acest computer.",
   "keyout.always": "Fă mereu la fel cu acest seif",
   "keyout.alwaysMany": "Fă mereu la fel cu aceste seifuri",
   "keyout.close": "Închide",
   "keyout.closeMany": "Închide-le",
   "keyout.stay": "Lasă-l deschis",
-  "keyout.stayMany": "Lasă-le deschise"
+  "keyout.stayMany": "Lasă-le deschise",
+  "sk.noPinModel": "Această cheie nu poate avea PIN: modelul ei nu permite acest lucru. Folosiți alta.",
+  "cfg.doubtPlain": "Este posibil să o fi modificat alt program. Dacă nu o recunoașteți, eliminați-o."
 }

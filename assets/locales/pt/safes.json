@@ -480,13 +480,15 @@
     "one": "Fechar o cofre que você abriu com ela?",
     "other": "Fechar os {count} cofres que você abriu com ela?"
   },
-  "keyout.left": "Se ninguém responder, ele fecha em {n} s.",
-  "keyout.leftMany": "Se ninguém responder, eles fecham em {n} s.",
+  "keyout.left": "Se ninguém responder, ele fecha em {n} s.",
+  "keyout.leftMany": "Se ninguém responder, eles fecham em {n} s.",
   "keyout.afar": "Só dá para responder neste computador.",
   "keyout.always": "Fazer sempre o mesmo com este cofre",
   "keyout.alwaysMany": "Fazer sempre o mesmo com estes cofres",
   "keyout.close": "Fechar",
   "keyout.closeMany": "Fechar todos",
   "keyout.stay": "Deixar aberto",
-  "keyout.stayMany": "Deixar abertos"
+  "keyout.stayMany": "Deixar abertos",
+  "sk.noPinModel": "Esta chave não pode ter um PIN: o modelo dela não permite. Use outra.",
+  "cfg.doubtPlain": "Outro programa pode ter alterado isso. Se você não reconhece, remova."
 }

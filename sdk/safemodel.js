@@ -309,7 +309,7 @@ export function waysOf(list) {
   for (const w of Array.isArray(list) ? list : []) {
     if (!w || !WAY_KINDS.includes(w.kind) || (typeof w.id !== 'string' && typeof w.id !== 'number')) continue;
     out.push({ id: w.id, kind: w.kind, label: typeof w.label === 'string' ? w.label.slice(0, 60) : '', added: Number(w.added) || 0,
-      ...(Number(w.used) > 0 ? { used: Number(w.used) } : null), ...(typeof w.pin === 'boolean' ? { pin: w.pin } : null), ...(w.hasPin === true ? { hasPin: true } : null), ...(w.back === true ? { back: true } : null), ...(w.unverified === true && w.kind === 'both' ? { unverified: true } : null) });
+      ...(Number(w.used) > 0 ? { used: Number(w.used) } : null), ...(typeof w.pin === 'boolean' ? { pin: w.pin } : null), ...(w.hasPin === true ? { hasPin: true } : null), ...(w.back === true ? { back: true } : null), ...(w.unverified === true ? { unverified: true } : null) });
   }
   const at = (w) => WAY_KINDS.indexOf(w.kind);
   return out.sort((a, b) => at(a) - at(b));

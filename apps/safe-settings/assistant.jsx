@@ -11,7 +11,7 @@ export const stepName = (s) => (s.id === 'add' ? (s.add.key && !s.first ? wayNam
 export function Steps({ steps, at }) {
   const p = useWindowPalette();
   return (
-    <View style={{ width: 210, gap: 4 }}>
+    <View style={{ width: 236, gap: 4 }}>
       {steps.map((s, i) => (
         <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: i === at ? (p.dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.05)') : 'transparent' }}>
           <View style={{ width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: s.skipped ? p.btn : i < at ? '#30a14e' : i === at ? p.accent : p.btn }}>

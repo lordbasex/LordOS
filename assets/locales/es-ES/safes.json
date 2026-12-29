@@ -480,13 +480,15 @@
     "one": "¿Cerrar la caja fuerte que abriste con ella?",
     "other": "¿Cerrar las {count} cajas fuertes que abriste con ella?"
   },
-  "keyout.left": "Si nadie contesta, se cierra en {n} s.",
-  "keyout.leftMany": "Si nadie contesta, se cierran en {n} s.",
+  "keyout.left": "Si nadie contesta, se cierra en {n} s.",
+  "keyout.leftMany": "Si nadie contesta, se cierran en {n} s.",
   "keyout.afar": "Solo se puede contestar en este ordenador.",
   "keyout.always": "Hacer siempre lo mismo con esta caja",
   "keyout.alwaysMany": "Hacer siempre lo mismo con estas cajas",
   "keyout.close": "Cerrar",
   "keyout.closeMany": "Cerrarlas",
   "keyout.stay": "Dejarla abierta",
-  "keyout.stayMany": "Dejarlas abiertas"
+  "keyout.stayMany": "Dejarlas abiertas",
+  "sk.noPinModel": "Esta llave no puede tener PIN: su modelo no lo permite. Usa otra.",
+  "cfg.doubtPlain": "Puede haberla cambiado otro programa. Si no la conoces, quítala."
 }

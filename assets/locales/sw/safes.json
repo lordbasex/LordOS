@@ -488,5 +488,7 @@
   "keyout.close": "Funga",
   "keyout.closeMany": "Zifunge",
   "keyout.stay": "Iache Wazi",
-  "keyout.stayMany": "Ziache Wazi"
+  "keyout.stayMany": "Ziache Wazi",
+  "sk.noPinModel": "Ufunguo huu hauwezi kuwa na PIN: modeli yake hairuhusu. Tumia mwingine.",
+  "cfg.doubtPlain": "Huenda programu nyingine iliubadilisha. Ikiwa huutambui, uondoe."
 }

@@ -24,7 +24,9 @@ same('and one that can does', S.modesFor({ both: true }, 'key').length, 4);
   same('which', S.doubtful([u, b, p, R]).map((w) => w.id), [u.id]);
   const plan = S.planOf([u, p, R], 'both');
   same('made again with its key, and taken off at the end', [plan.add.map((a) => [a.kind, a.key?.id]), plan.remove.map((w) => w.id ?? w).sort()], [[['both', u.id]], [u.id, p.id].sort()]);
-  same('waysOf keeps it only for both', waysOf([{ id: 1, kind: 'both', unverified: true }, { id: 2, kind: 'key', unverified: true }]).map((w) => [w.kind, w.unverified === true]).sort(), [['both', true], ['key', false]]);
+  const q = way('password', { unverified: true });
+  same('another kind can\'t be brought, only named', [S.unsure([q, u, R]).map((w) => w.id), S.toAdd([q, u, R], 'both', [q.id, u.id]).filter((a) => a.key).map((a) => a.key.id)], [[q.id], [u.id]]);
+  same('waysOf keeps it', waysOf([{ id: 1, kind: 'both', unverified: true }, { id: 2, kind: 'key' }]).map((w) => w.unverified === true).sort(), [false, true]);
 }
 
 // ---- every change, from every safe, step by step ----

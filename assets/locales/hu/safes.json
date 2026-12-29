@@ -480,13 +480,15 @@
     "one": "Bezárod a széfet, amelyet ezzel nyitottál meg?",
     "other": "Bezárod a(z) {count} széfet, amelyet ezzel nyitottál meg?"
   },
-  "keyout.left": "Ha senki sem válaszol, {n} mp múlva bezáródik.",
-  "keyout.leftMany": "Ha senki sem válaszol, {n} mp múlva bezáródnak.",
+  "keyout.left": "Ha senki sem válaszol, {n} mp múlva bezáródik.",
+  "keyout.leftMany": "Ha senki sem válaszol, {n} mp múlva bezáródnak.",
   "keyout.afar": "Csak ennél a számítógépnél lehet válaszolni.",
   "keyout.always": "Mindig ez történjen ezzel a széffel",
   "keyout.alwaysMany": "Mindig ez történjen ezekkel a széfekkel",
   "keyout.close": "Bezárás",
   "keyout.closeMany": "Mind bezárása",
   "keyout.stay": "Maradjon nyitva",
-  "keyout.stayMany": "Maradjanak nyitva"
+  "keyout.stayMany": "Maradjanak nyitva",
+  "sk.noPinModel": "Ennek a kulcsnak nem lehet PIN-kódja: a típusa nem engedi. Használj másikat.",
+  "cfg.doubtPlain": "Lehet, hogy egy másik program módosította. Ha nem ismered, távolítsd el."
 }

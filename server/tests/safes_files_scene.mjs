@@ -75,7 +75,8 @@ const { safe, control } = createSafeStandin({ say: (id, what, json) => globalThi
 control.set({ speed: 0, touchMs: null });
 const asked = [];
 lord.safe = Object.fromEntries(Object.keys(safe).map((k) => [k, typeof safe[k] !== 'function' ? safe[k] : (...a) => { asked.push([k, ...a]); return safe[k](...a); }]));
-check('the stand-in has every native of the contract and no other', JSON.stringify(Object.keys(safe).filter((k) => k !== 'grows').sort()) === JSON.stringify(Object.keys(S.CALLS).sort()));
+// (the optional ones, docs/SAFE-SETTINGS.md, are safe_settings_scene's: here everything is as with a lord-server that has none of them)
+check('the stand-in has every native of the contract and no other', JSON.stringify(Object.keys(safe).filter((k) => k !== 'grows').sort()) === JSON.stringify(Object.keys(S.CALLS).filter((k) => !S.CALLS[k].optional).sort()));
 check('now there are safes', S.safesAvailable());
 { const one = lord.safe.setClosing; delete lord.safe.setClosing; check('one native missing: no safes at all', !S.safesAvailable()); lord.safe.setClosing = one; }
 control.add(DOC, { length: 12, key: 'YubiKey 5C NFC' });
@@ -357,9 +358,9 @@ check('Passwords\' ask opens its settings, once', globalThis.__lordSafeAsk('ways
 check('and no sheet', S.safeAsked.get() === null);
 for (const w of settingsOpen()) wm.close(w.id, true);
 win({ kind: 'ways', path: DOC }); await flush(); await flush();
-check('the list of ways says nothing of it', !says('safes.ways.oldCopies') && shown().includes('safes.ways.replace'), JSON.stringify(shown().slice(-14)));
-await click('safes.ways.replace');
-check('a new recovery key: older copies open with the old one', says('safes.ways.recoveryNote') && says('safes.ways.oldCopies'), JSON.stringify(shown().slice(-10)));
+check('the list of ways says nothing of it', !says('safes.ways.oldCopies') && shown().includes('safes.cfg.recovery.new'), JSON.stringify(shown().slice(-14)));
+await click('safes.cfg.recovery.new'); await type(12); await click('safes.cfg.next');
+check('a new recovery key: the old one stops working, and why it is wanted is asked', says('safes.ways.recoveryNote') && says('safes.cfg.recovery.lostIt') && says('safes.cfg.recovery.seenWhatAlone'), JSON.stringify(shown().slice(-10)));
 await click('files.cancel');
 await click('safes.cfg.remove');
 check('removing a password or a key: older copies still open with it', says('safes.ways.removeTitle') && says('safes.ways.oldCopies'), JSON.stringify(shown().slice(-10)));
@@ -389,9 +390,10 @@ win(null); await flush();
   // one change from its button to its answer; what it says, whether the list was read again, and where the person is left
   const change = async (what, set) => {
     await enough(); await ways();
-    await click({ remove: 'safes.cfg.remove', recovery: 'safes.ways.replace', add: 'safes.cfg.addKey' }[what]);
+    await click({ remove: 'safes.cfg.remove', recovery: 'safes.cfg.recovery.new', add: 'safes.cfg.addKey' }[what]);
     if (what === 'add') await click('passwords.method.password');
     await type(12);
+    if (what === 'recovery') await click('safes.cfg.next');
     const before = reads();
     control.set(set);
     await click({ remove: 'passwords.set.remove', recovery: 'cloud.crypt.create', add: 'safes.cfg.addKey.go' }[what]);
@@ -410,7 +412,7 @@ win(null); await flush();
   is('adding: not known', await change('add', { fail: 'unsure' }), 'safes.err.unsure|read again|list');
   is('adding failed: nothing changed', await change('add', { fail: 'failed' }), 'safes.ways.nothing|read again|form');
   for (const [left, says_] of [[null, ''], ['data', 'safes.recovery.left.data'], ['old', 'safes.recovery.left.old'], ['unsure', 'safes.recovery.left.unsure'], ['x"y', 'safes.recovery.left.unsure'], [3, 'safes.recovery.left.unsure']]) {
-    is(`a new recovery key, left ${left}`, await change('recovery', { left }), `${says_}||key`);
+    is(`a new recovery key, left ${left}`, await change('recovery', { left }), `${says_}|read again|key`);              // (its date is another)
     check('the key is there to be written down', keyOnScreen().length === 47 && says('safes.recovery.why') === (says_ !== 'safes.recovery.left.unsure'), keyOnScreen());
     await writeDown();
     check('and then it goes', S.safeAsked.get() === null, JSON.stringify(S.safeAsked.get()));
@@ -429,7 +431,7 @@ win(null); await flush();
     const about = () => notifications.get().filter((n) => n.title === 'safes.disk.title');
     check('no notice of the disk until now', !about().length);
     for (const what of ['remove', 'add', 'recovery']) {
-      is(`${what}, and one copy: it is done`, await change(what, { one: true }), what === 'recovery' ? '||key' : '||list');
+      is(`${what}, and one copy: it is done`, await change(what, { one: true }), what === 'recovery' ? '|read again|key' : '||list');
       if (what === 'recovery') await writeDown();
       check(`${what}, and one copy: it is told, once`, about().length === 1 && about()[0].sticky && String(about()[0].body).startsWith('safes.disk.body'), JSON.stringify(about()));
     }
@@ -502,7 +504,7 @@ win(null); await flush();
   for (const left of [null, 'old', 'unsure']) for (const busy of [false, true]) {
     S.safeAsked.set(null);
     win({ kind: 'ways', path: DOC }); await flush(); await flush();
-    await click('safes.ways.replace'); await type(12);
+    await click('safes.cfg.recovery.new'); await type(12); await click('safes.cfg.next');
     const real = lord.safe.cancel;
     lord.safe.cancel = () => false;                      // it came too late: the disk is being written
     control.set({ left, speed: 1 });
@@ -521,9 +523,10 @@ win(null); await flush();
     lord.safe.cancel = real; control.set({ speed: 0 });
   }
   // the window goes and then the answer is "not known": it is told
-  for (const [what, text] of [['safes.ways.replace', 'safes.ways.recoveryLost'], ['passwords.set.remove', 'safes.err.unsure']]) {
+  for (const [what, text] of [['safes.cfg.recovery.new', 'safes.ways.recoveryLost'], ['passwords.set.remove', 'safes.err.unsure']]) {
     await enough(); win({ kind: 'ways', path: DOC }); await flush(); await flush();
     await click(what === 'passwords.set.remove' ? 'safes.cfg.remove' : what); await type(12);
+    if (what !== 'passwords.set.remove') await click('safes.cfg.next');
     const real = lord.safe.cancel; lord.safe.cancel = () => false; control.set({ fail: 'unsure', speed: 1 });
     await click(what === 'passwords.set.remove' ? what : 'cloud.crypt.create'); win(null);
     await new Promise((r) => setTimeout(r, 500)); await flush();
@@ -534,7 +537,7 @@ win(null); await flush();
   // it was on screen in the window: the same; and written down there, the desktop has nothing to show
   for (const noted of [false, true]) {
     win({ kind: 'ways', path: DOC }); await flush(); await flush();
-    await click('safes.ways.replace'); await type(12); control.set({ left: 'data' }); await click('cloud.crypt.create'); await flush();
+    await click('safes.cfg.recovery.new'); await type(12); await click('safes.cfg.next'); control.set({ left: 'data' }); await click('cloud.crypt.create'); await flush();
     check('in the window', keyOnScreen().length === 47 && S.safeAsked.get() === null);
     const before = asked.length;
     if (noted) await writeDown(); else win(null);

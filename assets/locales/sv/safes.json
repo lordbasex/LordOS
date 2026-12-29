@@ -480,13 +480,15 @@
     "one": "Vill du stänga kassaskåpet som du öppnade med den?",
     "other": "Vill du stänga de {count} kassaskåp som du öppnade med den?"
   },
-  "keyout.left": "Om ingen svarar stängs det om {n} s.",
-  "keyout.leftMany": "Om ingen svarar stängs de om {n} s.",
+  "keyout.left": "Om ingen svarar stängs det om {n} s.",
+  "keyout.leftMany": "Om ingen svarar stängs de om {n} s.",
   "keyout.afar": "Det går bara att svara vid den här datorn.",
   "keyout.always": "Gör alltid likadant med det här kassaskåpet",
   "keyout.alwaysMany": "Gör alltid likadant med de här kassaskåpen",
   "keyout.close": "Stäng",
   "keyout.closeMany": "Stäng dem",
   "keyout.stay": "Låt vara öppet",
-  "keyout.stayMany": "Låt vara öppna"
+  "keyout.stayMany": "Låt vara öppna",
+  "sk.noPinModel": "Den här nyckeln kan inte ha någon PIN: modellen tillåter det inte. Använd en annan.",
+  "cfg.doubtPlain": "Ett annat program kan ha ändrat den. Om du inte känner igen den, ta bort den."
 }

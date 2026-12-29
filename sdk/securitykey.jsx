@@ -91,10 +91,10 @@ function Box({ title, name, children, spin, tone, calm }) {
 
 // Field: how a secret is drawn ({ field, placeholder, autoFocus, quiet, onSubmit, onCancel }): the sheet's own, which says when nothing can be typed.
 // plain: what is shown when nothing is known of the key: as always, by the sheet. texts: { looking; insert, insertWhy; other, otherWhy; here; pin, pinWhy, pinMaybe, optional; touch;
-//   bare, bareWhy, bareMust; set, recommended, without, withoutOn, back; fresh, again, every, save, saving, given; error(code, tries) }
-export function SecurityKey({ e, texts, plain, Field, setPin, onSubmit, onCancel, autoFocus }) {
+//   bare, bareWhy, bareMust, noPinModel; set, recommended, without, withoutOn, back; fresh, again, every, save, saving, given; error(code, tries) }
+export function SecurityKey({ e, texts, plain, Field, setPin: give_, onSubmit, onCancel, autoFocus }) {
   const t = useTheme();
-  const { key, need } = e;
+  const { key, need } = e, setPin = key.canPin === false ? null : give_;
   const [giving, setGiving] = useState(false);
   const [st, setSt] = useState({ busy: false, error: '' });
   const live = useRef(true), last = useRef(null);
@@ -128,7 +128,7 @@ export function SecurityKey({ e, texts, plain, Field, setPin, onSubmit, onCancel
   };
   return (
     <View style={{ gap: spacing.s }}>
-      <Box tone="warn" title={texts.bare} name={key.name}>{e.must ? texts.bareMust : e.chosen ? texts.withoutOn : texts.bareWhy}</Box>
+      <Box tone="warn" title={texts.bare} name={key.name}>{e.must ? key.canPin === false ? texts.noPinModel : texts.bareMust : e.chosen ? texts.withoutOn : texts.bareWhy}</Box>
       {st.busy ? <Box spin title={texts.saving} /> : giving ? (
         <View style={{ gap: spacing.s }}>
           <View style={{ flexDirection: 'row', gap: spacing.s }}>

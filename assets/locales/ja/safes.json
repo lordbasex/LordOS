@@ -486,5 +486,7 @@
   "keyout.close": "閉じる",
   "keyout.closeMany": "すべて閉じる",
   "keyout.stay": "開いたままにする",
-  "keyout.stayMany": "すべて開いたままにする"
+  "keyout.stayMany": "すべて開いたままにする",
+  "sk.noPinModel": "このセキュリティキーにはPINを設定できません。この機種は対応していません。別のものを使ってください。",
+  "cfg.doubtPlain": "別のプログラムが変更した可能性があります。心当たりがなければ、削除してください。"
 }

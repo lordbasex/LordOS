@@ -478,13 +478,15 @@
   "keyout.whichMany": {
     "other": "Đóng {count} két bạn đã mở bằng khóa này?"
   },
-  "keyout.left": "Nếu không ai trả lời, két sẽ đóng sau {n} giây.",
-  "keyout.leftMany": "Nếu không ai trả lời, các két sẽ đóng sau {n} giây.",
+  "keyout.left": "Nếu không ai trả lời, két sẽ đóng sau {n} giây.",
+  "keyout.leftMany": "Nếu không ai trả lời, các két sẽ đóng sau {n} giây.",
   "keyout.afar": "Chỉ có thể trả lời trên máy tính này.",
   "keyout.always": "Luôn làm như vậy với két này",
   "keyout.alwaysMany": "Luôn làm như vậy với các két này",
   "keyout.close": "Đóng",
   "keyout.closeMany": "Đóng tất cả",
   "keyout.stay": "Để két mở",
-  "keyout.stayMany": "Để tất cả mở"
+  "keyout.stayMany": "Để tất cả mở",
+  "sk.noPinModel": "Khóa bảo mật này không thể có mã PIN: mẫu khóa này không hỗ trợ. Hãy dùng khóa khác.",
+  "cfg.doubtPlain": "Có thể một chương trình khác đã thay đổi mục này. Nếu bạn không nhận ra, hãy xóa đi."
 }

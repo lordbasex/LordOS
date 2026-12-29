@@ -480,13 +480,15 @@
     "one": "Fermer le coffre que vous avez ouvert avec cette clé ?",
     "other": "Fermer les {count} coffres que vous avez ouverts avec cette clé ?"
   },
-  "keyout.left": "Sans réponse, il se ferme dans {n} s.",
-  "keyout.leftMany": "Sans réponse, ils se ferment dans {n} s.",
+  "keyout.left": "Sans réponse, il se ferme dans {n} s.",
+  "keyout.leftMany": "Sans réponse, ils se ferment dans {n} s.",
   "keyout.afar": "On ne peut répondre que sur cet ordinateur.",
   "keyout.always": "Toujours faire de même avec ce coffre",
   "keyout.alwaysMany": "Toujours faire de même avec ces coffres",
   "keyout.close": "Fermer",
   "keyout.closeMany": "Les fermer",
   "keyout.stay": "Laisser ouvert",
-  "keyout.stayMany": "Laisser ouverts"
+  "keyout.stayMany": "Laisser ouverts",
+  "sk.noPinModel": "Cette clé ne peut pas avoir de code PIN : son modèle ne le permet pas. Utilisez-en une autre.",
+  "cfg.doubtPlain": "Un autre programme l’a peut-être modifiée. Si vous ne la connaissez pas, retirez-la."
 }

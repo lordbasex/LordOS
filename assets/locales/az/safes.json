@@ -480,13 +480,15 @@
     "one": "Onunla açdığınız seyf bağlansın?",
     "other": "Onunla açdığınız {count} seyf bağlansın?"
   },
-  "keyout.left": "Heç kim cavab verməsə, {n} san sonra bağlanacaq.",
-  "keyout.leftMany": "Heç kim cavab verməsə, {n} san sonra bağlanacaqlar.",
+  "keyout.left": "Heç kim cavab verməsə, {n} san sonra bağlanacaq.",
+  "keyout.leftMany": "Heç kim cavab verməsə, {n} san sonra bağlanacaqlar.",
   "keyout.afar": "Yalnız bu kompüterdə cavab vermək olar.",
   "keyout.always": "Bu seyf üçün həmişə belə et",
   "keyout.alwaysMany": "Bu seyflər üçün həmişə belə et",
   "keyout.close": "Bağla",
   "keyout.closeMany": "Hamısını bağla",
   "keyout.stay": "Açıq saxla",
-  "keyout.stayMany": "Hamısını açıq saxla"
+  "keyout.stayMany": "Hamısını açıq saxla",
+  "sk.noPinModel": "Bu açarın PIN-i ola bilməz: modeli buna imkan vermir. Başqasını istifadə edin.",
+  "cfg.doubtPlain": "Onu başqa proqram dəyişmiş ola bilər. Tanımırsınızsa, silin."
 }

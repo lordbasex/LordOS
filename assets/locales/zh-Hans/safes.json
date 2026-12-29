@@ -478,13 +478,15 @@
   "keyout.whichMany": {
     "other": "要关闭您用它打开的 {count} 个保险箱吗？"
   },
-  "keyout.left": "如果无人回应，它将在 {n} 秒后关闭。",
-  "keyout.leftMany": "如果无人回应，它们将在 {n} 秒后关闭。",
+  "keyout.left": "如果无人回应，它将在 {n} 秒后关闭。",
+  "keyout.leftMany": "如果无人回应，它们将在 {n} 秒后关闭。",
   "keyout.afar": "只能在这台电脑上回应。",
   "keyout.always": "对此保险箱始终这样做",
   "keyout.alwaysMany": "对这些保险箱始终这样做",
   "keyout.close": "关闭",
   "keyout.closeMany": "全部关闭",
   "keyout.stay": "保持打开",
-  "keyout.stayMany": "全部保持打开"
+  "keyout.stayMany": "全部保持打开",
+  "sk.noPinModel": "此安全密钥无法设置 PIN：它的型号不支持。请使用另一个。",
+  "cfg.doubtPlain": "可能有其他程序更改过它。如果您不认识它，请将它移除。"
 }

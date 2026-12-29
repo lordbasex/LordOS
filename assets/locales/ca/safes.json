@@ -480,13 +480,15 @@
     "one": "Vols tancar la caixa forta que has obert amb ella?",
     "other": "Vols tancar les {count} caixes fortes que has obert amb ella?"
   },
-  "keyout.left": "Si ningú respon, es tanca d’aquí a {n} s.",
-  "keyout.leftMany": "Si ningú respon, es tanquen d’aquí a {n} s.",
+  "keyout.left": "Si ningú respon, es tanca d’aquí a {n} s.",
+  "keyout.leftMany": "Si ningú respon, es tanquen d’aquí a {n} s.",
   "keyout.afar": "Només es pot respondre en aquest ordinador.",
   "keyout.always": "Fes sempre el mateix amb aquesta caixa forta",
   "keyout.alwaysMany": "Fes sempre el mateix amb aquestes caixes fortes",
   "keyout.close": "Tanca",
   "keyout.closeMany": "Tanca-les",
   "keyout.stay": "Deixa-la oberta",
-  "keyout.stayMany": "Deixa-les obertes"
+  "keyout.stayMany": "Deixa-les obertes",
+  "sk.noPinModel": "Aquesta clau no pot tenir PIN: el seu model no ho permet. Fes-ne servir una altra.",
+  "cfg.doubtPlain": "Potser l’ha canviada un altre programa. Si no la coneixes, treu-la."
 }

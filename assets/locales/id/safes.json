@@ -478,13 +478,15 @@
   "keyout.whichMany": {
     "other": "Tutup {count} brankas yang Anda buka dengan kunci ini?"
   },
-  "keyout.left": "Jika tidak ada yang menjawab, brankas ditutup dalam {n} dtk.",
-  "keyout.leftMany": "Jika tidak ada yang menjawab, semuanya ditutup dalam {n} dtk.",
+  "keyout.left": "Jika tidak ada yang menjawab, brankas ditutup dalam {n} dtk.",
+  "keyout.leftMany": "Jika tidak ada yang menjawab, semuanya ditutup dalam {n} dtk.",
   "keyout.afar": "Hanya dapat dijawab di komputer ini.",
   "keyout.always": "Selalu lakukan hal yang sama untuk brankas ini",
   "keyout.alwaysMany": "Selalu lakukan hal yang sama untuk semua brankas ini",
   "keyout.close": "Tutup",
   "keyout.closeMany": "Tutup Semuanya",
   "keyout.stay": "Biarkan Terbuka",
-  "keyout.stayMany": "Biarkan Semua Terbuka"
+  "keyout.stayMany": "Biarkan Semua Terbuka",
+  "sk.noPinModel": "Kunci ini tidak bisa punya PIN: modelnya tidak mendukungnya. Gunakan kunci lain.",
+  "cfg.doubtPlain": "Mungkin program lain telah mengubahnya. Jika Anda tidak mengenalinya, hapus."
 }

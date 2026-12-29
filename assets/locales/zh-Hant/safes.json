@@ -478,13 +478,15 @@
   "keyout.whichMany": {
     "other": "要關閉你用它開啟的 {count} 個保險箱嗎？"
   },
-  "keyout.left": "如果無人回應，它將在 {n} 秒後關閉。",
-  "keyout.leftMany": "如果無人回應，它們將在 {n} 秒後關閉。",
+  "keyout.left": "如果無人回應，它將在 {n} 秒後關閉。",
+  "keyout.leftMany": "如果無人回應，它們將在 {n} 秒後關閉。",
   "keyout.afar": "只能在這部電腦上回應。",
   "keyout.always": "對此保險箱一律這樣做",
   "keyout.alwaysMany": "對這些保險箱一律這樣做",
   "keyout.close": "關閉",
   "keyout.closeMany": "全部關閉",
   "keyout.stay": "保持開啟",
-  "keyout.stayMany": "全部保持開啟"
+  "keyout.stayMany": "全部保持開啟",
+  "sk.noPinModel": "此安全金鑰無法設定 PIN：它的型號不支援。請使用另一個。",
+  "cfg.doubtPlain": "可能有其他程式更改過它。如果你不認得它，請將它移除。"
 }

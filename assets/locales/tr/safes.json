@@ -480,13 +480,15 @@
     "one": "Onunla açtığınız kasa kapatılsın mı?",
     "other": "Onunla açtığınız {count} kasa kapatılsın mı?"
   },
-  "keyout.left": "Kimse yanıt vermezse {n} sn içinde kapanır.",
-  "keyout.leftMany": "Kimse yanıt vermezse {n} sn içinde kapanırlar.",
+  "keyout.left": "Kimse yanıt vermezse {n} sn içinde kapanır.",
+  "keyout.leftMany": "Kimse yanıt vermezse {n} sn içinde kapanırlar.",
   "keyout.afar": "Yalnızca bu bilgisayarda yanıtlanabilir.",
   "keyout.always": "Bu kasa için her zaman aynısını yap",
   "keyout.alwaysMany": "Bu kasalar için her zaman aynısını yap",
   "keyout.close": "Kapat",
   "keyout.closeMany": "Hepsini Kapat",
   "keyout.stay": "Açık Bırak",
-  "keyout.stayMany": "Hepsini Açık Bırak"
+  "keyout.stayMany": "Hepsini Açık Bırak",
+  "sk.noPinModel": "Bu anahtarın PIN’i olamaz: modeli buna izin vermiyor. Başka bir anahtar kullanın.",
+  "cfg.doubtPlain": "Bunu başka bir program değiştirmiş olabilir. Tanımıyorsanız kaldırın."
 }

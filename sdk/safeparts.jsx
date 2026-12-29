@@ -98,7 +98,7 @@ export function SafeKey({ e, both, ...props }) {
   const x = (k) => tr(`safes.sk.${k}`);
   const texts = {
     looking: x('looking'), insert: x('insert'), insertWhy: x('insertWhy'), other: x('other'), otherWhy: x('otherWhy'), here: x('here'), pin: tr('safes.cfg.pin.field'), pinWhy: x('pinWhy'), pinMaybe: x('pinMaybe'),
-    optional: tr('passwords.fido.pinOptional'), touch: x('touch'), bare: x('bare'), bareWhy: x(both ? 'bareBoth' : 'bareWhy'), bareMust: tr('safes.err.no-pin-set'), set: x('set'), recommended: x('recommended'),
+    optional: tr('passwords.fido.pinOptional'), touch: x('touch'), bare: x('bare'), bareWhy: x(both ? 'bareBoth' : 'bareWhy'), bareMust: tr('safes.err.no-pin-set'), noPinModel: x('noPinModel'), set: x('set'), recommended: x('recommended'),
     without: x('without'), withoutOn: x('withoutOn'), back: tr('files.cancel'), fresh: tr('safes.cfg.keyPin.new'), again: tr('safes.cfg.keyPin.again'), every: tr('safes.cfg.keyPin.every'), save: x('save'), saving: tr('safes.cfg.working'),
     given: x('given'), error: (code, tries) => (code === 'pins-differ' ? tr('safes.cfg.keyPin.differ') : errText(code, tries)),
   };

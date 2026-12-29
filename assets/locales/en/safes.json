@@ -480,13 +480,15 @@
     "one": "Close the safe you opened with it?",
     "other": "Close the {count} safes you opened with it?"
   },
-  "keyout.left": "If nobody answers, it closes in {n} s.",
-  "keyout.leftMany": "If nobody answers, they close in {n} s.",
+  "keyout.left": "If nobody answers, it closes in {n} s.",
+  "keyout.leftMany": "If nobody answers, they close in {n} s.",
   "keyout.afar": "It can only be answered at this computer.",
   "keyout.always": "Always do the same with this safe",
   "keyout.alwaysMany": "Always do the same with these safes",
   "keyout.close": "Close",
   "keyout.closeMany": "Close Them",
   "keyout.stay": "Leave It Open",
-  "keyout.stayMany": "Leave Them Open"
+  "keyout.stayMany": "Leave Them Open",
+  "sk.noPinModel": "This key can’t have a PIN: its model doesn’t allow it. Use another one.",
+  "cfg.doubtPlain": "Another program may have changed it. If you don’t know it, remove it."
 }

@@ -480,13 +480,15 @@
     "one": "Den Tresor schließen, den du damit geöffnet hast?",
     "other": "Die {count} Tresore schließen, die du damit geöffnet hast?"
   },
-  "keyout.left": "Wenn niemand antwortet, schließt er sich in {n} s.",
-  "keyout.leftMany": "Wenn niemand antwortet, schließen sie sich in {n} s.",
+  "keyout.left": "Wenn niemand antwortet, schließt er sich in {n} s.",
+  "keyout.leftMany": "Wenn niemand antwortet, schließen sie sich in {n} s.",
   "keyout.afar": "Antworten kannst du nur an diesem Computer.",
   "keyout.always": "Bei diesem Tresor immer so machen",
   "keyout.alwaysMany": "Bei diesen Tresoren immer so machen",
   "keyout.close": "Schließen",
   "keyout.closeMany": "Alle schließen",
   "keyout.stay": "Geöffnet lassen",
-  "keyout.stayMany": "Alle geöffnet lassen"
+  "keyout.stayMany": "Alle geöffnet lassen",
+  "sk.noPinModel": "Dieser Schlüssel kann keine PIN haben: Sein Modell lässt das nicht zu. Nimm einen anderen.",
+  "cfg.doubtPlain": "Vielleicht hat ein anderes Programm das geändert. Wenn dir das nichts sagt, entferne es."
 }

@@ -480,13 +480,15 @@
     "one": "Suljetaanko kassakaappi, jonka avasit sillä?",
     "other": "Suljetaanko {count} kassakaappia, jotka avasit sillä?"
   },
-  "keyout.left": "Jos kukaan ei vastaa, se sulkeutuu {n} s kuluttua.",
-  "keyout.leftMany": "Jos kukaan ei vastaa, ne sulkeutuvat {n} s kuluttua.",
+  "keyout.left": "Jos kukaan ei vastaa, se sulkeutuu {n} s kuluttua.",
+  "keyout.leftMany": "Jos kukaan ei vastaa, ne sulkeutuvat {n} s kuluttua.",
   "keyout.afar": "Vastata voi vain tällä tietokoneella.",
   "keyout.always": "Tee aina samoin tälle kassakaapille",
   "keyout.alwaysMany": "Tee aina samoin näille kassakaapeille",
   "keyout.close": "Sulje",
   "keyout.closeMany": "Sulje ne",
   "keyout.stay": "Jätä auki",
-  "keyout.stayMany": "Jätä ne auki"
+  "keyout.stayMany": "Jätä ne auki",
+  "sk.noPinModel": "Tällä avaimella ei voi olla PINiä: sen malli ei salli sitä. Käytä toista.",
+  "cfg.doubtPlain": "Toinen ohjelma on voinut muuttaa sitä. Jos et tunne sitä, poista se."
 }

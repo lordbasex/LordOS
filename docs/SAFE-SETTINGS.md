@@ -316,6 +316,7 @@ key (the sheet that makes one, the one that opens it and this window), it looks 
 | It has a PIN | *Llave conectada*, the field, what that PIN is, and the button waits for it | the field only if **the way** needs it (`pin`): one that was added without a PIN asks for the touch alone |
 | It has none | *Llave conectada, sin PIN*, what that means, **Ponerle un PIN** (recommended) and *Seguir sin PIN*: one of the two is chosen | the touch alone |
 | It is the one that was just used to confirm | *Enchufá la otra llave* | |
+| It can't have one (`canPin: false`) | as without a PIN, with no *Ponerle un PIN*; where a PIN is needed, that its model doesn't allow it | the touch alone |
 | Several, or not known | the field with *si tiene*, as in 0.8.10.5 | the same, unless no way needs a PIN |
 
 - **It isn't watched by the clock.** It is asked when a key is wanted in an open sheet, and again when `lord-server` says that one was plugged in or taken out (`'keys'`). Never while the key is at work.
@@ -449,7 +450,8 @@ which encrypts nothing. Every name, date and number is made up. Off screen, Span
 - **Two paths.** Without `begin`, each request takes its own confirmation, and the choice *Las dos juntas* isn't there. With it, one confirmation serves for the whole change, 5 minutes at most; only
   its last minute is said. Closing the sheet or the window in the middle takes off what the change had added.
 - **A recovery key made in a change that is then cancelled opens nothing.** The window says so, or the person would keep a paper that is no use.
-- **What `lord-server` can't be sure of is said.** A way that needs both and that another program may have changed (`unverified`) isn't counted as one: the window names its key, to set it up again or take it off.
+- **What `lord-server` can't be sure of is said.** A way that needs both and that another program may have changed (`unverified`) isn't counted as one: the window names its key, to set it up again or take it off. The same for a password that another
+  program may have changed, which can only be taken off.
   A safe that needed both and no longer does, without a change made at this computer (`neededBoth`), says so at the top.
 - **Only at this computer.** While somebody is at the remote desktop or the session is shared, the window opens, says why and lets nothing of sections 4 and 5, nor the closing rules, be
   changed. Opening, closing and using a safe stay as they were. This is refused in the desktop's code; `lord-server` refuses it too from the version that has the optional calls.

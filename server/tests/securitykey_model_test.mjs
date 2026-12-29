@@ -7,6 +7,8 @@ const eq = (what, got, want) => { total++; if (JSON.stringify(got) !== JSON.stri
 eq('none', keyAt({ keys: 0 }), { at: 'none' });
 eq('several', keyAt({ keys: 2, pin: true }), { at: 'many' });
 eq('one', keyAt({ keys: 1, name: 'A key', pin: true, tries: 8, min: 6, always: true }), { at: 'one', name: 'A key', pin: true, tries: 8, min: 6, always: true });
+eq('its model has none', keyAt({ keys: 1, pin: false, canPin: false }).canPin, false);
+eq('it wants to be taken out', keyAt({ keys: 1, pin: true, replug: true }).replug, true);
 for (const r of [null, undefined, {}, { pin: true }, { keys: 1 }, { keys: 1, pin: 'yes' }, { keys: -1, pin: true }, { keys: 'x' }]) eq(`not an answer: ${JSON.stringify(r)}`, keyAt(r), { at: 'unknown' });
 
 eq('every way needs it', wantsPin([{ pin: true }, { pin: true }]), true);

@@ -27,7 +27,11 @@
   const shown = (label, all) => ids(label, all).length > 0;
   const press = async (id, b = 0, wait = 450) => { if (!id) { log('nothing to press missing'); return false; } const l = box(id), x = l[0] + l[2] / 2, y = l[1] + l[3] / 2; for (const e of ['move', 'down', 'up']) globalThis.__lordEvent(e, id, x, y, b); await sleep(wait); return true; };
   const click = async (key, v, wait) => { const id = last(T(key, v)); if (!id) log(`${key} missing`); return id ? press(id, 0, wait) : false; };
-  const type = async (label, n) => { await press(last(label), 0, 220); P.type(n); await sleep(220); };
+  // (in Arabic a step of the list is called what the field is: beside its number or its tick, it isn't the field)
+  const marks = () => [...P.texts].filter(([, s]) => /^([1-9]|✓|–)$/.test(s)).map(([raw]) => box(P.parent.get(raw))).filter(Boolean);
+  const isStep = (i) => { const b = box(i); return marks().some((m) => m[1] < b[1] + b[3] && b[1] < m[1] + m[3] && Math.min(Math.abs(b[0] - m[0] - m[2]), Math.abs(m[0] - b[0] - b[2])) < 30); };
+  const fieldOf = (label) => { const l = ids(label), f = l.filter((i) => !isStep(i)); if (!f.length || f.length === l.length) return last(label); const m = Math.max(...f.map(over)); return f.filter((i) => over(i) === m).sort((a, b) => box(a)[1] - box(b)[1]).pop(); };
+  const type = async (label, n) => { await press(fieldOf(label), 0, 220); P.type(n); await sleep(220); };
   const more = async (has, n) => { await press(last('•'.repeat(has)), 0, 220); P.type(n); await sleep(220); };           // a field that has some already
   const typeText = async (s) => { for (const c of s) { globalThis.__lordKey(30, 1, c, c, c.toLowerCase(), 0); globalThis.__lordKey(30, 0, c, '', c.toLowerCase(), 0); await sleep(25); } };
   const info = () => new Promise((r) => { sdk.safes.info(F).then(r, () => r(null)); });

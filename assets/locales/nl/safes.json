@@ -480,13 +480,15 @@
     "one": "De kluis sluiten die je ermee hebt geopend?",
     "other": "De {count} kluizen sluiten die je ermee hebt geopend?"
   },
-  "keyout.left": "Als niemand antwoordt, sluit hij over {n} s.",
-  "keyout.leftMany": "Als niemand antwoordt, sluiten ze over {n} s.",
+  "keyout.left": "Als niemand antwoordt, sluit hij over {n} s.",
+  "keyout.leftMany": "Als niemand antwoordt, sluiten ze over {n} s.",
   "keyout.afar": "Antwoorden kan alleen op deze computer.",
   "keyout.always": "Altijd hetzelfde doen met deze kluis",
   "keyout.alwaysMany": "Altijd hetzelfde doen met deze kluizen",
   "keyout.close": "Sluiten",
   "keyout.closeMany": "Allemaal sluiten",
   "keyout.stay": "Open laten",
-  "keyout.stayMany": "Allemaal open laten"
+  "keyout.stayMany": "Allemaal open laten",
+  "sk.noPinModel": "Deze sleutel kan geen pincode hebben: dit model staat dat niet toe. Gebruik een andere.",
+  "cfg.doubtPlain": "Misschien heeft een ander programma dit gewijzigd. Als je het niet kent, verwijder het dan."
 }

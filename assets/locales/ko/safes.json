@@ -486,5 +486,7 @@
   "keyout.close": "닫기",
   "keyout.closeMany": "모두 닫기",
   "keyout.stay": "열어 두기",
-  "keyout.stayMany": "모두 열어 두기"
+  "keyout.stayMany": "모두 열어 두기",
+  "sk.noPinModel": "이 보안 키에는 PIN을 설정할 수 없습니다. 이 모델은 PIN을 지원하지 않습니다. 다른 보안 키를 사용하십시오.",
+  "cfg.doubtPlain": "다른 프로그램이 변경했을 수 있습니다. 모르는 것이면 제거하십시오."
 }

@@ -480,13 +480,15 @@
     "one": "Isara ang {count} kahang binuksan mo gamit ito?",
     "other": "Isara ang {count} kahang binuksan mo gamit ito?"
   },
-  "keyout.left": "Kung walang sasagot, magsasara ito sa loob ng {n} s.",
-  "keyout.leftMany": "Kung walang sasagot, magsasara ang mga ito sa loob ng {n} s.",
+  "keyout.left": "Kung walang sasagot, magsasara ito sa loob ng {n} s.",
+  "keyout.leftMany": "Kung walang sasagot, magsasara ang mga ito sa loob ng {n} s.",
   "keyout.afar": "Sa computer na ito lang ito masasagot.",
   "keyout.always": "Ganito palagi ang gawin sa kahang ito",
   "keyout.alwaysMany": "Ganito palagi ang gawin sa mga kahang ito",
   "keyout.close": "Isara",
   "keyout.closeMany": "Isara ang mga Ito",
   "keyout.stay": "Hayaang Bukas",
-  "keyout.stayMany": "Hayaang Bukas ang mga Ito"
+  "keyout.stayMany": "Hayaang Bukas ang mga Ito",
+  "sk.noPinModel": "Hindi puwedeng magkaroon ng PIN ang key na ito: hindi ito pinapayagan ng model nito. Gumamit ng iba.",
+  "cfg.doubtPlain": "Baka binago ito ng ibang programa. Kung hindi mo ito kilala, alisin ito."
 }

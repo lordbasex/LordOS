@@ -480,13 +480,15 @@
     "one": "Chiudere la cassaforte che hai aperto con questa chiave?",
     "other": "Chiudere le {count} casseforti che hai aperto con questa chiave?"
   },
-  "keyout.left": "Se nessuno risponde, si chiude tra {n} s.",
-  "keyout.leftMany": "Se nessuno risponde, si chiudono tra {n} s.",
+  "keyout.left": "Se nessuno risponde, si chiude tra {n} s.",
+  "keyout.leftMany": "Se nessuno risponde, si chiudono tra {n} s.",
   "keyout.afar": "Si può rispondere solo da questo computer.",
   "keyout.always": "Fai sempre lo stesso con questa cassaforte",
   "keyout.alwaysMany": "Fai sempre lo stesso con queste casseforti",
   "keyout.close": "Chiudi",
   "keyout.closeMany": "Chiudile",
   "keyout.stay": "Lascia aperta",
-  "keyout.stayMany": "Lascia aperte"
+  "keyout.stayMany": "Lascia aperte",
+  "sk.noPinModel": "Questa chiave non può avere un PIN: il suo modello non lo permette. Usane un’altra.",
+  "cfg.doubtPlain": "Potrebbe averla modificata un altro programma. Se non la riconosci, rimuovila."
 }

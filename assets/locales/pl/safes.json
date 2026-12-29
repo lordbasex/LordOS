@@ -482,13 +482,15 @@
     "few": "Zamknąć {count} sejfy otwarte tym kluczem?",
     "many": "Zamknąć {count} sejfów otwartych tym kluczem?"
   },
-  "keyout.left": "Jeśli nikt nie odpowie, zamknie się za {n} s.",
-  "keyout.leftMany": "Jeśli nikt nie odpowie, zamkną się za {n} s.",
+  "keyout.left": "Jeśli nikt nie odpowie, zamknie się za {n} s.",
+  "keyout.leftMany": "Jeśli nikt nie odpowie, zamkną się za {n} s.",
   "keyout.afar": "Odpowiedzieć można tylko przy tym komputerze.",
   "keyout.always": "Zawsze rób to samo z tym sejfem",
   "keyout.alwaysMany": "Zawsze rób to samo z tymi sejfami",
   "keyout.close": "Zamknij",
   "keyout.closeMany": "Zamknij je",
   "keyout.stay": "Pozostaw otwarty",
-  "keyout.stayMany": "Pozostaw otwarte"
+  "keyout.stayMany": "Pozostaw otwarte",
+  "sk.noPinModel": "Ten klucz nie może mieć kodu PIN: jego model na to nie pozwala. Użyj innego.",
+  "cfg.doubtPlain": "Mógł to zmienić inny program. Jeśli tego nie rozpoznajesz, usuń to."
 }

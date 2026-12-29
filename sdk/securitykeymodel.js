@@ -1,7 +1,7 @@
 // securitykeymodel.js — what a sheet says and asks for about the security key that is plugged in (sdk/securitykey.jsx draws it). Pure: no lord.*, no React, no text
 // (tests: server/tests/securitykey_model_test.mjs).
 
-// What the native says of the keys that are plugged in (safenative.js keyState) → { at, name, pin, tries, min, always }. at:
+// What the native says of the keys that are plugged in (safenative.js keyState) → { at, name, pin, tries, min, always, canPin: false (its model has none), replug: true (it wants to be taken out first) }. at:
 //   'off'      it can't be asked: the sheet is as it was before this existed     'asking'   it was asked
 //   'none'     no key                                                            'one'      one, and whether it has a PIN
 //   'many'     several: which one will be touched isn't known                    'unknown'  one that couldn't be read, or it wasn't allowed to
@@ -10,7 +10,7 @@ export function keyAt(r) {
   if (n === 0) return { at: 'none' };
   if (n > 1) return { at: 'many' };
   if (n !== 1 || typeof r.pin !== 'boolean') return { at: 'unknown' };
-  return { at: 'one', name: String(r.name || '').slice(0, 60), pin: r.pin, tries: Number(r.tries) || 0, min: Number(r.min) || 4, always: r.always === true };
+  return { at: 'one', name: String(r.name || '').slice(0, 60), pin: r.pin, tries: Number(r.tries) || 0, min: Number(r.min) || 4, always: r.always === true, ...(r.canPin === false ? { canPin: false } : null), ...(r.replug === true ? { replug: true } : null) };
 }
 
 // Do these ways of opening something need the key's PIN? true all of them, false none, undefined it isn't known, or some do

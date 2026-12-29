@@ -14,6 +14,8 @@ export const keysOf = (ways) => (ways || []).filter((w) => w.kind === 'key' || w
 // ---- what is needed to open it ----
 export const MODES = Object.freeze(['password', 'key', 'either', 'both']);
 // A way that needs both and that LordOS didn't make as it is now: it isn't counted as one, because it may open the safe with less. What is made of it is a new one
+// (one of another kind may be marked too: it can't be brought, only taken off)
+export const unsure = (ways) => (ways || []).filter((w) => w.unverified && w.kind !== 'recovery' && w.kind !== 'both');
 export const doubtful = (ways) => of(ways, 'both').filter((w) => w.unverified);
 const sure = (ways) => of(ways, 'both').filter((w) => !w.unverified);
 // 'both' next to one that opens it alone is a change that didn't finish: that one still opens it
@@ -59,7 +61,7 @@ export function stepsOf(plan) {
 // that a change that was cut left behind. more: { kind }, one more besides, for a new key where both are needed
 export function toAdd(ways, goal, bring, more = null) {
   const kind = goal === 'both' ? 'both' : 'key', plan = planOf(ways, goal);
-  const keys = (bring || []).map((id) => (ways || []).find((w) => w.id === id)).filter(Boolean);
+  const keys = (bring || []).map((id) => (ways || []).find((w) => w.id === id)).filter((w) => w && (w.kind === 'key' || w.kind === 'both'));
   return [...plan.add.filter((a) => !a.key), ...keys.map((key) => ({ kind, key })), ...(more ? [{ ...more, key: null }] : [])];
 }
 // what is left of that: bring as the last answer said; skipped, the keys the person doesn't have here; made: how many without a key of before are done
