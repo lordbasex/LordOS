@@ -16,11 +16,21 @@
  *                                     Android runs or not; then lord-droid mic-on|mic-off <uid> on a running Android.
  *                                     android-remove and the account sweep clear it (person-only: lord.admin.request
  *                                     is refused to an AI agent's input)                                 anyone, fork
+ *   android-adb off | on\n<password>   Debugging (adb), approved 2026-12-25 (docs/ANDROID-ADB.md): lord-droid adb-on|adb-off
+ *                                     <uid> on this person's running Android. on: only with the login password of the
+ *                                     person who asks, checked here (users_verify_requester); an account without one can't.
+ *                                     Never saved: every start and stop of Android turns it off (lord-droid). Sent for
+ *                                     JavaScript only by lord.android.adbOn/adbOff (adminjs.h)           anyone, fork
  *   android-microg on|off        M7   the person's microG choice (LordOS-bridge docs/proto/microg-eval.md): on writes
  *                                     root's DROIDA_VAR/.<uid>.microg ("1\n", 0640, the person's group), off removes it; android-start
  *                                     reads it itself and passes --microg (lord-droid then writes ro.lordos.microg=1,
  *                                     the image's spoofing gate, M1); takes effect at the next start; android-remove
  *                                     clears it first. Never an argument of android-start  (person-only)    anyone, fork
+ *   android-volume on|off        the person's choice that the folders Android apps save in are ~/Android's (lord-droid
+ *                                     --volume; on by default): off writes root's DROIDA_VAR/.<uid>.volume-off ("1\n",
+ *                                     0640, the person's group), on removes it; android-start reads it itself, for the
+ *                                     next start. Moves and deletes no file. android-remove keeps it (it isn't Android's
+ *                                     data); the account sweep clears it once the data is gone. Never an argument of android-start (person-only)  anyone, fork
  *   android-stop                 X3   thaws, then lord-droid stop <uid>                                   anyone, fork
  *   android-freeze on|off        lifecycle: <unit>/android/cgroup.freeze 1|0 (Android's own cgroup; off  anyone, fork
  *                                     also thaws a unit an earlier LordOS froze whole)
@@ -99,7 +109,10 @@ int  droida_start_arg(const char *arg, size_t len, char render[16], int *mic);
  * ll-419, ll-Scri-RR) and "tz=<Area/City>" (1 to 3 segments of letters, digits, _ + -, each starting with a letter or
  * digit, 64 bytes at most: never a dot or a leading slash), each at most once, any order: the same grammar as the
  * control socket's apply-settings verb, checked again by lord-droid. 0, or -1 (refused, nothing taken). */
-typedef struct { char render[16]; int mic; char locale[16]; char tz[68]; } DroidaStart;
+/* volume: never from the argument (0 after the parse): android-start sets it from root's record (droida_volume_wanted), and
+ * --volume is passed only to a lord-droid that has the word (DROIDA_VOLUME_WORD in its caps line) */
+#define DROIDA_VOLUME_WORD "volume"
+typedef struct { char render[16]; int mic; char locale[16]; char tz[68]; int volume; } DroidaStart;
 int  droida_start_parse(const char *arg, size_t len, DroidaStart *st);
 int  droida_locale_ok(const char *s);
 int  droida_tz_ok(const char *s);
@@ -148,6 +161,28 @@ const char *droida_busy_parse(const char *state, size_t len, char *out, size_t n
  * says nothing of the internet: a computer that is offline, or the firewall, leave it "on". */
 const char *droida_net_parse(const char *state, size_t len, char out[16]);
 const char *droida_net(uid_t uid, char out[16]);
+/* Whether the folders Android apps save in are ~/Android's, from the state file's volume= line (LordOS-bridge
+ * android/launcher/volume.c): "on", "moving <0-99>" (what Android had in its own is being moved, before it starts) or
+ * "off <why>"; "" for anything else (an older lord-droid, stopped). */
+const char *droida_volume_parse(const char *state, size_t len, char out[24]);
+const char *droida_volume(uid_t uid, char out[24]);
+/* real is one of those folders (<home>/Android/<name>, exactly) */
+int droida_volume_path(const char *home, const char *real);
+/* droida_volume's word means that lord-droid holds the person's folders now: "on", or "moving <n>" (opened already, bound when
+ * the move ends). "" is a start whose state file doesn't say yet: held when the volume is due (the lord-droid can, the
+ * person wants it) */
+int droida_volume_held(const char *v, int due);
+/* the person's choice (android-volume): 1 on, the default; 0 when root keeps their "off", DROIDA_VAR/.<uid>.volume-off, or
+ * when that record isn't as root writes it */
+int droida_volume_off_name(uid_t uid, char *out, size_t n);
+int droida_volume_wanted(uid_t uid);
+/* the state file's adb=on: debugging is on, exactly; 0 otherwise */
+int  droida_adb_parse(const char *state, size_t len);
+int  droida_adb(uid_t uid);
+/* android-adb's argument: "off" → 0; "on\n<password>" → 1, *pass inside arg, *n its bytes (1..256, no NUL or line end);
+ * else -1 */
+int  droida_adb_arg(const char *arg, size_t len, const char **pass, size_t *n);
+#define DROIDA_ADB_WORD "adb"    /* the capability word of a lord-droid that has adb-on and adb-off */
 /* shared, ready and busy from one read of the person's state file (all empty / 0 when there is none) */
 void droida_state(uid_t uid, char *shared, size_t sn, int *ready, char *busy, size_t bn);
 /* The render node the running Android draws on, from the state file's render= line: "renderD<n>" (droida_render_ok), or
@@ -205,6 +240,7 @@ void droid_act_stop(const AdminReq *r, const char *arg, size_t len);
 void droid_act_freeze(const AdminReq *r, const char *arg, size_t len);
 void droid_act_remove(const AdminReq *r, const char *arg, size_t len);
 void droid_act_mic(const AdminReq *r, const char *arg, size_t len);
+void droid_act_adb(const AdminReq *r, const char *arg, size_t len);
 /* The Store's Android apps (2026-12-08; LordOS-bridge docs/proto/store-install-design.md option A, hardening (i)):
  * android-app-install <pkg> <versionCode> <size> <sha256>: ~/.local/share/lordos/android/store/apk/<pkg>_<versionCode>.apk
  *   opened as the person (no link, no FUSE, regular, theirs, one link, exactly size bytes) → read exactly once into a
@@ -239,6 +275,7 @@ const char *droida_app_answer(int status, int install, int *ok);
 void droid_act_app_install(const AdminReq *r, const char *arg, size_t len);
 void droid_act_app_remove(const AdminReq *r, const char *arg, size_t len);
 void droid_act_microg(const AdminReq *r, const char *arg, size_t len);
+void droid_act_volume(const AdminReq *r, const char *arg, size_t len);
 /* the session's helper ends, or starts after a crashed one: the person's Android, if it runs, is thawed and stopped by
  * a detached child (the helper doesn't wait for Android's shutdown) */
 void droid_session_sweep(uid_t uid);
@@ -256,8 +293,10 @@ int  droida_leftover_name(uid_t uid, char *out, size_t n);
     { "android-freeze", droid_act_freeze, A_FORK | A_ANYONE }, \
     { "android-remove", droid_act_remove, A_FORK | A_ANYONE }, \
     { "android-mic", droid_act_mic, A_FORK | A_ANYONE }, \
+    { "android-adb", droid_act_adb, A_FORK | A_ANYONE }, \
     { "android-app-install", droid_act_app_install, A_FORK | A_ANYONE }, \
     { "android-app-remove", droid_act_app_remove, A_FORK | A_ANYONE }, \
-    { "android-microg", droid_act_microg, A_FORK | A_ANYONE },
+    { "android-microg", droid_act_microg, A_FORK | A_ANYONE }, \
+    { "android-volume", droid_act_volume, A_FORK | A_ANYONE },
 
 #endif

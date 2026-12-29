@@ -607,7 +607,15 @@ the other:
   microG's (`android-mic` saves `/var/lib/lordos/android/.<uid>.mic` and `android-start` reads it; `mic=on` is no
   longer an argument), so no saved setting turns it on later (an older version's choice is carried to root once, at
   the first start after the update, from memory: settings migration 12); `android-mic` is an administrator request,
-  refused to an agent by `hands_native_guard`.
+  refused to an agent by `hands_native_guard`. **"Save in ~/Android"** (Settings → Android → Shared folder) is the same:
+  `'never'`, `setAndroidVolume` refuses an agent's input, and the choice is root's (`android-volume`, `.<uid>.volume-off`).
+- **Debugging Android with adb** (Settings → Android → Debugging (adb), docs/ANDROID-ADB.md): `'never'`. The natives
+  `lord.android.adbOn` and `adbOff` refuse an agent's input and are in `hands_native_guard`, `lord.admin.request` never
+  sends `android-adb`, and the password comes from a secret field. adb's shell goes around the per-app permission for
+  Android, Stop and the action log, so it is no way for Hands or Alma to use Android. What this can't stop: while the
+  person has it on, an agent with a shell of its own can run `adb` like any other program. Typed through Hands into a
+  terminal it is a terminal command like any other (`terminal`, a danger: asked at `approve`, allowed at `full`, logged as
+  typing, not as what adb then does in Android).
 - **Another device is another capture** (`hands_capture_same`: "on before" means on, and on that very device). While
   a machine's microphone is on, or as it is turned on, an agent's input can't choose another **input device** for it
   (`lord.vm.sound`'s `input`; what is on now is the running session's word, not only `machine.json`'s); the output

@@ -10,6 +10,26 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A program opening a camera no longer makes the desktop skip a frame.** To show who uses the camera, LordOS looks at every process's
+  open files 0.3 s after any program opens or closes one, and every 3 s while it is in use, a video call for example. It did so on the thread that
+  draws: 26 ms each time on a fast desktop with some 800 processes. It has a thread of its own now; what the indicator shows is the
+  same. Found because `wltiming` failed for it. Tests: `build/camuse-test` (new). *0.8.10.5-beta's notes already list this fix, but its code didn't
+  go into that version.*
+- **Machines: a snapshot of a running machine no longer hangs.** Taking one or going back to one hung about 1 time in 40 while the
+  system inside was starting, and the machine stayed stuck with it. The cause is in QEMU, which can do the snapshot's work on the
+  wrong thread when the machine writes its firmware's settings at that moment (docs/VIRTUALIZATION.md 6.2). LordOS now pauses the
+  machine first and lets it go on after, if it was running.
+  - **Never 30 silent minutes.** The work is watched every second. One that goes on is never cut, however long it takes, and the
+    Snapshots window says how long it has been and when it's this computer's disk that is slow. If nothing moves for 2 minutes with a
+    disk that answers, it ends by itself.
+  - **What's left then:** the disk and the earlier snapshots are whole. A machine that was running starts again: from its disk as after a
+    power cut, because a hung QEMU's memory can't be saved, or from the snapshot it was going back to. One that was paused stays off.
+  - If QEMU never begins the snapshot, the machine goes on as it was.
+  - The Snapshots window and `machines snapshot` say which of these happened, in every language.
+  - A running machine's first snapshot taken from the terminal now keeps the machine's settings with it.
+
 ### In development
 
 - **Passwords in the browsers: the connector** (docs/PASSWORDS-BROWSER.md, stage 1; approved by the maintainer on 2026-12-28).
@@ -61,6 +81,61 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Frames:** a video's layer is shown (its colour planes come in one piece), and a layer in a format that can't be shown stays
     empty instead of closing every Android window.
   - Nothing new for root: `android-start` already took the card's name, and `lord-droid` checks it as before.
+- **Android's "Connected devices" opens LordOS's Bluetooth settings** (approved by the maintainer on 2026-12-24;
+  docs/ANDROID-BLUETOOTH.md, part 1). A click on that row in Android's Settings opens Settings → Bluetooth. It needs an Android
+  image that asks for it, and none does yet (b27 or later).
+  - **How it travels:** Android's composer asks over the Wayland connection it already has, with an `xdg_activation_v1` token
+    whose app id is always `org.lordos.open.bluetooth`. There is no argument and no other page, and the answer is always
+    `none`: Android can't tell whether the page opened.
+  - **What it takes** (`server/src/droid/droidlink.h`, with lord-server's own facts): the Android connection, the window of
+    Android's Settings with the keyboard, and a click or a tap the person made in that window at most 3 s before, which
+    counts once. Never an AI agent's click. At most once every 3 s and five times a minute. Each refusal is one line in
+    `compositor.log`.
+  - **Tests:** `build/droidlink-test` (each limit refuses on its own) and `tests/droidlink_headless.sh` (a real lord-server,
+    asked as Android does and as an ordinary program does).
+- **What Android apps save goes to `~/Android`: the same files, not copies.** A picture saved in WhatsApp or a browser's download was
+  only in Android's private storage. Now Android's Download, Pictures, DCIM, Movies, Music, Documents and Recordings folders *are*
+  `~/Android/Download`, `~/Android/Pictures`…, as a volume mounted in a container: what one side saves, renames or deletes, the other sees.
+  - **The files Android already had are moved there** before its next start, while it is stopped: none is replaced (a clash becomes
+    "name (2)"), the dates stay, and each original is deleted only once the new one is on the disk. A stop or a power cut in the middle
+    loses nothing: the next start goes on. An app opened meanwhile waits, and Settings says how far it is.
+  - **Never shared:** Android's `Android` folder, with each app's own data (WhatsApp's chats and backups), nor anything else of the home folder.
+  - **What Android apps can read** doesn't grow: one allowed to see files already read the whole of `~/Android`. What is new is that apps
+    save there, and find it at the usual paths.
+  - **A switch** in Settings → Android → Shared folder, on by default, for the next start. Off, nothing is moved back, deleted or copied:
+    what is in `~/Android` stays, Android shows it in its LordOS folder, and new files stay in Android's own storage. Settings says so.
+    The choice is the person's, never an AI agent's, and root keeps it: `android-volume on|off` writes or removes
+    `/var/lib/lordos/android/.<uid>.volume-off`, `android-start` reads it itself and takes no word for it, and a record that isn't as
+    root writes it counts as off. Removing Android, or its data, keeps the person's "off": it says where their files go, and isn't
+    Android's data. Removing the account clears it. What an earlier account with the same uid left is swept before the choice is
+    saved, never with it; the microphone's switch now does the same when it is turned on.
+  - **When it can't be** (an encrypted or network home folder that Linux can't lend this way, no room for the move, one of the folders is a
+    link…), apps save in Android as before, and a notice and Settings say why.
+  - **Removing Android never deletes `~/Android`.** The question now adds that what is only in Android's own storage is deleted.
+  - While Android runs, and during the move, Files doesn't rename, move or delete one of those seven folders (their contents, freely),
+    and says why: "Android is using this folder. Stop Android to rename, move or delete it".
+  - **An account whose main group other accounts have too** has `~/Android` as well, which until now it didn't, with a reason that
+    wasn't the real one. Android never gives that group to a file.
+  - **If Android restarts its own services** while it runs, the folders are bound again by themselves, without stopping it.
+  - **Limit:** Android's file picker shows a file added from LordOS at once; galleries and the photo picker, after Android's next start.
+  - It needs a `lordos-bridge-android` that can (its `volume` word), not published yet; with an older one nothing changes. Tests:
+    `build/droid-admin-test`, `build/fsops-test`, `tests/android_sys_model_test.mjs`, `tests/android_volume_hands_scene.mjs`,
+    `tests/android_remove_scene.mjs`.
+- **Debugging Android with adb** (docs/ANDROID-ADB.md; needs a newer lordos-bridge-android). Settings → Android → Debugging (adb)
+  lets the person use Debian's `adb` with LordOS's Android from a terminal: `adb install app.apk`, `logcat`, `shell`, `push`, `pull`.
+  - **Off by default.** It asks for the login password, which root checks with the usual limit on wrong attempts, and isn't
+    remembered: it is off again when Android stops and at sign-out. It stays on while the screen is locked. The `adb` package is
+    installed the first time. The menu bar's Android item says it is on and turns it off.
+  - **Only inside this computer:** no TCP port, no vsock, nothing for the network or the firewall. adb goes through a unix
+    socket that lord-droid opens only while it is on, for this person's own programs: other accounts, Flatpak and isolated apps
+    are refused, and so is an ordinary adb server on port 5037, which other accounts could use. `adb forward`, and
+    `adb reverse` of a TCP port, are refused: they would open ports.
+  - **Android still asks for a key** (`ro.adb.secure=1`): the person's public key is authorised while it is on and deleted
+    afterwards. Never adb root.
+  - **Not for Hands or Alma,** at any level. But while it is on, any program running with the person's account can use it, an AI agent
+    with a terminal included, and Hands doesn't ask, stop or log that. The switch says so.
+  - **Turning it off** ends the connections and every program adb left running in Android, then checks. If something couldn't be ended, it
+    says so. What was installed or changed stays.
 
 ## [0.8.10.5-beta] - 2026-12-28
 

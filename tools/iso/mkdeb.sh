@@ -222,6 +222,10 @@ ln -s ../lib/lordos/bin/lordos-sysreport "$PKG/usr/bin/lordos-fetch"
 install -D -m 755 packaging/fallback-bin/fastfetch "$L/fallback-bin/fastfetch"
 ln -s fastfetch "$L/fallback-bin/neofetch"
 install -D -m 644 packaging/profile.d/lordos-fallback.sh "$PKG/etc/profile.d/lordos-fallback.sh"
+# LordOS's own `adb`, first in a login shell's PATH: Debian's adb connected to Android while Settings > Android >
+# Debugging (adb) is on (docs/ANDROID-ADB.md); without the adb package it says how to get it
+install -D -m 755 packaging/android-bin/adb "$L/android-bin/adb"
+install -D -m 644 packaging/profile.d/lordos-android.sh "$PKG/etc/profile.d/lordos-android.sh"
 install -m 755 packaging/bin/lordos-issue "$PKG/usr/bin/lordos-issue"
 install -m 755 packaging/bin/lordos-dm-check "$L/lordos-dm-check"
 # ✨ AI Writing from the terminal: in the LordOS folder because it reads its texts from ../assets (alma.json)

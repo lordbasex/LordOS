@@ -6,6 +6,7 @@
 #include "droid_admin.h"
 #include "../media/droidiconchk.h"
 #include "../pkg/crypto.h"
+#include "../users/users_admin.h"
 
 #ifdef DROIDA_TEST                                         /* the tests run as a person: their own files stand in */
 #define DROIDA_ROOT_OK(st) ((st).st_uid == getuid() && !((st).st_mode & 022))
@@ -40,6 +41,7 @@
 #include <sys/statfs.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
+#include <syslog.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -89,7 +91,7 @@ static int start_parse(const char *arg, size_t len, DroidaStart *st) {
     if (!arg || memchr(arg, 0, len)) return -1;
     /* at most three words, one space between them, each once: gpu=renderD<n>, locale=<tag>, tz=<Area/City>. The
      * microphone is never an argument (2026-12-21, Claude Security F1): android-start reads root's saved choice
-     * (android-mic, DROIDA_VAR/.<uid>.mic) itself, as microG's */
+     * (android-mic, DROIDA_VAR/.<uid>.mic) itself, as microG's; nor is the volume (android-volume) */
     int seen_gpu = 0, seen_loc = 0, seen_tz = 0;
     for (size_t i = 0; i < len;) {
         size_t e = i;
@@ -287,6 +289,35 @@ const char *droida_net_parse(const char *state, size_t len, char out[16]) {
     return out;
 }
 
+const char *droida_volume_parse(const char *state, size_t len, char out[24]) {
+    static const char *const ok[] = { "on", "off choice", "off firstboot", "off limit", "off refused", "off mapfail",
+                                      "off space", "off move", "off lost", "off gone" };
+    size_t vl = 0;
+    const char *v = state_value(state, len, "volume", &vl);
+    out[0] = 0;
+    if (!v || vl >= 24) return out;
+    int take = vl > 7 && vl <= 9 && !memcmp(v, "moving ", 7) && (vl == 8 || v[7] != '0');
+    for (size_t k = 7; take && k < vl; k++) if (v[k] < '0' || v[k] > '9') take = 0;
+    for (size_t k = 0; !take && k < sizeof ok / sizeof ok[0]; k++) take = strlen(ok[k]) == vl && !memcmp(v, ok[k], vl);
+    if (take) { memcpy(out, v, vl); out[vl] = 0; }
+    return out;
+}
+
+int droida_volume_held(const char *v, int due) { return !*v ? due : !strcmp(v, "on") || !strncmp(v, "moving ", 7); }
+int droida_volume_path(const char *home, const char *real) {
+    static const char *const names[] = { "Download", "Pictures", "DCIM", "Movies", "Music", "Documents", "Recordings" };
+    size_t hl = home ? strlen(home) : 0;
+    if (!hl || !real || strncmp(real, home, hl) || strncmp(real + hl, "/Android/", 9)) return 0;
+    for (size_t k = 0; k < sizeof names / sizeof names[0]; k++) if (!strcmp(real + hl + 9, names[k])) return 1;
+    return 0;
+}
+
+int droida_adb_parse(const char *state, size_t len) {
+    size_t vl = 0;
+    const char *v = state_value(state, len, "adb", &vl);
+    return v && vl == 2 && !memcmp(v, "on", 2);
+}
+
 int droida_launchfail_parse(const char *state, size_t len, char *pkg, size_t pn, long long *at) {
     if (pkg && pn) pkg[0] = 0;
     if (at) *at = 0;
@@ -372,6 +403,18 @@ const char *droida_net(uid_t uid, char out[16]) {
     char buf[4096];
     ssize_t k = state_read(uid, buf, sizeof buf);
     return droida_net_parse(buf, k > 0 ? (size_t)k : 0, out);
+}
+
+const char *droida_volume(uid_t uid, char out[24]) {
+    char buf[4096];
+    int k = state_read(uid, buf, sizeof buf);
+    return droida_volume_parse(buf, k > 0 ? (size_t)k : 0, out);
+}
+
+int droida_adb(uid_t uid) {
+    char buf[4096];
+    ssize_t k = state_read(uid, buf, sizeof buf);
+    return k > 0 && droida_adb_parse(buf, (size_t)k);
 }
 
 int droida_launchfail(uid_t uid, char *pkg, size_t pn, long long *at) {
@@ -524,6 +567,7 @@ static int lord_droid(const char *verb, uid_t uid, const DroidaStart *st, int mi
             if (st->locale[0]) { argv[k++] = "--locale"; argv[k++] = st->locale; }
             if (st->tz[0]) { argv[k++] = "--tz"; argv[k++] = st->tz; }
         }
+        if (st && st->volume && droida_prog_cap(DROIDA_PROG, DROIDA_VOLUME_WORD)) argv[k++] = "--volume";
     }
     argv[k++] = u;
     argv[k] = NULL;
@@ -670,6 +714,7 @@ static void start_locked(const AdminReq *r, const char *arg, size_t len) {
     /* M7: microG only from the choice root saved (android-microg), never from the argument; X28: the microphone the
      * same way (android-mic) */
     st.mic = droida_mic(r->uid) == 1;
+    st.volume = droida_volume_wanted(r->uid);          /* the same way (android-volume), on unless turned off */
     if (lord_droid("start", r->uid, &st, droida_microg(r->uid) == 1)) { admin_err("android.startFailed", NULL); return; }
     admin_ok("android.started", NULL);
 }
@@ -755,10 +800,13 @@ void droid_act_freeze(const AdminReq *r, const char *arg, size_t len) {
 /* ---- X28: the microphone ---- */
 
 static int choice_write(const AdminReq *r, const char *word, int on);
+static int leftover_clear_locked(uid_t uid);      /* below, with the account sweep */
 /* X28 (2026-12-21, Claude Security F1): the person's microphone choice is root's, as microG's: saved first, whether
  * Android runs or not (DROIDA_VAR/.<uid>.mic, read by android-start itself), then applied to a running Android */
 static void mic_locked(const AdminReq *r, int on) {
     if (!person_ok(r)) return;
+    /* an earlier account's Android is swept before "on", as microG's and the volume's; "off" never waits for it */
+    if (on && leftover_clear_locked(r->uid)) { admin_err("android.leftovers", NULL); return; }
     if (choice_write(r, "mic", on)) { admin_err("android.micFailed", NULL); return; }
     /* a running Android whose launcher can't be run (gone, or not root's) is never told "done": the choice is saved,
      * but its microphone may still be attached */
@@ -778,9 +826,68 @@ void droid_act_mic(const AdminReq *r, const char *arg, size_t len) {
     close(lk);
 }
 
+/* ---- debugging with adb (2026-12-25, docs/ANDROID-ADB.md) ---- */
+
+int droida_adb_arg(const char *arg, size_t len, const char **pass, size_t *n) {
+    *pass = NULL;
+    *n = 0;
+    if (!arg) return -1;
+    if (word_is(arg, len, "off")) return 0;
+    if (len < 4 || len > 3 + 256 || memcmp(arg, "on\n", 3)) return -1;
+    for (size_t i = 3; i < len; i++) if (!arg[i] || arg[i] == '\n' || arg[i] == '\r') return -1;
+    *pass = arg + 3;
+    *n = len - 3;
+    return 1;
+}
+
+/* only a running Android has it: nothing is saved, so there is nothing to turn on for later */
+static int adb_can(const AdminReq *r, int on) {
+    int frozen = 0, ready = 0;
+    char shared[16], busy[16];
+    if (!prog_ok()) { admin_err("android.notInstalled", NULL); return 0; }
+    if (!droida_prog_cap(DROIDA_PROG, DROIDA_ADB_WORD)) { admin_err("android.adbFailed", NULL); return 0; }
+    int running = droida_running(r->uid, &frozen);
+    if (!on) {
+        if (!running) admin_ok("android.adbOff", NULL);         /* nothing to end: lord-droid ended it with Android */
+        return running;
+    }
+    if (running) droida_state(r->uid, shared, sizeof shared, &ready, busy, sizeof busy);
+    if (!running || frozen || !ready) { admin_err("android.notRunning", NULL); return 0; }
+    return 1;
+}
+void droid_act_adb(const AdminReq *r, const char *arg, size_t len) {
+    const char *pw;
+    size_t pn;
+    int on = droida_adb_arg(arg, len, &pw, &pn);
+    if (on < 0) { admin_err("admin.invalidArgument", NULL); return; }
+    if (!person_ok(r)) return;
+    /* what can't work is said before an attempt is counted; the password is checked without the person's lock (a wrong
+     * one waits), and the state is looked at again under it */
+    if (!adb_can(r, on)) return;
+    if (on) {
+        char pass[257];
+        memcpy(pass, pw, pn);
+        pass[pn] = 0;
+        int right = users_verify_requester(r, pass, "android-adb");
+        explicit_bzero(pass, sizeof pass);
+        if (!right) return;
+    }
+    int lk = uid_lock(r->uid);
+    if (lk < 0) { admin_err(on ? "android.adbFailed" : "android.adbOffFailed", NULL); return; }
+    if (adb_can(r, on)) {
+        int rc = lord_droid(on ? "adb-on" : "adb-off", r->uid, NULL, 0);
+        if (!rc) admin_ok(on ? "android.adbOn" : "android.adbOff", NULL);
+        else admin_err(rc == 3 ? "android.adbRefused" : rc == 5 ? "android.notRunning" : on ? "android.adbFailed" : "android.adbOffFailed", NULL);
+#ifndef DROIDA_TEST
+        syslog(LOG_AUTHPRIV | LOG_NOTICE, "lord-admin: android-adb %s by %s: %s", on ? "on" : "off", r->user, rc ? "failed" : "done");
+#endif
+    }
+    close(lk);
+}
+
 /* ---- M7: microG (LordOS-bridge docs/proto/microg-eval.md §5) ---- */
 
-/* ".<uid>.<word>": a choice of the person's that root keeps in DROIDA_VAR (microg, mic) */
+/* ".<uid>.<word>": a choice of the person's that root keeps in DROIDA_VAR (microg, mic, volume-off) */
 static int choice_name(uid_t uid, const char *word, char *out, size_t n) {
     if (!droida_uid_ok(uid)) return -1;
     int w = snprintf(out, n, ".%u.%s", (unsigned)uid, word);
@@ -813,6 +920,10 @@ static int choice_read(uid_t uid, const char *word) {
 }
 int droida_microg(uid_t uid) { return choice_read(uid, "microg"); }
 int droida_mic(uid_t uid) { return choice_read(uid, "mic"); }
+/* On by default, so what root keeps is the person's "off" (DROIDA_VAR/.<uid>.volume-off): on only when nothing is there;
+ * a record that isn't as root wrote it, or can't be read, counts as off (Android's own folders, as before the volume) */
+int droida_volume_off_name(uid_t uid, char *out, size_t n) { return choice_name(uid, "volume-off", out, n); }
+int droida_volume_wanted(uid_t uid) { return choice_read(uid, "volume-off") == 0; }
 
 /* on: the choice written as root's file, group the person's (0640: lord.android.state() reads it as the person, other
  * people can't see who turned microG on), through a temporary name and a rename; off: removed; the folder is synced
@@ -855,6 +966,25 @@ void droid_act_microg(const AdminReq *r, const char *arg, size_t len) {
     int lk = uid_lock(r->uid);
     if (lk < 0) { admin_err("android.microgFailed", NULL); return; }
     microg_locked(r, arg, len);
+    close(lk);
+}
+
+/* ---- the volume: the folders Android apps save in are ~/Android's (docs/LORDBRIDGE.md) ---- */
+
+/* the person's choice, saved whether Android runs or not and read by android-start itself; Android and the files aren't
+ * touched: the folders are mounted at the start, so it applies at the next one */
+void droid_act_volume(const AdminReq *r, const char *arg, size_t len) {
+    int on = droida_onoff(arg, len);
+    if (on < 0) { admin_err("admin.invalidArgument", NULL); return; }
+    if (!droida_uid_ok(r->uid)) { admin_err("android.badPerson", NULL); return; }
+    int lk = uid_lock(r->uid);
+    if (lk < 0) { admin_err("android.volumeFailed", NULL); return; }
+    if (person_ok(r)) {
+        /* an earlier account's leftovers first (as microG's): the sweep the next start would run takes this record too */
+        if (leftover_clear_locked(r->uid)) admin_err("android.leftovers", NULL);
+        else if (choice_write(r, "volume-off", !on)) admin_err("android.volumeFailed", NULL);
+        else admin_ok(on ? "android.volumeOn" : "android.volumeOff", NULL);
+    }
     close(lk);
 }
 
@@ -908,6 +1038,8 @@ static void remove_locked(const AdminReq *r, const char *arg, size_t len) {
     snprintf(u, sizeof u, "%u", (unsigned)r->uid);
     uint64_t mnt = bad ? 0 : droida_mnt_of(vfd, "");
     if (!bad && droida_rm_tree(vfd, u, st.st_dev, mnt, 0)) bad = 1;
+    /* the volume's "off" stays: it is where the person wants their files, not Android's data; only an account that goes
+     * takes it along (sweep_locked) */
     /* "all" no longer deletes images/: system.img and vendor.img are the lordos-android-image package's files, which
      * Settings then removes with pkg-remove (docs/ANDROID-IMAGE-PACKAGE.md); deleting them here would go behind dpkg */
     close(vfd);
@@ -940,6 +1072,7 @@ static int sweep_locked(int vfd, const struct stat *vst, uid_t uid) {
     snprintf(u, sizeof u, "%u", (unsigned)uid);
     struct stat ds;
     if (!bad && !fstatat(vfd, u, &ds, AT_SYMLINK_NOFOLLOW) && droida_rm_tree(vfd, u, vst->st_dev, droida_mnt_of(vfd, ""), 0)) bad = 1;
+    if (!bad && droida_volume_off_name(uid, mg, sizeof mg) == 0 && ((unlinkat(vfd, mg, 0) && errno != ENOENT) || fsync(vfd))) bad = 1;
     return bad ? -1 : 0;
 }
 

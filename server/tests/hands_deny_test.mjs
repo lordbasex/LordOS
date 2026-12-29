@@ -358,7 +358,7 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
       /static JSValue f_install[^]*?if \(!js_androidstore_person_now\(\)\)/.test(as) && /static JSValue f_remove[^]*?if \(!js_androidstore_person_now\(\)\)/.test(as));
   }
   yes('JavaScript can\'t ask the root helper whether a password is right', /admin_known\(a\) && !admin_js_refused\(a\) \? admin_send/.test(readFileSync(`${root}server/src/ui/js_sys.c`, 'utf8')) &&
-    /static const char \*const no\[\] = \{ "user-verify", "android-app-install", "android-app-remove", "safe-open", "safe-close", "safe-freeze", "safe-thaw", NULL \};/.test(readFileSync(`${root}server/src/adminjs.h`, 'utf8')) &&
+    /static const char \*const no\[\] = \{ "user-verify", "android-app-install", "android-app-remove", "android-adb", "safe-open", "safe-close", "safe-freeze", "safe-thaw", NULL \};/.test(readFileSync(`${root}server/src/adminjs.h`, 'utf8')) &&
     !/user-verify/.test(readFileSync(`${root}sdk/hands.jsx`, 'utf8')) && !/user-verify/.test(readFileSync(`${root}apps/settings/AI.jsx`, 'utf8')));
   yes('the action log is out of lord.fs', /"\/\.local\/state\/lordos\/hands",/.test(readFileSync(`${root}server/src/fsprotect.h`, 'utf8')));
 }
@@ -668,6 +668,15 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   const page = readFileSync(`${root}apps/settings/Android.jsx`, 'utf8'), sys = readFileSync(`${root}sdk/androidsys.js`, 'utf8');
   yes('Settings → Android: the microphone switch is never an agent\'s', /<Toggle small handsDeny="never" on=\{st\.mic\} onChange=\{\(v\) => setAndroidMic\(v\)/.test(page));
   yes('setAndroidMic refuses an agent\'s input before it asks root, and saves nothing itself', /export function setAndroidMic\(on\) \{\n  if \(agentInput\(\)\) return Promise\.reject\(codeError\(refuseAgentInput\('person-only'\)\)\);\n  return admin\.run\('android-mic', on \? 'on' : 'off'\)/.test(sys) && !/mic: !!on/.test(sys));
+}
+// (docs/ANDROID-ADB.md) debugging with adb goes around Hands' question, Stop and log: its switch, its password and its two
+// natives are the person's at every level, and lord.admin.request never sends the action
+{
+  const page = readFileSync(`${root}apps/settings/Android.jsx`, 'utf8'), sys = readFileSync(`${root}sdk/androidsys.js`, 'utf8'), c = readFileSync(`${root}server/src/ui/js_droidsys.c`, 'utf8');
+  yes('Settings → Android: Debugging (adb) is never an agent\'s', /<Toggle small handsDeny="never" on=\{st\.adb \|\| !!step\}/.test(page) && /<DenyView handsDeny="never" style=[^]*?<PasswordField field=\{pw\}/.test(page));
+  yes('its two steps refuse an agent\'s input first', /export async function androidAdbReady\([^]*?\{\n  if \(agentInput\(\)\) throw/.test(sys) && /export function setAndroidAdb\(handle\) \{\n  if \(agentInput\(\)\) return Promise\.reject/.test(sys));
+  yes('the natives refuse it too', (c.match(/if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\)/g) || []).length === 2 && /"android\.adbOn", "android\.adbOff",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')));
+  yes('the bar\'s "turn off" row is never an agent\'s', /label: t\('android\.adb\.turnOff'\), final: true, handsDeny: 'never'/.test(readFileSync(`${root}sdk/androidstatus.jsx`, 'utf8')));
 }
 {
   // safes (docs/ENCRYPTED-DISKS.md): every sheet, the closed rows, ⏏ and the menu's rows are the person's at every level
