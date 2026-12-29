@@ -825,6 +825,14 @@ Chromium and Chrome were seen in Spanish, Firefox's own texts in English. The se
 one of the Store, and was used without an account; it no longer takes `--load-extension`, so the folder was loaded from
 `chrome://extensions`.
 
+**Installed from Passwords,** 2026-12-29, on the same kind of machine (Debian 13.8, LordOS's package built from this branch with an
+extension signed by a key made for the test, sessions started by `lord-sessiond`, mouse and keyboard as a person's): with *Install*
+pressed in Passwords for the three, each browser took it at its next start, was linked with the six digits and filled the made-up site,
+which got exactly that login: Chromium 156, Google Chrome 159, Firefox ESR 153.9. The same for a new version in the package (the link
+is kept; a page that was open needs one reload), an account that isn't an administrator (refused for Chrome and Firefox, and told), a
+link that LordOS didn't make (told, and left alone), a page without https (nothing is offered), and a vault that locks while the menu is
+open. The real key signed nothing.
+
 **Programs of the same account** (`hostile.py`, inside the session and out of it): the socket itself, the connector's program
 started by hand, a copy of it, a program with a browser's name, a namespace of its own, nonsense, 400 connections: all refused,
 `lord-vault`'s memory the same afterwards. A stand-in in the socket's place while Chromium wanted to save: one connection, no
@@ -836,13 +844,13 @@ save, link or lock, at the levels approve and full, 64 checks. Before that test,
 something just before.
 
 **Hostile pages in real browsers,** with a stand-in for LordOS (`pwext/browser.mjs`: covers, frames, look-alikes, forms that send
-elsewhere, clicks and keys without a pause): Chromium 64 of 64, Firefox ESR 54 of 54 (fewer because in Firefox a click in the page
+elsewhere, clicks and keys without a pause): Chromium 64 of 64, Firefox ESR 54 of 54 on 2026-12-28 (fewer because in Firefox a click in the page
 fills nothing, so what covers the menu has nothing to win). Not run in Chrome, which doesn't let a test load an extension.
 
 **Without a machine:** what a browser may write, the limits and who is calling, 14,750 checks with random messages (ASan, UBSan);
 the matching, 508,032 pairs compared with the extension's own rules in JavaScript; the whole path with a real `lord-vault`, 164
-checks with an `.lvault` and 167 with a `.kdbx`; ten impostors at the socket; the extension's own, 3,016 on detection and texts,
-152 on who may ask for what, 110 addresses and 70,605 random events on what a yes covers; LordOS's questions, 32. The vault's own
+checks with an `.lvault` and 167 with a `.kdbx`; ten impostors at the socket; the extension's own, 3,238 on detection and texts,
+161 on who may ask for what, 110 addresses and 70,573 random events on what a yes covers; LordOS's questions, 32. The vault's own
 suites pass as before.
 
 **Not tried, or known not to work:**
