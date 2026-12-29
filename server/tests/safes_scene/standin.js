@@ -20,7 +20,7 @@ export const STANDIN_MARK = 'LordOS safe stand-in: nothing in it is encrypted';
 const CODE = ['7KQ2M', 'XW4TB', '9HRF3', 'C8VNZ', 'P5D1J', 'G6YSE', '2TKMA', 'R4BXQ'];
 
 export function createSafeStandin({ say, secret, files, root, timer = setTimeout } = {}) {
-  const made = new Map(), open = new Map(), running = new Map(), ever = new Set();
+  const made = new Map(), its = new Map(), open = new Map(), running = new Map(), ever = new Set();
   const k = { speed: 1, touchMs: 1500, busy: {}, vaultLocked: false, fail: null, left: null, one: false, bare: null, plugged: true };
   let next = 1, turn = 0, touched = null, ids = 0;
   // one change's answer, with what the disk left undone
@@ -57,17 +57,17 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
     if (k.touchMs != null) later(k.touchMs, go);
   }
   const rescued = [], dropped = [];
+  const fresh = () => `5afe0000-0000-4000-8000-${String(++ids).padStart(12, '0')}`;
   // whose file it is: its uuid is in the file (files.id), as LUKS's is, so a safe that was moved is still itself, and another one in its old place is another
   const need = (path) => {
     if (!files.exists(path)) return null;
     const id = files.id?.(path) || '';
-    let s = made.get(path);
-    if (id && s?.uuid !== id) s = [...made.values()].find((x) => x.uuid === id);
+    let s = id ? its.get(id) : made.get(path);
     if (!s && files.isSafe(path)) s = { passwords: [12], keys: [], kept: false, size: 20 * 1024 ** 3, used: 3 * 1024 ** 3, at: 0, closing: closingOf() };
     if (!s) return null;
-    s.uuid = s.uuid || id || `5afe0000-0000-4000-8000-${String(++ids).padStart(12, '0')}`;
+    s.uuid = s.uuid || id || fresh();
     if (!id) files.id?.(path, s.uuid);
-    made.set(path, s);
+    its.set(s.uuid, s); made.set(path, s);
     return s;
   };
   // the way that proves it: a password of the right length, the recovery key (47 or 40 characters), the key
@@ -210,7 +210,12 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
     plug: (on) => { k.plugged = !!on; },
     set: (o) => Object.assign(k, o),
     // (a file that is there already stays the same safe: anew, another one)
-    add: (path, s = {}) => made.set(path, { uuid: (!s.anew && files.id?.(path)) || '', passwords: s.length ? [s.length] : [], keys: s.key ? [s.key] : [], kept: !!s.kept, size: s.size || 20 * 1024 ** 3, used: s.used || 0, at: s.at || 0, closing: closingOf(s.closing) }),
+    add: (path, s = {}) => {
+      if (s.anew) files.id?.(path, fresh());
+      const n = { uuid: files.id?.(path) || '', passwords: s.length ? [s.length] : [], keys: s.key ? [s.key] : [], kept: !!s.kept, size: s.size || 20 * 1024 ** 3, used: s.used || 0, at: s.at || 0, closing: closingOf(s.closing) };
+      made.set(path, n);
+      if (n.uuid) its.set(n.uuid, n);
+    },
     openNow: (path) => { const mount = enter(path); send(0, 'opened', { path, mount }); return mount; },
     event: (why, minutes = 0) => {
       for (const path of [...open.keys()]) {

@@ -70,7 +70,7 @@ export function ChangePassword({ ctx, way, onClose }) {
     setSame(false);
     if (pw.chars < M.PASSWORD_MIN) { c.fail('short'); return; }
     if (!samePasswords(pw, again)) { c.fail('mismatch'); return; }
-    if (sameAsProof(u, pw)) { c.clear(); setSame(true); return; }
+    if (sameAsProof(u, pw)) { c.clear(); pw.clear(); again.clear(); setSame(true); return; }
     const before = ctx.all, fields = { ...u.fields(true), password: pw.take(), repeat: again.take() };
     c.add({ kind: 'password', label: way.label, proof: u.way }, fields, (now) => setMade(S.added(before, now)[0]?.id ?? true));
   };

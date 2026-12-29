@@ -125,7 +125,7 @@ export function GuidedPassword({ ctx, way, onClose }) {
     if (pw.chars < M.PASSWORD_MIN) { c.fail('short'); return; }
     if (!samePasswords(pw, again)) { c.fail('mismatch'); return; }
     if (c.on) { add(); return; }
-    if (sameAsProof(u, pw)) { c.clear(); setSame(true); return; }
+    if (sameAsProof(u, pw)) { c.clear(); pw.clear(); again.clear(); setSame(true); return; }
     c.begin({ goal: 'newpassword', proof: u.way, ...(way ? { id: way.id } : null) }, u.fields(true), add);
   };
   return (

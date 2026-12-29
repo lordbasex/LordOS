@@ -161,7 +161,7 @@
     await click('safes.cfg.next', null, 700);
     step('the same one: said, and nothing changes', shown(T('safes.cfg.password.same')) && !X.at && X.ways(F).filter((w) => w.kind === 'both').length === 2);
     await shot('n-password-same', true);
-    await type(PW(), 16); await type(NEW(), 18); await type(T('safes.repeat'), 18);
+    await type(NEW(), 18); await type(T('safes.repeat'), 18);
     await shot('n-password', true);
     await click('safes.cfg.next', null, 1100);
     await type(PW(), 18);
@@ -308,7 +308,7 @@
     step('added', (await kinds()) === 'both key recovery', await kinds());
     globalThis.SCENE_NO_KEYBOARD = true;
     await sleep(1800);
-    await click('files.close', null, 700);
+    await click('files.cancel', null, 1500);
     step('closed from a remote desktop: it can\'t be taken off from there, and what opens it now is said', (await kinds()) === 'both key recovery' && says(`${T('safes.cfg.halfway')} ${starts('safes.cfg.halfway.now')}${D}`) && !says(starts('safes.cfg.halfway.gone')), await kinds());
     await shot('n-halfway-afar');
     globalThis.SCENE_NO_KEYBOARD = false;
@@ -767,6 +767,7 @@
     if (last(T('safes.cfg.continue'))) await click('safes.cfg.continue', null, 500);
     step('and nothing is begun', !shown(T('safes.cfg.password.new')));
     await shot('gone');
+    await sdk.safes.info(`${H}/Documents/Keys.safe`);                // (read once, so that its file has the number the stand-in gives it)
     lord.fs.rename(`${H}/Documents/Keys.safe`, F);
     await click('remotedesk.tryAgain', null, 700);
     step('another safe with its name isn\'t it', shown(T('safes.cfg.lastKnown')) && shown('YubiKey 5C NFC'));
