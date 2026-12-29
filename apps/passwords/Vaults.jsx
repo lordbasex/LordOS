@@ -3,11 +3,12 @@
 // and taking one out of the list. With one vault nothing of this is seen, but "Add a Vault…" in the File menu.
 import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, usePassword, samePasswords, Segmented, Dropdown, ScrollView, ToolbarButton, Overlay, useNarrow, useKeyboard, hasTextFocus, direction, t } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
-import { app, reqOf, reqSecretOf, PLAIN, vaultCall, vaultOf, several, goTo, choose, ordered, lockAll, vsheet, nextOffer, loadVaults, askPlace, attachKey, errorText, toast, refreshStatus, withVault } from './api.js';
+import { app, reqOf, reqSecretOf, PLAIN, vaultCall, vaultOf, several, goTo, choose, ordered, lockAll, vsheet, nextOffer, loadVaults, askPlace, errorText, toast, refreshStatus, withVault } from './api.js';
 import { COLORS, vaultNames } from './templates.js';
 import { Sheet, Hint, Warning, Group, StrengthBar, Check, FilePicker, RED, fileReq, fileName } from './ui.jsx';
 import { Glyph, Tile } from './glyphs.jsx';
-import { UnlockForm, RecoveryView } from './Lock.jsx';
+import { UnlockForm, RecoveryView, BothNote } from './Lock.jsx';
+import { VaultKey, useVaultKey } from './Key.jsx';
 import { MoveSheet, CopySheet } from './Move.jsx';
 
 const V = (k, p) => t(`passwords.vaults.${k}`, p);
@@ -257,7 +258,7 @@ export function AddVault({ onClose, offer }) {
   const [touched, setTouched] = useState(false);
   const [how, setHow] = useState(offer ? 'open' : 'new');
   const [method, setMethod] = useState('password');
-  const pw = usePassword(PLAIN), pw2 = usePassword(PLAIN), pin = usePassword(PLAIN);
+  const pw = usePassword(PLAIN), pw2 = usePassword(PLAIN), recf = usePassword(PLAIN);
   const [score, setScore] = useState(null);
   const [place, setPlace] = useState(null);      // where the new one goes, when it was chosen
   const [file, setFile] = useState(offer?.token ? offer : null);        // the .kdbx there is
@@ -265,11 +266,13 @@ export function AddVault({ onClose, offer }) {
   const [keyfile, setKeyfile] = useState('');
   const [picking, setPicking] = useState(false);
   const [err, setErr] = useState('');
+  const [last, setLast] = useState('');
   const [busy, setBusy] = useState(false);
   const [rec, setRec] = useState(null);
   const fresh = useRef(null);                    // its number while it is being added
   const makes = how !== 'open';
-  const needPw = method === 'password' || method === 'passkey', needKey = method === 'keyfile' || method === 'passkey';
+  const withKey = method === 'fido' || method === 'both', k = useVaultKey({ on: withKey, no: st.cur, use: makes ? 'make' : 'open', hold: busy, error: last });
+  const needPw = method === 'password' || method === 'passkey' || method === 'both', needKey = method === 'keyfile' || method === 'passkey';
   const leave = () => { if (fresh.current) { try { vaultCall('left', fresh.current); } catch (e) { /* */ } fresh.current = null; } };
   useEffect(() => leave, []);
   useEffect(() => {
@@ -291,7 +294,7 @@ export function AddVault({ onClose, offer }) {
   const pickFile = () => { setErr(''); setLoose(false); try { const p = askPlace('open'); if (p) take(p); } catch (e) { setLoose(e.code === 'place-home'); setErr(e.code === 'place-home' ? '' : errorText(e.code)); } };
   const bring = () => { setErr(''); setLoose(false); try { take(vaultCall('bring', t('passwords.file.name'))); } catch (e) { setErr(errorText(String(e.code).replace(/^vaults-/, 'place-'))); } };
   const pickPlace = () => { setErr(''); try { const p = askPlace('save', `${look.title.trim() || t('passwords.file.name')}.kdbx`); if (p) setPlace(p); } catch (e) { setErr(errorText(e.code)); } };
-  const clear = () => { pw.clear(); pw2.clear(); pin.clear(); };
+  const clear = () => { pw.clear(); pw2.clear(); k.clear(); };
   const named = () => !makes && touched;         // a file there was: a name typed for it is only for this computer
   // it is in the list: the first one takes its name now, not when its recovery key has been seen, which can be never
   const nameFirst = () => { if (first) { try { vaultCall('set', 0, own.title.trim() || V('first'), own.color, own.icon, true); } catch (e) { /* */ } } };
@@ -305,7 +308,8 @@ export function AddVault({ onClose, offer }) {
     if (how === 'import') app.set((s) => ({ ...s, want: 'import' }));
   };
   const go = async () => {
-    setErr('');
+    if (busy) return;
+    setErr(''); setLast('');
     if (step === 'first') { setStep('add'); return; }
     if (!look.title.trim()) { setErr(V('needName')); return; }
     if (offer && taken(look.title, st)) { setErr(V('offerName')); return; }
@@ -313,8 +317,9 @@ export function AddVault({ onClose, offer }) {
     if (makes && needPw && !samePasswords(pw, pw2)) { setErr(t('passwords.create.mismatch')); return; }
     if (needKey && !keyfile) { setErr(t(makes ? 'passwords.create.needKeyPath' : 'passwords.unlock.needKeyfile')); return; }
     if (makes ? !where : !file) { setErr(whereErr || (makes ? t('passwords.file.needPlace') : V('needFile'))); return; }
+    if (withKey && !k.ready) return;
     setBusy(true);
-    app.set((s) => ({ ...s, touch: false }));
+    app.set((s) => ({ ...s, touch: false, kept: '' }));
     let no = fresh.current;
     try {
       const looks = [look.title.trim(), look.color, look.icon];
@@ -322,8 +327,9 @@ export function AddVault({ onClose, offer }) {
       else { no = vaultCall('new', ...looks).no; fresh.current = no; vaultCall('open', no); }
       await reqOf(no, 'prepare', makes ? { what: 'create', to: where.token, title: look.title.trim(), color: look.color, icon: look.icon, names: vaultNames() } : { what: 'open', to: file.token, leave: true, names: vaultNames() });
       const args = { method }, native = pw.native, fields = {};
+      if (withKey) await k.give(fields, args, no);
+      if (method === 'recovery') { if (recf.native) fields.recovery = recf.take(); else args.recovery = recf.text; }
       if (needPw) { if (native) { fields.password = pw.take(); if (makes) fields.repeat = pw2.take(); } else args.password = pw.text; }
-      if (method === 'fido') { await attachKey(no); if (pin.filled) { if (native) fields.pin = pin.take(); else args.pin = pin.text; } }
       if (needKey && makes) args.newkey = true;
       const files = needKey ? fileReq([keyfile, makes ? 'w' : 'r']) : undefined, op = makes ? 'create' : 'unlock';
       const r = Object.values(fields).some((h) => h > 0) ? await reqSecretOf(no, `vault.${op}`, fields, args, files) : await reqOf(no, op, args, files);
@@ -333,6 +339,7 @@ export function AddVault({ onClose, offer }) {
     } catch (e) {
       const of = e.code === 'copy' && no ? vaultOf(vaultCall('copy-of', no).no) : null;
       setErr(of ? V('isCopy', { name: titleOf(of) }) : e.code === 'mismatch' ? t('passwords.create.mismatch') : e.code === 'vaults-full' ? V('full') : errorText(e.code));
+      setLast(e.code);
       clear();
       if (needKey && typeof keyfile !== 'string') setKeyfile('');
       if (of && !makes) { leave(); setCopy({ no: of.no, file }); }      // it isn't added: the place kept for it goes
@@ -344,7 +351,7 @@ export function AddVault({ onClose, offer }) {
   if (copy) return <CopySheet {...copy} onClose={onClose} />;
   if (rec) {
     const seen = () => { reqOf(rec.no, 'recovery-seen').catch(() => {}); finish(rec.no); };
-    return <Sheet title={t('passwords.recovery.title')} width={600}><RecoveryView code={rec.code} onDone={seen} /></Sheet>;
+    return <Sheet title={t('passwords.recovery.title')} width={600}><RecoveryView code={rec.code} both={method === 'both'} onDone={seen} /></Sheet>;
   }
   if (step === 'first') {
     return (
@@ -355,10 +362,10 @@ export function AddVault({ onClose, offer }) {
       </Sheet>
     );
   }
-  const methods = makes ? ['password', 'fido', 'keyfile', 'passkey'] : ['password', 'passkey', 'keyfile', 'fido'];
+  const methods = makes ? ['password', 'fido', 'both', 'keyfile', 'passkey'] : ['password', 'passkey', 'keyfile', 'fido', 'both', 'recovery'];
   return (
     <Sheet title={V(offer ? 'offerTitle' : 'add')} onClose={onClose} width={560} footer={[<Button key="c" label={t('passwords.cancel')} onClick={onClose} />,
-      <Button key="g" primary label={busy ? (st.touch ? t('passwords.fido.touchShort') : t(makes ? 'passwords.create.working' : 'passwords.unlock.working')) : V(offer ? 'offerAdd' : makes ? 'make' : 'addIt')} onClick={busy ? undefined : go} />]}>
+      <Button key="g" primary disabled={!busy && withKey && !k.ready} label={busy ? (st.touch ? t('passwords.fido.touchShort') : t(makes ? 'passwords.create.working' : 'passwords.unlock.working')) : V(offer ? 'offerAdd' : makes ? 'make' : 'addIt')} onClick={busy ? undefined : go} />]}>
       {offer ? null : <Segmented appearance="neutral" fill value={how} onChange={(x) => { setHow(x); setMethod('password'); setKeyfile(''); setErr(''); setLoose(false); clear(); }} options={[['new', V('how.new')], ['open', V('how.open')], ['import', V('how.import')]]} />}
       {!makes ? <Group><RowLine icon="drive" label={file ? file.name : V('needFile')} hint={file?.folder}>{offer ? null : <Button small label={file ? t('passwords.file.chooseFolder') : t('passwords.file.openDots')} onClick={pickFile} />}</RowLine></Group> : null}
       {loose ? <View style={{ gap: 8 }}><Warning tone="orange">{V('looseHint')}</Warning><View style={{ flexDirection: 'row' }}><Button label={V('moveIn', { folder: `~/${t('passwords.file.name')}` })} onClick={bring} /></View></View> : null}
@@ -368,6 +375,7 @@ export function AddVault({ onClose, offer }) {
         {makes ? <RowLine icon="drive" label={where ? where.name : t('passwords.file.needPlace')} hint={where?.folder}><Button small label={t('passwords.file.chooseFolder')} onClick={pickPlace} /></RowLine> : null}
         {needKey ? <RowLine icon="key" label={fileName(keyfile) || t(makes ? 'passwords.create.keyWhere' : 'passwords.unlock.noKeyfile')}><Button small label={t(makes ? 'passwords.create.chooseKeyPath' : 'passwords.unlock.chooseKeyfile')} onClick={() => setPicking(true)} /></RowLine> : null}
       </Group>
+      {makes && method === 'both' ? <BothNote /> : null}
       {makes && method !== 'password' ? <Hint>{method === 'fido' ? V('fidoOnly') : t(`passwords.create.about.${method}`)}</Hint> : null}
       {needPw ? (
         <View style={{ gap: 8 }}>
@@ -376,7 +384,8 @@ export function AddVault({ onClose, offer }) {
           {makes && score ? <StrengthBar score={score.score} bits={score.bits} /> : null}
         </View>
       ) : null}
-      {method === 'fido' ? <View style={{ gap: 8 }}><Hint>{st.touch ? t('passwords.fido.touch') : t(makes ? 'passwords.fido.insertCreate' : 'passwords.fido.insert')}</Hint><PasswordField field={pin} placeholder={t('passwords.fido.pinOptional')} /></View> : null}
+      {withKey ? <VaultKey k={k} both={method === 'both'} busy={busy && !!st.touch} onSubmit={go} /> : null}
+      {method === 'recovery' ? <PasswordField field={recf} placeholder={t('passwords.method.recovery')} onSubmit={go} /> : null}
       {makes && where?.removable ? <Warning tone="orange">{t('passwords.file.removable')}</Warning> : null}
       {(makes ? where && !where.suggested : file) ? <Hint>{t('passwords.file.flatpakHint')}</Hint> : null}
       <Hint>{V(how === 'open' ? 'openHint' : how === 'import' ? 'importHint' : 'newHint')}</Hint>

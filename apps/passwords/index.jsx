@@ -14,7 +14,7 @@ import { app, req, refreshStatus, wireEvents, reload, reloadLogin, keepCopy, toa
 import { allCategories, builtinById, catName } from './templates.js';
 import { CatIcon, EntryIcon, Overlays } from './ui.jsx';
 import { Glyph } from './glyphs.jsx';
-import { UnlockView, CreateView } from './Lock.jsx';
+import { UnlockView, CreateView, WasItYou } from './Lock.jsx';
 import { EntryView, EntryEditor, tagColor, copyMenuItems } from './Detail.jsx';
 import { SecurityView, CodesView } from './Security.jsx';
 import { GeneratorSheet } from './Generator.jsx';
@@ -235,6 +235,9 @@ function Passwords() {
   };
   const openSheet = (s, arg = null) => { setSheet(s); setSheetArg(arg); };
   useEffect(() => { if (st.want && st.phase === 'unlocked' && !st.view) { openSheet(st.want); app.set((s) => ({ ...s, want: null })); } }, [st.want, st.phase, st.view]);
+  // it was opened and it isn't what this computer knew: whether it was them comes first (docs/PASSWORDS-KDBX.md 4.4)
+  const asks = st.phase === 'unlocked' && !st.view && st.status?.main?.readOnly === 'ways';
+  useEffect(() => { if (asks) openSheet('wasit'); }, [asks]);
   // right click on an item: copy any of it without opening it
   const pick = (e, ev) => {
     if (many && v === 'main' && (ev?.ctrl || ev?.meta || ev?.shift)) {
@@ -428,6 +431,7 @@ function Passwords() {
       {sheet === 'mailkey-import' && <MailKeyImportSheet onClose={() => { setSheet(null); reload(); }} />}
       {sheet === 'convert' && <ConvertSheet onClose={() => setSheet(null)} />}
       {sheet === 'merge' && <MergeSheet onClose={() => setSheet(null)} />}
+      {sheet === 'wasit' && <WasItYou onClose={() => setSheet(null)} />}
       {sheet === 'ways' && <WaysSheet key={sheetArg?.what} {...sheetArg} onClose={() => setSheet(null)} />}
       {sheet === 'open' && <OpenSheet kind={sheetArg} onClose={() => setSheet(null)} />}
       {['rekey', 'later', 'back'].includes(sheet) && <OpenSheet kind={sheet} onSheet={openSheet} onClose={() => setSheet(null)} />}

@@ -263,6 +263,9 @@ static unsigned no_arg(JSContext *c, JSValueConst o) {
     return no;
 }
 
+static int app_key;                                     /* a security key came or went since the last poll */
+void js_vault_key(void) { app_key = 1; }
+
 void js_vault_list(const char *json, size_t n) {
     char *t = malloc(n + 1);
     if (!t) return;
@@ -367,6 +370,11 @@ static JSValue fa_poll(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
         vaultch_msg(c, v, 0, "vaults", 0, app_list, strlen(app_list));
         free(app_list);
         app_list = NULL;
+    }
+    if (app_key) {
+        if (!JS_IsObject(v)) v = JS_NewArray(c);
+        vaultch_msg(c, v, 0, "key", 0, "{}", 2);
+        app_key = 0;
     }
     return v;
 }

@@ -18,6 +18,13 @@ w.take([{ id: 0, kind: 'evt', vault: 2, data: { ev: 'vaults', list: { vaults: [{
 ok(!heard.length, 'a vault can’t say what the list is');
 w.take([{ id: 0, kind: 'vaults', vault: 0, data: { vaults: [] } }]);
 ok(heard.length === 1 && heard[0][0].ev === 'vaults' && heard[0][0].list.vaults.length === 0, 'lord-server does');
+{
+  const was = heard.length;
+  w.take([{ id: 0, kind: 'evt', vault: 1, data: { ev: 'key' } }]);
+  ok(heard.length === was, 'a vault can\'t say that a security key came');
+  w.take([{ id: 0, kind: 'key', vault: 0, data: {} }]);
+  ok(heard.length === was + 1 && heard[was][0].ev === 'key', 'lord-server does');
+}
 const c = w.wait(7, 2), d = w.wait(8, 3);
 w.take([{ id: 0, kind: 'evt', vault: 2, data: { ev: 'crash' } }]);
 ok((await state(c))[1] === 'crash' && (await state(d))[0] === 'waits', 'one that ends fails only what it was asked');

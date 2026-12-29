@@ -6,6 +6,7 @@
 # screenshots_menu_scene (Screenshots' Options menu above the bar on its first open, #237) and settings_region_scene
 # (Settings → Region names each region's language, #239), files_renamelayout_scene (Files' rename field keeps the layout)
 # passwords_vaults_scene (several vaults: the start, the switcher, adding, settings, narrow windows; made-up vaults, no lord-vault; ar too),
+# passwords_both_scene (a password and a security key together, the key's states, a new recovery key; SCENE_WAIT=400 SCENE_TIMEOUT=430),
 # passwords_offer_scene (two .kdbx opened from outside with the real isolated Passwords; TMPDIR on a disk, not in memory) and
 # settings_defaults_scene (Settings → Default Apps' row for .kdbx, changed and back),
 # notes_pick_scene (Notes: a note written elsewhere shows by itself, the catalog's pick, round checklists; 0.8.9.6.2),

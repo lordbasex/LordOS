@@ -7,11 +7,11 @@ export const ERROR_TEXTS = Object.freeze({
     'keyfile-short', 'keyfile-write', 'unknown-format', 'bad-password', 'encrypted-export', 'unsupported-cipher', 'unsupported-kdf',
     'too-big', 'no-qr', 'not-an-image', 'last-slot', 'exists', 'busy', 'file', 'fido-timeout', 'fido-pin-required', 'fido-pin-unset', 'fido-pin-invalid',
     'fido-pin-blocked', 'fido-no-credential', 'fido-no-hmac', 'fido-denied', 'fido-restricted', 'unavailable', 'bad-keyfile', 'new-key',
-    'too-many', 'missing-factor', 'no-slot', 'old-format']),
+    'too-many', 'missing-factor', 'no-slot', 'old-format', 'kdf-memory', 'fido-pin-short', 'fido-pin-has', 'not-here', 'asks-less']),
   ...same('passwords.file.err.', ['ways-stale', 'read-only', 'waiting', 'changed-now', 'unconfirmed', 'read-back', 'different', 'prove', 'that-key', 'cancelled',
     'not-saved', 'changed-outside', 'no-disk', 'missing', 'readonly', 'full', 'io', 'place-name', 'place-gone', 'place-notfile', 'place-nofolder',
     'place-exists', 'place-network', 'place-cloud', 'place-temp', 'place-outside', 'place-trash', 'place-hidden', 'place-protected', 'place-shared',
-    'place-others', 'place-readonly', 'place-restricted', 'place-home', 'place-safe', 'join-key', 'join-other']),
+    'place-others', 'place-readonly', 'place-restricted', 'place-home', 'place-safe', 'join-key', 'join-other', 'ways-ask', 'need-both', 'weak-cost', 'same-password']),
   // several vaults (server/src/sec/brokervaults.c, vault/vplace.c)
   'vaults-many': 'passwords.vaults.many',
   'vaults-full': 'passwords.vaults.full',
@@ -53,7 +53,6 @@ export const ERROR_TEXTS = Object.freeze({
   'too-many-fields': 'passwords.err.too-big',
   'no-place': 'passwords.err.unavailable',
   crash: 'passwords.err.unavailable',
-  random: 'passwords.err.unavailable',                       // the system gave no random bytes: no key is made without them
   'vault-unreadable': 'passwords.unlock.unreadable',
   helper: 'passwords.mailkeys.err.helper',
   write: 'passwords.mailkeys.err.write',

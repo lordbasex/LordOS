@@ -80,7 +80,9 @@
     await wait('its recovery key', () => has(P('recovery.title')));
     step('and the first one has its name by then, whether that key is ever looked at or not', V.vaults[0].title === W('first') && /^#/.test(V.vaults[0].color) && !!V.vaults[0].icon);
     await shot(4, 'its recovery key');
-    await press(P('recovery.confirm'));
+    const g = 'ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH'.split('-'), nth = g.findIndex((_, i) => has(t('safes.recovery.type', { n: i + 1 })));
+    step('a group of it is asked for', nth >= 0);
+    await type('XXXXX', g[nth] || '');
     await press(P('recovery.done'));
     const work = V.vaults[1];
     work.items = [E(11, 'Work mail', 'ana@company.example', 'email', { fav: true, totp: true }), E(12, 'Customer panel', 'ana.test', 'internet'), E(13, 'Test server', 'ana@10.0.0.20', 'ssh')];

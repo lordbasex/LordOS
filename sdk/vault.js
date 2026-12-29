@@ -4,7 +4,7 @@
 //
 //   vaultAvailable()                                is lord-vault there?
 //   vaultRequest(op, args, { files })               → promise with the reply ({ ok, … }) or an error with .code
-//   onVaultEvent(fn)                                fn(event, vault): locked, unlocked, changed, touch, ss-prompt, keyring-mismatch, crash
+//   onVaultEvent(fn)                                fn(event, vault): locked, unlocked, changed, touch, key (one came or went), ss-prompt, keyring-mismatch, crash
 //   keyring.set(app, { service, account, secret, label }) / get(app, { service, account }) / remove / list
 //       the session keyring, per app: an app only sees its own items (unless the user shares them);
 //       inside an isolated .lpk app it goes through the broker and the owner is the app's own id

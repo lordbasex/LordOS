@@ -78,6 +78,18 @@ Una tuya, una del trabajo, una de la familia: cada una es un archivo aparte, con
 
 Todavía no se probó una llave de seguridad real en dos bóvedas.
 
+## Una contraseña y una llave de seguridad juntas (en desarrollo)
+
+Una bóveda en un `.kdbx` puede pedir las dos, cada vez: la contraseña y un toque de una de tus llaves de seguridad. Con una sola no se abre.
+
+- **Lo que cuesta, dicho antes de elegir:** ningún otro programa de contraseñas conoce esta forma de LordOS, así que ellos, y los teléfonos, abren esa bóveda solo con la clave de recuperación. Guardala bien. Nunca es lo primero que se ofrece.
+- **Si una bóveda deja de pedir las dos,** o aparece una llave que no agregaste, una computadora que ya la conocía lo dice antes de que escribas nada. Hasta que digas que fuiste vos, podés mirar y no se guarda nada en ella.
+- **Las ventanas conocen tu llave:** si está conectada, si tiene PIN o no tiene, con un botón para ponerle uno. No leen ningún número de serie.
+- **La clave de recuperación se puede cambiar** cuando quieras, y se dice qué abre todavía la anterior.
+- **Lo que nadie puede evitar:** una copia anterior del archivo se sigue abriendo con lo que la abría entonces.
+
+Se probó solo con una llave de software: todavía no se usó una real.
+
 ## El llavero del sistema
 
 - **Se abre al ingresar.** `lord-sessiond` verifica tu contraseña de ingreso, se la pasa una sola vez a `lord-vault` para abrir el llavero de la sesión y borra su copia.

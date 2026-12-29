@@ -78,6 +78,18 @@ Um seu, um do trabalho, um da família: cada um é um arquivo próprio, com sua 
 
 Ainda não foi testada uma chave de segurança real em dois cofres.
 
+## Uma senha e uma chave de segurança juntas (em desenvolvimento)
+
+Um cofre em um `.kdbx` pode pedir as duas, todas as vezes: a senha e um toque em uma das suas chaves de segurança. Só com uma delas ele não abre.
+
+- **O que isso custa, dito antes de você escolher:** nenhum outro programa de senhas conhece esta forma do LordOS, então eles, e os telefones, abrem esse cofre só com a chave de recuperação. Guarde-a bem. Nunca é o que se oferece primeiro.
+- **Se um cofre deixa de pedir as duas,** ou aparece uma chave que você não adicionou, um computador que já o conhecia avisa antes de você digitar qualquer coisa. Até você dizer que foi você, dá para olhar e nada é salvo nele.
+- **As janelas conhecem sua chave:** se está conectada, se tem PIN ou não tem, com um botão para colocar um. Não leem nenhum número de série.
+- **A chave de recuperação pode ser trocada** quando você quiser, e é dito o que a antiga ainda abre.
+- **O que ninguém pode evitar:** uma cópia anterior do arquivo continua abrindo com o que a abria antes.
+
+Foi testado só com uma chave de software: uma real ainda não foi usada.
+
 ## O chaveiro do sistema
 
 - **Aberto no login.** O `lord-sessiond` confere sua senha de login, entrega-a uma única vez ao `lord-vault` para abrir o chaveiro da sessão e apaga a própria cópia.

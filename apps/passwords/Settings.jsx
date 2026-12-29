@@ -1,18 +1,19 @@
 // Settings.jsx — vault settings (ways to unlock, recovery key, auto-lock, clipboard, Argon2id),
 // import and export, and editing categories and tags. Each sheet is built from inset groups
 // (Group) with the one primary action in the footer (docs/DESIGN.md).
-import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, ScrollView, usePassword, samePasswords, Segmented, t, formatDate } from '@lordos/sdk';
+import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, ScrollView, usePassword, samePasswords, Segmented, pinKeptText, t, formatDate } from '@lordos/sdk';
 import { useState } from 'react';
-import { app, req, reqSecret, PLAIN, refreshStatus, reload, errorText, toast, isKdbx, placesOk, setMeta, setCats, setTags, attachKey, curVault, shown } from './api.js';
+import { app, req, reqSecret, PLAIN, refreshStatus, reload, errorText, toast, isKdbx, placesOk, setMeta, setCats, setTags, curVault, shown } from './api.js';
 import { allCategories, BUILTIN, ICONS, COLORS, FIELD_TYPES, catName, builtinById } from './templates.js';
 import { Sheet, Label, Hint, Warning, FilePicker, Choice, CatIcon, StrengthBar, Group, Check, RED, GREEN, fileReq, fileName } from './ui.jsx';
 import { Glyph, iconKind } from './glyphs.jsx';
 import { RecoveryView } from './Lock.jsx';
+import { VaultKey, useVaultKey } from './Key.jsx';
 import { FileTab, OldVersion } from './VaultFile.jsx';
 import { titleOf } from './Vaults.jsx';
 
 // The glyph of each way to unlock (drawn: glyphs.jsx).
-const slotIcon = { password: 'lock', keyfile: 'drive', passkey: 'drive', fido: 'key', recovery: 'note', session: 'person' };
+const slotIcon = { password: 'lock', keyfile: 'drive', passkey: 'drive', fido: 'key', both: 'key', recovery: 'note', session: 'person' };
 
 // ---- settings ----
 
@@ -23,20 +24,22 @@ export function SettingsSheet({ onClose, onSheet }) {
   const [convert, setConvert] = useState(false);     // to the file's page, with that question
   const [add, setAdd] = useState(null);         // password | keyfile | passkey | fido | change
   // typed into secret fields in the app's own process (PasswordField, docs/TEXT-INPUT-SECRET.md "Isolated apps")
-  const pw = usePassword(PLAIN), pw2 = usePassword(PLAIN), old = usePassword(PLAIN), pin = usePassword(PLAIN);
+  const pw = usePassword(PLAIN), pw2 = usePassword(PLAIN), old = usePassword(PLAIN);
   const [path, setPath] = useState('');
   const [picking, setPicking] = useState(false);
   const [rec, setRec] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [last, setLast] = useState('');
+  const k = useVaultKey({ on: add === 'fido', use: 'make', hold: busy, error: last });
   const slots = st.status?.main?.slots || [];
   const meta = st.meta || {};
-  const kdbx = isKdbx(st), v3 = kdbx && !!st.status?.main?.v3, v = curVault(st);      // v: with several vaults, the one these settings are of
-  const wipe = () => { pw.clear(); pw2.clear(); old.clear(); pin.clear(); };
+  const both = !!st.status?.main?.both, kdbx = isKdbx(st), v3 = kdbx && !!st.status?.main?.v3, v = curVault(st);      // v: with several vaults, the one these settings are of
+  const wipe = () => { pw.clear(); pw2.clear(); old.clear(); k.clear(); };
   const reset = () => { setAdd(null); wipe(); setPath(''); setErr(''); };
   const done = async (msg) => { await refreshStatus(); toast(msg); reset(); };
   // a request that used the fields has spent them: what was typed is typed again after a failure
-  const run = async (fn) => { setBusy(true); setErr(''); try { await fn(); } catch (e) { setErr(e.code === 'mismatch' ? t('passwords.create.mismatch') : errorText(e.code)); wipe(); } setBusy(false); };
+  const run = async (fn) => { setBusy(true); setErr(''); setLast(''); try { await fn(); } catch (e) { setLast(e.code); setErr(e.code === 'mismatch' ? t('passwords.create.mismatch') : errorText(e.code)); wipe(); } setBusy(false); };
   const submitAdd = () => run(async () => {
     if ((add === 'password' || add === 'passkey' || add === 'change') && (pw.chars < 8 || !samePasswords(pw, pw2))) { setErr(pw.chars < 8 ? t('passwords.create.short') : t('passwords.create.mismatch')); return; }
     const native = pw.native;       // the fields' handles for the session to read (docs/TEXT-INPUT-SECRET.md), else their text
@@ -51,12 +54,9 @@ export function SettingsSheet({ onClose, onSheet }) {
     let files;
     if (add === 'keyfile' || add === 'passkey') { if (!path) { setErr(t('passwords.create.needKeyPath')); return; } args.newkey = true; files = fileReq([path, 'w']); }
     if (add === 'password' || add === 'passkey') { if (native) { fields.password = pw.take(); fields.repeat = pw2.take(); } else args.password = pw.text; }
-    if (add === 'fido') {
-      await attachKey();
-      if (pin.filled) { if (native) fields.pin = pin.take(); else args.pin = pin.text; }
-    }
+    if (add === 'fido') { if (!k.ready) return; app.set((s) => ({ ...s, touch: false, kept: '' })); await k.give(fields, args); }
     if (Object.values(fields).some((h) => h > 0)) await reqSecret('vault.slot-add', fields, args, files); else await req('slot-add', args, files);
-    await done(t('passwords.set.added'));
+    await done([t('passwords.set.added'), add === 'fido' && pinKeptText(app.get().kept)].filter(Boolean).join('. '));
   });
   if (rec) return <Sheet title={t('passwords.recovery.title')} onClose={() => setRec(null)} width={600}><RecoveryView code={rec} onDone={() => setRec(null)} /></Sheet>;
   return (
@@ -65,28 +65,30 @@ export function SettingsSheet({ onClose, onSheet }) {
       {tab === 'file' ? <FileTab onSheet={onSheet} first={convert ? 'to4' : null} /> : tab === 'unlock' ? (
         <View style={{ gap: 10 }}>
           {v ? <Hint>{t('passwords.vaults.onlyThis', { name: titleOf(v) })}</Hint> : kdbx ? null : <Hint>{t('passwords.set.unlockHint')}</Hint>}
+          {both ? <Hint>{t('passwords.both.now')}</Hint> : null}
           <Group>{slots.map((s) => (
             <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}>
               <Glyph kind={slotIcon[s.type] || 'key'} size={16} color={th.accent} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ fontSize: 13, color: th.text, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{t(`passwords.method.${s.type}`)}{s.label ? ` · ${s.label}` : ''}</Text>
+                <Text style={{ fontSize: 13, color: th.text, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{t(`passwords.method.${s.type === 'both' ? 'fido' : s.type}`)}{s.label ? ` · ${s.label}` : ''}</Text>
                 {s.m || s.created ? <Text style={{ fontSize: 11, color: th.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
                   {`${s.m ? t('passwords.set.kdf', { m: Math.round(s.m / 1024), t: s.t }).replace(/\s*·\s*$/, s.created ? ' ·' : '') : ''}${s.created ? ` ${formatDate(new Date(s.created * 1000))}` : ''}`.trim()}
                 </Text> : null}
               </View>
-              {s.main && kdbx ? null : s.type === 'recovery'
-                ? <Button small label={t('passwords.set.newRecovery')} onClick={() => kdbx ? onSheet('ways', { what: 'recovery' }) : run(async () => { const r = await req('recovery-new'); await refreshStatus(); setRec(r.recovery); })} />
+              {s.main && kdbx && s.type !== 'recovery' ? null : s.type === 'recovery'
+                ? v3 ? null : <Button small label={t('safes.cfg.recovery.new')} onClick={() => kdbx ? onSheet('ways', { what: 'recovery' }) : run(async () => { const r = await req('recovery-new'); await refreshStatus(); setRec(r.recovery); })} />
                 : <Button small destructive label={t('passwords.set.remove')} onClick={() => kdbx ? onSheet('ways', { what: 'del', slot: s }) : run(async () => { await req('slot-del', { slot: s.id }); await done(t('passwords.set.removed')); })} />}
             </View>
           ))}{v3 ? <OldVersion onConvert={() => { setConvert(true); setTab('file'); }} /> : null}</Group>
           {v && !v3 ? <Hint>{t('passwords.vaults.oneKeyMany')}</Hint> : null}
           {!add && !v3 && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {slots.some((s) => s.type === 'password') && <Button small label={t('passwords.set.change')} onClick={() => (kdbx ? onSheet('ways', { what: 'password' }) : setAdd('change'))} />}
-              {!slots.some((s) => s.type === 'password') && <Button small label={t('passwords.set.addPassword')} onClick={() => (kdbx ? onSheet('ways', { what: 'password' }) : setAdd('password'))} />}
-              <Button small label={t('passwords.set.addKeyfile')} onClick={() => (kdbx ? onSheet('ways', { what: 'keyfile' }) : setAdd('keyfile'))} />
-              <Button small label={t('passwords.set.addPasskey')} onClick={() => (kdbx ? onSheet('ways', { what: 'passkey' }) : setAdd('passkey'))} />
+              {(both || slots.some((s) => s.type === 'password')) && <Button small label={t('passwords.set.change')} onClick={() => (kdbx ? onSheet('ways', { what: 'password' }) : setAdd('change'))} />}
+              {!both && !slots.some((s) => s.type === 'password') && <Button small label={t('passwords.set.addPassword')} onClick={() => (kdbx ? onSheet('ways', { what: 'password' }) : setAdd('password'))} />}
+              {both ? null : <Button small label={t('passwords.set.addKeyfile')} onClick={() => (kdbx ? onSheet('ways', { what: 'keyfile' }) : setAdd('keyfile'))} />}
+              {both ? null : <Button small label={t('passwords.set.addPasskey')} onClick={() => (kdbx ? onSheet('ways', { what: 'passkey' }) : setAdd('passkey'))} />}
               <Button small label={t('passwords.set.addFido')} onClick={() => (kdbx ? onSheet('ways', { what: 'fido' }) : setAdd('fido'))} />
+              {kdbx ? <Button small label={t(both ? 'passwords.both.end' : 'passwords.both.begin')} onClick={() => onSheet('ways', { what: both ? 'single' : 'both' })} /> : null}
             </View>
           )}
           {add && (
@@ -107,12 +109,11 @@ export function SettingsSheet({ onClose, onSheet }) {
                 </View>
               )}
               {add === 'passkey' && <Warning>{t('passwords.set.passkeyWarn')}</Warning>}
-              {add === 'fido' && <><Hint>{st.touch ? t('passwords.fido.touch') : t('passwords.fido.insertCreate')}</Hint>
-                <PasswordField field={pin} autoFocus placeholder={t('passwords.fido.pinOptional')} /></>}
+              {add === 'fido' && <VaultKey k={k} busy={busy && !!st.touch} autoFocus onSubmit={submitAdd} />}
               {err ? <Text style={{ fontSize: 12, color: RED }}>{err}</Text> : null}
               <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
                 <Button label={t('passwords.cancel')} onClick={reset} />
-                <Button primary label={busy ? (st.touch ? t('passwords.fido.touchShort') : t('passwords.saving')) : t('passwords.save')} onClick={submitAdd} />
+                <Button primary disabled={!busy && add === 'fido' && !k.ready} label={busy ? (st.touch ? t('passwords.fido.touchShort') : t('passwords.saving')) : t('passwords.save')} onClick={submitAdd} />
               </View>
             </View>
           )}

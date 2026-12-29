@@ -17,6 +17,8 @@
   const wait = async (what, ok) => { for (let i = 0; i < 25 && !ok(); i++) await sleep(200); step(what, ok()); };
   const press = async (s, last) => { for (let i = 0; i < 20 && !has(s); i++) await sleep(200); const a = ids(s), id = last ? a[a.length - 1] : a[0]; if (!id) { step(`something to press: ${s}`, false); return; } const b = box(id), x = b[0] + b[2] / 2, y = b[1] + b[3] / 2; for (const e of ['move', 'down', 'up']) globalThis.__lordEvent(e, id, x, y, 0); await sleep(500); };
   const type = async (placeholder, text) => { for (let i = 0; i < 20 && !has(placeholder); i++) await sleep(200); const id = ids(placeholder).pop(); if (!id) return; const b = box(id); for (const e of ['move', 'down', 'up']) globalThis.__lordEvent(e, id, b[0] + 20, b[1] + b[3] / 2, 0); await sleep(200); for (const c of text) { globalThis.__lordKey(30, 1, c, c, c, 0); await sleep(12); globalThis.__lordKey(30, 0, c, '', '', 0); await sleep(12); } await sleep(300); };
+  // the group of the recovery key that is asked for, typed back
+  const typeBack = async (code) => { const g = code.split('-'), n = g.findIndex((_, i) => has(t('safes.recovery.type', { n: i + 1 }))); step('a group of it is asked for', n >= 0); if (n >= 0) await type('XXXXX', g[n]); };
   let n = 0;
   const shot = async (name) => {
     n++;
@@ -53,7 +55,7 @@
     await sleep(700);
     V.vault.answer({ ok: true, recovery: 'ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH' });
     await wait('a new vault shows its recovery key', () => has(t('passwords.recovery.title')) && !has(F('recoveryNew')));
-    await press(t('passwords.recovery.confirm'));
+    await typeBack('ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH');
     await press(t('passwords.recovery.done'));
     await wait('and then the vault, with nothing pending', () => V.reqs.some((q) => q.op === 'recovery-seen') && !has(t('passwords.recovery.title')));
     delete V.answers.create;
@@ -132,7 +134,7 @@
     V.answers['slot-add'] = { ok: true, recovery: 'ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH' };
     await press(t('passwords.set.remove'), true);
     await wait('one request: the password, with that key taken off', () => asked('slot-add')?.method === 'password' && asked('prepare')?.slot === 'aa' && !asked('slot-del') && has(t('passwords.recovery.title')));
-    await press(t('passwords.recovery.confirm'));
+    await typeBack('ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH');
     await press(t('passwords.recovery.done'));
     // the password changed in another program: nothing is renewed by itself
     await say({ ...kdbx(), unlocked: false });
@@ -145,12 +147,14 @@
     V.answers['recovery-new'] = { ok: true, recovery: 'ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH' };
     await press(t('passwords.save'));
     await wait('and a new recovery key', () => asked('recovery-new') && has(t('passwords.recovery.title')));
-    await press(t('passwords.recovery.confirm'));
+    await typeBack('ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH');
     await press(t('passwords.recovery.done'));
     // a new recovery key alone says what the old one still opens
     await say({ ...kdbx(), unlocked: false });
     await say(kdbx({ recoveryNew: true }));
-    await press(t('passwords.set.newRecovery'));
+    await press(t('safes.cfg.recovery.new'));
+    await wait('why, first', () => has(t('safes.cfg.recovery.why')) && !has(F('proveHint')));
+    await press(t('safes.cfg.recovery.lostIt'));
     await wait('who is there, for a recovery key', () => has(F('proveHint')));
     await prove();
     await wait('what the old recovery key still opens', () => has(F('oldRecovery')) && has(F('changeToo')));
@@ -173,7 +177,7 @@
     V.answers.create = () => { V.main = kdbx({ slots: [{ id: 'dd', type: 'password', main: true }, { id: 'ee', type: 'fido', label: 'YubiKey azul', created: now }, { id: 'ff', type: 'recovery' }] }); return { ok: true, recovery: 'ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH', items: 4, atts: 1, fixed: 0 }; };
     await press(F('convertButton'));
     await wait('the new recovery key', () => has(t('passwords.recovery.title')));
-    await press(t('passwords.recovery.confirm'));
+    await typeBack('ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH');
     await press(t('passwords.recovery.done'));
     await wait('what became of it, and the key to add', () => has(F('convertedHint', { items: 4, atts: 1 })) && has(F('addThem', { names: 'YubiKey de repuesto' })) && !has(F('recoveryNew')));
     await shot('converted');

@@ -13,7 +13,7 @@ void vaultch_close(unsigned no);
 int  vaultch_free(void);                     /* is there room for one more, the first one's place left out? */
 void vaultch_each(void (*fn)(int fd));
 /* { id, kind, vault, data } at the end of list. data: the message, when it is exactly one JSON object; if not, { error: "bad-reply" }.
- * kind: "evt", "rep", or "vaults", which only lord-server says */
+ * kind: "evt", "rep", or "vaults" and "key", which only lord-server says */
 void vaultch_msg(JSContext *c, JSValueConst list, uint32_t id, const char *kind, unsigned no, const char *json, size_t n);
 /* What has arrived by all of them, in a list; JS_NULL when there is nothing. replies: how many were answers */
 JSValue vaultch_poll(JSContext *c, int *replies);

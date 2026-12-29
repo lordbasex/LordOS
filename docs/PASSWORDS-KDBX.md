@@ -254,6 +254,10 @@ the files saved from then on, for whoever doesn't have an earlier copy, and it i
 sheet says it in those words, and has **Change the password too**, which does both things in one step. With a vault that has no
 password, the recovery key *is* the file's password, and a new one changes the file's key.
 
+**With both needed (4.4).** The file's own key is the recovery key, so each change above but adding a key makes another, and an earlier copy with the old recovery key
+doesn't lead to today's file. The exception is the recovery key as proof: it serves for choosing a new password, when that or the keys were lost, and for nothing else.
+To begin or to end it, the password has to be another, because the copies of before open with it alone.
+
 **Mail's key.** The random key that opens `mail-<id>.lvault` (section 11, K7) is inside the encrypted part, so an earlier copy
 and the old password show it too, and it stays the same when the password changes. The file it opens never leaves LordOS's own
 folder: whoever can read that folder and has an earlier copy could read Mail's private keys. It isn't changed because an

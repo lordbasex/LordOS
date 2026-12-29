@@ -78,6 +78,18 @@ One for you, one for work, one for the family: each is a file of its own, with i
 
 A real security key in two vaults hasn't been tried yet.
 
+## A password and a security key together (in development)
+
+A vault in a `.kdbx` can ask for both, every time: the password, and a touch of one of your security keys. With only one of them it doesn't open.
+
+- **What it costs, said before you choose:** no other password program knows this way of LordOS's, so they, and phones, open that vault only with the recovery key. Keep it well. It is never what is offered first.
+- **If a vault stops asking for both,** or a key you never added shows up, a computer that knew it says so before you type anything. Until you say that it was you, you can look and nothing is saved in it.
+- **The sheets know your key:** whether it is plugged in, has a PIN or has none, with a button to give it one. They read no serial number.
+- **The recovery key can be replaced** whenever you want, and what the old one still opens is said.
+- **What nobody can prevent:** a copy of the file from before still opens with what opened it then.
+
+It was tried with a software key only: a real one hasn't been used yet.
+
 ## The system keyring
 
 - **Opened at login.** `lord-sessiond` checks your login password, then hands it once to `lord-vault` to open the session keyring, and wipes its copy.

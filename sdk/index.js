@@ -301,7 +301,9 @@ export {
 } from './controls.jsx';
 // an app's settings in a window of their own: Machines', the Voice Recorder's
 export { SettingsWindow, SettingsHead, SettingsCard, SettingsRow, PillButton, useWindowPalette } from './settingswindow.jsx';
-export { useSecurityKey, useKeyEntry, SecurityKey } from './securitykey.jsx';
+export { AskLess, LessWas, lessTitle, lessText } from './askless.jsx';
+export { useMoreBelow, MoreBelow } from './morebelow.jsx';
+export { useSecurityKey, useKeyEntry, SecurityKey, KeyTouch, KeyPinKept, pinKeptText } from './securitykey.jsx';
 export * as securityKeyModel from './securitykeymodel.js';
 export { SettingsChoice, RecoveryReason, RecoveryDates, RecoveryKeyView } from './recoverykey.jsx';
 export { settingsKit, glyphHex } from './settingskit.jsx';      // a machine's settings' look: glyphs, side rows, pills, sheets

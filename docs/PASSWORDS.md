@@ -209,8 +209,28 @@ and a table of every operation that removes or overwrites a file. In short:
 3. **Key file**: 64 random bytes written to a path the user picks, typically a USB stick under
    `/media/$USER`; any existing file of at least 32 bytes also works (hashed with BLAKE2b).
 4. **Password + key file** (two factors). Adding it removes the password-only slot (the UI warns).
+5. **Password and security key**, both (in development; only for a vault in a `.kdbx`). The file's own password becomes the recovery key, so other
+   programs and phones open the vault with that and nothing else. The format and what it has to resist: [PASSWORDS-KDBX.md](PASSWORDS-KDBX.md) 4.4.
 
-Several methods can coexist; at least one besides the recovery key must remain.
+Several methods can coexist; at least one besides the recovery key must remain. With the fifth there are no others: only it and the recovery key.
+
+**What the sheets say (in development).**
+
+- *Security key.* The same piece as in the safes' sheets (`sdk/securitykey.jsx`, `docs/SAFE-SETTINGS.md` 9.1), in `apps/passwords/Key.jsx`: plug it in, it has a PIN,
+  it has none and can be given one there, its PIN is locked. Next to the field: "It is the PIN you gave the key, not the vault's password." The state comes from
+  `lord.vault.keyState()` and one question to the key (`key-state`), only for the Passwords app, only while a sheet with a key is open, and with no
+  serial number. It is asked again when a key is plugged in or taken out: nothing looks at it every so often. The PIN goes in secret fields. Where these can't be used
+  (the on-screen keyboard, a remote desktop), nothing is asked of the key and the field is there with *if it has one*.
+- *A key that answers without its PIN.* When one is added with its PIN, it is asked once more without it. If it answers, the PIN protects less than it
+  should, and the sheet says so.
+- *Both.* It is never the one offered first. Before the person chooses, the sheet says that other programs and phones will open that vault only with the
+  recovery key, so that it is what keeps the vault usable on a phone. Each vault has its own.
+- *It asks for less than it did.* A vault this computer knew as asking for both, and that no longer does, says so before anything can be typed. Going on is for that
+  file only; if it changes meanwhile, it is asked again. Once open, nothing is saved in it until *Was it you?* is answered. "It Wasn't Me: Close It" says that it
+  is closed when it is, and that it is still open, and why, when locking it failed.
+- *The recovery key* can be replaced at any time with *Make a New One…*, after saying why. The date of the one there is stands beside it, and a group of the new one has to be
+  typed back before its sheet closes.
+- What changes how a vault opens is only for the person at the computer: an AI agent and a remote viewer are refused.
 
 The credential's relying party is a parameter of the client: Passwords uses its own, `contrasenas.lordos`; a safe's is in its header.
 
@@ -627,6 +647,8 @@ Not part of `make test` because they need the real helper or root:
 - App mode by hand on VM 116: the app process unlocks, reveals, copies (pasted in the Terminal,
   empty again after 30 s), attaches a file through the powerbox, locks, and its window is black in
   a LordOS screenshot.
+- `tests/app_scene_headless.sh passwords_both_scene`: every state of the key, both, the two notices and a new recovery key, over a made-up vault and a
+  made-up key (28 pictures, four of them in a narrow window).
 - `tests/fido-soft/run-pw-116.sh` (32/32): `softfido`, a software CTAP2 authenticator on
   `/dev/uhid` (CTAPHID, getInfo, clientPIN, makeCredential, getAssertion with hmac-secret), and the
   client against it: same salt → same secret, other salt or credential → different, wrong key →

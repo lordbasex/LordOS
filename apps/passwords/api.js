@@ -18,7 +18,8 @@ export const app = createStore({
   login: { entries: [], unlocked: false },
   toast: null,
   clip: null,                // the secret just copied: { label, left } (its countdown)
-  touch: false,              // la llave FIDO2 espera un toque
+  touch: false,              // the security key waits for a touch; 'again': the one asked without its PIN
+  kept: '',                  // whether the key a way was just made with wants its PIN by itself: 'yes', 'no', 'unknown' (Key.jsx KeyKept)
   // several vaults (Vaults.jsx, docs/PASSWORDS-VAULTS.md); with one, cur is 0 and nothing of this is seen
   cur: 0,                    // the one this window shows: its number; 0 is the first, the principal
   vaults: [],                // the list: { no, title, color, icon, state, open, used, file, folder, disk… }
@@ -72,6 +73,17 @@ export async function attachKey(no = app.get().cur) {
   if (!(await requestPermission(APP_ID, 'usb'))) throw Object.assign(new Error(''), { code: 'fido-denied' });
   const a = lord.vault.fidoAttach(no || APP_ID);
   if (!a.ok) throw Object.assign(new Error(''), { code: a.error });
+}
+
+// "It wasn't me": the vault is locked, and it is said that it is only when it is (Lock.jsx WasItYou). When all there was is a key more it is still theirs, and it
+// opens again as ever
+export async function shutVault() {
+  const main = app.get().status?.main;
+  if (main?.readOnly === 'ways') { try { await req('ways-mine', { mine: false }); return refreshStatus(); } catch (e) { if (e.code !== 'read-only') throw e; } }
+  await req('lock');
+  const st = await refreshStatus();
+  if (!st || st.main.unlocked) throw Object.assign(new Error(''), { code: 'unavailable' });
+  return st;
 }
 
 export async function reload() {
@@ -212,7 +224,8 @@ export function wireEvents() {
     else if (ev.ev === 'changed' && ev.v === 'login' && app.get().phase === 'unlocked') reloadLogin();
     else if (ev.ev === 'place') refreshStatus();
     else if (ev.ev === 'outside') refreshStatus().then(() => toast(t('passwords.file.updated')));
-    else if (ev.ev === 'touch') app.set((s) => ({ ...s, touch: true }));
+    else if (ev.ev === 'touch') app.set((s) => ({ ...s, touch: ev.again ? 'again' : true }));
+    else if (ev.ev === 'key-pin-kept') app.set((s) => ({ ...s, kept: String(ev.kept) }));
     else if (ev.ev === 'crash') app.set((s) => ({ ...s, phase: 'loading' }));
   });
 }
