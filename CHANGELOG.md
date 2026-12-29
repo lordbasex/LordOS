@@ -105,6 +105,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - The power was cut at every moment of nine backups on ext4, Btrfs and exFAT, in a virtual machine: what was said to be done is always there and whole. On exFAT the disk itself may
     take no more backups after a cut in the middle of one. It is rare (12 of 392 disks cut on purpose), Backups says it where the disk is picked, and when it happens it says what to do: not to format it,
     to plug it in again, and else another folder of that disk or another one.
+  - **Two computers that share how their backups open** can each change it while the other one is off. The one that was left out says so, and opening its backups once puts it back in. Before a change Backups looks at every
+    connected disk, so that it doesn't undo what another computer did.
+  - **What is wrong is said, with what to do**: a damaged backup, which stopped the freeing of space on the disk and can now be deleted from the window; backups made by a newer LordOS, which aren't damaged; backups of a computer
+    that isn't on the list; and this computer's own copy of how they open, when it is lost or damaged. A password that was replaced is never taken again without asking.
   - If a disk asks for the password alone, or the key alone, when this computer knew that both were needed, Backups says it before you type anything.
 - **Backups: several jobs, each with several disks (#200; stage 1 of docs/BACKUP-JOBS.md).** In development for 0.8.10.6.
   - A **job** says what is copied: your whole home folder, or the folders and files of it you choose. *Personal* is the one you had: same disk,

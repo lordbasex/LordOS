@@ -299,8 +299,9 @@ static void third(const char *T, const char *disk) {
     /* a later one that it doesn't know: told, ours beside it, and nothing is taken up nor deleted for being there */
     to_disk(disk, BKF_LATER, 1);
     CHECK(count("ls '%s'", disk) == 2 && strstr(sets_(), "\"n\":5,"), "both are there");
-    ASK("changed", .what = BKO_CHANGE, .set = sid, .folder = disk, .change = "password", .password = "x", .proof = "both", .proof_password = PW);
+    /* (what was typed is tried on it with the key: it opens this computer's own and not that one, so it was changed there) */
     plugged = 2;
+    ASK("changed", .what = BKO_CHANGE, .set = sid, .folder = disk, .change = "password", .password = "x", .proof = "both", .proof_password = PW);
     ASK("done", .what = BKO_OPEN, .set = sid, .folder = disk, .proof = "both", .proof_password = PW);
     CHECK(strstr(sets_(), "\"n\":5,") != NULL, "with what it had: its own still opens, and the later one isn't taken up");
     to_disk(disk, BKF_LATER, 1);
@@ -497,9 +498,10 @@ static void seventh(const char *T, const char *disk) {
         if (!(p = fork())) {
             fails = total = 0;
             int both = k & 1, known = k / 2;                   /* known.json: whole, cut short after `had`, and cut before it */
-            snprintf(c, sizeof c, "rm -f '%s'/* '%s'/*; cp -a '%s'/good/. '%s'/; truncate -s 60 '%s'/keys-2.json; %s cp '%s/old' '%s/keys-%d.json'; %s", dir, own, T, dir, dir,
-                     known == 1 ? "sed -i 's/\"of\":\"../\"of\":\"zz/' $D/known.json;" : known == 2 ? "truncate -s 30 $D/known.json;" : "", T, own, both ? 7 : 1, both ? "cp $T/new $O/keys-2.json" : "");
-            setenv("D", dir, 1); setenv("T", T, 1); setenv("O", own, 1);
+            static const char *const damage[] = { "true", "sed -i 's/\"of\":\"../\"of\":\"zz/' \"$D/known.json\"", "truncate -s 30 \"$D/known.json\"" };
+            setenv("D", dir, 1); setenv("K", T, 1); setenv("O", own, 1);
+            snprintf(c, sizeof c, "rm -f \"$D\"/* \"$O\"/*; cp -a \"$K\"/good/. \"$D\"/ && truncate -s 60 \"$D\"/keys-2.json && %s && cp \"$K\"/old \"$O\"/keys-%d.json && %s",
+                     damage[known], both ? 7 : 1, both ? "cp \"$K\"/new \"$O\"/keys-2.json" : "true");
             CHECK(!system(c), "as it would be");
             snprintf(h, sizeof h, "%s/seven", T);
             execl("/proc/self/exe", "bkopen-test", both ? "9" : "8", T, own, known == 2 ? "blind" : "", (char *)NULL);
