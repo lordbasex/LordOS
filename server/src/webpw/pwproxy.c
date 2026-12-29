@@ -132,8 +132,8 @@ int main(void) {
         if (p[0].revents) break;
         if (p[1].revents) return 1;         /* its end, or a second question: one each time */
     }
-    n = recv(s, buf, sizeof buf - 1, 0);
-    if (n <= 0) return fail("no-lordos");
+    n = recv(s, buf, sizeof buf - 1, MSG_TRUNC);             /* its whole length: one that doesn't fit isn't passed on in part */
+    if (n <= 0 || (size_t)n > WP_ANSWER) { explicit_bzero(buf, sizeof buf); return fail("no-lordos"); }
     give(buf, (size_t)n);
     explicit_bzero(buf, sizeof buf);
     return 0;

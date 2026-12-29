@@ -1724,15 +1724,31 @@ int vplace_same(unsigned token) {
     return n;
 }
 
-/* a number no vault has, nor any folder of one that was taken out of the list and left its copies */
+/* a number no vault has nor had: what was said of one that went (a browser's tick) isn't for the next. The list says which is next, but
+ * there is no list with one vault, so the last one given is in others/.last too */
 static unsigned free_no(void) {
     unsigned n = list.next > 1 ? list.next : 1, got = 0;
-    char p[16];
+    char p[16] = "";
     struct stat st;
-    int o = down(base_open(), "others", 1);
+    int o = down(base_open(), "others", 1), f = o >= 0 ? openat(o, ".last", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) : -1;
+    if (f >= 0) {
+        ssize_t r = read(f, p, sizeof p - 1);
+        p[r > 0 ? r : 0] = 0;
+        close(f);
+        unsigned last = (unsigned)strtoul(p, NULL, 10);
+        if (last < 1000000 && last >= n) n = last + 1;
+    }
     for (; o >= 0 && !got && n < 1000000; n++) {
         snprintf(p, sizeof p, "%u", n);
         if (!vp_of(n) && !vlist_find(&list, n) && fstatat(o, p, &st, AT_SYMLINK_NOFOLLOW) && errno == ENOENT) got = n;
+    }
+    if (got) {
+        int l = snprintf(p, sizeof p, "%u", got);
+        unlinkat(o, ".last.new", 0);
+        f = openat(o, ".last.new", O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+        int no = f < 0 || write_all(f, p, (size_t)l) || fsync(f);
+        if (f >= 0) close(f);
+        if (no || renameat(o, ".last.new", o, ".last")) { unlinkat(o, ".last.new", 0); got = 0; }
     }
     if (o >= 0) close(o);
     return got;

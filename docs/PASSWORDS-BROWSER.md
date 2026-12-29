@@ -329,7 +329,7 @@ With one vault nothing here is seen. With more (`PASSWORDS-VAULTS.md`):
 | Its file is renamed, moved or deleted by another program, or its disk isn't there | Nothing works meanwhile, and Passwords says that the file isn't there. If it comes back, so does the link |
 | A new password, in a `.kdbx` | Ends |
 | Another file as the first vault (*Open Another…*, which is there only with one vault), or a new one | Ends |
-| Taken off the list | It can't be. Another vault can: its ticks go with it, its number isn't given to another, and the link stays |
+| Taken off the list | It can't be. Another vault can: its ticks go with it, its number is never given to another (`others/.last`), and the link stays |
 
 Where it ends, the extension asks to be linked again and says how (its button, then the six digits), and "Browsers and sites" is empty and
 says the same. **Nothing says beforehand that a new password ends it.**
@@ -346,8 +346,8 @@ it is asked, or speak to anything else of LordOS.
 
 **A login goes from that `lord-vault` straight to the browser,** as the first vault's does: the connection is lent to it for that one
 answer, so that `lord-server` never has the password. So what it writes there isn't looked at by LordOS. The browser's side (`lord-pwproxy`)
-takes one message of a bounded length, and the extension accepts a user name and a password, or a code, and nothing else. LordOS
-cuts that connection when the vault says it has answered, when it locks, when it leaves the list, or after 25 seconds.
+takes one message of 64 KB at most, whole or not at all, and the extension accepts a user name and a password, a code, or one of its
+closed list of errors: a wrong one ("link this browser first") shows the wrong message, and the browser stays linked. LordOS cuts that connection when the vault says it has answered, when it locks, when it leaves the list, or after 25 seconds.
 
 ## Matching
 

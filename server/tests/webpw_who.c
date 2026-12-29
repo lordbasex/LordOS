@@ -111,6 +111,26 @@ int main(void) {
     int sp[2];
     if (!socketpair(AF_UNIX, SOCK_SEQPACKET, 0, sp)) { OK("this program itself", !wppeer_browser(sp[0], &why)); close(sp[0]); close(sp[1]); }
 
+    /* what it passes on: one message, whole or not at all */
+    for (int k = 0; k < 3; k++) {
+        static char big[WP_ANSWER + 9], back[WP_ANSWER + 200];
+        static const size_t len[] = { 9, WP_ANSWER, WP_ANSWER + 1 };
+        pid_t p = start(PROXY);
+        uint32_t l = 2, got = 0;
+        if (write(in[1], &l, 4) != 4 || write(in[1], "{}", 2) != 2) OK("written", 0);
+        int s = accept4(lfd, NULL, NULL, SOCK_CLOEXEC);
+        send(s, WP_GO, sizeof WP_GO - 1, MSG_NOSIGNAL);
+        OK("the question", recv(s, back, sizeof back, 0) == 2);
+        memset(big, 'a' + k, sizeof big);
+        OK("sent", send(s, big, len[k], MSG_NOSIGNAL) == (ssize_t)len[k] && (k || send(s, "segunda", 7, MSG_NOSIGNAL) == 7));
+        for (ssize_t r; (r = read(out[0], back + got, sizeof back - got)) > 0;) got += (uint32_t)r;
+        memcpy(&l, back, 4);
+        if (k < 2) OK("one answer, whole", got == 4 + len[k] && l == len[k] && !memcmp(back + 4, big, len[k]));
+        else OK("one that is too long, not in part", got == 4 + 21 && !memcmp(back + 4, "{\"error\":\"no-lordos\"}", 21));
+        waitpid(p, &st, 0);
+        close(in[1]); close(out[0]); close(s);
+    }
+
     /* and the other way round: this program is of the account and stands where lord-server should be, but not in the session's own
      * control group. It even says "go". The connector must not hand it the question, which has a password in it */
     pid_t p = start(REAL);

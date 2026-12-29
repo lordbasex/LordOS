@@ -131,8 +131,23 @@ static void evil(unsigned no) {
     OK("and it isn't looked at here: the extension does (host.js)", is("no es JSON"));
     char sh[400], wr[400];
     snprintf(sh, sizeof sh, "%s/evil.shut", getenv("HOME")); snprintf(wr, sizeof wr, "%s/evil.wrote", getenv("HOME"));
-    word("fill-kept"); FILLM(); run(2);
-    OK("it can't keep it for later", !is("segunda") && !access(sh, F_OK) && access(wr, F_OK));
+    static const char *const err[] = { "pair", "off", "locked", "none" };
+    for (int i = 0; i < 4; i++) {
+        char w[20];
+        snprintf(w, sizeof w, "fill-e-%s", err[i]);
+        word(w); FILLM();
+        OK("a wrong reason is all it can say there", is(err[i]));
+        SAY("{\"v\":2,\"op\":\"hello\",\"key\":\"%s\"}", key);
+        OK("and it changes nothing: linked, on and open", !strcmp(A, "{\"state\":\"ready\"}"));
+    }
+    word("fill-kept");                      /* the browser's end stays open all along: what stops it is lord-server */
+#define HOLD(secs) do { got = 0; for (double t = now(), e = 0; now() - t < secs && (!e || now() - e < 0.5);) { if (!e && (!access(sh, F_OK) || !access(wr, F_OK))) e = now(); turn(); ssize_t r = recv(s, A, sizeof A - 1, MSG_DONTWAIT); if (r > 0) { got++; A[r] = 0; } } } while (0)
+#define ASKM() ask("{" KO ",\"op\":\"fill\",\"id\":\"%s\",\"user\":\"malo\",\"host\":\"www.example.com\",\"what\":\"login\"}", key, tm)
+    int got;
+    s = ASKM(); HOLD(15);
+    if (got || access(sh, F_OK)) printf("  %d %d %.200s\n", got, access(sh, F_OK), A);
+    OK("it can't keep it for later", !got && !access(sh, F_OK) && access(wr, F_OK));
+    close(s);
     unlink(sh);
     word("fill-late"); FILLM();
     OK("nor write once it was locked", !strcmp(A, "{\"error\":\"ask\"}"));
@@ -169,11 +184,42 @@ static void evil(unsigned no) {
     OK("its answer comes to nothing", is("\"error\"") && !clip[0]);
     run(6);
     OK("not later either", !clip[0] && vc_private_pending() == 0);
+    lift();
+    /* the same with the browser's connection in its hands. It is another vault now, that the person ticks */
+    word("lie");
+    int n2 = vplace_new("Trabajo", vlist_color_for(1), "briefcase");
+    OK("another", n2 > 0 && (unsigned)n2 != no && join_vault(1, (unsigned)n2));
+    for (double t = now(); now() - t < 10 && !vc_vault_open((unsigned)n2);) turn();
+    AT(0);
+    OK("ticked", fine(own("{\"op\":\"web-set\",\"id\":\"%s\",\"with\":[%d]}", b1, n2)));
+    s = PICK(); wait_sheet(); snprintf(tm, sizeof tm, "%s", tok(webpw_sheet(), "malo")); answer("pick", tm, "", 0); hear(s, 20);
+    word("fill-hold"); unlink(sh);
+    s = ASKM(); run(0.6);
+    OK("taken off the list with the connection", !vc_vault_remove((unsigned)n2, 1));
+    HOLD(4);
+    OK("the browser gets the refusal and nothing else", got == 1 && !strcmp(A, "{\"error\":\"ask\"}") && access(wr, F_OK));
+    close(s);
+}
+/* the number the next vault gets in another session, with only the first in the list */
+static int next_no(void) {
+    char c[64] = "";
+    FILE *p = popen("/proc/self/fd/9 new", "r");
+    if (p) { if (!fgets(c, sizeof c, p)) c[0] = 0; pclose(p); }
+    return atoi(c);
 }
 
 int main(int argc, char **argv) {
-    (void)argc; (void)vault_pid; (void)open_fds;
+    (void)vault_pid; (void)open_fds;
     setvbuf(stdout, NULL, _IOLBF, 0);
+    if (argc > 1) {
+        fsops_init(getenv("HOME"), "ana");
+        free(vc_vaults_json());
+        printf("%d\n", vplace_count() == 1 ? vplace_new("Nueva", vlist_color_for(1), "briefcase") : -2);
+        fflush(stdout);
+        _exit(0);
+    }
+    int me = open("/proc/self/exe", O_RDONLY);
+    if (me != 9) { dup2(me, 9); close(me); }
     int bad_one = strstr(argv[0], "evil") != NULL;
     const char *tmp = getenv("LORD_TEST_TMP");
     char home[300], c[1200], t1[40], t2[40], t3[40], id2[40], rev[40];
@@ -425,6 +471,10 @@ int main(int argc, char **argv) {
     OK("and isn't ticked", wait_sheet() && !sheet_is("ana.otra"));
     answer("cancel", "", "", 0); hear(s, 20);
     OK("out", !vc_vault_remove((unsigned)no2, 1));
+    OK("the third too", !vc_vault_remove((unsigned)no3, 1));
+    int no4 = next_no();
+    if (no4 <= no2) printf("  %d after %d\n", no4, no2);
+    OK("nor in the next session, when there was no list left", no4 > no2);
     lift();
 
     /* the first one's file moved by Passwords: the link stays, for it is of the vault and not of the place */
@@ -446,7 +496,6 @@ int main(int argc, char **argv) {
     if (rename(c2, c)) OK("back", 0);
     OK("back where it was, and linked still", open_vault() && (SAY("{\"v\":2,\"op\":\"hello\",\"key\":\"%s\"}", key), is("ready")));
     /* another file as the first vault (Open Another, only with no other in the list): another list of browsers */
-    OK("one again", !vc_vault_remove((unsigned)no3, 1));
     snprintf(c2, sizeof c2, "%s/Work/Trabajo.kdbx", home);
     own("{\"op\":\"lock\"}");
     to = vplace_candidate(c2, 1, &why, j, sizeof j);

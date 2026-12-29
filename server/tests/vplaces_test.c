@@ -162,7 +162,7 @@ static void test_remove(void) {
     ok(!vplace_remove(2, 1) && !there(VD "/others/2"), "or go, when the person says so");
     again();
     ok(vplace_count() == 1, "one again");
-    ok(add("Work/T.kdbx", B) == 2, "the folder of the first is still there");
+    ok(add("Work/T.kdbx", B) == 3, "neither number is given again, though there was no list");
 }
 
 /* what a version that knows nothing of this leaves: "place" says another file, with what was kept of it beside the principal's */

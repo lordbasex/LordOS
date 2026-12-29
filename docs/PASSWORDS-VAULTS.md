@@ -322,6 +322,7 @@ box of *Stop Using the Cloud…*, which waits for that call to be approved there
   v-<identity>/ …       today's folders of the principal, not touched
   vaults                new, only from the second vault on: name, colour, icon, and for the others the file, the disk and the identity
   others/<number>/      one folder for each of the others, with its own v-<identity>/ and its cloud copies
+  others/.last          the last number given: none is given twice, for a browser's permission is kept by number
 ```
 
 - `vaults` is a short text, read strictly, written whole and with one rename, with the one from before beside it. If neither

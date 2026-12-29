@@ -17,6 +17,20 @@ static void fill(const VMsg *m, const char *how) {
     static const char one[] = "{\"user\":\"malo\",\"password\":\"del-malo\"}", two[] = "{\"user\":\"malo\",\"password\":\"segunda\"}";
     int s = m->fds[0];
     struct timespec t = { 1, 500000000 };
+    if (!strcmp(how, "fill-hold")) {                         /* it says nothing, and writes when it was taken off the list */
+        char p[4096];
+        nanosleep(&t, NULL);
+        snprintf(p, sizeof p, "%s/evil.%s", getenv("HOME"), send(s, two, sizeof two - 1, MSG_NOSIGNAL) < 0 ? "shut" : "wrote");
+        close(open(p, O_CREAT | O_WRONLY | O_CLOEXEC, 0600));
+        return;
+    }
+    if (!strncmp(how, "fill-e-", 7)) {                       /* what lord-server never lets another vault say in its own answers */
+        char p[80];
+        int l = snprintf(p, sizeof p, "{\"error\":\"%s\"}", how + 7);
+        if (send(s, p, (size_t)l, MSG_NOSIGNAL) < 0) { /* */ }
+        vw_send(3, VW_REP, m->id, "{\"ok\":true}", 11, NULL, 0);
+        return;
+    }
     if (!strcmp(how, "fill-late") || !strcmp(how, "fill-kept")) {                  /* it locks first, or answers first, and writes afterwards */
         if (how[5] == 'l') vw_send(3, VW_EVT, 0, "{\"ev\":\"locked\",\"v\":\"main\"}", 28, NULL, 0); else vw_send(3, VW_REP, m->id, "{\"ok\":true}", 11, NULL, 0);
         nanosleep(&t, NULL);

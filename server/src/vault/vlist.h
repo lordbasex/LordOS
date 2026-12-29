@@ -27,7 +27,7 @@
 #define VLIST_TEXT (VLIST_MAX * (2 * PATH_MAX + 512) + 256)
 
 typedef struct {
-    unsigned no;                         /* 0: the principal; the others' never repeats while its folder is there */
+    unsigned no;                         /* 0: the principal; the others' never repeats (others/.last) */
     char name[VLIST_NAME], color[8], icon[16];
     int typed;                           /* the name was typed here when it was added: what the file says doesn't change it */
     long long used;                      /* when it was opened last, in seconds */
