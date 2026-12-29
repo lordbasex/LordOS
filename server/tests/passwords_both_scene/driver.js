@@ -26,7 +26,7 @@
   const click = (id, dx) => { const b = box(id), x = b[0] + (dx ?? b[2] / 2), y = b[1] + b[3] / 2; for (const e of ['move', 'down', 'up']) globalThis.__lordEvent(e, id, x, y, 0); };
   const press = async (s, first) => { for (let i = 0; i < 20 && !has(s); i++) await sleep(150); const a = ids(s), id = first ? a[0] : a[a.length - 1]; if (!id) { step(`something to press: ${s}`, false); return; } click(id); await sleep(400); };
   const key = async (code, name) => { globalThis.__lordKey(code, 1, name, '', name, 0); globalThis.__lordKey(code, 0, name, '', '', 0); await sleep(250); };
-  const fill = async (placeholder, n) => { for (let i = 0; i < 20 && !has(placeholder); i++) await sleep(150); const id = ids(placeholder)[0]; if (!id) { step(`a field to type in: ${placeholder}`, false); return; } click(id, 20); await sleep(200); step(`typed in ${placeholder}`, S.type(n)); await sleep(150); };
+  const fill = async (placeholder, n) => { for (let i = 0; i < 20 && !has(placeholder); i++) await sleep(150); const id = ids(placeholder)[0]; if (!id) { step(`a field to type in: ${placeholder}`, false); return; } let ok = false; for (let i = 0; i < 20 && !ok; i++) { const f = ids(placeholder)[0]; if (f) { click(f, 20); await sleep(200); ok = S.type(n); } else await sleep(150); } step(`typed in ${placeholder}`, ok); await sleep(150); };
   const shot = async (n, name) => {
     await sleep(700);
     let ok = false;
