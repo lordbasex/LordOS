@@ -264,6 +264,68 @@ back from before the first one. So `mails`, in the encrypted part, is a list, wi
 the lists, and no key is ever replaced by another. A `mail-<id>.lvault` in LordOS's folder that this vault has no key for, and that no other
 vault here is known to have made, isn't touched: Passwords says that it is there and that the version of the vault that opens it may be among the kept ones.
 
+### 4.4 A password and a security key, both
+
+*In development (0.8.10.6). Approved by the maintainer on 2026-12-28 (AGENTS.md, "The same for Passwords and Backups", U2).*
+
+A vault can ask for its password **and** one of its security keys. KDBX has one key and no program but LordOS knows this way, so the file's own
+password becomes the **recovery key**, and what LordOS opens is a block of version 2. The code: `kways.c` (the block) and `both.c` (one way of it, shared
+with the safes). `tests/kways_vectors.py` makes a block from these rules alone, with no code of LordOS, and `kways-test` opens it.
+
+```
+u8 version = 2 | id[16] | wrap of the file's key by the ring key: nonce[24], 32 bytes, mac[16]         bound to "LordOS file key1" || id
+u64 change | the password's Argon2id: u32 KiB, u8 passes, u8 lanes, salt[32]                           numbers with the highest byte first
+u8 count (1 to 16), then for each key:
+   u16 length | token | wrap of the ring key: nonce[24], 32 bytes, mac[16]                             bound to "LordOS ring key2" || id || KiB .. salt || token
+token = u8 1 | u8 PIN used | u64 change | pk[32] | E[32] | check[32] | salt[32] | credential id (1 to 255 bytes)
+
+hs      what the key answers (hmac-secret, 32 bytes) to the token's credential and salt, for Passwords' own relying party
+sk      BLAKE2b-256(key hs, "LordOS safe both 1 x25519\0");  pk is its public half
+e, E    an X25519 pair made each time the way is locked. e is forgotten at once
+K       BLAKE2b-256(key S, "LordOS safe both 1\0" || E || pk), S = X25519(e, pk) = X25519(sk, E). An S of zeros is refused
+P       Argon2id version 0x13 (password as UTF-8, salt, KiB, passes, lanes), 32 bytes. One for the whole block
+s       BLAKE2b-256("LordOS way both 1\0" || base64(K) || P)
+wrap    of the ring key: with BLAKE2b-256(key s, "LordOS way both\0" || the token's salt)
+v       BLAKE2b-512(key the ring key, "LordOS vault both 1 check\0")
+c       BLAKE2b-256(key v, "LordOS safe both 1 check\0")
+check   BLAKE2b-256(key c, "kdbx" || id in hexadecimal || u8 0 || the password's salt || the token without its check)
+```
+
+Every wrap is XChaCha20-Poly1305 with a random nonce. `\0` is a byte of zero.
+
+**Rules of the block.** All its ways are of this kind and of one `change`. No two have the same credential or the same `pk`. The cost is at least
+8 KiB for each lane, and at most 1 GiB, 16 passes and 8 lanes. Anything else isn't a block, and neither is one with something after its end.
+
+**What is made again, and when:**
+
+| | Ring key | File's key (a new recovery key) | Password's salt |
+|---|---|---|---|
+| The mode begins or ends, or the password changes | yes | yes | yes |
+| A key is taken off, or replaced in place | yes | yes | no |
+| A new recovery key | yes | yes | no |
+| A key is added | no | no | no |
+
+A key that isn't at hand is kept through its `pk`, and only after its `check` is good with the ring key the vault was opened with. One whose check is
+bad is told to the person, and never locked again.
+
+**What it has to resist.** Somebody who has:
+
+| | Must not get | Why |
+|---|---|---|
+| **A.** the file, and guesses passwords | whether one is right | `K` is 256 bits that only the key or `e` give. Nothing else in the file may depend on the password: no other way, no copy of the block of before, no check value of `P`. In this mode the file's own key has nothing to do with the password |
+| **B.** the file and the password | the vault | the same |
+| **C.** the file and a key (with no PIN, or its PIN known) | the vault, except by guessing the password at one Argon2id for each guess | nothing can make it dearer than that |
+| **D.** an earlier copy, a key that was taken off, and the password | anything saved later | each taking off makes a new ring key and a new file's key. The earlier copy still opens |
+| **E.** a copy from before this mode, with what opened it then | anything saved later | the same. That copy opens as it did, and the sheet says so. The older copies kept on this computer are removed, as in 4.3 |
+| **F.** a way to change the file, to put a public half of theirs in it | that the next change of password locks a way for them | its `check` needs the ring key. And to open the file KDBX's own HMAC has to be right, which covers the block |
+| **G.** the same, with a token, a salt or a cost of another moment or another vault | that it opens, or that it is locked again | the check covers the id, the salt and the token; the wrap covers those and the cost. A whole earlier file, untouched, can't be told by the block: `vkdbx.c` tells it by its version |
+| **H.** a file of theirs that the person opens | the password or the key's answer; more than 1 GiB of memory; a crash | nothing made from them leaves the process; the bounds are looked at before anything slow; the reader is tried with garbage |
+| **I.** an open vault left alone | to add a key of theirs, or take the others off | 4.3, step 1: a proof of who is there. A key added in this session isn't one |
+| **J.** a large quantum computer | more than in C | X25519 falls, and the password with its Argon2id is what is left. A way of a password alone or a key alone doesn't rest on X25519 |
+
+**The order when opening.** The key first: its answer says at once whether it is one of this vault's, and nothing about the password. Then Argon2id. So
+that a password is wrong is only ever told to somebody who has the key.
+
 ## 5. The session keyring stays
 
 `login.lvault` is not part of this. It opens with the login password without anyone asking, holds other apps' tokens

@@ -73,14 +73,14 @@ build/kdbxmap-fuzz: tests/kdbxmap_fuzz.c tests/covfuzz.h tests/import_smem_shim.
 	./$@ 5 || { rm -f $@; exit 1; }
 test: build/kdbxmap-fuzz
 # the security key's and the recovery key's ways into a .kdbx (src/vault/kways.c)
-build/kways-test: tests/kways_test.c tests/import_smem_shim.c src/vault/kways.c src/vault/kways.h src/vault/kdbxw.c $(KDBXW_DEP) $(KDBXW_HDR)
+build/kways-test: tests/kways_test.c tests/kways_vectors.h tests/import_smem_shim.c src/vault/kways.c src/vault/both.c src/vault/both.h src/vault/kways.h src/vault/kdbxw.c $(KDBXW_DEP) $(KDBXW_HDR)
 	@mkdir -p build
-	$(KDBXW_CC) $(KDBXW_SAN) -o $@ tests/kways_test.c tests/import_smem_shim.c src/vault/kways.c src/vault/kdbxw.c $(KDBXW_DEP) -lm
+	$(KDBXW_CC) $(KDBXW_SAN) -o $@ tests/kways_test.c tests/import_smem_shim.c src/vault/kways.c src/vault/both.c src/vault/kdbxw.c $(KDBXW_DEP) -lm
 	./$@ || { rm -f $@; exit 1; }
 test: build/kways-test
 # changing how a .kdbx vault opens, with a failure at every step (src/vault/vkdbx.c change_keys, with vplace.c)
 VKT_SRC := tests/vkdbx_test.c tests/import_smem_shim.c src/vault/vault.c src/vault/keyring.c src/vault/mailkeys.c src/vault/safevault.c src/vault/luks2.c src/vault/vimport.c src/vault/csvp.c src/vault/kdbx.c src/vault/twofish.c \
-  src/vault/xmlmini.c src/vault/vmove.c src/vault/kdbxmap.c src/vault/kdbxw.c src/vault/kways.c src/vault/qr.c src/vault/secretsvc.c src/vault/dbus.c src/vault/vcrypto.c \
+  src/vault/xmlmini.c src/vault/vmove.c src/vault/kdbxmap.c src/vault/kdbxw.c src/vault/kways.c src/vault/both.c src/vault/qr.c src/vault/secretsvc.c src/vault/dbus.c src/vault/vcrypto.c \
   src/vault/vjson.c src/vault/vfile.c src/vault/vmodel.c src/vault/vgen.c src/vault/totp.c src/vault/vwire.c src/vault/vplace.c src/vault/vlist.c src/fsops.c src/sec/json.c \
   src/sec/sandbox.c src/sec/cgroup.c src/pkg/crypto.c
 build/vkdbx-test: $(VKT_SRC) src/vault/vkdbx.c build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o $(wildcard src/vault/*.h) src/fsops.h
