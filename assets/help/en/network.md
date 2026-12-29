@@ -6,7 +6,7 @@ keywords: network, wifi, internet, ethernet, wired, dhcp, ip, dns, share, sharin
 ---
 # Network and Wi-Fi
 
-The network is managed in [Settings → Network](settings:network). At the top there is a row per
+The network is managed in [Settings → Network](settings:network). Its menu has a row per
 connection (wired, Wi-Fi and VPN); Control Center shows the main one.
 
 - **Wired:** connects automatically with DHCP. You can also set a **static IP** (address, gateway
@@ -25,6 +25,6 @@ does. Network passwords are stored by the system and only root can read them. Fo
 
 ## Share folders
 
-[Settings → Sharing](settings:sharing) → **Folder sharing** lets other computers of your network open the folders you choose.
+[Settings → Sharing](settings:sharing/folders) → **Folder sharing** lets other computers of your network open the folders you choose.
 It is off until an administrator turns it on. Each person needs a **sharing password**, which isn't the one for signing in, and
 the page shows the address to open from the other computer. On a network where you didn't turn it on, sharing pauses by itself.

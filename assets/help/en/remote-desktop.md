@@ -9,7 +9,7 @@ keywords: remote, remote access, browser, screen sharing, lan
 From another computer on your network you can use LordOS in a web browser, without installing
 anything.
 
-1. Turn it on in [Settings → Sharing](settings:sharing) → “Allow access from the network”. It
+1. Turn it on in [Settings → Sharing](settings:sharing/access) → “Allow access from the network”. It
    ships **off**.
 2. On the other computer open the address shown in Settings (`https://<IP>:5673`).
 3. The browser warns that the certificate is self-signed: compare the **fingerprint** with the one

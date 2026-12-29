@@ -56,6 +56,10 @@
 # source_shots_scene (the microphone and the camera in the settings of Voice Recorder, Camera, Screenshots, LordOS Studio and
 # Personal Voice, whole and narrow, with one unplugged, denied and none, over a made-up sound server and camera; nothing real is
 # opened; SCENE_SIZE=1280x1040, SOURCE_STILLS=a folder with pictures for the camera, optional; es and ar too).
+# settings_menus_scene (docs/SETTINGS-MENUS.md: Settings' menus: every row of AI, Privacy, Cloud, Network and Sharing by a
+# click in a wide, a small and a narrow window, with every text in its room; the links to each row, the keyboard, what an AI
+# agent reaches and reads, over a made-up network, cloud and sharing; SCENE_SIZE=1400x1000, SCENE_ONLY=the parts; es, de, el,
+# fil and ar too).
 # settings_hands_scene (2026-12-04: Settings → AI → Hands, its column and every page over a made-up status: each control,
 # the links, the page remembered, a search, the chips, and that an agent reads none of it; SCENE_SIZE=1440x900, every
 # style, dark and light, ar too).

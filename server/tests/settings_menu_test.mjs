@@ -142,10 +142,10 @@ const { refusalRow } = await import('../../apps/screenshots/toolbarmodel.js');
 eq('Screenshots: the row of what refused', ['media.denied.screen', 'media.denied.microphone', 'media.denied.camera', 'fw.restricted.microphone', 'x'].map(refusalRow), ['screen', 'microphone', 'camera', 'network', 'screen']);
 ok('… and each is there', ['screen', 'microphone', 'camera', 'network'].every((r) => linkPlace('privacy', r) === r));
 eq('the sources of the camera and the microphone', [...read('sdk/sourcepicker.jsx').matchAll(/<Denied [^>]*?row="([a-z]+)"/g)].map((m) => linkPlace('privacy', m[1])), ['microphone', 'camera']);
-// Help's links and Search's results open a section, never a page: each one is a section
+// Help's links open a section, or a row of its menu ("sharing/folders", sdk/help.js): each one is there
 for (const l of fs.readdirSync(path.join(root, 'assets/help'))) {
   const d = path.join(root, 'assets/help', l);
-  if (fs.statSync(d).isDirectory()) for (const f of fs.readdirSync(d)) for (const m of fs.readFileSync(path.join(d, f), 'utf8').matchAll(/\(settings:([^)]*)\)/g)) ok(`help ${l}/${f}: settings:${m[1]}`, sections.includes(m[1]));
+  if (fs.statSync(d).isDirectory()) for (const f of fs.readdirSync(d)) for (const m of fs.readFileSync(path.join(d, f), 'utf8').matchAll(/\(settings:([^)]*)\)/g)) { const [sec, page] = m[1].split('/'); ok(`help ${l}/${f}: settings:${m[1]}`, sections.includes(sec) && (page === undefined || linkPlace(sec, page) === page)); }
 }
 
 // ---- every language: the names, and the row a search opens ----

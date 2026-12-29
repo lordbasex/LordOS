@@ -6,7 +6,7 @@ keywords: vpn, wireguard, openvpn, ipsec, ikev2, pptp, openconnect, anyconnect, 
 ---
 # VPN
 
-En [Ajustes → Red](settings:network), la fila **VPN**:
+En [Ajustes → Red](settings:network/vpn), la fila **VPN**:
 
 - **Importar** una configuración: **WireGuard** (`.conf`), **OpenVPN** (`.ovpn`, con sus
   certificados al lado), **IPsec/IKEv2**, **PPTP**, y opcionalmente **OpenConnect** (AnyConnect)

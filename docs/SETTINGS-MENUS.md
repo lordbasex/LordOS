@@ -259,7 +259,9 @@ component (`FolderSharingSection`, `view`), so going from one to the other loses
   and those of `menumodel.js`; for each row it also keeps the words of its page (`ROW_KEYS`). A result opens the row whose
   name or page has what was typed: "camera" opens Privacy > Camera, "audit" opens Hands' trail.
 - **Links.** `wm.open('settings', { args: { section, page } })`, with a row's id as `page`. `settings_menu_test.mjs` reads
-  the whole source: a link to a section with a menu that names no row, or one that isn't there, fails.
+  the whole source and Help's articles (`settings:sharing/folders`): a link to a row that isn't there fails, and so does a
+  new link to a section with a menu that names none. The Control Center's of Flow and Cube names none on purpose: those
+  themes have their own repository, and Network opens on the connection that works.
 - **Privacy is a security page.** The rows changed place, not what they save: the calls to `perms`, `share` and the
   firewall are the same.
 - **Narrower pages.** A row with a long text and three wide buttons doesn't shrink well: "Mode" in App network access left
