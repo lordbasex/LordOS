@@ -63,7 +63,7 @@ Mail's private keys stay in a small vault of LordOS's own, so they aren't in the
 
 ## In your browser (in development)
 
-An extension of LordOS's own fills, saves and updates your logins in Chromium and Firefox. It isn't released, and nothing is installed in your browsers yet. The idea is that the browser never has your vault:
+An extension of LordOS's own fills, saves and updates your logins in Chromium, Google Chrome and Firefox. It isn't released, and nothing is installed in your browsers yet. The idea is that the browser never has your vault:
 
 - you link each browser once, with six digits LordOS shows;
 - the first time for each account on each site, and again after the vault locks, LordOS asks you in its own window, which no page can cover;

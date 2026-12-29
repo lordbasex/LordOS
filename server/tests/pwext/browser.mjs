@@ -60,6 +60,8 @@ const setState = (s) => fs.writeFileSync(STATE, JSON.stringify({ logins: structu
 // (read again if the stand-in is writing it right now)
 const getState = () => { for (let i = 0; ; i++) try { return JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch (e) { if (i > 200) throw e; } };
 const person = (p) => fs.writeFileSync(STATE, JSON.stringify({ ...getState(), person: p }));
+// a press may start questions to LordOS (a process each): go on when they are over
+const settle = async () => { for (let k = -1; k !== (getState().log || []).length;) { k = (getState().log || []).length; await sleep(600); } };
 const fills = () => (getState().log || []).filter((x) => x === 'fill').length;
 setState({});
 const extId = [...createHash('sha256').update(EXT).digest('hex').slice(0, 32)].map((c) => 'abcdefghijklmnop'[parseInt(c, 16)]).join('');
@@ -186,14 +188,18 @@ async function firefox() {
     // Xvfb the keyboard stays with the page's window, so it is pressed with the pointer.)
     async accept(f) {
       if (!process.env.DISPLAY) return;
-      await sleep(1500);
-      const shot = f || path.join(TMP, 'popup.png');
-      execFileSync('import', ['-window', 'root', shot]);
-      const blue = dark ? '#0a84ff' : '#0a6fdb';
-      const box = execFileSync('convert', [shot, '-crop', '362x500+734+180', '+repage', '-fuzz', '3%', '-fill', 'black', '+opaque', blue, '-fill', 'white', '-opaque', blue, '-trim', '-format', '%w %h %O', 'info:']).toString();
-      const [w, h, x, y] = (box.match(/\d+/g) || []).map(Number);
-      if (!(w > 60 && h > 20 && h < 60)) return;                       // no question on the screen
-      execFileSync('xdotool', ['mousemove', String(734 + x + w - 24), String(180 + y + h / 2), 'click', '1']); await sleep(1300);
+      const shot = f || path.join(TMP, 'popup.png'), blue = dark ? '#0a84ff' : '#0a6fdb';
+      for (let k = 0; k < 8; k++) {                                    // (it may still be asking LordOS)
+        await sleep(900);
+        execFileSync('import', ['-window', 'root', shot]);
+        const box = execFileSync('convert', [shot, '-crop', '780x700+500+0', '+repage', '-fuzz', '3%', '-fill', 'black', '+opaque', blue, '-fill', 'white', '-opaque', blue, '-trim', '-format', '%w %h %O', 'info:'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+        const [w, h, x, y] = (box.match(/\d+/g) || []).map(Number);
+        if (!(w > 30 && h > 20 && h < 60)) continue;                   // no question on the screen
+        await sleep(700);                                              // it doesn't answer in its first half second
+        execFileSync('xdotool', ['mousemove', String(500 + x + w - 20), String(y + h / 2), 'click', '1']); await sleep(1300);
+        await settle();
+        break;
+      }
       execFileSync('xdotool', ['key', 'Escape']); await sleep(300);
     },
     async dismiss() { if (process.env.DISPLAY) { execFileSync('xdotool', ['key', 'Escape']); await sleep(300); } },
@@ -202,7 +208,7 @@ async function firefox() {
     async popup(f, then) {
       if (!process.env.DISPLAY) return null;
       const x = (...a) => execFileSync('xdotool', a);
-      x('key', 'alt+shift+l'); await sleep(2200);
+      x('key', 'alt+shift+l'); await sleep(2200); await settle(); await sleep(700);
       if (f) execFileSync('import', ['-window', 'root', f]);
       if (then) {
         // the first login of the list, by its place in the window
@@ -220,8 +226,6 @@ async function firefox() {
 let b;
 async function run() {
   b = which === 'firefox' ? await firefox() : await chromium();
-  // a press may start questions to LordOS (a process each): go on when they are over
-  const settle = async () => { for (let k = -1; k !== (getState().log || []).length;) { k = (getState().log || []).length; await sleep(600); } };
   for (const what of ['key', 'click']) { const plain = b[what].bind(b); b[what] = async (...a) => { await plain(...a); if (what === 'click' || a[0] === 'Enter') await settle(); }; }
   const pic = async (name) => { if (out) { await sleep(150); await b.shot(path.join(out, `${name}-${b.name}${dark ? '-oscuro' : ''}.png`)); } };
   const val = (id) => b.ev(`document.getElementById('${id}')?.value ?? ''`);    // (Enter with nothing to pick sends the form)

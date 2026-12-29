@@ -18,10 +18,10 @@ const shellCatalog = lord.locale.catalog;
 lord.locale.catalog = (lang, ns) => (lang === 'en' && ns === 'passwords' ? JSON.stringify(en) : shellCatalog(lang, ns));
 const T = (k, v = {}) => Object.entries(v).reduce((s, [a, b]) => s.replaceAll(`{${a}}`, b), en[`web.${k}`] ?? en[k]);
 
-let q = null;
+let q = null, come = null;
 const said = [];
 lord.webpw = { sheet: () => q, answer: (n, what, more) => { said.push([n, what, more.id, more.rev, more.always]); q = null; globalThis.__lordWebpw({ ev: 'sheet' }); return true; } };
-lord.vault = { available: () => true, pending: () => 0, request: () => 0, poll: () => null };
+lord.vault = { available: () => true, pending: () => 0, request: () => 0, poll: () => { const s = come; come = null; return s; } };
 
 const live = (id) => { for (let i = id; i; i = parents.get(i)) if (removed.has(i)) return false; return true; };
 const nodes = (s) => [...texts].filter(([id, x]) => x === s && live(id)).map(([id]) => id);
@@ -106,6 +106,16 @@ globalThis.__lordKey(0, 1, 'Enter', '\n', 'enter', 0); globalThis.__lordKey(0, 0
 check('Enter says nothing', said.length === 0, JSON.stringify(said));
 globalThis.__lordKey(0, 1, 'Escape', '', 'escape', 0); await flush();
 check('Escape is a no', JSON.stringify(said.map((x) => x.slice(0, 2))) === '[[13,"cancel"]]', JSON.stringify(said));
+// a browser that isn't linked asks with the vault locked: LordOS's code comes up at once when it opens, before the vault's own word
+q = null;
+globalThis.__lordWebpw({ ev: 'open', browser: 'Google Chrome' });
+await flush();
+check('open: which browser asks', has(T('open.titlePlain', { browser: 'Google Chrome' })), JSON.stringify(screen()));
+await show({ n: 14, kind: 'pair', browser: 'Google Chrome', code: '135790', seconds: 120 });
+come = '[{"id":0,"kind":"evt","data":{"ev":"unlocked","v":"main"}}]';
+await new Promise((r) => setTimeout(r, 1300)); await flush();
+await press(T('cancel'));
+check('open: over, though the code took its place', screen().length === 0, JSON.stringify(screen()));
 await show(null);
 check('gone with its question', screen().length === 0);
 process.exit(0);

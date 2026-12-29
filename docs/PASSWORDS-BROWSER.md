@@ -1,7 +1,7 @@
 # Passwords in the browser
 
-Design, 2026-12-23; the connector (stage 1) was approved by the maintainer on 2026-12-28 and is **built and tried with Chromium and
-Firefox ESR on a test VM. Not released, and nothing is installed in any browser.** Approved: the small program, its socket, `lord-vault`'s
+Design, 2026-12-23; the connector (stage 1) was approved by the maintainer on 2026-12-28 and is **built and tried with Chromium,
+Google Chrome and Firefox ESR on a test VM. Not released, and nothing is installed in any browser.** Approved: the small program, its socket, `lord-vault`'s
 verbs, LordOS's questions and the page in Passwords (A1, A2, A3, A5), with three rules: each browser is allowed once by the person;
 the first time on each site LordOS asks, and again after the vault locks; the browser gets the login of that site and never the vault.
 The same day, two more requests: **copy** that login's password (LordOS's own secret clipboard; the browser never has it) and
@@ -54,7 +54,8 @@ Not read: 1Password's security white paper (its page didn't come up as text) and
 **What we take.** The six digits (Apple). A closed list of browsers whose file is root's (1Password on Linux). One lock for both.
 Consent outside the program that asks (Apple). A plain way out to the security key (all).
 
-**What is better here.** The extension never has a key or the list, so stealing its storage gives one site at a time and only with LordOS asking (without asking, only a login already allowed since the vault was opened). The question is drawn by the desktop, over every window: a page can't cover it and an AI agent can't
+**What is better here.** The extension never has the vault's key or the list, so stealing its storage gives one site at a time, with LordOS
+asking (without asking, only a login already allowed since the vault was opened). The question is drawn by the desktop, over every window: a page can't cover it and an AI agent can't
 answer it. **What we can't match.** Linux has no code signatures for programs, so "it is really Chromium" means "that is
 root's file". The vault isn't in the browser: without LordOS there is no login. And 1Password says of itself what is true here
 too: it is "unable to detect if a browser is being controlled by malware" [doc 1].
@@ -306,8 +307,8 @@ address is always the browser's word (`sender.origin`), never text from the page
   a permission without a warning ([list](https://developer.chrome.com/docs/extensions/reference/permissions-list)) [doc].
   That is why the extension asks for version 153. LordOS's side uses Debian's `publicsuffix` package, not the browser's word.
   **Without that package** (it isn't a dependency yet, A10) LordOS can't tell `accounts.example.com` from a stranger's `eve.github.io`, so
-  it doesn't guess: a login is offered at its exact host only, the page in Passwords says so, and the rest goes through "Another
-  account…", where the person looks for it in Passwords.
+  it doesn't guess: a login is offered at its exact host only, and the page in Passwords says so. One kept for another address isn't shown:
+  the person opens Passwords and copies it, or adds that address to it.
 - **Look-alikes** need no list of their own: a site that isn't the saved one gets nothing, and the menu shows its real name
   (`xn--…` as such). An empty menu where there should be a login is the warning.
 - **http.** Nothing is filled there in this stage ([above](#what-it-may-ask)).
@@ -668,7 +669,7 @@ computer. We declare `authenticationInfo` and `browsingActivity` rather than arg
 | A10 | **Our extension in the package**, in the list of `tools/code-manifest.mjs`, and Debian's `publicsuffix` as a dependency | To install it without a store, checked like the rest of our code |
 | A11 | **The extension's key**, kept with the release keys | Its id depends on it; whoever has it can publish as us |
 | A12 | **Accounts and publishing** in each store, by the maintainer | Cost, identity and terms are his |
-| A13 | **The `privacy` permission in the extension** (Chromium and Firefox). *Reason:* after a fill, Chromium offers to save that login in its own manager too, so there are two offers and a second copy of the password outside the vault. *Scope:* optional, asked by the browser itself only when the person presses a button "Turn off the browser's own"; one setting, `privacy.services.passwordSavingEnabled`, set to false, and given back when they press it again or remove the extension. No other setting of that permission is touched and a test would say so. *What it costs:* the browser words it "Change your privacy-related settings", and it could reach other settings of that family | Not added. Until then the page in Passwords can only say how to turn it off by hand |
+| A13 | **The `privacy` permission in the extension** (Chromium and Firefox). *Reason:* after a fill or a sign-in, Chromium and Chrome offer to save that login in their own manager too: a second copy of the password outside the vault, which in a Chrome signed in to a Google account goes to that account [unverified here]. In Chrome their offer opens on top of ours and hides it [VM]. *Scope:* optional, asked by the browser itself only when the person presses a button "Turn off the browser's own"; one setting, `privacy.services.passwordSavingEnabled`, set to false, and given back when they press it again or remove the extension. No other setting of that permission is touched and a test would say so. *What it costs:* the browser words it "Change your privacy-related settings", and it could reach other settings of that family | Not added. Until then the page in Passwords can only say how to turn it off by hand |
 | A14 | `xdg-native-messaging-proxy` for Flatpak browsers | When Firefox turns it on |
 | ✓ | **`copy` and `lock`** in the closed list | Approved 2026-12-28, after the mock-ups |
 
@@ -700,8 +701,9 @@ computer. We declare `authenticationInfo` and `browsingActivity` rather than arg
 | `apps/passwords/Browsers.jsx` | "Browsers and sites" in Passwords |
 
 The linked browsers are in one sealed file beside the vault, not in it: a copy of a `.kdbx` taken elsewhere says nothing about them.
-Chromium is refused in the normal build, because our extension has no fixed id until its key exists (A11). The tests on the VM used a
-build of their own with the id of the folder there.
+Three browsers may ask, each as itself and linked apart: Debian's Chromium, Debian's Firefox ESR and Google's own package of Chrome
+(`/opt/google/chrome/chrome`), recognised the same way. **Chromium and Chrome are refused in the normal build,** because our extension
+has no fixed id for them until its key exists (A11). The tests on the VM used a build of their own with the id of the folder there.
 
 **The extension,** `assets/browser/passwords/`: Manifest V3, one manifest for both browsers, no library, no build step, about 1,600
 lines of JavaScript.
@@ -749,7 +751,7 @@ python3 ../tools/vm/e2e/passwords-browser/hostile.py
 1. **http pages of this home's network** (a router, a printer). Today nothing is filled there. Proposed for later: with a warning of its
    own, asked every time.
 2. **Debian's `publicsuffix` as a dependency (A10).** Without it an account is offered only at its exact address.
-3. **Chromium's id (A11):** the extension's own key, kept with the release keys. Until then only Firefox ESR can be linked.
+3. **The id for Chromium and Chrome (A11):** the extension's own key, kept with the release keys. Until then only Firefox ESR can be linked.
 4. **Installing it (A6, A8, A9) and publishing it (A12).** Nothing is installed anywhere.
 5. **The `privacy` permission (A13),** so that the browser's own manager doesn't offer to save the same login.
 6. **The limits:** three refusals, ten questions in ten minutes, two minutes for the digits. They are numbers of ours, not measured

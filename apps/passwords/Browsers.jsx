@@ -2,10 +2,10 @@
 // allowed, the sites each may fill now (until the vault locks), what was given since it was opened, and the sites where
 // nothing is offered to be saved. Everything can be taken back here. The list is lord-vault's (web-list); looking at it
 // doesn't put off the vault's auto-lock.
-import { View, Text, useTheme, useStore, Button, ScrollView, EmptyState, Toggle, ConfirmDialog, formatDate, formatTime, t } from '@lordos/sdk';
+import { View, Text, useTheme, useStore, Button, ScrollView, EmptyState, Toggle, ConfirmDialog, LetterIcon, formatDate, formatTime, t } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { app, req, toast, errorText } from './api.js';
-import { Group, Hint, Warning } from './ui.jsx';
+import { Group, Hint } from './ui.jsx';
 import { Glyph } from './glyphs.jsx';
 
 const DONE = { fill: 'passwords.web.done.fill', code: 'passwords.web.done.code', copy: 'passwords.web.done.copy', save: 'passwords.web.done.save' };
@@ -43,7 +43,7 @@ function Browser({ b, act, onRemove }) {
   return (
     <Group>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
-        <View style={{ width: 36, height: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: b.off ? th.textDim : th.accent }}><Glyph kind="globe" size={19} color="#fff" /></View>
+        <View style={{ opacity: b.off ? 0.45 : 1 }}><LetterIcon size={36} name={b.name} /></View>
         <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
           <Text style={{ fontSize: 14, fontWeight: 600, color: th.text, textAlign: 'start' }}>{b.name}</Text>
           <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('passwords.web.since', { date: day(b.created) })}</Text>
@@ -73,13 +73,14 @@ export function BrowsersView() {
   const act = (op, args) => req(op, args).then(load).catch((e) => toast(errorText(e.code)));
   if (!d) return <View style={{ flex: 1 }} />;
   return (
-    <ScrollView style={{ flex: 1 }}>
+    <View style={{ flex: 1 }}>
+      <ScrollView style={{ flex: 1 }}>
       <View style={{ width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 20, paddingBottom: 24, gap: 12 }}>
         <View style={{ gap: 3 }}>
           <Text style={{ fontSize: 17, fontWeight: 600, color: th.text, textAlign: 'start' }}>{t('passwords.side.browsers')}</Text>
           <Hint>{t('passwords.web.about')}</Hint>
         </View>
-        {d.browsers.length && !d.suffixes ? <Warning tone="orange">{t('passwords.web.noList')}</Warning> : null}
+        {d.browsers.length && !d.suffixes ? <Hint>{t('passwords.web.noList')}</Hint> : null}
         {d.browsers.length ? d.browsers.map((b) => <Browser key={b.id} b={b} act={act} onRemove={setGone} />)
           : <EmptyState icon={<Glyph kind="globe" size={30} color={th.textDim} />} title={t('passwords.web.none')} hint={t('passwords.web.noneHint')} />}
         {d.never.length ? <><Heading>{t('passwords.web.never')}</Heading>
@@ -88,8 +89,9 @@ export function BrowsersView() {
           <Group>{d.done.map((x, i) => <Line key={i} title={x.user || x.title} sub={t(DONE[x.what] || DONE.fill, { browser: x.browser || '?', site: shown(x.origin) })}
             end={<Text style={{ fontSize: 12, color: th.textDim }}>{hour(x.at)}</Text>} />)}</Group></> : null}
       </View>
+      </ScrollView>
       {gone ? <ConfirmDialog destructive title={t('passwords.web.removeAsk', { browser: gone.name })} detail={t('passwords.web.removeBody')} okLabel={t('passwords.web.remove')} cancelLabel={t('passwords.cancel')}
         onOk={() => { act('web-remove', { id: gone.id }); setGone(null); }} onCancel={() => setGone(null)} /> : null}
-    </ScrollView>
+    </View>
   );
 }

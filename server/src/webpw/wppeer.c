@@ -15,11 +15,12 @@
 /* The browsers that may ask: only the ones it was tried with (docs/PASSWORDS-BROWSER.md "Tests of the connector"). */
 static const struct { const char *exe, *name; char family; } browsers[] = {
     { "/usr/lib/chromium/chromium", "Chromium", 'c' },
+    { "/opt/google/chrome/chrome", "Google Chrome", 'c' },       /* Google's own package, as the Store installs it */
     { "/usr/lib/firefox-esr/firefox-esr", "Firefox", 'f' },
 };
 
-/* The extension's identity. Firefox's is in its manifest. Chromium's comes from a key the maintainer hasn't made yet (A11):
- * until there is one, every Chromium is refused. A test build gives its own */
+/* The extension's identity. Firefox's is in its manifest. Chromium's and Chrome's comes from a key the maintainer hasn't made yet
+ * (A11): until there is one, both are refused. A test build gives its own */
 #define FIREFOX_ID "passwords@lordos.org"
 #ifndef WEBPW_CHROMIUM_ID
 #define WEBPW_CHROMIUM_ID ""

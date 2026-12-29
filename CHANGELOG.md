@@ -33,8 +33,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ### In development
 
 - **Passwords in the browsers: the connector** (docs/PASSWORDS-BROWSER.md, stage 1; approved by the maintainer on 2026-12-28).
-  **Nothing is installed in any browser yet,** and Chromium is refused until our extension has an id of its own: this is LordOS's side, and the extension
-  in `assets/browser/passwords/`, tried with Chromium and Firefox ESR on a test VM.
+  **Nothing is installed in any browser yet,** and Chromium and Chrome are refused until our extension has an id of its own: this is
+  LordOS's side, and the extension in `assets/browser/passwords/`, tried with Chromium, Google Chrome and Firefox ESR on a test VM.
   - **Each browser is linked once,** with six digits that LordOS shows and the person writes in the extension's page. Until then it gets nothing, and it is
     never told whether an account exists.
   - **LordOS asks the first time for each account on each site,** and again after the vault locks, in a window of its own that no page can

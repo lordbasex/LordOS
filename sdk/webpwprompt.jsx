@@ -214,20 +214,21 @@ function Save({ q }) {
       cur ? h(Btn, { primary: true, final: true, label: t('passwords.web.save.update'), onClick: () => answer(q, 'save', { id: cur.id, rev: cur.rev }) }) : null));
 }
 
+// opened: the window it was asked from comes back, unless the person went on to another. (vault: of several, the principal is 0)
+const watchOpening = (o) => {
+  const off = onVaultEvent((e, vault) => {
+    if (e.ev !== 'unlocked' || e.v !== 'main' || vault) return;
+    const now = windows.get().find((w) => w.id === wm.focused());
+    closeOpening();
+    if (o.from != null && (isolatedAppOf(now) || appOfWindow(now)) === 'passwords' && windows.get().some((w) => w.id === o.from)) wm.focus(o.from);
+  });
+  vaultRequest('status').then((s) => { if (s?.main?.unlocked && opening.get() === o) closeOpening(); }).catch(() => {});
+  return off;
+};
+
 // Passwords is opening because a browser asked: which, and for what page, as it says
 function Opening({ o }) {
   const { t } = useLocale();
-  useEffect(() => {
-    // opened: the window it was asked from comes back, unless the person went on to another
-    const off = onVaultEvent((e) => {
-      if (e.ev !== 'unlocked' || e.v !== 'main') return;
-      const now = windows.get().find((w) => w.id === wm.focused());
-      closeOpening();
-      if (o.from != null && (isolatedAppOf(now) || appOfWindow(now)) === 'passwords' && windows.get().some((w) => w.id === o.from)) wm.focus(o.from);
-    });
-    vaultRequest('status').then((s) => { if (s?.main?.unlocked) closeOpening(); }).catch(() => {});
-    return off;
-  }, []);
   return h(Beside, { browser: o.browser },
     h(Title, { sub: t('passwords.web.open.body') }, t(o.host ? 'passwords.web.open.title' : 'passwords.web.open.titlePlain', { browser: o.browser, host: o.host })),
     o.host ? h(Note, null, t('passwords.web.open.says', { browser: o.browser })) : null,
@@ -246,6 +247,7 @@ export function WebPwPrompt() {
 // typed in the browser with its window in view, and the vault's password in Passwords'.
 export function WebPwCard() {
   const q = useStore(sheet), o = useStore(opening);
+  useEffect(() => (o ? watchOpening(o) : undefined), [o]);           // here: LordOS's next question may come before the vault's word
   if (q) return q.kind === 'pair' ? h(Pair, { q, key: q.n }) : null;
   return o ? h(Opening, { o, key: `${o.browser} ${o.host}` }) : null;
 }

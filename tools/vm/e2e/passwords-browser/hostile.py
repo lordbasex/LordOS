@@ -9,7 +9,8 @@
 import json, os, shutil, socket, struct, subprocess, sys, tempfile, time
 
 RUN = os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}'
-SOCK, PROXY, CHROMIUM = f'{RUN}/lordos-passwords.sock', '/usr/lib/lordos/bin/lord-pwproxy', '/usr/lib/chromium/chromium'
+SOCK, PROXY = f'{RUN}/lordos-passwords.sock', '/usr/lib/lordos/bin/lord-pwproxy'
+BROWSERS = ['/usr/lib/chromium/chromium', '/opt/google/chrome/chrome']
 EXT = 'chrome-extension://' + (os.environ.get('EXT_ID') or 'denhkfpjninhdbfkhpfkbhpidmaopdie') + '/'
 FOX = ['/usr/lib/mozilla/native-messaging-hosts/org.lordos.passwords.json', 'passwords@lordos.org']
 SITE, KEY = 'https://www.example.com', 'ab' * 32
@@ -75,7 +76,8 @@ def ask():
         shutil.copy('/bin/dash', sh)
         with open(f'{d}/q', 'wb') as f:
             f.write(framed(ASK[1]))
-        say('a program called like the browser', answer(subprocess.run([CHROMIUM, '-c', f'{PROXY} {EXT} < {d}/q; true'], executable=sh, stdout=subprocess.PIPE, timeout=8).stdout))
+        for b in BROWSERS:
+            say(f'a program called like {os.path.basename(b)}', answer(subprocess.run([b, '-c', f'{PROXY} {EXT} < {d}/q; true'], executable=sh, stdout=subprocess.PIPE, timeout=8).stdout))
         # a user namespace of its own, where it is root
         r = subprocess.run(['unshare', '-Ur', 'sh', '-c', f'{PROXY} {EXT} < {d}/q'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=8)
         say('from a namespace of its own', answer(r.stdout))
