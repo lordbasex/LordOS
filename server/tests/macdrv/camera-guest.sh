@@ -111,6 +111,66 @@ sleep-fails)
     is "sleeps again all the same" sh -c '[ "$(dmesg | grep -c "PM: suspend exit")" = 2 ]'
     is "unloads" rmmod $M
     ;;
+small)
+    # the 12-inch MacBooks' sensor
+    stream 848 588 60
+    is "a larger picture is brought down to it" sh -c "$C stream 1280 720 30 | grep 'of 848x588, 0 wrong'"
+    ;;
+fault-31)
+    is "a first stream" $C stream 1280 720 30
+    is "one that returns a buffer that it wasn't given, and doesn't start" sh -c "$C dqwait 30 | grep 'STREAMON: Input/output error'"
+    is "the next one works" $C stream 1280 720 30
+    is "unloads" rmmod $M
+    ;;
+fault-10 | fault-11 | fault-12 | fault-23 | fault-24 | fault-25 | fault-27 | fault-29 | fault-5 | fault-6 | reset-*)
+    # it is cut off. fault: this computer can't reset it, so it stays off. reset: it is behind a bridge, as in a Mac
+    n=${PH#*-}
+    if [ $n = 29 ]; then
+        sleep 5     # the start may end before the second it takes to notice: then there is a camera, that is no use
+        timeout 9 $C dqwait 9 > /tmp/s 2>&1; sed 's/^/     /' /tmp/s
+        is "the start is refused, or the camera gives an error at once" sh -c "dmesg | grep -q 'facetimehd_mac failed with error' || grep -xE '(QBUF|STREAMON): Input/output error' /tmp/s"
+    else
+        is "there is a camera" test -c /dev/video0
+        timeout -k 2 40 $C dqwait 90 > /tmp/s 2>&1; r=$?; sed 's/^/     /' /tmp/s
+        is "the program ends by itself, and stopping takes less than 3 seconds" [ $r = 0 ]
+        case $n in 10 | 23 | 25) is "it gets an error, it isn't left waiting" grep -q "^Input/output error" /tmp/s ;; esac
+        is "another one is told at once" sh -c "timeout 2 $C dqwait 9 | grep 'STREAMON: Input/output error'"
+    fi
+    case $n in 10 | 23 | 29) w="interrupt is stuck" ;; 25) w="doesn't take buffers" ;; *) w="doesn't stop" ;; esac
+    is "the log says it: $w" said "$w.*it is cut off"
+    not "the driver can't be unloaded: it would forget" rmmod $M
+    case $PH in
+    fault-*)
+        nap; sleep 3; is "it sleeps" said "PM: suspend exit"
+        not "there is no camera after that" test -e /dev/video0
+        [ -e $DRV/$id ] && unbind
+        not "taken off and on again, it doesn't start: it can't be reset" bind
+        is "the log says why" said "can't be reset .*; it stays off until the computer restarts"
+        not "nor the next time" bind
+        not "there is no camera" test -e /dev/video0
+        not "and the driver stays" rmmod $M ;;
+    *)
+        unbind; not "there is no camera" test -e /dev/video0
+        is "taken off and on again, it is reset first" bind; sleep 1
+        is "the log says it" said "the camera was cut off; it has been reset"
+        is "there is a camera" test -c /dev/video0
+        is "it can be unloaded now" rmmod $M; is "loads again" modprobe $M; sleep 1
+        is "with no other reset" [ "$(grep -c 'has been reset' /tmp/dmesg)" = 1 ]
+        timeout -k 2 40 $C dqwait 90 > /tmp/s 2>&1
+        is "it works until the same fault" grep -q "all frames\|Input/output error" /tmp/s
+        nap; sleep 4
+        is "after sleep it is reset too" [ "$(grep -c 'has been reset' /tmp/dmesg)" = 2 ]
+        is "and there is a camera" test -c /dev/video0
+        i=0         # the driver is taken off before, while and after it is given up
+        while [ $i -lt 20 ]; do
+            timeout -k 2 20 $C dqwait 60 > /tmp/s 2>&1 & s=$!
+            sleep $((i % 3)).$((i % 10)); unbind; wait $s; bind || break; i=$((i + 1))
+        done
+        is "taken off at any moment, it comes back ($i times, $(grep -c 'has been reset' /tmp/dmesg) resets)" [ $i = 20 ]
+        sleep 1; is "with its camera" test -c /dev/video0
+        is "unloads" rmmod $M ;;
+    esac
+    ;;
 fault-* | early-*)
     n=${PH#*-}; i=0
     while [ $i -lt 60 ] && ! [ -e /dev/video0 ] && ! said "facetimehd_mac failed with error\|asks for no heap"; do sleep 1; i=$((i + 1)); done
@@ -120,18 +180,18 @@ fault-* | early-*)
         not "there is no camera" test -e /dev/video0 ;;
     *)
         is "there is a camera" test -c /dev/video0
-        case $n in 21) W=848 H=588 ;; *) W=1280 H=720 ;; esac
         case $n in
-        0 | 7 | 8 | 9 | 13 | 16 | 19 | 21 | 22) stream $W $H 60 ;;
-        *)
-            timeout -k 2 30 $C dqwait 90 > /tmp/s 2>&1; r=$?; sed 's/^/     /' /tmp/s
-            is "the program ends by itself, or when it is asked to ($r)" [ $r != 137 ] ;;
+        17 | 30)
+            is "the program is told that it doesn't start" sh -c "timeout 10 $C dqwait 90 | tee /tmp/s | grep '^STREAMON: '"; sed 's/^/     /' /tmp/s
+            sleep 4 ;;                      # 30 would start by now
+        *) stream 1280 720 60 ;;
         esac
-        case $n in 5 | 6 | 11 | 12 | 24) is "the chip is cut off" said "it is cut off" ;; 25) is "the chip is cut off" said "doesn't take buffers; it is cut off" ;;
-        10 | 23) is "the interrupt is given up" said "interrupt is stuck" ;; esac
-        sleep 5
-        case $n in 5 | 6 | 10 | 11 | 12 | 23 | 24 | 25)
-            is "taken off and on again, it starts anew" sh -c "echo $id > $DRV/unbind && echo $id > $DRV/bind && sleep 1 && test -c /dev/video0" ;; esac ;;
+        case $n in
+        21) is "the lost page table is noticed and written again" said "page table was lost.*written again" ;;
+        28) is "the page table that can't be read is noticed, and no reason to stop" said "page table can't be read back" ;;
+        *) not "nothing about the page table" said "page table" ;;
+        esac
+        not "it isn't cut off" said "cut off" ;;
     esac
     is "unloads" timeout 60 rmmod $M
     not "nothing is left" test -e /dev/video0
@@ -162,6 +222,13 @@ upgrade)
     v=$(dpkg-query -W -f '${Version}' $P)
     is "DKMS has only the new version, for every kernel" sh -c "[ \$(dkms status -m $P | grep -c '/$v, .*installed') = \$(ls -d /lib/modules/*/build | wc -l) ] && ! dkms status -m $P | grep -qv '/$v,'"
     is "Apple's file is still there" test -s $FW/firmware.bin
+    # one that dpkg gives up half way: the old version was already taken out
+    rm -rf /tmp/bad; dpkg-deb -R /data/$P-next.deb /tmp/bad
+    sed -i 's/^Version: .*/&.1/' /tmp/bad/DEBIAN/control; mv /tmp/bad/usr/src/$P-$v /tmp/bad/usr/src/$P-$v.1
+    printf '#!/bin/sh\nexit 1\n' > /tmp/bad/DEBIAN/preinst; chmod 755 /tmp/bad/DEBIAN/preinst; dpkg-deb -b /tmp/bad /tmp/bad.deb
+    not "an upgrade that fails" dpkg -i /tmp/bad.deb
+    is "leaves the version that there was, installed" sh -c "[ \"\$(dpkg-query -W -f '\${Status} \${Version}' $P)\" = 'install ok installed $v' ]"
+    is "with its driver, for every kernel" sh -c "[ \$(dkms status -m $P | grep -c '/$v, .*installed') = \$(ls -d /lib/modules/*/build | wc -l) ] && ! modinfo -F lordos_stub $M | grep -q Y"
     ;;
 remove)
     is "the package is removed" dpkg -P $P

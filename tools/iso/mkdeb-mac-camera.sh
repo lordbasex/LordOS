@@ -16,7 +16,7 @@ trap 'rm -rf "$T"' EXIT
 D=$T/usr/src/$P-$V
 mkdir -p "$T/DEBIAN" "$D" "$T/usr/lib/udev/rules.d" "$T/usr/share/doc/$P" "$T/usr/share/$P"
 cp "$SRC/Kbuild" "$SRC/build.sh" "$SRC/SOURCES" "$SRC/COPYING" "$SRC"/upstream/fthd_*.[ch] "$D/"
-for p in "$SRC"/patches/*.patch; do patch -s --fuzz=0 -d "$D" -p1 < "$p"; done
+mac_patches "$SRC" "$D"
 sed "s/@VERSION@/$V/" "$SRC/dkms.conf" > "$D/dkms.conf"
 cp "$SRC/$P.rules" "$T/usr/lib/udev/rules.d/79-$P.rules"
 cp "$SRC/copyright" "$T/usr/share/doc/$P/copyright"
@@ -34,11 +34,10 @@ Section: kernel
 Priority: optional
 Depends: dkms, linux-headers-amd64, kmod
 Description: FaceTime HD camera of 2013-2017 MacBooks (not tested on a real Mac yet)
- The PCIe camera of the MacBook Air of 2013 to 2017, the MacBook Pro of late
- 2013 to 2017 and the 12-inch MacBook (MacBookAir6,1 to 7,2, MacBookPro11,1 to
- 14,1, MacBook8,1 to 10,1), from the facetimehd project with corrections of
- ours, built by DKMS for each installed kernel. On any other computer it does
- nothing.
+ The PCIe camera of the MacBookAir6,1, 6,2, 7,1 and 7,2, the MacBookPro11,1 to
+ 11,5, 12,1, 13,1 and 14,1, and the MacBook8,1, 9,1 and 10,1, from the facetimehd
+ project with corrections of ours, built by DKMS for each installed kernel. On
+ any other computer it does nothing.
  .
  The camera doesn't work without a firmware file of Apple's, which is not in
  this package and which LordOS doesn't distribute. Until it is in place the

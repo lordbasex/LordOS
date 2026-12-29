@@ -40,6 +40,20 @@ check "a file that is too large" '! run y big && grep -q "too large" "$T/o"'
 check "a folder, a device, nothing" '! run y . && ! run y /dev/zero && ! run y nothere'
 mkdir facetimehd; echo mine > facetimehd/x
 check "it never writes over something of yours" '! echo y | sh "$T/pkg/apple-file.sh" driver > "$T/o" 2>&1 && [ "$(cat facetimehd/x)" = mine ]'
+rm -r facetimehd; ln -s nowhere facetimehd
+check "nor through a link that leads nowhere" '! echo y | sh "$T/pkg/apple-file.sh" fw > "$T/o" 2>&1 && [ ! -e nowhere ]'
+rm facetimehd
+# the folder appears while it waits for the answer
+check "nor when it appears while it waits for the answer" '! { sleep 1; mkdir facetimehd; echo mine > facetimehd/firmware.bin; echo y; } | sh "$T/pkg/apple-file.sh" fw > "$T/o" 2>&1 && grep -q "there is now something" "$T/o" && [ "$(ls facetimehd)" = firmware.bin ] && [ "$(cat facetimehd/firmware.bin)" = mine ] && ! grep -q "sudo install" "$T/o"'
+rm -r facetimehd
+# the printed line, pasted: sudo is a program that says what it was given
+mkdir "$T/bin"; printf '#!/bin/sh\nprintf "<%%s>\\n" "$@"\n' > "$T/bin/sudo"; chmod 755 "$T/bin/sudo"
+for n in 'a b' '$(touch PWNED)' '`touch PWNED`' "it's; touch PWNED" '"; touch PWNED; "' 'a\b*'; do
+    mkdir "$n"; cp fw "$n/"
+    check "the line to paste is safe in a folder called $(printf %s "$n" | tr -d "\"\$\`'")" '(cd "$n" && echo y | sh "$T/pkg/apple-file.sh" fw > "$T/o" && grep "^    sudo install" "$T/o" > "$T/line" && [ "$(wc -l < "$T/line")" = 1 ] && PATH="$T/bin:$PATH" sh "$T/line" > "$T/args" && [ ! -e PWNED ] && [ "$(tail -1 "$T/args")" = "$(printf "<%s>" "$PWD/facetimehd/firmware.bin")" ] && [ "$(wc -l < "$T/args")" = 7 ])'
+done
+n=$(printf 'a\033[2Jb'); mkdir "$n"; cp fw "$n/"
+check "a folder whose name would write on the terminal is refused" '(cd "$n" && ! echo y | sh "$T/pkg/apple-file.sh" fw > "$T/o" 2>&1 && [ ! -e facetimehd ])'
 
 # the real list: well formed, and with the hashes that the facetimehd-firmware project publishes
 check "every line of the real list is well formed" '[ -z "$(grep -v "^#" "$S/apple-files" | grep -vE "^file [0-9a-f]{64} .+$|^(raw|gz) [0-9]+ [0-9]+ [0-9a-f]{64} [0-9A-Za-z_]+\.(dat|bin)$|^all - - [0-9a-f]{64} firmware\.bin$")" ]'

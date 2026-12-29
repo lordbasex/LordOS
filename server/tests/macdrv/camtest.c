@@ -187,8 +187,9 @@ int main(int argc, char **argv) {
         printf("%s\n", r ? strerror(errno) : "all frames");
         double t = now();
         on(VIDIOC_STREAMOFF);
-        printf("STREAMOFF after %.1f s\n", now() - t);
-        return 0;
+        t = now() - t;
+        printf("STREAMOFF after %.1f s\n", t);
+        return t > 3;                           /* it can't be interrupted, and nobody else can use the camera */
     }
     fprintf(stderr, "usage: camtest stream <w> <h> <n> | late | grow | signals | hold <s> | pound <s> | dqwait <n>\n");
     return 2;

@@ -1,0 +1,125 @@
+From: LordOS
+Subject: drv: a camera that was cut off is reset before it gets access to the
+ memory again
+
+After a camera that didn't stop is cut off, its buffers are freed. Taking the driver off and on again gave it the access
+back before anything had been done to it: a write it had pending, or an address it had already looked up, could go out to
+memory that is somebody else's by then. That halting its processor, a few lines later, makes it forget all that is only an
+assumption.
+
+The driver now remembers it, and resets the device before pci_set_master(). If the reset fails, or there is no way to reset
+it, the start is refused until the computer restarts. The module can't be unloaded meanwhile, or it would forget. A camera
+that stopped when it was told starts as always, with no reset.
+
+The kernel's reset by power state (D3hot and back) is not used: it comes before the bus's in its list, and says that it worked
+whether the chip obeyed or not.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_drv.c | 59 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ fthd_drv.h |  4 ++++
+ fthd_hw.c  |  1 +
+ 3 files changed, 64 insertions(+)
+
+diff --git a/fthd_drv.c b/fthd_drv.c
+index 20c0a9c..be9832c 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -374,6 +374,61 @@ static void fthd_stop_firmware(struct fthd_private *dev_priv)
+ 	isp_powerdown(dev_priv);
+ }
+ 
++/*
++ * The camera that was given up (fthd_give_up): nobody knows that it has stopped,
++ * only that it can't reach the memory. There is one in a Mac. The module stays in
++ * memory while there is one, because unloading it would forget this.
++ */
++static struct pci_dev *fthd_unclean;
++
++void fthd_remember_unclean(struct pci_dev *pdev)
++{
++	if (cmpxchg(&fthd_unclean, NULL, pdev))
++		return;
++	pci_dev_get(pdev);
++	__module_get(THIS_MODULE);
++}
++
++/*
++ * Before such a camera gets its access to the memory back it has to be reset:
++ * it may have a picture half written, for memory that belongs to somebody else
++ * by now. Halting it is not enough, as it didn't do what it was told.
++ */
++static int fthd_reset_unclean(struct pci_dev *pdev)
++{
++	struct pci_dev *bridge = pci_upstream_bridge(pdev);
++	int ret;
++
++	if (READ_ONCE(fthd_unclean) != pdev)
++		return 0;
++
++	/* Not pci_reset_function(): the driver core already holds the lock of
++	 * the device, here and after sleep. And not by putting it to sleep and
++	 * waking it up, which the kernel would try before its bus: that is one
++	 * more thing asked of a chip that doesn't do what it is told, and the
++	 * kernel can't tell whether it did it. */
++	pdev->dev_flags |= PCI_DEV_FLAGS_NO_PM_RESET;
++	if (bridge)
++		pci_cfg_access_lock(bridge);
++	pci_cfg_access_lock(pdev);
++	ret = pci_reset_function_locked(pdev);
++	pci_cfg_access_unlock(pdev);
++	if (bridge)
++		pci_cfg_access_unlock(bridge);
++
++	if (ret) {
++		dev_err(&pdev->dev,
++			"the camera was cut off and can't be reset (%d); it stays off until the computer restarts\n", ret);
++		return ret;
++	}
++
++	dev_info(&pdev->dev, "the camera was cut off; it has been reset\n");
++	WRITE_ONCE(fthd_unclean, NULL);
++	pci_dev_put(pdev);
++	module_put(THIS_MODULE);
++	return 0;
++}
++
+ /* The other way round from fthd_pci_init() */
+ static void fthd_pci_exit(struct fthd_private *dev_priv)
+ {
+@@ -444,6 +499,10 @@ static int fthd_pci_init(struct fthd_private *dev_priv)
+ 		return ret;
+ 	}
+ 
++	ret = fthd_reset_unclean(pdev);
++	if (ret)
++		goto fail_enable;
++
+ 	/* ASPM must be disabled on the device or it hangs while streaming */
+ 	pci_disable_link_state(pdev, PCIE_LINK_STATE_L0S | PCIE_LINK_STATE_L1 |
+ 			       PCIE_LINK_STATE_CLKPM);
+diff --git a/fthd_drv.h b/fthd_drv.h
+index c91ffd2..e8ee3bc 100644
+--- a/fthd_drv.h
++++ b/fthd_drv.h
+@@ -147,4 +147,8 @@ struct fthd_private {
+ 	struct dentry *debugfs;
+ };
+ 
++/* fthd_drv.c: this camera may be working still, and must be reset before it is
++ * used again */
++void fthd_remember_unclean(struct pci_dev *pdev);
++
+ #endif
+diff --git a/fthd_hw.c b/fthd_hw.c
+index e8950d9..f651bd9 100644
+--- a/fthd_hw.c
++++ b/fthd_hw.c
+@@ -660,6 +660,7 @@ void fthd_give_up(struct fthd_private *dev_priv)
+ 	struct fw_channel **channels;
+ 	int i;
+ 
++	fthd_remember_unclean(dev_priv->pdev);
+ 	fthd_cut_off(dev_priv);
+ 
+ 	/* The interrupt work runs before there is a queue */

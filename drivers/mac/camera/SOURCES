@@ -2,8 +2,10 @@
 # of each one before it builds the package (drivers/mac/mkdeb-common.sh, mac_sources).
 #
 # facetimehd, GPL-2.0 (its LICENSE is COPYING here), https://github.com/patjak/facetimehd
-# commit 4159eef064e4170cbd94fd6c633cbd04bf589c4d (2026-11-20, 0.7.2 and later), unmodified. Everything LordOS changes is
-# in patches/, one reason each, applied in order when the package is built. fthd_debugfs.[ch] is not used.
+# commit 4159eef064e4170cbd94fd6c633cbd04bf589c4d (2026-11-20, 0.7.2 and later). fthd_debugfs.[ch] is not used.
+# In LordOS's repository upstream/ has them unmodified, and these are their SHA-256. In the package they are beside this
+# file with patches/ applied, in order. The patches are there too, each with its reason, and every changed file says at its
+# top that it is changed and when. To have the originals again, undo them from the last to the first (patch -R -p1).
 4aac6034a29b57cb4ef0c1a325f64133f35b836cc4bc7800ae5d9b806d260a47  upstream/fthd_buffer.c
 5fc02cddf98104e56f0ffdc4f0c810790a0e1d5af181a00c0cca0b445148d25d  upstream/fthd_buffer.h
 2c8c515754dba6299d8eefcb090fe0f7981236160dd85df2cbeb43c96443d199  upstream/fthd_ddr.c

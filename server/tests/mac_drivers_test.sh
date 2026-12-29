@@ -10,6 +10,20 @@ for t in dpkg-deb patch; do command -v $t >/dev/null || { echo "skipped: needs $
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 fails=0
+# notices <source in a package>: the license's part about changed files (GPL-2.0, 2a). A third-party file that is not the
+# pinned one says that LordOS changed it and when, one that is says nothing, and undoing patches/ gives the originals.
+notices() {
+    grep -E '^[0-9a-f]{64}  upstream/' "$1/SOURCES" | sed 's#  upstream/#  #' > "$T/sums"
+    [ -s "$T/sums" ] || return 1
+    while read -r sum f; do
+        [ -f "$1/$f" ] || { echo "$f is not there"; return 1; }
+        if [ "$(sha256sum < "$1/$f" | cut -d' ' -f1)" = "$sum" ]; then want=0; else want=1; fi
+        [ "$(grep -cE 'Modified by the LordOS contributors, 20[0-9]{2}-[0-9]{2}-[0-9]{2}' "$1/$f")" = $want ] || { echo "$f"; return 1; }
+    done < "$T/sums"
+    rm -rf "$T/orig"; cp -r "$1" "$T/orig"
+    for p in $(ls -r "$T/orig/patches"); do patch -s -R --fuzz=0 -d "$T/orig" -p1 < "$T/orig/patches/$p" || return 1; done
+    (cd "$T/orig" && sha256sum -c --quiet --strict "$T/sums")
+}
 check() { if eval "$2"; then echo "  ok   $1"; else echo "  FAIL $1"; fails=$((fails + 1)); fi; }
 
 # every package: pinned sources, no compiled module, honest text, scripts that never fail
@@ -27,7 +41,7 @@ for S in tools/iso/mkdeb-mac.sh tools/iso/mkdeb-mac-*.sh; do
     [ -d "$X/usr/src" ] || continue
     V=$(dpkg-deb -f "$D" Version)
     check "nothing is downloaded" '! grep -rlE "(curl|wget|git clone|https?_proxy)" "$X/DEBIAN" "$X"/usr/src/*/build.sh "$X"/usr/src/*/dkms.conf 2>/dev/null | grep -q .'
-    check "the module has no alias of its own" '! grep -rqE "MODULE_DEVICE_TABLE|MODULE_ALIAS" "$X/usr/src/$N-$V"'
+    check "the module has no alias of its own" '! grep -rqE --include="*.[ch]" "MODULE_DEVICE_TABLE|MODULE_ALIAS" "$X/usr/src/$N-$V"'
     check "the module asks for the Mac's name" 'grep -rq "dmi_check_system" "$X/usr/src/$N-$V"'
     # a DKMS that always fails: neither installing nor removing may
     mkdir -p "$T/bin"; printf '#!/bin/sh\necho "$*" >> "%s/dkms-calls"\nexit 10\n' "$T" > "$T/bin/dkms"; chmod 755 "$T/bin/dkms"
@@ -35,8 +49,17 @@ for S in tools/iso/mkdeb-mac.sh tools/iso/mkdeb-mac-*.sh; do
     sed "s#/lib/modules/#$T/mods/#g" "$X/DEBIAN/postinst" > "$T/postinst"
     : > "$T/dkms-calls"
     check "postinst with a build that fails" 'PATH="$T/bin:$PATH" sh "$T/postinst" configure "" 2>/dev/null && grep -q "install -m $N -v $V -k 1.0" "$T/dkms-calls"'
+    : > "$T/dkms-calls"
+    check "an upgrade that dpkg gives up puts the driver back" 'PATH="$T/bin:$PATH" sh "$T/postinst" abort-upgrade 9.9 2>/dev/null && grep -q "install -m $N -v $V -k 1.0" "$T/dkms-calls"'
+    [ ! -d "$X/usr/src/$N-$V/patches" ] || check "every changed file says so with its date, and the patches undo it" 'notices "$X/usr/src/$N-$V"'
     check "prerm with a DKMS that fails" 'PATH="$T/bin:$PATH" sh "$X/DEBIAN/prerm" remove'
 done
+
+echo "files made from somebody else's, with no copy of the original here:"
+for f in audio/cs8409-mac.h bluetooth/hci-bcm-mac.c touchbar/hid-touchbar-mac.c audio12/cs4208-mac.c audio12/desktop/lordos-macbook12.conf audio12/desktop/lordos-macbook12-speaker.conf; do
+    check "$f says that LordOS changed it, and when" 'head -40 "drivers/mac/$f" | grep -qiE "changed by the LordOS contributors, 20[0-9]{2}-[0-9]{2}-[0-9]{2}"'
+done
+check "the packages with pinned files have their patches" '[ -d "$(sh tools/iso/mkdeb-mac-camera.sh "$T" >/dev/null; rm -rf "$T/x"; dpkg-deb -R "$T"/lordos-mac-camera_*.deb "$T/x"; echo "$T"/x/usr/src/*/patches)" ] && [ -d "$(rm -rf "$T/x"; dpkg-deb -R "$T"/lordos-mac-audio_*.deb "$T/x"; echo "$T"/x/usr/src/*/patches)" ]'
 
 echo "lordos-mac-audio, the module:"
 D=$(sh tools/iso/mkdeb-mac-audio.sh "$T"); rm -rf "$T/x"; dpkg-deb -R "$D" "$T/x"; A=$(echo "$T"/x/usr/src/lordos-mac-audio-*)

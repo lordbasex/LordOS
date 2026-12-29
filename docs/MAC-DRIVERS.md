@@ -32,7 +32,9 @@ They are not in any release yet, and LordOS doesn't suggest them by itself.
   module fails, so `dkms-build.sh` never does: it puts an empty module with the same name in the driver's place. That one refuses
   to load, and everything else is installed and works as before. (With no compiler or a full disk the empty one can't be built
   either, and DKMS fails as with any other package that uses it.)
-- **Removing the package puts everything back.**
+- **Removing the package puts everything back**, and an upgrade that is interrupted leaves the driver that there was.
+- **A changed file says so.** Where a file of another project is changed, the file has a line with who and when, and the package has the
+  patches (`/usr/src/lordos-mac-*/patches/`), so the original can be made again.
 - Only source whose license allows changing and sharing it. Never a file of Apple's or Broadcom's.
 
 ## `lordos-mac-audio`
@@ -260,9 +262,9 @@ The first leaves the chip to Debian's driver, which is what the Mac had before. 
 ## `lordos-mac-camera`
 
 The driver is [facetimehd](https://github.com/patjak/facetimehd) (Patrik Jakobsson, Sven Schnelle and others, GPL-2.0), at commit
-`4159eef0`. LordOS changed it: 25 patches in `drivers/mac/camera/patches/`, each with its reason. Twenty-four correct faults found by
-reading it, and the last one makes it load only on these fifteen Macs. Its name here is `facetimehd-mac`. People use the original with
-Linux, one of them with LordOS ([issue 21](https://github.com/lordbasex/LordOS/issues/21)); **nobody has tried this version on a Mac.**
+`4159eef0`. LordOS changed it: 32 patches in `drivers/mac/camera/patches/`, each with its reason. Thirty correct faults found by
+reading it, the original's and some of our own first corrections; one makes it load only on these fifteen Macs, and one marks the
+changed files. Its name here is `facetimehd-mac`. People use the original with Linux, one of them with LordOS ([issue 21](https://github.com/lordbasex/LordOS/issues/21)); **nobody has tried this version on a Mac.**
 
 It gives an ordinary camera, `/dev/video0`, that Camera, LordOS Studio, browsers and any other program can use: YUYV pictures of
 1280x720 (or 848x588, as the sensor says on some models), 640x480, 640x360 and 320x240, about 30 a second.
@@ -316,9 +318,64 @@ Open Camera. Then try, in this order:
 4. The same with Camera open. The picture is expected to stop, and to come back when you open Camera again.
 5. How long the battery lasts with the driver installed and the camera not in use, if you can compare.
 
-Tell us, in an issue: the model, the answers, and what the `dmesg` command printed. It has the sensor's model (`sensor 0004 9774`) and no
+Tell us, in an issue: the model, the answers, what the `dmesg` command printed, and what this one says. It only reads: these are the ways in
+which the kernel could reset the camera, and we don't know them for a real one.
+
+```sh
+cat /sys/bus/pci/drivers/facetimehd_mac/0*/reset_method
+```
+
+The log has the sensor's model (`sensor 0004 9774`) and no
 serial number: the firmware's own messages, which had them, are no longer written there. Read it before sending it all the same, and
 don't send a photo of yourself or Apple's file.
+
+### If something goes wrong
+
+- **The camera stops and the log says "it is cut off".** The driver saw that the camera didn't obey and took its access to the memory
+  away. **Restart the computer** to use it again. (After sleep, or taking the driver off and on, the driver resets the camera and tries
+  again. That should work on a Mac, but nobody has seen it: a restart is safer. If it can't be reset the log says "it stays off until the
+  computer restarts".) Until then the driver can't be unloaded. That is on purpose.
+- **The computer doesn't respond after sleep.** If the camera doesn't wake up the driver waits for it, up to 10 seconds three times.
+  Wait a whole minute before you force it off.
+- **The computer froze.** Hold the power button until it goes off, and start it. `dmesg` only has the new start; what happened before is in
+
+  ```sh
+  sudo journalctl -k -b -1 | grep -iE 'facetimehd|BUG|Oops'     # -b -1: the start before this one
+  ```
+
+  Send us that and what you were doing. If it stopped all at once the last lines may never have reached the disk: tell us all the same,
+  with what you did and which model. Then take the package off (below) and don't go on testing. If it freezes while starting, the next
+  section says how to start without the driver.
+- **"The page table was lost" or "can't be read back"** in the log is not a failure: the driver noticed it and went on. Send it to us,
+  because only a real camera can tell us which of the two it does, if any.
+
+### What we changed that only a real camera can judge
+
+Our camera is made up, so it can't tell us if a real one minds any of this. The first is the one that worries us; if the Mac freezes with
+the camera, it is the first suspect.
+
+1. **Its access to the memory is taken away while it may still be sending pictures.** Only when it doesn't stop, doesn't take the place for
+   the next picture, or doesn't let go of the interrupt. The driver still talks to it for a moment after that. A real camera could get
+   stuck there and freeze the Mac. The original left it writing in memory that was already somebody else's.
+2. After that it is reset before it is used again, together with its link. The original never did it. If the kernel has no way to do it but
+   putting the camera to sleep and waking it up, the driver refuses to start it: that isn't a sure way to stop it.
+3. It gets its access to the memory once its table of addresses is ready, not before.
+4. The places of the table that aren't in use point to a page of the driver's, not to the first page of the memory. After the camera's own
+   reset sixteen of them are read, to see if they are still there.
+5. In every normal stop the last orders are given when it no longer has access, and the interrupt is let go last, not first.
+6. If it refuses to stop, or doesn't give the pictures back within a second, it stays off until the computer restarts. The
+   original waited for ever or carried on. If a real one is slower than that, the camera will be lost for no reason: tell us.
+7. The same if it interrupts without a pause for more than a second and a thousand messages. A camera that only talks a lot would be
+   switched off too.
+8. A start that fails is followed by the orders to stop and to switch off. The original mostly sent none. One that isn't answered is also
+   followed by "stop the pictures".
+9. Going to sleep with the camera in use stops it and switches it off. The original refused to sleep.
+10. Interrupts that come before its channels are known are ignored. The original cleared them.
+11. When it asks for memory that there isn't, the answer is "none". Before, there was no answer.
+12. The driver no longer writes eight bytes of its own before each piece of memory it gives to the camera.
+13. The driver sleeps while it waits, so the waits are slightly longer.
+14. The places for pictures are sent once the camera has started, also those that a program gives before.
+15. A firmware that asks for no memory to work with, or for a channel of more than 1024 messages, is not started.
 
 ### Take it off
 
@@ -350,9 +407,9 @@ believes all of it. With a made-up chip that answers wrongly, or not at all, it 
 memory that already belongs to another program. In this version:
 
 - the camera loses its access to the memory before any of that memory is given back: when it doesn't stop, when it can't start, when
-  it goes to sleep and when the driver is taken off;
+  it goes to sleep and when the driver is taken off. One that didn't stop is reset before it gets the access again, or stays off;
 - every address, size and count that comes from the camera is checked;
-- nothing waits for ever, and a program that has the camera open when it goes gets an error;
+- nothing waits for ever: a program that has the camera open when it goes, or when it is cut off, gets an error;
 - a start after sleep that fails leaves no camera, and the computer goes on.
 
 ## What has no package
@@ -367,8 +424,11 @@ memory that already belongs to another program. In this version:
 ## For maintainers
 
 - `drivers/mac/<name>/`: our source, `upstream/` untouched, `patches/`, `SOURCES`, `COPYING`, `copyright`, `build.sh`, `dkms.conf`.
-  `drivers/mac/mkdeb-common.sh` is shared. `tools/iso/mkdeb-mac-<name>.sh <folder>` builds a package, `tools/iso/mkdeb-mac.sh` the
-  one that installs them all.
+  `drivers/mac/mkdeb-common.sh` is shared. **When you change a file of somebody else's, write the date in its notice** ("Modified by the
+  LordOS contributors, ..."; for the camera it is the last patch): the license asks for it, and `mac_drivers_test.sh` looks for one.
+  `tools/iso/mkdeb-mac-<name>.sh <folder>` builds a package, `tools/iso/mkdeb-mac.sh` the one that installs them all.
+- When an upgrade is given up, dpkg runs the `postinst` of the version that was there, so the driver is only put back from a version
+  whose `postinst` knows about it (`abort-upgrade`). A test build older than that has to be installed again by hand.
 - `server/tests/mac_drivers_test.sh` runs with the suites: it builds and inspects the packages, compiles the module when Debian's
   headers are installed, and compares its structures with Debian's own module. It loads nothing.
 - `server/tests/macdrv/`: a throwaway virtual machine where the packages are really installed. `vm.sh` makes and runs it;
@@ -380,8 +440,9 @@ memory that already belongs to another program. In this version:
 - It has no Bluetooth chip or T1 either: `bt-chip.py` answers as the chip at the other end of a serial port, and `faket1/` is a USB
   device made to look like a T1. Both were written from the kernel's code and the reports, not recorded on a Mac.
 - Nor the camera: `fakecam/` is a PCI device for QEMU, written from the driver's code, that sends grey pictures and can answer
-  wrongly in 26 ways (`fault=N`). `fakecam/build.sh` builds a QEMU with it (Debian's source, ten minutes); `camtest.c` is the program that
-  uses it. It shows what the driver does with an answer, never what a real camera answers.
+  wrongly in 31 ways (`fault=N`). In the `reset-*` phases it is behind a bridge, where the kernel can reset it; in the `fault-*` ones
+  it can't be reset, and the driver must refuse to start it again. `fakecam/build.sh` builds a QEMU with it (Debian's source, ten
+  minutes); `camtest.c` is the program that uses it. It shows what the driver does with an answer, never what a real camera answers.
 - On a kernel with `DMA_API_DEBUG`, taking the camera's driver off while a program has it open says "device driver has pending DMA
   allocations". They are the pictures that the program still has mapped: videobuf2, the kernel's part, lets go of them when it ends. The
   camera has already lost its access to them. Without such a program there is no warning.

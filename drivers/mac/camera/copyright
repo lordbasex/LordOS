@@ -12,8 +12,9 @@ Copyright: 2014-2026 Patrik Jakobsson <patrik.r.jakobsson@gmail.com>
            LordOS contributors
 License: GPL-2
 Comment: From facetimehd, https://github.com/patjak/facetimehd, commit
- 4159eef064e4170cbd94fd6c633cbd04bf589c4d, with the changes in
- drivers/mac/camera/patches/ of LordOS's repository.
+ 4159eef064e4170cbd94fd6c633cbd04bf589c4d, changed by LordOS on 2026-12-28 and
+ 2026-12-29: patches/ beside the source has the changes and SOURCES the SHA-256
+ of every original file.
  .
  The camera also needs firmware that is Apple's. It is not in this package and
  LordOS doesn't distribute it.

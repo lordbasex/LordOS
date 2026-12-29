@@ -220,14 +220,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     tries again when it doesn't answer.
   - `lordos-mac-touchbar`: the keys of the touch strip above the keyboard on 4 models: Escape, F1-F12, brightness, keyboard light,
     player and volume. No fingerprint reader. It needs the EFI partition the computer came with.
-  - `lordos-mac-camera`: the camera of 15 laptops of 2013 to 2017, from the facetimehd project, with 24 corrections. The camera can no
-    longer write in memory that was given back to the computer, what it sends is checked, and it may go away or fail after sleep without
-    taking the computer along. It works only with the maker's own firmware, which LordOS doesn't have and doesn't download: without that
-    file nothing is loaded. `apple-file.sh` checks and unpacks one that you already have. Tested with a made-up camera in a virtual
-    machine: `tests/macdrv/camera.sh`, `tests/mac_camera_file_test.sh`.
+  - `lordos-mac-camera`: the camera of 15 laptops of 2013 to 2017, from the facetimehd project, with 30 corrections. In our
+    tests with a made-up camera it no longer writes in memory that was given back to the computer, one that doesn't obey is
+    switched off and has to be reset before it is used again, what it sends is checked, and it may go away or fail after sleep
+    without taking the computer along. Nobody knows yet how a real one takes it: `docs/MAC-DRIVERS.md` lists what only an owner
+    can tell, and what to do if the computer freezes. It works only with the maker's own firmware, which LordOS doesn't have and
+    doesn't download: without that file nothing is loaded. `apple-file.sh` checks and unpacks one that you already have. Tested
+    with a made-up camera in a virtual machine: `tests/macdrv/camera.sh`, `tests/mac_camera_file_test.sh`.
   - `lordos-mac` installs them all. DKMS builds them from what is in the packages; nothing is downloaded.
   - Each driver is loaded only on the models in its list. On any other computer it isn't even tried, and none of Debian's drivers is
-    replaced. If one can't be built for a new kernel, the kernel is installed all the same.
+    replaced. If one can't be built for a new kernel, the kernel is installed all the same. An upgrade that is interrupted leaves the
+    driver that there was.
+  - The files of other projects that LordOS changes say so, with the date, and the packages have the patches.
 
 - **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
   says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →

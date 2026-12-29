@@ -1,0 +1,26 @@
+From: LordOS
+Subject: v4l2: only a buffer that was sent comes back with a picture
+
+The camera could return one that was waiting for the stream to start. It was given to the program as a picture; and if the
+start then failed, the kernel warned that the driver had finished buffers of a stream that never began.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_v4l2.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/fthd_v4l2.c b/fthd_v4l2.c
+index e654071..d326f58 100644
+--- a/fthd_v4l2.c
++++ b/fthd_v4l2.c
+@@ -171,7 +171,9 @@ static void fthd_buffer_done(struct fthd_private *dev_priv, struct h2t_buf_ctx *
+ 	unsigned long flags;
+ 
+ 	spin_lock_irqsave(&dev_priv->buf_lock, flags);
+-	if (ctx->state == BUF_HW_QUEUED || ctx->state == BUF_DRV_QUEUED) {
++	/* A picture can only come in a buffer that the camera has */
++	if (ctx->state == BUF_HW_QUEUED ||
++	    (ctx->state == BUF_DRV_QUEUED && vb_state != VB2_BUF_STATE_DONE)) {
+ 		if (vb_state == VB2_BUF_STATE_DONE) {
+ 			struct vb2_v4l2_buffer *vbuf = to_vb2_v4l2_buffer(ctx->vb);
+ 

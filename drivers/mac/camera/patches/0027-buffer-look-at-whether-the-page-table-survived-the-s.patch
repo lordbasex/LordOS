@@ -1,0 +1,104 @@
+From: LordOS
+Subject: buffer: look at whether the page table survived the start of the chip
+
+The page table is filled before the chip's clocks and its memory controller are reset. If that clears it, the slots that are
+not in use point again to the first page of the computer's memory, and nobody would know.
+
+Read sixteen slots back once the memory works and before the firmware runs. If one is wrong, say so and write the table
+again. If it is still wrong the start goes on: it isn't known that the real chip lets it be read.
+
+Signed-off-by: Federico Pereira <lord.basex@gmail.com>
+---
+ fthd_buffer.c | 43 ++++++++++++++++++++++++++++++++++++++++---
+ fthd_buffer.h |  1 +
+ fthd_hw.c     |  2 ++
+ 3 files changed, 43 insertions(+), 3 deletions(-)
+
+diff --git a/fthd_buffer.c b/fthd_buffer.c
+index 98492c4..a73522b 100644
+--- a/fthd_buffer.c
++++ b/fthd_buffer.c
+@@ -128,9 +128,47 @@ static void iommu_allocator_destroy(struct fthd_private *dev_priv)
+ 	dev_priv->iommu = NULL;
+ }
+ 
++static void iommu_table_fill(struct fthd_private *dev_priv)
++{
++	int i;
++
++	for (i = 0; i < 0x1000; i++)
++		FTHD_S2_REG_WRITE(dev_priv->iommu_scratch_dma >> 12, 0x9000 + i * 4);
++}
++
++/* Sixteen slots from the first one to the last */
++static bool iommu_table_ok(struct fthd_private *dev_priv)
++{
++	int i;
++
++	for (i = 0; i < 0x1000; i += 0x111)
++		if (FTHD_S2_REG_READ(0x9000 + i * 4) != (u32)(dev_priv->iommu_scratch_dma >> 12))
++			return false;
++	return true;
++}
++
++/*
++ * After the chip's clocks and memory have been reset, and before its processor
++ * runs: is the page table still there? Nothing says that it can be read, so a
++ * wrong answer is no reason to leave the camera off.
++ */
++void fthd_buffer_check_table(struct fthd_private *dev_priv)
++{
++	if (iommu_table_ok(dev_priv))
++		return;
++
++	iommu_table_fill(dev_priv);
++	if (iommu_table_ok(dev_priv))
++		dev_warn(&dev_priv->pdev->dev,
++			 "the page table was lost when the camera was started; written again\n");
++	else
++		dev_warn(&dev_priv->pdev->dev,
++			 "the page table can't be read back; written again, going on\n");
++}
++
+ int fthd_buffer_init(struct fthd_private *dev_priv)
+ {
+-	int i, ret;
++	int ret;
+ 
+ 	ret = iommu_allocator_init(dev_priv);
+ 	if (ret)
+@@ -148,8 +186,7 @@ int fthd_buffer_init(struct fthd_private *dev_priv)
+ 		return -ENOMEM;
+ 	}
+ 
+-	for (i = 0; i < 0x1000; i++)
+-		FTHD_S2_REG_WRITE(dev_priv->iommu_scratch_dma >> 12, 0x9000 + i * 4);
++	iommu_table_fill(dev_priv);
+ 	return 0;
+ }
+ 
+diff --git a/fthd_buffer.h b/fthd_buffer.h
+index ec43053..c953f62 100644
+--- a/fthd_buffer.h
++++ b/fthd_buffer.h
+@@ -68,6 +68,7 @@ struct h2t_buf_ctx {
+ extern int setup_buffers(struct fthd_private *dev_priv);
+ extern int fthd_buffer_init(struct fthd_private *dev_priv);
+ extern void fthd_buffer_exit(struct fthd_private *dev_priv);
++extern void fthd_buffer_check_table(struct fthd_private *dev_priv);
+ extern void fthd_buffer_return_handler(struct fthd_private *dev_priv, u32 offset, int size);
+ extern void fthd_buffer_queued_handler(struct fthd_private *dev_priv, u32 offset);
+ extern struct iommu_obj *iommu_allocate_sgtable(struct fthd_private *dev_priv, struct sg_table *);
+diff --git a/fthd_hw.c b/fthd_hw.c
+index f651bd9..6f0952d 100644
+--- a/fthd_hw.c
++++ b/fthd_hw.c
+@@ -738,6 +738,8 @@ int fthd_hw_init(struct fthd_private *dev_priv)
+ 
+ 	FTHD_ISP_REG_WRITE(0, ISP_REG_40004);
+ 
++	fthd_buffer_check_table(dev_priv);
++
+ 	ret = isp_init(dev_priv);
+ 	if (ret) {
+ 		isp_uninit(dev_priv);

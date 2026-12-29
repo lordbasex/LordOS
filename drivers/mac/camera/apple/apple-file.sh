@@ -6,9 +6,12 @@
 set -eu
 LIST=$(dirname "$0")/apple-files OUT=facetimehd MAX=8388608
 stop() { echo "apple-file: $*" >&2; exit 1; }
+# for a line that a person pastes in a terminal: nothing inside is a command, whatever the folder is called
+quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 [ $# -gt 0 ] || stop "which file? (AppleCameraInterface, AppleCameraAssistant or firmware.bin)"
 [ "$(id -u)" != 0 ] || stop "run it as yourself, not with sudo"
-[ ! -e "$OUT" ] || stop "there is already something called $OUT here; use another folder"
+case "$PWD" in *[[:cntrl:]]*) stop "this folder's name has characters that can't be shown; use another folder" ;; esac
+[ ! -e "$OUT" ] && [ ! -h "$OUT" ] || stop "there is already something called $OUT here; use another folder"
 for f in "$@"; do [ -f "$f" ] && [ -r "$f" ] || stop "$f is not a file I can read"; done
 cat <<'T'
 The camera of these Macs needs a program of its own, its firmware. It belongs to Apple. LordOS doesn't have it, doesn't
@@ -19,8 +22,8 @@ printf 'Go on with %s? [y/N] ' "$*"
 read -r a || a=
 case "$a" in y | Y | yes) ;; *) stop "nothing was done" ;; esac
 umask 077
-T=$(mktemp -d)
-trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d) MADE=
+trap 'rm -rf "$T"; [ -z "$MADE" ] || rm -rf "$OUT"' EXIT
 sum() { sha256sum < "$1" | cut -d' ' -f1; }
 mkdir "$T/out"
 for f in "$@"; do
@@ -45,13 +48,17 @@ for f in "$@"; do
     done < "$T/parts"
 done
 [ -f "$T/out/firmware.bin" ] || stop "that has the calibration but not the firmware: give me AppleCameraInterface too"
-chmod 755 "$T/out"; chmod 644 "$T/out"/*
-cp -r "$T/out" "$OUT"
+# mkdir and not cp -r: if something called the same has appeared meanwhile, it isn't ours and its files haven't been checked
+mkdir "$OUT" 2>/dev/null || stop "there is now something called $OUT here; use another folder"
+MADE=yes
+for f in "$T/out"/*; do cp "$f" "$OUT/"; done
+chmod 755 "$OUT"; chmod 644 "$OUT"/*
+MADE=
 cat <<T
 
 They are in $PWD/$OUT. To put them in place:
 
-    sudo install -D -m 644 -t /lib/firmware/facetimehd "$PWD/$OUT"/*
+    sudo install -D -m 644 -t /lib/firmware/facetimehd $(quote "$PWD/$OUT")/*
 
 and restart. To take them away again: sudo rm -r /lib/firmware/facetimehd
 T
