@@ -354,14 +354,8 @@ rm -f "$ISO"
 MKRESCUE_XORRISO=xorriso
 [ -z "$GRUB_DIR32" ] || MKRESCUE_XORRISO="$ROOT/tools/iso/mkrescue-xorriso.sh"
 grub-mkrescue --xorriso="$MKRESCUE_XORRISO" -o "$ISO" "$IMG" -- -volid LORDOS_LIVE > "$WORK/grub-mkrescue.log" 2>&1 || { tail -20 "$WORK/grub-mkrescue.log"; exit 1; }
-# the loaders have to be there: BOOTIA32.EFI too, in the ISO and on its EFI partition (efi.img)
-if [ -n "$GRUB_DIR32" ]; then
-    xorriso -osirrox on -indev "$ISO" -extract /efi.img "$WORK/efi.img" > /dev/null 2>&1
-    for f in bootx64.efi bootia32.efi; do
-        mtype -i "$WORK/efi.img" "::efi/boot/$f" 2>/dev/null | head -c 2 | grep -q MZ || { echo "build.sh: $f isn't on the ISO's EFI partition" >&2; exit 1; }
-    done
-    rm -f "$WORK/efi.img"
-fi
+# the loaders have to be there, the 32-bit one too, and the Macs' the same as always
+[ -z "$GRUB_DIR32" ] || "$ROOT/tools/iso/check-loaders.sh" "$ISO" "$WORK"
 (cd "$OUT" && sha256sum "$(basename "$ISO")" > "$(basename "$ISO").sha256")
 
 T1=$(date +%s)
