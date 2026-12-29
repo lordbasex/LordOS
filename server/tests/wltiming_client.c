@@ -3,17 +3,20 @@
  * headless lord-server.
  *
  *   globals      the four globals, version 1
- *   fifo N [off] Mesa's FIFO present for N s: every commit sets the barrier and waits for the one before it, no frame
- *                callbacks, at most 3 commits waiting for their feedback. Prints the commits a second and how many
- *                were presented in the same refresh as the one before (must be 0; "off" leaves fifo out, as a control
- *                that shows the check can fail)
+ *   fifo N [off|sleep|spin]
+ *                Mesa's FIFO present for N s, once the window is open (opened(), below): every commit sets the barrier and
+ *                waits for the one before it, no frame callbacks, at most 3 commits waiting for their feedback. Prints
+ *                the frames shown a second, as they were and without the refreshes missed while lord-server's main thread
+ *                had no CPU (below), and how many were presented in the same refresh as the one before (must be 0; "off"
+ *                leaves fifo out, as a control that shows the check can fail). sleep, spin: lord-server-test's
+ *                main loop is blocked for 50 ms every three commits, asleep or busy: the frames a second must show it
  *   timing [sleep|spin]
- *                commits with a target time 100, 250, 400, 33 and 17 ms ahead: each presented at or after it (less 1/16
- *                of a refresh) and within two refreshes and 4 ms after it (or after the commit was sent, when this client
- *                had no CPU to send it in time), without the time the computer gave lord-server's main thread no CPU
- *                (below); a commit with no target behind one is not presented first. sleep, spin: lord-server-test's main
- *                loop is blocked for 50 ms at each target (testhooks.h "stall"), asleep or busy: the control that shows
- *                the check can fail; every commit must be found late
+ *                once the window is open, commits with a target time 100, 250, 400, 33 and 17 ms ahead: each presented at
+ *                or after it (less 1/16 of a refresh) and within two refreshes and 4 ms after it (or after the commit was
+ *                sent, when this client had no CPU to send it in time), without the time the computer gave lord-server's
+ *                main thread no CPU (below); a commit with no target behind one is not presented first. sleep, spin:
+ *                lord-server-test's main loop is blocked for 50 ms at each target (testhooks.h "stall"), asleep or busy:
+ *                the control that shows the check can fail; every commit must be found late
  *   errors K     one protocol error, K: fifo-twice, timer-twice, tearing-twice, ctype-twice, timestamp-twice,
  *                bad-nsec, fifo-destroyed, timer-destroyed; must end with that error
  *   destroy      updates held (a barrier, a target 10 s ahead) when the surface is destroyed: their feedback is
@@ -183,42 +186,23 @@ static int dispatch_until(uint64_t end) {
     return 0;
 }
 
-/* ---- fifo ---- */
-static int run_fifo(int secs, int off) {
-    window("fifo");
-    struct wp_fifo_v1 *fifo = off ? NULL : wp_fifo_manager_v1_get_fifo(fifom, surf);
-    uint64_t t0 = now_ns(), end = t0 + (uint64_t)secs * 1000000000ull;
-    int n = 0;
-    while (now_ns() < end) {
-        while (waiting >= 3) if (wl_display_dispatch(dpy) < 0) { printf("FAIL connection lost\n"); return 1; }
-        draw(n++);
-        feedback();
-        if (fifo) { wp_fifo_v1_set_barrier(fifo); wp_fifo_v1_wait_barrier(fifo); }
+/* The desktop draws a window's opening (its frame, the Dock, the menus: a third of a second of lord-server's main thread, and
+ * more on a busy computer) while the client is already sending. That is not the timing of its frames: this waits until
+ * the opening is over, that is, until 30 updates in a row, one at a time and with none of the protocols, were each shown
+ * within two refreshes of the one before. A desktop that never gets there is measured as it is, after 10 s. */
+static void opened(void) {
+    uint64_t t0 = now_ns(), prev = 0;
+    int row = 0, k = 0;
+    while (row < 30 && now_ns() - t0 < 10000000000ull) {
+        draw(k++);
+        Fb *b = feedback();
         wl_surface_commit(surf);
-        wl_display_flush(dpy);
-        wl_display_dispatch_pending(dpy);
+        while (!b->state) if (wl_display_dispatch(dpy) < 0) { printf("FAIL connection lost\n"); exit(1); }
+        uint64_t r = b->refresh ? b->refresh : 16666667u;
+        row = b->state == 1 && prev && b->ns - prev < 2 * r + r / 2 ? row + 1 : 0;
+        prev = b->state == 1 ? b->ns : 0;
     }
-    double el = (double)(now_ns() - t0) / 1e9;
-    uint64_t drain = now_ns() + 2000000000ull;
-    while (waiting > 0 && now_ns() < drain) if (dispatch_until(now_ns() + 20000000ull) < 0) break;
-    int presented = 0, discarded = 0, same = 0, late = 0;
-    uint64_t prev = 0;
-    for (int i = 0; i < nfb; i++) {
-        if (fbs[i].state == 1) {
-            presented++;
-            if (prev && fbs[i].ns == prev) same++;          /* shown in the same refresh as the commit before it */
-            if (prev && fbs[i].ns > prev + 3ull * (fbs[i].refresh ? fbs[i].refresh : 16666667u)) late++;   /* a stall */
-            prev = fbs[i].ns;
-        } else if (fbs[i].state == 2) discarded++;
-    }
-    printf("fifo%s: %d commits in %.2f s = %.1f per second; %d presented, %d discarded, %d still waiting; "
-           "%d presented in the same refresh as the one before, %d gaps over 3 refreshes\n",
-           off ? " (off)" : "", n, el, n / el, presented, discarded, waiting, same, late);
-    if (wl_display_get_error(dpy)) { printf("FAIL protocol error %d\n", wl_display_get_error(dpy)); return 1; }
-    if (off) return 0;
-    if (same) { printf("FAIL %d updates shared a refresh with the one before\n", same); fails++; }
-    if (waiting) { printf("FAIL %d updates never presented\n", waiting); fails++; }
-    return fails ? 1 : 0;
+    printf("the window was open after %.2f s%s\n", (double)(now_ns() - t0) / 1e9, row < 30 ? ", and frames still came late" : "");
 }
 
 /* ---- the CPU lord-server's main thread didn't get (the comment at the top) ---- */
@@ -422,8 +406,6 @@ static int run_vkcube(const char *log, const char *file) {
     return 0;
 }
 
-/* ---- commit timing ---- */
-
 /* lord-server-test's main loop blocked until a target and 50 ms more (testhooks.h "stall") */
 static int hook_fd = -1;
 static int hook_open(void) {
@@ -433,12 +415,70 @@ static int hook_open(void) {
     return hook_fd < 0 || connect(hook_fd, (struct sockaddr *)&a, sizeof a) ? -1 : 0;
 }
 
+/* ---- fifo ---- */
+static int run_fifo(int secs, int off, const char *stall) {
+    if (stall && hook_open()) { printf("FAIL no test hooks socket\n"); return 1; }
+    window("fifo");
+    opened();
+    if (!off && cpu_watch()) { printf("FAIL the samples of lord-server's CPU\n"); return 1; }
+    int first = nfb;
+    struct wp_fifo_v1 *fifo = off ? NULL : wp_fifo_manager_v1_get_fifo(fifom, surf);
+    uint64_t t0 = now_ns(), end = t0 + (uint64_t)secs * 1000000000ull;
+    int n = 0;
+    while (now_ns() < end) {
+        while (waiting >= 3) if (wl_display_dispatch(dpy) < 0) { printf("FAIL connection lost\n"); return 1; }
+        draw(n++);
+        feedback();
+        if (fifo) { wp_fifo_v1_set_barrier(fifo); wp_fifo_v1_wait_barrier(fifo); }
+        wl_surface_commit(surf);
+        wl_display_flush(dpy);
+        if (stall && n % 3 == 0) {
+            char cmd[64];
+            snprintf(cmd, sizeof cmd, "stall %llu 50 %s", (unsigned long long)now_ns(), stall);
+            if (send(hook_fd, cmd, strlen(cmd), MSG_NOSIGNAL) < 0) { printf("FAIL stall: %s\n", strerror(errno)); return 1; }
+        }
+        wl_display_dispatch_pending(dpy);
+    }
+    double el = (double)(now_ns() - t0) / 1e9;
+    uint64_t drain = now_ns() + 2000000000ull;
+    while (waiting > 0 && now_ns() < drain) if (dispatch_until(now_ns() + 20000000ull) < 0) break;
+    if (!off) cpu_done();
+    int presented = 0, discarded = 0, same = 0, late = 0;
+    uint64_t prev = 0, none = 0;                        /* none: of the refreshes missed, the time lord-server had no CPU */
+    for (int i = first; i < nfb; i++) {
+        if (fbs[i].state == 1) {
+            uint64_t r = fbs[i].refresh ? fbs[i].refresh : 16666667u;
+            presented++;
+            if (prev && fbs[i].ns == prev) same++;          /* shown in the same refresh as the commit before it */
+            if (prev && fbs[i].ns > prev + 3 * r) late++;   /* a stall */
+            if (!off && prev && fbs[i].ns > prev + r + r / 2) {
+                uint64_t missed = fbs[i].ns - prev - r, w = no_cpu(prev, fbs[i].ns, NULL);
+                none += w < missed ? w : missed;
+            }
+            prev = fbs[i].ns;
+        } else if (fbs[i].state == 2) discarded++;
+    }
+    double own = el - (double)none / 1e9;
+    printf("fifo%s: %d commits in %.2f s = %.1f per second", off ? " (off)" : stall ? " (blocked)" : "", n, el, n / el);
+    if (!off) printf(", %.1f without the %.0f ms of missed refreshes in which lord-server had no CPU", own > 0 ? n / own : 0, (double)none / 1e6);
+    printf("; %d presented, %d discarded, %d still waiting; %d presented in the same refresh as the one before, %d gaps over 3 refreshes\n",
+           presented, discarded, waiting, same, late);
+    if (wl_display_get_error(dpy)) { printf("FAIL protocol error %d\n", wl_display_get_error(dpy)); return 1; }
+    if (off) return 0;
+    if (own < secs / 2.0) { printf("FAIL lord-server had no CPU for more than half of it: nothing was measured\n"); fails++; }
+    if (same) { printf("FAIL %d updates shared a refresh with the one before\n", same); fails++; }
+    if (waiting) { printf("FAIL %d updates never presented\n", waiting); fails++; }
+    return fails ? 1 : 0;
+}
+
+/* ---- commit timing ---- */
+
 static int run_timing(const char *stall) {
     if (stall && hook_open()) { printf("FAIL no test hooks socket\n"); return 1; }
     window("timing");
+    opened();
     if (cpu_watch()) { printf("FAIL the samples of lord-server's CPU\n"); return 1; }
     struct wp_commit_timer_v1 *timer = wp_commit_timing_manager_v1_get_timer(timingm, surf);
-    dispatch_until(now_ns() + 300000000ull);
     static const int ahead_ms[] = { 100, 250, 400, 33, 17 };
     Fb *rec[8];
     int nrec = 0;
@@ -637,7 +677,10 @@ int main(int argc, char **argv) {
         return v_fifo == 1 && v_timing == 1 && v_tear == 1 && v_ct == 1 ? 0 : 1;
     }
     if (!comp || !shm || !wmbase || !pres || !fifom || !timingm || !tearm || !ctm) { printf("FAIL a global is missing\n"); return 1; }
-    if (!strcmp(m, "fifo")) return run_fifo(argc > 2 ? atoi(argv[2]) : 3, argc > 3 && !strcmp(argv[3], "off"));
+    if (!strcmp(m, "fifo")) {
+        const char *how = argc > 3 ? argv[3] : "";
+        return run_fifo(argc > 2 ? atoi(argv[2]) : 3, !strcmp(how, "off"), !strcmp(how, "sleep") || !strcmp(how, "spin") ? how : NULL);
+    }
     if (!strcmp(m, "timing")) return run_timing(argc > 2 ? argv[2] : NULL);
     if (!strcmp(m, "watch") && argc > 2) return run_watch(argv[2]);
     if (!strcmp(m, "errors") && argc > 2) return run_errors(argv[2]);
