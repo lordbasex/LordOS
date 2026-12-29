@@ -416,6 +416,10 @@ static void test_desc(void) {
     check(!fidodev_desc_is_fido(d, n), "HID: truncated");
     n = unhex("06d0f10902a101c0", d);                        /* another usage on the same page */
     check(!fidodev_desc_is_fido(d, n), "HID: FIDO page with another usage");
+    static const char *const at[][2] = { { "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-4/1-4.2/1-4.2:1.1/0003:1050:0407.0005/hidraw/hidraw7", "1-4.2" },
+        { "/sys/devices/pci0000:00/0000:00:14.0/usb2/2-10/2-10:1.0/0003:1050:0407.0006/hidraw/hidraw0", "2-10" }, { "/sys/devices/virtual/misc/uhid/0003:0000:0000.0009/hidraw/hidraw3", "" },
+        { "/sys/devices/x/1-4:1.0x/hidraw", "" }, { "/sys/devices/x/14:1.0/hidraw", "" }, { "/sys/devices/x/1-1111111111111111111111111111111111111111111111111111111:1.0/hidraw", "" }, { "", "" }, { "////", "" } };
+    for (size_t i = 0; i < sizeof at / sizeof *at; i++) { char p[48]; fidodev_port_of(at[i][0], p, sizeof p); check(!strcmp(p, at[i][1]), at[i][0]); }
     check(fidodev_open("/etc/passwd") == -1 && fidodev_open("/dev/hidraw../x") == -1, "fidodev_open: paths that are not hidraw");
 }
 

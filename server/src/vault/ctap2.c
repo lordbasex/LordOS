@@ -312,7 +312,7 @@ static int get_info(Dev *d, FidoInfo *info) {
     return 0;
 }
 
-static int pin_retries(Dev *d) {
+static int pin_retries(Dev *d, int *replug) {
     uint8_t req[16], resp[64];
     CbW w;
     cbw_init(&w, req, sizeof req);
@@ -325,6 +325,7 @@ static int pin_retries(Dev *d) {
     Cb c;
     int64_t r;
     if (cb_parse(&c, resp, len, it, 16, 0) || cb_int(&c, cb_map_int(&c, 0, 3), &r)) return -1;
+    *replug = cb_type(&c, cb_map_int(&c, 0, 4)) == CB_TRUE;             /* powerCycleState (CTAP 2.1, 6.5.5.1); a key may leave it out */
     return (int)r;
 }
 
@@ -335,7 +336,7 @@ int fido_get_info(int fd, FidoInfo *info) {
     if (rc) return rc;
     rc = get_info(&d, info);
     if (rc == FIDO_ERR_NO_HMAC) return 0;      /* U2F key: hmac_secret stays 0 */
-    if (rc == 0 && info->client_pin == 1) info->pin_retries = pin_retries(&d);
+    if (rc == 0 && info->client_pin == 1) info->pin_retries = pin_retries(&d, &info->replug);
     return rc;
 }
 

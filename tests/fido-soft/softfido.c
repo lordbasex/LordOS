@@ -167,7 +167,7 @@ static void do_client_pin(uint32_t cid, const Cb *c) {
     CbW w;
     cbw_init(&w, b, sizeof b);
     if (sub == 1) {                                   /* getRetries */
-        cbw_map(&w, 1); cbw_uint(&w, 3); cbw_uint(&w, (uint64_t)retries);
+        cbw_map(&w, 2); cbw_uint(&w, 3); cbw_uint(&w, (uint64_t)retries); cbw_uint(&w, 4); cbw_bool(&w, wrong_in_a_row >= 3);
         ctap_reply(cid, 0, b, w.n);
     } else if (sub == 2) {                            /* getKeyAgreement */
         cbw_map(&w, 1); cbw_uint(&w, 1); cose(&w, ka_x, ka_y, -25);

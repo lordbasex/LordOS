@@ -36,7 +36,7 @@ int main(void) {
     check(!fido_get_info(k, &fi) && fi.hmac_secret && fi.client_pin == 0 && !fi.always_uv && fi.pin_min == 4 && strstr(fi.versions, "FIDO_2_1"), "%s", fi.versions);
     check(!make(k, NULL, cred, &n) && n == 72 && !ask(k, NULL, cred, n, a, &uv) && uv == 0, "without a PIN");
     check(fido_set_pin(k, "12") == FIDO_ERR_PIN_POLICY, "too short");
-    check(!fido_set_pin(k, "first-pin") && !fido_get_info(k, &fi) && fi.client_pin == 1 && fi.pin_retries == 8, "its PIN is set");
+    check(!fido_set_pin(k, "first-pin") && !fido_get_info(k, &fi) && fi.client_pin == 1 && fi.pin_retries == 8 && !fi.replug, "its PIN is set");
     check(!ask(k, NULL, cred, n, b, &uv) && uv == 0 && !memcmp(a, b, 32), "a touch alone still answers, and the same");
     check(!ask(k, "first-pin", cred, n, c, &uv) && uv == 1 && memcmp(a, c, 32), "with the PIN, another answer");
     check(fido_set_pin(k, "another") == FIDO_ERR_DENIED, "it has one: it is changed, not set");
@@ -50,7 +50,7 @@ int main(void) {
     check(fido_change_pin(k, "second-pin", "123") == FIDO_ERR_PIN_POLICY && !fido_get_info(k, &fi) && fi.pin_retries == 8, "a new one too short costs nothing");
     /* three in a row, and nothing more until it is plugged in again */
     for (int i = 0; i < 3; i++) check(fido_change_pin(k, "wrong-pin", "x-second") == (i == 2 ? FIDO_ERR_PIN_REPLUG : FIDO_ERR_PIN_INVALID), "wrong one %d", i + 1);
-    check(fido_change_pin(k, "second-pin", "x-second") == FIDO_ERR_PIN_REPLUG && !fido_get_info(k, &fi) && fi.pin_retries == 5, "the right one isn't taken either: %d left", fi.pin_retries);
+    check(fido_change_pin(k, "second-pin", "x-second") == FIDO_ERR_PIN_REPLUG && !fido_get_info(k, &fi) && fi.pin_retries == 5 && fi.replug, "the right one isn't taken either: %d left", fi.pin_retries);
     check(!ask(k, NULL, cred, n, b, &uv) && !memcmp(b, a, 32), "a touch alone goes on");
     close(k);
 

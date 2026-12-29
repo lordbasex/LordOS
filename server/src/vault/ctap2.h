@@ -45,6 +45,7 @@ typedef struct {
     uint8_t aaguid[16];
     char versions[64];         /* "FIDO_2_0,FIDO_2_1,U2F_V2" */
     int pin_retries;           /* -1 if unknown */
+    int replug;                /* three wrong PINs in a row: it takes none, not even the good one, until it is unplugged */
     int always_uv;             /* set to always verify the person: a request without its PIN is refused (CTAP 2.1, 6.2.2) */
     int pin_min;               /* the shortest PIN it takes, in characters: 4 when it doesn't say */
 } FidoInfo;
