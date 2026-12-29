@@ -426,9 +426,11 @@
     step('narrow: "‹" shows the menu, Hands\' rows last', !backId() && hasAny('settings.menu.hands') && Object.values(LABEL).every((k) => hasAny(k)));
     { const text = agentReads(true); step('narrow: an agent reads AI\'s rows and none of Hands\'', text.includes(tr('settings.aiStore.cap.voice')) && !text.includes(tr('hands.settings.auditTitle')) && !text.includes(tr('settings.menu.skillsInstalled')) && !text.includes(tr('settings.menu.hands')), `${text.length} chars`); }
     { const id = textId(tr('settings.aiStore.cap.voice')); for (let i = 0; i < 14; i++) { const b = box(id); ev('wheel', id, b[0] + 5, win().y + 300, -4); await sleep(20); } await sleep(300); }
+    await shot('narrow-menu-end');
     click(textId(tr('hands.settings.auditTitle')));
     await sleep(500);
-    step('narrow: a row opens its page', on('audit'));
+    step('narrow: a row opens its page', on('audit'), JSON.stringify(textIds(tr('hands.settings.auditTitle'), true).map(box)));
+    await shot('narrow-row');
     log('done');
   })();
 })();

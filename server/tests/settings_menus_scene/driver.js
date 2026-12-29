@@ -22,7 +22,9 @@
   const wheel = async (x, by) => { const b = box(x); if (b) for (let i = 0; i < 12; i++) { ev('wheel', x, b[0] + 5, b[1] + 5, by); await sleep(15); } await sleep(250); };
   // the text nodes of the window: [text, box]. In a list that scrolls, what is past its edge is there too: only what is
   // inside the window's frame counts
-  const shown = () => { const f = frame(), out = []; for (const [raw, s] of P.texts) { const x = P.parent.get(raw), b = x && box(x); if (b && s.trim() && b[0] >= f.x && b[1] >= f.y + 30 && b[0] < f.x + f.w && b[1] < f.y + f.h) out.push([s, b, x]); } return out; };
+  // what is typed in a field, or its hint, is cut by the field, not drawn past it
+  const drawn = (x) => { const b = box(x); for (let i = 0, p = P.parent.get(x); b && p && i < 3; i++, p = P.parent.get(p)) if (P.fields.has(p)) { const q = box(p), l = Math.max(b[0], q[0]); return [l, b[1], Math.max(1, Math.min(b[0] + b[2], q[0] + q[2]) - l), b[3]]; } return b; };
+  const shown = () => { const f = frame(), out = []; for (const [raw, s] of P.texts) { const x = P.parent.get(raw), b = x && drawn(x); if (b && s.trim() && b[0] >= f.x && b[1] >= f.y + 30 && b[0] < f.x + f.w && b[1] < f.y + f.h) out.push([s, b, x]); } return out; };
   // no text a few letters wide over many lines, none past the window's trailing edge
   const squeezed = () => shown().filter(([s, b]) => s.length > 5 && b[2] < 60 && b[3] > 44).map(([s, b]) => `${s.slice(0, 24)} ${Math.round(b[2])}x${Math.round(b[3])}`);
   const past = () => { const f = frame(); return shown().filter(([, b]) => b[0] + b[2] > f.x + f.w + 1).map(([s]) => s.slice(0, 30)); };

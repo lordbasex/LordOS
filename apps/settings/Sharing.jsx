@@ -65,7 +65,7 @@ function AccessSection({ st, isAdmin, busy, act }) {
     <>
       <Section>
         <SettingRow label={tr('settings.sharing.netFrom')} hint={tr(hint)} stack>
-          <Segmented small value={st.net} onChange={(net) => isAdmin && !busy && act('remote-config', `net=${net}`)}
+          <Segmented small value={st.net} style={{ flexWrap: 'wrap', maxWidth: '100%' }} onChange={(net) => isAdmin && !busy && act('remote-config', `net=${net}`)}
             options={[['lan', tr('settings.sharing.netLan')], ['list', tr('settings.sharing.netList')], ['any', tr('settings.sharing.netAny')]]} />
         </SettingRow>
       </Section>

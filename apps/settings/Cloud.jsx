@@ -2184,7 +2184,7 @@ export function CloudSettings({ row = 'overview', page, sheet, nonce }) {
   return (
     <View style={{ gap: 16 }}>
       {v.signin ? <SignInCard st={st} info={v.signin} /> : null}
-      {a ? <AccountPage a={a} st={st} /> : <Page st={st} />}
+      {a ? <AccountPage key={a.id} a={a} st={st} /> : <Page st={st} />}
     </View>
   );
 }

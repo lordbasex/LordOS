@@ -5,14 +5,14 @@
 (function () {
   const texts = new Map(), parent = new Map();
   const wrap = (name, fn) => { const real = lord[name]; lord[name] = (...a) => { fn(...a); return real(...a); }; };
-  { const real = lord.createNode; lord.createNode = (...a) => { const id = real(...a); texts.delete(id); parent.delete(id); deny.delete(id); return id; }; }
+  { const real = lord.createNode; lord.createNode = (...a) => { const id = real(...a); texts.delete(id); parent.delete(id); deny.delete(id); fields.delete(id); return id; }; }
   wrap('setText', (id, s) => texts.set(id, String(s)));
   wrap('appendChild', (p, c) => parent.set(c, p));
   wrap('insertBefore', (p, c) => parent.set(c, p));
   wrap('destroy', (id) => { texts.delete(id); parent.delete(id); });
   wrap('removeChild', (p, c) => { if (parent.get(c) === p) parent.delete(c); });
-  const deny = new Map();
-  { const real = lord.setProp; lord.setProp = (id, k, v) => { if (k === 'handsDeny') deny.set(id, v); if (k === 'src' && typeof v === 'string') v = v.replace('asset:symbols/', `${lord.fs.home()}/.local/share/icons/menus/`); return k === 'protected' ? undefined : real(id, k, v); }; }
+  const deny = new Map(), fields = new Set();
+  { const real = lord.setProp; lord.setProp = (id, k, v) => { if (k === 'handsDeny') deny.set(id, v); if (k === 'accessibilityRole' && v === 'textfield') fields.add(id); if (k === 'src' && typeof v === 'string') v = v.replace('asset:symbols/', `${lord.fs.home()}/.local/share/icons/menus/`); return k === 'protected' ? undefined : real(id, k, v); }; }
   const info = lord.system.info;
   lord.system.info = (...a) => ({ ...info(...a), user: 'alex', fullName: 'Alex Demo', hostname: 'demo-pc', host: 'demo-pc', admin: true });
   if (lord.users) lord.users.list = () => ({ users: [{ name: 'alex', full: 'Alex Demo', uid: 1000, admin: true, self: true, color: '', image: null }], autologin: '' });
@@ -56,5 +56,5 @@
   lord.fileshare = { status: () => ({ installed: true, on: true, listening: true, clients: ['192.0.2.34'] }), setPassword: () => 0 };
   const share = [`fileshare ${JSON.stringify({ installed: true, on: true, active: true, broken: false, devices: 'recent', passwords: ['alex'] })}`, `share ${JSON.stringify({ name: 'Fotos', owner: 'alex', mine: true, access: 'rw', guests: false, state: 'ok', path: `${H}/Fotos`, people: {} })}`];
   { const real = lord.admin.request; lord.admin.request = (action, ...a) => { const id = real(action, ...a); if (action === 'fileshare-status') for (const l of share) setTimeout(() => globalThis.__lordAdmin(id, 'LOG', l), 40); return id; }; }
-  globalThis.__appScene = { texts, parent, deny };
+  globalThis.__appScene = { texts, parent, deny, fields };
 })();
