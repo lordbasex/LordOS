@@ -4407,6 +4407,10 @@ int main(int argc, char **argv) {
     if (ok && net_open()) fprintf(stderr, "lord-server: no network notifications (rtnetlink)\n");
     /* Backups: a thread running as the user, nice 19 and idle I/O (backup/backup.c) */
     if (ok && !s.greeter && getenv("HOME") && session_user) backup_start(getenv("HOME"), session_user);
+#ifdef LORD_TEST_HOOKS
+    /* build/lord-server-test only: Backups on a Hands QA desktop, in its private demo home (tests/hands_e2e.py lend_app) */
+    if (ok && test_hooks && hands_qa_flag && s.headless && !session_user && getenv("HOME") && getenv("LORD_TEST_BACKUP")) backup_start(getenv("HOME"), "demo");
+#endif
     bkclisrv_set_who(backup_who);
     js_backup_set_who(backup_who);
     /* the lordos-backup command asks this session (backup/bkclisrv.c): $XDG_RUNTIME_DIR/lordos-backup.sock */

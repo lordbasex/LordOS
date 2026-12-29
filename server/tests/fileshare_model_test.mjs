@@ -112,15 +112,15 @@ yes('the vault is not put in a folder other computers have open', /static int va
 
 // ---- what LordOS trusts and the person keeps where they like isn't put where other computers write (share/shserved.h)
 const backup = src('server/src/backup/backup.c');
-yes('Backups asks when the folder is chosen and before every copy', /if \(bk_dest_shared\(r\)\)/.test(backup) && /if \(bk_dest_shared\(c\.dest\)\)/.test(backup));
+yes('Backups asks when the folder is chosen and before every copy', /if \(bk_dest_shared\(r\)\)/.test(backup) && /if \(bk_dest_shared\(d->path\)\)/.test(backup));
 const body = (name) => backup.slice(backup.indexOf(name), backup.indexOf('\n}\n', backup.indexOf(name)));
 {
-  const copy = body('static void do_snapshot(void)');
-  yes('right before the copy', copy.indexOf('if (bk_dest_shared(c.dest))') > 0 && copy.indexOf('if (bk_dest_shared(c.dest))') < copy.indexOf('bk_snapshot('));
+  const copy = body('static void do_snapshot(Dest *d, long asked)');
+  yes('right before the copy', copy.indexOf('if (bk_dest_shared(d->path))') > 0 && copy.indexOf('if (bk_dest_shared(d->path))') < copy.indexOf('bk_snapshot('));
 }
 // (when it begins, on the backup thread: when it is asked for, the interface's thread reads no disk)
 yes('and before every restore, when it begins',
-  body('static void do_restore(void)').indexOf('bk_dest_shared(c.dest) ? "fileshare.placeShared"') > 0 && body('static void do_restore(void)').indexOf('bk_dest_shared(c.dest)') < body('static void do_restore(void)').indexOf('bk_restore_list('));
+  body('static void do_restore(void)').indexOf('bk_dest_shared(d->path) ? "fileshare.placeShared"') > 0 && body('static void do_restore(void)').indexOf('bk_dest_shared(d->path)') < body('static void do_restore(void)').indexOf('bk_restore_list('));
 yes('Databases asks at every connection', /sql_open_ca\(paths\[i\], &e\)/.test(src('server/src/sql/sqlc.c')));
 yes('the folder of the backups has one name', /BK_DIRNAME "LordOS-Backups"/.test(src('server/src/backup/engine.h')) && /"\/LordOS-Backups"/.test(src('server/src/share/shfolder.c')));
 
