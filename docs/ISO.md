@@ -838,9 +838,21 @@ screen is the desktop. QEMU with KVM, 2 CPUs, a Core 2 Duo without 1 GB pages:
 | 4 GB, 1 of them above 4 GB | 40 of 40 | 40 of 40 |
 | 4 GB, 2 of them above 4 GB | 20 of 20 | |
 
-No start stopped with a panic. The one that isn't counted had the kernel running and LordOS's splash on the screen after 150 seconds, when the test cut it, with this computer very busy; whether it was only slow
-wasn't seen. After that the test waited longer: 160 more of these starts, with one slow one (256 seconds, a disk being read for the first time) and none stuck. The installed system's desktop had its
-first-start assistant open. In the same way, without the option (live, 3 GB): 8 of 12 stopped with the panic, 2 reached the desktop and 2 were cut after 75 seconds. With a 64-bit UEFI, where the menu doesn't add it (live, 2 GB): 40 of 40 to the desktop.
+No start stopped with a panic. **The one that isn't counted was cut by the test** after 150 seconds, on LordOS's splash screen, with this computer very busy (the next start took 59
+seconds instead of 17). Everything points to slow, not stuck, though that very start can't be asked any more. The same case was then repeated, live with 2 GB, with a limit of 20 minutes and
+a shell on the serial port:
+
+| Live, 2 GB, 32-bit UEFI | To the desktop | Time |
+|---|---|---|
+| as before, limit of 450 seconds | 40 of 40 | 16 to 34 s |
+| as it is | 60 of 60 | 15 to 84 s |
+| the disk held at 0.3 MB/s for 30 to 90 seconds, at a random moment | 40 of 40 | 15 to 126 s |
+| both processors at 22 % of one core, the disk at 2.5 MB/s | @@CRAWL@@ |
+
+In the last row, every start that wasn't there after 150 seconds showed the same picture as that one: the bar near its end and the clock in the corner stopped. That clock stops when LordOS
+takes the screen over; the serial log says that the desktop was still being read from the disk, and it came.
+
+The installed system's desktop had its first-start assistant open. In the same way, without the option (live, 3 GB): 8 of 12 stopped with the panic, 2 reached the desktop and 2 were cut after 75 seconds. With a 64-bit UEFI, where the menu doesn't add it (live, 2 GB): 40 of 40 to the desktop.
 Before the option, with a small disc that has only GRUB and the kernel (stopped, of the starts counted): 0 of 40 with 2 GB, 13 of 36 with 2.5 GB, 31 of 77 with 3 GB, 17 of 39 with 4 GB, 10 of 17 with
 8 GB; 6 of 9 with kernel 7.3.8 and 4 GB; 0 of 37 with a 64-bit UEFI and 3 GB.
 
@@ -853,11 +865,13 @@ Nobody in the project has one of these computers. If you do, this is what helps.
    use a tool that copies the files instead of the image.
 2. **Start from it.** Turn the Mac on holding **Option (Alt)** and choose the orange disk, "EFI Boot". The menu of LordOS appears.
    If two icons appear for the stick, try both, and tell us which one works: one of them may be the loader for 64-bit Macs.
-3. **If the screen stays black or freezes** after the menu, start again once or twice and tell us how many times of how many: it shouldn't depend on luck any more ("Starts that
+3. **On the crown, wait.** On a slow computer or stick, the bar and the clock in the corner stop for the last stretch, while the desktop loads: it can look frozen and not be. Give it 5
+   minutes before turning it off, and tell us how long it took.
+4. **If the screen stays black or freezes** after the menu, start again once or twice and tell us how many times of how many: it shouldn't depend on luck any more ("Starts that
    stop", above). If it goes on, press `e` on the first entry, add `nomodeset` at the end of the line that begins with `linux`, and press F10. LordOS's desktop doesn't start that way, because it needs the graphics driver, but the text it leaves says what failed: photograph it.
-4. **Look before installing:** picture, keyboard, trackpad, Wi-Fi, sound. Install only on a disk you can lose, and only when started from the stick.
+5. **Look before installing:** picture, keyboard, trackpad, Wi-Fi, sound. Install only on a disk you can lose, and only when started from the stick.
    **After installing**, if the Mac doesn't start LordOS by itself, hold Option at power-on and choose its disk. Tell us which of the two happened.
-5. **Tell us** in an issue ([github.com/lordbasex/LordOS/issues](https://github.com/lordbasex/LordOS/issues)), whether it worked or not:
+6. **Tell us** in an issue ([github.com/lordbasex/LordOS/issues](https://github.com/lordbasex/LordOS/issues)), whether it worked or not:
    - the model, as "iMac5,1" (About This Mac → More Info → Model Identifier), its memory and its graphics card;
    - how far it got: the stick in the Option menu, LordOS's menu, the desktop, the install, the first start from the disk;
    - the file that `lordos-issue` makes in a Terminal, if the desktop starts. It says "firmware: UEFI, 32-bit" on these computers. It leaves out serial numbers,
