@@ -720,5 +720,22 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   for (const f of ['apps/screenshots/state.js', 'apps/recorder/Settings.jsx', 'apps/camera/source.js', 'apps/settings/PersonalVoice.jsx', 'sdk/studio.jsx'])
     yes(`${f}: its write goes through capturePatch`, /capturePatch\(/.test(src(f)));
 }
+{
+  // Settings' second menu (apps/settings/menu.jsx, docs/SETTINGS-MENUS.md), in both widths: the column of a wide window
+  // and the first page of a narrow one draw every group in one box, never for the person's own (Hands), inside a box
+  // with the page's own handsDeny and surface
+  const mj = readFileSync(`${root}apps/settings/menu.jsx`, 'utf8'), ms = readFileSync(`${root}apps/settings/menus.jsx`, 'utf8');
+  const part = (name) => (mj.match(new RegExp(`\\nfunction ${name}\\([^]*?\\n}\\n|\\nexport function ${name}\\([^]*?\\n}\\n`)) || [''])[0];
+  yes('menu: a never group is a never box', /return never \? <DenyView handsDeny="never">\{children\}<\/DenyView> : <View>/.test(part('MenuGroup')));
+  yes('menu: its box takes the page\'s handsDeny and surface', /const denied = settingsPageDeny\(section\);\s*return <DenyView handsDeny=\{denied\} handsSurface=\{denied \? `settings:\$\{section\}` : undefined\}/.test(part('MenuBox')));
+  for (const [width, group, box] of [['wide', 'Rows', 'SettingsMenu'], ['narrow', 'SettingsMenuPage', 'SettingsMenuPage']]) {
+    yes(`menu, ${width} window: every group goes through MenuGroup with its never`, /groups\.map\(\(g, i\) => \(\s*<MenuGroup key=\{i\} never=\{g\.never\}>/.test(part(group)));
+    yes(`menu, ${width} window: inside the page's box`, /return \(\s*<MenuBox section=\{section\}/.test(part(box)));
+  }
+  yes('menu: no other place draws a row or a group', (mj.match(/<MenuRow\b/g) || []).length === 2 && (mj.match(/groups\.map/g) || []).length === 2 && !/<MenuRow\b/.test(settingsSrc) && !/<MenuRow\b/.test(ms));
+  yes('menu: both widths are told the section', /<SettingsMenu section=\{section\}/.test(settingsSrc) && /<SettingsMenuPage section=\{section\}/.test(settingsSrc));
+  yes('menu, narrow window: the way back from a never row is never too', /return \(\s*<MenuGroup never=\{never\}>/.test(part('MenuBack')) && /<MenuBack never=\{menu\.groups\.some\(\(g\) => g\.never && g\.rows\.includes\(menuRow\)\)\}/.test(settingsSrc));
+  yes('menu: Hands\' group is a never one, and it has every Hands row', (ms.match(/id: 'hands\//g) || []).length === 7 && (ms.slice(ms.indexOf('never: true')).match(/id: 'hands\//g) || []).length === 7 && (ms.match(/never: true/g) || []).length === 1);
+}
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

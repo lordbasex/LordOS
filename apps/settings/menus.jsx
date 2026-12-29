@@ -19,7 +19,7 @@ const PRIVACY = [
 
 export function useMenu(section) {
   const m = useStore(mock), sub = useStore(subPage), v = useStore(cloudView), st = useCloud(), hs = useStore(handsStatus);
-  if (section === 'privacy') return { groups: m.page.privacy === 'screen3' ? PRIVACY.map((g) => ({ ...g, rows: g.rows.map((r) => (r.id === 'screen' ? { ...r, detail: '6' } : r)) })) : PRIVACY, page: m.page.privacy === 'screen3' ? 'screen' : m.page.privacy, pick: (p) => setMenuPage('privacy', p), deny: 'never' };
+  if (section === 'privacy') return { groups: m.page.privacy === 'screen3' ? PRIVACY.map((g) => ({ ...g, rows: g.rows.map((r) => (r.id === 'screen' ? { ...r, detail: '6' } : r)) })) : PRIVACY, page: m.page.privacy === 'screen3' ? 'screen' : m.page.privacy, pick: (p) => setMenuPage('privacy', p) };
   if (section === 'ai') {
     const on = (hs.clients || []).some((c) => c.kind === 'claude' && c.state === 'granted');
     const groups = [
@@ -39,7 +39,7 @@ export function useMenu(section) {
         dot: a.disabled ? OFF : a.state === 'signin' ? WARN : OK })) },
       { title: 'Para todas', rows: [{ id: 'space', icon: 'computer', label: 'En esta computadora' }, { id: 'speed', icon: 'speed', label: 'Velocidad y pausas' }, { id: 'service', icon: 'info', label: 'Servicio y rclone' }] },
     ];
-    return { groups, page: v.page || m.page.cloud, pick: (p) => { if (accs.some((a) => a.id === p)) cloudView.set({ page: p, sheet: null }); else { cloudView.set({ page: null, sheet: null }); setMenuPage('cloud', p); } }, deny: 'person' };
+    return { groups, page: v.page || m.page.cloud, pick: (p) => { if (accs.some((a) => a.id === p)) cloudView.set({ page: p, sheet: null }); else { cloudView.set({ page: null, sheet: null }); setMenuPage('cloud', p); } } };
   }
   if (section === 'network') {
     const ifs = (lord.net ? lord.net.interfaces() : []).filter((i) => i.type !== 'loopback' && i.type !== 'wireguard' && i.type !== 'wifi');
@@ -50,7 +50,7 @@ export function useMenu(section) {
         ...ifs.filter((i) => i.type !== 'ethernet').map((i) => ({ id: `if:${i.name}`, icon: 'share', label: i.name, detail: 'puente', dot: OK }))] },
       { title: 'Redes privadas', rows: [{ id: 'vpn', icon: 'vpn', label: 'VPN', detail: String(vpns.length) }] },
     ];
-    return { groups, page: m.page.network, pick: (p) => setMenuPage('network', p), deny: 'person' };
+    return { groups, page: m.page.network, pick: (p) => setMenuPage('network', p) };
   }
   return null;
 }

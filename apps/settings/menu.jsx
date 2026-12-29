@@ -1,6 +1,7 @@
 // MOCK-UP (docs/SETTINGS-MENUS.md), not for merging: one menu for every Settings page that has pages of its own.
 import { View, Text, Image, ScrollView, SectionTitle, Hairline, DenyView, useTheme, useStore, createStore, useNarrow, direction, spacing, typeScale } from '@lordos/sdk';
 import { useState } from 'react';
+import { settingsPageDeny } from '../../sdk/handsdeny.js';
 
 export const mock = createStore({ mono: false, page: { privacy: 'camera', cloud: 'home', network: 'wifi', ai: null }, list: false });
 globalThis.__menuMock = mock;
@@ -39,50 +40,72 @@ export const MENU_W = 236;
 export const MENU_AT = 860;
 export const useMenuColumn = () => !useNarrow(MENU_AT);
 
-// groups: [{ title, never, rows: [{ id, icon | badge, label, detail, dot }] }]
-function Rows({ groups, page, onPick, chevron }) {
-  return groups.map((g, i) => {
-    const body = (
-      <View style={{ gap: 1 }}>
-        {g.title ? <SectionTitle>{g.title}</SectionTitle> : null}
-        {g.rows.map((r) => <MenuRow key={r.id} {...r} selected={!chevron && r.id === page} chevron={chevron} tall={chevron} onClick={() => onPick(r.id)} />)}
-      </View>
-    );
-    // what an agent may not touch stays out of its reach inside the menu too (Hands' own rows)
-    return g.never ? <DenyView key={i} handsDeny="never">{body}</DenyView> : <View key={i}>{body}</View>;
-  });
+// (Hands) The one box a group is drawn in, in the column and in a narrow window's page: what an agent may not touch
+// (never: Hands' own rows) stays out of its reach at every width. Nothing else in this file draws a group's rows.
+function MenuGroup({ never, children }) {
+  return never ? <DenyView handsDeny="never">{children}</DenyView> : <View>{children}</View>;
+}
+// The menu's own box: a person-only page's menu is person-only like the page (sdk/handsdeny.js settingsPageDeny), and
+// names its surface, so that a window lent to an agent is the same window for the menu and for the page.
+function MenuBox({ section, style, children }) {
+  const denied = settingsPageDeny(section);
+  return <DenyView handsDeny={denied} handsSurface={denied ? `settings:${section}` : undefined} style={style}>{children}</DenyView>;
 }
 
-export function SettingsMenu({ groups, page, onPick, deny }) {
+// groups: [{ title, never, rows: [{ id, icon | badge, label, detail, dot }] }]
+function Rows({ groups, page, onPick }) {
+  return groups.map((g, i) => (
+    <MenuGroup key={i} never={g.never}>
+      <View style={{ gap: 1 }}>
+        {g.title ? <SectionTitle>{g.title}</SectionTitle> : null}
+        {g.rows.map((r) => <MenuRow key={r.id} {...r} selected={r.id === page} onClick={() => onPick(r.id)} />)}
+      </View>
+    </MenuGroup>
+  ));
+}
+
+export function SettingsMenu({ section, groups, page, onPick }) {
   const t = useTheme();
   return (
-    <DenyView handsDeny={deny} style={{ width: MENU_W, backgroundColor: t.sidebarBg }}>
+    <MenuBox section={section} style={{ width: MENU_W, backgroundColor: t.sidebarBg }}>
       <Hairline edge="end" />
       <ScrollView style={{ flex: 1, paddingHorizontal: 10 }}>
         <View style={{ height: 12 }} />
         <Rows groups={groups} page={page} onPick={onPick} />
         <View style={{ height: 12 }} />
       </ScrollView>
-    </DenyView>
+    </MenuBox>
+  );
+}
+
+// a narrow window's way back from a page to the menu, in the title bar. From one of the person's own rows (Hands) it is
+// the person's too: in the old menu it was inside the same never root.
+export function MenuBack({ never, onClick }) {
+  const t = useTheme();
+  return (
+    <MenuGroup never={never}>
+      <View focusable onClick={onClick} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onClick(); }} accessibilityRole="button" style={{ width: 24, height: 26, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontSize: 21, color: t.accent }}>{direction() === 'rtl' ? '›' : '‹'}</Text>
+      </View>
+    </MenuGroup>
   );
 }
 
 // a window too narrow for the column: the same menu is the section's first page
-export function SettingsMenuPage({ groups, onPick, deny }) {
+export function SettingsMenuPage({ section, groups, onPick }) {
   const t = useTheme();
   return (
-    <DenyView handsDeny={deny} style={{ gap: 14, paddingBottom: 24 }}>
-      {groups.map((g, i) => {
-        const box = (
+    <MenuBox section={section} style={{ gap: 14, paddingBottom: 24 }}>
+      {groups.map((g, i) => (
+        <MenuGroup key={i} never={g.never}>
           <View style={{ gap: 4 }}>
             {g.title ? <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, marginHorizontal: spacing.xs, textAlign: 'start' }}>{g.title}</Text> : null}
             <View style={{ borderRadius: t.groupRadius, backgroundColor: t.mode === 'dark' ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.03)', border: `1px solid ${t.separator}`, overflow: 'hidden' }}>
               {g.rows.map((r, k) => <View key={r.id}>{k ? <View style={{ height: 1, marginStart: 36, backgroundColor: t.separator }} /> : null}<MenuRow {...r} chevron tall onClick={() => onPick(r.id)} /></View>)}
             </View>
           </View>
-        );
-        return <View key={i}>{box}</View>;
-      })}
-    </DenyView>
+        </MenuGroup>
+      ))}
+    </MenuBox>
   );
 }

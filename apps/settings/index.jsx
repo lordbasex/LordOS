@@ -53,7 +53,7 @@ import { GpusSettings, anyGpus } from './Gpus.jsx';
 import { Stack, Section, SettingRow, ValueRow, Badge, Note, Message, Actions, PopUp } from './ui.jsx';
 import { foldSearch, sectionWords, handsSearchFor } from './searchmodel.js';
 import { layoutWords, rowMatches } from './kbsearchmodel.js';
-import { mock, SettingsMenu, SettingsMenuPage, useMenuColumn, Sym } from './menu.jsx';
+import { mock, SettingsMenu, SettingsMenuPage, MenuBack, useMenuColumn, Sym } from './menu.jsx';
 import { useMenu } from './menus.jsx';
 import { PrivacyMock, PRIVACY_INTRO } from './PrivacyMock.jsx';
 const MONO = { general: 'general', appearance: 'appearance', wallpaper: 'image', dock: 'dock', displays: 'display', network: 'globe', bluetooth: 'bluetooth', sound: 'sound', notifications: 'bell', printers: 'printer', clipboard: 'clipboard', sharing: 'share', cloud: 'cloud', language: 'language', datetime: 'clock', keyboard: 'keyboard', trackpad: 'mouse', defaultapps: 'defaultapps', webapps: 'webapps', flatpak: 'box', android: 'phone', ai: 'sparkle', battery: 'battery', power: 'bolt', cooling: 'fan', firmware: 'cpu', gpus: 'gpu', privacy: 'lock', users: 'person', updates: 'refresh', session: 'exit' };
@@ -801,7 +801,7 @@ export default function Settings() {
       {side.narrow ? null : <SkinRegion app="settings" region="sidebar" model={vm}>{sidebar}</SkinRegion>}
       {/* Hands' column is the person's own like its pages (handsDeny 'never', set in HandsColumn) */}
       {handsColumn ? <HandsColumn /> : null}
-      {menuColumn ? <SettingsMenu groups={menu.groups} page={menu.page} onPick={menu.pick} deny={menu.deny} /> : null}
+      {menuColumn ? <SettingsMenu section={section} groups={menu.groups} page={menu.page} onPick={menu.pick} /> : null}
       {atHome ? <View style={{ flex: 1, minWidth: 0 }}><SkinRegion app="settings" region="home" model={vm} /></View> : (
       // a person-only page (sdk/handsdeny.js): the whole content column is handsDeny, its header (Cloud's Add Account)
       // included, and so are its sheets below (security scan 0.8.9.6.2, F4)
@@ -810,7 +810,7 @@ export default function Settings() {
         <View style={{ height: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingHorizontal: pad }}>
           <Hairline edge="bottom" />
           {side.narrow ? <SidebarToggle small shown={side.shown} onClick={side.toggle} /> : null}
-          {menu && !menuColumn && !menuFirst ? <View onClick={() => mock.set({ list: true })} style={{ width: 24, height: 26, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 21, color: t.accent }}>{direction() === 'rtl' ? '›' : '‹'}</Text></View> : null}
+          {menu && !menuColumn && !menuFirst ? <MenuBack never={menu.groups.some((g) => g.never && g.rows.includes(menuRow))} onClick={() => mock.set({ list: true })} /> : null}
           <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.title, fontWeight: 600, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>
             {menuRow && !menuFirst ? `${tr(`settings.section.${section}`)} · ${menuRow.label}` : tr(`settings.section.${section}`)}</Text>
           {section === 'cloud' ? <CloudHeaderAction /> : null}
@@ -819,7 +819,7 @@ export default function Settings() {
           <View style={{ paddingHorizontal: pad, paddingTop: side.narrow ? spacing.l : spacing.xl, alignItems: 'center' }}>
             {/* Cloud's account page has two columns, Wallpaper, AI and (0.8.9.6.3) Appearance are galleries: they take a wider column on wide windows */}
             <DenyView handsDeny={denied} handsSurface={denied ? `settings:${section}` : undefined} style={{ width: '100%', maxWidth: section === 'cloud' ? 980 : section === 'wallpaper' || section === 'ai' || section === 'appearance' ? 1180 : 680 }}>
-              {menuFirst ? <View style={{ gap: 14 }}>{section === 'privacy' ? <Note style={{ fontSize: typeScale.callout }}>{PRIVACY_INTRO}</Note> : null}<SettingsMenuPage groups={menu.groups} onPick={menu.pick} deny={menu.deny} /></View> : <Body page={section === 'network' || section === 'cloud' || section === 'ai' ? args?.page : undefined}
+              {menuFirst ? <View style={{ gap: 14 }}>{section === 'privacy' ? <Note style={{ fontSize: typeScale.callout }}>{PRIVACY_INTRO}</Note> : null}<SettingsMenuPage section={section} groups={menu.groups} onPick={menu.pick} /></View> : <Body page={section === 'network' || section === 'cloud' || section === 'ai' ? args?.page : undefined}
                 sheet={section === 'cloud' ? args?.sheet : undefined} nonce={section === 'cloud' ? args?.nonce : undefined}
                 alert={section === 'ai' ? args?.alert : undefined} />}
             </DenyView>
