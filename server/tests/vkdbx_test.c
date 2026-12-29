@@ -2412,6 +2412,27 @@ static void mark(const char *path, uint8_t h[32], struct timespec *t) {
 }
 
 /* A 3.1 vault goes on being 3.1 until the person asks for another thing */
+/* a second attachment with the name of one there is goes beside it, not in its place */
+static void test_same_name(void) {
+    char j[300], id[40];
+    snprintf(ctx, sizeof ctx, "same name");
+    server_up();
+    ok(good_(unlock_old()) && V->m.n == 1 && V->m.e[0]->natt == 1, "one attachment");
+    snprintf(id, sizeof id, "%s", V->m.e[0]->id);
+    snprintf(j, sizeof j, "{\"op\":\"att-add\",\"id\":\"%s\",\"name\":\"f.txt\"}", id);
+    ok(good_(ask_fd(j, file_fd("other"))) && good_(ask_fd(j, file_fd("contents"))), "two more with its name");
+    vault_lock(V);
+    ok(good_(unlock_old()), "opens");
+    VEntry *e = vm_find(&V->m, id);
+    static const char *const want[][2] = { { "f.txt", "contents" }, { "f (2).txt", "other" }, { "f (3).txt", "contents" } };
+    ok(e && e->natt == 3, "all three");
+    for (int i = 0; e && i < e->natt && i < 3; i++) {
+        size_t n = 0;
+        uint8_t *p = vault_att_plain(V, &e->att[i], &n);
+        ok(p && !strcmp(e->att[i].name, want[i][0]) && n == strlen(want[i][1]) && !memcmp(p, want[i][1], n), want[i][0]);
+        sm_free(p);
+    }
+}
 static void test_v3(void) {
     uint8_t h1[32], h2[32];
     struct timespec t1, t2;
@@ -2616,7 +2637,7 @@ static void test_look(void) {
 
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "whose", "join", "mail", "locked", "stranger", "adopt", "clean", "bare", "v3", "blank", "look", "same-name", "cut", "rules", "convert", "lvault", "lvault2", "lvault3" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -2660,6 +2681,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "v3")) test_v3();
     if (!strcmp(argv[1], "blank")) test_blank();
     if (!strcmp(argv[1], "look")) test_look();
+    if (!strcmp(argv[1], "same-name")) test_same_name();
     if (!strncmp(argv[1], "lvault", 6)) test_lvault(argc > 2 ? atoi(argv[2]) : argv[1][6] ? argv[1][6] - '0' : 1, argc > 3 ? atoi(argv[3]) : 60);
     vault_lock(V);
     free(theirs);

@@ -26,6 +26,8 @@ int  kmap_store(KdbxDoc *d, const VModel *m, int64_t now);
 /* Before converting a vault: changes the few things a .kdbx has no way to hold (two attachments of one item with the same
  * name, control characters in a name, an item in a category that no longer exists). How many it changed, or -1. */
 int  kmap_fit(VModel *m);
+/* the same for the name of e's attachment i, among the ones before it */
+int  kmap_fit_att(VEntry *e, int i);
 /* How a vault looks in the list of several (docs/PASSWORDS-VAULTS.md 4): its name is the file's own (DatabaseName); the colour and the
  * icon go in the settings' JSON, with how many times it was changed here: when two versions are merged, the one changed more times
  * stays. color, icon: "" when it doesn't say. kmap_look_put: the settings with these, in smem, or NULL. */

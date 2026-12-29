@@ -36,6 +36,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   the extra websites were renumbered. Now only what you change is written, and a new code is written in the form the old one had.
   - **What 0.8.10.5 moved goes back by itself,** the next time the vault is saved. A code that you changed since isn't touched.
   - *Only 0.8.10.5 did this, and only with a vault in a `.kdbx`.* Tests: `build/kdbxmap-test`.
+- **Passwords: two attachments with the same name in one item.** With the vault in a `.kdbx`, adding a file with the name of one that
+  was there put it in its place. Now it goes beside it, as "scan (2).png". What 0.8.10.5 replaced is still in the file, in the
+  item's history, as long as that version is kept. Tests: `build/vkdbx-test same-name`.
+- **Passwords: a two-factor code left empty stays empty.** With the vault in a `.kdbx` it became the address of a code with no
+  secret. Tests: `build/kdbxmap-test`.
+- **Passwords: a `.kdbx` where an item has the same field name twice,** which the format doesn't foresee, shows each with its own value,
+  and changes or deletes the one you chose. Tests: `build/kdbxmap-test`, `build/kdbxmap-fuzz`.
 - **Passwords: a file in the 3.1 format stays in it.** 0.8.10.5 saved it as 4.1 without saying so, and programs that only know 3.1 stopped
   opening it. A security key, a recovery key or another password need 4: Settings → Vault file offers to convert it, and asks first. A
   4.0 file stays 4.0. Tests: `build/kdbxw-test`, `build/vkdbx-test v3`.

@@ -360,8 +360,11 @@ static XNode *keyed(const XNode *n, const char *kind, const char *key) {
 }
 
 const char *kdbxw_str(const XNode *e, const char *key, int *prot) {
-    XNode *s = keyed(e, "String", key), *v = xml_child(s, "Value");
-    if (!s) return NULL;
+    XNode *s = keyed(e, "String", key);
+    return s ? kdbxw_str_value(s, prot) : NULL;
+}
+const char *kdbxw_str_value(const XNode *s, int *prot) {
+    const XNode *v = xml_child(s, "Value");
     if (prot) *prot = v && is_prot(v);
     return xml_text(v);
 }

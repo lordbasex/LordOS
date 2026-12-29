@@ -89,7 +89,8 @@ int    kdbxw_child_set(XNode *n, const char *name, const char *text);  /* a simp
 
 /* Strings ("Title", "UserName", "Password", "URL", "Notes" or any other name). A value with characters XML can't carry is
  * stored protected, whatever prot says. */
-const char *kdbxw_str(const XNode *entry, const char *key, int *prot);  /* NULL if there is none */
+const char *kdbxw_str(const XNode *entry, const char *key, int *prot);  /* NULL if there is none. Of several, the first */
+const char *kdbxw_str_value(const XNode *string, int *prot);            /* of one <String> */
 int    kdbxw_str_set(XNode *entry, const char *key, const char *value, int prot);
 int    kdbxw_str_del(XNode *entry, const char *key);                    /* 1 if there was one */
 /* Tags of an entry or a group. One holding ';' or ',' is refused: other programs would split it. */
