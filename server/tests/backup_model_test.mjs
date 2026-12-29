@@ -170,7 +170,41 @@ assert.equal(baseName(''), '');
 
   // sources: from the home only, the outer one of two
   assert.deepEqual(M.sourceFor('/home/u', H), { rel: '' });
-  assert.deepEqual(M.sourceFor('/media/u/x', H), { error: 'backup.sourceOutside' });
+  assert.deepEqual(M.sourceFor('/media/u/x/', H), { path: '/media/u/x' });       // on another disk: lord-server says whether it can be
+  assert.deepEqual(M.sourceFor('/srv/../etc', H), { error: 'backup.sourceOutside' });
+  // folders of other disks (17): each by its number, never by its path, and never inside the home
+  const P = [{ n: 41870001, path: '/srv/a/Code' }, { n: 41870002, path: '/srv/a/Code 2' }], all = ['', ...P];
+  assert.deepEqual(M.placeOfRel('.lordos-places/12/a/b'), { n: 12, rest: 'a/b' });
+  assert.deepEqual(M.placeOfRel('.lordos-places/12'), { n: 12, rest: '' });
+  for (const no of ['', 'a', '.lordos-places', '.lordos-places/x/a', 'a/.lordos-places/12']) assert.equal(M.placeOfRel(no), null, no);
+  assert.equal(M.diskPath('.lordos-places/41870001/x', all, H), '/srv/a/Code/x');
+  assert.equal(M.diskPath('.lordos-places/7/x', all, H), '', 'one that the job has no more is nowhere, not in the home');
+  assert.equal(M.diskPath('Docs', all, H), `${H}/Docs`);
+  assert.deepEqual(M.addPlace(P, '/srv/a/Code/'), P, 'the same one twice');
+  assert.deepEqual(M.addPlace(M.addPlace(P, '/mnt/b'), '/mnt/c').slice(2), [{ n: 1, path: '/mnt/b' }, { n: 2, path: '/mnt/c' }], 'a number of the window until lord-server gives its own');
+  assert.deepEqual(M.addSource([...P, 'A/b'], 'A'), [...P, 'A']);
+  assert.equal(M.markOf([''], '.lordos-places/41870001'), 'none', 'the home whole has no place in it');
+  assert.equal(M.markOf(['.lordos-places/41870001'], '.lordos-places/41870001/x'), 'all');
+  assert.equal(M.includeOf([''], ['', '.lordos-places/41870001']) === null, false, 'the home alone is not everything');
+  assert.deepEqual(M.leaveOut('/srv/a/Code/tmp', H, all), { rel: '.lordos-places/41870001/tmp' });
+  assert.deepEqual(M.leaveOut('/srv/a/Code 2/tmp', H, all), { rel: '.lordos-places/41870002/tmp' });
+  assert.ok(M.leaveOut('/srv/a/Code', H, all).error && M.leaveOut('/srv/a/Code/../x', H, all).error && M.leaveOut('/srv/b', H, all).error);
+  assert.deepEqual(M.leaveOut('Docs/tmp', H, all), { rel: 'Docs/tmp' });
+  assert.equal(M.restoreTarget('', ['.lordos-places/41870001']), '.lordos-places/41870001');
+  assert.equal(M.restoreTarget('', ['.lordos-places/x']), null);
+  // never up to date while something of it wasn't copied
+  { const job = { id: 'j', sources: all, dests: [{ id: 'd' }] }, now = 1e9, ok = { when: now - 60, ok: 1, errors: 0, missing: [] };
+    const d = (places, more) => ({ id: 'd', state: 'idle', available: true, count: 3, lastOk: now - 60, last: ok, places, ...more });
+    const key = (x) => M.destView({ id: 'd', interval: 'daily', job }, x, { jobs: [] }, now).key;
+    const p = (why) => [{ n: 41870001, state: why ? 'kept' : 'copied', why, copied: now - 9e5 }, { n: 41870002, state: 'copied', why: '', copied: now }];
+    assert.equal(key(d(p(''))), 'ok');
+    for (const why of ['away', 'lost', 'refused']) assert.equal(key(d(p(why))), 'partial', why);
+    assert.equal(key(d(p('empty'))), 'asks');
+    assert.equal(key(d(p(''), { last: { ...ok, machinesStarted: ['Tests'] } })), 'partial');
+    assert.equal(key(d([], { state: 'nosource' })), 'nosource');
+    const st = { jobs: [{ id: 'j', dests: [d(p('empty'))] }] };
+    assert.equal(M.placeTrouble(job, st).get(41870001).why, 'empty');
+    assert.equal(M.placeTrouble(job, st).has(41870002), false); }
   assert.deepEqual(M.addSource(['A/b', 'C'], 'A'), ['C', 'A']);
   assert.deepEqual(M.addSource(['A'], 'A/b'), ['A']);
   assert.deepEqual(M.addSource(['A'], 'AB'), ['A', 'AB']);
