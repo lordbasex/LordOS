@@ -1815,8 +1815,8 @@ out:
  * kernel, or from Debian's repository. It never removes a package that was there, nor puts an older one in its place. With
  * the driver's package there and no module for this kernel, only the headers are installed, when they are missing, and
  * dkms-try builds it. When it isn't built, what this installed is taken out again, so the other drivers come back, and the
- * answer says why, what was undone and what stays: a package that may be somebody else's by now is left. Taking it away later is pkg-remove's (with --purge: its blacklist is a
- * configuration file). */
+ * answer says why, what was undone and what stays: a package that may be somebody else's by now is left. Taking it away later
+ * is pkg-remove's (with --purge: its blacklist is a configuration file). */
 void pkg_act_mac_wifi(const AdminReq *r, const char *arg, size_t len) {
     (void)r;
     if (len != 7 || memcmp(arg, "install", 7)) { admin_err("admin.invalidArgument", NULL); return; }

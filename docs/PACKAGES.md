@@ -704,15 +704,17 @@ whether they are on this disk or are downloaded.
    kernel lost the driver and no package was updated.
 6. Unloads the free drivers and loads `wl`. When that isn't possible it says to restart.
 
-**After a power cut.** Just before `dpkg` starts, the names of the packages that are new go to `/var/lib/lordos/pkg/mac-wifi.new` (root's,
-0600) and to the list of dependencies, so that removing the driver takes them whatever happens. The file goes when the driver is built
-or taken out: the action does it, and so do `dkms-try`, when it builds the driver, finds it built or doesn't find its package any more,
-and any other installation or removal of the driver by LordOS. While it is there and no kernel has `wl`, the installation is
-unfinished. The next run goes on with it: what is unpacked is configured, what was cut is installed again, and it is built,
-without Internet when nothing is missing. If that fails, **only the driver** is taken out (with dpkg's
-`--force-remove-reinstreq`, which one that was being unpacked needs), because it has never worked and it keeps the free drivers off. What came
-with it stays, as a dependency, and that is said with how many they are: since the cut somebody may have come to need one, with apt for
-example, which leaves no trace of it. A file that isn't root's alone, or has anything but these lines, is deleted and not followed.
+**After a power cut.** Just before `dpkg` starts, the names of the packages that are new go to
+`/var/lib/lordos/pkg/mac-wifi.new` (root's, 0600) and to the list of dependencies, so that removing the driver takes them
+whatever happens. The file goes when the driver is built or taken out: the action does it, and so do `dkms-try`, when it
+builds the driver, finds it built or doesn't find its package any more, and any other installation or removal of the driver
+by LordOS. While it is there and no kernel has `wl`, the installation is unfinished. The next run goes on with it: what is
+unpacked is configured, what was cut is installed again, and it is built, without Internet when nothing is missing. If that
+fails, **the driver** is taken out, with what this run itself brought (and with dpkg's `--force-remove-reinstreq`, which one
+that was being unpacked needs): it has never worked and it keeps the free drivers off. What the run that was cut had brought
+stays, as a dependency, and that is said with how many they are: since the cut somebody may have come to need one, with apt
+for example, which leaves no trace of it. A file that isn't root's alone, or has anything but these lines, is deleted and not
+followed.
 
 Removing it is `pkg-remove broadcom-sta-dkms --purge`: the file that turns the free drivers off is a configuration file, so
 only a purge brings them back. DKMS goes with it when nothing else uses it. The kernel's headers and the compiler stay (about

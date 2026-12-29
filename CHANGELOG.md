@@ -129,8 +129,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - "Prepare Driver", for a version of Linux it wasn't built for, never touches the driver of the other versions. If a package has to be
     installed for that, it asks first.
   - After a power cut in the middle of the installation, the next try goes on from what is there, without Internet when nothing is missing. If
-    it can't be built in the end, only the driver is taken out: the packages that came with it may be in use for something else by then, so
-    they stay and that is said. A package that was there before, or that somebody installs meanwhile, is never taken out.
+    it can't be built in the end, the driver is taken out, with what that try brought: the packages of the one that was cut may be in use for
+    something else by then, so they stay and that is said. A package that was there before, or that somebody installs meanwhile, is never
+    taken out.
   - Installing LordOS on the disk takes the driver along.
   - *Not tried on a real computer of the list yet.* Tests: `build/macwifi-test` (112 models), `build/macwifi-act-test`,
     `build/macwifi-carry-test`, `tests/macwifi_model_test.mjs`, `tests/mac_wifi_scene`. See docs/PACKAGES.md.
