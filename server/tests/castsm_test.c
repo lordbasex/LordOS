@@ -235,6 +235,21 @@ int main(void) {
         CHECK(csm_token_drop(&t, NULL) == 1 && csm_token_take(&t, key, ta, 1001, got, sizeof got) == -1);
     }
 
+    /* ---- the whole screen without asking ---- */
+    {
+        CsSess w = { .st = CS_CHOOSING, .types = CSM_TYPE_MONITOR };
+        CHECK(csm_whole(&w, 1, 1, 1));
+        CHECK(!csm_whole(&w, 0, 1, 1) && !csm_whole(&w, 1, 0, 1) && !csm_whole(&w, 1, 1, 0) && !csm_whole(NULL, 1, 1, 1));
+        w.types = CSM_TYPE_MONITOR | CSM_TYPE_WINDOW;           /* something is to be chosen */
+        CHECK(!csm_whole(&w, 1, 1, 1));
+        w.types = CSM_TYPE_WINDOW;
+        CHECK(!csm_whole(&w, 1, 1, 1));
+        w.types = 0;
+        CHECK(!csm_whole(&w, 1, 1, 1));
+        w.types = CSM_TYPE_MONITOR; w.st = CS_STARTING;
+        CHECK(!csm_whole(&w, 1, 1, 1));
+    }
+
     /* ---- a program that insists ---- */
     CsInsist in;
     int tell;

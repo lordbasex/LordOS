@@ -284,6 +284,8 @@
   "cast.refusedBody": "Pinili mo ang “{choice}”.",
   "cast.refusedChange": "Baguhin sa Settings",
   "cast.unsavedBody": "Hindi na-save ang pinili mo. May bisa ito hanggang mag-sign out ka.",
+  "cast.wholeTitle": "Nakikita ng {app} ang iyong buong screen",
+  "cast.wholeBody": "Pinayagan mo itong makita iyon nang hindi nagtatanong.",
   "cast.manyTitle": "Paulit-ulit na hinihingi ng {app} ang iyong screen",
   "cast.manyBody": "Tatlong beses kang nagkansela. Hindi ka muna tatanungin ng LordOS sa loob ng isang minuto.",
   "cast.bodyMany": "Piliin ang mga screen at window na ishe-share. Iyon lang ang makikita ng app, hanggang ihinto mo ang pag-share.",

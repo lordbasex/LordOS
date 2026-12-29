@@ -1888,6 +1888,18 @@ static void cast_ask(CsSess *s, unsigned pid, int pidfd) {
             return;
         }
     }
+    CastSource only = { .kind = CAST_SRC_MONITOR };
+    if (csm_whole(s, sure, castperm_whole(who), portal_cast_alone(&only.display))) {     /* the person turned the chooser off for it, in Privacy */
+        uint32_t kind = (uint32_t)only.kind;
+        if (csm_chosen(&csm, s, &kind, 1) == CSM_OK) {
+            s->restored = s->whole = 1;
+            cast_app[i].src[0] = only;
+            cast_app[i].nsrc = 1;
+            fprintf(stderr, "portal: %s sees the whole screen without asking (the person's choice)\n", who);
+            if (cast_begin(s->id, &only, 1, s->cursor == CSM_CURSOR_EMBEDDED)) { respond(s->sender, s->req, 2); csm_failed(s); }
+            return;
+        }
+    }
     const char *named = screen_named(who, sure);
     if (insist_wait(who, named, pid)) {
         fprintf(stderr, "portal: %s asked for the screen too often: cancelled\n", known ? who : "an unknown program");
@@ -2089,6 +2101,15 @@ void portal_cast_streams(int id, const CastStreamInfo *info, int n) {
     if (cast_app[i].who[0]) fprintf(stderr, "portal: %s is sharing %d source%s\n", cast_app[i].who, n, n == 1 ? "" : "s");
     else fprintf(stderr, "portal: an unknown program is sharing %d source%s\n", n, n == 1 ? "" : "s");
     casts_changed();
+    if (s->whole) {                         /* no chooser said it: a notice does, each time */
+        HBuf j = { 0 };
+        hb_printf(&j, "{\"id\":%d,\"who\":", id);
+        hb_str(&j, screen_named(cast_app[i].who, cast_app[i].sure));
+        hb_printf(&j, "}");
+        char *json = hb_take(&j);
+        if (json) hw_emit("portal-cast-whole", json);
+        free(json);
+    }
 }
 
 void portal_cast_failed(int id) {

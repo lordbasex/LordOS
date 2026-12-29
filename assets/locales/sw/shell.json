@@ -284,6 +284,8 @@
   "cast.refusedBody": "Ulichagua “{choice}”.",
   "cast.refusedChange": "Badilisha kwenye Mipangilio",
   "cast.unsavedBody": "Chaguo lako halikuweza kuhifadhiwa. Litatumika hadi utoke.",
+  "cast.wholeTitle": "{app} inaona skrini yako nzima",
+  "cast.wholeBody": "Uliiruhusu iione bila kukuuliza.",
   "cast.manyTitle": "{app} inaendelea kuomba skrini yako",
   "cast.manyBody": "Umeghairi mara tatu. LordOS haitakuuliza tena kwa dakika moja.",
   "cast.bodyMany": "Chagua skrini na madirisha ya kushiriki. Programu itaona hayo tu, hadi uache kushiriki.",

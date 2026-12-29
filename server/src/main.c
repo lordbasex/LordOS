@@ -874,6 +874,15 @@ static const SecFieldHost secfield_host_impl = { secfield_event, secfield_now, s
  * password field is an ordinary TextInput then, as before (sdk/passwordfield.jsx). */
 static int secfield_usable(void) { return secfield_local_keyboard && !mirror_viewers() && !share_holder(); }
 
+/* One display lit and nobody but the person at this computer there: the only time a program with "the whole screen without
+ * asking" goes on with no chooser (ui/portal.h). */
+int portal_cast_alone(uint32_t *display) {
+    const DisplayPlan *p = display_current();
+    if (p->n != 1 || p->mirror || mirror_viewers() || share_holder() || viewer_owns_input() || hands_agent_owns_input()) return 0;
+    *display = p->o[0].conn;
+    return 1;
+}
+
 static void remote_type(int code, int value, int viewer) {
     Server *s = remote_server;
     if (cube_guard_input(CUBE_IN_REMOTE)) return;

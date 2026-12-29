@@ -18,7 +18,7 @@ const h = React.createElement;
 const flush = async () => { for (let i = 0; i < 20; i++) await new Promise((res) => setImmediate(res)); };
 const check = (name, ok, detail = '') => console.log(ok ? `ok ${name}` : `FAIL ${name} ${detail}`);
 
-const calls = { allow: [], refused: [], cast: [], thumbs: [], closed: [], shot: [], color: [] };
+const calls = { whole: [], allow: [], refused: [], cast: [], thumbs: [], closed: [], shot: [], color: [] };
 let thumbId = 100;
 lord.portal = {
   cast: (id, sources) => { calls.cast.push([id, sources]); },
@@ -39,6 +39,7 @@ const click = async (id) => { const t = parents.get(id) || id; __lordEvent('down
 
 // as sdk/hardware.jsx names a verified app (its launcher's scope)
 castNames({ app: (p) => (p.who === 'desktop:meetclient' ? 'Meet Client' : p.who), shotPath: () => '/home/x/Pictures/Screenshots/Shot.png',
+  whole: (id, who) => { calls.whole.push(`${id} ${who}`); },
   refused: (who, why) => { calls.refused.push(why ? `${who} ${why}` : who); } });
 const settle = (ms = 120) => new Promise((res) => setTimeout(res, CAST_GUARD_MS + ms));
 const pause = (ms) => new Promise((res) => setTimeout(res, ms));
@@ -228,6 +229,12 @@ check('a window that closed keeps its place and shares nothing', shows('Holidays
 castEvent('portal-cast-gone', { id: 18 });
 await flush();
 windows.set([]);
+
+// "without asking" (Settings > Privacy): no chooser, and it is said, with the share it is about
+castEvent('portal-cast-whole', { id: 41, who: 'desktop:meetclient' });
+castEvent('portal-cast-whole', { id: 42, who: '' });
+await flush();
+check('without asking: said for that share, and nothing to answer', calls.whole.join() === '41 desktop:meetclient' && !shows('Which screen do you want to show?'), calls.whole.join());
 
 castEvent('portal-casts', [{ id: 9, who: 'desktop:meetclient' }, { id: 10, who: '', comm: 'recorder' }]);
 check('the indicator\'s list, with the verified name', castRuns.get().length === 2 && castRuns.get()[0].name === 'Meet Client', JSON.stringify(castRuns.get()));

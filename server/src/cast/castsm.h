@@ -40,7 +40,8 @@ typedef struct {
     int multiple;
     uint32_t persist;                   /* asked for; only ever a transient restore token (csm_token_issue) */
     char restore[33];                   /* SelectSources' restore_token (32 hex), "" none */
-    int restored;                       /* this Start was answered from a token: no new one is given */
+    int restored;                       /* this Start was answered from a token, or with no chooser (whole): no new one is given */
+    int whole;                          /* its program sees the whole screen without asking (csm_whole): said when it starts */
 } CsSess;
 
 /* Restore tokens: only in memory (never written anywhere), for the very sources the person picked and once: the next
@@ -138,6 +139,10 @@ int csm_gate(int identified, int restricted, int restricted_running);
 #define CSM_INSIST_MAX 16
 typedef struct { char who[CSM_WHO_MAX]; double at[CSM_INSIST_N], until; int n, told; } CsInsistOne;
 typedef struct { CsInsistOne o[CSM_INSIST_MAX]; int n; } CsInsist;
+/* May this Start go on with no chooser? Only a program told apart for sure, allowed, with "the whole screen without asking"
+ * turned on for it; that asks for the whole screen and nothing else; with one display and nobody but the person at the
+ * computer there (alone: ui/portal.h portal_cast_alone). */
+int  csm_whole(const CsSess *s, int sure, int turned_on, int alone);
 void csm_insist_cancel(CsInsist *c, const char *who, double now);
 void csm_insist_picked(CsInsist *c, const char *who);
 /* It took away itself a chooser that was on screen: as a cancel, but told to nobody and with CSM_CLOSED_MS at least before

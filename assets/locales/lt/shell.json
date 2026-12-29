@@ -288,6 +288,8 @@
   "cast.refusedBody": "Pasirinkote „{choice}“.",
   "cast.refusedChange": "Keisti Nustatymuose",
   "cast.unsavedBody": "Jūsų pasirinkimo nepavyko įrašyti. Jis galioja, kol atsijungsite.",
+  "cast.wholeTitle": "{app} mato visą jūsų ekraną",
+  "cast.wholeBody": "Leidote jį matyti neklausiant.",
   "cast.manyTitle": "{app} vis prašo jūsų ekrano",
   "cast.manyBody": "Atšaukėte tris kartus. LordOS minutę daugiau neklaus.",
   "cast.bodyMany": "Pasirinkite ekranus ir langus, kuriuos bendrinsite. Programa mato tik juos, kol nesustabdysite bendrinimo.",

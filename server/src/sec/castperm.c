@@ -51,8 +51,21 @@ int castperm_get(const char *who) {
     return s == PERM_ALLOW ? CASTPERM_ALLOW : s == PERM_DENY ? CASTPERM_DENY : CASTPERM_ASK;
 }
 
+int castperm_whole(const char *who) {
+    return castperm_get(who) == CASTPERM_ALLOW && castperm_name_ok(who) && held_find(who) < 0 && perm_get(who, PERM_SCREEN_WHOLE) == PERM_ALLOW;
+}
+int castperm_whole_set(const char *who, int on) {
+    if (!castperm_name_ok(who)) return -1;
+    if (!on) return perm_get(who, PERM_SCREEN_WHOLE) == PERM_ASK ? 0 : perm_set(who, PERM_SCREEN_WHOLE, PERM_ASK);
+    if (castperm_get(who) != CASTPERM_ALLOW || held_find(who) >= 0) return -1;
+    if (!perm_set(who, PERM_SCREEN_WHOLE, PERM_ALLOW)) return 0;
+    perm_set(who, PERM_SCREEN_WHOLE, PERM_ASK);
+    return -1;
+}
+
 int castperm_set(const char *who, int state) {
     if (!who || !who[0] || strlen(who) >= sizeof held[0].who) return -1;
+    castperm_whole_set(who, 0);             /* any answer: it goes with the old one (written with what follows, or that says it wasn't) */
     int h = held_find(who);
     int kept = castperm_name_ok(who) &&
                !perm_set(who, PERM_SCREEN, state == CASTPERM_ALLOW ? PERM_ALLOW : state == CASTPERM_DENY ? PERM_DENY : PERM_ASK);

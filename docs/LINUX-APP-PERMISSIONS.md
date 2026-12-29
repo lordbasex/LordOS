@@ -1,7 +1,7 @@
 # Permissions for Linux programs: screen, microphone and camera
 
-Status: **approved by the maintainer on 2026-12-29 for 0.8.10.6 (in development). Stage 1, the screen's question, is built and was tried in a
-virtual machine; the rest isn't built yet** (the binding text is AGENTS.md's, under the ScreenCast portal's *Consent*). Written against `main` at `aa9d41d7f`;
+Status: **approved by the maintainer on 2026-12-29 for 0.8.10.6 (in development). The screen's part (stages 1 and 2) is built and was tried in a
+virtual machine; the microphone's and the camera's aren't built yet** (the binding text is AGENTS.md's, under the ScreenCast portal's *Consent*). Written against `main` at `aa9d41d7f`;
 file and line numbers are that commit's. Three kinds of statement are kept apart: what the code does today, what was
 *measured* (with where), and what is *proposed*. "Not tried" means not tried.
 
@@ -242,10 +242,10 @@ opens on the tab.
 
 On macOS a program that was allowed captures what it likes, and its own dialog is the only confirmation. The closest thing here:
 
-| | One chooser per share (proposed) | Whole screen without asking |
+| | One chooser per share (the default) | Whole screen without asking |
 |---|---|---|
 | First time | question, then chooser | question, then chooser |
-| Later, whole screen, one monitor | 1 click in the chooser | nothing: `08-sin-preguntar` |
+| Later, whole screen, one monitor | 1 click in the chooser | nothing but a notice: `08-sin-preguntar` |
 | Later, several monitors, or a window | 1 click | 1 click: something must be chosen |
 | Going through *Window* first | 2 | 1 |
 
@@ -254,19 +254,22 @@ in Chrome. And whoever passes for that program (2.2), or takes over that program
 the whole screen without a question: mail, passwords being typed, bank. The indicator says it is happening; it doesn't say it before.
 The page of the call gets it only after *Share* in Chrome.
 
-Its limits:
+Its limits, as built (`csm_whole`, `castperm_whole`, `portal_cast_alone`):
 
-- only with the session unlocked and in front, and never for a request from an AI agent (Hands) or with a remote viewer connected;
+- only with the session unlocked and in front, and never while an AI agent (Hands) has the input, or with a remote viewer connected or an app sharing the session through the API: the chooser then;
 - the displays are counted at every request: exactly one, and a request for the whole screen. More displays (mirrored ones too), a window or
   remote control still show the chooser;
 - a display plugged in while sharing doesn't widen it: the share is tied to the connector of the display it began with, and its area is
   worked out from that one alone (`server/src/cast/cast.c`, `geometry`); if that display goes, the share ends. Unplugging the *other*
   display moves its windows to the shared one, and there they are seen;
+- a session with no monitor at all shows the chooser;
 - proposed, not in the approved text: only within 5 s of a real click or key of the person in that program's own window (lord-server knows it from the hardware, and
   injected input doesn't count);
-- the green indicator, plus a notice each time it is used, with *Stop sharing*; protected windows (Passwords, prompts) stay covered, as today;
+- the green indicator, plus a notice each time it is used, "Google Chrome sees your whole screen", with *Stop sharing*. It stays 10 seconds, or until the share ends, and then in the notification
+  centre without the button once the share is over. A browser that begins twice for one share (its own dialog's picture first) leaves one entry there. With Do Not Disturb it goes straight to the centre, and the indicator is what is left on screen; protected windows (Passwords, prompts) stay covered, as today;
 - proposed, not in the approved text: a reminder every 30 days, "Google Chrome can see your screen without asking. Keep it?"; no answer returns it to asking;
-- only for a program recognised as in 2.3. Never one that can't be told apart.
+- only for a program recognised as in 2.3. Never one that can't be told apart, nor a web app;
+- choosing it in Privacy opens what it means under the row, and only *Allow* there turns it on. Changing the row to anything else turns it off: the next share shows the chooser, and one already running goes on (*Don't allow* ends it).
 
 They stop a program acting alone in the background. They don't stop one that waits for the person to click in it.
 
@@ -279,7 +282,8 @@ They stop a program acting alone in the background. They don't stop one that wai
 | Don't allow | refused, with the note |
 
 **The first is the default.** It costs one click per call and keeps the protection that works against a program that lies. The maintainer
-chose, with the picture, that the second exists too: off, turned on only by the person in Privacy, with a notice at every use.
+chose, with the picture, that the second exists too: off, turned on only by the person in Privacy, with a notice at every use. In `permisos.json` it is a permission of its own, `screen-whole`, that
+means nothing without the *allow* of `screen`; an isolated app can't ask for it or declare it.
 
 ### 3.4 The microphone
 
@@ -358,6 +362,10 @@ work with its own review.
 >   The question, the chooser and Privacy's values are answered only by the person at the computer: not an agent (`HANDS_GUARD`), not a remote viewer
 >   (`viewer_owns_input`), not a click in the first 600 ms. Locked or away: refused, never kept. Three choosers cancelled in a minute: a minute of "cancelled". **Its limit, said beside the value and in the docs:** it doesn't see a program that was prepared before it started
 >   (its profile, a library named in a file of the home folder).
+> - **The whole screen without asking** (`screen-whole`, LINUX-APP-PERMISSIONS.md 3.3). Off, never offered by the question or the chooser. Only the person turns it on, in Settings → Privacy, after reading
+>   there what it gives away; `lord.perms.set` refuses it to an agent (`HANDS_GUARD`) and to a remote viewer. A `Start` goes on with no chooser only if all of this holds at that moment: a program told apart for
+>   sure, allowed, with it on; a request for monitors and nothing else; exactly one display lit, not a mirror; nobody watching from another place, and no agent or viewer with the input. In every other case, the chooser.
+>   It gives no restore token. Each use is said in a notice with *Stop sharing*, besides the indicator, and protected windows stay covered. Any new answer for the program turns it off.
 
 ## 5. macOS 26's list, one by one
 
@@ -426,7 +434,7 @@ system, a migration and its own security review.
 |---|---|---|---|
 | 0 | One chooser per choice (`fix/screencast-asks-once`) | done | 0.8.10.6 |
 | 1 | The identity of 2.3; the first question; the chooser with the name and one click; *Don't allow* with its note; Privacy's rows | done | 0.8.10.6 |
-| 2 | The whole screen without asking, off | S after 1 | 0.8.10.6, once the identity is accepted |
+| 2 | The whole screen without asking, off | done | 0.8.10.6 |
 | 3 | The microphone's question | L | needs PipeWire clients that start without permissions |
 | 4 | The camera's question: the kernel's rule by program, the migration | L | after 3; a Camera portal later |
 | — | USB devices while locked | M, its own design | not decided |

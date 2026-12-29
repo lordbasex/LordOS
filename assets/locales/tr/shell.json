@@ -284,6 +284,8 @@
   "cast.refusedBody": "“{choice}” seçeneğini seçtiniz.",
   "cast.refusedChange": "Ayarlar’da değiştir",
   "cast.unsavedBody": "Seçiminiz kaydedilemedi. Oturumu kapatana kadar geçerlidir.",
+  "cast.wholeTitle": "{app} tüm ekranınızı görüyor",
+  "cast.wholeBody": "Sormadan görmesine izin verdiniz.",
   "cast.manyTitle": "{app} ekranınızı istemeye devam ediyor",
   "cast.manyBody": "Üç kez iptal ettiniz. LordOS bir dakika boyunca yeniden sormayacak.",
   "cast.bodyMany": "Paylaşılacak ekranları ve pencereleri seçin. Paylaşımı durdurana kadar uygulama yalnızca bunları görür.",

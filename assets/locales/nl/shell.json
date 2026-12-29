@@ -284,6 +284,8 @@
   "cast.refusedBody": "Je koos ‘{choice}’.",
   "cast.refusedChange": "Wijzigen in Instellingen",
   "cast.unsavedBody": "Je keuze kon niet worden opgeslagen. Ze geldt tot je je afmeldt.",
+  "cast.wholeTitle": "{app} ziet je hele scherm",
+  "cast.wholeBody": "Je hebt toegestaan dat het dit ziet zonder te vragen.",
   "cast.manyTitle": "{app} blijft om je scherm vragen",
   "cast.manyBody": "Je hebt drie keer geannuleerd. LordOS vraagt het een minuut lang niet meer.",
   "cast.bodyMany": "Kies de schermen en vensters om te delen. De app ziet alleen die, tot je stopt met delen.",

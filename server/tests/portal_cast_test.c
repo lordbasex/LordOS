@@ -80,6 +80,8 @@ int castperm_tell(int pid, int pidfd, const char *scope, char *out, size_t n) {
 int castperm_get(const char *who) { return who && !strncmp(who, "flatpak:", 8) ? CASTPERM_ALLOW : told_app && who && !strcmp(who, told_app) ? perm_state : 0; }
 int castperm_set(const char *who, int state) { (void)who; perm_sets++; if (perm_unsaved) return -1; perm_state = state; return 0; }
 int castperm_any_no(void) { return 0; }
+static int whole_on;                        /* "the whole screen without asking" */
+int castperm_whole(const char *who) { return whole_on && castperm_get(who) == CASTPERM_ALLOW; }
 static int lists_slow;                      /* the packages' lists are being read */
 int castperm_ready(void) { return !lists_slow; }
 static int denied_pid;
@@ -90,6 +92,8 @@ int castperm_denied(const char *who, int sure, int pid, char *out, size_t n) {
     return w != NULL;
 }
 #endif
+static int alone;                           /* main.c: one display, nobody watching, the person's own click */
+int portal_cast_alone(uint32_t *display) { if (alone) *display = 77; return alone; }
 int restrict_blocks(const char *fwid, uint32_t flag) { (void)fwid; (void)flag; return screen_blocked; }
 int cast_available(void) { return 1; }
 static int begun, begun_n, begun_id;
@@ -471,6 +475,54 @@ static void test_insist(void) {
         if (i % 2) portal_cast_chosen(json_id(), NULL, 0); else portal_cast_chosen(json_id(), &mon, 1);
         session_close(s);
     }
+}
+
+/* "The whole screen without asking": no chooser, a notice each time it starts, and every way back to the chooser. */
+static void test_whole(void) {
+    char s[400];
+    fake_app = NULL;
+    told_app = "desktop:google-chrome";
+    perm_state = CASTPERM_ALLOW;
+    whole_on = alone = 1;
+    for (int k = 0; k < 2; k++) {                               /* each time, not only the first */
+        emits_cast = 0;
+        int was = begun;
+        cast_start("w1", NULL, s);
+        CHECK(emits_cast == 0 && begun == was + 1 && begun_n == 1 && begun_src[0].kind == CAST_SRC_MONITOR && begun_src[0].display == 77);
+        CHECK(strcmp(last_kind, "portal-cast-whole") != 0);     /* said when it is true: once it runs */
+        portal_cast_streams(begun_id, &(CastStreamInfo){ .node = 40, .w = 1440, .h = 900, .kind = CAST_SRC_MONITOR }, 1);
+        CHECK(!strcmp(last_kind, "portal-cast-whole") && strstr(last_json, "\"who\":\"desktop:google-chrome\"") && json_id() == begun_id);
+        pump(100);
+        Got *g = last_response();
+        CHECK(g && g->code == 0 && !g->token[0]);               /* nothing to come back with */
+        session_close(s);
+    }
+    /* asks_again: 1 the chooser */
+    alone = 0; CHECK(asks_again("w2", NULL)); alone = 1;        /* two displays, somebody watching, an agent's click */
+    whole_on = 0; CHECK(asks_again("w3", NULL)); whole_on = 1;
+    cast_types = 2; CHECK(asks_again("w4", NULL));              /* a window */
+    cast_types = 3; CHECK(asks_again("w5", NULL)); cast_types = 1;
+    told_app = NULL; CHECK(asks_again("w6", NULL));             /* a program that can't be told apart */
+    fake_app = "desktop:lordos-web-meeting"; CHECK(asks_again("w7", NULL)); fake_app = NULL;    /* named, not told for sure */
+    told_app = "desktop:google-chrome";
+    screen_blocked = 1;                                         /* a restriction wins */
+    emits_cast = 0;
+    int was = begun;
+    cast_start("w8", NULL, s);
+    CHECK(emits_cast == 0 && begun == was && last_response() && last_response()->code == 2);
+    screen_blocked = 0;
+    portal_cast_away(1); refused_away("w9", NULL); portal_cast_away(0);         /* and the lock */
+    perm_state = CASTPERM_DENY;
+    cast_start("w10", NULL, s);
+    CHECK(emits_cast == 0 && begun == was && last_response() && last_response()->code == 2);
+    shot_call("Screenshot");                                    /* a picture of it: refused, and with a yes, asked as always */
+    CHECK(strcmp(last_kind, "portal-shot") != 0);
+    perm_state = CASTPERM_ALLOW;
+    shot_call("Screenshot");
+    CHECK(!strcmp(last_kind, "portal-shot"));
+    portal_shot_chosen(json_id(), NULL, NULL, NULL);
+    whole_on = alone = 0;
+    told_app = NULL;
 }
 
 /* A program that takes its own chooser away has to wait a moment, more each time; nobody else does. */
@@ -1296,6 +1348,7 @@ int main(void) {
     test_permission();
     test_ended();
     test_away();
+    test_whole();
     test_lists();
     test_closes();
     test_insist();

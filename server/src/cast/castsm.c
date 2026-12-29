@@ -250,6 +250,10 @@ void csm_insist_cancel(CsInsist *c, const char *who, double now) {
     else o->at[o->n++] = now;
 }
 
+int csm_whole(const CsSess *s, int sure, int turned_on, int alone) {
+    return s && s->st == CS_CHOOSING && s->types == CSM_TYPE_MONITOR && sure && turned_on && alone;
+}
+
 void csm_insist_closed(CsInsist *c, const char *who, double now) {
     if (!who || !who[0]) return;
     csm_insist_cancel(c, who, now);

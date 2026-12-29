@@ -102,6 +102,17 @@ int main(void) {
 
     CHECK(castperm_set("desktop:tail2", CASTPERM_ASK) == 0 && !castperm_any_no());
 
+    /* ---- the whole screen without asking ---- */
+    CHECK(!castperm_whole("desktop:chrome") && castperm_whole_set("desktop:chrome", 1) == -1 && !castperm_whole("desktop:chrome"));    /* not without a yes */
+    CHECK(castperm_set("desktop:chrome", CASTPERM_ALLOW) == 0 && !castperm_whole("desktop:chrome"));            /* a yes isn't it */
+    CHECK(castperm_whole_set("desktop:chrome", 1) == 0 && castperm_whole("desktop:chrome") && !castperm_whole("desktop:chrome2") && !castperm_whole("") && !castperm_whole(NULL));
+    CHECK(castperm_set("desktop:chrome", CASTPERM_ALLOW) == 0 && !castperm_whole("desktop:chrome"));            /* any answer turns it off */
+    CHECK(castperm_whole_set("desktop:chrome", 1) == 0 && castperm_set("desktop:chrome", CASTPERM_DENY) == 0 && !castperm_whole("desktop:chrome"));
+    CHECK(castperm_set("desktop:chrome", CASTPERM_ALLOW) == 0 && !castperm_whole("desktop:chrome"));            /* and it doesn't come back with a yes */
+    CHECK(castperm_whole_set("desktop:chrome", 1) == 0 && castperm_whole_set("desktop:chrome", 0) == 0 && !castperm_whole("desktop:chrome") && castperm_get("desktop:chrome") == CASTPERM_ALLOW);
+    CHECK(castperm_whole_set("desktop:-odd", 1) == -1 && castperm_whole_set("program:/usr/bin/x", 1) == -1 && castperm_whole_set(NULL, 1) == -1);
+    CHECK(!perm_declarable("screen-whole") && perm_from_name("screen-whole") == PERM_SCREEN_WHOLE);
+
     /* ---- the app's own package, for a start script that became a program (launchid.c asks) ---- */
     CHECK(launchid_own("chrome", "/usr/bin/sleep") && launchid_own("chrome2", "/usr/bin/sleep") && !launchid_own("chrome", "/usr/bin/tail") && !launchid_own("tail", "/usr/bin/sleep"));
     CHECK(!launchid_own("alone", "/usr/bin/yes") && !launchid_own("home", "/usr/bin/sleep") && !launchid_own("", "/usr/bin/sleep"));   /* no package's, no system entry */
@@ -113,6 +124,9 @@ int main(void) {
         CHECK(castperm_set("desktop:chrome", CASTPERM_DENY) == -1 && castperm_get("desktop:chrome") == CASTPERM_DENY && castperm_any_no());
         CHECK(denied("desktop:chrome", 1, sl) && denied("", 0, other) && !strcmp(out, "desktop:chrome") && denied("desktop:chrome2", 1, sl));
         CHECK(castperm_set("desktop:chrome", CASTPERM_ALLOW) == -1 && castperm_get("desktop:chrome") == CASTPERM_ALLOW && !denied("", 0, other));
+        CHECK(castperm_whole_set("desktop:chrome", 1) == -1 && !castperm_whole("desktop:chrome"));      /* never one that isn't kept */
+        CHECK(chmod(p, 0700) == 0 && castperm_set("desktop:chrome", CASTPERM_ALLOW) == 0 && castperm_whole_set("desktop:chrome", 1) == 0 && chmod(p, 0500) == 0);
+        CHECK(castperm_whole_set("desktop:chrome", 0) == -1 && !castperm_whole("desktop:chrome"));      /* off at once, written down or not */
     }
     CHECK(chmod(p, 0700) == 0);
     CHECK(castperm_set("desktop:chrome", CASTPERM_ASK) == 0 && castperm_get("desktop:chrome") == CASTPERM_ASK && !castperm_any_no());      /* written now: nothing is held */

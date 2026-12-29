@@ -48,6 +48,8 @@ int castperm_tell(int pid, int pidfd, const char *scope, char *out, size_t n) { 
 int castperm_get(const char *who) { (void)who; return 0; }
 int castperm_any_no(void) { return 0; }
 int castperm_ready(void) { return 1; }
+int castperm_whole(const char *who) { (void)who; return 0; }
+int portal_cast_alone(uint32_t *display) { (void)display; return 0; }
 int castperm_set(const char *who, int state) { (void)who; (void)state; return 0; }
 int castperm_denied(const char *who, int sure, int pid, char *out, size_t n) { (void)who; (void)sure; (void)pid; if (n) out[0] = 0; return 0; }
 /* lending to Flatpak apps (fplend.c, its own tests): nobody here is one */

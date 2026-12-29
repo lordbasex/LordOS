@@ -284,6 +284,8 @@
   "cast.refusedBody": "Você escolheu “{choice}”.",
   "cast.refusedChange": "Mudar em Ajustes",
   "cast.unsavedBody": "Sua escolha não pôde ser salva. Ela vale até você encerrar a sessão.",
+  "cast.wholeTitle": "{app} vê sua tela inteira",
+  "cast.wholeBody": "Você permitiu que ele a veja sem perguntar.",
   "cast.manyTitle": "{app} insiste em ver sua tela",
   "cast.manyBody": "Você cancelou três vezes. O LordOS não vai perguntar de novo por um minuto.",
   "cast.bodyMany": "Escolha as telas e as janelas para compartilhar. O app vê só isso, até você parar de compartilhar.",

@@ -5,6 +5,7 @@ import { View, Text, useTheme, useLocale, Segmented, useStore, perms, permsRev, 
 import { Stack, Section, SettingRow, Badge, Note, StatusDot, tint } from './ui.jsx';
 import { HistorySection } from './History.jsx';
 import { privacyApps, rowChoices, isLinuxScreen } from './privacymodel.js';
+import { ScreenRow } from './ScreenRow.jsx';
 
 // Small monochrome pictures for the permissions whose usual symbols are color emoji.
 function CameraGlyph() {
@@ -79,6 +80,8 @@ const PermBadge = ({ glyph: G, color }) => (typeof G === 'string' ? <Badge glyph
 // (privacymodel.js; a built-in app is listed before it ever asked, GitHub #219).
 const appsFor = (perm, decisions) => privacyApps(perm, { packages: packages.list(), systemApps: listApps(), decisions, listed, nameOf });
 
+const LinuxRow = ({ name, children }) => <SettingRow label={name}>{children}</SettingRow>;
+
 function PermSection({ perm, glyph, color }) {
   const { t: tr } = useLocale();
   useStore(permsRev);
@@ -87,7 +90,7 @@ function PermSection({ perm, glyph, color }) {
   if (!apps.length) return null;
   return (
     <Section icon={<PermBadge glyph={glyph} color={color} />} title={tr(`privacy.perm.${perm}`)} footer={tr(`privacy.permHint.${perm}`)}>
-      {apps.map(([id, name]) => (
+      {apps.map(([id, name]) => (isLinuxScreen(id, perm) ? <ScreenRow key={id} id={id} name={name} Row={LinuxRow} /> :
         <SettingRow key={id} label={name} hint={BY_IDENTITY.has(perm) ? shortcutsWhoText(id) || undefined : undefined}>
           <Segmented small final value={perms.get(id, perm)} onChange={(s) => perms.set(id, perm, s)}
             options={rowChoices(id, perm, perms.builtinDefault(id, perm)).map(([k, label]) => [k, tr(label)])} />

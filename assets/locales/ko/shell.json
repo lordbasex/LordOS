@@ -280,6 +280,8 @@
   "cast.refusedBody": "‘{choice}’을(를) 선택했습니다.",
   "cast.refusedChange": "설정에서 변경",
   "cast.unsavedBody": "선택을 저장하지 못했습니다. 로그아웃할 때까지 적용됩니다.",
+  "cast.wholeTitle": "{app}이(가) 전체 화면을 보고 있습니다",
+  "cast.wholeBody": "묻지 않고 보도록 허용했습니다.",
   "cast.manyTitle": "{app}이(가) 화면을 계속 요청합니다",
   "cast.manyBody": "세 번 취소했습니다. LordOS가 1분 동안 다시 묻지 않습니다.",
   "cast.bodyMany": "공유할 화면과 윈도우를 선택하십시오. 공유를 중단할 때까지 앱에는 그것만 보입니다.",

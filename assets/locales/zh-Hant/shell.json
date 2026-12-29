@@ -280,6 +280,8 @@
   "cast.refusedBody": "你選擇了「{choice}」。",
   "cast.refusedChange": "在設定中更改",
   "cast.unsavedBody": "無法儲存你的選擇。它在你登出之前有效。",
+  "cast.wholeTitle": "{app} 正在查看你的整個螢幕",
+  "cast.wholeBody": "你已允許它不經詢問即可查看。",
   "cast.manyTitle": "{app} 一直要求查看你的螢幕",
   "cast.manyBody": "你已取消三次。LordOS 一分鐘內不會再詢問。",
   "cast.bodyMany": "選擇要分享的螢幕和視窗。在你停止分享之前，App 只能看到這些內容。",

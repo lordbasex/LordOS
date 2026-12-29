@@ -284,6 +284,8 @@
   "cast.refusedBody": "You chose “{choice}”.",
   "cast.refusedChange": "Change in Settings",
   "cast.unsavedBody": "Your choice couldn’t be saved. It holds until you sign out.",
+  "cast.wholeTitle": "{app} sees your whole screen",
+  "cast.wholeBody": "You let it see it without asking you.",
   "cast.manyTitle": "{app} keeps asking for your screen",
   "cast.manyBody": "You cancelled three times. LordOS won’t ask you again for a minute.",
   "cast.bodyMany": "Pick the screens and windows to share. The app sees only those, until you stop sharing.",

@@ -54,6 +54,9 @@ void portal_cast_chosen(int id, const CastSource *src, int n);
  * chooser, deny ends it. portal_cast_perm: app's "screen" permission changed in Settings: a refused one stops sharing now. */
 int  portal_cast_allow(int id, int allow);     /* 1, or 0 when the answer couldn't be saved (it holds until the session ends) */
 void portal_cast_perm(const char *app);
+/* main.c's: 1 and its connector when this session is on exactly one display and nobody but the person at the computer has it: no
+ * viewer, no share, and the last click or key was neither a viewer's nor an AI agent's */
+int  portal_cast_alone(uint32_t *display);
 void portal_cast_shown(int id);
 void portal_cast_stop(int id);
 int  portal_cast_thumb(int id, const CastSource *src);

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { privacyApps, permChoices, rowChoices, isLinuxScreen } = await import(path.join(here, '../../apps/settings/privacymodel.js'));
+const { privacyApps, permChoices, rowChoices, isLinuxScreen, screenValue, screenSet } = await import(path.join(here, '../../apps/settings/privacymodel.js'));
 
 let n = 0, bad = 0;
 const eq = (name, got, want) => {
@@ -36,12 +36,24 @@ eq('a permission that starts allowed: Allow or Don\'t Allow', permChoices('allow
 eq('any other: Allow, Ask, Don\'t Allow', permChoices('ask'), ['allow', 'ask', 'deny']);
 eq('no answer: the three', permChoices(undefined), ['allow', 'ask', 'deny']);
 
-const each = [['allow', 'privacy.eachTime'], ['deny', 'privacy.deny']];
+const each = [['allow', 'privacy.eachTime'], ['whole', 'privacy.wholeShort'], ['deny', 'privacy.deny']];
 eq('a Linux program sharing the screen: choose each time, or no', rowChoices('desktop:google-chrome', 'screen', 'ask'), each);
 eq('a Flatpak app too', rowChoices('flatpak:org.mozilla.firefox', 'screen'), each);
 eq('a LordOS app keeps its three', rowChoices('photos', 'screen', 'ask').map(([k]) => k), ['allow', 'ask', 'deny']);
 eq('another permission keeps its three', rowChoices('desktop:google-chrome', 'shortcuts').map(([k]) => k), ['allow', 'ask', 'deny']);
 eq('no other identity is one', ['program:/usr/bin/x', 'desktop:', 'desktop:../x', 'desktop:a/b', '', null].filter((id) => isLinuxScreen(id, 'screen')), []);
+
+// the row's three, over what lord-server keeps apart
+const kept = {}, sets = [];
+let full = false;
+const perms = { get: (id, p) => kept[p] || 'ask', set: (id, p, v) => { sets.push(`${p}=${v}`); if (full) return false; kept[p] = v; if (p === 'screen') delete kept['screen-whole']; return true; } };
+eq('refused', [screenSet(perms, 'desktop:a', 'deny'), screenValue(perms, 'desktop:a')], [true, 'deny']);
+eq('without asking, from refused: allowed first', [screenSet(perms, 'desktop:a', 'whole'), screenValue(perms, 'desktop:a'), sets.splice(0)], [true, 'whole', ['screen=deny', 'screen=allow', 'screen-whole=allow']]);
+eq('back to each time', [screenSet(perms, 'desktop:a', 'allow'), screenValue(perms, 'desktop:a'), sets.splice(0)], [true, 'allow', ['screen=allow']]);
+full = true;
+eq('it can\'t be written down: not on, and said', [screenSet(perms, 'desktop:a', 'whole'), screenValue(perms, 'desktop:a')], [false, 'allow']);
+kept.screen = 'deny'; kept['screen-whole'] = 'allow';
+eq('refused wins over what is left of the other', screenValue(perms, 'desktop:a'), 'deny');
 
 console.log(bad ? `privacy-model: ${bad} of ${n} failed` : `privacy-model: ${n} checks passed`);
 process.exit(bad ? 1 : 0);

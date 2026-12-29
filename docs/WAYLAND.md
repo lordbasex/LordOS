@@ -1623,6 +1623,8 @@ sandboxed helper `lord-screencast`, the only binary that links `libpipewire-0.3`
   changed in Settings → Privacy. Yes only opens the chooser below, every time. No answers the program at once, ends what it shares, covers
   its screenshots, and is said in a notice (`portal-cast-refused`). A no also reaches the same program started another way: by the program
   of the refused app's entry, and by the files its Debian package brought (`dpkg_brought`). One that can't be written down holds until the session ends, and says so.
+- **Without asking** (0.8.10.6, in development; `csm_whole`): with `screen-whole` on for the program (`castperm_whole`; Settings → Privacy only, off by default), a `Start` for monitors alone begins with no chooser when the
+  session has exactly one display and nobody else sees or drives it (`portal_cast_alone` in `main.c`). The shell gets `portal-cast-whole` once the stream runs and says so in a notice with Stop sharing. No restore token is given.
 - **Who may answer** (0.8.10.6, in development): the person at the computer. `lord.portal.castAllow`, a choice in `cast`, `shot` and `color` are refused to an agent
   (`HANDS_GUARD`) and to a remote viewer (`portal.viewer`; `server/src/sec/viewerinput.h`), who may only cancel; `lord.portal.castMay()` says it beforehand, so that the
   chooser stays up and tells why. A click counts after 600 ms on screen without another (`castGuardOk`). Locked or away, `Start` and a screenshot get response 2
