@@ -809,10 +809,14 @@ F3 or View → Split View shows two panes side by side in one window (`apps/file
   decisions `permisos.json` and `firewall.json`, the blocklists (0.8.5), `backup.json`, the Mail
   accounts and cache, the Passwords vaults, and (0.8.10.6, in development) the folders where a browser
   finds what it installs or starts: `External Extensions` and `NativeMessagingHosts` of Chromium,
-  `NativeMessagingHosts` of Google Chrome, and `extensions`, `native-messaging-hosts` and
-  `pkcs11-modules` in `~/.mozilla`). Copying *from* them is allowed, except from the vaults. A folder
-  that holds one of them, such as `~/.config/chromium` or `~/.mozilla`, isn't moved, renamed or sent to the Trash either,
+  `NativeMessagingHosts` of Google Chrome, Brave, Edge and Vivaldi, and `extensions`,
+  `native-messaging-hosts` and `pkcs11-modules` in `~/.mozilla`). Copying *from* them is allowed, except from the vaults,
   and Backups doesn't restore into them, as with the others.
+- **A browser's folder can't be moved whole** (0.8.10.6, in development). A folder that holds a protected one isn't moved, renamed or
+  sent to the Trash either, so `~/.mozilla`, `~/.config/chromium`, `~/.config/google-chrome`, `~/.config/BraveSoftware`,
+  `~/.config/microsoft-edge` and `~/.config/vivaldi` stay where they are. Files says why, and what can be moved instead: the
+  browser's profile, inside it (`~/.mozilla/firefox`, or `Default` in the others), which is what starting again from nothing needs
+  (`fs.protectedBrowser`). The profile itself isn't protected.
 - There is no general `remove`.
 
 ## «Open with» a Linux app: `lord.apps.launchWith(id, path)`

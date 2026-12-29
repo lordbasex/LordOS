@@ -162,12 +162,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     there are vaults. *Browsers and sites* has every browser with its vault, lets you name it, and unlinks it at once also with that vault locked. A
     new password set in Passwords keeps the links; when one ends by itself, the page says why. Which vault each browser uses is kept in a small
     file on this computer that isn't encrypted, with no key and no account in it: docs/PASSWORDS-BROWSER.md "One browser, one vault".
+    Taking the extension away from a browser in Passwords unlinks every link of that browser, whatever name you gave it, and says so
+    when it can't tell.
   - **A login you type and already have:** the browser isn't told, and LordOS's question says "You already have this account" and
     offers to update it.
   - **It fills, saves and updates passwords, suggests new ones, and writes 2FA codes.** "Copy Password" goes to LordOS's secret
     clipboard and the browser never has it. "Lock" locks. With the vault locked, Passwords comes to the front to be opened as
     always, security key and PIN included, and the browser comes back.
-  - **Only https pages.** On any other the extension isn't there. `publicsuffix`, Debian's list of public suffixes, is a new dependency.
+  - **A page can't ask by itself.** A form that a page sends over and over with a script brings nothing to LordOS: each key or click of
+    yours is worth one question about keeping a password, and what a site causes is counted apart from the accounts filled in others.
+  - **Only https pages.** On any other the extension isn't there, and LordOS's side takes no other address. `publicsuffix`, Debian's list of public suffixes, is a new dependency.
   - **Passwords → Browsers and sites:** what each browser may do, "Ask on every fill", the sites allowed since the vault was
     opened, and Remove.
   - **`lord-pwproxy`,** new: the small program a browser starts, static, with no privileges, which keeps nothing. It speaks only
@@ -178,10 +182,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     the extension's `pwext_*`, `tests/pwext/browser.mjs` in real browsers and `tools/vm/e2e/passwords-browser/hostile.py` (a
     hostile program of the same account).
 - **Files and LordOS's apps can't write where a browser finds what to install or start.** The person's own folders for extensions, for the programs
-  an extension starts and for security modules, of Chromium, Google Chrome and Firefox (`External Extensions`, `NativeMessagingHosts`, and
-  `extensions`, `native-messaging-hosts` and `pkcs11-modules` in `~/.mozilla`), are on `lord.fs`'s deny list. They can be read and copied; the
+  an extension starts and for security modules, of Chromium, Google Chrome, Brave, Edge, Vivaldi and Firefox (`External Extensions`, `NativeMessagingHosts`,
+  and `extensions`, `native-messaging-hosts` and `pkcs11-modules` in `~/.mozilla`), are on `lord.fs`'s deny list. They can be read and copied; the
   browsers, and their own installers, write there as always. Files doesn't delete, move or rename a folder that has one inside, such as
-  `~/.mozilla`: docs/FILES.md.
+  `~/.mozilla`; it says why, and that the browser's profile inside it can be moved: docs/FILES.md.
 - **Each app's microphone and camera, chosen in its Settings window.** Voice Recorder had one; Camera, Screenshots and LordOS Studio
   have one too now, all with the same piece (`sdk/sourcepicker.jsx`, its rules in `sdk/sourcemodel.js`), and Personal Voice shows it in
   its sheet. The first entry is the automatic one and says what it is now: "The system's (now: …)", "Automatic (now: …)".

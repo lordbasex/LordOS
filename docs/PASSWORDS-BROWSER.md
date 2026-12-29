@@ -209,8 +209,9 @@ protects the logins is behind them:
 3. **The first time for each login on each site, LordOS asks,** and shows what it found. Before the yes the browser is told
    nothing: not the user names, not the titles, **not even whether there is something**.
 4. **Limits:** one question at a time; ten new sites in ten minutes; three refusals in a row turn the browser off until the person
-   turns it on in Passwords; thirty fills, codes and copies a minute; five pairings, six unlocks, five locks and ten copies in ten
-   minutes.
+   turns it on in Passwords; thirty fills, codes, copies, saves and new passwords a minute; five pairings, six unlocks, five locks and
+   ten copies in ten minutes. **What a page can bring about has a count of its own:** whether a password that was sent is the one kept is
+   compared ten times a minute for each login and address, so a page that sends its form over and over takes nothing from another site.
 5. **Everything is forgotten when the vault locks.**
 6. **An AI agent can neither answer nor cause.** The prompts are out of its reach at every level, and a pairing, a pick, a fill or a
    save is refused while the last click or key was an agent's: it can press the extension's menu, and gets nothing. A browser takes a
@@ -282,8 +283,8 @@ the entry.
 **https only.** The extension is on `https` pages only, **with no exception for this computer's own addresses, a router or a printer**
 (decided by the maintainer 2026-12-29): on any other page it isn't there, sees nothing and puts no key in the fields. If somebody
 opens its button there, it says that LordOS only fills https pages, or that this is a page of the browser; which of the two, it
-can't know without a permission over the page. `lord-vault` still takes an address of this computer without https (`localhost`,
-`127.0.0.1`, `[::1]`), as approved with the connector; **the extension never gets there.**
+can't know without a permission over the page. **`lord-server` and `lord-vault` are the same:** an address that isn't https is no
+address for them, whoever asks and whatever they ask for, `localhost`, `127.0.0.1` and `[::1]` included.
 
 **A yes for one time.** "Use Once" for another address of the site, and every yes with "Ask on every fill", are good for one fill
 or one copy. Used up, they say nothing any more, not even if a password is the same. Changing a password from there doesn't make
@@ -317,7 +318,7 @@ linked again, with six new digits. Each profile of a browser is a browser of its
 
 | | Where | What it says |
 |---|---|---|
-| The small file | `links`, in `~/.local/share/lordos/vaults`, a folder of `lord-server`'s alone. Not encrypted | For each browser: a hash of its key, its name, its vault's mark and the date. No key, no address, no login. Also, which file the first vault is: that same identity is already in the list of vaults |
+| The small file | `links`, in `~/.local/share/lordos/vaults`, a folder of `lord-server`'s alone. Not encrypted | For each browser: a hash of its key, its name, which program it is, its vault's mark and the date. No key, no address, no login. Also, which file the first vault is: that same identity is already in the list of vaults |
 | The vault's own | A sealed file beside the vault, as before | The browser's hash and what it may do |
 
 A browser is answered if the small file says that vault **and** that vault's own list has the whole hash. The small file alone gives
@@ -333,6 +334,10 @@ as if a stranger had written it: whole, in its exact shape, this user's own and 
   takes the others out of its list. That is how an unlink made while it was locked gets there.
 - **Unlinking counts at once,** and a login being given at that moment is cut. The row goes from the page when `lord-server` has written it, and not
   before: if it can't, the page says that the browser is still linked.
+- **Which program each one is** (Chromium, Google Chrome or Firefox ESR, as `lord-server` saw it) is kept apart from its name, which the
+  person can change. It is what Passwords goes by when it takes the extension away from a browser: every link of that program ends,
+  whatever it is called, and no other. One linked by an earlier build has no program written, and is still read; it is filled in when that
+  browser asks. While one is unknown, or if the list can't be read, the page says that a browser may be linked still.
 - **If the small file can't be read, nobody is linked,** no vault is told to take anything out, and the page says so with a button to try
   again. It never says "no browsers". Linking one then makes that file anew, with only that one in it.
 
@@ -579,6 +584,11 @@ a minute in the extension's memory (longer only while the popup is showing it), 
 site's page, only the popup offers it. A browser that shuts the extension's background down in that minute loses the offer, not
 the password the person typed.
 
+**Only what the person sends counts.** A page can send its form by itself as often as it likes, and the browser says of that what it says
+of a person's. So each key or click of theirs in that page is worth one question to LordOS, for a minute: a site that checks something
+before sending, or sends it from a script, is asked about as always. In a frame inside another page, such as a puzzle to prove who one is,
+the press isn't seen by the form's page: there it is the browser's own word (`navigator.userActivation`), once every five seconds.
+
 **A new password.** In a new account's or a change's field the menu starts with "Sugerir una contraseña segura", shows it and
 writes it in both fields.
 
@@ -654,7 +664,8 @@ opened; then its key in the toolbar links it. Nothing is installed by updating L
 - **Nothing else of LordOS writes where a browser looks:** `lord.fs` refuses to write in the person's own folders from which Chromium, Chrome or
   Firefox take an extension, a program for one, or a library (`fsprotect.h`; `docs/FILES.md`). Which ones they are was seen with each
   browser's own system calls: Firefox ESR 153 looks in `~/.mozilla` also when its profiles are in `~/.config/mozilla`, and Chrome
-  takes no extension from the person's folder. Its beta and unstable folders are there by their names, not tried. The browsers go on as always.
+  takes no extension from the person's folder. Its beta and unstable folders, and those of Brave, Edge and Vivaldi, which read the same
+  kind of file, are there by their names, not tried. The browsers go on as always.
 - **Updates come with LordOS:** the link is the same, its target changes. A system that never pressed Install gets nothing, and there
   is nothing to migrate.
 - **Removing LordOS** removes the two system links (the package's `postrm`, never on an upgrade). A link left in somebody's own folder
@@ -924,7 +935,7 @@ save, link or lock, at the levels approve and full, 64 checks. Before that test,
 something just before.
 
 **Hostile pages in real browsers,** with a stand-in for LordOS (`pwext/browser.mjs`: covers, frames, look-alikes, forms that send
-elsewhere, clicks and keys without a pause, a vault that locks while the menu is open): 2026-12-29, Chromium 67 of 67, Firefox ESR 57 of 57
+elsewhere, clicks and keys without a pause, a vault that locks while the menu is open): 2026-12-29, Chromium 74 of 74, Firefox ESR 64 of 64
 (fewer because in Firefox a click in the page fills nothing, so what covers the menu has nothing to win). Not run in Chrome, which doesn't let a
 test load an extension.
 
@@ -936,10 +947,10 @@ off the list, one too long, nine hundred logins, one that says everything was al
 own), and a login's connection used twice, late or for something else. The page (`passwords_onevault_scene`): a list that can't be read, an unlinking
 that fails, one that ended.
 
-**Without a machine:** what a browser may write, the limits and who is calling, 14,855 checks with random messages (ASan, UBSan);
+**Without a machine:** what a browser may write, the limits and who is calling, 14,864 checks with random messages (ASan, UBSan);
 the matching, 508,032 pairs compared with the extension's own rules in JavaScript; the whole path with a real `lord-vault`,
-237 checks with an `.lvault` and 244 with a `.kdbx`; ten impostors at the socket; the extension's own, 3,238 on detection and texts,
-173 on who may ask for what, 110 addresses and 70,573 random events on what a yes covers; LordOS's questions, 56. The vault's own
+251 checks with an `.lvault` and 258 with a `.kdbx`; ten impostors at the socket; the extension's own, 3,238 on detection and texts,
+174 on who may ask for what, 110 addresses and 70,573 random events on what a yes covers; LordOS's questions, 56. The vault's own
 suites pass as before.
 
 **Not tried, or known not to work:**
@@ -949,6 +960,13 @@ suites pass as before.
 - **The browser's own manager gets in the way.** Chrome's offer to save opens on top of ours, and its list of addresses typed before
   covers part of our menu; after a fill, Chromium and Chrome offer to keep that same login. The extension's options page can turn off
   the offers (A13).
+- **The user name and the 2FA code are copied by the browser,** with its own clipboard, so they stay in LordOS's clipboard history as anything
+  a program copies. Only the password goes by LordOS's secret clipboard: the word for it (`copy`) gives `lord-server` a password and nothing
+  else, and another thing in it would be a new word of the closed list.
+- **A browser's own profile isn't protected** from Files and LordOS's apps: the folder where Firefox keeps an extension installed by hand
+  and its `user.js`, or Chromium's `Default/Extensions` and `Secure Preferences`. They are read when the browser starts, but they are
+  part of a profile that people move, copy, restore with Backups and start again from nothing, and the files next to them, which say
+  the same things, would be open still. What is protected is what isn't the profile's: `docs/FILES.md`.
 - For three seconds after an AI agent's click, a person's own is taken as the agent's and is refused.
 - What a person types on a site not allowed yet brings the browser's card "Save this account?" even if it is already kept: before a yes
   the browser can't be told. LordOS's own question does say "You already have this account", and the browser gets the same answer
