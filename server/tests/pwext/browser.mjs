@@ -64,7 +64,9 @@ const person = (p) => fs.writeFileSync(STATE, JSON.stringify({ ...getState(), pe
 const settle = async () => { for (let k = -1; k !== (getState().log || []).length;) { k = (getState().log || []).length; await sleep(600); } };
 const fills = () => (getState().log || []).filter((x) => x === 'fill').length;
 setState({});
-const extId = [...createHash('sha256').update(EXT).digest('hex').slice(0, 32)].map((c) => 'abcdefghijklmnop'[parseInt(c, 16)]).join('');
+// Chromium's id for it: from the key in its manifest, or from its folder without one
+const ownKey = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')).key;
+const extId = [...createHash('sha256').update(ownKey ? Buffer.from(ownKey, 'base64') : EXT).digest('hex').slice(0, 32)].map((c) => 'abcdefghijklmnop'[parseInt(c, 16)]).join('');
 const wrapper = path.join(TMP, 'standin.sh');
 fs.writeFileSync(wrapper, `#!/bin/sh\nPWEXT_STATE='${STATE}' exec '${process.execPath}' '${path.join(HERE, 'standin-host.mjs')}'\n`, { mode: 0o755 });
 const hostFile = (dir, more) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'org.lordos.passwords.json'), JSON.stringify({ name: 'org.lordos.passwords', description: 'stand-in for tests', path: wrapper, type: 'stdio', ...more })); };
@@ -157,7 +159,8 @@ async function firefox() {
   const prefs = { 'network.dns.forceResolve': '127.0.0.1', 'network.socket.forcePort': '443=8443;80=8080', 'extensions.webextensions.uuids': JSON.stringify({ 'passwords@lordos.org': UUID }), 'intl.locale.requested': lang === 'es' ? 'es-AR' : 'en-US',
     'layout.css.prefers-color-scheme.content-override': dark ? 0 : 1, 'ui.systemUsesDarkTheme': dark ? 1 : 0, 'browser.shell.checkDefaultBrowser': false, 'datareporting.policy.dataSubmissionEnabled': false, 'dom.security.https_first': false, 'security.insecure_field_warning.contextual.enabled': false,
     'signon.rememberSignons': false, 'app.normandy.enabled': false, 'browser.aboutwelcome.enabled': false, 'dom.disable_open_during_load': false, 'browser.preonboarding.enabled': false,
-    'datareporting.policy.dataSubmissionPolicyBypassNotification': true, 'extensions.webextensions.restrictedDomains': '' };
+    'datareporting.policy.dataSubmissionPolicyBypassNotification': true, 'extensions.webextensions.restrictedDomains': '',
+    'extensions.enabledScopes': 1 };          // not the one LordOS put in for every account, if it is here
   fs.writeFileSync(path.join(prof, 'user.js'), Object.entries(prefs).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('\n'));
   proc = spawn('firefox-esr', [...(process.env.DISPLAY ? [] : ['--headless']), '--profile', prof, '--remote-debugging-port', '9444', '--width', '1000', '--height', '720', 'about:blank'], { env, stdio: ['ignore', 'ignore', process.env.PWEXT_LOG ? 'inherit' : 'ignore'] });
   const c = await until(async () => { const k = socket('ws://127.0.0.1:9444/session'); await k.ready; return k; }, 40000);
