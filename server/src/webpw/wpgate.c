@@ -4,10 +4,27 @@
 #include <stdio.h>
 #include <string.h>
 
-int wg_ask(WpGate *g, double now) {
-    if (now - g->minute >= 60 || now < g->minute) { g->minute = now; g->asks = 0; }
-    return g->asks < WG_ASKS ? ++g->asks : 0;
+static uint64_t name_of(const char *a, const char *b) {
+    uint64_t h = 1469598103934665603u;
+    for (; *a; a++) h = (h ^ (unsigned char)*a) * 1099511628211u;
+    for (h = (h ^ 256) * 1099511628211u; *b; b++) h = (h ^ (unsigned char)*b) * 1099511628211u;
+    return h ? h : 1;
 }
+static int one_more(WgCount *c, int size, uint64_t who, double now, int most) {
+    WgCount *w = c;
+    for (int i = 0; i < size; i++) {
+        if (c[i].who == who) { w = &c[i]; break; }
+        if (!c[i].who ? w->who != 0 : w->who && c[i].minute < w->minute) w = &c[i];
+    }
+    if (w->who != who || now - w->minute >= 60 || now < w->minute) *w = (WgCount){ who, now, 0 };
+    return w->n < most ? ++w->n : 0;
+}
+int wg_ask(WpGate *g, double now, const char *browser) {
+    if (now - g->minute >= 60 || now < g->minute) { g->minute = now; g->asks = 0; }
+    if (g->asks >= WG_ASKS || !one_more(g->by, WG_WHO, name_of(browser, ""), now, WG_BROWSER)) return 0;
+    return ++g->asks;
+}
+int wg_site(WpGate *g, double now, const char *key, const char *origin) { return one_more(g->site, WG_SITES, name_of(key, origin), now, WG_SITE); }
 
 int wg_take(WpGate *g, int kind, double now) {
     static const int most[WG_KINDS] = { WG_PROMPTS, WG_PAIRS, WG_UNLOCKS, WG_OPENS, WG_COPIES, WG_LOCKS };

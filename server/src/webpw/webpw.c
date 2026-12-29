@@ -198,6 +198,11 @@ static void open_sheet(int kind, Peer *p, unsigned no, unsigned gen, char *json,
 
 static void drop(Peer *p) {
     if (Q.p == p) close_sheet();
+    if (p->st == UNLOCKING && !vc_vault_open(p->no)) {           /* it waits no more: from now on, whoever opens that vault does it for themselves */
+        int more = 0;
+        for (int i = 0; i < WEBPW_PEERS; i++) more |= &peers[i] != p && peers[i].st == UNLOCKING && peers[i].no == p->no;
+        if (!more) vplace_asked(p->no, 0);
+    }
     /* a lord-vault had this same connection to write one login in: from here on it can't, whatever it does with it. What it wrote is read */
     if (p->fd >= 0 && p->ask == A_FILL) shutdown(p->fd, SHUT_RDWR);
     if (p->fd >= 0) close(p->fd);
@@ -404,6 +409,7 @@ static void on_question(Peer *p) {
     const WpReq *r = p->r;
     char id[48];
     if (strcmp(r->vault, "main")) { fail(p, "no-vault"); return; }
+    if (r->origin[0] && !wg_site(&G, now, r->key, r->origin)) { fail(p, "too-many"); return; }
     /* an agent's click in the page or in the extension's menu gets nothing that is the person's to give, nor when the
      * person has pressed something else before the browser asked */
     if (r->op != WP_HELLO && r->op != WP_SITE && r->op != WP_LOGINS && (agent() || !H.lately || H.lately())) { agents(p); return; }
@@ -660,7 +666,7 @@ static void take_peers(void) {
         double now = now_s();
         for (int i = 0; i < WEBPW_PEERS && !p; i++) if (!peers[i].st) p = &peers[i];
         WpReq *r = NULL;
-        if (p && wg_ask(&G, now)) who = wppeer_browser(c, &why);
+        if (p && (who = wppeer_browser(c, &why)) && !wg_ask(&G, now, who)) { who = NULL; why = "too many in a minute"; }
         if (who && (r = calloc(1, sizeof *r)) && send(c, WP_GO, sizeof WP_GO - 1, MSG_NOSIGNAL | MSG_DONTWAIT) > 0) {
             *p = (Peer){ .fd = c, .st = READING, .browser = who, .r = r, .until = now + READ_S };
             continue;

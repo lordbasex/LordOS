@@ -146,8 +146,25 @@ static void gate(void) {
     OK("never more in any ten minutes", c > 100 && !over);
     int asks = 0;
     memset(&g, 0, sizeof g);
-    for (int i = 0; i < 1000; i++) asks += wg_ask(&g, 70000 + i * 0.01) > 0;
-    OK("messages of a minute", asks == WG_ASKS && wg_ask(&g, 70061));
+    for (int i = 0; i < 1000; i++) asks += wg_ask(&g, 70000 + i * 0.01, "Chromium") > 0;
+    OK("messages of a minute, of one browser", asks == WG_BROWSER && wg_ask(&g, 70061, "Chromium"));
+    memset(&g, 0, sizeof g);
+    for (int i = asks = 0; i < 1000; i++) asks += wg_ask(&g, 70000 + i * 0.01, "Chromium") > 0;
+    int fox = 0;
+    for (int i = 0; i < 200; i++) fox += wg_ask(&g, 70010, "Firefox") > 0;
+    OK("another browser still has its own", asks == WG_BROWSER && fox == 200);
+    for (int i = 0; i < 4000; i++) asks += wg_ask(&g, 70011 + i * 0.001, i & 1 ? "A" : "B") > 0;
+    OK("and all of them no more than so many", asks + fox == WG_ASKS);
+    memset(&g, 0, sizeof g);
+    int noisy = 0, quiet = 0;
+    for (int i = 0; i < 1000; i++) noisy += wg_site(&g, 70000 + i * 0.01, "k1", "https://noisy.test") > 0;
+    for (int i = 0; i < 20; i++) quiet += wg_site(&g, 70011, "k1", "https://www.example.com") > 0;
+    OK("a page with a lot to say uses up its own", noisy == WG_SITE && quiet == 20);
+    OK("in that browser only", wg_site(&g, 70011, "k2", "https://noisy.test") && !wg_site(&g, 70011, "k1", "https://noisy.test"));
+    OK("for that minute", wg_site(&g, 70061, "k1", "https://noisy.test"));
+    int all = 0;
+    for (int i = 0; i < 500; i++) { char o[40]; snprintf(o, sizeof o, "https://s%d.test", i); all += wg_site(&g, 70062 + i * 0.01, "k1", o) > 0; }
+    OK("more sites than are counted: each has its answer", all == 500);
 
     memset(&g, 0, sizeof g);
     OK("no digits, no code", wg_code(&g, 10, "", "") == -1 && wg_code(&g, 10, I32, "000000") == -1);

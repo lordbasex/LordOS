@@ -57,7 +57,8 @@ for (const firefox of [false, true]) {
       if (ev === 'type') {
         const user = any(USERS), password = rnd() < 0.15 ? lord.logins[0].password : `typed-${++count}`;
         typed.push({ user, origin, password, step });
-        await b.call({ t: 'captured', user, password, actions }, page());
+        clock.now++;
+        await b.call({ t: 'captured', user, password, actions, press: clock.now }, page());
       } else if (ev === 'menu') {
         menu = await b.call({ t: 'menu', actions }, page()); menuOf = { origin, actions };
       } else if (ev === 'pick' && menu?.sheet) {

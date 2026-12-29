@@ -179,15 +179,18 @@
   // A page can send its form by itself as often as it likes, with another password each time, and the browser says of that event what
   // it says of a person's. So each press of theirs in this document is worth one question to LordOS, for a minute: a site may
   // check something first, or send the form from a script. A press in a frame inside (a captcha's) is only known by the browser's word.
+  // Which press it was goes with it: for all the frames of a tab together it is worth one too (background.js).
   const PRESS_MS = 60_000, ACTIVE_MS = 5_000;
   let pressed = -Infinity, spent = -Infinity;
   function press() { pressed = performance.now(); }
   function theirs() {
     const now = performance.now();
-    if (now - pressed > PRESS_MS && !(navigator.userActivation?.isActive && now - spent > ACTIVE_MS)) return false;
+    const own = now - pressed <= PRESS_MS;
+    if (!own && !(navigator.userActivation?.isActive && now - spent > ACTIVE_MS)) return null;
+    const at = own ? Date.now() - (now - pressed) : 0;             // 0: seen in another frame, and when isn't known
     pressed = -Infinity;
     spent = now;
-    return true;
+    return { at };
   }
 
   let last = '', forget = 0;
@@ -198,11 +201,12 @@
     if (!from || !from.value || (g.fresh[1] && g.fresh[1].value !== from.value)) return;
     const user = g.user ? g.user.value.trim() : '';
     const sig = `${user}\n${from.value}`;
-    if (sig === last || !theirs()) return;
+    const theirPress = sig !== last && theirs();
+    if (!theirPress) return;
     last = sig;
     clearTimeout(forget);
     forget = setTimeout(() => { last = ''; }, 3000);
-    send('captured', { user, password: from.value }).then(() => waitGone(g));
+    send('captured', { user, password: from.value, press: theirPress.at }).then(() => waitGone(g));
   }
   addEventListener('submit', (e) => {
     const f = e.target;

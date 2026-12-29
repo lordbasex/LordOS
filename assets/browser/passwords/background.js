@@ -36,6 +36,16 @@ const reports = new Map();         // tab → frames that answered the popup's q
 // LordOS doesn't say so any more (nothing is allowed there by then), so it is remembered here, never the password itself:
 // a digest with a salt of this worker's.
 const filled = new Map();          // tab → digest of the site and the password
+// One press of the person's is one question to LordOS, for a tab with all its frames: each frame can tell its own presses (content.js),
+// and the browser tells the others that there was one, so without this a page with many frames had as many questions as frames. And
+// where they type a lot, each key a press, no more than ten in a minute.
+const spent = new Map();           // tab → when its last questions were
+function onePress(tab, at) {
+  const now = Date.now(), all = (spent.get(tab) || []).filter((t) => t <= now && now - t < 60_000), was = all.at(-1) ?? 0;       // (none to come: the clock was put back)
+  if (typeof at !== 'number' || !(at >= 0 && at <= now) || (at > 0 ? at <= was : now - was <= 5000) || all.length >= 10) return false;      // 0: a press in another frame, known only by the browser's word, good for that long
+  spent.set(tab, [...all, now]);
+  return true;
+}
 const salt = crypto.getRandomValues(new Uint8Array(32));
 async function digest(origin, password) {
   const t = new TextEncoder().encode(`${origin}\0${password}`), all = new Uint8Array(salt.length + t.length);
@@ -122,6 +132,7 @@ const fromPage = {
   // a form was sent with a password the person typed: is it worth offering to keep?
   async captured(page, m) {
     if (page.incognito || !text(m.password) || typeof m.user !== 'string' || m.user.length > 1024) return {};
+    if (!onePress(page.tab, m.press)) return {};
     const job = (async () => {
       if (filled.has(page.tab) && filled.get(page.tab) === await digest(page.origin, m.password)) return;
       const r = await ask(api, 'check', { origin: page.origin, user: m.user, password: m.password });
@@ -347,4 +358,4 @@ api.runtime.onConnect.addListener((port) => {
   table.opened(tab);
   port.onDisconnect.addListener(() => { table.closed(tab); badge(tab); });
 });
-api.tabs.onRemoved.addListener((tab) => { table.forget(tab); checking.delete(tab); reports.delete(tab); filled.delete(tab); });
+api.tabs.onRemoved.addListener((tab) => { spent.delete(tab); table.forget(tab); checking.delete(tab); reports.delete(tab); filled.delete(tab); });

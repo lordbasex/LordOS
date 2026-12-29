@@ -167,7 +167,9 @@ popup.close();
 reset();
 
 // saving
-const type = (user, password, sender = page(), more = {}) => call({ t: 'captured', user, password, actions: [], ...more }, sender);
+// each with a press of its own, just made
+const later = () => { const t = Date.now(); while (Date.now() <= t); return Date.now(); };
+const type = (user, password, sender = page(), more = {}) => call({ t: 'captured', user, password, actions: [], press: later(), ...more }, sender);
 const offer = async (sender = page()) => (await call({ t: 'offer' }, sender)).offer;
 await type('ana@example.com', 'demo-One-1');
 eq('same password: nothing to say', await offer(), undefined);
@@ -218,6 +220,22 @@ await type('fr', 'pw-frame-1', inEvil, evil);
 eq('typed in a frame of another site\'s page: not shown in a page', await offer(), undefined);
 eq('but in the popup', (await popup.open()).who[0], 'fr');
 await popup.press('later');
+
+// one press is one question, for all the frames of a tab
+const checks = () => b.asked.filter(([, q]) => q.op === 'check').length;
+const asks = async (f) => { const n = checks(); await f(); return checks() - n; };
+b.closeTab();
+const pressAt = later();
+later();
+eq('forty frames that saw the same press: one question', await asks(async () => { for (let i = 0; i < 40; i++) await type('u', `pw-many-${i}`, page(WWW, { frameId: i }), { press: i % 2 ? 0 : pressAt }); }), 1);
+eq('the frame it was made in has none left either', await asks(() => type('u', 'pw-many-x', page(WWW, { frameId: 7 }), { press: pressAt })), 0);
+eq('nor another page in that tab', await asks(() => type('u', 'pw-many-y', page('https://home.example.com'), { press: 0 })), 0);
+eq('another press is another question', await asks(() => type('u', 'pw-many-z')), 1);
+eq('and another tab has its own', await asks(() => type('u', 'pw-many-t', page(WWW, { tab: { id: 2 } }), { press: pressAt })), 1);
+eq('without a press, or one still to come: none', await asks(async () => { for (const press of [undefined, null, NaN, '1', -1, Date.now() + 60_000]) await type('u', 'pw-none', page(WWW, { tab: { id: 3 } }), { press }); }), 0);
+b.closeTab();
+eq('ten in a minute at most, however much is typed', await asks(async () => { for (let i = 0; i < 30; i++) await type('u', `pw-keys-${i}`); }), 10);
+b.closeTab(); reset();
 
 // what is on the screen doesn't change under the person's eyes
 await type('una', 'pw-una-1');
