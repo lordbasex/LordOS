@@ -1,0 +1,60 @@
+// keysmodel.js — how encrypted backups are opened, without drawing (docs/BACKUP-KEYS.md): the key sets lord-server tells of (status.keySets), what each way
+// needs to be typed or touched, and what is said. Pure: no lord.*, no React (tests: server/tests/backup_keys_model_test.mjs).
+//
+// A set: { id, n, mode: 'password' | 'key' | 'both', made, mine, open: seconds left or 0, ways: [{ kind: 'password' | 'key' | 'both' | 'recovery', pin, name, added }],
+// computers: [{ name, added, this }] }. mine: this computer makes backups with it; false: only opened, from a disk.
+export const MODES = Object.freeze(['password', 'key', 'both']);
+export const KEYS_MAX = 8;
+
+const sets = (st) => (Array.isArray(st?.keySets) ? st.keySets : []);
+export const setById = (st, id) => (id ? sets(st).find((s) => s.id === id) || null : null);
+// the one new backups are made with: there is one for all the jobs of this computer
+export const ownSet = (st) => sets(st).find((s) => s.mine) || null;
+// a destination of the kind that has them. c: it in the settings, d: in the status
+export const setOf = (st, c, d) => setById(st, c?.keys || d?.keys);
+// a set on a disk that this computer doesn't know, with what it says it opens with (nobody signed it: it only tells what to ask for)
+export const laterOf = (s, d) => (d?.later && typeof d.later === 'object' ? { id: s?.id || '', open: 0, computers: [], ways: [], ...d.later } : null);
+export const hasKeys = (c, d) => !!(c?.keys || d?.keys);
+export const isOpen = (s) => !!s && s.open > 0;
+export const minutesLeft = (s) => (isOpen(s) ? Math.max(1, Math.ceil(s.open / 60)) : 0);
+
+export const needsPassword = (mode) => mode === 'password' || mode === 'both';
+export const needsKey = (mode) => mode === 'key' || mode === 'both';
+// what a way of opening it is called in the native's words: its own mode, or the recovery key
+export const proofsOf = (s) => (s ? [s.mode, ...(s.ways.some((w) => w.kind === 'recovery') ? ['recovery'] : [])] : []);
+// its security keys, with the number lord-vault takes them away by (the place among all its ways)
+export const keysOf = (s) => (s?.ways || []).map((w, at) => ({ ...w, at })).filter((w) => w.kind === 'key' || w.kind === 'both');
+export const passwordOf = (s) => (s?.ways || []).find((w) => w.kind === 'password') || null;
+export const recoveryOf = (s) => (s?.ways || []).find((w) => w.kind === 'recovery') || null;
+export const oneKey = (s) => !!s && needsKey(s.mode) && keysOf(s).length === 1;
+// what can be done with it here. A key goes only while another one stays
+export const canAddKey = (s) => !!s && needsKey(s.mode) && keysOf(s).length < KEYS_MAX;
+export const canRemoveKey = (s) => keysOf(s).length > 1;
+
+// The security keys that this change will have touched: 'open' one that the set has, 'make' a new one, or both of them, one after the other
+//   what: 'make' | 'open' | 'join' | 'add' | 'remove' | 'password' | 'mode' | 'recovery'; proof: how it is shown who asks; to: the new mode
+export function usesOf(what, { proof, to, withKey } = {}) {
+  const r = [];
+  if (what !== 'make' && needsKey(proof)) r.push('open');
+  if ((what === 'make' && needsKey(to)) || what === 'add' || (what === 'mode' && withKey)) r.push('make');
+  return r;
+}
+// a change of mode asks for a security key when it had none, and for a password when it had none
+export const modeWants = (s, to) => ({ key: needsKey(to) && !keysOf(s).length, password: needsPassword(to) && !needsPassword(s?.mode) });
+
+// Which recovery key goes with this: every new one is shown once, and nothing is saved until it was typed back
+export const newRecovery = (what) => what === 'make' || what === 'mode' || what === 'recovery';
+
+// The first backup of the new kind copies everything once more → { size, more, room: 'yes' | 'no' | '' not known yet }
+export function firstCost(total, free) {
+  if (!total) return { size: 0, more: false, room: '' };
+  return { size: total.size, more: !!total.more, room: !(free > 0) ? '' : total.size > free ? 'no' : total.more ? '' : 'yes' };
+}
+
+// What lord-server says of the question → what is drawn: 'none', 'insert', 'touch', 'work', 'recovery', 'saving', 'done', 'error'
+export const opStep = (op, id) => (!op || (id && op.id !== id) ? 'none' : ['insert', 'touch', 'work', 'recovery', 'saving', 'done', 'error'].includes(op.st) ? op.st : 'work');
+export const opBusy = (step) => ['insert', 'touch', 'work', 'saving'].includes(step);
+// The codes of a question (bkopen.h), each with its text: backup.keys.err.<code>. The person's own Cancel says nothing
+export const CODES = Object.freeze(['wrong', 'other-key', 'other-way', 'pin', 'pin-needed', 'pin-unset', 'pin-locked', 'no-key', 'no-touch', 'key-unsupported', 'key-needed', 'password-needed', 'not-set', 'newer', 'full',
+  'last-way', 'no-recovery', 'always-pin', 'busy', 'changed', 'no-room', 'joined', 'not-ours', 'mismatch', 'short', 'afar', 'failed']);
+export const codeOf = (code) => (!code || code === 'cancelled' ? '' : CODES.includes(code) ? code : 'failed');

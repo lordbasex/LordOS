@@ -146,6 +146,18 @@ export const backup = {
   // typed twice (compared natively), else 0. false: the two differ
   unlockSecret: (handle, repeat = 0, create = false, at = undefined) => lord.backup.unlockSecret(handle, repeat, !!create, at),
   lock: (at) => lord.backup.lock(at),
+  // How encrypted backups of the new kind are opened (docs/BACKUP-KEYS.md; apps/backup/keys.jsx): status.keySets says what there is. Everything typed goes as a
+  // secret field's handle, and what opens the backups is never here. ask({ what: 'make' | 'open' | 'join' | 'change', change, mode, proof, set, job, dest, way,
+  // withKey, keyName }, { password, repeat, pin, proofPassword, proofPin, proofRecovery }) → its number, or throws. op() → { id, st, left, code, recovery, set } |
+  // null: read it at each status. recovery is there only while a new recovery key is shown: nothing is saved until noted(id)
+  keys: {
+    available: () => typeof lord !== 'undefined' && !!lord.backup?.keysAsk,
+    ask: (q, fields = {}) => lord.backup.keysAsk(q, fields),
+    op: () => { try { return lord.backup.keysOp() || null; } catch (e) { return null; } },
+    noted: (id) => lord.backup.keysNoted(id),
+    cancel: (id) => lord.backup.keysCancel(id),
+    lock: () => lord.backup.keysLock(),
+  },
 };
 
 export const useBackup = () => useStore(backupStatus);

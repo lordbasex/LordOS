@@ -5,7 +5,7 @@ import {
   weekdayName, direction, backup, spacing, typeScale, fs, disks,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { choicesOf, madeBy, placeOf, baseName, lastDays, onHomeDisk, sameItem } from './model.js';
+import { choicesOf, madeBy, placeOf, baseName, lastDays, onHomeDisk, sameItem, isBefore } from './model.js';
 
 // ---- words ----
 export const RED = '#e5534b';
@@ -41,6 +41,8 @@ export function destName(path, vols, home) {
   const p = placeOf(path, vols, home);
   return p.rel ? `${p.name} ${direction() === 'rtl' ? '‹' : '›'} ${p.rel}` : p.name;
 }
+// …with word of it when it is what a job had there before its backups opened with a key
+export const destTitle = (job, c, vols, home) => { const name = destName(c.path, vols, home); return isBefore(job, c) ? tr('backup.keys.card.before', { name: apart(name) }) : name; };
 export const schedule = (d) => (d.interval === 'manual' || d.interval === 'hourly' || !d.at ? tr(`backup.every.${d.interval}`) : tr(`backup.every.${d.interval}At`, { time: atText(d.at) }));
 const atText = (at) => { const [h, m] = at.split(':').map(Number); const d = new Date(); d.setHours(h, m, 0, 0); return formatTime(d); };
 // what a destination says in one line, after its name
@@ -283,7 +285,7 @@ export function useVolumes(isCloud) {
 
 // ---- the sheets ----
 // title, sub: at the top; children scroll; problem: what is wrong, always in sight over the buttons; foot: the buttons, left: what goes at the other end. width: what it wants.
-export function Sheet({ title, sub, width = 860, area, onCancel, covered, problem, left, foot, children }) {
+export function Sheet({ title, sub, subWraps, width = 860, area, onCancel, covered, problem, left, foot, children }) {
   const th = useTheme();
   const focused = useAppFocused();
   const body = useRef(null), panel = useRef(null), esc = useRef(null);
@@ -295,14 +297,14 @@ export function Sheet({ title, sub, width = 860, area, onCancel, covered, proble
     const id = setTimeout(() => { if (!body.current) return; const n = Math.ceil(lord.getLayout(body.current.id)[3]); if (n > 0 && Math.abs(n - h) > 1) setH(n); }, 16);
     return () => clearTimeout(id);
   });
-  const chrome = 62 + (sub ? 20 : 0) + 64 + (problem ? 24 + 18 * Math.max(String(problem).split('\n').length, Math.ceil(String(problem).length / Math.max(30, Math.min(width, area.w) / 8))) : 0);
+  const chrome = 62 + (sub ? 20 * (subWraps ? Math.max(1, Math.ceil(sub.length / ((Math.min(width, area.w) - 48) / 6.6))) : 1) : 0) + 64 + (problem ? 24 + 18 * Math.max(String(problem).split('\n').length, Math.ceil(String(problem).length / Math.max(30, Math.min(width, area.w) / 8))) : 0);
   const small = area.w < 560;
   return (
     <View modal onClick={(e) => e.stopPropagation?.()} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 60, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }}>
       <View ref={panel} style={{ width: Math.min(width, area.w - (small ? 16 : 40)), height: Math.min(h + chrome, area.h - (small ? 16 : 32)), borderRadius: 12, overflow: 'hidden', backgroundColor: th.windowBg, border: `1px solid ${th.separator}`, boxShadow: '0 16px 48px rgba(0,0,0,0.5)' }}>
         <View style={{ paddingHorizontal: 24, paddingTop: 20, paddingBottom: 12, gap: 3 }}>
           <Label size={18} weight={600} one>{title}</Label>
-          {sub ? <Label dim size={13} one>{sub}</Label> : null}
+          {sub ? <Label dim size={13} one={!subWraps}>{sub}</Label> : null}
         </View>
         <ScrollView style={{ flex: 1, minHeight: 0 }}>
           <View ref={body} style={{ paddingHorizontal: 24, paddingTop: 4, paddingBottom: 14, gap: 16 }}>{children}</View>

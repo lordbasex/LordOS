@@ -7,7 +7,8 @@ import {
   SkinRegion, useSkinned, commandBar, pickCommand,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { summary, jobOf } from './model.js';
+import { summary, jobOf, statusOf, moveDest } from './model.js';
+import { setById, laterOf } from './keysmodel.js';
 import { Label, Row, Note, Problem, when, thrown, count, useWidth, useVolumes, destName, apart } from './parts.jsx';
 import { Jobs } from './jobs.jsx';
 import { Restore } from './restore.jsx';
@@ -16,6 +17,7 @@ import { JobSheet, RenameSheet } from './jobsheet.jsx';
 import { DestSheet } from './destsheet.jsx';
 import { ProtectSheet } from './protect.jsx';
 import { FoundSheet } from './foundsheet.jsx';
+import { KeysAsk, KeysSheet, MoveSheet } from './keys.jsx';
 
 // ---- icon: a clock with a returning arrow (drawn with View) ----
 export function Icon({ size }) {
@@ -109,6 +111,7 @@ export default function Backup() {
   useEffect(() => { if (sheet?.job && cfg && (!jobOf(cfg, sheet.job) || (sheet.dest && !jobOf(cfg, sheet.job).dests.some((d) => d.id === sheet.dest)))) setSheet(null); }, [cfg]);
   const [ask, setAsk] = useState(null);
   const [picker, setPicker] = useState(null);
+  const [keys, setKeys] = useState(null);                    // what is asked for the keys over a sheet that goes on after: { what, then }
   const [err, setErr] = useState('');
   const [size, setSize] = useState({ w: 1120, h: 720 });
   const box = useRef(null);
@@ -117,7 +120,13 @@ export default function Backup() {
     const id = setTimeout(() => { if (!box.current) return; const [, , w, h] = lord.getLayout(box.current.id); if (w > 0 && h > 0 && (Math.abs(w - size.w) > 1 || Math.abs(h - size.h) > 1)) setSize({ w, h }); }, 20);
     return () => clearTimeout(id);
   });
-  const close = () => { setSheet(null); refresh(); };
+  const close = () => { setSheet(null); setErr(''); refresh(); };
+  const over = keys || sheet?.over || sheet?.ask || null;
+  // a destination with the new encryption beside the one there is, which keeps what it has and is made by hand from now on
+  const move = (id) => {
+    setErr('');
+    try { backup.configure(moveDest(backup.config({ jobs: true }), sheet.job, sheet.dest, id)); close(); } catch (e) { setErr(thrown(e)); }
+  };
   const picked = (p) => { const { onPick } = picker; setPicker(null); if (p && (typeof p === 'string' ? p : p.length)) onPick(Array.isArray(p) ? p : [p]); };
 
   // (0.8.9.6.2) app skins (docs/THEMES-GUIDE.md, "App skins → the shared shapes"): the pages as a command bar; the jobs,
@@ -153,10 +162,17 @@ export default function Backup() {
             : <Settings {...shared} onSaved={refresh} />}
       {sheet?.kind === 'job' ? <JobSheet {...shared} {...sheet} covered={!!picker} onNext={(draft) => setSheet({ kind: 'dest', draft })} onDone={close} onCancel={close} /> : null}
       {sheet?.kind === 'rename' ? <RenameSheet {...shared} {...sheet} onDone={close} onCancel={close} /> : null}
-      {sheet?.kind === 'dest' ? <DestSheet {...shared} {...sheet} covered={!!picker || !!ask} onAsk={setAsk} onBack={(draft) => setSheet({ kind: 'job', draft })}
+      {sheet?.kind === 'dest' ? <DestSheet {...shared} {...sheet} covered={!!picker || !!ask || !!keys} onAsk={setAsk} onKeys={setKeys} onBack={(draft) => setSheet({ kind: 'job', draft })}
         onDone={(id) => { if (id) { setChosen(id); setTab('jobs'); } close(); }} onCancel={close} /> : null}
       {sheet?.kind === 'found' ? <FoundSheet {...shared} {...sheet} onDone={(locked) => { close(); if (locked) setSheet({ kind: 'protect', job: sheet.job, dest: sheet.dest }); }} onCancel={close} /> : null}
-      {sheet?.kind === 'protect' ? <ProtectSheet {...shared} {...sheet} onDone={close} /> : null}
+      {sheet?.kind === 'protect' ? <ProtectSheet {...shared} {...sheet} onSheet={setSheet} onDone={close} /> : null}
+      {sheet?.kind === 'keys' && !sheet.ask ? <KeysSheet st={st} area={size} set={setById(st, sheet.set)} covered={!!sheet.over} later={!!statusOf(st, sheet.job, sheet.dest)?.later}
+        onDo={(what, more) => setSheet({ ...sheet, over: { what, ...more } })} onDone={close} /> : null}
+      {sheet?.kind === 'move' ? <MoveSheet {...shared} {...sheet} covered={!!keys} problem={err} onGo={(own) => (own ? move(own.id) : setKeys({ what: 'make', then: move }))} onCancel={close} /> : null}
+      {/* what is asked for the keys, over the sheet that wanted it */}
+      {over ? <KeysAsk key={over.what} st={st} area={size} what={over.what} way={over.way} name={over.name} set={over.later ? laterOf(setById(st, over.set || sheet?.set), statusOf(st, over.job || sheet?.job, over.dest || sheet?.dest)) : setById(st, over.set || sheet?.set)} job={over.job || sheet?.job} dest={over.dest || sheet?.dest}
+        onDone={(id) => { const then = over.then; setKeys(null); if (sheet?.over) setSheet({ ...sheet, over: null }); else if (sheet?.ask) close(); then?.(id); }}
+        onCancel={() => { setKeys(null); if (sheet?.over) setSheet({ ...sheet, over: null }); else if (sheet?.ask) close(); }} /> : null}
       {ask ? (
         <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 65 }}>
           <ConfirmDialog destructive={!ask.safe} handsDeny final title={ask.title} detail={ask.detail} okLabel={ask.ok} onCancel={() => setAsk(null)}

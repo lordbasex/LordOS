@@ -5,7 +5,7 @@
 const copy = (x) => JSON.parse(JSON.stringify(x));
 export const FIXTURE_NOW = 1798496460;
 const TIMES = new Set(['next', 'lastOk', 'seen', 'oldest', 'when', 'copied_at']);
-const FOLDER = /^[A-Za-z0-9_-]+(~[0-9a-f]{8})?$/;
+const FOLDER = /^[A-Za-z0-9_-]+(~[0-9a-f]{8})?(\.v2)?$/;
 
 // every time of a status moved so that the fixture's "now" is now
 export function shifted(st, by) {
@@ -38,6 +38,7 @@ export function wireCheck(c) {
       id(d);
       if (typeof d.encrypt !== 'boolean' || !('include' in d)) no('badConfig');
       if (typeof d.path !== 'string' || d.path[0] !== '/' || !relOk(d.path.slice(1))) no('badDest');
+      if ('keys' in d && !(d.encrypt && /^[0-9a-f]{32}$/.test(d.keys))) no('badConfig');
       if ('folder' in d && !(typeof d.folder === 'string' && FOLDER.test(d.folder))) no('badConfig');
       if (!['hourly', 'daily', 'weekly', 'manual'].includes(d.interval) || !('at' in d) || (d.at !== null && (!['daily', 'weekly'].includes(d.interval) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.at)))) no('badSchedule');
       if (d.include === null) continue;
@@ -86,7 +87,7 @@ export function makeBackup(cases, name, { push = () => {}, now = FIXTURE_NOW, fi
         const was = old.jobs.find((x) => x.id === j.id);
         if (j.id && !was) throw new Error('backup.noSuchJob');
         if (j.id !== '00000000' && !String(j.name || '').trim()) throw new Error('backup.badName');
-        if (new Set(j.dests.map((d) => d.path)).size !== j.dests.length) throw new Error('backup.destTwice');
+        if (new Set(j.dests.map((d) => `${d.path}${d.keys ? '.v2' : ''}`)).size !== j.dests.length) throw new Error('backup.destTwice');
         j.id = j.id || id();
         for (const s of j.sources) if (!was || !was.sources.includes(s)) choices.push({ job: j.id, path: s, source: true, pending: true, ok: false, error: '' });
         for (const d of j.dests) { const w = was?.dests.find((x) => x.id === d.id); d.id = d.id || id(); if (!w || w.path !== d.path || w.folder !== d.folder) { d.pending = true; choices.push({ job: j.id, path: d.path, source: false, pending: true, ok: false, error: '' }); } }

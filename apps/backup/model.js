@@ -152,10 +152,10 @@ export function destView(c, d, st, now) {
 
 // It has to be encrypted, and there is no passphrase there yet. (lord-server answers backup.notEncrypted to a passphrase
 // that has nothing to open.)
-export const needsSetup = (c, d) => !!(c && c.encrypt && d && (!d.encrypted || d.unlock?.error === 'backup.notEncrypted'));
+export const needsSetup = (c, d) => !!(c && c.encrypt && !c.keys && d && (!d.encrypted || d.unlock?.error === 'backup.notEncrypted'));
 
 // …and there are backups without one there, so none can be set: nothing is copied nor restored until the person says which
-export const asksPlain = (c, d) => !!(c && c.encrypt && d && !d.encrypted && !d.unreadable && d.count > 0);
+export const asksPlain = (c, d) => !!(c && c.encrypt && !c.keys && d && !d.encrypted && !d.unreadable && d.count > 0);
 
 // ---- the backups on a disk that no job here makes (16.3) ----
 export const foundAt = (st, dest) => (Array.isArray(st?.found) ? st.found : []).filter((f) => f.dest === dest);
@@ -225,6 +225,12 @@ const placed = (d, patch) => {
 };
 export const putDest = (cfg, job, id, patch) => swap(cfg, job, (j) => ({ ...j,
   dests: id ? j.dests.map((d) => (d.id === id ? placed(d, patch) : d)) : [...j.dests, { include: null, interval: 'daily', at: null, encrypt: false, ...patch }] }));
+// The new encryption beside a destination that has another, or none: a second destination in the same place, as often and with the same of the job. The one there is
+// keeps everything it has, and is made by hand from now on
+export const moveDest = (cfg, job, id, keys) => swap(cfg, job, (j) => ({ ...j, dests: j.dests.flatMap((d) => (d.id !== id ? [d]
+  : [{ path: d.path, include: d.include, interval: d.interval, at: d.at, encrypt: true, keys }, { ...d, interval: 'manual', at: null }])) }));
+// …and which is which, when there are both in one place: true for the one from before
+export const isBefore = (job, c) => !c.keys && !!job?.dests?.some((d) => d.keys && d.path === c.path);
 export const dropDest = (cfg, job, id) => swap(cfg, job, (j) => ({ ...j, dests: j.dests.filter((d) => d.id !== id) }));
 // What a configure made that wasn't there: { job, dest, newJob }, by the ids lord-server gave (a place that is still being
 // looked at has its id too). dest: '' when no destination of that job is new. Never by path: the path may be another's.

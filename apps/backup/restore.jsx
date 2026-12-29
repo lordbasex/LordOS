@@ -2,11 +2,12 @@
 // which destination it is about (`at`), and what a restore answered is shown only where it was asked for.
 import {
   View, Text, ScrollView, Button, Toggle, Segmented, Dropdown, MenuButton, SidebarItem, SidebarToggle, SidebarOverlay, useSidebar, EmptyState, Hairline, useTheme,
-  backup, wm, t as tr, formatNumber, formatBytes, direction, clickSelect, NO_SELECTION, typeScale, spacing,
+  backup, wm, t as tr, formatNumber, formatBytes, direction, clickSelect, NO_SELECTION, typeScale, spacing, LockGlyph,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { statusOf, restoreTarget, baseName, wrongIn, needsSetup, asksPlain, foundAt, MAX_RESTORE } from './model.js';
-import { Row, Label, Note, Problem, RED, FolderGlyph, FileGlyph, when, cap, apart, errText, thrown, count, jobName, destName } from './parts.jsx';
+import * as K from './keysmodel.js';
+import { Row, Label, Note, Problem, RED, FolderGlyph, FileGlyph, when, cap, apart, errText, thrown, count, jobName, destName, destTitle } from './parts.jsx';
 
 const join = (rel, n) => (rel ? `${rel}/${n}` : n);
 const clip = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
@@ -33,7 +34,7 @@ export function Restore({ st, cfg, vols, home, width, job, onChoose, onSheet, on
   useEffect(() => { if (there && dest && !from[job.id]) setFrom((f) => ({ ...f, [job.id]: dest.id })); }, [job?.id, dest?.id, !!there]);
   if (!job) return <EmptyState icon={icon} title={tr('backup.noJobs.title')} hint={tr('backup.noJobs.body')} />;
   const small = width < 760;
-  const label = (c) => { const n = statusOf(st, job.id, c.id)?.count; return tr('backup.restore.dest', { name: apart(destName(c.path, vols, home)), what: n > 0 ? tr('backup.count', { count: n }) : tr('backup.restore.none') }); };
+  const label = (c) => { const n = statusOf(st, job.id, c.id)?.count; return tr('backup.restore.dest', { name: apart(destTitle(job, c, vols, home)), what: n > 0 ? tr('backup.count', { count: n }) : tr('backup.restore.none') }); };
   const picks = [
     <Choose key="j" label={tr('backup.restore.job')} value={job.id} onChange={onChoose} room={small ? width - 140 : width * 0.4} options={cfg.jobs.map((j) => [j.id, jobName(j)])} />,
     dest ? <Choose key="d" label={tr('backup.restore.from')} value={dest.id} onChange={(id) => setFrom((f) => ({ ...f, [job.id]: id }))} room={small ? width - 140 : width * 0.44} options={saved.map((c) => [c.id, label(c)])} /> : null,
@@ -83,7 +84,8 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, icon }) {
     setItems(l); setErr(bad); setSlow(false);
   }, [sel, rel, reads]);
   // one restore at a time in all of Backups; another destination's copy steps aside for it (docs/BACKUP-JOBS.md 16.4)
-  const locked = !!(d?.locked || d?.unreadable) && !needsSetup(c, d);
+  const set = K.setOf(st, c, d), shut = !!set && !K.isOpen(set);
+  const locked = shut || (!!(d?.locked || d?.unreadable) && !needsSetup(c, d));
   const busy = !d || d.available === false || ['running', 'paused', 'restoring', 'deleting', 'unlocking'].includes(d.state) || (st?.now || []).some((n) => n.kind !== 'backup');
   const lastRestored = useRef('');               // what was asked for: Recover looks in the same (after opening the window again, in everything)
   const restore = (r, recover = false) => {
@@ -147,18 +149,19 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, icon }) {
                 </Row>
               ))}
             </Row>
-            <Button small final={false} label={tr('backup.openFiles')} onClick={() => { let p = null; try { p = backup.path(sel, at); } catch (e) { setErr(thrown(e)); } if (p) wm.open('files', { new: true, args: { path: rel ? `${p}/${rel}` : p } }); }} />
-            {d?.encrypted && !d.locked ? <Button small final label={tr('backup.protect.lock')} onClick={() => { try { backup.lock(at); } catch (e) { setErr(thrown(e)); } }} /> : null}
+            {set ? null : <Button small final={false} label={tr('backup.openFiles')} onClick={() => { let p = null; try { p = backup.path(sel, at); } catch (e) { setErr(thrown(e)); } if (p) wm.open('files', { new: true, args: { path: rel ? `${p}/${rel}` : p } }); }} />}
+            {(set ? !shut : d?.encrypted && !d.locked) ? <Button small final label={tr('backup.protect.lock')} onClick={() => { try { if (set) backup.keys.lock(); else backup.lock(at); } catch (e) { setErr(thrown(e)); } }} /> : null}
           </Row>
           {d?.checking || d?.available === false ? <Note tone={d.checking ? 'busy' : 'warn'}>{tr(d.checking ? 'backup.checking' : 'backup.destMissing')}</Note> : null}
           {d?.unreadable ? <Note tone="bad">{errText('backup.encUnreadable')}</Note>
             : asksPlain(c, d) ? <Note tone="warn" action={<Button small final={false} label={tr('backup.change')} onClick={() => onSheet({ kind: 'protect', job: job.id, dest: c.id })} />}>{tr('backup.protect.at.plainAsked')}</Note>
+            : shut ? null
             : locked ? <Note tone="warn" action={<Button small final={false} label={tr('backup.card.unlock')} onClick={() => onSheet({ kind: 'protect', job: job.id, dest: c.id })} />}>{tr('backup.restore.locked')}</Note> : null}
           {c.include ? <Note>{full ? tr('backup.restore.some', { name: apart(destName(c.path, vols, home)), other: apart(destName(full.path, vols, home)) }) : tr('backup.restore.partial', { name: apart(destName(c.path, vols, home)) })}</Note> : null}
           <View style={{ flex: 1, minHeight: 0, borderRadius: th.groupRadius, overflow: 'hidden', border: line, marginBottom: 12 }}>
             <ScrollView resetKey={`${sel}|${rel}`} style={{ flex: 1 }}>
               <View>
-                {items.map((it) => {
+                {(shut ? [] : items).map((it) => {
                   const on = picked.includes(it.name), dimFg = on ? 'rgba(255,255,255,0.85)' : th.textDim;
                   return (
                     <View key={it.name} onClick={(e) => setPick(clickSelect(pick, keys, it.name, { shift: !!e?.shift, toggle: !!(e?.ctrl || e?.meta), multiple: true }))}
@@ -173,7 +176,7 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, icon }) {
                     </View>
                   );
                 })}
-                {!items.length ? <EmptyState title={null} hint={err || (got.current !== null ? tr('backup.emptyFolder') : slow ? tr('backup.checking') : '')} /> : null}
+                {shut ? <EmptyState icon={<LockGlyph size={44} color={th.textDim} />} title={tr('backup.keys.restore.shutTitle')} hint={tr('backup.keys.restore.shut')} action={<Button primary final={false} label={tr('backup.keys.do.openIt')} onClick={() => onSheet({ kind: 'keys', ask: { what: 'open', set: set.id, job: job.id, dest: c.id } })} />} /> : !items.length ? <EmptyState title={null} hint={err || (got.current !== null ? tr('backup.emptyFolder') : slow ? tr('backup.checking') : '')} /> : null}
               </View>
             </ScrollView>
           </View>
@@ -183,7 +186,7 @@ function Files({ st, job, c, vols, home, onSheet, onAsk, icon }) {
           {wrongIn(d?.check, sel).map((l) => <Problem key={l.key}>{tr(l.key, { count: formatNumber(l.count, 0) })}</Problem>)}
           <Results rr={rr} busy={no} onRecover={askRecover} />
           {err && items.length ? <Problem>{err}</Problem> : null}
-          {d?.encrypted ? <Label dim size={typeScale.caption}>{tr('backup.linksNever')}</Label> : null}
+          {d?.encrypted && !set ? <Label dim size={typeScale.caption}>{tr('backup.linksNever')}</Label> : null}
           <Row style={{ gap: spacing.s }}>
             <Toggle small final={false} on={replace} onChange={setReplace} />
             <Label size={13} one style={{ flex: 1, minWidth: 0 }}>{tr('backup.replace')}</Label>

@@ -3,9 +3,11 @@
 // model.js destView.
 import { View, Text, ScrollView, Button, Dropdown, MenuButton, ProgressBar, LockGlyph, useTheme, backup, formatBytes, formatDate, formatNumber, t as tr } from '@lordos/sdk';
 import { destView, statusOf, jobRisk, openSafes, wrongFiles, needsSetup, asksPlain, foundAt, foundFirst, dropJob, LIMITS } from './model.js';
+import * as K from './keysmodel.js';
+import { modeLine } from './keys.jsx';
 import {
   Row, Label, Caption, Dot, Badge, Note, Box, Item, LinkButton, Columns, JobGlyph, FolderGlyph, DriveGlyph, tint, when, cap, apart, errText, thrown, count, listOf,
-  jobName, relName, destName, schedule, lineOf, nowSec,
+  jobName, relName, destName, destTitle, schedule, lineOf, nowSec,
 } from './parts.jsx';
 
 const idTime = (id) => {
@@ -23,7 +25,7 @@ function JobCard({ job, st, vols, home, on, onClick }) {
       <Row style={{ gap: 9 }}><JobGlyph icon={job.icon} /><Label size={14} weight={600} one style={{ flex: 1, minWidth: 0 }}>{jobName(job)}</Label></Row>
       {job.dests.map((c) => {
         const d = statusOf(st, job.id, c.id), v = destView(c, d, st, nowSec());
-        return <Row key={c.id} style={{ gap: 8 }}><Dot tone={v.tone} /><Label size={12} one style={{ flex: 1, minWidth: 0 }}>{tr('backup.line.of', { name: apart(destName(c.path, vols, home)), what: lineOf(v, d) })}</Label></Row>;
+        return <Row key={c.id} style={{ gap: 8 }}><Dot tone={v.tone} /><Label size={12} one style={{ flex: 1, minWidth: 0 }}>{tr('backup.line.of', { name: apart(destTitle(job, c, vols, home)), what: lineOf(v, d) })}</Label></Row>;
       })}
       {risk === 'none' || risk === 'one' ? <Row style={{ gap: 8 }}><Dot tone="off" /><Label dim size={12} one style={{ flex: 1, minWidth: 0 }}>{tr(`backup.risk.${risk}Line`)}</Label></Row> : null}
     </View>
@@ -44,7 +46,7 @@ function DestCard({ job, c, st, vols, home, onSheet, act }) {
   const th = useTheme();
   const d = statusOf(st, job.id, c.id), v = destView(c, d, st, nowSec()), at = { job: job.id, dest: c.id };
   const vol = vols.find((x) => c.path === x.path || c.path.startsWith(`${x.path}/`));
-  const name = destName(c.path, vols, home), last = d?.last, bad = wrongFiles(d?.check), going = d && ['running', 'paused'].includes(d.state) && d.progress;
+  const name = destTitle(job, c, vols, home), last = d?.last, bad = wrongFiles(d?.check), going = d && ['running', 'paused'].includes(d.state) && d.progress;
   const kind = vol?.external ? tr('backup.card.external') : '';
   const room = d?.available && d.total > 0 ? tr('backup.card.free', { free: formatBytes(d.free) }) : '';
   const notes = [];
@@ -73,7 +75,8 @@ function DestCard({ job, c, st, vols, home, onSheet, act }) {
       tr('backup.check.where', { list: bad.ids.slice(0, 6).map((id) => when(idTime(id))).join(' · ') + (bad.ids.length > 6 || bad.more ? ' …' : '') }),
       bad.exposed ? tr('backup.check.what') : ''].filter(Boolean).join('\n'), bad.exposed ? tr('backup.check.title') : errText('backup.verifyFailed'));
   }
-  const enc = d?.encrypted || c.encrypt;
+  const enc = d?.encrypted || c.encrypt, keyed = K.hasKeys(c, d), set = K.setOf(st, c, d);
+  if (d?.later) add('warn', tr('backup.keys.later.body'), tr('backup.keys.later.title'), <Button small final={false} label={tr('backup.keys.do.openIt')} onClick={() => onSheet({ kind: 'keys', ask: { what: 'open', later: true, set: set?.id, job: job.id, dest: c.id } })} />);
   return (
     <View style={{ flex: 1, borderRadius: th.groupRadius, padding: 16, gap: 8, backgroundColor: th.mode === 'dark' ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.028)', border: `1px solid ${th.separator}` }}>
       <Row style={{ gap: 12, marginBottom: 2 }}>
@@ -96,7 +99,7 @@ function DestCard({ job, c, st, vols, home, onSheet, act }) {
       {d ? <Field name={tr('backup.card.last')}>{d.lastOk ? cap(when(d.lastOk)) + (last?.ok && last.when === d.lastOk ? ` · ${tr('backup.card.new', { size: formatBytes(last.bytes) })}` : '') : tr('backup.card.noneYet')}</Field> : null}
       {d?.next > nowSec() && !going && !st.off ? <Field name={tr('backup.card.next')}>{cap(when(d.next))}</Field> : null}
       {d?.count > 0 ? <Field name={tr('backup.card.versions')}>{d.oldest ? tr('backup.card.since', { count: formatNumber(d.count, 0), when: formatDate(new Date(d.oldest * 1000), 'short') }) : formatNumber(d.count, 0)}</Field> : null}
-      <Field name={tr('backup.card.encrypted')}>{enc && !plain ? tr(needsSetup(c, d) ? 'backup.card.encSetup' : 'backup.card.encYes') : d?.checking ? tr('backup.checking') : tr('backup.card.encNo')}</Field>
+      <Field name={tr('backup.card.encrypted')}>{keyed ? tr('backup.keys.card.yes', { how: set ? modeLine(set.mode) : '' }) : enc && !plain ? tr(needsSetup(c, d) ? 'backup.card.encSetup' : 'backup.card.encYes') : d?.checking ? tr('backup.checking') : tr('backup.card.encNo')}</Field>
       {notes.map((n, i) => <Note key={i} tone={n.tone} title={n.title} action={n.action}>{n.text}</Note>)}
       {!first && !c.pending && (c.folder || foundAt(st, c.id).length) ? <Row><LinkButton label={tr('backup.found.other')} onClick={see} /></Row> : null}
       <View style={{ flex: 1 }} />
@@ -115,15 +118,17 @@ function DestCard({ job, c, st, vols, home, onSheet, act }) {
 // how the backups of a job are protected, in a line: without a password, or with one (stage 3 adds the keys, here)
 function Protection({ job, st, vols, home, onSheet }) {
   const list = job.dests.map((c) => ({ c, d: statusOf(st, job.id, c.id) }));
-  const enc = list.filter(({ c, d }) => c.encrypt || d?.encrypted);
-  const names = enc.map(({ c }) => apart(destName(c.path, vols, home)));
+  const enc = list.filter(({ c, d }) => (c.encrypt || d?.encrypted) && !K.hasKeys(c, d)), keyed = list.filter(({ c, d }) => K.hasKeys(c, d));
+  const set = keyed.length ? K.setOf(st, keyed[0].c, keyed[0].d) : null;
+  const names = enc.map(({ c }) => apart(destTitle(job, c, vols, home)));
   const shut = enc.filter(({ d }) => d?.locked).length;
   const th = useTheme();
-  const text = !enc.length ? tr('backup.protect.none')
-    : `${enc.length === list.length ? tr('backup.protect.every') : tr('backup.protect.only', { list: listOf(names) })} ${tr(shut ? 'backup.protect.shut' : 'backup.protect.lose')}`;
+  const mine = set ? `${keyed.length === list.length ? tr('backup.protect.every') : tr('backup.protect.only', { list: listOf(keyed.map(({ c }) => apart(destName(c.path, vols, home)))) })} ${tr('backup.keys.line', { how: modeLine(set.mode) })}` : '';
+  const text = !enc.length ? mine || tr('backup.protect.none')
+    : `${enc.length === list.length ? tr('backup.protect.every') : tr('backup.protect.only', { list: listOf(names) })} ${tr(shut ? 'backup.protect.shut' : 'backup.protect.lose')}${mine ? `\n${mine}` : ''}`;
   return (
-    <Box>{[<Item key="p" icon={<LockGlyph size={20} open={!enc.length} color={enc.length ? (th.mode === 'dark' ? '#d3b8f8' : '#8a5cc7') : th.textDim} />} title={tr(enc.length ? 'backup.protect.withPass' : 'backup.protect.open')} detail={text}
-      end={<Button final={false} label={tr('backup.change')} disabled={!list.length} onClick={() => onSheet({ kind: 'protect', job: job.id })} />} />]}</Box>
+    <Box>{[<Item key="p" icon={<LockGlyph size={20} open={!enc.length && !set} color={enc.length || set ? (th.mode === 'dark' ? '#d3b8f8' : '#8a5cc7') : th.textDim} />} title={set ? tr(`backup.keys.mode.${set.mode}`) : tr(enc.length ? 'backup.protect.withPass' : 'backup.protect.open')} detail={text}
+      end={set && !enc.length ? <Button final={false} label={tr('backup.keys.change')} onClick={() => onSheet({ kind: 'keys', set: set.id, job: job.id, dest: keyed[0].c.id })} /> : <Button final={false} label={tr('backup.change')} disabled={!list.length} onClick={() => onSheet({ kind: 'protect', job: job.id })} />} />]}</Box>
   );
 }
 

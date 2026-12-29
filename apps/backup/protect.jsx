@@ -5,7 +5,9 @@
 import { View, Button, Checkbox, DenyView, PasswordField, usePassword, samePasswords, LockGlyph, useTheme, backup, t as tr } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { jobOf, statusOf, needsSetup, asksPlain, putDest } from './model.js';
-import { Row, Label, Caption, Note, Box, Sheet, BigButton, Problem, Working, apart, errText, thrown, jobName, destName } from './parts.jsx';
+import * as K from './keysmodel.js';
+import { modeLine } from './keys.jsx';
+import { Row, Label, Caption, LinkButton, Note, Box, Sheet, BigButton, Problem, Working, apart, errText, thrown, jobName, destName } from './parts.jsx';
 
 export const PASS_MIN = 8;
 // why two fields don't make a new passphrase, or ''
@@ -28,7 +30,22 @@ export function NewPass({ a, b, onSubmit }) {
   );
 }
 
-function Place({ job, c, st, vols, home, open, onOpen, others }) {
+// one that is opened with a key set (keys.jsx): backups are made without asking for anything
+function KeyedPlace({ job, c, st, vols, home, onSheet }) {
+  const th = useTheme(), d = statusOf(st, job.id, c.id), s = K.setOf(st, c, d);
+  return (
+    <Row style={{ paddingHorizontal: 14, paddingVertical: 11, gap: 12 }}>
+      <LockGlyph size={18} open={K.isOpen(s)} color={th.mode === 'dark' ? '#d3b8f8' : '#8a5cc7'} />
+      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+        <Label weight={600} one>{destName(c.path, vols, home)}</Label>
+        <Label dim size={12}>{tr('backup.keys.line', { how: s ? modeLine(s.mode) : '' })}</Label>
+      </View>
+      <Button final={false} label={tr('backup.keys.change')} disabled={!s} onClick={() => onSheet({ kind: 'keys', set: s.id, job: job.id, dest: c.id })} />
+    </Row>
+  );
+}
+
+function Place({ job, c, st, vols, home, open, onOpen, others, onSheet }) {
   const th = useTheme();
   const d = statusOf(st, job.id, c.id), at = { job: job.id, dest: c.id };
   const a = usePassword(), b = usePassword();
@@ -83,12 +100,13 @@ function Place({ job, c, st, vols, home, open, onOpen, others }) {
           </Row>
         </View>
       ) : null}
+      {onSheet && ['on', 'locked', 'hasPlain'].includes(text) && !shown ? <Row><LinkButton label={tr('backup.keys.card.better')} onClick={() => onSheet({ kind: 'move', job: job.id, dest: c.id })} /></Row> : null}
       {busy ? <Working>{tr('backup.pass.working')}</Working> : wrong ? <Problem>{wrong}</Problem> : null}
     </View>
   );
 }
 
-export function ProtectSheet({ st, cfg, vols, home, area, job: id, dest, onDone }) {
+export function ProtectSheet({ st, cfg, vols, home, area, job: id, dest, onSheet, onDone }) {
   const job = jobOf(cfg, id);
   const lockedAll = (cfg?.jobs || []).flatMap((j) => j.dests.map((c) => ({ c, d: statusOf(st, j.id, c.id) }))).filter(({ c, d }) => d?.locked && !needsSetup(c, d));
   const first = job?.dests.find((c) => { const d = statusOf(st, id, c.id); return d?.locked || needsSetup(c, d); });
@@ -100,9 +118,9 @@ export function ProtectSheet({ st, cfg, vols, home, area, job: id, dest, onDone 
         foot={<BigButton primary final={false} label={tr('backup.protect.done')} onClick={onDone} />}>
         <View style={{ gap: 7 }}>
           <Caption>{tr('backup.protect.where')}</Caption>
-          <Box>{job.dests.map((c) => <Place key={c.id} job={job} c={c} st={st} vols={vols} home={home} open={open === c.id} onOpen={() => setOpen(c.id)} others={lockedAll.length > 1} />)}</Box>
+          <Box>{job.dests.map((c) => K.hasKeys(c, statusOf(st, id, c.id)) ? <KeyedPlace key={c.id} job={job} c={c} st={st} vols={vols} home={home} onSheet={onSheet} /> : <Place onSheet={backup.keys.available() ? onSheet : null} key={c.id} job={job} c={c} st={st} vols={vols} home={home} open={open === c.id} onOpen={() => setOpen(c.id)} others={lockedAll.length > 1} />)}</Box>
         </View>
-        <Note>{tr('backup.protect.names')}</Note>
+        {job.dests.some((c) => !K.hasKeys(c, statusOf(st, id, c.id))) ? <Note>{tr('backup.protect.names')}</Note> : null}
       </Sheet>
     </DenyView>
   );

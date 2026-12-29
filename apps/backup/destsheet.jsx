@@ -6,12 +6,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { jobOf, statusOf, putJob, putDest, dropDest, takeBack, includeOf, keepMarks, parseAt, totalOf, LIMITS } from './model.js';
 import { Row, Label, Caption, Note, Box, Pick, LinkButton, Card, Columns, Sheet, BigButton, twoColumns, Working, FolderGlyph, DriveGlyph, useSave, jobName, destName, apart, errText, thrown, listOf } from './parts.jsx';
 import { NewPass, passProblem, sendPass } from './protect.jsx';
+import * as K from './keysmodel.js';
+import { modeLine } from './keys.jsx';
 import { Tree, useSizes, totalText } from './tree.jsx';
 
 const bare = (p) => (p.length > 1 ? p.replace(/\/+$/, '') || '/' : p);      // a folder's path without the / at its end
 const NO_LINKS = ['vfat', 'exfat', 'msdos', 'ntfs', 'ntfs3', 'fuseblk'];
 
-export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, covered, onPick, onAsk, onBack, onDone, onCancel }) {
+export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, covered, onPick, onAsk, onKeys, onBack, onDone, onCancel }) {
   const owner = draft || jobOf(cfg, job) || { sources: [], exclude: [], dests: [], name: '' };
   const old = dest ? owner.dests.find((d) => d.id === dest) || null : null;
   const kept = draft?.dest || old;                            // what was chosen already (the way back from the first sheet)
@@ -24,6 +26,7 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, covered
   const [marks, setMarks] = useState(kept?.include ? keepMarks(kept.include, owner.sources) : []);
   const [secret, setSecret] = useState(false);
   const a = usePassword(), b = usePassword();
+  const keyed = backup.keys.available(), mine = K.ownSet(st);     // how encrypted backups open: with a key set. Without one yet, it is made first
   const [err, setErr] = useState('');
   const [opening, setOpening] = useState(null);               // the destination whose passphrase is being set up
   const s = useSave(st, old ? (c) => jobOf(c, job)?.dests.find((d) => d.id === dest) : null);
@@ -46,16 +49,18 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, covered
     if (u.ok) onDone(draft ? opening.job : ''); else setErr(errText(u.error));
   }, [u?.done, u?.ok, u?.error]);
 
-  const go = () => {
+  const go = (made_) => {
+    const set = (typeof made_ === 'string' && made_) || mine?.id || '';
     setErr('');
     const time = every === 'daily' || every === 'weekly' ? parseAt(at) : null;
     const inc = some ? includeOf(marks, owner.sources) : null;
     const bad = !path ? tr('backup.sheet.noPlace') : taken(path) ? tr('backup.sheet.taken') : time === undefined ? tr('backup.sheet.badTime') : inc && !inc.length ? tr('backup.sheet.noMarks')
-      : inc && inc.length > LIMITS.marks ? tr('backup.sheet.manyMarks') : secret ? passProblem(a, b) : '';
+      : inc && inc.length > LIMITS.marks ? tr('backup.sheet.manyMarks') : secret && !keyed ? passProblem(a, b) : '';
     if (bad) { setErr(bad); return; }
+    if (secret && keyed && !old && !set) { onKeys({ what: 'make', then: (id) => go(id) }); return; }
     const change = (c) => {
       const id = jobId && jobOf(c, jobId) ? jobId : '';
-      const d = { path, include: inc, interval: every, at: time, ...(old ? {} : { encrypt: secret }) };
+      const d = { path, include: inc, interval: every, at: time, ...(old ? {} : { encrypt: secret, ...(secret && keyed ? { keys: set } : null) }) };
       if (!id) return putJob(c, '', { name: draft.name, icon: draft.icon, sources: draft.sources, exclude: draft.exclude, dests: [d] });
       const k = draft ? putJob(c, id, { name: draft.name, icon: draft.icon, sources: draft.sources, exclude: draft.exclude }) : c;
       return putDest(k, id, dest || jobOf(c, id).dests.find((x) => x.id === made.current?.dest)?.id || '', d);       // (refused: it is gone, and this is a new one)
@@ -65,7 +70,7 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, covered
       asked: [...(!old || old.path !== path ? [{ path, source: false }] : []), ...(draft ? draft.sources.map((x) => ({ path: x, source: true })) : [])],
       onMade: (m) => { if (!old && (m.dest || m.newJob)) made.current = { ...m, newJob: m.newJob || !!made.current?.newJob }; },
       onDone: (id) => {
-        if (!secret || old) { onDone(draft ? id : ''); return; }
+        if (!secret || old || keyed) { onDone(draft ? id : ''); return; }
         const where = { job: id, dest: made.current?.dest || '' };
         if (!where.dest) { setErr(errText('backup.noSuchJob')); return; }
         const no = sendPass(a, b, where);
@@ -139,10 +144,10 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, covered
     <DenyView key="p" handsDeny="never" handsSurface="backup-pass" style={{ gap: 6 }}>
       <Caption>{tr('backup.protect.title')}</Caption>
       <Columns cols={area.w >= 600 ? 2 : 1} gap={10}>
-        <Card style={{ flex: area.w >= 600 ? 1 : undefined }} on={!secret} onClick={() => { setSecret(false); setErr(''); }} title={tr('backup.protect.open')} detail={tr('backup.sheet.openIs')} />
-        <Card style={{ flex: area.w >= 600 ? 1 : undefined }} on={secret} onClick={() => setSecret(true)} title={tr('backup.protect.withPass')} detail={tr('backup.sheet.passIs')} />
+        <Card style={{ flex: area.w >= 600 ? 1 : undefined }} on={!secret} onClick={() => { setSecret(false); setErr(''); }} title={tr(keyed ? 'backup.sheet.plain' : 'backup.protect.open')} detail={tr('backup.sheet.openIs')} />
+        <Card style={{ flex: area.w >= 600 ? 1 : undefined }} on={secret} onClick={() => setSecret(true)} title={tr(keyed ? 'backup.sheet.crypt' : 'backup.protect.withPass')} detail={keyed ? mine ? tr('backup.keys.move.aloneOwn', { how: modeLine(mine.mode) }) : tr('backup.sheet.cryptIs') : tr('backup.sheet.passIs')} />
       </Columns>
-      {secret ? <NewPass a={a} b={b} onSubmit={go} /> : null}
+      {secret && !keyed ? <NewPass a={a} b={b} onSubmit={go} /> : null}
     </DenyView>
   );
   const what = (
@@ -164,7 +169,7 @@ export function DestSheet({ st, cfg, vols, home, area, job, dest, draft, covered
       left={busy ? <Working>{tr(opening ? 'backup.pass.working' : 'backup.sheet.looking')}</Working> : old ? <BigButton final={false} destructive label={tr('backup.removeDest.menu')} onClick={ask} />
         : draft ? <BigButton final={false} label={tr('backup.sheet.back')} onClick={() => onBack({ ...draft, job: jobId, made: made.current, dest: { path, include: some ? marks : null, interval: every, at } })} /> : null}
       foot={[<BigButton key="c" final={false} label={tr('backup.cancel')} onClick={cancel} />,
-        <BigButton key="s" primary final label={tr(old ? 'backup.sheet.save' : draft ? 'backup.sheet.create' : 'backup.sheet.add')} disabled={busy} onClick={go} />]}>
+        <BigButton key="s" primary final={!secret || !!mine || !keyed} label={tr(secret && keyed && !mine ? 'backup.keys.ok.make' : old ? 'backup.sheet.save' : draft ? 'backup.sheet.create' : 'backup.sheet.add')} disabled={busy} onClick={() => go()} />]}>
       {wide ? (
         <View style={{ flexDirection: 'row', gap: 22, alignItems: 'flex-start' }}>
           <View style={{ flexGrow: 9, flexShrink: 1, flexBasis: 0, minWidth: 0, gap: 16 }}>{where}{often}</View>
