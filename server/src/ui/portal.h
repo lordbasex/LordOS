@@ -48,6 +48,10 @@ int  portal_shortcuts_forget(const char *app);
 /* ScreenCast. From the shell: the person's picks in the chooser (n = 0: Cancel), the indicator on screen, its Stop, and a
  * picture of a source for the chooser while it is up (a media id, 0 none). */
 void portal_cast_chosen(int id, const CastSource *src, int n);
+/* The answer to the first question about a program ("first" in the event): kept; allow lets the same request go on to the
+ * chooser, deny ends it. portal_cast_perm: app's "screen" permission changed in Settings: a refused one stops sharing now. */
+void portal_cast_allow(int id, int allow);
+void portal_cast_perm(const char *app);
 void portal_cast_shown(int id);
 void portal_cast_stop(int id);
 int  portal_cast_thumb(int id, const CastSource *src);

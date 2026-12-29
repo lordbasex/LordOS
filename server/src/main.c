@@ -78,6 +78,7 @@
 #include "remote/sharewire.h"
 #include "osk.h"
 #include "sec/restrict.h"
+#include "sec/launchid.h"
 #include "fw/rules.h"
 #include "remote/proto.h"
 #include "tp/tp.h"
@@ -4184,6 +4185,12 @@ static void drop_seen_archives(void) {
     if (pthread_create(&t, NULL, drop_archives, p)) free(p); else pthread_detach(t);
 }
 
+/* a program the launcher just started (apps.h): kept, when it can be told apart by it (sec/launchid.h) */
+static void app_launched(int pidfd, const char *id, int system_entry, const char *argv0, const char *prog) {
+    if (launchid_may(system_entry, argv0, prog, environ)) launchid_add(pidfd, id, prog);
+    else close(pidfd);
+}
+
 int main(int argc, char **argv) {
     bss_no_huge_pages();
     wdog_crash_hooks(LORD_VERSION " (" LORD_BUILD ")");     /* a crash leaves its C stack in the log (wdog.h) */
@@ -4414,6 +4421,7 @@ int main(int argc, char **argv) {
     if (ok && !s.greeter && getenv("HOME") && session_user && js_cloud_start(getenv("HOME"))) fprintf(stderr, "lord-server: no Cloud\n");
     if (ok && snd_start()) fprintf(stderr, "lord-server: no PipeWire for now (sound); it retries on its own\n");
     wave_source(snd_spectrum_now());            /* <SoundWave> nodes draw the sound client's spectrum */
+    if (ok && !s.greeter) apps_on_launched = app_launched;
     if (ok && !s.greeter) portal_start();   /* dark mode, accent and buttons for GTK/GNOME/Qt (ui/portal.c) */
     if (ok && !s.greeter) sni_start();      /* the tray icons of Linux apps (ui/sni.c) */
     if (ok && !s.greeter) term_restore();   /* shells still alive from the previous start */

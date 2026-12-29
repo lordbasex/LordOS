@@ -651,6 +651,14 @@ static JSValue f_portal_cast(JSContext *c, JSValueConst t, int argc, JSValueCons
     return JS_UNDEFINED;
 }
 
+/* lord.portal.castAllow(id, allow): the person's yes or no to the first question about the program of session id */
+static JSValue f_portal_cast_allow(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    HANDS_GUARD(c);                         /* never on an AI agent's input */
+    (void)t;
+    if (argc >= 2) portal_cast_allow(arg_int(c, argv[0], -1), JS_IsBool(argv[1]) && JS_ToBool(c, argv[1]) == 1);
+    return JS_UNDEFINED;
+}
+
 /* lord.portal.castThumb(id, source): a picture of it for the chooser of session id (a lord.media id), or 0 */
 static JSValue f_portal_cast_thumb(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
@@ -728,6 +736,7 @@ static const JSCFunctionListEntry portal_funcs[] = {
     JS_CFUNC_DEF("forgetShortcuts", 1, f_portal_forget_shortcuts),
     JS_CFUNC_DEF("pauseShortcuts", 1, f_portal_pause_shortcuts),
     JS_CFUNC_DEF("cast", 2, f_portal_cast),
+    JS_CFUNC_DEF("castAllow", 2, f_portal_cast_allow),
     JS_CFUNC_DEF("castThumb", 2, f_portal_cast_thumb),
     JS_CFUNC_DEF("castShown", 1, f_portal_cast_shown),
     JS_CFUNC_DEF("castStop", 1, f_portal_cast_stop),

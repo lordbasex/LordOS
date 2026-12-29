@@ -56,6 +56,11 @@ void cast_end(int id) { (void)id; }
 int cast_remote(int id, uint32_t req) { (void)id; (void)req; return -1; }
 void cast_shown(int id) { (void)id; }
 int cast_thumb(const CastSource *src, int max) { (void)src; (void)max; return 0; }
+/* a Linux program's own yes or no (sec/castperm.h), not under test here */
+int castperm_tell(int pid, int pidfd, const char *scope, char *out, size_t n) { (void)pid; (void)pidfd; (void)scope; if (n) out[0] = 0; return 0; }
+int castperm_get(const char *who) { (void)who; return 0; }
+int castperm_set(const char *who, int state) { (void)who; (void)state; return 0; }
+int castperm_denied(const char *who, int pid, char *out, size_t n) { (void)who; (void)pid; if (n) out[0] = 0; return 0; }
 int portal_shot_capture(int tag, const CastSource *src, const int *area, const char *path) { (void)tag; (void)src; (void)area; (void)path; return 0; }
 int portal_shot_pixel(const CastSource *src, int x, int y, double rgb[3]) { (void)src; (void)x; (void)y; rgb[0] = rgb[1] = rgb[2] = 0; return 0; }
 int fplend_lend(unsigned pid, const char *path, int kind, char *out, size_t n) { (void)pid; (void)path; (void)kind; (void)out; (void)n; return 1; }

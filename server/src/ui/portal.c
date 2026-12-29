@@ -25,6 +25,7 @@
 #include "../bgsave.h"
 #include "../fplend.h"
 #include "../sec/appid.h"
+#include "../sec/castperm.h"
 #include "../sec/pathcanon.h"
 #include "../sec/restrict.h"
 #include "../fw/rules.h"
@@ -1500,7 +1501,7 @@ int portal_shortcuts_forget(const char *app) {
  * (lord.portal.castShown). Stop, a lock, the app's Close or the app leaving the bus end it, and the app hears
  * Session.Closed when it wasn't the one closing. persist_mode: the app gets a restore token for what the person picked,
  * in memory only, for seconds and once, so a second request right after (Chromium asks twice, OBS restarts its capture)
- * doesn't ask again; nothing is kept beyond that. It is a verified app's (approved by the maintainer 2026-11-22) or, for a
+ * doesn't ask again; nothing is kept beyond that but the program's own yes or no (sec/castperm.h). It is a verified app's (approved by the maintainer 2026-11-22) or, for a
  * program LordOS can't tell, only of the bus connection the person answered (2026-12-29); castsm.h has the times. The
  * cursor as metadata isn't offered. */
 #define SC_IFACE   "org.freedesktop.portal.ScreenCast"
@@ -1516,7 +1517,7 @@ static int cast_away;                       /* the session is locked, switched a
 /* per session (the same index as csm.s): who asked (the app LordOS verified, "" when it can't tell: never the name a
  * process gives itself in /proc/<pid>/comm, which any process sets), who its restore token is for (the same app, or
  * csm_conn_key when it can't tell), and the bus's answer we wait for */
-static struct { char who[128], grant[CSM_WHO_MAX]; uint32_t serial; CastSource src[CSM_MAX_SOURCES]; int nsrc; char seen[128], exe[32]; } cast_app[CSM_MAX];
+static struct { char who[128], grant[CSM_WHO_MAX]; uint32_t serial; CastSource src[CSM_MAX_SOURCES]; int nsrc; char seen[128], exe[32]; int first; } cast_app[CSM_MAX];
 
 /* When who is "": only to name it in the indicator (sec/appid.h, "only to show it"), the app a process that left its
  * scope comes from (Chrome's browser process moves into the user's service manager), else its executable. Never for the
@@ -1750,7 +1751,7 @@ static void sc_start(const DMsg *m) {
     dw_init(&b);
     dw_str(&b, m->sender);
     DHdr h = { .type = DBUS_CALL, .path = "/org/freedesktop/DBus", .iface = "org.freedesktop.DBus",
-               .member = "GetConnectionUnixProcessID", .dest = "org.freedesktop.DBus", .sig = "s" };
+               .member = "GetConnectionCredentials", .dest = "org.freedesktop.DBus", .sig = "s" };
     cast_app[cast_idx(s)].serial = dbus_send(&conn, &h, &b);
     dw_free(&b);
     if (!cast_app[cast_idx(s)].serial) { respond(m->sender, handle, 2); csm_chosen(&csm, s, NULL, 0); }
@@ -1758,16 +1759,34 @@ static void sc_start(const DMsg *m) {
 
 static int screen_restricted(const char *app, void *u) { (void)u; return restrict_blocks(app, FW_R_NO_SCREEN); }
 
-/* The bus said which process asked: the chooser goes up, unless the firewall keeps this app from the screen. The
- * chooser names only an app LordOS verified (its launcher's scope); a process it can't tell is "an unknown program",
- * never the name it gives itself, and is refused while an app with "no screen capture" runs (csm_gate). */
-static void cast_ask(CsSess *s, unsigned pid) {
+/* The person chose "Don't Allow" for this app: the shell says so, once in a while, with the way to change it. */
+static void cast_refused(const char *app) {
+    HBuf j = { 0 };
+    hb_printf(&j, "{\"who\":");
+    hb_str(&j, app);
+    hb_printf(&j, "}");
+    char *json = hb_take(&j);
+    if (json) hw_emit("portal-cast-refused", json);
+    free(json);
+}
+
+/* The bus said which process asked, with a pidfd of it: the chooser goes up, unless the firewall or the person keeps
+ * this app from the screen. The chooser names only an app LordOS verified: by its launcher's scope, or because it is the
+ * very process the launcher started (sec/castperm.h: Chrome, which leaves its scope). One it can't tell is "an unknown
+ * program", never the name it gives itself, and is refused while an app with "no screen capture" runs (csm_gate). The
+ * first time, a program told apart is a yes or a no ("first": no list and no picture until portal_cast_allow). */
+static void cast_ask(CsSess *s, unsigned pid, int pidfd) {
     int i = cast_idx(s);
     cast_app[i].serial = 0;
     char *who = cast_app[i].who;
     who[0] = 0;
-    int known = pid && appid_of_pid(pid, who, sizeof cast_app[i].who) == 0 && who[0];
-    if (!known) who[0] = 0;
+    int scoped = pid && appid_of_pid(pid, who, sizeof cast_app[i].who) == 0 && who[0];
+    if (!scoped) who[0] = 0;
+    char told[sizeof cast_app[i].who], refused[sizeof cast_app[i].who];
+    int sure = castperm_tell((int)pid, pidfd, who, told, sizeof told);
+    if (sure && !scoped) snprintf(who, sizeof cast_app[i].who, "%s", told);
+    int known = scoped || sure;
+    cast_app[i].first = 0;
     if (!known) who_seen(pid, cast_app[i].seen, sizeof cast_app[i].seen, cast_app[i].exe, sizeof cast_app[i].exe);
     else cast_app[i].seen[0] = cast_app[i].exe[0] = 0;
     int gate = csm_gate(known, known && restrict_blocks(who, FW_R_NO_SCREEN), !known && appid_running(screen_restricted, NULL));
@@ -1778,8 +1797,17 @@ static void cast_ask(CsSess *s, unsigned pid) {
         csm_chosen(&csm, s, NULL, 0);
         return;
     }
+    if (castperm_denied(who, (int)pid, refused, sizeof refused)) {
+        fprintf(stderr, "portal: %s may not share the screen (the person's choice)\n", refused);
+        cast_refused(refused);
+        respond(s->sender, s->req, 2);
+        csm_chosen(&csm, s, NULL, 0);
+        return;
+    }
+    cast_app[i].first = sure && castperm_get(who) == CASTPERM_ASK;
+    if (cast_app[i].first) s->restore[0] = 0;       /* a permission taken back: no choice of before counts */
     char *grant = cast_app[i].grant;
-    if (known) snprintf(grant, sizeof cast_app[i].grant, "%s", who);
+    if (scoped) { memcpy(grant, who, sizeof cast_app[i].who); grant[sizeof cast_app[i].who - 1] = 0; }
     else csm_conn_key(s->sender, pid, grant, sizeof cast_app[i].grant);
     /* a restore token this same app, or this same connection of an unknown program, got for its last pick, still valid
      * (csm_token_take: seconds, once): the same sources again without the chooser; the indicator shows the share as
@@ -1805,7 +1833,7 @@ static void cast_ask(CsSess *s, unsigned pid) {
     hb_printf(&j, "{\"id\":%d,\"monitor\":%s,\"window\":%s,\"multiple\":%s,\"who\":", s->id, s->types & CSM_TYPE_MONITOR ? "true" : "false",
               s->types & CSM_TYPE_WINDOW ? "true" : "false", s->multiple ? "true" : "false");
     hb_str(&j, who);
-    hb_printf(&j, "}");
+    hb_printf(&j, "%s}", cast_app[i].first ? ",\"first\":true" : "");
     char *json = hb_take(&j);
     if (json) hw_emit("portal-cast", json);
     else { respond(s->sender, s->req, 2); csm_chosen(&csm, s, NULL, 0); }
@@ -1876,7 +1904,7 @@ void portal_cast_chosen(int id, const CastSource *src, int n) {
     char req[CSM_PATH_MAX];
     snprintf(req, sizeof req, "%s", s->req);
     uint32_t kinds[CSM_MAX_SOURCES];
-    if (n < 0) n = 0;
+    if (n < 0 || cast_app[cast_idx(s)].first) n = 0;     /* nothing is chosen before the first question is answered */
     for (int i = 0; i < n && i < CSM_MAX_SOURCES; i++) kinds[i] = (uint32_t)src[i].kind;
     int e = csm_chosen(&csm, s, kinds, n);
     if (e) { respond(s->sender, req, 2); csm_chosen(&csm, s, NULL, 0); return; }
@@ -1884,6 +1912,28 @@ void portal_cast_chosen(int id, const CastSource *src, int n) {
     memcpy(cast_app[cast_idx(s)].src, src, sizeof src[0] * (size_t)n);   /* for a restore token (portal_cast_streams) */
     cast_app[cast_idx(s)].nsrc = n;
     if (cast_begin(id, src, n, s->cursor == CSM_CURSOR_EMBEDDED)) { respond(s->sender, req, 2); csm_failed(s); }
+}
+
+void portal_cast_allow(int id, int allow) {
+    CsSess *s = csm_by_id(&csm, id);
+    if (!s || s->st != CS_CHOOSING || !cast_app[cast_idx(s)].first) return;
+    int i = cast_idx(s);
+    if (castperm_set(cast_app[i].who, allow ? CASTPERM_ALLOW : CASTPERM_DENY)) fprintf(stderr, "portal: the choice about %s can't be saved\n", cast_app[i].who);
+    cast_app[i].first = 0;
+    if (allow) return;                      /* the chooser goes on in the same request */
+    char req[CSM_PATH_MAX];
+    snprintf(req, sizeof req, "%s", s->req);
+    csm_chosen(&csm, s, NULL, 0);
+    respond(s->sender, req, 1);
+}
+
+void portal_cast_perm(const char *app) {
+    for (int i = 0; app && i < CSM_MAX; i++) {
+        CsSess *s = &csm.s[i];
+        if (s->st == CS_FREE || strcmp(cast_app[i].who, app)) continue;
+        if (cast_app[i].grant[0]) csm_token_drop(&csm, cast_app[i].grant);
+        if (castperm_get(app) == CASTPERM_DENY && (s->st == CS_CHOOSING || s->st == CS_STARTING || s->st == CS_STARTED)) cast_close(s, 1);
+    }
 }
 
 void portal_cast_streams(int id, const CastStreamInfo *info, int n) {
@@ -1995,7 +2045,7 @@ int portal_cast_thumb(int id, const CastSource *src) {
     /* a Screenshot request's chooser (only one chooser is ever up: shot_busy, csm_choosing) */
     if (shot_busy() && shot.st == SH_CHOOSING && shot.id == id && !csm_choosing(&csm)) return cast_thumb(src, THUMB_W);
     CsSess *s = csm_by_id(&csm, id);
-    return s && s->st == CS_CHOOSING ? cast_thumb(src, THUMB_W) : 0;
+    return s && s->st == CS_CHOOSING && !cast_app[cast_idx(s)].first ? cast_thumb(src, THUMB_W) : 0;
 }
 
 /* ---- org.freedesktop.portal.Screenshot (approved by the maintainer 2026-11-22) ----
@@ -2054,6 +2104,14 @@ static void shot_ask(unsigned pid) {
     int gate = csm_gate(known, known && restrict_blocks(shot.who, FW_R_NO_SCREEN), !known && appid_running(screen_restricted, NULL));
     if (gate == CSM_GATE_REFUSE) {
         fprintf(stderr, "portal: %s may not take a screenshot (restrictions)\n", known ? shot.who : "an unknown program");
+        respond(shot.sender, shot.handle, 2);
+        shot_gone(0);
+        return;
+    }
+    char refused[sizeof shot.who];
+    if (castperm_denied(shot.who, (int)pid, refused, sizeof refused)) {     /* a picture of the screen is the screen */
+        fprintf(stderr, "portal: %s may not take a screenshot (the person's choice)\n", refused);
+        cast_refused(refused);
         respond(shot.sender, shot.handle, 2);
         shot_gone(0);
         return;
@@ -2447,8 +2505,9 @@ static void on_reply(const DMsg *m) {
     for (int i = 0; i < CSM_MAX; i++) {
         if (csm.s[i].st != CS_CHOOSING || !cast_app[i].serial || cast_app[i].serial != m->reply_serial) continue;
         uint32_t pid = 0;
-        if (m->type == DBUS_RETURN && m->sig && !strcmp(m->sig, "u")) { DRd r; dr_init(&r, m); pid = dr_u32(&r); if (r.err) pid = 0; }
-        cast_ask(&csm.s[i], pid);
+        int pidfd = -1;
+        open_creds(m, &pid, &pidfd);
+        cast_ask(&csm.s[i], pid, pidfd);    /* pidfd is the message's: closed with it */
         return;
     }
     if (note_reply(m)) return;

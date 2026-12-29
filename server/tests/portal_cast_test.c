@@ -9,6 +9,7 @@
 #include "privbus.h"
 #include "../src/fplend.h"
 #include "../src/cast/castproto.h"
+#include "../src/sec/castperm.h"
 #include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +40,25 @@ int appid_running(int (*match)(const char *app, void *u), void *u) { (void)match
 /* only to name an unknown caller in the indicator (sec/appid.h): nothing here */
 int appid_of_lineage(unsigned pid, char *out, size_t n) { (void)pid; if (n) out[0] = 0; return -1; }
 int appid_exe_name(unsigned pid, char *out, size_t n) { (void)pid; if (n) out[0] = 0; return -1; }
+/* a Linux program's own yes or no (sec/castperm.h): told_app is who the launcher started; by_file, a refused app whose
+ * program an unknown process runs */
+static const char *told_app, *by_file;
+static int perm_state, perm_sets, told_pidfd = -1;
+int castperm_tell(int pid, int pidfd, const char *scope, char *out, size_t n) {
+    (void)pid;
+    told_pidfd = pidfd;
+    const char *w = scope && !strncmp(scope, "flatpak:", 8) ? NULL : told_app;      /* the older cases' Flatpak apps: already allowed */
+    snprintf(out, n, "%s", w ? w : "");
+    return w != NULL;
+}
+int castperm_get(const char *who) { return told_app && who && !strcmp(who, told_app) ? perm_state : 0; }
+int castperm_set(const char *who, int state) { (void)who; perm_sets++; perm_state = state; return 0; }
+int castperm_denied(const char *who, int pid, char *out, size_t n) {
+    (void)pid;
+    const char *w = who && who[0] ? (castperm_get(who) == CASTPERM_DENY ? who : NULL) : by_file;
+    snprintf(out, n, "%s", w ? w : "");
+    return w != NULL;
+}
 int restrict_blocks(const char *fwid, uint32_t flag) { (void)fwid; (void)flag; return screen_blocked; }
 int cast_available(void) { return 1; }
 static int begun, begun_n, begun_id;
@@ -404,6 +424,113 @@ static void shot_call(const char *member) {
     call("org.freedesktop.portal.Screenshot", member, "sa{sv}", &b, req, err);
     dw_free(&b);
     pump(150);
+}
+
+/* The first question about a program LordOS can tell (docs/LINUX-APP-PERMISSIONS.md): Chrome, out of its scope, is the
+ * process the launcher started. */
+static void test_permission(void) {
+    char s[400], t[64];
+    const CastSource mon = { .kind = CAST_SRC_MONITOR, .display = 51 };
+    fake_app = NULL;
+    told_app = "desktop:google-chrome";
+    perm_state = CASTPERM_ASK;
+    perm_sets = 0;
+    emits_cast = 0;
+    int was = begun;
+    cast_start("p1", NULL, s);
+    CHECK(told_pidfd >= 0);                                     /* the bus gave a pidfd of the caller */
+    CHECK(emits_cast == 1 && strstr(last_json, "\"who\":\"desktop:google-chrome\"") && strstr(last_json, "\"first\":true"));
+    int id = json_id();
+    CHECK(portal_cast_thumb(id, &mon) == 0);                    /* no picture before the yes */
+    portal_cast_allow(id + 1, 1);                               /* another request's: nothing */
+    CHECK(perm_sets == 0);
+    portal_cast_allow(id, 1);
+    CHECK(perm_sets == 1 && perm_state == CASTPERM_ALLOW && begun == was && !last_response());  /* yes shares nothing by itself */
+    portal_cast_allow(id, 0);                                   /* answered already */
+    CHECK(perm_sets == 1 && perm_state == CASTPERM_ALLOW);
+    portal_cast_chosen(id, &mon, 1);
+    portal_cast_streams(id, &(CastStreamInfo){ .node = 40, .w = 1440, .h = 900, .kind = CAST_SRC_MONITOR }, 1);
+    pump(100);
+    Got *g = last_response();
+    CHECK(begun == was + 1 && g && g->code == 0 && strlen(g->token) == 32);
+    CHECK(strstr(last_json, "\"who\":\"desktop:google-chrome\"") != NULL);     /* the indicator's name */
+    snprintf(t, sizeof t, "%s", g ? g->token : "");
+    session_close(s);
+    CHECK(!asks_again("p2", t));                                /* the choice of a moment ago, as before */
+
+    emits_cast = 0;
+    cast_start("p3", NULL, s);                                  /* allowed: the chooser alone */
+    CHECK(emits_cast == 1 && !strstr(last_json, "first"));
+    portal_cast_chosen(json_id(), NULL, 0);
+    session_close(s);
+
+    /* taken back in Settings: asked again, and a token of before is no way round it */
+    shared("p4", s, t);
+    session_close(s);
+    perm_state = CASTPERM_ASK;
+    was = begun;
+    emits_cast = 0;
+    cast_start("p5", t, s);
+    CHECK(emits_cast == 1 && strstr(last_json, "\"first\":true") && begun == was);
+    /* a source sent without the answer is a cancel */
+    portal_cast_chosen(json_id(), &mon, 1);
+    pump(100);
+    g = last_response();
+    CHECK(begun == was && g && g->code == 1);
+    session_close(s);
+
+    cast_start("p6", NULL, s);
+    portal_cast_allow(json_id(), 0);                            /* Don't Allow: cancelled, kept */
+    pump(100);
+    g = last_response();
+    CHECK(perm_state == CASTPERM_DENY && g && g->code == 1 && begun == was);
+    session_close(s);
+    emits_cast = 0;
+    cast_start("p7", NULL, s);                                  /* from now on refused, with the notice */
+    g = last_response();
+    CHECK(emits_cast == 0 && g && g->code == 2 && begun == was);
+    CHECK(!strcmp(last_kind, "portal-cast-refused") && !strcmp(last_json, "{\"who\":\"desktop:google-chrome\"}"));
+    session_close(s);
+
+    /* the same program started another way: nobody can tell it for a yes, its file is enough for a no */
+    told_app = NULL;
+    by_file = "desktop:google-chrome";
+    last_kind[0] = 0;
+    cast_start("p8", NULL, s);
+    g = last_response();
+    CHECK(emits_cast == 0 && g && g->code == 2 && !strcmp(last_kind, "portal-cast-refused"));
+    session_close(s);
+    by_file = NULL;
+    cast_start("p9", NULL, s);                                  /* any other unknown program: the chooser, no question */
+    CHECK(emits_cast == 1 && strstr(last_json, "\"who\":\"\"") && !strstr(last_json, "first"));
+    portal_cast_allow(json_id(), 1);                            /* and nothing can be kept about it */
+    CHECK(perm_sets == 2);
+    portal_cast_chosen(json_id(), NULL, 0);
+    session_close(s);
+
+    /* refused in Settings while it shares: it stops */
+    told_app = "desktop:google-chrome";
+    perm_state = CASTPERM_ALLOW;
+    int run = shared("pa", s, t);
+    CHECK(run > 0 && strstr(last_json, "\"id\"") != NULL);
+    portal_cast_perm("desktop:firefox-esr");
+    CHECK(strstr(last_json, "\"id\"") != NULL);
+    perm_state = CASTPERM_DENY;
+    portal_cast_perm("desktop:google-chrome");
+    CHECK(!strcmp(last_kind, "portal-casts") && !strcmp(last_json, "[]"));
+
+    /* the firewall's "no screen capture" reaches it too, though it left its scope */
+    perm_state = CASTPERM_ALLOW;
+    screen_blocked = 1;
+    emits_cast = 0;
+    cast_start("pb", NULL, s);
+    g = last_response();
+    CHECK(emits_cast == 0 && g && g->code == 2);
+    screen_blocked = 0;
+    session_close(s);
+    told_app = NULL;
+    perm_state = 0;
+    fake_app = "flatpak:org.chromium.Chromium";
 }
 
 /* ---- org.freedesktop.portal.Notification (approved 2026-11-27 with limits) ---- */
@@ -774,6 +901,7 @@ int main(void) {
     CHECK(!asks_again("r9", t5));                               /* a new token works again once unlocked */
 
     test_unknown_token();
+    test_permission();
 
     /* 6. Screenshot: the chooser (always interactive), the file lent to a Flatpak app, the indicator */
     fake_app = "flatpak:org.flameshot.Flameshot";
