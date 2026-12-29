@@ -56,7 +56,7 @@
     sdk.wm.open('screenshots'); await sleep(1500);
     const f = (() => { const w = sdk.windows.get().find((x) => x.app === 'screenshots'); return w?.pip || w; })();
     await click(t('screenshots.options')); await sleep(400);
-    await shot('screenshots-options', null, [f.x + f.w - 330, f.y - 620, 520, 626 + f.h]);
+    await shot('screenshots-options', null, [sdk.direction() === 'rtl' ? f.x - 190 : f.x + f.w - 330, f.y - 620, 520, 626 + f.h]);
     await click(t('shell.app.settings')); need(t('sources.shotsWith'), 'the switch');
     await shot('screenshots-settings', 'screenshots#settings');
     await fit('screenshots#settings', ...SMALL); await shot('screenshots-settings-narrow', 'screenshots#settings');

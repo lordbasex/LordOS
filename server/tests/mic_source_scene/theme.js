@@ -32,6 +32,11 @@
     () => { check('the level off', lord.sound.meter(-1) === true); },
     () => { say(`want #${index(USB)}`); check('the level in Settings → Sound', lord.sound.meter(index(USB)) === true); },
     () => { check('and off', lord.sound.meter() === true); },
+    () => { say(`want #${index(USB)}`); check('a level shown when LordOS\'s apps are forbidden the microphone', lord.sound.meter(index(USB), 'recorder') === true); },
+    () => { const r = code(() => lord.fw.setRestricted('lordos', ['no-mic'])); check('the firewall forbids it', r === true, r); },
+    () => { check('no level after that', lord.sound.meter(index(USB), 'recorder') === false); },
+    () => { const r = audio({ source: USB }); check('nor a recording', String(r).startsWith('throws'), r); },
+    () => { check('a video without sound', video({ mic: true, source: USB }) === true); },
     () => say('done'),
   ];
   const next = () => { const s = steps.shift(); if (!s) return; try { s(); } catch (e) { say(`FAIL a step: ${e && e.message}`); } setTimeout(next, 450); };

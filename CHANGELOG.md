@@ -32,7 +32,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     after a restart: it keeps the camera itself now, and the old choice is carried over (settings migration 14).
   - **Fixed, underneath:** turning the level off and on again very quickly could leave a second listening stream open with nothing on
     screen saying so. `lord.media.audioRecord` and `screenRecord` passed the microphone's name on unchecked; the three recordings now
-    take only a microphone that is connected, never what the computer plays (`snd_mic_source`).
+    take only a microphone that is connected, never what the computer plays (`snd_mic_source`). Forbidding LordOS's apps
+    the microphone in the firewall ends a level that is showing, as it already ended a recording.
   - For developers: `lord.media.cameraRecord` takes `source`, `lord.sound.meter` takes the app it is for, and the SDK's `sound.meter` is
     replaced by `useMicLevel`. Tests: `build/mic-source-test`, `tests/mic_source_headless.sh` (a pretend sound server),
     `tests/source_model_test.mjs`, `tests/source_settings_scene.mjs`, `tests/hands_deny_test.mjs`. Not tried yet with real microphones

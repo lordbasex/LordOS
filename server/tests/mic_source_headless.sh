@@ -36,5 +36,9 @@ grep -a 'MICSRC want' "$LOG" 2>/dev/null | sed 's/.*MICSRC want //' >"$D/want"
 sed -n 's/^record [0-9]* \([^ ]*\).*/\1/p' "$D/asked" >"$D/got"
 if [ -s "$D/want" ] && cmp -s "$D/want" "$D/got"; then echo "ok the sound server was asked for exactly those microphones, in that order ($(wc -l <"$D/got"))"
 else echo "FAIL what the sound server was asked for:"; paste "$D/want" "$D/got"; cat "$D/asked"; R=1; fi
+# the last stream is the level that was on when the microphone was forbidden: the restriction itself must have ended it
+L=$(sed -n 's/^record \([0-9]*\) .*/\1/p' "$D/asked" | tail -1)
+if [ -n "$L" ] && grep -qx "close $L" "$D/asked"; then echo "ok the level that was on ended with the restriction"
+else echo "FAIL the level that was on kept listening after the restriction"; R=1; fi
 [ -n "$MICSRC_DEBUG" ] && { cat "$D/asked"; tail -40 "$D/server.log"; }
 exit $R

@@ -153,8 +153,9 @@ static JSValue f_set_profile(JSContext *c, JSValueConst this_val, int argc, JSVa
 }
 
 /* meter(input index) turns the meter on ("peak" events); meter(-1) or meter() turns it off. */
-/* meter(source[, app]): app, when given, is the app the level is shown for: it must have the microphone's permission (and
- * none of the firewall's restrictions on it), and the source must be a microphone. It only narrows the call: Settings →
+#define BUILTIN_FWID "lordos"           /* LordOS's own apps' firewall id (docs/FIREWALL.md), as js_media.c */
+/* meter(source[, app]): app, when given, is the app the level is shown for: it must have the microphone's permission, LordOS's
+ * apps must not be restricted from the microphone in the firewall, and the source must be a microphone. It only narrows the call: Settings →
  * Sound, which shows the level of the computer's own inputs, gives none. */
 static JSValue f_meter(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
@@ -169,7 +170,7 @@ static JSValue f_meter(JSContext *c, JSValueConst this_val, int argc, JSValueCon
     if (hands_capture_on_refused(0, idx != 0xffffffffu, js_run_origin())) return JS_FALSE;
     if (idx != 0xffffffffu && argc > 1 && !JS_IsUndefined(argv[1]) && !JS_IsNull(argv[1])) {
         const char *app = arg_name(c, argv[1]);
-        int ok = app && perm_get_builtin(app, PERM_MICROPHONE) == PERM_ALLOW && !restrict_blocks("lordos", FW_R_NO_MIC) && snd_index_is_input(idx);
+        int ok = app && perm_get_builtin(app, PERM_MICROPHONE) == PERM_ALLOW && !restrict_blocks(BUILTIN_FWID, FW_R_NO_MIC) && snd_index_is_input(idx);
         if (app) JS_FreeCString(c, app);
         if (!ok) return JS_FALSE;
     }

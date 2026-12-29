@@ -1272,6 +1272,7 @@ static const JSCFunctionListEntry media_funcs[] = {
  * revoked); recordings that use the microphone or the screen are finished properly (the file is
  * kept up to the moment of the restriction). Sources of isolated apps (bk) are the broker's. */
 static void media_restricted(uint32_t added) {
+    if (added & FW_R_NO_MIC) snd_meter(0xffffffffu);        /* a level being shown listens too */
     for (int i = 0; i < MEDIA_MAX_SRC; i++) {
         MediaSrc *s = media_src_at(i);
         if (!s || s->bk) continue;
