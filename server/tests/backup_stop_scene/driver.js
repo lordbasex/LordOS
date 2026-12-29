@@ -97,7 +97,12 @@
           await sleep(250);
           step(`${phase}, ${how}: "Stopping…" at once, and why it takes`, has(t('backup.card.stopping')) && has(t('backup.card.stoppingSave')) && dest().stopping, said);
           if (how === 'window') await shot('save: stopping, and why');
-          if (how === 'bar') { press(icon()); await sleep(450); await shot('save: the menu as it stops'); await esc(); }
+          if (how === 'bar') {
+            press(icon()); await sleep(450);
+            if (!all(t('backup.item.stop')).length) { press(icon()); await sleep(450); }        // (that press was the end of the menu before)
+            step('save: the menu says that it is stopping', all(t('backup.card.stopping')).length > 0 && all(t('backup.item.stop')).length > 0);
+            await shot('save: the menu as it stops'); await esc();
+          }
           if (how === 'command') step('save, command: it says so', /\d+ ms: \S+… .{20}/.test(said), said);
           await until(over, 12000);
         } else {
