@@ -49,7 +49,7 @@ to match.
 
 ## What to send us
 
-An [issue](https://github.com/lordbasex/LordOS/issues) with:
+**System Information → Report → Share on GitHub**, with this in **Anything else?** ([how it works](../MAC-SUPPORT.md#what-we-check-and-what-only-you-can-tell)):
 
 - the model;
 - each speaker, headphones in and out while something plays, the microphone, and the sound after sleep: which work and which don't;

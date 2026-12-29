@@ -34,7 +34,8 @@ A próxima versão, depois da 0.8.10.5-beta, busca funcionar na maioria dos Macs
 
 - Para iniciar: segure **Option** ao ligar o Mac e escolha o pendrive.
 - Os Macs com **chip T2** (o iMac Pro e quase todos a partir de 2018) estão planejados para mais adiante. Os que têm Core Solo ou Core Duo, de 2006, não podem usar o LordOS.
-- Se você tem um Mac com Intel, precisamos que teste e nos conte. [A lista, modelo por modelo](https://github.com/lordbasex/LordOS/blob/main/docs/MAC-INTEL.md) (em inglês), diz o que esperar, como iniciar em cada grupo e o que nos enviar.
+- O mínimo são 4 processadores, contados como o sistema os conta (2 núcleos com 4 threads bastam), e 4 GB de memória. 84 dos 115 modelos chegam lá, mas 16 deles têm chip T2 e ainda não podem ser usados. [Confira o seu: todos os Macs com suporte e o que cada um precisa](https://github.com/lordbasex/LordOS/blob/main/docs/MAC-SUPPORT.md) (em inglês).
+- Se você tem um, precisamos que teste e nos conte. Verificamos o LordOS em máquinas virtuais e com testes automáticos; se tudo funciona num Mac de verdade, só o seu pode dizer. Se o LordOS iniciar, use **Informações do sistema → Relatório → Compartilhar no GitHub**; se não iniciar, abra um [relato de erro](https://github.com/lordbasex/LordOS/issues/new?template=bug_report.yml) com o modelo e o que você vê. Os chips e os drivers de cada modelo estão na [lista técnica](https://github.com/lordbasex/LordOS/blob/main/docs/MAC-INTEL.md) (em inglês).
 
 ## Computadores de 64 bits com EFI de 32 bits (em desenvolvimento)
 

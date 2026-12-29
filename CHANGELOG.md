@@ -406,7 +406,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **A guide to Intel laptops and desktops of 2006 to 2020, model by model** (docs/MAC-INTEL.md, docs/mac-intel/): what should work on each of the 115 models with a
   64-bit processor, which need an optional driver, what doesn't work, and how to start the installer on each group. Short guides for the Wi-Fi, the camera, the
   sound and the start on a 32-bit EFI say how to undo each one and what to send us. Three models are reported to work by users and one not to start; nobody has tried the other 111, nor have we
-  tried any on a real one, and the guide says so. On the site, a part of "Install it your way" and a new question.
+  tried any on a real one, and the guide says so. A page of its own says which ones are supported (docs/MAC-SUPPORT.md): at least 4 processors as the system counts them (threads) and 4 GB of
+  memory, which 84 of the 115 reach, 16 of them not usable yet for their security chip; the cores, the memory and what each model needs, by family; and how to report. Its tables and the
+  guide's come from the same data (`tools/mac-models.mjs`), and a test compares them. On the site, a part of "Install it your way" and a new question.
 
 - **Drivers that Debian doesn't have for some Intel laptops and all-in-ones of 2013 to 2019** (docs/MAC-DRIVERS.md has the models).
   Nobody has tested them on one of those computers yet.

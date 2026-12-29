@@ -69,6 +69,7 @@ and on [lordos.org](https://lordos.org/#download). Before you download, see
 [how to run it in a virtual machine](https://lordos.org/virtual-machine/).
 
 - **PC (64-bit):** a live and installable ISO, `lordos-live-0.8.10.3-amd64.iso`. Try it without installing.
+- **Intel computers of 2006 to 2020 that came with a system of their own, by model** (in development for the next version, almost none tried yet): [which models, and what each one needs](docs/MAC-SUPPORT.md).
 - **Virtual machine:** an OVA for VirtualBox and VMware, `lordos-0.8.10.3-amd64.ova`. Give any virtual machine at least 4 CPUs and 4 GB of memory, ideally 16 GB with many apps.
 - **Generic arm64 (UEFI):** a live and installable ISO for arm64 machines and virtual machines,
   `lordos-live-0.8.10.1-arm64.iso`, new in 0.8.7. Tested on emulated QEMU only.

@@ -41,7 +41,7 @@ Nothing to turn off when you try it from the stick: take it out and restart. If 
 
 ## What to send us
 
-An [issue](https://github.com/lordbasex/LordOS/issues) with:
+If LordOS starts, **System Information → Report → Share on GitHub**, with this in **Anything else?** If it doesn't, a [bug report](https://github.com/lordbasex/LordOS/issues/new?template=bug_report.yml) with:
 
 - the model, its memory and its graphics card;
 - how far it got: the stick in the Option menu, LordOS's menu, the desktop, the installation, the first start from the disk;

@@ -66,7 +66,8 @@ What the **Status** says:
 | **Needs steps by hand** | LordOS has no package for a part of it. [The steps](MAC-INTEL.md#by-hand) |
 | **Planned (T2)** | Not usable yet, and no date. **Don't try to install LordOS on it** |
 
-**Nobody has tried a model unless "Good to know" says so.** "Came with / takes" is the memory of the smallest one sold, and the most that fits. The newest are first.
+**Nobody has tried a model unless "Good to know" says so.** "Came with / takes" is the memory of the smallest one sold and the most that fits; where
+owners fit more than Apple states, both are there. The newest are first.
 
 ### MacBook
 
@@ -105,7 +106,7 @@ What the **Status** says:
 | MacBook Pro (13-inch, 2020, Two Thunderbolt 3 ports) | `MacBookPro16,3` | 4 cores, 8 threads | 8 / 16 GB | **Planned (T2).** Not usable yet | — |
 | MacBook Pro (16-inch, 2019, Radeon Pro 5600M) | `MacBookPro16,4` | 6 or 8 cores, 12 or 16 threads | 16 / 64 GB | **Planned (T2).** Not usable yet | — |
 | MacBook Pro (16-inch, 2019) | `MacBookPro16,1` | 6 or 8 cores, 12 or 16 threads | 16 / 64 GB | **Planned (T2).** Not usable yet | — |
-| MacBook Pro (15-inch, 2018 and 2019, Radeon Pro Vega) | `MacBookPro15,3` | 6 or 8 cores, 12 or 16 threads | 16 / 32 GB | **Planned (T2).** Not usable yet | — |
+| MacBook Pro (15-inch, 2019, Radeon Pro Vega) | `MacBookPro15,3` | 6 or 8 cores, 12 or 16 threads | 16 / 32 GB | **Planned (T2).** Not usable yet | — |
 | MacBook Pro (13-inch, 2019, Two Thunderbolt 3 ports) | `MacBookPro15,4` | 4 cores, 8 threads | 8 / 16 GB | **Planned (T2).** Not usable yet | — |
 | MacBook Pro (15-inch, 2018 and 2019) | `MacBookPro15,1` | 6 or 8 cores, 12 or 16 threads | 16 / 32 GB | **Planned (T2).** Not usable yet | — |
 | MacBook Pro (13-inch, 2018 and 2019, Four Thunderbolt 3 ports) | `MacBookPro15,2` | 4 cores, 8 threads | 8 / 16 GB | **Planned (T2).** Not usable yet | — |
@@ -317,5 +318,5 @@ serial number. "It didn't start" helps as much as "it works".
 
 LordOS isn't connected with Apple Inc. or endorsed by it. Mac, MacBook, MacBook Air, MacBook Pro, Mac mini, iMac, Mac Pro, Xserve, macOS, FaceTime and Touch ID are trademarks of Apple Inc.
 
-**Sources.** Names and memory: Apple's pages of technical specifications, and Wikipedia's page of each line for what they don't give. Processors in each model: the same. Threads of each
-processor: Intel's figures, as Wikipedia lists them. Parts, drivers and reports: [MAC-INTEL.md](MAC-INTEL.md#where-this-comes-from).
+**Sources.** Cores and memory: compared with Apple's pages of technical specifications for 37 of the 84 models that reach the minimum, and with Wikipedia's page of each line of Macs for the
+rest, for the older ones and for memory above what Apple states. Threads: Wikipedia's tables of Intel's processors. Parts, drivers and reports: [MAC-INTEL.md](MAC-INTEL.md#where-this-comes-from).

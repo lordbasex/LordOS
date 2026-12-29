@@ -2,7 +2,9 @@
 
 Debian lacks a few drivers that Intel Macs of 2013-2019 need. LordOS packages the ones other people have already written, when
 their license allows it, or writes its own from the kernel's code, and maintains the packages. **Nobody at LordOS has these
-Macs: none of this has been tested on a real Mac yet.** "Builds" and "loads" below mean just that.
+Macs: none of this has been tested on a real Mac yet.** "Builds" and "loads" below mean just that. We check the drivers in virtual machines, with made-up chips and with automatic tests; whether
+one works on a real Mac, only a report from one can tell: **System Information → Report → Share on GitHub**, or a [bug report](https://github.com/lordbasex/LordOS/issues/new?template=bug_report.yml) if LordOS
+doesn't start ([how](MAC-SUPPORT.md#what-we-check-and-what-only-you-can-tell)). Which Macs are supported, and what each one needs: [MAC-SUPPORT.md](MAC-SUPPORT.md).
 
 `lordos-mac` installs every package. Each one can also be installed alone.
 

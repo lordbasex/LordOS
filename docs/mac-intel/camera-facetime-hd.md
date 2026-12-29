@@ -48,7 +48,7 @@ command above.
 
 ## What to send us
 
-An [issue](https://github.com/lordbasex/LordOS/issues) with:
+**System Information → Report → Share on GitHub**, with this in **Anything else?** ([how it works](../MAC-SUPPORT.md#what-we-check-and-what-only-you-can-tell)):
 
 - the model;
 - whether there is a picture in Camera, its colours, and whether the green light goes on and off with it;

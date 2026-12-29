@@ -103,7 +103,7 @@
   {"id": "MacBookPro15,2", "name": "MacBook Pro (13-inch, 2018 and 2019, Four Thunderbolt 3 ports)", "processors": [[4, 8]], "memory": [8, 16], "soldered": true},
   {"id": "Macmini8,1", "name": "Mac mini (2018)", "processors": [[4, 4], [6, 6], [6, 12]], "memory": [8, 64]},
   {"id": "MacBookAir8,2", "name": "MacBook Air (Retina, 13-inch, 2019)", "processors": [[2, 4]], "memory": [8, 16], "soldered": true},
-  {"id": "MacBookPro15,3", "name": "MacBook Pro (15-inch, 2018 and 2019, Radeon Pro Vega)", "processors": [[6, 12], [8, 16]], "memory": [16, 32], "soldered": true},
+  {"id": "MacBookPro15,3", "name": "MacBook Pro (15-inch, 2019, Radeon Pro Vega)", "processors": [[6, 12], [8, 16]], "memory": [16, 32], "soldered": true},
   {"id": "MacBookPro15,4", "name": "MacBook Pro (13-inch, 2019, Two Thunderbolt 3 ports)", "processors": [[4, 8]], "memory": [8, 16], "soldered": true},
   {"id": "MacBookPro16,1", "name": "MacBook Pro (16-inch, 2019)", "processors": [[6, 12], [8, 16]], "memory": [16, 64], "soldered": true},
   {"id": "iMac19,1", "name": "iMac (Retina 5K, 27-inch, 2019)", "processors": [[6, 6], [8, 16]], "memory": [8, 128], "apple": 64},

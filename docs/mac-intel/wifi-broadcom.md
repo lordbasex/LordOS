@@ -39,7 +39,7 @@ After an update of Linux the driver is prepared again by itself. If there is no 
 
 ## What to send us
 
-An [issue](https://github.com/lordbasex/LordOS/issues) with:
+**System Information → Report → Share on GitHub**, with this in **Anything else?** ([how it works](../MAC-SUPPORT.md#what-we-check-and-what-only-you-can-tell)):
 
 - the model, such as `MacBookAir7,2`;
 - what the window or the card said, word for word or in a photo;
