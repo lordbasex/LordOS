@@ -471,7 +471,7 @@ int main(int argc, char **argv) {
             setenv("RCLONE_CONFIG_C0000000A_TYPE", "alias", 1); setenv("RCLONE_CONFIG_C0000000A_REMOTE", adir, 1);
             setenv("RCLONE_CONFIG", "/dev/null", 1); setenv("HOME", home, 1);
             char ad[80]; snprintf(ad, sizeof ad, "unix://%s", sp);
-            execl(argv[2], "rclone", "rcd", "--rc-addr", ad, "--rc-user", "x", "--rc-pass", "y", "-q", (char *)NULL);
+            execl(argv[2], "rclone", "rcd", "--rc-addr", ad, "--rc-user", "x", "--rc-pass", "y", "--log-level", "NOTICE", (char *)NULL);
             _exit(127);
         }
         for (int i = 0; i < 400 && access(sp, F_OK); i++) usleep(25000);

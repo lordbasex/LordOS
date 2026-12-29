@@ -105,6 +105,22 @@ static int ask(int m, JBuf *b, JDoc *d, int ms, char why[16]) {
     return st == 200 ? 0 : -1;
 }
 
+/* what the account says of one path: 1 there is one, with it in d (d.root's "item"); 0 there isn't, as it says; -1 */
+static int item(const char *id, const char *rel, JDoc *d, const JVal **it, char why[16]) {
+    JBuf b;
+    jb_init(&b);
+    jb_printf(&b, "{\"fs\":\"%s:\",\"remote\":", id);
+    jb_str(&b, rel);
+    jb_raw(&b, ",\"opt\":{\"showHash\":true}}");
+    int r = ask(RCM_STAT, &b, d, LOOK_MS, why);
+    if (r && strcmp(why, "gone")) return -1;
+    *it = !r && d->root ? json_get(d->root, "item") : NULL;
+    why[0] = 0;
+    if (*it && (*it)->type == J_OBJ) return 1;
+    if (!r && d->root) json_free(d);
+    d->root = NULL;
+    return 0;
+}
 static void list_body(JBuf *b, const char *id, const char *folder) {
     jb_init(b);
     jb_printf(b, "{\"fs\":\"%s:\",\"remote\":", id);
@@ -117,6 +133,12 @@ int co_names(const char *id, const char *folder, void (*one)(void *, const char 
     if (!folder || strlen(folder) > CLOUD_REL_MAX || !cloud_rel_ok(folder)) { snprintf(why, 16, "error"); return -1; }
     JBuf b;
     JDoc d;
+    if (folder[0]) {                                         /* rclone writes the name of a folder that isn't there in its log when it is listed, and not when it is asked for */
+        const JVal *it;
+        int r = item(id, folder, &d, &it, why);
+        if (r <= 0) { if (!r) snprintf(why, 16, "gone"); return -1; }
+        json_free(&d);
+    }
     list_body(&b, id, folder);
     if (ask(RCM_LIST, &b, &d, LOOK_MS, why)) return -1;
     const JVal *l = d.root ? json_get(d.root, "list") : NULL;
@@ -154,16 +176,11 @@ int co_look(const char *id, const char *rel, CoStat *s, char why[16]) {
     co_account(id, why);
     if (why[0]) return -1;
     if (!co_rel_ok(rel)) { snprintf(why, 16, "error"); return -1; }
-    JBuf b;
     JDoc d;
-    jb_init(&b);
-    jb_printf(&b, "{\"fs\":\"%s:\",\"remote\":", id);
-    jb_str(&b, rel);
-    jb_raw(&b, ",\"opt\":{\"showHash\":true}}");
-    int r = ask(RCM_STAT, &b, &d, LOOK_MS, why);
-    if (r && strcmp(why, "gone")) return -1;
-    const JVal *it = !r && d.root ? json_get(d.root, "item") : NULL;
-    if (it && it->type == J_OBJ) {
+    const JVal *it;
+    int r = item(id, rel, &d, &it, why);
+    if (r < 0) return -1;
+    if (r) {
         const char *w = json_str(it, "ModTime");
         const JVal *h = json_get(it, "Hashes");
         size_t o = 0;
@@ -181,8 +198,6 @@ int co_look(const char *id, const char *rel, CoStat *s, char why[16]) {
         why[0] = 0;
         return 0;
     }
-    if (!r && d.root) json_free(&d);
-    why[0] = 0;
     int l = listed(id, rel, why);
     if (l < 0) return -1;
     if (l) { snprintf(why, 16, "network"); return -1; }      /* it says no and yes: asked again later */
